@@ -86,6 +86,7 @@ export const EMPTY_ROOM: ObservationCounts = {
   waiting: 0,
   suspended: 0,
   on_break: 0,
+  awaiting_engine: 0,
   writing: 0,
   not_started: 0,
   absent: 0,

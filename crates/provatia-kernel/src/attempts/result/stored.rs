@@ -137,6 +137,12 @@ pub(super) fn recorded_of(
         .into_iter()
         .cloned()
         .collect();
+    let outdated_outcomes = attempt
+        .session
+        .outdated_outcomes(&attempt.record.content)
+        .into_iter()
+        .cloned()
+        .collect();
     let outcome_processing_stopped = attempt.session.outcome_processing_stopped();
     let mut pending = !awaiting_scores.is_empty() || outcome_processing_stopped;
     let given = attempt.session.question_numbers(&attempt.record.content);
@@ -179,6 +185,7 @@ pub(super) fn recorded_of(
             test_outcomes,
             awaiting_scores,
             unsettled_outcomes,
+            outdated_outcomes,
             outcome_processing_stopped,
             sections_cut_short: attempt.record.sections_cut_short.clone(),
             annulled_items: attempt.annulled_items(),
@@ -204,6 +211,9 @@ pub(super) struct StoredContent {
     /// none does.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     unsettled_outcomes: Vec<Identifier>,
+    /// The test's outcomes that a rescoring outdated, absent when none is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    outdated_outcomes: Vec<Identifier>,
     /// Whether the test's outcome processing stopped, absent when it ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     outcome_processing_stopped: bool,
@@ -236,6 +246,8 @@ pub(super) enum StoredChange {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         test_version: Option<i32>,
     },
+    /// The outcomes answered to the last report of the adaptive section.
+    LastReport { section: Identifier },
 }
 
 impl From<StoredChange> for RevisionChange {
@@ -260,6 +272,7 @@ impl From<StoredChange> for RevisionChange {
                     .map(|stored| ItemVersion::new(ItemId::from(stored.item), stored.version))
                     .collect(),
             },
+            StoredChange::LastReport { section } => Self::LastReport { section },
         }
     }
 }
@@ -433,6 +446,7 @@ impl ResultRow {
             test_outcomes: content.test_outcomes,
             awaiting_scores: content.awaiting_scores,
             unsettled_outcomes: content.unsettled_outcomes,
+            outdated_outcomes: content.outdated_outcomes,
             outcome_processing_stopped: content.outcome_processing_stopped,
             unopened_items,
             items,
@@ -470,6 +484,7 @@ mod tests {
             test_outcomes: score(),
             awaiting_scores: Vec::new(),
             unsettled_outcomes: Vec::new(),
+            outdated_outcomes: Vec::new(),
             outcome_processing_stopped: true,
             sections_cut_short: vec![Identifier::from_static("S2")],
             annulled_items: BTreeSet::new(),
@@ -598,6 +613,18 @@ mod tests {
                 "replacements": [{ "item": "00000000-0000-0000-0000-000000000001", "version": 2 }],
                 "test_version": 3
             })
+        );
+    }
+
+    #[test]
+    fn a_last_report_is_stored_with_its_section() {
+        let change = RevisedBy::LastReport {
+            section: Identifier::from_static("S1"),
+        };
+        assert_eq!(change.reason(), RevisionReason::LastReport);
+        assert_eq!(
+            serde_json::to_value(change.stored()).expect("the change serialises"),
+            json!({ "kind": "last_report", "section": "S1" })
         );
     }
 }

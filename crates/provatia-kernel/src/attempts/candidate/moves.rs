@@ -291,12 +291,12 @@ pub(crate) async fn move_candidate(
         let (_, session) = attempt.item(&current)?;
         session.awaits_submission()
     };
-    attempt.record.change = PositionChange::Moved;
     match to {
         Destination::Item(to) => attempt.session.navigate(&attempt.record.content, at, to),
         Destination::EndOfTestPart => attempt.session.end_test_part(&attempt.record.content, at),
     }
     .map_err(|rejection| input_rejected(Input::Move, &rejection))?;
+    attempt.record.change = PositionChange::of_move_to(attempt.session.state());
     // Until the next part opens, the session still names the one it left.
     let left_part = matches!(
         attempt.session.state(),

@@ -11,7 +11,7 @@ export const INDONESIAN_BREAKS: BreakStrings = {
     "Istirahat akan mengakhiri rekaman Anda sekarang. Yang sudah Anda ucapkan disimpan sebagai jawaban.",
   keepRecording: "Lanjut merekam",
   endRecording: "Akhiri dan istirahat",
-  running: "Anda sedang istirahat. Waktu Anda berhenti.",
+  running: "Anda sedang istirahat. Waktu tes Anda tidak berkurang.",
   left: (time) => `Sisa waktu istirahat ${time}`,
   untilEnd: (time) => `Tes ditutup untuk semua peserta ${time} lagi`,
   lastMinute:

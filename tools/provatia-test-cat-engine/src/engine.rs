@@ -193,6 +193,12 @@ impl TestCatEngine {
         lock(&self.ledger).held.insert(operation);
     }
 
+    /// Makes the engine hold no further answer to requests for `operation`; one
+    /// it holds already waits for a [`Self::release`].
+    pub fn hold_no_more(&self, operation: Operation) {
+        lock(&self.ledger).held.remove(&operation);
+    }
+
     /// Lets go of one answer held for `operation`: the first held, or else
     /// the next to be held.
     pub fn release(&self, operation: Operation) {

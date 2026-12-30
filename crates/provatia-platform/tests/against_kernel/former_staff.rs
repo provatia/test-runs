@@ -108,7 +108,12 @@ async fn what_a_former_staff_member_did_names_them_and_only_their_signature_hold
     assert_eq!(removed["id"], sari);
     assert_eq!(removed["display_name"], Value::Null);
     assert_eq!(removed["email_address"], Value::Null);
-    assert_eq!(did().await, before);
+    let mut without_name = before;
+    without_name[3]["staff"]
+        .as_array_mut()
+        .expect("those who did something")
+        .retain(|named| named["name"] != NAME);
+    assert_eq!(did().await, without_name);
     assert_eq!(tables_holding(instance, NAME).await, ["report_signatures"]);
     assert_eq!(tables_holding(instance, ADDRESS).await, [""; 0]);
 

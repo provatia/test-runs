@@ -63,11 +63,20 @@ impl Draft {
     /// As [`Self::of`], on an instance that reaches the kernel at
     /// `kernel_url`, as through a proxy.
     pub(crate) async fn through(kernel_url: &str, files: &[(String, Vec<u8>)]) -> Self {
+        Self::created(kernel_url, (files, 1)).await
+    }
+
+    /// As [`Self::of`], with `entries` entries.
+    pub(crate) async fn entering(files: &[(String, Vec<u8>)], entries: usize) -> Self {
+        let kernel_url = provatia_kernel_testing::kernel_url();
+        Self::created(kernel_url.as_str(), (files, entries)).await
+    }
+
+    async fn created(kernel_url: &str, of: (&[(String, Vec<u8>)], usize)) -> Self {
         let roles = &[Role::Author, Role::Invigilator];
         let (instance, session, credential) =
             signed_in_to(Unserved::new(kernel_url).await, roles).await;
-        let examination =
-            examination_with_entries(&instance, &session, (files, 1), &open_window()).await;
+        let examination = examination_with_entries(&instance, &session, of, &open_window()).await;
         Self {
             instance,
             session,

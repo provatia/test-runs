@@ -384,6 +384,73 @@ The library SHALL end an adaptive section that is awaiting a stage when its call
 - **WHEN** the caller reports that the engine cannot supply the next stage
 - **THEN** the section ends with the items already presented and the session continues
 
+### Requirement: Last report to a CAT engine
+A session that leaves an adaptive section before its CAT engine ends it, as by a time limit, with the test, or since no stage comes, SHALL owe the engine a last report where the candidate has opened or answered an item since the last report it answered. The library SHALL supply the results of the items begun, the test ended or not, until given the engine's answer. Until then each `externalMachine` outcome of the test that this engine has set SHALL keep its value and await a score.
+
+#### Scenario: Test ended in the middle of a stage
+- **WHEN** a CAT engine reports `THETA` as 0.5 with a stage of two items, and the test is terminated once the candidate has answered the first and before they open the second
+- **THEN** the session owes a report of the first alone, with `THETA` at 0.5 and awaiting a score, and once the engine has answered 0.7, `THETA` is 0.7 and awaits none
+
+#### Scenario: Time of an adaptive section over
+- **WHEN** the maximum time of an adaptive section elapses once the candidate has answered the first of the two items of a stage
+- **THEN** the session is at the item after the section and owes a report of the first item, and the outcomes the engine answers leave the candidate where they are
+
+#### Scenario: Last report after an engine failure
+- **WHEN** the caller reports that no stage will come after one of two items, both answered
+- **THEN** the session is at the item after the section and owes a report of both
+
+#### Scenario: Section left with nothing to report
+- **WHEN** the test is terminated before the candidate opens an item of a stage, while the session awaits the first stage, or once the engine has ended the section
+- **THEN** the session owes no report
+
+#### Scenario: Last report in nonlinear mode
+- **WHEN** in a nonlinear part the candidate opens the first of the two items of a second stage, goes back, and changes the answer to the item of the first stage, and then the maximum time of the section elapses
+- **THEN** the session owes a report of both items, with the answer as changed
+
+#### Scenario: Answer changed since the last report
+- **WHEN** in that part the candidate opens no item of the second stage, and changes the answer to the item of the first, there or from another window, before the time elapses
+- **THEN** the session owes a report of that item, with the answer as changed
+
+### Requirement: Outcomes answered to a last report
+The library SHALL take the outcomes that a CAT engine answers to a last report as it takes those of a stage, but for one of the test that the engine of a later adaptive section has set since the section was left, and for all of the test once a scorer has given one of them a score.
+
+#### Scenario: Score given before the answer to a last report
+- **WHEN** a scorer gives `THETA` 1.5 while a last report is owed, and the engine then answers 0.7
+- **THEN** `THETA` is 1.5
+
+#### Scenario: Two adaptive sections that report one outcome
+- **WHEN** the maximum time of an adaptive section elapses in the middle of a stage, the engine reports `THETA` as 0.9 with the first stage of a later section, and then answers 0.3 to the last report of the first
+- **THEN** `THETA` is 0.9 and awaits no score
+
+### Requirement: Score in the place of a CAT engine's estimate
+Once a scorer has given a score to an outcome of the test that a CAT engine has set, the library SHALL hold no other outcome of the test that the engine reported for the same section, since it tells of the estimate replaced: one that the test declares SHALL await a score too.
+
+#### Scenario: Standard error of an estimate that a scorer replaces
+- **WHEN** a CAT engine has reported `THETA` and `SE`, which the test declares `externalMachine`, and `VERSION`, which it does not declare, and a scorer gives `THETA` a score
+- **THEN** `SE` awaits a score, and the session holds neither the value the engine gave it nor `VERSION`, also once the engine has answered a last report
+
+### Requirement: Outcomes of a CAT engine that a re-evaluation outdates
+Where a re-evaluation changes an outcome of an item of an adaptive section that the candidate has begun, the library SHALL keep the outcomes of the test that its CAT engine set, or a scorer gave in the place of one of them, and SHALL name each as outdated. It SHALL do so until the engine answers a report of the item, a scorer gives one of those outcomes a score, the same value included, or the item has again the outcomes that were counted. One that awaits a score is not outdated.
+
+#### Scenario: Key corrected after the engine counted the answer
+- **WHEN** a CAT engine has set `THETA` to 0.5 from an answer that scored 1, and the item is re-evaluated against a version by whose key the answer scores 0
+- **THEN** `THETA` is 0.5 and outdated, until a scorer gives it 0.5 or 0.9, or the item is re-evaluated against the version delivered
+
+#### Scenario: Version that scores an answer as before
+- **WHEN** the item is re-evaluated against a version of another title, by which the answer scores 1 as before
+- **THEN** `THETA` is not outdated
+
+#### Scenario: Key corrected before the last report is answered
+- **WHEN** an item is re-evaluated while the last report that holds it is owed, and its answer then scores 0 instead of 1
+- **THEN** `THETA` awaits a score and is not outdated, before the engine answers the report and after
+
+### Requirement: End of an adaptive section in nonlinear mode
+In a test part navigated in nonlinear mode, the library SHALL close the item sessions of an adaptive section when its CAT engine ends it, or no stage comes, as the end of a timed unit closes them, and its maximum time SHALL NOT elapse from then on. The candidate may go back to the items, and change nothing: the engine takes no further answer to them (interpretation INT-059).
+
+#### Scenario: Items of an ended adaptive section
+- **WHEN** in a nonlinear part the candidate answers the first of the two items of a stage, passes the second, and moves on, the engine returns no further items, or the caller reports that no stage will come, and the candidate goes back to both
+- **THEN** the session presents both, rejects an answer to either, and names no time left in the section
+
 ### Requirement: Maximum time limits
 The library SHALL enforce the maximum time limits declared on a timed unit: the test, a test part, a section, or an item reference that declares time limits, named by its identifier. Each is measured as QTI defines duration for that timed unit from the supplied timestamps. When a maximum elapses, the library SHALL end that timed unit and close its item sessions, except as "End of a timed unit that allows late submission" states.
 

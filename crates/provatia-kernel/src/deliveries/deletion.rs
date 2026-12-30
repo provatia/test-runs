@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use super::{ends, not_found};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
-use crate::cat_engines;
+use crate::cat_engines::{calls, sections};
 use crate::database::Transaction;
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, TenantId};
@@ -45,6 +45,9 @@ pub(crate) async fn delete(
     let id: DeliveryId = provatia_api::from_path(&delivery?.0)?;
     let (mut transaction, _) =
         ends::begin_request(&credential.database, credential.tenant, id).await?;
+    // Nothing more is told of the attempts. The calls are locked before the
+    // delivery, as by the worker that records what an engine answered them.
+    calls::delete_last_reports(&mut transaction, id).await?;
     // The row's lock waits for the starts that hold it FOR SHARE, as
     // `load_open` states, so an attempt they start is seen open below.
     let found: Option<Uuid> = sqlx::query_scalar(
@@ -74,7 +77,7 @@ pub(crate) async fn delete(
         .execute(&mut *transaction)
         .await?;
     ends::schedule(&mut transaction, credential.tenant, id, None).await?;
-    cat_engines::sections::end(&mut transaction, credential.tenant, id).await?;
+    sections::end(&mut transaction, credential.tenant, id).await?;
     events::insert(
         &mut transaction,
         credential.tenant,
@@ -138,7 +141,7 @@ pub(crate) async fn delete_rows(
     transaction: &mut Transaction,
     delivery: DeliveryId,
 ) -> Result<(), sqlx::Error> {
-    cat_engines::sections::delete(transaction, delivery).await?;
+    sections::delete(transaction, delivery).await?;
     for statement in [
         "DELETE FROM delivery_replacements WHERE delivery_id = $1",
         "DELETE FROM deliveries WHERE delivery_id = $1",

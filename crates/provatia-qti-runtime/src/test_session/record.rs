@@ -171,6 +171,10 @@ pub(super) struct AdaptiveRecord {
     pub(super) requested: Option<Timestamp>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub(super) outcomes: BTreeSet<Identifier>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) unreported: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) counted: BTreeMap<Identifier, BTreeMap<Identifier, SavedValue>>,
 }
 
 /// The additional testing time of a saved test session.

@@ -19,7 +19,13 @@ type Story = StoryObj<Arguments>;
 
 /** The time left in the test. */
 function test(seconds: number): RemainingTime {
-  return { unit: "test", identifier: "planets", title: "The planets", seconds };
+  return {
+    unit: "test",
+    identifier: "planets",
+    title: "The planets",
+    seconds,
+    running: true,
+  };
 }
 
 /** Timers showing the time left of `story`. */
@@ -77,7 +83,13 @@ export const Section: Story = {
   args: {
     timers: [
       test(4500),
-      { unit: "section", identifier: "S1", title: "Warm-up", seconds: 600 },
+      {
+        unit: "section",
+        identifier: "S1",
+        title: "Warm-up",
+        seconds: 600,
+        running: true,
+      },
     ],
   },
 };

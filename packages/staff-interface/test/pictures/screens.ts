@@ -566,6 +566,7 @@ export function screens(
             writing: 0,
             suspended: 0,
             on_break: 0,
+            awaiting_engine: 0,
             not_started: 0,
             completed: 0,
             may_start_again: 0,
@@ -577,6 +578,11 @@ export function screens(
             timed_units: [],
           } satisfies ObservationCounts,
         },
+      },
+    },
+    "/examinations/:examination/invigilation/incident": {
+      "incident of a room": {
+        at: `${AT.open}/invigilation/incident?room=Lab+2`,
       },
     },
     "/examinations/:examination/invigilation/move": {

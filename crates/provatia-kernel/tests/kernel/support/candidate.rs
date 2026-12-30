@@ -98,7 +98,8 @@ impl CandidateAttempt {
     }
 
     /// Lets `by` pass at once by the kernel's clock, that of its database,
-    /// for an attempt that [`Self::start_with_own_clock`] started.
+    /// for an attempt of a [`Tenant::with_clock_off`] or
+    /// [`Tenant::with_own_clock`].
     pub(crate) async fn pass(&self, by: std::time::Duration) {
         pass_time(&self.tenant.database(), by).await;
     }

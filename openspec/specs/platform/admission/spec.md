@@ -69,11 +69,15 @@ The assessment platform SHALL accept an access code when its entry is not withdr
 - **THEN** the entry waits under the second tab's entry token, and the first tab's is refused, so that it starts no attempt
 
 ### Requirement: What a candidate reads of their entry
-An accepted access code, and an entry token, SHALL read of the entry its state, the candidate's name and reference, the entry number, the name of the organisation, the title of the examination, and what the examination lets its candidates do. Once its attempt is completed, the entry token SHALL also read how the last one ended, with the entry or with how the token ended: by the candidate, by its time, by a termination, or with the examination, as by its end, a close, or a move.
+An accepted access code, and an entry token, SHALL read of the entry its state, the candidate's name and reference, the entry number, the name of the organisation, the title of the examination, and what the examination lets its candidates do. Once its attempt is completed, the entry token SHALL also read what ended the last one: the candidate, its time, a termination, the CAT engine of its last section, by giving no more items or by a failure, or the examination, by its end, a close, or a move.
 
 #### Scenario: Time that elapses while the page asks nothing
 - **WHEN** the maximum time of an attempt elapses at 09:30 while the candidate's phone sleeps, and its page asks for the entry at 09:45
 - **THEN** the answer says that the attempt is completed and that its time elapsed
+
+#### Scenario: Test that its CAT engine ends
+- **WHEN** a CAT engine gives no more items after the third question of a test of 30 minutes, 5 minutes after its start
+- **THEN** the answer says that the engine ended the attempt, and not that its time elapsed
 
 #### Scenario: Termination while the page asks nothing
 - **WHEN** an invigilator terminates an attempt while the candidate's phone sleeps, and its page asks for the entry 5 minutes later

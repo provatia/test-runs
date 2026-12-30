@@ -39,17 +39,18 @@ function untilMoment(
  * The seconds left in each active timed unit, with the unit's identifier
  * and title, until the delivery's end, and until the opening of an awaited
  * test part, where the kernel reports them: those the kernel last reported,
- * counted down by the device's monotonic clock, `performance.now()`. The
- * timers count while the countdown runs; the times until the delivery's end
- * and until the opening count whether or not it runs, as no suspension
- * stops them; and the time left for breaks counts during one. A counting
- * countdown calls its listener each time a time above zero reaches a whole
- * second, so that a time shown in whole seconds, rounded up, changes when
- * the time left does, whenever the report arrived.
+ * counted down by the device's monotonic clock, `performance.now()`. A timer
+ * counts where the kernel reports it as running, as it does not while the
+ * attempt is suspended or awaits a stage of an adaptive section; the times
+ * until the delivery's end and until the opening always count; and the time
+ * left for breaks counts during one. The countdown calls its listener each
+ * time a time above zero that counts reaches a whole second, so that a time
+ * shown in whole seconds, rounded up, changes when the time left does,
+ * whenever the report arrived.
  */
 export class Countdown {
   readonly #listener: () => void;
-  /** The seconds left as the kernel last reported them, or as stopped. */
+  /** The seconds left as the kernel last reported them. */
   #reported: readonly RemainingTime[] = [];
   /**
    * The seconds until the delivery's end as the kernel last reported them,
@@ -69,7 +70,6 @@ export class Countdown {
   #isOnBreak = false;
   /** When the times were last set, by `performance.now()`. */
   #reportedAt = performance.now();
-  #isRunning = false;
   #isStopped = false;
   /** The timer of the next call of the listener, while one is due. */
   #tick: ReturnType<typeof setTimeout> | undefined;
@@ -81,11 +81,15 @@ export class Countdown {
 
   /** The seconds left in each timed unit now, none below zero. */
   get timers(): readonly RemainingTime[] {
-    const elapsed = this.#isRunning ? this.#elapsed() : 0;
-    return this.#reported.map((unit) => ({
-      ...unit,
-      seconds: Math.max(0, toMillisecond(unit.seconds - elapsed)),
-    }));
+    const elapsed = this.#elapsed();
+    return this.#reported.map((unit) =>
+      unit.running
+        ? {
+            ...unit,
+            seconds: Math.max(0, toMillisecond(unit.seconds - elapsed)),
+          }
+        : unit,
+    );
   }
 
   /**
@@ -160,26 +164,8 @@ export class Countdown {
     this.#schedule();
   }
 
-  /**
-   * Counts the timers down while `running` is true; stopped, they keep the
-   * seconds they had left.
-   */
-  run(running: boolean): void {
-    if (running === this.#isRunning) {
-      return;
-    }
-    this.#reported = this.timers;
-    this.#untilEnd = this.untilDeliveryEnd;
-    this.#untilOpening = this.untilOpening;
-    this.#leftForBreaks = this.leftForBreaks;
-    this.#reportedAt = performance.now();
-    this.#isRunning = running;
-    this.#schedule();
-  }
-
-  /** Stops every count, which the countdown never resumes. */
+  /** Calls the listener no more. */
   stop(): void {
-    this.run(false);
     this.#isStopped = true;
     this.#schedule();
   }
@@ -199,7 +185,7 @@ export class Countdown {
   /** The seconds left now of each time above zero that counts. */
   get #counting(): readonly number[] {
     return [
-      ...(this.#isRunning ? this.timers.map(({ seconds }) => seconds) : []),
+      ...this.timers.map(({ running, seconds }) => (running ? seconds : 0)),
       this.untilDeliveryEnd ?? 0,
       this.untilOpening ?? 0,
       (this.#isOnBreak ? this.leftForBreaks : 0) ?? 0,

@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use provatia_kernel_client::{AttemptId, DeliveryId, EventActor};
+use provatia_kernel_client::{AttemptId, DeliveryId};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -28,7 +28,8 @@ provatia_api::named_values! {
 }
 
 provatia_api::named_values! {
-    /// How an attempt ended, by the names of the kernel's `PositionChange`.
+    /// How an attempt ended, by the names of the kernel's `PositionChange`
+    /// (`specs/platform/candidate-interface` "End of the attempt").
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum AttemptEnd("an end of an attempt", "How an attempt ended.") {
         /// Its candidate ended it.
@@ -39,6 +40,26 @@ provatia_api::named_values! {
         Terminated = "terminated",
         /// Its examination ended or was closed, or its entry was moved.
         DeliveryEnded = "delivery_ended",
+        /// The CAT engine of its last section gave no more items.
+        SectionEnded = "section_ended",
+        /// The CAT engine of its last section failed for too long.
+        SectionCutShort = "section_cut_short",
+    }
+}
+
+impl AttemptEnd {
+    /// `end` as the kernel gives it, unless this release does not know it.
+    pub(crate) fn of_kernel(end: provatia_kernel_client::AttemptEnd) -> Option<Self> {
+        use provatia_kernel_client::AttemptEnd as End;
+        match end {
+            End::Ended => Some(Self::Ended),
+            End::TimeLimitElapsed => Some(Self::TimeLimitElapsed),
+            End::Terminated => Some(Self::Terminated),
+            End::DeliveryEnded => Some(Self::DeliveryEnded),
+            End::SectionEnded => Some(Self::SectionEnded),
+            End::SectionCutShort => Some(Self::SectionCutShort),
+            _ => None,
+        }
     }
 }
 
@@ -189,64 +210,29 @@ pub(crate) async fn load_open_attempt(
     .await
 }
 
-/// Who completed an attempt: its candidate, a request of a client, or the
-/// kernel by itself.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum CompletedBy {
-    Candidate,
-    Request,
-    Kernel,
-}
-
-impl From<&EventActor> for CompletedBy {
-    fn from(actor: &EventActor) -> Self {
-        match actor {
-            EventActor::Candidate => Self::Candidate,
-            EventActor::Credential { .. } => Self::Request,
-            EventActor::Kernel => Self::Kernel,
-        }
-    }
-}
-
-/// The completion of an attempt: which, by whom, and when, the last two where
-/// the kernel said them.
-type CompletedInKernel<'a> = (&'a AttemptId, Option<CompletedBy>, Option<OffsetDateTime>);
+/// The completion of an attempt: which, how it ended, and when, the last two
+/// where they are known.
+type CompletedAs<'a> = (&'a AttemptId, Option<AttemptEnd>, Option<OffsetDateTime>);
 
 /// Records each of `completions`, one without a time as of now, and returns the
-/// attempts that were open. What the kernel completed by itself as of the end of
-/// the examination or later, it completed for that end, and as of a moment
-/// before it for the time of the attempt.
+/// attempts that were open.
 pub(crate) async fn update_completed_at(
     transaction: &mut PgConnection,
-    completions: &[CompletedInKernel<'_>],
+    completions: &[CompletedAs<'_>],
 ) -> Result<BTreeSet<AttemptId>, sqlx::Error> {
     let attempts: Vec<&str> = completions.iter().map(|(id, ..)| id.as_str()).collect();
-    let actors: Vec<Option<&str>> = completions
-        .iter()
-        .map(|(_, actor, _)| {
-            actor.map(|actor| match actor {
-                CompletedBy::Candidate => "candidate",
-                CompletedBy::Request => "request",
-                CompletedBy::Kernel => "kernel",
-            })
-        })
-        .collect();
+    let ends: Vec<Option<AttemptEnd>> = completions.iter().map(|(_, end, _)| *end).collect();
     let times: Vec<Option<OffsetDateTime>> = completions.iter().map(|(.., at)| *at).collect();
     let completed: Vec<String> = sqlx::query_scalar(
         "UPDATE entry_attempts AS attempt SET completed_at = coalesce(completion.at, now()),
-                completed_by = CASE completion.actor
-                    WHEN 'kernel' THEN CASE WHEN examination.ends_at <= completion.at
-                                            THEN 'examination_end' ELSE 'time_limit' END
-                    ELSE completion.actor END
-         FROM unnest($1::text[], $2::text[], $3::timestamptz[]) AS completion (attempt_id, actor, at),
-              entries AS entry JOIN examinations AS examination
-                  USING (organization_id, examination_id)
+                attempt_end = completion.attempt_end
+         FROM unnest($1::text[], $2::text[], $3::timestamptz[])
+              AS completion (attempt_id, attempt_end, at)
          WHERE attempt.attempt_id = completion.attempt_id AND attempt.completed_at IS NULL
-           AND entry.organization_id = attempt.organization_id AND entry.entry_id = attempt.entry_id
          RETURNING attempt.attempt_id",
     )
     .bind(&attempts)
-    .bind(&actors)
+    .bind(&ends)
     .bind(&times)
     .fetch_all(transaction)
     .await?;
@@ -254,32 +240,46 @@ pub(crate) async fn update_completed_at(
 }
 
 /// How the last completed attempt of `entry` ended, where it completed one and
-/// that is known.
-///
-/// # Panics
-///
-/// Panics if the query gives an end this release does not name.
+/// that is known. The close of an examination terminates its attempts too, and
+/// is told as the end of the examination.
 pub(crate) async fn load_last_end(
     transaction: &mut PgConnection,
     entry: EntryId,
 ) -> Result<Option<AttemptEnd>, sqlx::Error> {
-    let end: Option<Option<String>> = sqlx::query_scalar(concat!(
-        "SELECT CASE completed_by
-                WHEN 'candidate' THEN 'ended'
-                WHEN 'time_limit' THEN 'time_limit_elapsed'
-                WHEN 'examination_end' THEN 'delivery_ended'
-                WHEN 'request' THEN CASE WHEN ",
+    let end: Option<Option<AttemptEnd>> = sqlx::query_scalar(concat!(
+        "SELECT CASE WHEN attempt_end = 'terminated' AND NOT ",
         terminated!("attempts"),
-        " THEN 'terminated' ELSE 'delivery_ended' END END
+        " THEN 'delivery_ended' ELSE attempt_end END
          FROM entry_attempts AS attempts WHERE entry_id = $1 AND completed_at IS NOT NULL
          ORDER BY started_at DESC, attempt_id DESC LIMIT 1"
     ))
     .bind(entry)
     .fetch_optional(transaction)
     .await?;
-    Ok(end
-        .flatten()
-        .map(|end| end.parse().expect("the query gives an end of an attempt")))
+    Ok(end.flatten())
+}
+
+/// The attempts of `entries` that a close on request ended, each with its
+/// entry and its end, in no order: a request completed it that was no
+/// intervention, neither for misconduct nor for a move.
+pub(crate) async fn list_ended_by_close(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<Vec<(EntryId, AttemptId, OffsetDateTime)>, sqlx::Error> {
+    let ended: Vec<(EntryId, String, OffsetDateTime)> = sqlx::query_as(
+        "SELECT entry_id, attempt_id, completed_at FROM entry_attempts AS attempt
+         WHERE entry_id = ANY($1) AND completed_by = 'request' AND NOT EXISTS (
+             SELECT FROM interventions AS asked
+             WHERE asked.entry_id = attempt.entry_id AND asked.attempt_id = attempt.attempt_id
+               AND asked.kind = 'termination')",
+    )
+    .bind(entries)
+    .fetch_all(transaction)
+    .await?;
+    Ok(ended
+        .into_iter()
+        .map(|(entry, attempt, at)| (entry, AttemptId::from(attempt), at))
+        .collect())
 }
 
 /// Records that the result of each of `attempts` is final, and returns those
@@ -318,9 +318,11 @@ pub(crate) struct ReadOutcomes {
     /// Whether the processing of an item, or of the test, stopped before its
     /// end, so that its outcomes are no score of the responses.
     pub(crate) processing_stopped: bool,
-    /// Whether an item kept its score in a rescoring that could not score
-    /// it again.
-    pub(crate) items_left: bool,
+    /// Whether a rescoring left a score as it was: that of an item it could
+    /// not score again, or one that a CAT engine computed.
+    pub(crate) scores_left: bool,
+    /// The sections that a failure of their CAT engine cut short.
+    pub(crate) sections_cut_short: Vec<String>,
 }
 
 /// Keeps, for each of `read`, what was read of the result of an attempt,
@@ -348,12 +350,16 @@ pub(crate) async fn update_outcomes(
         .iter()
         .map(|(_, read)| sqlx::types::Json(&read.awaiting))
         .collect();
-    let items_left: Vec<bool> = read.iter().map(|(_, read)| read.items_left).collect();
+    let scores_left: Vec<bool> = read.iter().map(|(_, read)| read.scores_left).collect();
     let stopped: Vec<bool> = read
         .iter()
         .map(|(_, read)| read.processing_stopped)
         .collect();
     let is_final: Vec<bool> = read.iter().map(|(_, read)| read.is_final).collect();
+    let cut_short: Vec<sqlx::types::Json<&Vec<String>>> = read
+        .iter()
+        .map(|(_, read)| sqlx::types::Json(&read.sections_cut_short))
+        .collect();
     // An attempt read twice in a page keeps its later revision; one read
     // earlier than what is kept leaves it.
     let due: Vec<OffsetDateTime> = sqlx::query_scalar(
@@ -361,13 +367,14 @@ pub(crate) async fn update_outcomes(
              UPDATE entry_attempts
              SET result_revision = read.revision, numeric_outcomes = read.scores,
                  awaiting_outcomes = ARRAY(SELECT jsonb_array_elements_text(read.awaiting)),
-                 items_left = read.items_left, processing_stopped = read.stopped,
+                 scores_left = read.scores_left, processing_stopped = read.stopped,
+                 sections_cut_short = ARRAY(SELECT jsonb_array_elements_text(read.cut_short)),
                  finalized_at = CASE WHEN read.is_final THEN finalized_at END
              FROM (SELECT DISTINCT ON (attempt_id) *
                    FROM unnest($1::text[], $2::integer[], $3::jsonb[], $4::jsonb[], $5::boolean[],
-                               $6::boolean[], $7::boolean[])
-                        AS read (attempt_id, revision, scores, awaiting, items_left, stopped,
-                                 is_final)
+                               $6::boolean[], $7::boolean[], $8::jsonb[])
+                        AS read (attempt_id, revision, scores, awaiting, scores_left, stopped,
+                                 is_final, cut_short)
                    ORDER BY attempt_id, revision DESC) AS read
              WHERE entry_attempts.attempt_id = read.attempt_id
                AND (entry_attempts.result_revision IS NULL
@@ -388,9 +395,10 @@ pub(crate) async fn update_outcomes(
     .bind(&revisions)
     .bind(&numeric)
     .bind(&awaiting)
-    .bind(&items_left)
+    .bind(&scores_left)
     .bind(&stopped)
     .bind(&is_final)
+    .bind(&cut_short)
     .fetch_all(&mut *transaction)
     .await?;
     if let Some(due_at) = due.first() {

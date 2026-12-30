@@ -49,14 +49,20 @@ const TEST_COUNT: usize = TESTS.len() + 4;
 /// move submits an item and the test's outcome processing may wait, and of
 /// the two test parts of [`support::subtests`],
 /// [`support::adaptive_subtests`], and [`limited`], which [`session_of`]
-/// schedules.
-fn content_of(test: usize) -> TestContent {
-    match test.checked_sub(TESTS.len()) {
+/// schedules; each part of it navigated in nonlinear mode where
+/// `is_nonlinear`.
+fn content_of(test: usize, is_nonlinear: bool) -> TestContent {
+    let content = match test.checked_sub(TESTS.len()) {
         None => support::test(TESTS[test]),
         Some(0) => support::linear_total(),
         Some(1) => support::subtests(),
         Some(2) => support::adaptive_subtests(),
         Some(_) => limited(),
+    };
+    if is_nonlinear {
+        navigated_freely(&content)
+    } else {
+        content
     }
 }
 
@@ -178,6 +184,9 @@ enum Step {
     /// of the test whose bits the mask sets.
     Stage(u8),
     NoStage,
+    /// The answer to the first last report owed, or to one of `S1` where none
+    /// is.
+    LastOutcomes,
     /// Seconds granted to the section `S1`.
     Grant(u16),
     Terminate,
@@ -206,6 +215,7 @@ fn step() -> impl Strategy<Value = Step> {
         Just(Step::Resume),
         any::<u8>().prop_map(Step::Stage),
         Just(Step::NoStage),
+        Just(Step::LastOutcomes),
         (0u16..600).prop_map(Step::Grant),
         Just(Step::Terminate),
         Just(Step::Comment),
@@ -273,6 +283,11 @@ fn apply_to_test(
             session.stage(content, at, &awaited, &items, StageOutcomes::default())
         }
         Step::NoStage => session.no_stage(content, at, &awaited),
+        Step::LastOutcomes => {
+            let reports = session.last_reports(content);
+            let section = reports.first().map_or(&s1, |report| &report.section);
+            session.last_outcomes(content, at, section, StageOutcomes::default())
+        }
         Step::Grant(seconds) => session.grant_time(
             content,
             at,
@@ -379,6 +394,7 @@ fn apply_to_item(session: &mut ItemSession, item: &ItemContent, step: &Step, at:
         | Step::To(_)
         | Step::Stage(_)
         | Step::NoStage
+        | Step::LastOutcomes
         | Step::Grant(_)
         | Step::Comment
         | Step::Play
@@ -406,11 +422,12 @@ proptest! {
     #[test]
     fn a_test_session_restored_at_any_point_continues_identically(
         test in 0usize..TEST_COUNT,
+        is_nonlinear in any::<bool>(),
         steps in prop::collection::vec((step(), 0u32..120_000), 0..30),
         split in 0usize..30,
         seed in any::<u64>(),
     ) {
-        let base = content_of(test);
+        let base = content_of(test, is_nonlinear);
         let times = timestamps(&steps.iter().map(|(_, gap)| *gap).collect::<Vec<_>>());
         let split = split.min(steps.len());
 
@@ -444,10 +461,7 @@ proptest! {
         steps in prop::collection::vec((step(), 0u32..120_000), 0..30),
         seed in any::<u64>(),
     ) {
-        let mut content = content_of(test);
-        if is_nonlinear {
-            content = navigated_freely(&content);
-        }
+        let mut content = content_of(test, is_nonlinear);
         let times = timestamps(&steps.iter().map(|(_, gap)| *gap).collect::<Vec<_>>());
         let mut session = session_of(test, &content, seed);
         let mut stated: BTreeMap<ItemKey, usize> = BTreeMap::new();
@@ -492,10 +506,11 @@ proptest! {
     #[test]
     fn a_test_session_restored_with_the_items_each_input_needs_continues_identically(
         test in 0usize..TEST_COUNT,
+        is_nonlinear in any::<bool>(),
         steps in prop::collection::vec((step(), 0u32..120_000), 0..30),
         seed in any::<u64>(),
     ) {
-        let base = content_of(test);
+        let base = content_of(test, is_nonlinear);
         let times = timestamps(&steps.iter().map(|(_, gap)| *gap).collect::<Vec<_>>());
         let mut original_content = base.clone();
         let mut content = base;
@@ -548,10 +563,11 @@ proptest! {
     #[test]
     fn a_test_session_restored_with_only_its_items_takes_their_inputs_identically(
         test in 0usize..TEST_COUNT,
+        is_nonlinear in any::<bool>(),
         steps in prop::collection::vec((step(), 0u32..120_000), 0..30),
         seed in any::<u64>(),
     ) {
-        let base = content_of(test);
+        let base = content_of(test, is_nonlinear);
         let times = timestamps(&steps.iter().map(|(_, gap)| *gap).collect::<Vec<_>>());
         let mut original_content = base.clone();
         let mut content = base;
@@ -598,10 +614,11 @@ proptest! {
     #[test]
     fn a_session_restored_as_ended_is_as_its_termination_leaves_it(
         test in 0usize..TEST_COUNT,
+        is_nonlinear in any::<bool>(),
         steps in prop::collection::vec((step(), 0u32..120_000), 0..30),
         seed in any::<u64>(),
     ) {
-        let mut content = content_of(test);
+        let mut content = content_of(test, is_nonlinear);
         let times = timestamps(&steps.iter().map(|(_, gap)| *gap).collect::<Vec<_>>());
         let mut session = session_of(test, &content, seed);
         for ((step, _), at) in steps.iter().zip(&times) {

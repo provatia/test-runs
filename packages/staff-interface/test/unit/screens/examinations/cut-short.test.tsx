@@ -22,7 +22,7 @@ const ENDING: ExaminationInFull = {
   ...DRAFT,
   ends_at: END,
   break_minutes: 15,
-  unfit_breaks: { entries: 1, finishes_at: LATER },
+  cut_short: { entries: 1, finishes_at: LATER },
 };
 
 /** The page of the examination `read` gives, told whether it was changed. */
@@ -51,13 +51,13 @@ function shown(read: (isChanged: boolean) => ExaminationInFull) {
 test("staff told of time that may not fit take the later end offered, and are told no more", async () => {
   const { host, changes } = shown((isChanged) =>
     isChanged
-      ? { ...ENDING, ends_at: LATER, unfit_breaks: { entries: 0 } }
+      ? { ...ENDING, ends_at: LATER, cut_short: { entries: 0 } }
       : ENDING,
   );
-  const told = WORDS.breaksUnfit(1, shownAt(END, "en"));
+  const told = WORDS.mayBeCutShort(1, shownAt(END, "en"));
   const later = shownAt(LATER, "en");
   await expect.poll(() => host.textContent).toContain(told);
-  expect(host.textContent).toContain(WORDS.breaksFitBy(later));
+  expect(host.textContent).toContain(WORDS.wouldFinishBy(later));
 
   press(buttonOf(host, WORDS.endLater(later)));
 
@@ -68,30 +68,30 @@ test("staff told of time that may not fit take the later end offered, and are to
 test("an end within a minute is offered as the minute after it", async () => {
   const { host } = shown(() => ({
     ...ENDING,
-    unfit_breaks: { entries: 1, finishes_at: "2027-01-11T11:14:30Z" },
+    cut_short: { entries: 1, finishes_at: "2027-01-11T11:14:30Z" },
   }));
   await expect
     .poll(() => host.textContent)
-    .toContain(WORDS.breaksFitBy(shownAt(LATER, "en")));
+    .toContain(WORDS.wouldFinishBy(shownAt(LATER, "en")));
 });
 
 test("breaks without a limit are told without an end that would do, and with the way to limit them", async () => {
   const { host } = shown(() => ({
     ...DRAFT,
     ends_at: END,
-    unfit_breaks: { entries: 2 },
+    cut_short: { entries: 2 },
   }));
-  await expect.poll(() => host.textContent).toContain(WORDS.breaksWithoutEnd);
+  await expect.poll(() => host.textContent).toContain(WORDS.noEndSurelyDoes);
   expect(host.querySelector('a[href$="/exm_1/settings"]')).not.toBeNull();
 });
 
 test("a draft whose breaks could not be checked says so, and one without an end says nothing of them", async () => {
   const { host } = shown(() => ({ ...DRAFT, ends_at: END }));
-  await expect.poll(() => host.textContent).toContain(WORDS.breaksUnchecked);
+  await expect.poll(() => host.textContent).toContain(WORDS.cutShortUnchecked);
 
   const other = shown(() => ({ ...DRAFT, entries: 30 }));
   await expect
     .poll(() => other.host.textContent)
     .toContain(WORDS.publicationPurpose);
-  expect(other.host.textContent).not.toContain(WORDS.breaksUnchecked);
+  expect(other.host.textContent).not.toContain(WORDS.cutShortUnchecked);
 });

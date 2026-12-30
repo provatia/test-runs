@@ -17,7 +17,6 @@ use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::stages;
-use crate::cat_engines::calls;
 use crate::database::notifications::Subject;
 use crate::database::tenant_transaction;
 use crate::deliveries::ends;
@@ -132,9 +131,8 @@ pub(crate) async fn erase(
     // The candidate's tokens go at once, so that no request of the candidate
     // acts on the attempts.
     crate::attempts::candidate_session_tokens::delete(&mut transaction, &erased).await?;
-    // An attempt erased inside an adaptive section receives no further
-    // stage, and its delivery may have no open attempt left.
-    calls::delete_stage_calls(&mut transaction, &erased).await?;
+    // Nothing more is told of the attempts to the CAT engines of their
+    // adaptive sections, and a delivery may have waited for them alone.
     stages::end_sessions(&mut transaction, tenant, &erased, None).await?;
     for delivery in deliveries {
         ends::end_sections_if_finished(&mut transaction, tenant, delivery).await?;

@@ -8730,7 +8730,7 @@
           "deliveries"
         ],
         "summary": "Rescore a delivery",
-        "description": "Scores the completed attempts of the delivery again, in the background, with what the body puts in place. The delivery lists what was put in place, and reports the progress until the rescoring ends, which the event `delivery.rescored` records. One asked for while another runs starts the count again, and each attempt is scored against both.\n\nA version of an item is accepted when it declares the response variables and the externally scored outcomes of the version that scores the item, and no others; at least that version's other outcome variables, each with the same cardinality and base type; and every other variable that the test reads of it; when it binds a portable custom interaction to each response that version binds one to; and when it refers only to stimuli that the delivery's test version pins. One with another highest score needs a version of the test that pins it, unless the test declares no highest score of its own, which may sum it.\n\nA version of the test is accepted when it differs from the version delivered, its title and tool name apart, in its scoring alone: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references. It declares each outcome of that version, with its cardinality, base type, and `external-scored` value, and an externally scored one with its range too, and no further externally scored one. Each later version of an item that it pins is put in place with it, under the conditions above but that of the highest score.\n\nAn item is annulled unless an outcome of it is externally scored or it says no highest score, which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version of the item takes the place of its annulment.\n\nWhat holds of each attempt:\n\n- One that is completed gains a result revision, `rescored`, which names the versions that scored it, also where its score stays, unless it holds nothing of what was put in place.\n- One that is open goes on with what it started with, and is scored with what was put in place once it completes. One started afterwards is presented it too.\n- What was presented stays as it was, and so does the route: a candidate who took the easier stage by a weight that was wrong keeps its items.\n- A templated item is scored by the values its candidate was shown, and a context variable by the value supplied, or else by the version's default.\n- An item that the version cannot score keeps its score, and the result says why in `left_out`.\n- An external score outside the range that the version gives its outcome is let go: the outcome awaits another, and the result is not final until it has one.\n- One whose stored state cannot be used keeps its result, and counts as skipped.",
+        "description": "Scores the completed attempts of the delivery again, in the background, with what the body puts in place. The delivery lists what was put in place, and reports the progress until the rescoring ends, which the event `delivery.rescored` records. One asked for while another runs starts the count again, and each attempt is scored against both.\n\nA version of an item is accepted when it declares the response variables and the externally scored outcomes of the version that scores the item, and no others; at least that version's other outcome variables, each with the same cardinality and base type; and every other variable that the test reads of it; when it binds a portable custom interaction to each response that version binds one to; and when it refers only to stimuli that the delivery's test version pins. One with another highest score needs a version of the test that pins it, unless the test declares no highest score of its own, which may sum it.\n\nA version of the test is accepted when it differs from the version delivered, its title and tool name apart, in its scoring alone: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references. It declares each outcome of that version, with its cardinality, base type, and `external-scored` value, and an externally scored one with its range too, and no further externally scored one. Each later version of an item that it pins is put in place with it, under the conditions above but that of the highest score.\n\nAn item is annulled unless an outcome of it is externally scored or it says no highest score, which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version of the item takes the place of its annulment.\n\nWhat holds of each attempt:\n\n- One that is completed gains a result revision, `rescored`, which names the versions that scored it, also where its score stays, unless it holds nothing of what was put in place.\n- One that is open goes on with what it started with, and is scored with what was put in place once it completes. One started afterwards is presented it too.\n- What was presented stays as it was, and so does the route: a candidate who took the easier stage by a weight that was wrong keeps its items.\n- A templated item is scored by the values its candidate was shown, and a context variable by the value supplied, or else by the version's default.\n- What a CAT engine set, such as an ability, stays: the engine is asked for nothing, and the result names in `outdated_outcomes` each that it set by a score which has changed since. A last report still owed to the engine tells the scores as they become.\n- An item that the version cannot score keeps its score, and the result says why in `left_out`.\n- An external score outside the range that the version gives its outcome is let go: the outcome awaits another, and the result is not final until it has one.\n- One whose stored state cannot be used keeps its result, and counts as skipped.",
         "operationId": "rescore_delivery",
         "parameters": [
           {
@@ -10692,6 +10692,7 @@
           "test_outcomes",
           "awaiting_scores",
           "unsettled_outcomes",
+          "outdated_outcomes",
           "outcome_processing_stopped",
           "sections_cut_short",
           "annulled_items",
@@ -10751,6 +10752,13 @@
           "outcome_processing_stopped": {
             "type": "boolean",
             "description": "Whether the test's outcome processing stopped, so that `test_outcomes`\nholds the values they started with, and `items` the scores of the\nitems: it would have taken more work than one run may, or the kernel\ncould not read what it had stored of the test as it completed the\nattempt. A rescoring with a version of the test that does less scores\nthe test."
+          },
+          "outdated_outcomes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The test's outcomes that hold what a CAT engine set, or a scorer gave\nin its place, by outcomes of an item that a rescoring has changed\nsince, in the order declared. No rescoring changes them: each stays\nuntil its score is given, the same value included."
           },
           "pnp_document": {
             "type": "string",
@@ -11024,6 +11032,11 @@
           "candidate": {
             "type": "string",
             "description": "The candidate's identifier, as the client gave it."
+          },
+          "cat_engine_failed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the CAT engine it awaits a stage from first failed, while it\nfails."
           },
           "created_at": {
             "type": "string",
@@ -13806,7 +13819,7 @@
       },
       "PositionChange": {
         "type": "string",
-        "description": "Why the candidate's position last changed.\n\n- `started`: The attempt started at its first item.\n- `moved`: The candidate moved, out of the last test part included.\n- `time_limit_elapsed`: The maximum time of a timed unit elapsed, which ended it: in a test\n  part navigated in linear mode, the candidate moved past a section,\n  and when the unit was the test, the attempt ended. Or the\n  candidate's breaks reached the limit of the delivery, which ended\n  the one they were on.\n- `ended`: The candidate ended the attempt.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `test_part_opened`: The scheduled test part the attempt awaited opened, and the\n  candidate is at its first item.",
+        "description": "Why the candidate's position last changed.\n\n- `started`: The attempt started at its first item.\n- `moved`: The candidate moved.\n- `time_limit_elapsed`: The maximum time of a timed unit elapsed, which ended it: in a test\n  part navigated in linear mode, the candidate moved past a section,\n  and when the unit was the test, the attempt ended. Or the\n  candidate's breaks reached the limit of the delivery, which ended\n  the one they were on.\n- `ended`: The candidate ended the attempt, or moved out of its last test\n  part.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `test_part_opened`: The scheduled test part the attempt awaited opened, and the\n  candidate is at its first item.\n- `section_ended`: The CAT engine of the adaptive section that the attempt awaited a\n  stage of ended the section.\n- `section_cut_short`: The CAT engine of the adaptive section that the attempt awaited a\n  stage of failed for as long as a candidate waits, which ended the\n  section.",
         "enum": [
           "started",
           "moved",
@@ -13814,7 +13827,9 @@
           "ended",
           "terminated",
           "delivery_ended",
-          "test_part_opened"
+          "test_part_opened",
+          "section_ended",
+          "section_cut_short"
         ]
       },
       "PresentedStimulus": {
@@ -14101,12 +14116,17 @@
         "required": [
           "unit",
           "identifier",
-          "seconds"
+          "seconds",
+          "running"
         ],
         "properties": {
           "identifier": {
             "type": "string",
             "description": "The unit's QTI identifier: that of the test, the current test part,\na section holding the current item, or its item reference."
+          },
+          "running": {
+            "type": "boolean",
+            "description": "Whether the time runs. It stands still while the attempt is suspended\nor awaits the opening of a test part; while it awaits a stage, but for\nthat of a scheduled test part; and in an item that is not open."
           },
           "seconds": {
             "type": "number",
@@ -14492,18 +14512,39 @@
                 "minimum": 1
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "The outcomes that the CAT engine of an adaptive section answered to the\nlast report of it.",
+            "required": [
+              "section",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "last_report"
+                ]
+              },
+              "section": {
+                "type": "string",
+                "description": "The QTI identifier of the section."
+              }
+            }
           }
         ],
         "description": "What a revision after the first changed: scores, or the item versions of\na rescoring, as `kind` names it."
       },
       "RevisionReason": {
         "type": "string",
-        "description": "Why a revision of a result was made.\n\n- `completion`: The attempt completed, which created the result.\n- `external_score`: A client supplied the scores of outcomes awaiting theirs.\n- `external_score_corrected`: A client supplied scores, one of them in the place of one supplied\n  before.\n- `rescored`: A rescoring of the delivery scored it with another version of an\n  item or of the test, annulled an item of it, or left one out.",
+        "description": "Why a revision of a result was made.\n\n- `completion`: The attempt completed, which created the result.\n- `external_score`: A client supplied the scores of outcomes awaiting theirs.\n- `external_score_corrected`: A client supplied scores, one of them in the place of one supplied\n  before.\n- `rescored`: A rescoring of the delivery scored it with another version of an\n  item or of the test, annulled an item of it, or left one out.\n- `last_report`: The CAT engine of an adaptive section that the attempt left in the\n  middle of a stage answered its last report.",
         "enum": [
           "completion",
           "external_score",
           "external_score_corrected",
-          "rescored"
+          "rescored",
+          "last_report"
         ]
       },
       "RoleView": {

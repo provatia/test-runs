@@ -15,6 +15,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::endpoints::published_or_closed;
+use super::outcomes;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::kernel;
@@ -64,6 +65,9 @@ pub(crate) struct CorrectedContent {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 0)]
     marks_out_of_range: Option<i64>,
+    /// Whether it corrects an item, and a CAT engine computes a score of the
+    /// test, such as an ability, which a rescoring leaves as it was.
+    leaves_engine_score: bool,
     /// What a rescoring with the version would be refused for: empty where
     /// the kernel would accept it.
     differences: Vec<ContentDifference>,
@@ -218,6 +222,8 @@ pub(crate) async fn list(
         &corrected.data,
     )
     .await?;
+    let is_engine_scored =
+        outcomes::are_from_an_engine(&state, &client, organization, &examination).await?;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let stored: Vec<String> = corrected.data.iter().flat_map(stored_as).collect();
     let storers = list_storers(&mut transaction, &stored).await?;
@@ -238,6 +244,8 @@ pub(crate) async fn list(
             } else {
                 CorrectedKind::Item
             },
+            leaves_engine_score: is_engine_scored
+                && (content.items.as_ref()).is_none_or(|items| !items.is_empty()),
             title: content.title,
             version: content.version,
             corrected_at: content.created_at,
