@@ -213,7 +213,7 @@ test("on a break, the screen says that the time stands still, with the time left
   screen.locale = INDONESIAN;
   await screen.updateComplete;
   expect(shown(screen)).toEqual([
-    "Anda sedang istirahat. Waktu Anda berhenti.",
+    "Anda sedang istirahat. Waktu tes Anda tidak berkurang.",
     "Sisa waktu istirahat 09.00",
     "Tes ditutup untuk semua peserta 1.00.00 lagi",
     "Lanjutkan tes",
@@ -271,8 +271,8 @@ test("a break that has ended is told in the heading, which is in the status regi
   screen.snapshot = {
     breaks: { state: "none", secondsLeft: 0 },
     timers: [
-      { unit: "section", identifier: "S1", seconds: 60 },
-      { unit: "test", identifier: "T", seconds: 725 },
+      { unit: "section", identifier: "S1", seconds: 60, running: true },
+      { unit: "test", identifier: "T", seconds: 725, running: true },
     ],
     untilDeliveryEnd: 3600,
     isConnected: true,
@@ -322,7 +322,7 @@ test("a return asked for without a connection is told as asked for, and the time
 test("a limit reached without a connection is told as the end of the break, with no time left in the test, which the device cannot know", async () => {
   const screen = await placeScreen({
     breaks: { state: "running", secondsLeft: 0 },
-    timers: [{ unit: "test", identifier: "T", seconds: 725 }],
+    timers: [{ unit: "test", identifier: "T", seconds: 725, running: true }],
     untilDeliveryEnd: 3600,
     isConnected: false,
   });

@@ -140,6 +140,10 @@ export const ENGLISH = {
     savedKept:
       "Every answer saved before the end is kept. One that had not arrived by then is not.",
     askWhy: "If you do not know why, ask whoever gave you the code.",
+    /** Where the CAT engine of the last questions failed. */
+    cutShort: "Your examination ended early because of a failure.",
+    askWhatFollows:
+      "The next questions could not be chosen. Ask whoever gave you the code what happens next.",
   },
   choice: {
     keep: "Keep the result",
@@ -164,6 +168,8 @@ export const ENGLISH = {
     awaitsMark: "Awaiting a mark",
     awaitingMarks:
       "Some answers are still to be marked, so this result may change. The same code shows it later.",
+    cutShort:
+      "A failure ended part of this examination early. Ask whoever gave you the code what that means for this result.",
     rank: (rank: string, ranked: string) => `Rank ${rank} of ${ranked}`,
     rankSoFar: (rank: string, ranked: string) =>
       `Rank ${rank} of ${ranked} so far`,

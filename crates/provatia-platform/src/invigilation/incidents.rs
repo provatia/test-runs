@@ -1,6 +1,7 @@
 //! Incidents: what an invigilator or a proctoring service records of an
-//! entry while its examination is held or after it. An incident is never
-//! changed, and goes with its entry. The module owns the table `incidents`.
+//! entry, of a room, or of a whole examination while it is held or after it.
+//! An incident is never changed, and goes with its entry or its examination.
+//! The module owns the table `incidents`.
 
 use std::collections::HashMap;
 
@@ -20,44 +21,51 @@ use utoipa::ToSchema;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change_once};
-use crate::api::idempotency::{IdempotencyKey, recorded};
+use crate::api::idempotency::{IdempotencyKey, Once, recorded};
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
 use crate::api::{Created, created};
 use crate::database::{Database, read_time};
-use crate::examinations::endpoints::found;
+use crate::examinations::endpoints::{found, unknown};
 use crate::examinations::entries::endpoints::{lock_entry, readable_records};
 use crate::examinations::entries::{self, EntryQuery};
+use crate::examinations::{self, rooms};
 use crate::id::{EntryId, ExaminationId, IncidentId, OrganizationId};
 use crate::kernel::HeldIdentifier;
 use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
-use crate::staff::assignments;
+use crate::staff::assignments::{self, Room};
 
-/// What is recorded of an entry.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct NewIncident {
-    /// What happened.
-    pub(crate) text: String,
-    /// How grave it is, from 0 to 1, if the recorder rates it.
-    pub(crate) severity: Option<f64>,
-    /// The recorder's code for its kind, such as `second_person`.
-    pub(crate) code: Option<String>,
-    /// When it occurred; the time of the request for `None`.
-    pub(crate) occurred_at: Option<OffsetDateTime>,
+/// What an incident is recorded of.
+#[derive(Debug, Clone)]
+enum Concerned {
+    /// An entry.
+    Entry(EntryId),
+    /// Everybody in a room.
+    Room(Room),
+    /// Everybody in the examination.
+    Everybody,
 }
 
-/// An incident, as the API writes it. It is removed with its entry alone. Its
-/// text may hold personal data, so neither the audit trail nor the event log
-/// holds it.
+/// An incident, as the API writes it. It is removed with its entry, or, of a
+/// room or of the whole examination, with that examination. Its text may hold
+/// personal data, so neither the audit trail nor the event log holds it.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema, sqlx::FromRow)]
 pub(crate) struct Incident {
     /// Its identifier.
     #[sqlx(rename = "incident_id")]
     pub(crate) id: IncidentId,
-    /// The entry it is recorded for.
+    /// The entry it is recorded of, unless it concerns a room or the whole
+    /// examination.
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[sqlx(rename = "entry_id")]
-    pub(crate) entry: EntryId,
+    #[schema(value_type = EntryId, required = false)]
+    pub(crate) entry: Option<EntryId>,
+    /// The room it is recorded of. An incident with neither an entry nor a
+    /// room concerns the whole examination.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) room: Option<String>,
     /// The entry's attempt open when it occurred, in the kernel, if one was.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[sqlx(rename = "attempt_id", try_from = "HeldIdentifier")]
@@ -106,35 +114,40 @@ pub(crate) struct ListedIncident {
 /// The columns of an [`Incident`], named `incident`.
 macro_rules! columns {
     () => {
-        "incident.incident_id, incident.entry_id, incident.attempt_id, incident.text,
-         incident.severity, incident.code, incident.recorder AS actor,
+        "incident.incident_id, incident.entry_id, incident.room, incident.attempt_id,
+         incident.text, incident.severity, incident.code, incident.recorder AS actor,
          incident.recorder_id AS actor_id,
          incident.occurred_at, incident.recorded_at"
     };
 }
 
-/// Records `given` for `entry`, an entry of `examination`, of the
-/// organisation `organization`, which `transaction` acts for, with the
-/// attempt of the entry open when it occurred, and returns the incident. The
+/// Records `given` of `concerned` in `examination`, of the organisation
+/// `organization`, which `transaction` acts for, with the attempt of an
+/// entry open when it occurred, and returns the incident. The
 /// time of the request is the database's, by whose clock an attempt is
 /// recorded as open and as completed, and no incident occurred after it.
-pub(crate) async fn insert(
+async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
-    (examination, entry): (ExaminationId, EntryId),
-    given: &NewIncident,
+    (examination, concerned): (ExaminationId, &Concerned),
+    given: &RecordIncident,
     recorder: Actor,
 ) -> Result<Incident, sqlx::Error> {
+    let (entry, room) = match concerned {
+        Concerned::Entry(entry) => (Some(entry), None),
+        Concerned::Room(room) => (None, Some(room.as_str())),
+        Concerned::Everybody => (None, None),
+    };
     sqlx::query_as(concat!(
         "INSERT INTO incidents AS incident
              (organization_id, incident_id, entry_id, attempt_id, text, severity, code, recorder,
-              recorder_id, occurred_at, recorded_at, examination_id)
+              recorder_id, occurred_at, recorded_at, examination_id, room)
          VALUES ($1, $2, $3,
                  (SELECT attempt_id FROM entry_attempts
                   WHERE entry_id = $3 AND admitted_at <= least($9, now())
                     AND (completed_at IS NULL OR completed_at >= least($9, now()))
                   ORDER BY admitted_at DESC LIMIT 1),
-                 $4, $5, $6, $7, $8, least($9, now()), now(), $10)
+                 $4, $5, $6, $7, $8, least($9, now()), now(), $10, $11)
          RETURNING ",
         columns!()
     ))
@@ -148,6 +161,7 @@ pub(crate) async fn insert(
     .bind(recorder.id())
     .bind(given.occurred_at)
     .bind(examination)
+    .bind(room)
     .fetch_one(transaction)
     .await
 }
@@ -175,7 +189,8 @@ pub(crate) struct IncidentQuery<'a> {
     pub(crate) examination: ExaminationId,
     /// Only those of this entry, if given.
     pub(crate) entry: Option<EntryId>,
-    /// Only those of the entries in one of these rooms, if given.
+    /// Only those of these rooms, of the entries in one, and of the whole
+    /// examination, if given.
     pub(crate) rooms: Option<&'a [String]>,
     /// The page, or every incident when `None`.
     pub(crate) page: Option<PageRequest>,
@@ -201,12 +216,17 @@ pub(crate) async fn list(
     if let Some(rooms) = query.rooms {
         statement
             .push(
-                " AND incident.entry_id IN (SELECT entry_id FROM entries
-                                            WHERE examination_id = incident.examination_id
-                                              AND room = ANY(",
+                " AND (incident.entry_id IS NULL
+                       AND (incident.room IS NULL OR incident.room = ANY(",
             )
             .push_bind(rooms)
-            .push("))");
+            .push(
+                ")) OR incident.entry_id IN (SELECT entry_id FROM entries WHERE examination_id = ",
+            )
+            .push_bind(query.examination)
+            .push(" AND room = ANY(")
+            .push_bind(rooms)
+            .push(")))");
     }
     if let Some(after) = query.page.and_then(PageRequest::after) {
         statement
@@ -222,6 +242,51 @@ pub(crate) async fn list(
         statement.push(" LIMIT ").push_bind(page.rows_to_fetch());
     }
     statement.build_query_as().fetch_all(transaction).await
+}
+
+/// The incidents of `examination`, of the organisation `transaction` acts
+/// for, that concern everybody in `room`, or in none: those of that room and
+/// of the whole examination, in the order of the times they occurred.
+pub(crate) async fn list_shared(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    room: Option<&str>,
+) -> Result<Vec<Incident>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        columns!(),
+        " FROM incidents AS incident
+         WHERE incident.examination_id = $1 AND incident.entry_id IS NULL
+           AND (incident.room IS NULL OR incident.room = $2)
+         ORDER BY incident.occurred_at, incident.incident_id"
+    ))
+    .bind(examination)
+    .bind(room)
+    .fetch_all(transaction)
+    .await
+}
+
+/// Gives each incident of the first room of one of `names` of `examination`,
+/// of the organisation `transaction` acts for, the second.
+pub(crate) async fn rename_rooms(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    names: &[(&Room, &Room)],
+) -> Result<(), sqlx::Error> {
+    let (from, to): (Vec<&str>, Vec<&str>) =
+        (names.iter().map(|(from, to)| (from.as_str(), to.as_str()))).unzip();
+    sqlx::query(
+        "UPDATE incidents AS incident SET room = renamed.new_name
+         FROM unnest($2::text[], $3::text[]) AS renamed (name, new_name)
+         WHERE incident.examination_id = $1 AND incident.entry_id IS NULL
+           AND incident.room = renamed.name",
+    )
+    .bind(examination)
+    .bind(from)
+    .bind(to)
+    .execute(transaction)
+    .await?;
+    Ok(())
 }
 
 /// The characters the text of an incident holds at most.
@@ -255,8 +320,8 @@ struct RecordIncident {
 }
 
 impl RecordIncident {
-    /// The request `members` hold, made at `now`.
-    fn read(mut members: Members<ApiError>, now: OffsetDateTime) -> Result<Self, ApiError> {
+    /// What `members` hold of the incident, for a request made at `now`.
+    fn read(members: &mut Members<ApiError>, now: OffsetDateTime) -> Option<Self> {
         let text = members.required("text", |value| member::lines(value, MAX_TEXT_CHARACTERS));
         let occurred_at = members.optional("occurred_at", |value| {
             let occurred_at = member::rfc3339_time(value)?;
@@ -268,12 +333,34 @@ impl RecordIncident {
         });
         let severity = members.optional("severity", severity);
         let code = members.optional("code", |value| member::line(value, MAX_CODE_CHARACTERS));
-        members.finish(text.map(|text| Self {
-            text,
+        Some(Self {
+            text: text?,
             occurred_at,
             severity,
             code,
-        }))
+        })
+    }
+}
+
+/// A request to record an incident of a room, or of the whole examination.
+#[derive(Debug, ToSchema)]
+struct RecordSharedIncident {
+    /// The room it concerns, one of the examination, of 1 to 100 characters;
+    /// the whole examination when omitted.
+    #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 100)]
+    room: Option<Room>,
+    /// What happened.
+    #[schema(inline)]
+    #[serde(flatten)]
+    incident: RecordIncident,
+}
+
+impl RecordSharedIncident {
+    /// The request `members` hold, made at `now`.
+    fn read(mut members: Members<ApiError>, now: OffsetDateTime) -> Result<Self, ApiError> {
+        let room = members.optional("room", member::parsed);
+        let incident = RecordIncident::read(&mut members, now);
+        members.finish(incident.map(|incident| Self { room, incident }))
     }
 }
 
@@ -317,38 +404,131 @@ pub(crate) async fn record(
     members: Members<ApiError>,
 ) -> Result<Created<Incident>, ApiError> {
     let PathIds(examination, entry) = named?;
-    let read_at = format!("/v1/examinations/{examination}/entries/{entry}/record");
     let once = key.of(members.fingerprint(
         "record incident",
         &[examination.uuid().as_bytes(), entry.uuid().as_bytes()],
     ));
-    let request = RecordIncident::read(members, read_time(database.pool()).await?)?;
-    let given = NewIncident {
-        text: request.text,
-        severity: request.severity,
-        code: request.code,
-        occurred_at: request.occurred_at,
+    let mut members = members;
+    let given = RecordIncident::read(&mut members, read_time(database.pool()).await?);
+    let given = members.finish(given)?;
+    let of = (examination, Concerned::Entry(entry));
+    let incident = record_once(&database, &authenticated, &once, of, &given).await?;
+    let read_at = format!("/v1/examinations/{examination}/entries/{entry}/record");
+    Ok(created(read_at, incident))
+}
+
+#[utoipa::path(
+    post,
+    path = "/examinations/{examination}/incidents",
+    operation_id = "record_shared_incident",
+    tag = "invigilation",
+    summary = "Record an incident of a room or an examination",
+    description = "Records what happened to everybody in the room the request names or, where it names none, in the \
+                   whole examination, such as a power cut, once for all of them: the report, and the record of \
+                   each entry it concerns, list it. The examination may be of any state, a closed one included. \
+                   An invigilator or a coordinator who is not an administrator records it of a room they are \
+                   assigned to, in an examination with rooms. An incident is never changed or deleted: another \
+                   corrects it. What concerns one candidate is recorded of their entry, with which it is erased.",
+    params(
+        ("examination" = ExaminationId, Path, description = "The examination"),
+        IdempotencyKey,
+    ),
+    request_body(content = RecordSharedIncident, content_type = "application/json"),
+    responses(
+        (status = 201, description = "The incident", body = Incident, headers(
+            ("Location" = String, description = "The path of the incidents of the examination"),
+        )),
+        (status = 403, description = "no assignment of the staff member covers the room, or, where the request names none, every room, in an examination with rooms: `not_assigned`"),
+        (status = 422, description = "The examination has no such room, the text is missing, a member is outside its bounds or holds a control character, or the time is more than a minute later than the request: `invalid_request`"),
+    ),
+    security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
+)]
+pub(crate) async fn record_shared(
+    State(database): State<Database>,
+    authenticated: Authenticated,
+    key: IdempotencyKey,
+    named: Result<PathId<ExaminationId>, ApiError>,
+    members: Members<ApiError>,
+) -> Result<Created<Incident>, ApiError> {
+    let PathId(examination) = named?;
+    let once =
+        key.of(members.fingerprint("record shared incident", &[examination.uuid().as_bytes()]));
+    let RecordSharedIncident { room, incident } =
+        RecordSharedIncident::read(members, read_time(database.pool()).await?)?;
+    let of = (
+        examination,
+        room.map_or(Concerned::Everybody, Concerned::Room),
+    );
+    let incident = record_once(&database, &authenticated, &once, of, &incident).await?;
+    let read_at = format!("/v1/examinations/{examination}/incidents");
+    Ok(created(read_at, incident))
+}
+
+/// Locks `concerned` in `examination` against a change that would leave an
+/// incident of it behind, such as the renaming of its room, once `recorder`
+/// may record one of it.
+async fn lock_concerned(
+    transaction: &mut PgConnection,
+    recorder: Actor,
+    (examination, concerned): (ExaminationId, &Concerned),
+) -> Result<(), ApiError> {
+    let room = match concerned {
+        Concerned::Entry(entry) => {
+            lock_entry(transaction, recorder, examination, *entry).await?;
+            return Ok(());
+        }
+        Concerned::Room(room) => Some(room),
+        Concerned::Everybody => None,
     };
+    let held = examinations::lock_shared(transaction, examination)
+        .await?
+        .ok_or_else(|| unknown(examination))?;
+    assignments::coverage(transaction, recorder, examination)
+        .await?
+        .require(room.map(Room::as_str))?;
+    if let Some(room) = room
+        && !rooms::has(transaction, &held, room).await?
+    {
+        let fault = InvalidField::new("/room", "must be a room of the examination".to_owned());
+        return Err(RequestError::Invalid(vec![fault]).into());
+    }
+    Ok(())
+}
+
+/// Records `given` of what `of` names in its examination, once for the
+/// request `once` of `authenticated`.
+async fn record_once(
+    database: &Database,
+    authenticated: &Authenticated,
+    once: &Once,
+    of: (ExaminationId, Concerned),
+    given: &RecordIncident,
+) -> Result<Incident, ApiError> {
+    let of = (of.0, &of.1);
     let organization = authenticated.organization();
     let recorder = authenticated.actor();
-    let incident = change_once(
-        &database,
+    change_once(
+        database,
         organization,
         recorder,
         Access::Scope(Scope::InvigilationWrite),
-        &once,
+        once,
         async |transaction| {
-            lock_entry(transaction, recorder, examination, entry).await?;
-            let of = (examination, entry);
-            let incident = insert(transaction, organization, of, &given, recorder).await?;
+            lock_concerned(transaction, recorder, of).await?;
+            let incident = insert(transaction, organization, of, given, recorder).await?;
+            let mut state = json!({ "examination": of.0 });
+            match of.1 {
+                Concerned::Entry(entry) => {
+                    state["entry"] = json!(entry);
+                    state["attempt"] = json!(incident.attempt);
+                }
+                Concerned::Room(room) => state["room"] = json!(room.as_str()),
+                Concerned::Everybody => {}
+            }
             let event = Event {
                 kind: EventType::IncidentRecorded,
                 resource: incident.id.to_string(),
-                state: json!({
-                    "examination": examination,
-                    "entry": entry,
-                    "attempt": incident.attempt,
-                }),
+                state,
             };
             let record = AuditRecord::new("incident.record", &incident.id);
             Ok((
@@ -363,8 +543,7 @@ pub(crate) async fn record(
                 .ok_or_else(|| ApiError::not_found(format!("no incident is {incident}")))
         },
     )
-    .await?;
-    Ok(created(read_at, incident))
+    .await
 }
 
 /// The incidents a list is limited to.
@@ -395,7 +574,8 @@ impl IncidentFilter {
     description = "The incidents recorded in the examination, in the order of the times they occurred, a page at a \
                    time, limited to those of an entry, when given, each with its candidate's name and reference \
                    when the request also has `candidates:read`. In an examination with rooms, an invigilator or a \
-                   coordinator who is not an administrator lists those of the entries their assignments cover.",
+                   coordinator who is not an administrator lists those of the entries and the rooms their \
+                   assignments cover, and those of the whole examination.",
     params(("examination" = ExaminationId, Path, description = "The examination"), IncidentFilter, PageQuery),
     responses(
         (status = 200, description = "A page of incidents", body = Page<ListedIncident>),
@@ -442,7 +622,8 @@ pub(crate) async fn list_incidents(
             .data
             .into_iter()
             .map(|incident| {
-                let (name, reference) = names.get(&incident.entry).cloned().unzip();
+                let candidate = incident.entry.and_then(|entry| names.get(&entry));
+                let (name, reference) = candidate.cloned().unzip();
                 ListedIncident {
                     incident,
                     name,
@@ -463,7 +644,10 @@ async fn names(
     examination: ExaminationId,
     incidents: &[Incident],
 ) -> Result<HashMap<EntryId, (String, String)>, sqlx::Error> {
-    let named: Vec<EntryId> = incidents.iter().map(|incident| incident.entry).collect();
+    let named: Vec<EntryId> = incidents
+        .iter()
+        .filter_map(|incident| incident.entry)
+        .collect();
     let entries = entries::list(
         transaction,
         &EntryQuery {

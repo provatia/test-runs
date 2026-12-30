@@ -389,6 +389,8 @@ fn a_spoken_question_is_read_whichever_release_wrote_its_module() {
         Answers::Spoken(Spoken {
             prepare_seconds: 15,
             speak_seconds: 45,
+            begin_early: false,
+            playback: false,
             guide: None,
         }),
     );
@@ -407,6 +409,33 @@ fn a_spoken_question_is_read_whichever_release_wrote_its_module() {
     }
 }
 
+/// platform/questions#Spoken question at the candidate's own pace
+#[test]
+fn a_spoken_question_states_what_it_lets_its_candidate_do_and_nothing_else() {
+    for (begin_early, playback) in [(false, false), (true, false), (false, true)] {
+        let spoken = question(
+            Some(points("5")),
+            Answers::Spoken(Spoken {
+                prepare_seconds: 420,
+                speak_seconds: 180,
+                begin_early,
+                playback,
+                guide: None,
+            }),
+        );
+        let document = spoken.document(&identifier("q1"));
+        for (attribute, stated) in [
+            ("data-begin-early", begin_early),
+            ("data-playback", playback),
+        ] {
+            let written = document.contains(&format!("{attribute}=\"true\""));
+            assert_eq!(written, stated, "{document}");
+            assert_eq!(document.contains(attribute), stated, "{document}");
+        }
+        assert_eq!(Question::read(&document), Ok(spoken));
+    }
+}
+
 /// platform/questions#Essay
 #[test]
 fn an_answer_that_a_marker_scores_states_its_range_and_hides_its_guide() {
@@ -419,6 +448,8 @@ fn an_answer_that_a_marker_scores_states_its_range_and_hides_its_guide() {
     let spoken = Answers::Spoken(Spoken {
         prepare_seconds: 15,
         speak_seconds: 45,
+        begin_early: false,
+        playback: false,
         guide: Some(guide),
     });
     for answers in [essay, spoken] {

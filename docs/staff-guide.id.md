@@ -514,7 +514,7 @@ Soal yang ternyata salah masih bisa [diperbaiki](#memperbaiki-soal), sebelum har
 
 Bila pesertanya belum ada, tekan **Terbitkan tanpa peserta**, misalnya untuk tes yang dijual [satu per satu](#menjual-tes-satu-per-satu).
 
-Bila tesnya tidak bisa ditampilkan kepada peserta, layar menyebut sebabnya. Bila soal tesnya dipilih layanan lain, isi data layanan itu di **Mesin CAT**, lalu terbitkan lagi.
+Bila tesnya tidak bisa ditampilkan kepada peserta, layar menyebut sebabnya. Bila soal tesnya dipilih layanan lain, isi data layanan itu di **Mesin CAT**, lalu terbitkan lagi. Layanan itu tidak diberi tahu siapa yang pernah mengerjakan tesnya, jadi bisa saja memilih soal yang sama untuknya: untuk percobaan kedua, pakai tes dengan soal lain.
 
 ### Membuat ujian lain seperti ini
 
@@ -594,9 +594,13 @@ Tekan namanya, dari **Periksa satu per satu** atau dari **Semua peserta**, yang 
 
 **Semua yang terjadi** mencantumkan setiap langkah peserta, dari memasukkan kode sampai selesai.
 
+Peserta yang muncul di **Periksa satu per satu** sebagai "menunggu mesin CAT selama …" belum mendapat soal berikutnya, karena layanan yang memilihnya gagal. Tidak ada yang perlu ditekan: beri tahu pengelola instalasi ini. Waktunya berhenti, layarnya mengatakan begitu, dan ujiannya berlanjut sendiri begitu layanan itu menjawab. Setelah 10 menit, subbagiannya [berakhir lebih awal](#bila-satu-subbagian-terpotong).
+
 ### Seluruh ruang
 
 **Seluruh ruang** memuat **Jeda semua … orang**, **Lanjutkan semua … orang yang dijeda**, dan **Tambahan waktu untuk semua**, misalnya saat alarm kebakaran. Bila ada yang belum berhasil, "Ini belum berhasil untuk:" menyebut pesertanya.
+
+**Catat kejadian**, di sana dan di bawah **Yang dicatat**, menyimpan satu kali apa yang dialami semua orang, misalnya alarm itu: pilih ruangnya, atau **Seluruh ujian**, di **Siapa yang mengalaminya**. Berita acara dan riwayat setiap pesertanya memuatnya. Yang menyangkut satu peserta saja, catat pada peserta itu.
 
 Selama semua ruang dijeda, peserta yang belum mulai juga tidak bisa mulai, termasuk setelah Anda melanjutkan peserta satu per satu: layar menulis "Tidak ada yang bisa mulai sampai ujian dilanjutkan untuk semua." Tekan **Lanjutkan untuk semua** untuk mengakhirinya. Tombol itu ada pada administrator dan siapa pun yang ditugaskan ke semua ruang.
 
@@ -638,7 +642,7 @@ Dalam ujian yang dikerjakan di Safe Exam Browser, peserta keluar dari browser le
 
 Ujian tertutup sendiri setelah tidak ada lagi yang bisa mulai dan yang mengerjakan. Bila tidak ada batas waktu yang mengakhiri tesnya, satu peserta saja bisa membuatnya tetap terbuka: setelah tidak ada lagi yang bisa mulai, halaman ujian menulis berapa yang masih mengerjakan, dan menawarkan **Tutup ujian**. Untuk menutupnya lebih awal, tekan **Lainnya** › **Tutup ujian** di halaman ujian. Di sana tertulis berapa orang yang masih mengerjakan, dan berapa yang masih bisa mulai. Setelah Anda pastikan, ujian mereka langsung berakhir dengan jawaban yang tersimpan, dan ujiannya tidak bisa dibuka lagi. **Pengawasan** menampilkan "Ujian sudah bisa ditutup." begitu semua orang di semua ruang selesai, dan tidak ada lagi yang masih punya kesempatan mengerjakan.
 
-Setelah ujian ditutup, **Berita acara** di halaman ujian menampilkan siapa yang tidak ikut, **Daftar hadir**, **Kejadian**, dan **Tanda tangan**. Sebuah ruang punya berita acara sendiri begitu jamnya lewat dan semua di dalamnya selesai, selagi ruang lain masih mengerjakan: pengawasnya membukanya dari **Pengawasan**, atau dari halaman ujian, dan menandatangani untuk ruangnya saja. Berita acara seluruh ujian lalu memuat tanda tangan mereka.
+Setelah ujian ditutup, **Berita acara** di halaman ujian menampilkan siapa yang tidak ikut, **Daftar hadir**, **Kejadian**, termasuk subbagian siapa yang terpotong gangguan mesin CAT, dan **Tanda tangan**. Sebuah ruang punya berita acara sendiri begitu jamnya lewat dan semua di dalamnya selesai, selagi ruang lain masih mengerjakan: pengawasnya membukanya dari **Pengawasan**, atau dari halaman ujian, dan menandatangani untuk ruangnya saja. Berita acara seluruh ujian lalu memuat tanda tangan mereka.
 
 1. Baca berita acaranya. **Cetak** mencetaknya.
 2. Tekan **Tandatangani berita acara**. Nama Anda dan waktunya ditambahkan. Bila berita acara berubah setelah Anda membukanya, halaman menampilkan yang terbaru dan belum menandatanganinya: baca lagi, lalu tekan sekali lagi.
@@ -710,13 +714,13 @@ Bila ujian itu menerbitkan laporan skor, **Unduh laporan skor** di samping naman
 
 ### Mengisi skor yang belum masuk
 
-Mesin CAT dari tes adaptif bisa saja tidak memberikan skor yang seharusnya. Hasilnya lalu bertuliskan "Menunggu skor tes", dan tidak dirilis. Buka hasilnya. Di **Skor yang belum masuk**, isi skornya dan tekan **Isi skor ini**, atau tekan **Tiadakan** bila memang tidak ada. Untuk skor dari tahap sebelumnya, misalnya "Nilai SKD", tekan **Isi di halaman peserta** di situ.
+Mesin CAT dari tes adaptif menghitung jawaban terakhir setelah peserta selesai, biasanya dalam sedetik. Sampai saat itu hasilnya bertuliskan "Menunggu skor tes", dan tidak dirilis. Bila skornya tidak kunjung masuk, tanyakan kepada pengelola mesin itu, lalu buka hasilnya. Di **Skor yang belum masuk**, isi skornya dan tekan **Isi skor ini**, atau tekan **Tiadakan** bila memang tidak ada. Untuk skor dari tahap sebelumnya, misalnya "Nilai SKD", tekan **Isi di halaman peserta** di situ.
 
 Setelah itu, **Ubah** di samping skornya memperbaiki yang salah. Bila hasilnya sudah dirilis, halamannya juga meminta alasan perubahannya: yang mempertanggungjawabkan hasil itu membacanya di **Bagaimana hasil ini terjadi**.
 
 ### Bila satu subbagian terpotong
 
-Mesin CAT yang gagal selama 10 menit mengakhiri subbagiannya lebih awal, dan peserta melanjutkan sisanya. Skornya lalu hanya menghitung soal yang sempat ia terima. Daftar hasil menampilkan "terpotong gangguan" pada namanya, dan hasilnya menyebut subbagian itu. Bila ia perlu mengerjakan lagi, [buat ujian lain seperti ini](#membuat-ujian-lain-seperti-ini) sebelum merilisnya.
+Mesin CAT yang gagal selama 10 menit mengakhiri subbagiannya lebih awal, dan peserta melanjutkan sisanya. Skornya menyusul begitu mesin itu menjawab lagi, atau setelah [Anda isi](#mengisi-skor-yang-belum-masuk). Daftar hasil menampilkan "terpotong gangguan" pada namanya, hasilnya dan [berita acara](#penutupan-dan-berita-acara) menyebut subbagian itu, dan peserta membaca bahwa sebagian ujiannya berakhir lebih awal karena gangguan. Bila ia perlu mengerjakan lagi, [buat ujian lain seperti ini](#membuat-ujian-lain-seperti-ini) sebelum merilisnya.
 
 ### Mengoreksi skor
 
@@ -755,7 +759,7 @@ Soal yang tidak punya jawaban benar dianulir, dan tidak perlu versi baru:
 1. Di halaman soalnya, tekan **Semua dapat poinnya** di sebelah ujiannya.
 2. Jendelanya menyebutkan berapa orang mendapat berapa poin. Isi alasannya, lalu tekan tombol pertama.
 
-Semua yang mendapat soal itu mendapat poinnya, apa pun jawabannya, juga yang tidak pernah membukanya. Yang masih mengerjakan mendapatnya setelah selesai. Setiap hasil lalu menyebutkan siapa yang memberikannya, kapan, dan mengapa. Nilai dari penilai [dikoreksi](#mengoreksi-skor) dengan tangan. Jangan pakai soal itu lagi di tes berikutnya.
+Semua yang mendapat soal itu mendapat poinnya, apa pun jawabannya, juga yang tidak pernah membukanya. Skor yang dihitung mesin CAT [tidak ikut berubah](#bila-skornya-dari-mesin-cat). Yang masih mengerjakan mendapatnya setelah selesai. Setiap hasil lalu menyebutkan siapa yang memberikannya, kapan, dan mengapa. Nilai dari penilai [dikoreksi](#mengoreksi-skor) dengan tangan. Jangan pakai soal itu lagi di tes berikutnya.
 
 Hasil yang sudah dirilis ikut berubah. Nilai dari penilai tetap, kecuali yang tidak diizinkan versi itu, misalnya 4 poin padahal versi itu memberi paling banyak 2. Layar menyebutkannya sebelum Anda menekan: "… jawaban punya nilai yang tidak diizinkan versi ini." Jawaban itu menunggu penilai lagi, dan sampai dinilai, pesertanya tidak punya skor dan peringkat. Bila poinnya keliru, perbaiki lalu hitung ulang lagi: nilai yang semula kembali dihitung, kecuali jawabannya sudah dinilai lagi sejak itu.
 
@@ -763,7 +767,7 @@ Hasil yang sudah dirilis ikut berubah. Nilai dari penilai tetap, kecuali yang ti
 
 Peserta yang skornya tetap bisa berganti peringkat, karena peserta lain bergeser. Pada ujian dengan skor kohort, daftarnya muncul setelah skor itu dihitung lagi, dalam semenit.
 
-Beberapa soal hasil impor tetap memakai skor lama, dan **Hasil** lalu menyebutkan "Hitung ulang menyisakan skor lama di … hasil."
+Beberapa soal hasil impor tetap memakai skor lama, begitu juga [yang dihitung mesin CAT](#bila-skornya-dari-mesin-cat). **Hasil** lalu menyebutkan "Hitung ulang menyisakan skor lama di … hasil."
 
 1. Tekan **Tampilkan yang ini saja**, lalu tekan nama pesertanya. Soalnya menyebutkan versi mana yang tidak menilainya, dan alasannya.
 2. Bila skornya salah, tekan **Perbaiki …**, ubah soalnya sampai dapat menilainya, lalu hitung ulang. Hanya nilai dari penilai yang dapat [dikoreksi](#mengoreksi-skor) dengan tangan.
@@ -773,3 +777,11 @@ Beberapa soal hasil impor tetap memakai skor lama, dan **Hasil** lalu menyebutka
 | Memberi petunjuk di antara percobaan | Peserta yang mencoba lebih dari sekali, karena hanya jawaban terakhir yang disimpan | Tidak memberi petunjuk di antara percobaan, dan menilai semua peserta dari jawaban terakhirnya |
 | Menampilkan angka yang berbeda bagi tiap peserta | Peserta yang akan melihat angka lain dengan versi itu | Menampilkan angka yang sama, dan hanya memperbaiki penskorannya |
 | Punya jawaban yang tidak dapat dibaca saat ujian berakhir | Peserta itu, yang belum punya skor untuk soal tersebut | Tidak ada. Tekan **Perbaiki …**, lalu **Semua dapat poinnya** |
+
+#### Bila skornya dari mesin CAT
+
+Pada tes adaptif, mesin CAT menghitung skor seperti kemampuan dari jawaban dengan poinnya saat ujian. Bila Anda memperbaiki kunci atau memberi semua orang poin sebuah soal, poin soal itu berubah, tetapi kemampuannya tidak. Peserta yang jawabannya dinilai keliru oleh kunci lama bisa saja lulus atau gagal karenanya.
+
+1. Di **Hasil**, tekan **Tampilkan yang ini saja**, lalu tekan nama pesertanya. Di bawah skor seperti itu tertulis "Skor ini masih skor sebelum hitung ulang."
+2. Minta pengelola mesin itu menghitungnya lagi. Ia memerlukan tesnya, yang Anda [ekspor](#mengekspor-atau-menghapus), dan poin setiap soal yang didapat peserta, dari hasilnya atau, untuk beberapa peserta, dari **Unduh … hasil sebagai QTI**.
+3. Tekan **Ubah** di samping skornya, isi yang baru, lalu tekan **Isi skor ini**. Isi juga bila skornya tetap sama, supaya keterangan itu hilang.

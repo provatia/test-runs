@@ -77,6 +77,9 @@ use crate::tenancy::scope::Scope;
                    by a weight that was wrong keeps its items.\n\
                    - A templated item is scored by the values its candidate was shown, and a context variable by the \
                    value supplied, or else by the version's default.\n\
+                   - What a CAT engine set, such as an ability, stays: the engine is asked for nothing, and the \
+                   result names in `outdated_outcomes` each that it set by a score which has changed since. A last \
+                   report still owed to the engine tells the scores as they become.\n\
                    - An item that the version cannot score keeps its score, and the result says why in `left_out`.\n\
                    - An external score outside the range that the version gives its outcome is let go: the outcome \
                    awaits another, and the result is not final until it has one.\n\

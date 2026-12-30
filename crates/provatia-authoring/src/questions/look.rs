@@ -12,7 +12,7 @@ use super::tree::Element;
 
 /// The classes and settings that the kind of a question gives its
 /// interaction, which are no look.
-const OF_KINDS: [&str; 9] = [
+const OF_KINDS: [&str; 11] = [
     "qti-match-tabular",
     "qti-counter-up",
     "data-counter-unit",
@@ -20,6 +20,8 @@ const OF_KINDS: [&str; 9] = [
     "data-greatest-words",
     "data-preparation-seconds",
     "data-response-seconds",
+    "data-begin-early",
+    "data-playback",
     "data-min-selections-message",
     "data-max-selections-message",
 ];

@@ -359,6 +359,11 @@ export const ENGLISH_STRINGS = {
     /** The attempt awaits a stage of an adaptive section. */
     awaitingStage:
       "The next question is being chosen. It appears here by itself.",
+    /** Follows `awaitingStage` where the time of the test rests meanwhile. */
+    timeRests: "Your time stands still.",
+    /** Follows both once the stage is late. */
+    lateStage:
+      "This takes longer than it should. Leave this page open, and tell whoever gave you the test.",
     /** The question may not be reviewed, and its last attempt is over. */
     handedIn: "This question is handed in, and is not shown again.",
     opening:
@@ -369,6 +374,7 @@ export const ENGLISH_STRINGS = {
       time_limit_elapsed: "Your time is up.",
       terminated: "Your test was ended.",
       delivery_ended: "Time is up for everyone.",
+      section_cut_short: "Your test ended early because of a failure.",
     },
     allSaved: "All your answers are saved.",
     sending: "Your last answer is still being sent. Leave this page open.",

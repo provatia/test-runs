@@ -19,7 +19,7 @@ export PROVATIA_TEST_S3_ENDPOINT=http://127.0.0.1:8334
 
 On macOS, Chromium asks the system for a microphone even for its fake one, which the tests of recording use: the terminal they run from needs access to the microphone (System Settings, Privacy & Security, Microphone), or they wait for it to the end of their time. WebKit plays the recordings of the staff interface's tests aloud there.
 
-On Linux without a sound device, Firefox plays no recording, as the unit tests of the player's components and the suite [`access`](../tools/end-to-end/README.md#access) need: `pulseaudio --start` gives it one that leads nowhere.
+On Linux without a sound device, Firefox plays no recording, as the unit tests of the player's components and the suite [`simulations`](../tools/end-to-end/README.md#engines) need: `pulseaudio --start` gives it one that leads nowhere.
 
 ## Commands
 
@@ -80,7 +80,7 @@ CI runs the same commands (`.github/workflows/ci.yml`), and `scripts/changed-par
 | npm packages alone | The same with the tests and the galleries of every npm package in place of the crates' |
 | Anything else | Everything |
 
-A machine runs one line of the suites in `scripts/test-with-kernel.sh`: keep the lines about as long as one another when a suite grows.
+A machine runs one line of the suites in `scripts/test-with-kernel.sh`: keep the lines about as long as one another when a suite grows, and move a testing programme of the suite `simulations` from one to another.
 
 The advisories and the licences of the dependencies, and the layers of the crates, are read when a manifest changes, and once a day besides (`.github/workflows/dependencies.yml`); GitHub ends the daily runs of a public repository in which nothing has happened for 60 days, and tells whoever last changed their time when one fails ([Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
 
@@ -92,7 +92,7 @@ The advisories and the licences of the dependencies, and the layers of the crate
 |---|---|
 | `scripts/test-kernel-api-guide.ts`, `scripts/test-platform-api-guide.ts` | Every shell block of the two API guides, in order, each printing the output its page shows after it |
 | `test-kernel` of the [npm packages](../packages/) | The client, the attempt controller, the components, the player, and the pages of both interfaces, in a browser whose page has another origin than the kernel |
-| [`tools/end-to-end`](../tools/end-to-end/README.md) | A launch through the LTI tool, answered and scored; attempts through the API alone, with templates, adaptive sections, interventions, rescoring, and erasure; an examination held through both interfaces, from its content to its released results; each reference simulation of `programmes/` taken as its candidates take it, with every verdict judged against its runs; and each taken again with the keyboard alone and by touch on a small screen. In Chromium, and in Firefox and WebKit too [what can break in one engine alone](../tools/end-to-end/README.md#engines) |
+| [`tools/end-to-end`](../tools/end-to-end/README.md) | A launch through the LTI tool, answered and scored; attempts through the API alone, with templates, adaptive sections, interventions, rescoring, and erasure; an examination held through both interfaces, from its content to its released results; and each reference simulation of `programmes/` taken as its journey sheet says, with the verdicts on its runs, and with the keyboard alone and by touch on a small screen. In Chromium, and in Firefox and WebKit too [what can break in one engine alone](../tools/end-to-end/README.md#engines) |
 | `against_kernel` of `provatia-kernel-client`, `provatia-lti-tool`, and `provatia-platform` | What each does with a real kernel, and that it sends only requests the API description documents |
 
 ## Screen reader run

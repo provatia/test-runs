@@ -76,6 +76,8 @@ export function spokenMembers(asked: Asked): object {
   return {
     prepare_seconds: whole(asked.prepareSeconds),
     speak_seconds: whole(asked.speakSeconds),
+    ...(asked.beginEarly ? { begin_early: true } : {}),
+    ...(asked.playback ? { playback: true } : {}),
     ...guideMember(asked),
   };
 }
@@ -84,11 +86,15 @@ export function spokenMembers(asked: Asked): object {
 export function spokenOf({
   prepare_seconds: prepare,
   speak_seconds: speak,
+  begin_early: beginEarly = false,
+  playback = false,
   guide,
 }: Stated<"spoken">): Partial<Asked> {
   return {
     prepareSeconds: prepare.toString(),
     speakSeconds: speak.toString(),
+    beginEarly,
+    playback,
     guide: guide ?? "",
   };
 }

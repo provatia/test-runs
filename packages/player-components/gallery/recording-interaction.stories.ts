@@ -7,6 +7,8 @@ import { type InteractionArguments, showInteraction } from "./support.ts";
 interface Arguments extends InteractionArguments {
   /** The prompt of the interaction. */
   readonly prompt: string;
+  /** Whether the candidate may end the recording, and hear it. */
+  readonly playback: boolean;
 }
 
 type Story = StoryObj<Arguments>;
@@ -18,7 +20,7 @@ type Story = StoryObj<Arguments>;
 function render(story: Arguments): HTMLElement {
   return showInteraction(
     "provatia-recording-interaction",
-    `<qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="urn:provatia:interaction:recording" data-preparation-seconds="15" data-response-seconds="45"><qti-prompt>${story.prompt}</qti-prompt><qti-interaction-modules><qti-interaction-module id="recording" primary-path="modules/recording"/></qti-interaction-modules><qti-interaction-markup/></qti-portable-custom-interaction>`,
+    `<qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="urn:provatia:interaction:recording" data-preparation-seconds="15" data-response-seconds="45" data-playback="${String(story.playback)}"><qti-prompt>${story.prompt}</qti-prompt><qti-interaction-modules><qti-interaction-module id="recording" primary-path="modules/recording"/></qti-interaction-modules><qti-interaction-markup/></qti-portable-custom-interaction>`,
     ["single", "file"],
     "button",
     story,
@@ -60,6 +62,7 @@ const META: Meta<Arguments> = {
   },
   args: {
     prompt: "Describe the town you grew up in.",
+    playback: false,
   },
 };
 
@@ -70,6 +73,11 @@ export const Refused: Story = {};
 
 /** The answer is recorded. */
 export const Recorded: Story = { args: { responses: RECORDED } };
+
+/** The answer is recorded, and the candidate may hear it. */
+export const Playback: Story = {
+  args: { responses: RECORDED, playback: true },
+};
 
 /** The item takes no answer any more, and none was recorded. */
 export const ReadOnly: Story = { args: { readOnly: true } };

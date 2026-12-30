@@ -1,5 +1,5 @@
-import { asError, givenFile } from "@provatia/attempt-controller";
-import type { FileId, QtiValue } from "@provatia/kernel-client";
+import { asError } from "@provatia/attempt-controller";
+import type { QtiValue } from "@provatia/kernel-client";
 import { NOTICE } from "@provatia/tokens/parts/notice";
 import { css, html, nothing, type PropertyValues } from "lit";
 
@@ -7,7 +7,7 @@ import { loadedUrl } from "../content/html-subset.js";
 import { PICTURE } from "../content/picture-styles.js";
 import { valuesOf } from "../content/response-values.js";
 import { UnloadableImageError } from "../errors.js";
-import { RenderingFailedEvent, RetrieveFileEvent } from "../events.js";
+import { RenderingFailedEvent } from "../events.js";
 import { activates } from "./activation.js";
 import { DelayedReport } from "./delayed-report.js";
 import { followDrag, startsDrag } from "./dragging.js";
@@ -19,6 +19,7 @@ import {
   type Point,
   pointAt,
 } from "./graphic.js";
+import { heldBytes, type HeldFile } from "./held-file.js";
 import {
   INTERACTION_STYLES,
   InteractionElement,
@@ -37,12 +38,6 @@ const ENCODED_TYPES: Readonly<Record<string, string>> = {
   jpeg: "image/jpeg",
   webp: "image/webp",
 };
-
-/** A drawing in a response, with its bytes in base64 or its identifier. */
-interface HeldFile {
-  readonly id?: FileId;
-  readonly data?: string;
-}
 
 /**
  * The drawing interaction: the candidate draws lines on an image, its canvas,
@@ -272,7 +267,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
     if (!isDrawn) {
       return;
     }
-    const drawing = await this.#bytes()
+    const drawing = await heldBytes(this, this.#shown)
       .then((bytes) => createImageBitmap(bytes))
       .catch(asError);
     if (restoration !== this.#restorations) {
@@ -289,27 +284,6 @@ class ProvatiaDrawingInteraction extends InteractionElement {
       this.#isStale = true;
     }
     this.requestUpdate();
-  }
-
-  /**
-   * The bytes of the drawing the response holds: those given with it, or else
-   * those the host gives of the file it names.
-   */
-  async #bytes(): Promise<Blob> {
-    const response = this.#shown;
-    const given = response === undefined ? undefined : givenFile(response);
-    if (given !== undefined) {
-      return given.file;
-    }
-    const [file] = valuesOf(response, "file") as HeldFile[];
-    if (file?.id !== undefined) {
-      const asked = new RetrieveFileEvent(file.id);
-      this.dispatchEvent(asked);
-      if (asked.bytes !== undefined) {
-        return asked.bytes;
-      }
-    }
-    throw new TypeError("no host gives the bytes of the drawing");
   }
 
   /** Asks again for the drawing, as the candidate asks for it. */

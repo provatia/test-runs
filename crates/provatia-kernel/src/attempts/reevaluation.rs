@@ -12,6 +12,7 @@ use utoipa::ToSchema;
 
 use super::result::RevisedBy;
 use super::session::AttemptSession;
+use super::stages;
 use crate::api::problem::ApiError;
 use crate::content::cached_test::CachedTest;
 use crate::content::test_content::{self, ItemReplacement, Replacements};
@@ -82,7 +83,8 @@ pub(super) async fn replacements(
 /// and of the test's scoring; `None` when they reflect the latest rescoring.
 /// An item with a session that the version of a rescoring cannot score, as
 /// [`refusal`] finds, is left out of that rescoring, and keeps its outcomes
-/// or takes those of an earlier one. The delivery's row is locked FOR SHARE
+/// or takes those of an earlier one. A last report still owed to a CAT engine
+/// tells the outcomes as they become. The delivery's row is locked FOR SHARE
 /// until the transaction ends, so a rescoring recorded later waits for it.
 pub(super) async fn reevaluate(
     transaction: &mut Transaction,
@@ -182,6 +184,7 @@ pub(super) async fn reevaluate(
     attempt.record.refused_rescorings = refused;
     attempt.record.replacements = replacements;
     attempt.record.left_out = left_out;
+    stages::correct_reports(transaction, attempt).await?;
     Ok(Some(RevisedBy::Rescoring {
         items,
         test_version: attempt

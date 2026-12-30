@@ -543,6 +543,8 @@ test("a question that states everything keeps it all where its explanation alone
     kind: "spoken",
     prepare_seconds: 10,
     speak_seconds: 20,
+    begin_early: true,
+    playback: true,
     guide: "<p>Two reasons.</p>",
   };
   const pairs: WholeOf<"statements"> = { ...statements, as_pairs: true };

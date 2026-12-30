@@ -11,6 +11,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::endpoints::published_or_closed;
+use super::outcomes;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::kernel;
@@ -111,6 +112,9 @@ pub(crate) struct AnnulmentOfQuestion {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     maximum: Option<f64>,
+    /// Whether a CAT engine computes a score of the test, such as an ability,
+    /// which stays as it was.
+    leaves_engine_score: bool,
     /// Why the question cannot be annulled; absent where it can.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
@@ -145,7 +149,7 @@ pub(crate) async fn get(
 ) -> Result<Json<AnnulmentOfQuestion>, ApiError> {
     let organization = authenticated.organization();
     let read = (examination, Scope::ResultsWrite);
-    let (mut transaction, _, delivery) =
+    let (mut transaction, held, delivery) =
         published_or_closed(&state, organization, authenticated.actor(), read).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
@@ -159,7 +163,10 @@ pub(crate) async fn get(
             }
             _ => kernel::failure(&error),
         })?;
+    let leaves_engine_score =
+        outcomes::are_from_an_engine(&state, &client, organization, &held).await?;
     Ok(Json(AnnulmentOfQuestion {
+        leaves_engine_score,
         candidates: annulment.candidates,
         still_writing: annulment.candidates_open,
         maximum: annulment.maximum_score,

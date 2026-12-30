@@ -41,7 +41,7 @@ impl TestSession {
                 break;
             }
             self.parts_ended.insert(part.identifier.clone());
-            self.pass_adaptive_of(&part.identifier);
+            self.leave_adaptive(|adaptive| adaptive.test_part == part.identifier);
             while self.test_part_at(content, from) == Some(&part.identifier) {
                 from += 1;
             }
@@ -71,7 +71,7 @@ impl TestSession {
         for position in from.unwrap_or(end + 1)..=end {
             for test_part in self.parts_at(content, position) {
                 if !self.holds_once(content, &test_part, &mut evaluated) {
-                    self.pass_adaptive_of(&test_part);
+                    self.leave_adaptive(|adaptive| adaptive.test_part == test_part);
                     continue;
                 }
                 let opens = self.schedule.get(&test_part).map(|window| window.opens);
@@ -117,14 +117,6 @@ impl TestSession {
             .collect();
         parts.dedup();
         parts
-    }
-
-    /// Ends the adaptive sections of the test part `test_part`, which the
-    /// session leaves or does not enter.
-    pub(super) fn pass_adaptive_of(&mut self, test_part: &Identifier) {
-        for adaptive in &mut self.adaptive {
-            adaptive.ended |= adaptive.test_part == *test_part;
-        }
     }
 
     /// Takes up at `at` the session suspended while it awaited the opening

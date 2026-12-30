@@ -218,8 +218,15 @@ Where a rescoring leaves an item out of a result (`specs/kernel/results` "Items 
 - **WHEN** that examination is then rescored with a version of the item that is not adaptive
 - **THEN** the result of the first candidate has the score of their last answer and names no version it was not scored with
 
+### Requirement: Scores of a CAT engine a rescoring left
+Where a rescoring or an annulment outdates an outcome that a CAT engine computed (`specs/kernel/results` "Rescoring of an adaptive section"), the result of the attempt SHALL say so of the outcome, until a value is given for it, the same one included ("Giving an outcome a CAT engine left out" of `specs/platform/results`). What is read before a question is annulled, and each corrected question of "What was corrected since an examination", SHALL say whether the test has such an outcome.
+
+#### Scenario: Key corrected in an adaptive test
+- **WHEN** an administrator corrects the key of a question by which a CAT engine computed a candidate's `THETA` of 0.4, rescores the examination, and then gives `THETA` 0.4 again
+- **THEN** the list of corrected content says before that such a score stays, the result names `THETA` as outdated and counts among those with a score left once rescored, and neither once it is given
+
 ### Requirement: Results with a score a rescoring left
-The results of an examination and those of a candidate record SHALL say of each attempt whether a rescoring left the score of an item of it ("Scores a rescoring left"), or the last one skipped it (`specs/kernel/results` "Attempts that cannot be re-evaluated"), and those of an examination SHALL be filterable by it. Counting a release SHALL state of how many results of the examination, but those cancelled, that is so.
+The results of an examination and those of a candidate record SHALL say of each attempt whether a rescoring left the score of an item of it ("Scores a rescoring left"), or of a CAT engine, or the last one skipped it (`specs/kernel/results` "Attempts that cannot be re-evaluated"), and those of an examination SHALL be filterable by it. Counting a release SHALL state of how many results of the examination, but those cancelled, that is so.
 
 #### Scenario: Results with a score left counted and found
 - **WHEN** a rescoring left the score of one of the two results of an examination, and that of a cancelled one, and a later rescoring then scores each

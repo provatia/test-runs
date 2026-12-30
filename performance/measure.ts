@@ -83,12 +83,21 @@ const checks = names.map((name): [string, Check] => {
 if (!values.short) {
   await untilIdle(0);
 }
+/** The model of this computer's processor, which Node.js reads on no Linux of Arm. */
+function processor(): string {
+  const model = cpus()[0]?.model ?? "unknown";
+  if (model !== "unknown") {
+    return model;
+  }
+  const described = execFileSync("lscpu", { encoding: "utf8" });
+  return /^Model name:\s*(.+)$/m.exec(described)?.[1] ?? model;
+}
 const revision = execFileSync(
   "git",
   ["describe", "--always", "--dirty", "--exclude=*"],
   { encoding: "utf8" },
 ).trim();
-const condition = `${new Date().toISOString().slice(0, 10)}, ${revision}, ${cpus()[0]?.model ?? "unknown"}`;
+const condition = `${new Date().toISOString().slice(0, 10)}, ${revision}, ${processor()}`;
 await build();
 for (const [name, check] of checks) {
   console.log(`\n${name}`);

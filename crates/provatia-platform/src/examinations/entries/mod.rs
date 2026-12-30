@@ -24,10 +24,10 @@ use crate::kernel::HeldIdentifier;
 use crate::records::Event;
 use crate::records::event_type::EventType;
 
-pub(crate) use self::attempts::{AdmittedAttempt, AttemptEnd, Choice, CompletedBy};
+pub(crate) use self::attempts::{AdmittedAttempt, AttemptEnd, Choice};
 pub(crate) use self::attempts::{
     ReadOutcomes, awaits_cohort_score, list_attempts, list_attempts_of_each,
-    list_awaiting_outcomes, list_completed_attempts, list_documented_attempts,
+    list_awaiting_outcomes, list_completed_attempts, list_documented_attempts, list_ended_by_close,
     list_granting_breaks, list_kept_revisions, list_unfinalized_attempts, load_last_end,
     load_open_attempt, remove_awaiting_outcome, update_chosen, update_completed_at,
     update_finalized_at, update_outcomes, update_skipped,
@@ -84,7 +84,10 @@ provatia_api::named_values! {
         Suspended = "suspended",
         /// It is admitted, and its candidate is on a break.
         OnBreak = "on_break",
-        /// It is admitted, and its open attempt is not suspended.
+        /// It is admitted, and its candidate waits for a CAT engine that
+        /// fails.
+        AwaitingEngine = "awaiting_engine",
+        /// It is admitted, and its open attempt goes on.
         Writing = "writing",
         /// It is admitted, and has no open attempt.
         NotStarted = "not_started",

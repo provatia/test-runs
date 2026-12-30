@@ -232,7 +232,8 @@ fn essay<E: From<RequestError>>(members: &mut Members<E>, scope: &mut Scope) -> 
     }
 }
 
-/// How long a candidate prepares and speaks, and the guide for markers.
+/// How long a candidate prepares and speaks, what they may do meanwhile, and
+/// the guide for markers.
 fn spoken<E: From<RequestError>>(members: &mut Members<E>, scope: &mut Scope) -> Option<Spoken> {
     let seconds = |least: i32| {
         move |value: &Value| {
@@ -242,10 +243,14 @@ fn spoken<E: From<RequestError>>(members: &mut Members<E>, scope: &mut Scope) ->
     };
     let prepare_seconds = members.required("prepare_seconds", seconds(0));
     let speak_seconds = members.required("speak_seconds", seconds(1));
+    let begin_early = members.optional("begin_early", member::boolean);
+    let playback = members.optional("playback", member::boolean);
     let guide = members.optional("guide", |value| silent_text(value, scope));
     Some(Spoken {
         prepare_seconds: prepare_seconds?,
         speak_seconds: speak_seconds?,
+        begin_early: begin_early.unwrap_or_default(),
+        playback: playback.unwrap_or_default(),
         guide,
     })
 }

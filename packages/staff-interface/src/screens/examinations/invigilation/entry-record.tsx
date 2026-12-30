@@ -51,6 +51,14 @@ export function movedText({
   return `${title}: ${reason}`;
 }
 
+/** To whom `incident` happened, where it was not one candidate. */
+export function severalOf(
+  { room }: Pick<Incident, "room">,
+  words: ExaminationsStrings["incidents"],
+): string {
+  return room ?? words.wholeExamination;
+}
+
 /** What was written down of `incident`. */
 export function Written({
   incident: { text, severity, code },
@@ -82,7 +90,7 @@ function Details({
   readonly happening: Happening;
   readonly unitName: (identifier: string) => string;
 }): ReactNode {
-  const { marking } = examinationsStrings.useStrings();
+  const { incidents, marking } = examinationsStrings.useStrings();
   const language = useLanguage();
   const {
     incident,
@@ -110,6 +118,9 @@ function Details({
       {seconds === undefined
         ? null
         : `, ${shownMinutes(seconds / MINUTE_SECONDS, language)}`}
+      {incident === undefined || incident.entry !== undefined
+        ? null
+        : `, ${severalOf(incident, incidents)}`}
       {moved === undefined ? null : (
         <p className="staff-written">{movedText(moved)}</p>
       )}

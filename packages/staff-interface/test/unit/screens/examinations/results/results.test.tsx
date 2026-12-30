@@ -838,6 +838,7 @@ test("a result says first what its candidate reads, and changes a score from out
         minimum: 0,
         maximum: 550,
         awaited: false,
+        outdated: false,
       },
     ],
     rank: { attempt: "att_1", rank: 12, ranked: 500 },
@@ -898,6 +899,26 @@ test("a result says first what its candidate reads, and changes a score from out
   expect([...without.querySelectorAll("section")].at(-1)?.textContent).toBe(
     `${WORDS.otherScores}RAW72${WORDS.rank}12 of 500`,
   );
+});
+
+/** platform/staff-interface/results#Ability from before a corrected key */
+test("an ability that a rescoring left says so, and to who may change it, what to do", async () => {
+  const ability = { identifier: "THETA", label: "Ability" };
+  const result = {
+    outcomes: [{ ...ability, value: { base: { float: 0.4 } } }],
+    engine_outcomes: [
+      { ...ability, number_type: "float", awaited: false, outdated: true },
+    ],
+  };
+  const { outdated, outdatedRemedy, change } = WORDS.engine;
+  for (const mayChange of [false, true]) {
+    const host = resultShown(result, [
+      "results:read",
+      ...(mayChange ? (["results:write"] as const) : []),
+    ]);
+    await expect.poll(() => host.textContent).toContain(outdated);
+    expect(host.textContent.includes(outdatedRemedy(change))).toBe(mayChange);
+  }
 });
 
 /** platform/staff-interface/results#Scores that rest on one nobody has given */

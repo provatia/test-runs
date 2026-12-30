@@ -110,7 +110,7 @@ jq '{reference, status, revisions, essay: (.items[] | select(.key == "ESSAY") | 
 |---|---|
 | `released_at`, `released_by` | Once the entry's results are [released](#release), when they were and by whom: the identifier of a staff member or of a platform credential |
 | `withdrawn`, `withdrawals` | Whether the entry is [withdrawn](examinations.md#withdrawal), and each withdrawal and reinstatement of it, in the order of time: its `type`, `entry.withdrawn` or `entry.reinstated`, its `actor`, `occurred_at`, and the `reason`, where one was given |
-| `engine_outcomes` | Each outcome of the test that its CAT engine sets and [staff may give](#an-outcome-a-cat-engine-left-out), with its `label`, the `number_type` it takes, `float` or `integer`, its `minimum` and `maximum`, where the test declares them, and `awaited`, whether the result still awaits it |
+| `engine_outcomes` | Each outcome of the test that its CAT engine sets and [staff may give](#an-outcome-a-cat-engine-left-out), with its `label`, the `number_type` it takes, `float` or `integer`, its `minimum` and `maximum`, where the test declares them, `awaited`, whether the result still awaits it, and `outdated`, whether a rescoring has [changed an answer it counts](#a-score-a-rescoring-left) since |
 | `sections_cut_short` | The QTI identifiers of the sections [a CAT engine's failure cut short](#a-section-a-cat-engines-failure-cut-short), empty when none was |
 | `revisions` | Each revision of the result, with its number and when it was made, and its [`kind` and what it changed](#what-a-revision-changed) |
 | `test_title`, `test_version` | The title of the test and the number of its version |
@@ -151,6 +151,7 @@ Each revision has a `kind`:
 | `mark` | The marks of a response |
 | `correction` | [Corrected scores](marking.md#correcting-a-score) of a response |
 | `outcome_given` | [A score from elsewhere](#scores-from-elsewhere), or [one a CAT engine left out](#an-outcome-a-cat-engine-left-out), that staff gave, with `given_by`, the staff member or the platform credential, and their `reason`, where they stated one |
+| `last_report` | What a CAT engine [answered after its section was left](#an-outcome-a-cat-engine-left-out) |
 | `cohort_scores` | A computation of the [cohort scores](#cohort-scores) |
 | `rescored` | A [rescoring](#rescoring-an-examination) |
 
@@ -188,18 +189,18 @@ The kernel is given each score as the attempt is completed, before the result is
 
 ## An outcome a CAT engine left out
 
-A test with an adaptive section may declare a test outcome `external-scored="externalMachine"` for its CAT engine to set, such as the ability `THETA`. A result whose engine did not, as when it failed for [10 minutes](../kernel.md#cat-engines), has the status `awaiting_outcome`, and [a release](#release) leaves its entry out with `result_not_final`, until `PUT /v1/attempts/{attempt}/result/outcomes/{outcome}`, with `results:write`, gives the outcome:
+A test with an adaptive section may declare a test outcome `external-scored="externalMachine"` for its CAT engine to set, such as the ability `THETA`. A result whose engine did not, as when it failed for [10 minutes](../kernel.md#cat-engines), has the status `awaiting_outcome`, and [a release](#release) leaves its entry out with `result_not_final`. So has one whose attempt left the section with answers that the engine has yet to count, until the engine answers the [last report](../kernel-api/adaptive-tests.md#the-last-report): mostly within a second of the end, and for up to 7 days where the engine is away. Either waits no longer once `PUT /v1/attempts/{attempt}/result/outcomes/{outcome}`, with `results:write`, gives the outcome:
 
 | Member | Holds |
 |---|---|
 | `value` | A number of the outcome's type within its declared range; or `null`, by which the candidate has no such score and the result goes without it |
 | `reason` | Why, of at most 2,000 characters; required for a change once the entry's results are released |
 
-The outcome is given on the result as it was read, by its `ETag` ([Changes](conventions.md#changes)), which changes with these outcomes and with no mark. The kernel processes the test's outcomes again, and the answer is the outcome as a result lists it. A value given again replaces the earlier one, or the engine's, and the same value again changes nothing. Each change is a [revision of the result](#what-a-revision-changed), and is recorded as `outcome.supply`, whose `resource` is the attempt and the outcome, such as `att_01m9tk00c2fsx8h3w7r5k1d9qe/outcomes/THETA`, without a value or a reason. An outcome that the test does not declare so, that a [cohort score](#cohort-scores) targets, or that [the entry holds](#scores-from-elsewhere), is refused with 404 and `not_found`.
+The outcome is given on the result as it was read, by its `ETag` ([Changes](conventions.md#changes)), which changes with these outcomes and with no mark. The kernel processes the test's outcomes again, and the answer is the outcome as a result lists it. A value given again replaces the earlier one, or the engine's. The same value again changes nothing, unless a rescoring [outdated the outcome](#a-score-a-rescoring-left). Each change is a [revision of the result](#what-a-revision-changed), and is recorded as `outcome.supply`, whose `resource` is the attempt and the outcome, such as `att_01m9tk00c2fsx8h3w7r5k1d9qe/outcomes/THETA`, without a value or a reason. An outcome that the test does not declare so, that a [cohort score](#cohort-scores) targets, or that [the entry holds](#scores-from-elsewhere), is refused with 404 and `not_found`.
 
 ## A section a CAT engine's failure cut short
 
-When a CAT engine fails for [10 minutes](../kernel.md#cat-engines), the adaptive section it drives ends with the items the candidate has been given, and the attempt goes on. Its result may be final and look like any other, with fewer items behind its score, so the results of an examination, those of a candidate record, and the result of the attempt name each such section in `sections_cut_short`. Staff then decide what the candidate is owed, such as another attempt.
+When a CAT engine fails for [10 minutes](../kernel.md#cat-engines), the adaptive section it drives ends with the items the candidate has been given, and the attempt goes on. Its result, once the engine has answered again or staff have given its score, looks like any other, with fewer items behind its score, so the results of an examination, those of a candidate record, and the result of the attempt name each such section in `sections_cut_short`. Staff then decide what the candidate is owed, such as another attempt.
 
 ## Exporting the results
 
@@ -518,7 +519,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$examination/annulments/$larger"
 ```
 
 ```json
-{ "candidates": 1, "still_writing": 0, "maximum": 1.0 }
+{ "candidates": 1, "still_writing": 0, "maximum": 1.0, "leaves_engine_score": false }
 ```
 
 The rescoring then names the question and why it is annulled, in 1 to 500 characters. The candidate had 4 points, and never reached this question:
@@ -549,6 +550,8 @@ An item keeps its score, or keeps awaiting it, where the version cannot score wh
 | `tried_more_than_once` | The item is adaptive, and the candidate tried it more than once: the score builds on every try, and the kernel keeps the responses of the last alone | A version of the item that is not adaptive, by their last response |
 | `shown_otherwise` | Template processing gives the item its numbers or text, and the version would have shown the candidate others | A version that shows what the item showed, and corrects how it is scored |
 | `answer_unreadable` | The kernel could not read the answer when the attempt ended, so the item awaits its score | None: [annulling](#annulling-a-question) the item gives everyone its points |
+
+An outcome that a CAT engine computed, such as the ability `THETA`, stays too, since the engine is asked for nothing once an attempt has ended. Where a rescoring or an annulment has changed the outcomes of an answer that the engine counted, the result's `engine_outcomes` say that the outcome is `outdated`, until the engine's owner has computed it again and [it is given](#an-outcome-a-cat-engine-left-out), the same value included, or a further rescoring gives back the outcomes counted. `leaves_engine_score` of a corrected item, and of an annulment before it is asked for, says that the examination's test has such an outcome.
 
 An attempt whose stored state the kernel cannot use keeps its result whole. A [metric](../operating.md#what-to-watch) tells the operator, and a further rescoring scores it once that is mended.
 
@@ -636,7 +639,7 @@ refused 409 reports_off "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/results
 
 ## What a candidate reads
 
-After the close, an access code is accepted without changing its entry, and its entry token reads the entry with `examination_state` and `results_readable`, which holds once the entry is released in an examination whose candidates read anything but `nothing`. `GET /v1/entry/results` then gives, for each completed attempt whose result is not cancelled, its identifier, the examination's title, the time it completed, its `status`, and its `outcomes`: those its candidates [read](#outcomes-candidates-read), each with its `label`, which a `PASS` may lack, or the test's `SCORE`, without a label, where the test names none for candidates; each with its `value`, which one that rests on a score still awaited lacks, and the `maximum` the test version declares, as the kernel's result holds them at the request. Where the examination's candidates read their [rank](#rank), it gives the entry's `rank`, as the results of an examination give it, once the entry is ranked, and, where several attempts may be made, `ranked_attempt`, whether everyone's `first` or `last` decides it. `rank_to_come` is `true` while the entry is to be ranked and has no rank, as before its result is final and while a [rescoring](#rescoring-an-examination) goes on; a terminated attempt leaves it without one. Before the close it gives `rank_given_at` too, the examination's `closes_at`: until then the rank is the one so far. `attempts_left` counts the attempts the same access code still starts, and `solutions_readable` says whether the review shows the solutions by now. Before the release, it is answered with 409 and `results_not_released`:
+After the close, an access code is accepted without changing its entry, and its entry token reads the entry with `examination_state` and `results_readable`, which holds once the entry is released in an examination whose candidates read anything but `nothing`. `GET /v1/entry/results` then gives, for each completed attempt whose result is not cancelled, its identifier, the examination's title, the time it completed, its `status`, and its `outcomes`: those its candidates [read](#outcomes-candidates-read), each with its `label`, which a `PASS` may lack, or the test's `SCORE`, without a label, where the test names none for candidates; each with its `value`, which one that rests on a score still awaited lacks, and the `maximum` the test version declares, as the kernel's result holds them at the request; and `cut_short`, whether [a CAT engine's failure](#a-section-a-cat-engines-failure-cut-short) ended a part of it early. Where the examination's candidates read their [rank](#rank), it gives the entry's `rank`, as the results of an examination give it, once the entry is ranked, and, where several attempts may be made, `ranked_attempt`, whether everyone's `first` or `last` decides it. `rank_to_come` is `true` while the entry is to be ranked and has no rank, as before its result is final and while a [rescoring](#rescoring-an-examination) goes on; a terminated attempt leaves it without one. Before the close it gives `rank_given_at` too, the examination's `closes_at`: until then the rank is the one so far. `attempts_left` counts the attempts the same access code still starts, and `solutions_readable` says whether the review shows the solutions by now. Before the release, it is answered with 409 and `results_not_released`:
 
 ```sh
 resit_token=$(enter "$resit" 2027-0041)
@@ -653,7 +656,8 @@ api "$PROVATIA_PLATFORM_URL/v1/entry/results" --header "Authorization: Bearer $a
     "examination_title": "Mars, second sitting",
     "completed_at": "2027-01-11T09:41:07.551902Z",
     "status": "final",
-    "outcomes": [{ "identifier": "SCORE", "value": { "base": { "float": 3.0 } }, "maximum": 12.0 }]
+    "outcomes": [{ "identifier": "SCORE", "value": { "base": { "float": 3.0 } }, "maximum": 12.0 }],
+    "cut_short": false
   }
 }
 ```

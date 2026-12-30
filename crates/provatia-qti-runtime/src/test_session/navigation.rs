@@ -442,9 +442,7 @@ impl TestSession {
             self.give_kept_back(content, at, after);
         }
         self.ended.insert(section.clone());
-        if let Some(adaptive) = self.adaptive_section_mut(section) {
-            adaptive.ended = true;
-        }
+        self.leave_adaptive(|adaptive| adaptive.section == *section);
         self.close_items(content, at, |_, place| place.sections.contains(section));
         self.process_outcomes(content);
         if moves {
@@ -476,7 +474,7 @@ impl TestSession {
         self.close_items(content, at, |_, place| place.test_part == test_part);
         let after = self.part_end(content);
         self.parts_ended.insert(test_part.clone());
-        self.pass_adaptive_of(&test_part);
+        self.leave_adaptive(|adaptive| adaptive.test_part == test_part);
         self.process_outcomes(content);
         let from = match self.branch(content, &test_part, after) {
             // The part has ended, so a rule that exits it, or a section of
@@ -563,6 +561,7 @@ impl TestSession {
     pub(super) fn finish(&mut self, content: &TestContent, at: Timestamp) {
         self.close_items(content, at, |_, _| true);
         self.parts_ended.insert(self.test_part.clone());
+        self.leave_adaptive(|_| true);
         // Outcome processing reads the items never attempted as closed.
         self.phase = Phase::Closed;
         self.clock = None;

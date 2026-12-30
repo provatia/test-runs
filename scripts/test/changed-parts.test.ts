@@ -71,9 +71,21 @@ test("CI runs every suite against a kernel, on one machine each", () => {
       encoding: "utf8",
     }),
   ) as string[];
-  expect(shares.flatMap((share) => share.split(" ")).toSorted()).toEqual(
-    [...packages, ...others].toSorted(),
+  const cut = "tools/end-to-end/simulations";
+  const suites = shares.flatMap((share) => share.split(" "));
+  expect(
+    [...suites.filter((suite) => !suite.startsWith(`${cut}/`)), cut].toSorted(),
+  ).toEqual([...packages, ...others].toSorted());
+  const programmes = repositoryPaths().flatMap(
+    (path) =>
+      /^.*\/simulations\/programmes\/(.*)\.spec\.ts$/.exec(path)?.[1] ?? [],
   );
+  expect(
+    suites
+      .filter((suite) => suite.startsWith(`${cut}/`))
+      .flatMap((suite) => suite.slice(cut.length + 1).split(","))
+      .toSorted(),
+  ).toEqual(programmes.toSorted());
 });
 
 test("CI tests the gallery of every package that has one", () => {

@@ -385,6 +385,16 @@ A room that entries alone state is answered after those named, for as long as on
 
 *Alternative: a table of rooms, to which entries refer.* A list would be refused for a room that nobody named before, or would leave each one typed wrongly behind.
 
+#### An incident is of one entry, of a room, or of the whole examination
+
+A fire alarm or a power cut happens to everybody at once. Written at one candidate, the report ties it to a person it does not concern.
+
+An incident therefore names an entry, or a room, or neither, and is one row whichever it is; the report and the record of each entry read those that concern it. The close of an examination is likewise one event with who asked for it, and each attempt it cut off is told by it, while an end for misconduct stays an end of its own.
+
+An incident of a room is erased with its examination alone. What staff write in it about one candidate outlives that candidate's record, so that the form asks for such words at the candidate.
+
+*Alternative: one press that writes the same incident at each entry of the room.* The report would tell a power cut thirty times, and a word to correct it would need thirty more.
+
 #### Access codes are read by the reference, and no answer to a list holds them
 
 A shop enters each buyer by a reference of its own, and reads the code by it. Both requests may be repeated, so it keeps no code. Whoever was withdrawn stays so: a list cannot tell a returning buyer from one withdrawn for fraud.
@@ -416,6 +426,12 @@ A marker receives a response chosen at random, which names no candidate. An exam
 An examination states whether its results wait for staff or are released as each attempt ends, as a practice test needs. A release changes the kernel first, by calls that a repeat does not double, and records the release last, so no candidate reads a result that is not recorded as released.
 
 *Alternative: the score in the test's feedback at its end.* QTI allows it. The assessment platform could not hold it back, rank it, or show it again later.
+
+#### A CAT engine's score waits for the last answers, and outlives a corrected key
+
+An engine hears of a stage once all of it is answered, so an attempt that ends within one would keep the ability from before it. Its result waits instead, up to 7 days, for the engine to answer [a last report](../../../../docs/kernel-api/adaptive-tests.md#the-last-report). Once its session has ended, CAT 1.0 has no call that takes a corrected answer. A rescoring therefore leaves the engine's score, and the result calls it outdated until someone gives it.
+
+*Alternative: a new session with the engine.* It would choose questions anew, and the candidate has answered others.
 
 #### An ability counts every question given, by the parameters the items state
 

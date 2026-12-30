@@ -506,6 +506,13 @@ Two documents SHALL count as equal where one alone states what holds without it:
 - **WHEN** an author reads as a question an imported item whose language is Arabic and whose body states no direction
 - **THEN** the question is returned, and stored again its text runs from right to left
 
+### Requirement: Pace of a spoken question
+A spoken question SHALL be able to state that a candidate may end the preparation and speak at once, and that they may end the recording and hear it (`specs/player/rendering` "Recording begun by the candidate" and "Recording heard by the candidate"). One that states neither SHALL allow neither.
+
+#### Scenario: Spoken question at the candidate's own pace
+- **WHEN** an author ticks in one question that candidates may start recording before the time to prepare is over, and in another that they may stop the recording and hear it
+- **THEN** the recording interaction of the first has a `data-begin-early` of `true`, that of the second a `data-playback` of `true`, and each question is read back as it was written
+
 ### Requirement: Module of a spoken question
 The document of a spoken question SHALL name the module that records by a digest of the module, for a player that does not run its own, so that questions with different modules are exported together. A question SHALL be read whichever release of the assessment platform wrote its module.
 
