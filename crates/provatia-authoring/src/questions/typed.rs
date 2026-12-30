@@ -58,10 +58,13 @@ pub struct Typed {
 #[serde(tag = "answer", content = "accepted", rename_all = "snake_case")]
 pub enum Accepted {
     /// A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the
-    /// same. Where every accepted number is whole, a whole number is typed.
+    /// same, as are `1384.5` and `1.384,5`. Where every accepted number is
+    /// whole, a whole number is typed.
     Number(Vec<Number>),
     /// A text, in any case, and with its apostrophes, quotation marks, dashes,
     /// and dots as a keyboard types them or as a word processor writes them.
+    /// It is kept without characters that show nothing, with one space between
+    /// its words and none around them.
     Text(Vec<String>),
 }
 

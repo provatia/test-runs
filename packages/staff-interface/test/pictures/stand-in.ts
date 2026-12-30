@@ -253,7 +253,6 @@ export const OPEN: ExaminationInFull = {
   admitted_by: "invigilator",
   device_check: "none",
   end_waits_for_answers: false,
-  answers_final_when_chosen: false,
   time_warning_minutes: 5,
   results_released: "by_staff",
   candidates_may_cancel: false,

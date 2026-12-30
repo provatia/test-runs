@@ -16,11 +16,16 @@ export class RowError extends Error {
   }
 }
 
-/** What stands between two values: what its first line holds most of. */
+/**
+ * What stands between two values: what the most lines hold, since a title
+ * above the headings may hold a comma, and so may a name.
+ */
 function separatorOf(text: string): string {
-  const [heading = ""] = text.replaceAll(/"[^"]*"/g, "").split(/[\r\n]/, 1);
-  const count = (separator: string) => heading.split(separator).length;
-  return [",", ";", "\t"].reduce((most, separator) =>
+  const lines = text.replaceAll(/"[^"]*"/g, "").split(/[\r\n]/);
+  const count = (separator: string) =>
+    lines.filter((line) => line.includes(separator)).length;
+  // Of two that as many lines hold, the one that text holds more seldom.
+  return ["\t", ";", ","].reduce((most, separator) =>
     count(separator) > count(most) ? separator : most,
   );
 }

@@ -917,7 +917,8 @@ fn context_values_schema() -> Object {
     values_patch_schema(
         "A merge patch of the values of context variables the entry's attempts start with in the place of \
          the examination's, by the variable's identifier: a value sets its variable's, and `null` removes \
-         it, or, in place of the object, every one; at most 4,096 bytes of JSON and 100 values in all.",
+         it, or, in place of the object, every one; at most 4,096 bytes of JSON and 100 values in all. They go \
+         to the kernel, which learns no candidate's name, so none of them holds one.",
     )
 }
 

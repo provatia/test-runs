@@ -16,7 +16,8 @@ use super::test_times::{TestTimes, TimeTerms, later};
 /// examination with the additional time or the breaks they are given.
 #[derive(Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
 pub(crate) struct CutShort {
-    /// How many entries.
+    /// How many entries, among them, where the examination states no
+    /// `break_minutes`, each whose candidate is granted breaks.
     #[schema(minimum = 0)]
     entries: i64,
     /// When the last of them would finish, having started at `closes_at`,

@@ -14,11 +14,15 @@ The item bank of an organisation SHALL hold exactly the content objects of its t
 - **THEN** `q9` is listed
 
 ### Requirement: Package import
-The assessment platform SHALL import a QTI content package of at most 128 MiB into the item bank, and SHALL answer with the items, tests, sections, and stimuli the import created or gave a new version, each with its identifier and version. While the instance has no room for the package beside those of other imports, the import SHALL wait, and SHALL be refused within 1 minute, saying when it may be repeated.
+The assessment platform SHALL import a QTI content package of at most 128 MiB into the item bank, and SHALL answer with its items, tests, sections, and stimuli, each with its identifier and version, whether it is unchanged, and which earlier version it brought back. While the instance has no room for the package beside those of other imports, the import SHALL wait, and SHALL be refused within 1 minute, saying when it may be repeated.
 
 #### Scenario: Package of three items and a test
 - **WHEN** an author imports a package holding the items `q1`, `q2`, and `q3` and a test that references them
 - **THEN** the response lists four content objects, each with its kind, QTI identifier, title, and version 1
+
+#### Scenario: Package with one changed question
+- **WHEN** an author imports a package, then that package with one question changed, and then the first again
+- **THEN** the second answer marks each other question unchanged, the third says that the question has the document of version 1 again, and an event stands for each version stored alone
 
 #### Scenario: Package of 129 MiB
 - **WHEN** an author imports a package of 129 MiB

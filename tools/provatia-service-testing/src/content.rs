@@ -3,11 +3,11 @@
 //! is named by its path in its package: its path under the package's
 //! directory, with `/` between segments.
 
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipWriter};
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 /// The files of the planets package, each its path and its bytes, in order of
 /// path.
@@ -93,6 +93,20 @@ pub fn edited(path: &str, old: &str, new: &str) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// `files`, those of a package, with a comment behind the root element of each
+/// XML file but the manifest, so that an import where the package is held
+/// stores a version of each document.
+#[must_use]
+pub fn revised(mut files: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
+    for (path, bytes) in &mut files {
+        let is_xml = Path::new(path).extension().is_some_and(|it| it == "xml");
+        if is_xml && path != "imsmanifest.xml" {
+            bytes.extend_from_slice(b"<!-- Revised. -->");
+        }
+    }
+    files
+}
+
 /// A ZIP archive of `files`, each a path and its bytes, compressed with
 /// Deflate, in the order given.
 ///
@@ -106,6 +120,26 @@ pub fn archive(files: &[(String, Vec<u8>)]) -> Vec<u8> {
         .finish()
         .expect("the archive is written")
         .into_inner()
+}
+
+/// The files of `archive`, a ZIP archive, each a path and its bytes, in the
+/// order it holds them.
+///
+/// # Panics
+///
+/// Panics if the archive or an entry cannot be read.
+#[must_use]
+pub fn unpacked(archive: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut archive = ZipArchive::new(Cursor::new(archive)).expect("the archive is read");
+    (0..archive.len())
+        .map(|index| {
+            let mut entry = archive.by_index(index).expect("the entry is read");
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).expect("the entry is read");
+            let name = entry.name().expect("the entry has a name");
+            (name.into_owned(), bytes)
+        })
+        .collect()
 }
 
 /// A ZIP writer holding `files`, each a path and its bytes, written with

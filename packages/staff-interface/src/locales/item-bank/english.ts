@@ -174,7 +174,17 @@ export const ENGLISH = {
     unreadPackage:
       "This is no QTI 3 package that can be read, or it is too large. Choose the ZIP file as the program that made it saved it.",
     imported: (count: number) => `${shown(count)} imported.`,
+    nothingNew: "Nothing new: everything in this package was here already.",
     storedHeading: "What was in it",
+    broughtBack: (count: number) =>
+      `${shown(count)} put back to an earlier version`,
+    broughtBackWarning:
+      "The package is older than what was here, and undid what was changed since. Where the change was right, see the version it replaced, and make the change again.",
+    isAgain: (earlier: number) => `The same as version ${String(earlier)}`,
+    replacedVersion: (version: number) => `See version ${String(version)}`,
+    replacedVersionOf: (version: number, title: string) =>
+      `See version ${String(version)} of ${title}`,
+    unchanged: "Unchanged, as it was here",
     toCheck: (count: number) => `${shown(count)} to check`,
     rest: "The rest",
     faults: {

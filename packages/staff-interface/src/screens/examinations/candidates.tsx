@@ -49,6 +49,7 @@ import {
   candidatesStrings,
   type ExaminationsStrings,
   examinationsStrings,
+  listEntryStrings,
 } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { Link } from "../../navigation/routing.tsx";
@@ -181,6 +182,7 @@ function Entered({
 }): ReactNode {
   const { examinations: words, invigilation } =
     examinationsStrings.useStrings();
+  const { own } = listEntryStrings.useStrings();
   const say = useToast();
   const { written } = useScores();
   const { scopes } = me;
@@ -362,7 +364,7 @@ function Entered({
             <ListSteps
               columns={list.columns}
               fileName={words.list.fileName}
-              note={words.list.note}
+              note={`${own} ${words.list.note}`}
               choose={list.choose("primary")}
             />
           </section>

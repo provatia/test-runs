@@ -147,36 +147,6 @@ test("VoiceOver says the Play control of a recording of JFT-Basic, that it pause
   await pressAndHear(voiceOver, "Down", "90%");
 });
 
-test("VoiceOver says of a question of EPS-TOPIK that the first answer confirmed is final, the control that confirms the option chosen, and that the answer is final", async ({
-  browser,
-  page,
-  voiceOver,
-}) => {
-  await started(browser, page, "eps-topik", "EPS-TOPIK", {
-    finalWhenChosen: true,
-  });
-  await voiceOver.navigateToWebContent();
-  await readTo(
-    voiceOver,
-    "The first answer you confirm is final: choose an option, then confirm it.",
-  );
-  // VoiceOver's cursor gave the focus to each option it passed, and the
-  // browser takes Tab into a group with none checked to the option
-  // focused last.
-  await page.locator('[part="item"]').focus();
-  await pressAndHear(voiceOver, "Tab", "Jawaban D radio button");
-  await voiceOver.press("Space", { capture: false });
-  await expect(
-    page.getByRole("button", { name: /as your final answer$/ }),
-  ).toBeVisible();
-  // The control below the options.
-  await voiceOver.press("Tab", { capture: false });
-  await expectSpoken("as your final answer");
-  await voiceOver.press("Space", { capture: false });
-  await expectSpoken("Your answer is final.");
-  await expect(page.getByRole("radio", { name: "Jawaban D" })).toBeChecked();
-});
-
 test("VoiceOver says that the time of a question of TOEIC Listening is up as the next opens by itself", async ({
   browser,
   page,

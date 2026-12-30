@@ -257,11 +257,12 @@ async function exchange<T>(
  * The candidate endpoints of the kernel API, for the attempt a candidate
  * session token is for. Every operation either resolves with the kernel's
  * answer or rejects: with {@link ProblemError} when the kernel answers with
- * its problem document, with {@link UnexpectedResponseError} for any other
- * answer, with a `DOMException` named `TimeoutError` when nothing of the
- * answer arrives for {@link REQUEST_TIMEOUT_MILLISECONDS} (a waiting request:
- * its wait and {@link WAIT_MARGIN_MILLISECONDS}; an upload: also the time
- * its file takes to send), and otherwise with the error of `fetch`.
+ * its problem document, of a status other than 408, with
+ * {@link UnexpectedResponseError} for any other answer, with a `DOMException`
+ * named `TimeoutError` when nothing of the answer arrives for
+ * {@link REQUEST_TIMEOUT_MILLISECONDS} (a waiting request: its wait and
+ * {@link WAIT_MARGIN_MILLISECONDS}; an upload: also the time its file takes to
+ * send), and otherwise with the error of `fetch`.
  *
  * @example
  * ```ts

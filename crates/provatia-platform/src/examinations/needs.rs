@@ -86,7 +86,9 @@ pub(crate) struct ChosenPart {
     #[schema(required = false, nullable = false)]
     title: Option<String>,
     /// The context variable, a list of identifiers, whose value names the
-    /// parts chosen, such as `CHOSEN_PARTS`.
+    /// parts chosen, such as `CHOSEN_PARTS`. A candidate for whom it holds
+    /// none is presented the part, unless its condition also asks whether
+    /// there are any, since a condition that is NULL keeps nobody from a part.
     variable: String,
 }
 

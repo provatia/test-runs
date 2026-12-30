@@ -154,7 +154,8 @@ CREATE INDEX assets_object ON assets (tenant_id, digest, object_id);
 -- part, so a reference by relative path within the root resolves to one
 -- thing. A path holds the versions of a content object stored at it, or the
 -- one version of an item or a section placed at it, which another root
--- stores.
+-- stores, or the version that an import found its document to be already,
+-- which another root stores too, until one is stored at the path.
 CREATE TABLE root_paths (
     tenant_id      uuid    NOT NULL,
     root_id        uuid    NOT NULL,
@@ -162,15 +163,19 @@ CREATE TABLE root_paths (
     content_id     uuid,
     -- The number of the version placed at the path.
     placed_version integer,
+    -- The number of the version that the document of a package at the path was
+    -- when the package was imported, of which the import stored none.
+    unchanged_version integer,
     asset_id       uuid,
     -- Whether the path holds a part, which parts keeps under the path.
     part           boolean NOT NULL,
     CONSTRAINT root_paths_path PRIMARY KEY (tenant_id, root_id, path),
     CHECK (num_nonnulls(content_id, asset_id) + part::integer = 1),
-    CHECK (placed_version IS NULL OR content_id IS NOT NULL),
+    CHECK (num_nonnulls(placed_version, unchanged_version) <= num_nonnulls(content_id)),
     FOREIGN KEY (tenant_id, root_id) REFERENCES content_roots (tenant_id, root_id),
     FOREIGN KEY (tenant_id, content_id) REFERENCES content_objects (tenant_id, content_id),
     FOREIGN KEY (tenant_id, content_id, placed_version) REFERENCES content_versions (tenant_id, content_id, version),
+    FOREIGN KEY (tenant_id, content_id, unchanged_version) REFERENCES content_versions (tenant_id, content_id, version),
     FOREIGN KEY (tenant_id, asset_id) REFERENCES assets (tenant_id, asset_id)
 );
 
