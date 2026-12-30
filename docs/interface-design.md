@@ -35,7 +35,7 @@ flowchart LR
   examinations --> one["One examination"]
   one --> prepare["Candidates and codes"]
   one --> room["Invigilation"]
-  one --> marking["Marking"]
+  one --> marking["Marking<br/>who marks it"]
   one --> results["Results"]
 ```
 
@@ -93,7 +93,7 @@ flowchart LR
 | An operation can be taken back | Do it at once, say what was done, and offer to undo it for 6 seconds. The notice goes as soon as the next action has an answer of its own on the page |
 | It cannot | Name what it does and to whom, on the button too: "Release 29 results" |
 | It cannot, and someone waits for it, as for an admission | Do it at once, and say that it is done beside the name |
-| It cannot, and it is done a hundred times, as a mark | Show it on the button before it is done, and make that press the only one: "Record 3" |
+| It is done a hundred times, as a mark | Show it on the button before it is done, and make that press the only one: "Record 3". Name it beside what is next, with the way back to it: "Your last mark was 3. Change" |
 | It concerns several | Do it to those the button counted as it was shown, and to nobody who came since |
 | Something is entered and not sent | Keep it while the page is open, and what takes long to enter in the browser too, and show it on return |
 | A form has usual answers | Fill them in. An examination is a sentence whose blanks are highlighted, and whose other words open when pressed |
@@ -103,6 +103,7 @@ flowchart LR
 | A list takes no more rows | Leave the button that adds one where it is, focusable and without effect, and say beside it how many there may be: "There may be 20." |
 | A row is taken out of a list | A text button, named for the row: "Remove Moons", before the buttons that move it |
 | A person has no photo | The frame of the photo holds the outline of a person and says so: "No photo held" |
+| Many faces are compared with their names | Show them side by side, each above its name, as on a contact sheet. The button that stores them stays in view, beside how many are stored |
 | What is there did not load | Say that, and never that it is not there, and give the button that loads it again where it would stand: "Photo not loaded", "Try again" |
 | What is to be printed did not load | Say before the print how many pages lack what, and let whoever prints it load it again or print anyway |
 | A list is long | Show the rows that need someone, and a search for the rest |

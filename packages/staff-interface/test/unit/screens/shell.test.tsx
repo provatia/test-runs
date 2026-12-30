@@ -1,6 +1,7 @@
 import "@provatia/tokens/tokens.css";
 import "../../../src/components/components.css";
 import "../../../src/staff.css";
+import "../../../src/sum.css";
 
 import type { Me } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
@@ -14,6 +15,7 @@ import { LocaleContext } from "../../../src/locales/localization.tsx";
 import { preloadFirstScreen, Shell } from "../../../src/screens/shell.tsx";
 import {
   answerRequests,
+  arrived,
   drawn,
   enlargeText,
   press,
@@ -121,6 +123,29 @@ test.for(["100%", "130%", "200%"])(
     expect(edge("nav", "bottom")).toBe(window.innerHeight);
   },
 );
+
+/** platform/staff-interface/accessibility#Areas on two rows at the foot of a phone */
+test("what stays in view of a page goes under the areas at the foot of a phone", async () => {
+  await page.viewport(320, 640);
+  answerRequests(() => ({ data: [] }));
+  const host = show(member(["administrator"], INVIGILATOR_SCOPES));
+  await expect.poll(() => headingOf(host)).toBeDefined();
+  await arrived();
+  const sum = document.createElement("div");
+  sum.className = "staff-sum";
+  sum.style.marginBlock = "40rem";
+  sum.textContent = "Nothing is stored yet.";
+  host.querySelector("main")?.append(sum);
+  sum.scrollIntoView({ block: "end" });
+  const { top, height } = sum.getBoundingClientRect();
+  const { top: edge } =
+    host.querySelector("nav")?.getBoundingClientRect() ?? new DOMRect(NaN);
+  window.scrollBy(0, top - edge);
+  expect(sum.getBoundingClientRect().top).toBeCloseTo(edge, 0);
+  expect(
+    document.elementFromPoint(160, edge + height / 2)?.closest("nav"),
+  ).not.toBeNull();
+});
 
 /** platform/staff-interface/navigation#Marker signed in */
 test("a marker is shown the marking, and no navigation, since it is all there is", async () => {
