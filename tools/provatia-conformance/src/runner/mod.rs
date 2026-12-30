@@ -9,7 +9,9 @@ mod matching;
 pub(crate) mod report;
 mod value;
 
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -25,36 +27,59 @@ use crate::runtime::{Refusal, Runtime};
 /// reports a test of the runner states.
 pub(crate) trait Engine {
     /// Opens the session that `request` asks for, in the place of one before
-    /// it, and reports its state.
-    fn open(&mut self, request: &Value) -> Result<Value, Refusal>;
+    /// it.
+    fn open(&mut self, request: &Value) -> Result<(), Refusal>;
 
-    /// Applies `input` to the open session at the time `at`, and reports the
-    /// state after it.
-    fn apply(&mut self, input: &Value, at: &str) -> (Result<(), Refusal>, Value);
+    /// Applies `input` to the open session at the time `at`.
+    fn apply(&mut self, input: &Value, at: &str) -> Result<(), Refusal>;
+
+    /// The state of the open session after the last request.
+    fn report(&self) -> Value;
+}
+
+/// A fixture that runs, which is named where the runtime panics on it.
+struct Running<'f>(&'f Fixture);
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            eprintln!("error: the runtime panicked on {}", self.0.id);
+        }
+    }
 }
 
 /// Runs every runtime fixture, in order; a player's driver runs the
 /// rendering fixtures.
 pub(crate) fn run(fixtures: &[Fixture], engine: &mut dyn Engine) -> Report {
+    let mut runner = Runner::new(engine);
     let results = fixtures
         .iter()
         .filter(|fixture| fixture.id.kind() == "runtime")
         .map(|fixture| {
-            let verdict = run_fixture(&fixture.document, &fixture.directory, engine);
+            let _running = Running(fixture);
+            let verdict = runner.verdict(&fixture.document, &fixture.directory);
             FixtureVerdict::new(fixture, verdict)
         })
         .collect();
     Report::new(fixtures, results)
 }
 
-/// The verdict on `script`, a runtime fixture that names no `subject`, run on
-/// the document `test` of `directory`.
-#[must_use]
-pub fn run_script(mut script: Value, directory: &Path, test: &str) -> Verdict {
-    if let Some(members) = script.as_object_mut() {
-        members.insert("subject".to_owned(), json!({ "test": test }));
-    }
-    run_fixture(&script, directory, &mut Runtime::default())
+/// The verdict on each of `scripts`, runtime fixtures that name no `subject`,
+/// run in turn on the document `test` of `directory`, which is read once.
+pub fn run_scripts(
+    scripts: impl IntoIterator<Item = Value>,
+    directory: &Path,
+    test: &str,
+) -> Vec<Verdict> {
+    let mut runtime = Runtime::default();
+    let mut runner = Runner::new(&mut runtime);
+    let scripts = scripts.into_iter().map(|mut script| {
+        if let Some(members) = script.as_object_mut() {
+            members.insert("subject".to_owned(), json!({ "test": test }));
+        }
+        runner.verdict(&script, directory)
+    });
+    scripts.collect()
 }
 
 /// The members of a runtime fixture the runner acts on. Inputs and
@@ -96,86 +121,112 @@ struct Step {
     expect: Option<Value>,
 }
 
-/// Runs `fixture`, whose documents its file names relative to `directory`.
-fn run_fixture(fixture: &Value, directory: &Path, engine: &mut dyn Engine) -> Verdict {
-    let RuntimeFixture {
-        subject,
-        session,
-        steps,
-    } = match RuntimeFixture::deserialize(fixture) {
-        Ok(fixture) => fixture,
-        Err(error) => return Verdict::Failed(format!("malformed fixture: {error}")),
-    };
-    let (kind, document) = match &subject.document {
-        Document::Item(path) => ("item", directory.join(path)),
-        Document::Test(path) => ("test", directory.join(path)),
-    };
-    let mut documents = json!({ kind: document });
-    if let Some(path) = &subject.pnp {
-        documents["pnp"] = json!(directory.join(path));
+/// Runs fixtures on an engine.
+struct Runner<'e> {
+    engine: &'e mut dyn Engine,
+    /// What the documents of the fixtures run declare, by their paths.
+    declarations: BTreeMap<PathBuf, Declarations>,
+}
+
+impl<'e> Runner<'e> {
+    fn new(engine: &'e mut dyn Engine) -> Self {
+        Self {
+            engine,
+            declarations: BTreeMap::new(),
+        }
     }
-    let request = json!({ "subject": documents, "session": session.creation });
-    let session_rejected = must_reject(session.expect.as_ref());
-    let mut captures = Captures::default();
-    let report = match engine.open(&request) {
-        Ok(_) if session_rejected => {
-            return Verdict::Failed(
-                "session: the runtime created a session it must reject".to_owned(),
-            );
-        }
-        Ok(report) => report,
-        Err(Refusal::Rejected) if session_rejected => return Verdict::Passed,
-        Err(Refusal::Rejected) => {
-            return Verdict::Failed("session: the runtime rejected the session".to_owned());
-        }
-        Err(Refusal::Pending(reason)) => return Verdict::Pending(on_one_line(&reason)),
-        Err(Refusal::Error(message)) => {
-            return Verdict::Failed(format!("session: {}", on_one_line(&message)));
-        }
-    };
-    // The declarations are read only to compare a report, so that a fixture
-    // whose session must be rejected may name a document that does not read.
-    let declarations = match Declarations::read(&document) {
-        Ok(declarations) => declarations,
-        Err(error) => return Verdict::Failed(format!("subject: {error}")),
-    };
-    let expected = session.expect.as_ref();
-    if let Err(problem) = compare(expected, &report, &declarations, &mut captures) {
-        return Verdict::Failed(format!("session: {problem}"));
-    }
-    for (index, step) in steps.iter().enumerate() {
-        let named = |what: &str| format!("step {index}, at {}: {what}", step.at);
-        let failed = |problem: &str| Verdict::Failed(named(problem));
-        let mut input = match matching::substitute(&step.input, &captures) {
-            Ok(input) => input,
-            Err(problem) => return failed(&problem),
+
+    /// Runs `fixture`, whose documents its file names relative to `directory`.
+    fn verdict(&mut self, fixture: &Value, directory: &Path) -> Verdict {
+        let RuntimeFixture {
+            subject,
+            session,
+            steps,
+        } = match RuntimeFixture::deserialize(fixture) {
+            Ok(fixture) => fixture,
+            Err(error) => return Verdict::Failed(format!("malformed fixture: {error}")),
         };
-        if let Some(Value::String(document)) = input.get("document") {
-            input["document"] = json!(directory.join(document));
-        }
-        let (applied, report) = engine.apply(&input, &step.at);
-        let rejected = match applied {
-            Ok(()) => false,
-            Err(Refusal::Rejected) => true,
-            Err(Refusal::Pending(reason)) => return Verdict::Pending(named(&on_one_line(&reason))),
-            Err(Refusal::Error(message)) => return failed(&on_one_line(&message)),
+        let (kind, document) = match &subject.document {
+            Document::Item(path) => ("item", directory.join(path)),
+            Document::Test(path) => ("test", directory.join(path)),
         };
-        if rejected != must_reject(step.expect.as_ref()) {
-            return failed(&if rejected {
-                let item = report
-                    .pointer("/test/position/item")
-                    .and_then(Value::as_str);
-                let place = item.map_or_default(|item| format!(" at the item {item}"));
-                format!("the runtime rejected {input}{place}")
-            } else {
-                "the runtime accepted an input it must reject".to_owned()
-            });
+        let mut documents = json!({ kind: document });
+        if let Some(path) = &subject.pnp {
+            documents["pnp"] = json!(directory.join(path));
         }
-        if let Err(problem) = compare(step.expect.as_ref(), &report, &declarations, &mut captures) {
-            return failed(&problem);
+        let request = json!({ "subject": documents, "session": session.creation });
+        let session_rejected = must_reject(session.expect.as_ref());
+        let mut captures = Captures::default();
+        match self.engine.open(&request) {
+            Ok(()) if session_rejected => {
+                return Verdict::Failed(
+                    "session: the runtime created a session it must reject".to_owned(),
+                );
+            }
+            Ok(()) => {}
+            Err(Refusal::Rejected) if session_rejected => return Verdict::Passed,
+            Err(Refusal::Rejected) => {
+                return Verdict::Failed("session: the runtime rejected the session".to_owned());
+            }
+            Err(Refusal::Pending(reason)) => return Verdict::Pending(on_one_line(&reason)),
+            Err(Refusal::Error(message)) => {
+                return Verdict::Failed(format!("session: {}", on_one_line(&message)));
+            }
         }
+        // The declarations are read only to compare a report, so that a fixture
+        // whose session must be rejected may name a document that does not read.
+        let declarations = match self.declarations.entry(document) {
+            Entry::Occupied(read) => read.into_mut(),
+            Entry::Vacant(place) => match Declarations::read(place.key()) {
+                Ok(declarations) => place.insert(declarations),
+                Err(error) => return Verdict::Failed(format!("subject: {error}")),
+            },
+        };
+        let expected = session.expect.as_ref();
+        if let Err(problem) = compare(expected, &*self.engine, declarations, &mut captures) {
+            return Verdict::Failed(format!("session: {problem}"));
+        }
+        for (index, step) in steps.iter().enumerate() {
+            let named = |what: &str| format!("step {index}, at {}: {what}", step.at);
+            let failed = |problem: &str| Verdict::Failed(named(problem));
+            let mut input = match matching::substitute(&step.input, &captures) {
+                Ok(input) => input,
+                Err(problem) => return failed(&problem),
+            };
+            if let Some(Value::String(document)) = input.get("document") {
+                input["document"] = json!(directory.join(document));
+            }
+            let rejected = match self.engine.apply(&input, &step.at) {
+                Ok(()) => false,
+                Err(Refusal::Rejected) => true,
+                Err(Refusal::Pending(reason)) => {
+                    return Verdict::Pending(named(&on_one_line(&reason)));
+                }
+                Err(Refusal::Error(message)) => return failed(&on_one_line(&message)),
+            };
+            if rejected != must_reject(step.expect.as_ref()) {
+                return failed(&if rejected {
+                    let report = self.engine.report();
+                    let item = report
+                        .pointer("/test/position/item")
+                        .and_then(Value::as_str);
+                    let place = item.map_or_default(|item| format!(" at the item {item}"));
+                    format!("the runtime rejected {input}{place}")
+                } else {
+                    "the runtime accepted an input it must reject".to_owned()
+                });
+            }
+            if let Err(problem) = compare(
+                step.expect.as_ref(),
+                &*self.engine,
+                declarations,
+                &mut captures,
+            ) {
+                return failed(&problem);
+            }
+        }
+        Verdict::Passed
     }
-    Verdict::Passed
 }
 
 /// `reason`, which holds a line for each fault of a document, on the one line
@@ -184,10 +235,11 @@ fn on_one_line(reason: &str) -> String {
     reason.lines().collect::<Vec<_>>().join("; ")
 }
 
-/// Checks a report against an expectation other than its `rejected` member.
+/// Checks what `engine` reports against an expectation, but for its
+/// `rejected` member.
 fn compare(
     expect: Option<&Value>,
-    report: &Value,
+    engine: &dyn Engine,
     declarations: &Declarations,
     captures: &mut Captures,
 ) -> Result<(), String> {
@@ -200,7 +252,7 @@ fn compare(
     let unordered = declarations.unordered(&expected);
     matching::check(
         &expected,
-        Some(report),
+        Some(&engine.report()),
         &Location::default(),
         &unordered,
         captures,
@@ -303,21 +355,28 @@ mod tests {
             }
         }
 
-        fn answer(&mut self, request: Value) -> Answer {
-            let next = self.requests.len().min(self.answers.len() - 1);
+        fn answer(&mut self, request: Value) -> Result<(), Refusal> {
             self.requests.push(request);
-            self.answers[next].clone()
+            self.last().0.clone()
+        }
+
+        /// The answer to the last request.
+        fn last(&self) -> &Answer {
+            &self.answers[self.requests.len().min(self.answers.len()) - 1]
         }
     }
 
     impl Engine for Scripted {
-        fn open(&mut self, request: &Value) -> Result<Value, Refusal> {
-            let (opened, report) = self.answer(request.clone());
-            opened.map(|()| report)
+        fn open(&mut self, request: &Value) -> Result<(), Refusal> {
+            self.answer(request.clone())
         }
 
-        fn apply(&mut self, input: &Value, at: &str) -> Answer {
+        fn apply(&mut self, input: &Value, at: &str) -> Result<(), Refusal> {
             self.answer(json!({ "input": input, "at": at }))
+        }
+
+        fn report(&self) -> Value {
+            self.last().1.clone()
         }
     }
 

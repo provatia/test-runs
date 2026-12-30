@@ -4,7 +4,7 @@
 //! awaits it, in a transaction of the call's tenant, sending the calls of
 //! different engines at once. A worker that stops between sending a call and
 //! recording its answer leaves the call to be sent again, with what it sent
-//! the first time; a call that fails is sent again after a wait, for the
+//! the first time; a call that fails is sent again after a wait, for its
 //! retry period.
 
 use std::sync::Arc;
@@ -13,7 +13,9 @@ use provatia_service::log;
 use reqwest::Url;
 use serde_json::json;
 use thiserror::Error;
+use time::OffsetDateTime;
 
+use crate::api::problem::ApiError;
 use crate::attempts::accommodations;
 use crate::attempts::stages::{self, Answer, Applied};
 use crate::cat_engines::calls::{self, Call, NewCall, Operation};
@@ -188,11 +190,12 @@ impl CatEngineCalls {
     /// which is logged as a `warning`, and ends with End Session `created`,
     /// the engine session the call created, if it did, which no attempt
     /// holds. The call is due again after the wait its failures in a row
-    /// give, and a last time at the end of the retry period; a call still
-    /// failing then is not sent again: the adaptive section whose stage it
-    /// was ends, and an ending call is given up and logged as an `error`.
-    /// Only while the lease still holds the call does an attempt's trail
-    /// record the failure of the call it awaits a stage from.
+    /// give, and a last time at the end of its retry period; a call still
+    /// failing then is not sent again: the adaptive section whose stage an
+    /// attempt awaits from it ends, and a last report or an ending call is
+    /// given up and logged as an `error`. Only while the lease still holds the
+    /// call does an attempt's trail record the failure of the call it awaits a
+    /// stage from.
     async fn fail(
         &self,
         database: &Database,
@@ -226,48 +229,68 @@ impl CatEngineCalls {
                 Err(_) => return Err(ProcessingFailure::Attempt),
             }
         }
+        // The attempt may have left the section while the call was sent, which
+        // then failed for the first time as its last report.
+        let Some(queued) = calls::load(&mut transaction, lease.row).await? else {
+            transaction.commit().await?;
+            return Ok(());
+        };
         let now = read_time(&mut transaction).await?;
-        let next = calls::next_try(call.first_failed_at, call.failures, now);
+        let is_refused = matches!(failure, CallError::Call(error) if error.is_refusal());
+        let next = queued.next_try(now, is_refused);
         let held = match next {
-            Some(due) => calls::requeue(&mut transaction, lease, call, (now, due)).await?,
+            Some(due) => calls::requeue(&mut transaction, lease, &queued, (now, due)).await?,
             None => lease.delete(&mut transaction).await?,
         };
         if held {
-            match stage {
-                Some((attempt, section)) => {
-                    let recorded =
-                        stages::record_failure(&mut transaction, (attempt, section), now).await;
-                    let cut = match recorded {
-                        Ok(()) if next.is_none() => {
-                            stages::cut_short(
-                                &mut transaction,
-                                (&self.cache, lease.tenant),
-                                (attempt, section),
-                            )
-                            .await
-                        }
-                        other => other,
-                    };
-                    if cut.is_err() {
-                        return Err(ProcessingFailure::Attempt);
-                    }
+            let of = (lease.tenant, call.delivery);
+            let followed = match stage {
+                Some(stage) if queued.awaited => {
+                    self.record_failure(&mut transaction, of.0, stage, (now, next.is_none()))
+                        .await
                 }
-                None if next.is_none() => log::error(
-                    "an ending call to a CAT engine failed for its retry period, and is no longer sent",
+                Some(stage) if next.is_none() => {
+                    stages::give_up_report(&mut transaction, of, stage).await
+                }
+                _ => Ok(()),
+            };
+            if followed.is_err() {
+                return Err(ProcessingFailure::Attempt);
+            }
+            if next.is_none() && !queued.awaited {
+                log::error(
+                    "a call to a CAT engine failed for its retry period, and is no longer sent",
                     [
                         ("engine", json!(call.access.engine)),
                         ("call", json!(call.operation.name())),
                         ("tenant", json!(lease.tenant)),
                         ("delivery", json!(call.delivery)),
+                        ("attempt", json!(call.attempt())),
                         ("engine_section", json!(call.access.engine_section)),
                         ("engine_session", json!(call.engine_session)),
                         ("error", json!(log::chain(failure))),
                     ],
-                ),
-                None => {}
+                );
             }
         }
         transaction.commit().await?;
+        Ok(())
+    }
+
+    /// Records on the trail of an attempt of `tenant` that the call it awaits
+    /// the stage `stage` from failed at `now`, and ends the section where the
+    /// call `is_given_up`.
+    async fn record_failure(
+        &self,
+        transaction: &mut Transaction,
+        tenant: TenantId,
+        stage: (AttemptId, &str),
+        (now, is_given_up): (OffsetDateTime, bool),
+    ) -> Result<(), ApiError> {
+        stages::record_failure(transaction, stage, now).await?;
+        if is_given_up {
+            stages::cut_short(transaction, (&self.cache, tenant), stage).await?;
+        }
         Ok(())
     }
 }
@@ -277,15 +300,15 @@ impl Queue for CatEngineCalls {
     const WOKEN: bool = true;
 
     /// Sends the claimed call and records its answer, in a transaction that
-    /// ends the call while the lease still holds it: a stage is applied to
-    /// the attempt that awaits it, and an ending call accepted ends. The
-    /// lease is extended before the access token is found, and again before
-    /// the call is sent, since the call takes up to 40 seconds, and so does
-    /// the request for a token where none is held. A call that asks for a
-    /// stage and cannot be prepared changes nothing: it is the kernel's
-    /// failure, logged as the queue logs every failure of a row, and the
-    /// attempt waits until the call can be sent. An ending call, for which
-    /// nothing waits, then fails as one that its engine refuses does.
+    /// ends the call while the lease still holds it: a stage, or the answer to
+    /// a last report, is applied to its attempt, and an ending call accepted
+    /// ends. The lease is extended before the access token is found, and again
+    /// before the call is sent, since the call takes up to 40 seconds, and so
+    /// does the request for a token where none is held. A call that an attempt
+    /// awaits a stage from and that cannot be prepared changes nothing: it is
+    /// the kernel's failure, logged as the queue logs every failure of a row,
+    /// and the attempt waits until the call can be sent. Any other, for which
+    /// no candidate waits, then fails as one that its engine refuses does.
     async fn process(
         &self,
         database: &Database,
@@ -308,7 +331,7 @@ impl Queue for CatEngineCalls {
         }
         let (engine, credentials) = match self.prepare(lease.tenant, &mut call) {
             Ok(prepared) => prepared,
-            Err(error) if call.attempt().is_none() => {
+            Err(error) if !call.awaited => {
                 let failure = CallError::Preparation(error);
                 return self.fail(database, lease, &call, (&failure, None)).await;
             }

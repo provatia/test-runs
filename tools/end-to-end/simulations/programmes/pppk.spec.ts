@@ -14,6 +14,7 @@ import {
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
 import { deliveryRuns, noQuestionBeforeStart } from "../steps/delivery.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   answerEach,
   answeredCountRun,
@@ -171,3 +172,5 @@ test("a candidate of PPPK enters, answers the first part and the interview, ends
   );
   await deliveryRuns(runs, administrator, id, ["report of the examination"]);
 });
+
+takenByEachHand({ programme: "pppk", test: "PPPK" });

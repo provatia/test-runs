@@ -61,8 +61,27 @@ export const ANSWER = new RegExp(
 export const NAME_ALONE =
   /^(?:(?:contoh|kunci|model|sample)\s+){0,2}(?:answer(?:\s+key)?|ans\.?|jawab(?:an(?:nya)?)?|key|kunci)\s*[:=]/i;
 
-/** An answer behind options that is stated without a name, by its letter. */
-export const LETTER_ALONE = /^[A-Z]$/;
+/** What names an answer before its letter, whatever stands behind that. */
+const BEFORE_LETTER = new RegExp(
+  String.raw`^${NAME}(?:\s+(?!${SERIES})\p{L}{2,}){0,2}?\s+(?=${LETTER})`,
+  "iu",
+);
+
+/** A letter that is no word: a capital, or a small one as `b.` or `(b)`. */
+const OF_OPTION = /^\(?(?:[A-Z]|[a-z][.)])/;
+
+/**
+ * The answer that `words` state behind options, though not behind a colon: a
+ * capital letter alone, or a letter behind the name of an answer, such as
+ * `Jawaban B. Mars`.
+ */
+export function behindOptions(words: string): string | undefined {
+  const [name = ""] = BEFORE_LETTER.exec(words) ?? [];
+  const answer = words.slice(name.length);
+  return /^[A-Z]$/.test(words) || (name !== "" && OF_OPTION.test(answer))
+    ? answer
+    : undefined;
+}
 
 /** What heads the column of the answer in a spreadsheet. */
 export const ANSWER_COLUMN = new RegExp(
@@ -140,35 +159,51 @@ export function saidIn(answer: string): Said {
     : { stated: letters.sort().join(", "), reason };
 }
 
+/** A letter that begins an answer, and what stands behind it. */
+const LETTER_FIRST = /^\(?([a-z])(?![\p{L}\p{N}])[.)]*\s*(.*)$/isu;
+
+/** The letter before `answer`, and those of the options it repeats behind it. */
+function repeatedIn(
+  answer: string,
+  options: PlainQuestion["options"],
+): { readonly letter: string; readonly repeated: readonly string[] } {
+  const [, letter = "", behind = ""] = LETTER_FIRST.exec(answer) ?? [];
+  // An option may be a sign, such as a plus.
+  const textOf = (words: string) => lettersOf(words).toLowerCase() || words;
+  const said = ALL_LETTERS.test(answer) ? "" : textOf(behind);
+  return {
+    letter: letter.toUpperCase(),
+    repeated: options
+      .filter(({ text }) => said !== "" && textOf(text) === said)
+      .map(({ id }) => id),
+  };
+}
+
 /**
  * What `answer` says of `options`, whose texts it may repeat behind their
- * letters, as `A. Mars, C. Venus` does. Where it goes on otherwise behind the
- * first, or says something of each from the first on, as of the parts of a
- * question, it leaves open which are right.
+ * letters, as `A. Mars, C. Venus` does. Where it repeats another than that of
+ * the letter, goes on otherwise behind the first, or says something of each
+ * from the first on, as of the parts of a question, it leaves open which are
+ * right.
  */
 export function saidOf(
   answer: string,
   options: PlainQuestion["options"],
 ): Said {
-  const parts = answer.split(NEXT_LETTERED).map((part) => {
-    const { stated, reason } = saidIn(part);
-    const option = options.find(({ id }) => id === stated);
-    const isRepeated =
-      option !== undefined &&
-      reason !== "" &&
-      lettersOf(reason) === lettersOf(option.text);
-    return { stated, isRepeated };
-  });
-  if (parts.every(({ isRepeated }) => isRepeated)) {
-    const right = parts.map(({ stated }) => stated).join(", ");
+  // An option may begin with initials, as `C. H. Agus Salim` does.
+  const isOne = repeatedIn(answer, options).repeated.length > 0;
+  const parts = (isOne ? [answer] : answer.split(NEXT_LETTERED)).map((part) =>
+    repeatedIn(part, options),
+  );
+  if (parts.every(({ letter, repeated }) => repeated.includes(letter))) {
+    const right = parts.map(({ letter }) => letter).join(", ");
     return { stated: saidIn(right).stated, reason: "" };
   }
   const [first, second] = parts;
-  return second !== undefined &&
-    (first?.isRepeated === true ||
-      (first?.stated === "A" && second.stated === "B"))
-    ? { stated: answer, reason: "" }
-    : saidIn(answer);
+  const isOpen =
+    parts.some(({ repeated }) => repeated.length > 0) ||
+    (first?.letter === "A" && second?.letter === "B");
+  return isOpen ? { stated: answer, reason: "" } : saidIn(answer);
 }
 
 /** Whether `answer` states options, whatever it says behind them. */

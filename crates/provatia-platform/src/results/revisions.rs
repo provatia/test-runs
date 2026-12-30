@@ -38,6 +38,8 @@ provatia_api::named_values! {
         CohortScores = "cohort_scores",
         /// A rescoring changed an outcome.
         Rescored = "rescored",
+        /// The CAT engine of an adaptive section counted the last answers.
+        LastReport = "last_report",
     }
 }
 
@@ -179,6 +181,7 @@ fn revision<Items>(
             };
         }
         Some(RevisionChange::Rescoring { .. }) => revision.kind = RevisionKind::Rescored,
+        Some(RevisionChange::LastReport { .. }) => revision.kind = RevisionKind::LastReport,
         Some(RevisionChange::ExternalScore {
             scorer,
             explanation,

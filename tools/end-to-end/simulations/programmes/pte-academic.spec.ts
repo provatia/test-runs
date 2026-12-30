@@ -21,6 +21,7 @@ import {
   question,
   through,
 } from "../../steps/simulation.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   deviceCheckRun,
   playsOnceRun,
@@ -330,4 +331,10 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     { page: ani, code: codeOf(ANI), candidate: ANI.name },
     ["report downloaded", "report verified by code"],
   );
+});
+
+takenByEachHand({
+  programme: "pte-academic",
+  test: "PTE Academic",
+  deviceCheck: "sound_and_microphone",
 });

@@ -623,7 +623,7 @@ async fn an_attempt_resumed_once_its_next_part_opened_gives_the_opening_as_the_r
 
 /// kernel/candidate-session#Section ended during a suspension
 #[tokio::test]
-async fn an_attempt_resumed_once_its_section_ended_goes_on_by_the_candidates_move() {
+async fn an_attempt_resumed_once_its_engine_ended_the_section_gives_that_as_the_reason() {
     let engine = TestCatEngine::start().await;
     let section = adaptive_section("S1", engine.url().as_str(), &["Q1", "Q2"]);
     let mut files = adaptive_package(&[section]);
@@ -657,7 +657,7 @@ async fn an_attempt_resumed_once_its_section_ended_goes_on_by_the_candidates_mov
     let state = presented(&attempt, None).await;
     assert_eq!(
         (&state["position"], &state["position_change"]),
-        (&json!("R1"), &json!("moved"))
+        (&json!("R1"), &json!("section_ended"))
     );
 }
 

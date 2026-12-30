@@ -77,6 +77,10 @@
     ]
   },
   "score-shown-at-end": { "verdict": "met", "runs": ["browser: score at end"] },
+  "spoken-answer-at-own-pace": {
+    "verdict": "met",
+    "runs": ["browser: recording begun early and heard"]
+  },
   "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
   "timed-group-within-a-part": {
     "verdict": "met",

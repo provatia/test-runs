@@ -5,7 +5,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::response::Redirect;
 use provatia_kernel_client::{
-    AttemptId, AttemptQuery, AttemptState, CandidateId, Client, Cursor, DeliveryQuery,
+    AttemptEnd, AttemptId, AttemptQuery, AttemptState, CandidateId, Client, Cursor, DeliveryQuery,
     DeliveryState, EventPosition, EventQuery, EventType, EventWait, ItemId, ListOrder, ProblemCode,
     QtiValue, RequestError, ResultQuery, RoleView, SuppliedScore, SupplyScores, TestId, TestQuery,
 };
@@ -65,6 +65,35 @@ async fn an_erasure_s_event_is_read_without_an_identifier_and_with_its_attempts(
     assert_eq!(
         page.data[0].state.attempts,
         [AttemptId::from("att_01m92qk88xekcvsskd1yrmwf1d".to_owned())]
+    );
+}
+
+#[tokio::test]
+async fn what_ended_an_attempt_is_read_beside_an_event_with_another_reason() {
+    let kernel = StandIn::start(
+        StatusCode::OK,
+        "application/json",
+        br#"{ "data": [{ "position": "5k2m9q7v1h3x8c0t4w6r2n8p1c", "type": "attempt.suspended",
+              "occurred_at": "2026-12-05T09:02:51.918Z", "actor": { "kind": "candidate" },
+              "resource": { "type": "attempt", "id": "att_01m92qk88xekcvsskd1yrmwf1d" },
+              "state": { "state": "suspended", "reason": "break" } },
+            { "position": "5k2m9q7v1h3x8c0t4w6r2n8p1d", "type": "attempt.completed",
+              "occurred_at": "2026-12-05T09:12:51.918Z", "actor": { "kind": "kernel" },
+              "resource": { "type": "attempt", "id": "att_01m92qk88xekcvsskd1yrmwf1d" },
+              "state": { "state": "completed", "reason": "section_cut_short",
+                         "completed_at": "2026-12-05T09:12:51.918Z" } }],
+              "position": "5k2m9q7v1h3x8c0t4w6r2n8p1d" }"#
+            .to_vec(),
+    )
+    .await;
+    let page = client_of(&kernel, "")
+        .read_events(&EventQuery::default())
+        .await
+        .expect("a page");
+    let reasons: Vec<_> = page.data.iter().map(|event| event.state.reason).collect();
+    assert_eq!(
+        reasons,
+        [Some(AttemptEnd::Other), Some(AttemptEnd::SectionCutShort)]
     );
 }
 

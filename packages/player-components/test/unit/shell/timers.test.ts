@@ -10,12 +10,24 @@ import { resizeViewport } from "../../viewport.ts";
 
 /** The time left in the test. */
 function ofTest(seconds: number): RemainingTime {
-  return { unit: "test", identifier: "planets", title: "The planets", seconds };
+  return {
+    unit: "test",
+    identifier: "planets",
+    title: "The planets",
+    seconds,
+    running: true,
+  };
 }
 
 /** The time left in the section `S1`, "Warm-up". */
 function ofWarmUp(seconds: number): RemainingTime {
-  return { unit: "section", identifier: "S1", title: "Warm-up", seconds };
+  return {
+    unit: "section",
+    identifier: "S1",
+    title: "Warm-up",
+    seconds,
+    running: true,
+  };
 }
 
 /** Timers that show `timers` and the time until the delivery's end. */
@@ -85,7 +97,13 @@ test("the time left in a section stands beside its title", async () => {
 
 test("the time left at a question stands beside its number, or its title where it stands for none", async () => {
   const element = await placed([
-    { unit: "item", identifier: "I36", title: "Answer: Mars", seconds: 45 },
+    {
+      unit: "item",
+      identifier: "I36",
+      title: "Answer: Mars",
+      seconds: 45,
+      running: true,
+    },
   ]);
   element.place = { first: 36, last: 36 };
   await element.updateComplete;
@@ -108,7 +126,12 @@ test("the time left in the test stands alone, in minutes and seconds, from an ho
 });
 
 test("the times of the parts that end before what holds them come before that of the whole test, and the others are left out", async () => {
-  const item: RemainingTime = { unit: "item", identifier: "I1", seconds: 90 };
+  const item: RemainingTime = {
+    unit: "item",
+    identifier: "I1",
+    seconds: 90,
+    running: true,
+  };
   expect(shown(await placed([ofTest(4500), ofWarmUp(600), item]))).toBe(
     "I1 01:30 Warm-up 10:00 In all 1:15:00",
   );
@@ -169,7 +192,13 @@ test("a time hidden within its warning comes back with the next part, which begi
   expect(shown(element)).toBe("Show the time");
   element.timers = [
     ofTest(3590),
-    { unit: "section", identifier: "S2", title: "Warm-up", seconds: 60 },
+    {
+      unit: "section",
+      identifier: "S2",
+      title: "Warm-up",
+      seconds: 60,
+      running: true,
+    },
   ];
   await element.updateComplete;
   expect(shown(element)).toBe("Warm-up 01:00 In all 59:50");

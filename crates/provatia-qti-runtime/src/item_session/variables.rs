@@ -134,6 +134,11 @@ impl ItemSession {
         })))
     }
 
+    /// The outcomes that response processing, or a scorer, gave the session.
+    pub(crate) fn processed_outcomes(&self) -> &BTreeMap<Identifier, VariableValue> {
+        &self.outcomes
+    }
+
     /// The outcomes the CAT engine of the item's adaptive section has set,
     /// those the item does not declare included.
     pub fn engine_outcomes(&self) -> impl Iterator<Item = (&Identifier, &VariableValue)> {

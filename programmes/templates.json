@@ -722,6 +722,38 @@
     },
     {
       "programme": "ukbi-adaptif",
+      "id": "indonesian-proficiency-with-writing",
+      "group": "indonesian",
+      "name": {
+        "en": "Proficiency in Indonesian, with writing",
+        "id": "Kemahiran berbahasa Indonesia, ditambah menulis"
+      },
+      "description": {
+        "en": "Listening, grammar, reading, whose answers decide which questions follow; then writing",
+        "id": "Mendengarkan, kaidah, membaca, yang jawabannya menentukan soal berikutnya; lalu menulis"
+      },
+      "searchWords": ["bipa", "bahasa", "tes", "uji"],
+      "parts": [
+        "dengar-sintas",
+        "dengar-sosial",
+        "dengar-vokasional",
+        "dengar-akademik",
+        "dengar-tambahan",
+        "kaidah-sintas",
+        "kaidah-sosial",
+        "kaidah-vokasional",
+        "kaidah-akademik",
+        "kaidah-tambahan",
+        "membaca-sintas",
+        "membaca-sosial",
+        "membaca-vokasional",
+        "membaca-akademik",
+        "membaca-tambahan",
+        "menulis"
+      ]
+    },
+    {
+      "programme": "ukbi-adaptif",
       "id": "indonesian-proficiency-with-writing-and-speaking",
       "group": "indonesian",
       "name": {

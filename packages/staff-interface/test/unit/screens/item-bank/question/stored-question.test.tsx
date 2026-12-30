@@ -836,6 +836,25 @@ test("points given while people still write say so, and without a reason nothing
   expect(host.textContent).not.toContain(ITEM_BANK.used.annulled);
 });
 
+/** platform/staff-interface/results#Ability from before a corrected key */
+test("points given in an adaptive test say beforehand that a score of its engine stays", async () => {
+  const { annulment } = ITEM_BANK.used;
+  const { dialog } = await askToAnnul(
+    examinationOf("exm_1", "Planets, June", [2, 640, 640]),
+    {
+      candidates: 640,
+      still_writing: 0,
+      maximum: 5,
+      leaves_engine_score: true,
+    },
+  );
+  await expect
+    .element(dialog)
+    .toHaveAccessibleDescription(
+      `${annulment.reaches} ${annulment.released} ${annulment.leavesEngineScore}`,
+    );
+});
+
 /** platform/staff-interface/questions#Points given by a colleague meanwhile */
 test("points that a colleague gave first are said to be given, and the page shows it", async () => {
   const { used } = ITEM_BANK;
@@ -843,6 +862,7 @@ test("points that a colleague gave first are said to be given, and the page show
     candidates: 640,
     still_writing: 0,
     maximum: 5,
+    leaves_engine_score: false,
   };
   const given = examinationOf("exm_1", "Planets, June", [2, 640, 640]);
   const { host, dialog } = await askToAnnul(given, reached, () => {

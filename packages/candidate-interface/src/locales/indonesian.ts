@@ -129,6 +129,9 @@ export const INDONESIAN: Strings = {
     savedKept:
       "Semua jawaban yang tersimpan sebelum ujian berakhir tetap ada. Yang belum sampai saat itu tidak tersimpan.",
     askWhy: "Jika Anda tidak tahu alasannya, tanya pemberi kode Anda.",
+    cutShort: "Ujian Anda berakhir lebih awal karena gangguan.",
+    askWhatFollows:
+      "Soal berikutnya tidak bisa dipilih. Tanyakan kelanjutannya kepada pemberi kode Anda.",
   },
   choice: {
     keep: "Pertahankan hasil",
@@ -150,6 +153,8 @@ export const INDONESIAN: Strings = {
     awaitsMark: "Menunggu penilaian",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
+    cutShort:
+      "Sebagian ujian ini berakhir lebih awal karena gangguan. Tanyakan pengaruhnya pada hasil ini kepada pemberi kode Anda.",
     rank: (rank, ranked) => `Peringkat ${rank} dari ${ranked}`,
     rankSoFar: (rank, ranked) => `Peringkat ${rank} dari ${ranked} sejauh ini`,
     rankedBy: {

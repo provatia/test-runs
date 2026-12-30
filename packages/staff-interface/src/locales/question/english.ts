@@ -207,6 +207,9 @@ export const ENGLISH = {
   guideDescription: "What a good answer has. Only markers read it.",
   prepareSeconds: "Seconds to prepare",
   speakSeconds: "Seconds to speak",
+  beginEarly:
+    "Candidates may start recording before the time to prepare is over",
+  playback: "Candidates may stop the recording and hear it",
   points: "Points",
   pointsFor: "Points are for",
   forAll: "The whole answer",

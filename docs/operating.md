@@ -383,7 +383,7 @@ A secret sealed under a lost key opens under no other. The service goes on witho
 
 | Service | Sealed under the lost key | Until it is replaced | Replaced by |
 |---|---|---|---|
-| Kernel | A delivery's credentials of its CAT engines | An attempt that needs the next stage of an adaptive section waits for it, its time standing still | The client that gave them, or [you](#the-credentials-of-a-cat-engine), for each engine that the command prints |
+| Kernel | A delivery's credentials of its CAT engines | An attempt that needs the next stage of an adaptive section waits for it, its time standing still, and so does a result for the score of one left in the middle | The client that gave them, or [you](#the-credentials-of-a-cat-engine), for each engine that the command prints |
 | LTI tool | A registration's API credential | Its launches fail, and its scores wait | The operator, who revokes it, issues another, and gives that with `platform update --api-credential` |
 | | The signing keys | Nothing: the command deletes them | The tool, which makes one as it starts |
 | Assessment platform | An organisation's API credential | Every request of the organisation to the kernel fails, a candidate's start included | The operator, who revokes it, issues another, and gives that with `organization replace-credential` |
@@ -404,7 +404,7 @@ The assessment platform passes the credentials that an examination is published 
 1. After a lost key, `replace-lost-key` prints how many engines need them, and then each as a JSON object with its `tenant`, `delivery`, and `engine`. Run again, it prints those that are left. For a replaced secret, list the tenant's deliveries, and take those whose `cat_engines` name the engine.
 2. Issue the credential with `credential issue --tenant <tenant> --scope deliveries:read --scope deliveries:write`, and revoke it afterwards.
 
-An attempt that waits then goes on. One whose engine has refused the kernel for 10 minutes has gone on without the rest of its section, so give a replaced secret within that time.
+An attempt that waits then goes on, and a result that waits for the engine's score takes it. An attempt whose engine has refused the kernel for 10 minutes has gone on without the rest of its section, so give a replaced secret within that time.
 
 ## Losing a machine
 
@@ -482,8 +482,8 @@ Each service writes one JSON object a line on standard output, which `installati
 | `actor` | A request once authenticated | The identifier of its API credential; in the assessment platform, of the staff member, the platform credential, or the entry |
 | `tenant`, `attempt` | The same, in the kernel | The tenant, and the attempt of a candidate session token |
 | `queue`, `failures` | A queued row's failure, in the kernel, with its `tenant` and the `attempt` or `delivery` it concerns. A bulk job and a call to a CAT engine have a `row` in its place, an identifier that the database alone holds | [Queues](kernel.md#queues) |
-| `engine`, `call`, `attempt` | A failed call to a CAT engine | The engine's URL, the call, and the attempt that waits |
-| `delivery`, `engine_section`, `engine_session` | An ending call given up, beside its `engine`, `call`, and `tenant` | The delivery, and the engine's own identifiers of the section and, for End Session, the session |
+| `engine`, `call`, `attempt` | A failed call to a CAT engine | The engine's URL, the call, and the attempt whose stage or last report it is |
+| `delivery`, `engine_section`, `engine_session` | A last report or an ending call given up, beside its `engine`, `call`, `tenant`, and `attempt` | The delivery, and the engine's own identifiers of the section and, but for End Section, the session |
 | `dependency` | What readiness finds not reachable | `database`, or `signing key` |
 | `signal` | [Telemetry](#telemetry) that the collector does not take | `traces` or `metrics` |
 
@@ -493,7 +493,12 @@ No record, metric, or trace holds a request's path, a secret, a token, a candida
 
 Of any service, an `error` that ends with `Too many open files` means that its connections, each an open file, have reached the hard limit that its process was started with. Give its container a higher one, as `--ulimit nofile=65536` does for `docker run`, or [run another instance](#scaling).
 
-Of the kernel, `an ending call to a CAT engine failed for its retry period, and is no longer sent` means that the engine still holds what its `call` was to end: for End Section the section `engine_section`, and for End Session the session `engine_session` alone, whose section others may still be in. No attempt uses it any more, no result waits for it, and Provatia does not try again: give what the record names to whoever runs the engine, who ends it there.
+Of the kernel, `a call to a CAT engine failed for its retry period, and is no longer sent` means, by its `call`:
+
+| `call` | Means | Do |
+|---|---|---|
+| Submit Results | The engine never counted the last answers of `attempt`, whose result waits for the engine's score | Ask whoever runs the engine what it holds of the session `engine_session`. Staff [give the score](staff-guide.md#give-a-score-that-did-not-arrive), or go without it |
+| End Session, End Section | The engine still holds the session `engine_session`, whose section others may still be in, or the section `engine_section`. No attempt uses it any more, and no result waits for it | Give what the record names to whoever runs the engine, who ends it there |
 
 What some records of the assessment platform mean:
 
@@ -591,7 +596,7 @@ Of the kernel:
 |---|---|---|---|
 | `provatia.attempts.overdue` | The deadline worker fails, or the database is slow | Above 0 for 3 minutes, in which an instance completes the 4,500 attempts of its budget | Read the log for `a queued row was not processed` and `a deadline is still due` |
 | `provatia.queue.failures` | Work in the background fails | An increase of one queue in each of 2 spans of 6 minutes. A row that keeps failing is tried again within that time, and a passing cause is over by the second | End the cause that the log names; the work follows by itself ([Queues](kernel.md#queues)) |
-| `provatia.cat_engine.calls.failed` | An engine does not answer, or refuses | Above 0 for 2 minutes. After 10 the adaptive section ends with the items presented | Read the warnings that name the engine, and call whoever runs it. A secret that they have replaced is [given anew](#the-credentials-of-a-cat-engine) |
+| `provatia.cat_engine.calls.failed` | An engine does not answer, or refuses | Above 0 for 2 minutes. After 10 the adaptive section ends with the items presented, and results wait for their score until the engine answers | Read the warnings that name the engine, and call whoever runs it. A secret that they have replaced is [given anew](#the-credentials-of-a-cat-engine) |
 | `provatia.events.lag` of a tenant | Its reader stopped, or a transaction of the kernel that recorded an event stays open | Above 120 seconds. The assessment platform and the LTI tool read an event as it is recorded, and again within a minute of a failure | Look at the reader's log, then for the transaction ([Event visibility](kernel.md#event-visibility)) |
 | `provatia.test_content.builds` | The instance serves more tests than its cache holds | Still rising 10 minutes after an examination began, by when each instance has read its test | Route the candidates of one delivery to the same instances |
 | `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 for each item they open or answer, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff move the candidate with "Move to another examination", which completes the attempt with the answers stored. A record that names an `item` as that happens is of an answer the kernel could not read: the item awaits its score until staff annul the question, no rescoring scores it, and what was stored of it stays in the column `unreadable` of the table `item_sessions` |

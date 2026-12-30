@@ -108,6 +108,24 @@ test("a line that names the answer in other words is never a part of an option, 
   ).toEqual(["Red? | A Venus, B Mars | ? B / A"]);
 });
 
+/** platform/staff-interface/questions#Answer without a colon */
+test("an answer without a colon is never a part of the last option, whatever stands behind its letter", () => {
+  for (const [line, right] of [
+    ["Jawaban B. Mars", "B | \u2192 It rusts."],
+    ["Kunci jawaban B) Mars", "B | \u2192 It rusts."],
+    ["Jawaban yang benar (B) Mars", "B | \u2192 It rusts."],
+    ["Answer b. Mars", "B | \u2192 It rusts."],
+    ["Jawaban B Mars", "B | \u2192 It rusts."],
+    ["Jawaban B - Mars", "B | \u2192 It rusts."],
+    ["Jawaban B. Berkarat.", "B | \u2192 Berkarat.\nIt rusts."],
+    ["Jawaban A salah.", "? A salah. | \u2192 It rusts."],
+  ] as const) {
+    expect(
+      read("Red?", "A. Venus", "B. Mars", line, "Pembahasan: It rusts."),
+    ).toEqual([`Red? | A Venus, B Mars | ${right}`]);
+  }
+});
+
 const IRON = ["Which hold iron?", "A. Mars", "B. Gold", "C. Rust", "D. Lead"];
 
 /** platform/staff-interface/questions#Answer that names two letters */
@@ -141,12 +159,31 @@ test("an answer that leaves open which option it names marks none", () => {
   for (const stated of [
     ...["A or C", "A atau C", "A/C", "A C", "A. C", "A, or C", "A, C benar"],
     ...["A. Mars, C. Vesta", "A, E", "A, B, atau C", "B, B, B"],
+    ...["C. Mars", "A. Rust, C. Mars"],
     "a. It is red. b. It shines.",
   ]) {
     expect(read(...IRON, `Answer: ${stated}`)).toEqual([
       `Which hold iron? | A Mars, B Gold, C Rust, D Lead | ? ${stated}`,
     ]);
   }
+});
+
+test("an option that begins with initials, or is a sign, is known again behind its letter", () => {
+  expect(
+    read(
+      ...["1. Who?", "A. J. Leimena", "B. Hatta", "C. H. Agus Salim"],
+      ...[
+        "Kunci: C. H. Agus Salim",
+        "2. Which?",
+        "A. +",
+        "B. -",
+        "Kunci: A. +",
+      ],
+    ),
+  ).toEqual([
+    "Who? | A J. Leimena, B Hatta, C H. Agus Salim | C",
+    "Which? | A +, B - | A",
+  ]);
 });
 
 /** platform/staff-interface/questions#Answers of several questions in one line */

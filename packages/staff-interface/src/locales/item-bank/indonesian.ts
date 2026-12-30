@@ -76,6 +76,8 @@ export const INDONESIAN: typeof ENGLISH = {
       stillWriting: (count) =>
         `${shown(count)} orang masih mengerjakan, dan mendapatnya setelah selesai.`,
       keepsQuestion: "Soalnya tidak berubah, hanya poinnya.",
+      leavesEngineScore:
+        "Skor yang dihitung mesin CAT, misalnya kemampuan, tidak ikut berubah. Hasil ujian lalu menampilkan skor siapa saja itu, dan apa yang perlu dilakukan.",
       reason: "Alasan",
       reasonDescription:
         "Misalnya \u201cPilihan B dan C sama-sama benar\u201d. Staf membacanya di setiap hasil.",

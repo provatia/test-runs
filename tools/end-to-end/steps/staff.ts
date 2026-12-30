@@ -665,9 +665,9 @@ export async function readBreak(
   name: string,
 ): Promise<void> {
   await administrator.goto(`/examinations/${id}/report`);
-  const breaks = administrator
-    .getByRole("listitem")
-    .filter({ hasText: EXAMINATIONS.report.happened("break.taken", name, "") });
+  const breaks = administrator.getByRole("listitem").filter({
+    hasText: EXAMINATIONS.report.happened("break.taken", [name], ""),
+  });
   await expect(breaks).toHaveCount(1);
   await expect(breaks).toContainText(
     EXAMINATIONS.report.breakEnd.byCandidate("").split(" at ")[0] ?? "",

@@ -21,7 +21,7 @@ type Story = StoryObj<Arguments>;
 /** A break with nine minutes left, in a delivery that ends in an hour. */
 const ON_BREAK: BreakSnapshot = {
   breaks: { state: "running", secondsLeft: 540 },
-  timers: [{ unit: "test", identifier: "T1", seconds: 1500 }],
+  timers: [{ unit: "test", identifier: "T1", seconds: 1500, running: true }],
   untilDeliveryEnd: 3600,
   isConnected: true,
 };

@@ -17,15 +17,16 @@ export const PHASE_MILLISECONDS = 8000;
 /**
  * The markup of an item whose recording interaction prepares for
  * `preparation` seconds and records for `response`, after the content
- * `heard`.
+ * `heard`, and has the further `attributes`.
  */
 export function recordingItem(
   preparation: number,
   response: number,
   heard = "",
+  attributes = "",
 ): string {
   return itemMarkup(
-    `${heard}<qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="urn:provatia:interaction:recording" data-preparation-seconds="${String(preparation)}" data-response-seconds="${String(response)}"><qti-prompt>Describe your town.</qti-prompt><qti-interaction-modules><qti-interaction-module id="recording" primary-path="modules/recording"/></qti-interaction-modules><qti-interaction-markup/></qti-portable-custom-interaction>`,
+    `${heard}<qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="urn:provatia:interaction:recording" data-preparation-seconds="${String(preparation)}" data-response-seconds="${String(response)}"${attributes}><qti-prompt>Describe your town.</qti-prompt><qti-interaction-modules><qti-interaction-module id="recording" primary-path="modules/recording"/></qti-interaction-modules><qti-interaction-markup/></qti-portable-custom-interaction>`,
     '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/><qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>',
   );
 }
@@ -37,6 +38,8 @@ export interface Recording {
   readonly pnp?: string;
   /** The content before the interaction, as a media interaction. */
   readonly heard?: string;
+  /** The further attributes of the interaction, as ` data-playback="true"`. */
+  readonly attributes?: string;
   readonly responses?: Readonly<Record<string, QtiValue>>;
   readonly states?: Readonly<Record<string, string>>;
   /** The seconds left until the first time limit ends, `Infinity` unless given. */
@@ -54,6 +57,7 @@ export async function placeRecording({
   response = 2,
   pnp,
   heard,
+  attributes,
   responses = {},
   states = {},
   secondsLeft = () => Infinity,
@@ -63,7 +67,9 @@ export async function placeRecording({
   component: HTMLElementTagNameMap["provatia-recording-interaction"];
   reported: ResponseChangedEvent[];
 }> {
-  const item = placeItem(recordingItem(preparation, response, heard));
+  const item = placeItem(
+    recordingItem(preparation, response, heard, attributes),
+  );
   item.portableCustomInteractions = isModuleNamed
     ? [
         portableInteraction("forbidden", {

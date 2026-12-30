@@ -29,6 +29,8 @@ pub struct EventState {
     /// event was recorded where the kernel came to it late.
     #[serde(default, with = "time::serde::rfc3339::option")]
     pub completed_at: Option<OffsetDateTime>,
+    /// What ended the attempt of `attempt.completed`.
+    pub reason: Option<AttemptEnd>,
     /// The attempt of a result's event.
     pub attempt: Option<AttemptId>,
     /// The revision of a result's event, as
@@ -45,6 +47,30 @@ pub struct EventState {
     /// of its end; empty for an event of any other type.
     #[serde(default)]
     pub skipped: Vec<AttemptId>,
+}
+
+/// What ended an attempt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum AttemptEnd {
+    /// Its candidate.
+    Ended,
+    /// The time of its test, or of what was left of the test.
+    TimeLimitElapsed,
+    /// A client.
+    Terminated,
+    /// The end of its delivery.
+    DeliveryEnded,
+    /// The CAT engine of its last section, which gave no more items.
+    SectionEnded,
+    /// The CAT engine of its last section, which failed for as long as a
+    /// candidate waits for it.
+    SectionCutShort,
+    /// An end this client does not know, or the reason of an event that is no
+    /// end.
+    #[serde(other)]
+    Other,
 }
 
 /// An event of the log.

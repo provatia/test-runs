@@ -12,10 +12,10 @@ import { wholeText } from "../../words.ts";
 import { lettersOf, PICTURE } from "../plain-question.ts";
 import {
   ALL_LETTERS,
+  behindOptions,
   EXPLANATION,
   isStated,
   JUDGEMENTS,
-  LETTER_ALONE,
   saidIn,
   STATED,
 } from "./answers.ts";
@@ -425,10 +425,9 @@ function blocksOfLines(text: string): readonly Block[] {
       from = keyed.end;
       continue;
     }
-    const isLetter =
-      LETTER_ALONE.test(words) &&
-      words.charCodeAt(0) - 65 < (reading?.options?.texts.length ?? 0);
-    const answer = line.answer ?? (isLetter ? words : undefined);
+    const answer =
+      line.answer ??
+      (reading?.options === undefined ? undefined : behindOptions(words));
     const named =
       isOpen && reading?.explanation === undefined
         ? EXPLANATION.exec(words)

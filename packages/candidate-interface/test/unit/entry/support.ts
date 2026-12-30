@@ -67,6 +67,7 @@ export const RESULTS: CandidateResults = {
       examination_title: "Mars, second sitting",
       completed_at: "2027-01-11T09:41:07Z",
       status: "final",
+      cut_short: false,
       outcomes: [
         {
           identifier: "SCORE",

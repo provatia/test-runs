@@ -156,8 +156,8 @@ test("those paused in a room are chosen, and moved to the make-up examination at
   await expect
     .poll(() => headingOf(host))
     .toBe(WORDS.headingOfSeveral("Lab 2"));
-  expect(paths().filter((path) => path.includes("standing="))).toHaveLength(4);
-  expect(paths().filter((path) => path.includes("room=Lab+2"))).toHaveLength(4);
+  expect(paths().filter((path) => path.includes("standing="))).toHaveLength(5);
+  expect(paths().filter((path) => path.includes("room=Lab+2"))).toHaveLength(5);
   const boxes = [...host.querySelectorAll<HTMLInputElement>("[type=checkbox]")];
   expect(boxes.map(({ checked }) => checked)).toEqual([true, true, false]);
   const { hasLeft, writes } = EXAMINATIONS.invigilation;

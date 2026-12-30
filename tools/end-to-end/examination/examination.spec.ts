@@ -276,8 +276,11 @@ test("a wrong word is marked in one part of a question and corrected in the next
   await expectResult(candidate, codes.get(fajar.reference) ?? "", "100 of 100");
 });
 
-/** platform/marking#Spoken answer marked */
-test("a spoken answer is asked for, recorded, and heard by the marker who marks it", async ({
+/**
+ * platform/marking#Spoken answer marked
+ * platform/questions#Spoken question at the candidate's own pace
+ */
+test("a spoken answer is asked for, begun early and heard by its candidate, and heard by the marker who marks it", async ({
   browser,
 }) => {
   const page = await newPage(browser, []);
@@ -303,8 +306,10 @@ test("a spoken answer is asked for, recorded, and heard by the marker who marks 
     label: ITEM_BANK.questionKinds.spoken,
   });
   await field(QUESTION.text).fill(text);
-  await field(QUESTION.prepareSeconds).fill("1");
+  await field(QUESTION.prepareSeconds).fill("600");
   await field(QUESTION.speakSeconds).fill("3");
+  await field(QUESTION.beginEarly).check();
+  await field(QUESTION.playback).check();
   await field(QUESTION.guide).fill(guide);
   await field(QUESTION.points).fill("4");
   await press(page, "button", QUESTION.save);
@@ -319,8 +324,13 @@ test("a spoken answer is asked for, recorded, and heard by the marker who marks 
   await admit(page, gita);
   await checkDevice(candidate);
   await startAttempt(candidate, gita.name);
+  await press(candidate, "button", "Start recording now");
   await expect(candidate.getByText("Your answer is recorded.")).toBeVisible();
   await expect(candidate.getByText("Saved", { exact: true })).toBeVisible();
+  await press(candidate, "button", "Play your recording");
+  for (const name of ["Stop playing", "Play your recording"]) {
+    await expect(candidate.getByRole("button", { name })).toBeVisible();
+  }
   await endTest(candidate);
   await expectPage(candidate, "Done. All your answers are saved.");
 

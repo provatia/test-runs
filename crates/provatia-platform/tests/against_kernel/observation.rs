@@ -4,11 +4,16 @@ use std::time::{Duration, Instant};
 
 use provatia_kernel_client::AttemptId;
 use provatia_platform::id::EntryId;
+use provatia_test_cat_engine::{CLIENT_SECRET, Injection, Operation, TestCatEngine};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::left_out_outcomes::presented;
+use crate::publications::{Draft, credentials};
+use crate::release_at_completion::started;
 use crate::support::{
-    Published, end, from_now, open_window, pass, sectioned, taken_attempt, timed_package,
+    Published, adaptive_package, end, from_now, open_window, pass, sectioned, taken_attempt,
+    timed_package, within,
 };
 
 /// Answers the choice of the item `I1` of `attempt` as its candidate, who
@@ -107,7 +112,7 @@ async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_stan
     assert_eq!(
         counts,
         json!({
-            "waiting": 1, "suspended": 1, "on_break": 0, "writing": 28, "not_started": 0, "absent": 0,
+            "waiting": 1, "suspended": 1, "on_break": 0, "awaiting_engine": 0, "writing": 28, "not_started": 0, "absent": 0,
             "still_to_come": 0, "refused": 0, "completed": 0, "may_start_again": 0, "withdrawn": 0,
             "examination_suspended": false,
             "longest_remaining_seconds": counts["longest_remaining_seconds"],
@@ -146,6 +151,44 @@ async fn the_most_time_left_is_that_of_a_candidate_who_waits_at_another_computer
     assert_eq!(counts["waiting"], 1, "{counts}");
     let longest = counts["longest_remaining_seconds"].as_f64();
     assert!(longest.is_some_and(|longest| longest > 3_500.0), "{counts}");
+}
+
+/// platform/invigilation#CAT engine that fails
+#[tokio::test]
+async fn whoever_waits_for_an_engine_that_fails_stands_apart_from_those_who_write() {
+    let engine = TestCatEngine::start().await;
+    let draft = Draft::entering(&adaptive_package(&engine), 2).await;
+    let published = draft
+        .published_with(&credentials(&engine, CLIENT_SECRET))
+        .await;
+    let (_, token, attempt) = started(&published, 0).await;
+    presented(&token, &attempt, "A1").await;
+    let failure = Injection::Status(StatusCode::SERVICE_UNAVAILABLE);
+    engine.inject_always(Operation::CreateSession, failure);
+    let held = published.codes[1].0;
+    published.started(held).await;
+    let path = format!("/v1/examinations/{}/observation", published.examination);
+    let read = async |of: &str| -> Value {
+        let path = format!("{path}{of}");
+        published.instance.read(&path, &published.session).await
+    };
+
+    within(Duration::from_secs(30), async || {
+        read("/counts").await["awaiting_engine"] == 1
+    })
+    .await;
+
+    assert_eq!(read("/counts").await["writing"], 1);
+    let listed = read("?standing=awaiting_engine").await;
+    let listed = listed["data"].as_array().expect("the entries");
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert_eq!(listed[0]["id"], held.to_string());
+    assert!(listed[0]["attempt"]["cat_engine_failed_at"].is_string());
+    let writing = read("?standing=writing").await;
+    let writing = writing["data"].as_array().expect("the entries");
+    assert_eq!(writing.len(), 1, "{writing:?}");
+    assert_eq!(writing[0]["id"], published.codes[0].0.to_string());
+    assert_eq!(writing[0]["attempt"].get("cat_engine_failed_at"), None);
 }
 
 /// platform/invigilation#Started late before a common end
@@ -218,7 +261,7 @@ async fn an_entry_admitted_and_not_started_is_not_counted_as_writing() {
     assert_eq!(
         counts,
         json!({
-            "waiting": 1, "suspended": 0, "on_break": 0, "writing": 0, "not_started": 1,
+            "waiting": 1, "suspended": 0, "on_break": 0, "awaiting_engine": 0, "writing": 0, "not_started": 1,
             "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0,
             "may_start_again": 0, "withdrawn": 0, "examination_suspended": false,
             "timed_units": [],

@@ -35,7 +35,6 @@ use provatia_qti::AssessmentTest;
 use crate::authoring::Authoring;
 use crate::sheets::{Demands, Programme};
 use crate::templates::Templates;
-use crate::verdicts::SHARED_PROGRAMME;
 
 /// The tool reports every error as text and exits, so errors stay untyped.
 type Result<T, E = Box<dyn Error>> = std::result::Result<T, E>;
@@ -73,15 +72,9 @@ enum Command {
         programmes: Vec<String>,
     },
     /// Run every script of each testing programme on its reference
-    /// simulation, and report each verdict that its runs do not bear out.
+    /// simulation, and report each verdict that they do not bear out.
     /// Exits with status 1 when there is one.
     Run {
-        /// The directory of the results of the runs in a browser: a file
-        /// `<programme>.json` for each programme, which maps each run's name
-        /// to `"passed"` or to `{"failed": "<what was seen>"}`. Without it,
-        /// those runs are not judged.
-        #[arg(long)]
-        browser: Option<PathBuf>,
         /// The testing programmes, by their directories, such as `skd-cpns`;
         /// every one when none is named.
         programmes: Vec<String>,
@@ -96,10 +89,7 @@ fn main() -> ExitCode {
             directory,
             programmes,
         } => write_simulations(&directory, &programmes),
-        Command::Run {
-            browser,
-            programmes,
-        } => run(browser.as_deref(), &programmes),
+        Command::Run { programmes } => run(&programmes),
     };
     result.unwrap_or_else(|error| {
         eprintln!("error: {error}");
@@ -226,9 +216,8 @@ fn write_simulations(directory: &Path, named: &[String]) -> Result<ExitCode> {
 
 /// Runs every script of the programmes `named`, or of every one when none is
 /// named, those of each beside the others, prints the verdict on each, and
-/// reports each verdict of a testing programme that its runs, and those in a
-/// browser whose results the directory `browser` holds, do not bear out.
-fn run(browser: Option<&Path>, named: &[String]) -> Result<ExitCode> {
+/// reports each verdict of a testing programme that they do not bear out.
+fn run(named: &[String]) -> Result<ExitCode> {
     let root = Path::new(PROGRAMMES);
     let programmes = Programme::named(root, named)?;
     let judged: Vec<Result<BTreeMap<String, Verdict>, String>> = thread::scope(|scope| {
@@ -250,23 +239,11 @@ fn run(browser: Option<&Path>, named: &[String]) -> Result<ExitCode> {
     });
     let mut disagreements = Vec::new();
     for (programme, results) in programmes.iter().zip(judged) {
-        let mut results = results?;
-        if let Some(browser) = browser {
-            results.extend(runs::browser_results(browser, &programme.name)?);
-        }
+        let results = results?;
         for (name, result) in &results {
             println!("{}/{name}: {result:?}", programme.path(scripts::RUNS));
         }
-        if let Some(browser) = browser {
-            let shared = runs::browser_results(browser, SHARED_PROGRAMME)?.into_iter();
-            results
-                .extend(shared.map(|(run, result)| (format!("{SHARED_PROGRAMME}/{run}"), result)));
-        }
-        disagreements.extend(verdicts::disagreements(
-            programme,
-            &results,
-            browser.is_some(),
-        ));
+        disagreements.extend(verdicts::disagreements(programme, &results));
     }
     Ok(reported(&disagreements, "verdicts not borne out"))
 }
