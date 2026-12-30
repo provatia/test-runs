@@ -33,11 +33,15 @@ The kernel SHALL return an item to a candidate as a JSON document with the membe
 - **THEN** the response carries both rubric blocks, the test's first, and the image's asset URL names the path the image has from the section document
 
 ### Requirement: Titles kept from the candidate
-No response to a candidate SHALL hold the title of an item that asks a question, or that of a stimulus: authors give titles for themselves, and one may tell the answer.
+No response to a candidate SHALL hold the title of an item that asks a question, that of a stimulus, or a label or a name that an authoring tool wrote into either (`specs/qti/content-inspection` "Titles and labels the candidate view omits"): authors and their tools write them for themselves, and one may tell the answer.
 
 #### Scenario: Titles that tell the answer
 - **WHEN** a candidate retrieves, submits, and reviews an item titled "Answer: Phobos" with a time limit of its own, whose reference to a passage and whose passage are titled "Text on Phobos"
 - **THEN** no response to the candidate holds either title
+
+#### Scenario: Labels that tell the answer
+- **WHEN** a candidate retrieves and reviews an item whose right choice, and a paragraph of whose passage, an authoring tool labelled "The key"
+- **THEN** no response to the candidate holds the label
 
 ### Requirement: Further item view members
 The item view SHALL also carry: the catalog cards of `specs/kernel/accommodations` "Supports reach the candidate"; for each portable custom interaction, what "Portable custom interactions" lists; whether a comment is allowed and the comment saved ("Candidate comments"); and the feedback visible now ("Feedback during an attempt").

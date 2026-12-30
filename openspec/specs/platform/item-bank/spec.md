@@ -110,6 +110,13 @@ The assessment platform SHALL return to a request with `content:read`, for a con
 - **WHEN** an author reads the description of a test whose item "Map" holds a `qti-custom-interaction`
 - **THEN** the description lists the extension with the title "Map"
 
+### Requirement: Entries of a table that no score reaches
+The description of a content version SHALL give, with each outcome that is looked up in a table, the source values of the entries that no score reaches (`specs/qti/content-inspection` "Entries that no number reaches").
+
+#### Scenario: Grades of an imported question from the lowest bound up
+- **WHEN** an author imports a question whose table gives `GRADE` the value `C` from 0 and `A` from 50, in this order
+- **THEN** its description gives 50 for `GRADE`
+
 ### Requirement: What will not work in an item
 The answer of an import and the description of an item version SHALL say whether nobody can score on it, or else its key holds an answer that no candidate can give, and which kinds of companion material it declares, which Provatia does not show to candidates. The description SHALL also give each such answer, the number allowed where the key holds more, the options, the line and column of the key, and what the author calls each material. The import SHALL store such an item as any other.
 

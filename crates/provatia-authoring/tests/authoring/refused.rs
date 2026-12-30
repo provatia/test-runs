@@ -271,6 +271,20 @@ async fn answers_to_choose_out_of_their_bounds_are_refused_naming_each_member() 
     assert_refused(&cases).await;
 }
 
+/// platform/questions#Right option that gives fewer points
+#[tokio::test]
+async fn a_right_option_that_gives_fewer_points_than_another_is_refused() {
+    let mut scored = options(2);
+    for (option, points) in scored.iter_mut().zip([1, 5]) {
+        option["points"] = json!(points);
+    }
+    let of_right = |right: &str| request(&json!({ "options": scored, "right": right }));
+
+    assert_refused(&[(of_right("O0"), &["/right"])]).await;
+    let best = stated_question(&of_right("O1")).await;
+    best.expect("a question whose right option gives the most");
+}
+
 /// platform/questions#Whole number of more than 15 digits
 #[tokio::test]
 async fn a_whole_number_of_too_many_digits_is_refused_as_a_number_and_not_as_a_text() {
@@ -299,17 +313,10 @@ async fn a_whole_number_of_too_many_digits_is_refused_as_a_number_and_not_as_a_t
 
 #[tokio::test]
 async fn answers_typed_written_or_spoken_out_of_their_bounds_are_refused_naming_each_member() {
-    let cases: [(Value, &[&str]); 9] = [
+    let cases: [(Value, &[&str]); 7] = [
         (
             of_kind("typed", &json!({ "accepted": ["4"] })),
             &["/answer"],
-        ),
-        (
-            of_kind(
-                "typed",
-                &json!({ "answer": "number", "accepted": ["4", "4.0"] }),
-            ),
-            &["/accepted/1"],
         ),
         (
             of_kind("typed", &json!({ "answer": "number", "accepted": ["3,5"] })),
@@ -318,19 +325,9 @@ async fn answers_typed_written_or_spoken_out_of_their_bounds_are_refused_naming_
         (
             of_kind(
                 "typed",
-                &json!({ "answer": "text", "accepted": ["Mars", " MARS ", "", " "] }),
+                &json!({ "answer": "text", "accepted": ["Mars", "", " ", "\u{ad}\n", "a\u{7}"] }),
             ),
-            &["/accepted/1", "/accepted/2", "/accepted/3"],
-        ),
-        (
-            of_kind(
-                "typed",
-                &json!({
-                    "answer": "text",
-                    "accepted": ["Straße", "STRASSE", "Hué", "hue\u{301}", "Al Hué", "al\u{a0} hué"],
-                }),
-            ),
-            &["/accepted/1", "/accepted/3", "/accepted/5"],
+            &["/accepted/1", "/accepted/2", "/accepted/3", "/accepted/4"],
         ),
         (
             of_kind(
@@ -433,15 +430,151 @@ async fn a_sound_or_a_video_that_nothing_stands_for_is_refused_naming_it() {
     assert_refused(&cases).await;
 }
 
+/// platform/api-conventions#Title that no document holds
 #[tokio::test]
-async fn what_could_not_be_read_again_is_refused() {
-    let refused: &[&str] = &["/text"];
-    let cases = [
-        json!({ "title": "Mars\u{fffe}" }),
-        json!({ "text": "<p id=\"a\">Which?</p>", "explanation": "<p id=\"a\">Mars.</p>" }),
-    ]
-    .map(|changes| (request(&changes), refused));
+async fn a_character_that_no_document_holds_is_refused_at_its_member() {
+    let written = "Mars\u{fffe}";
+    let choose = json!({ "greatest": 1, "text": written });
+    let picture = json!({ "file": written, "description": written, "width": 9, "height": 9 });
+    let place =
+        json!({ "id": "P", "name": written, "shape": "circle", "x": 4, "y": 4, "radius": 2 });
+    let cases: [(Value, &[&str]); 4] = [
+        (request(&json!({ "title": written })), &["/title"]),
+        (
+            of_kind(
+                "several_answers",
+                &json!({ "options": options(2), "right": ["O0"], "choose": choose }),
+            ),
+            &["/choose/text"],
+        ),
+        (
+            of_kind("typed", &json!({ "answer": "text", "accepted": [written] })),
+            &["/accepted/0"],
+        ),
+        (
+            of_kind(
+                "places",
+                &json!({ "picture": picture, "places": [place], "right": ["P"] }),
+            ),
+            &["/picture/file", "/picture/description", "/places/0/name"],
+        ),
+    ];
     assert_refused(&cases).await;
+}
+
+/// platform/questions#One id in two texts
+#[tokio::test]
+async fn a_name_that_something_else_has_is_refused_where_it_comes_again() {
+    let moon = "<p id=\"moon\">The moon</p>";
+    let line =
+        |id: &str, words: &str| json!({ "id": id, "text": format!("<b id=\"moon\">{words}</b>") });
+    let typed = |id: &str| {
+        json!({
+            "id": id, "kind": "typed", "text": "<p>What?</p>",
+            "answer": "text", "accepted": ["Mars"],
+        })
+    };
+    let choice = |id: &str, option: &str| {
+        json!({
+            "id": id, "kind": "one_answer", "text": "<p>Which?</p>", "right": "B",
+            "options": [{ "id": option, "text": "Venus" }, { "id": "B", "text": "Mars" }],
+        })
+    };
+    let parts = |parts: [Value; 2]| of_kind("parts", &json!({ "title": "Mars", "parts": parts }));
+    let gap = json!({ "answer": "text", "accepted": ["Mars"], "id": "moon" });
+    let cases: [(Value, &[&str]); 12] = [
+        (
+            request(&json!({ "text": moon, "instructions": moon, "explanation": moon })),
+            &["/instructions", "/explanation"],
+        ),
+        (
+            request(&json!({ "options": [line("A", "Venus"), line("B", "Mars")] })),
+            &["/options/1/text"],
+        ),
+        (
+            of_kind("essay", &json!({ "text": moon, "guide": moon })),
+            &["/guide"],
+        ),
+        (
+            request(&json!({
+                "text": format!("{moon}<audio src=\"a.mp3\"/>"),
+                "sounds": [{ "file": "a.mp3", "transcript": moon }],
+            })),
+            &["/sounds/0/transcript"],
+        ),
+        (
+            request(&json!({
+                "text": format!("{moon}<p><span data-catalog-idref=\"moon\">It</span></p>"),
+                "help": [{ "id": "moon", "explanation": moon }],
+            })),
+            &["/help/0/id", "/help/0/explanation"],
+        ),
+        (
+            of_kind(
+                "gaps",
+                &json!({
+                    "text": "<p>It is <span id=\"moon\"/> red.</p>", "filled": "typed", "gaps": [gap],
+                    "explanation": moon,
+                }),
+            ),
+            &["/explanation"],
+        ),
+        (
+            request(
+                &json!({ "options": [{ "id": "SCORE", "text": "Venus" }, { "id": "RESPONSE", "text": "Mars" }] }),
+            ),
+            &["/options/0/id", "/options/1/id"],
+        ),
+        (
+            of_kind(
+                "parts",
+                &json!({ "text": moon, "parts": [typed("moon"), typed("p2")] }),
+            ),
+            &["/parts/0/id"],
+        ),
+        (
+            parts([typed("p1"), choice("p2", "p1")]),
+            &["/parts/1/options/0/id"],
+        ),
+        (parts([choice("p1", "p2"), typed("p2")]), &["/parts/1/id"]),
+        (parts([typed("p1"), choice("p1", "A")]), &["/parts/1/id"]),
+        (
+            parts([typed("duration"), typed("PLAYS")]),
+            &["/parts/0/id", "/parts/1/id"],
+        ),
+    ];
+    for (body, expected) in cases {
+        let refused = stated_question(&body).await.expect_err("a refusal");
+        let fields: Vec<_> = refused.iter().map(|error| error.field.as_str()).collect();
+        assert_eq!(fields, expected, "{body}");
+        for error in &refused {
+            assert!(
+                error.detail.ends_with("which names something else"),
+                "{error:?}"
+            );
+        }
+    }
+}
+
+/// What a response names is no element of a text, and two responses may name
+/// alike what each holds.
+#[tokio::test]
+async fn an_option_may_have_the_name_of_an_element_and_of_an_option_of_another_part() {
+    let part = |id: &str| {
+        json!({
+            "id": id, "kind": "words", "right": ["A"],
+            "text": format!("<p id=\"{id}-text\">It is <span id=\"A\">very</span> <span id=\"B\">hot</span>.</p>"),
+        })
+    };
+    for body in [
+        request(&json!({ "text": "<p id=\"A\">Which?</p>" })),
+        of_kind(
+            "parts",
+            &json!({ "title": "Mars", "text": null, "parts": [part("p1"), part("p2")] }),
+        ),
+    ] {
+        stated_question(&body).await.expect("a question");
+    }
 }
 
 #[tokio::test]
@@ -456,7 +589,7 @@ async fn a_passage_out_of_its_bounds_is_refused_naming_each_member() {
     };
     let cases: [(Value, &[&str]); 5] = [
         (json!({}), &["/title", "/language", "/text"]),
-        (with(json!({ "title": "Mars\u{fffe}" })), &["/text"]),
+        (with(json!({ "title": "Mars\u{fffe}" })), &["/title"]),
         (with(json!({ "title": "a".repeat(201) })), &["/title"]),
         (
             with(json!({ "text": "<p>Mars</p><script>alert(1)</script>" })),

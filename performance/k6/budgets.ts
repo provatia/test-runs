@@ -10,7 +10,7 @@
 export const BUDGETS = {
   start: { rate: 75, latencyMilliseconds: 150 },
   retrieve: { rate: 500, latencyMilliseconds: 30 },
-  save: { rate: 500, latencyMilliseconds: 30 },
+  save: { rate: 250, latencyMilliseconds: 30 },
   navigate: { rate: 250, latencyMilliseconds: 50 },
   submit: { rate: 125, latencyMilliseconds: 80 },
   complete: { rate: 25, latencyMilliseconds: 250 },

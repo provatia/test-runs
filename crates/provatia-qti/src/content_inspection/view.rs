@@ -1,11 +1,12 @@
-//! An item as it is to be seen in one of the QTI views.
+//! An item as it is to be seen in one of the QTI views, and what a candidate
+//! is shown beside it.
 
 use std::collections::{HashMap, HashSet};
 
 use crate::catalog::Catalog;
 use crate::content::{BodyPart, BodyPartMut, ModalFeedback, TestRubricBlock, Walk};
 use crate::extension::ExtensionElement;
-use crate::item::AssessmentItem;
+use crate::item::{AssessmentItem, AssessmentStimulus};
 use crate::simple_types::{self, Identifier, View};
 use crate::test::TestFeedback;
 use crate::xml::QTI;
@@ -38,10 +39,12 @@ impl AssessmentItem {
     /// declarations, the outcome, template, and context declarations, whose
     /// default values can be a correct response, template processing,
     /// response processing, and feedback: inline feedback, feedback blocks,
-    /// and modal feedback. It omits the titles of the stimulus references and
-    /// leaves the item's, which the XSD requires, empty: authors give them for
-    /// themselves, and one may tell the answer. Its content still names the
-    /// variables it shows or binds, whose declarations it omits, so a
+    /// and modal feedback. It omits what authors and their tools write for
+    /// themselves, which may tell the answer: the titles, of which the XSD
+    /// requires the item's, so that it is left empty; the name and version of
+    /// the tool; and the labels of all but the tracks and the companion
+    /// materials, which name these to the candidate. Its content still names
+    /// the variables it shows or binds, whose declarations it omits, so a
     /// candidate view with such content does not read back as an item, and
     /// neither does one with a gap match or hottext interaction that held
     /// nothing but feedback. Of the item's catalogs it holds those that
@@ -71,6 +74,13 @@ impl AssessmentItem {
             |_| feedback,
         );
         if view == View::Candidate {
+            remove_labels(&mut item);
+            item.label = None;
+            if let Some(body) = &mut item.item_body {
+                body.label = None;
+            }
+            item.tool_name = None;
+            item.tool_version = None;
             item.title.clear();
             for stimulus in &mut item.stimulus_refs {
                 stimulus.title = None;
@@ -133,6 +143,23 @@ impl AssessmentItem {
     }
 }
 
+impl AssessmentStimulus {
+    /// The stimulus as a candidate is to see it: without what the `candidate`
+    /// view of an item omits of what authors and their tools write for
+    /// themselves, as [`AssessmentItem::view`] says.
+    #[must_use]
+    pub fn candidate_view(&self) -> AssessmentStimulus {
+        let mut stimulus = self.clone();
+        remove_labels(&mut stimulus);
+        stimulus.label = None;
+        stimulus.stimulus_body.attributes.label = None;
+        stimulus.tool_name = None;
+        stimulus.tool_version = None;
+        stimulus.title.clear();
+        stimulus
+    }
+}
+
 impl TestFeedback {
     /// Removes each part of the feedback's content that `keep` refuses, and
     /// each catalog that nothing left refers to, as
@@ -151,6 +178,21 @@ impl TestRubricBlock {
         self.prune(&mut keep);
         remove_catalogs_out_of_reach(self, None);
     }
+}
+
+/// Removes the labels that authoring tools give the parts of `document`,
+/// wherever they stand. A `track` keeps its own, which names it to the
+/// candidate, and so does what an element kept as written holds.
+fn remove_labels(document: &mut impl Walk) {
+    document.walk_mut(&mut |part| match part {
+        BodyPartMut::Track(_) => {}
+        BodyPartMut::PrintedVariable(printed) => printed.label = None,
+        part => {
+            if let Some(attributes) = part.attributes() {
+                attributes.label = None;
+            }
+        }
+    });
 }
 
 /// Removes each catalog of `document`, wherever it stands, that is not

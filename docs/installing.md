@@ -28,6 +28,7 @@ flowchart LR
 |---|---|
 | Linux with Docker and Compose, curl, OpenSSL, and a checkout of the release | The images are built from it |
 | 2,278 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
+| A processor for each 1,000 candidates who enter and start within the same minute | Entering and starting take the most of it ([Capacity](kernel.md#capacity)) |
 | 5 GB of memory and 6 GB of disk beside these while the images are built, half an hour on 4 processors | The installation compiles the services on the machine, and so does each upgrade, beside those that serve |
 | Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, for the last 2 GB of each service's, and for the files that candidates are handing in, up to 20 MB each | A full disk stops PostgreSQL, and with it every save |
 | The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine over IPv4, and have no `AAAA` record | Browsers reach it by them, over HTTPS and IPv4 alone. A network that has IPv6 alone translates the address of a name [without such a record](https://www.rfc-editor.org/rfc/rfc6147#section-5.1.1), and meets a closed port at one that has it |
@@ -173,8 +174,7 @@ Two dependencies read the environment too:
 | `PROVATIA_S3_ENDPOINT` | With a bucket | The base URL of the S3-compatible service, which the kernel addresses with the bucket in the path |
 | `PROVATIA_S3_ACCESS_KEY_ID`, `PROVATIA_S3_SECRET_ACCESS_KEY` | With a bucket | The static credential requests to the service are signed with; a credential of a machine or a role is not read |
 | `PROVATIA_S3_REGION` | No | The region the requests are signed for; `us-east-1` when unset |
-| `PROVATIA_DATABASE_URL_<NAME>` | No, and read by every command | The URL of a further database for tenants: `PROVATIA_DATABASE_URL_EU2` configures `eu2`. That of `PROVATIA_DATABASE_URL` is named `main`, holds the tenant directory, and may hold tenants |
-| `PROVATIA_DATABASE_POOL_SIZE` | No | The most connections an instance keeps to each database for requests; `32` when unset |
+| `PROVATIA_DATABASE_POOL_SIZE` | No | The most connections an instance keeps to the database for requests; `32` when unset |
 | `PROVATIA_CAT_CREDENTIAL_KEY` | To deliver adaptive sections | The [key](#keys) that seals the credentials of [CAT engines](kernel.md#cat-engines) |
 | `PROVATIA_SECOND_CAT_CREDENTIAL_KEY` | For `replace-key` | A second key, while [one replaces the other](operating.md#replacing-a-key) |
 | `PROVATIA_ALLOW_INSECURE_CAT_ENGINES` | No | `true` lets the kernel call CAT engines over `http` and at internal addresses; `false` when unset |
@@ -225,7 +225,7 @@ An instance holds at most this many connections, which `max_connections` of the 
 
 | Instance of | To its database |
 |---|---|
-| The kernel | 38 to `main`: `PROVATIA_DATABASE_POOL_SIZE` for requests, `32` when unset, 2 for notifications, and 4 for the tenant directory, so that requests never hold up an operator. 34 to each further one, and 1 more on the instance that reads the [gauges](operating.md#telemetry) |
+| The kernel | 38: `PROVATIA_DATABASE_POOL_SIZE` for requests, `32` when unset, 2 for notifications, and 4 for the [work](kernel.md#background-work) that one instance does for all, which requests so never hold up |
 | The assessment platform | 12: 10 for requests and what no request triggers, and 2 for notifications |
 | The LTI tool | 10 |
 

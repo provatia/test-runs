@@ -1,10 +1,9 @@
 //! The support `braille`: the braille devices a candidate uses.
 
+use super::choice;
 use super::support::AccessMode;
 use super::vocabulary::{BrailleGrade, BrailleType, DeliveryMode, Extensible, MathType};
-use super::{choice, unordered};
-use crate::element::read::{Children, Read, Reporter};
-use crate::element::{ChildField, element};
+use crate::element::element;
 use crate::simple_types::Language;
 
 /// `braille`: braille devices.
@@ -18,7 +17,7 @@ pub struct Braille {
     pub settings: Vec<BrailleSetting>,
 }
 
-element!(Braille = "braille" [xml_lang = "xml:lang"] { replaces, settings });
+element!(Braille [xml_lang = "xml:lang"] { replaces, settings });
 
 /// A setting of `braille`. A setting whose element the profile gives a
 /// default holds `None` when its element is empty, which stands for the
@@ -35,15 +34,9 @@ pub enum BrailleSetting {
     MathType(Extensible<MathType>),
 }
 
-choice!(BrailleSetting {
+choice!(each BrailleSetting {
     DeliveryMode(mode) = "delivery-mode",
     Grade(grade) = "grade",
     BrailleType(code) = "braille-type",
     MathType(code) = "math-type",
 });
-
-impl ChildField for Vec<BrailleSetting> {
-    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        unordered(reporter, children, &[], &[], BrailleSetting::read)
-    }
-}

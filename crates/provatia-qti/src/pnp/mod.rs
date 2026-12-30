@@ -318,20 +318,52 @@ fn unordered<'e, T>(
 /// profile, to the elements: `choice!(Font { Name(name) = "font-name" })`.
 /// The name between the parentheses stands for the [`SettingValue`] that the
 /// variant holds; the element of a variant without them is empty.
+///
+/// `each` makes a list of them a field: it holds each element once at most,
+/// but one marked `#[repeatable]`, and lacks none marked `#[required]`.
+/// `checked by` names a function that looks at each value read and reports
+/// what its type admits and the profile does not.
 macro_rules! choice {
-    ($type:ident { $($variant:ident $(($held:ident))? = $name:literal,)+ }) => {
+    (each $type:ident {
+        $($variant:ident $(($held:ident))? = $name:literal $(#[$mark:ident])?,)+
+    } $(checked by $check:ident)?) => {
+        $crate::pnp::choice!($type { $($variant $(($held))? = $name,)+ } $(checked by $check)?);
+
+        impl $crate::element::ChildField for Vec<$type> {
+            fn read_from(
+                reporter: &mut $crate::element::read::Reporter,
+                children: &mut $crate::element::read::Children<'_>,
+            ) -> $crate::element::read::Read<Self> {
+                let marked = |wanted| {
+                    [$(($name, concat!($(stringify!($mark))?)),)+]
+                        .into_iter()
+                        .filter_map(|(name, mark)| (mark == wanted).then_some(name))
+                        .collect::<Vec<_>>()
+                };
+                let (repeatable, required) = (marked("repeatable"), marked("required"));
+                $crate::pnp::unordered(reporter, children, &repeatable, &required, $type::read)
+            }
+        }
+    };
+    ($type:ident {
+        $($variant:ident $(($held:ident))? = $name:literal,)+
+    } $(checked by $check:ident)?) => {
         impl $type {
             /// Reads `element`, if it is one of them.
             fn read(
                 reporter: &mut $crate::element::read::Reporter,
                 element: &$crate::xml::Element,
             ) -> Option<$crate::element::read::Read<Self>> {
-                Some(match $crate::pnp::pnp_local(&element.name)? {
+                let read = match $crate::pnp::pnp_local(&element.name)? {
                     $($name => $crate::pnp::choice!(
                         @read reporter, element, $type::$variant $(, $held)?
                     ),)+
                     _ => return None,
-                })
+                };
+                $(if let Ok(read) = &read {
+                    $check(reporter, element, read);
+                })?
+                Some(read)
             }
         }
 

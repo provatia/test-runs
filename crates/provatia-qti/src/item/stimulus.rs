@@ -47,9 +47,8 @@ impl AssessmentStimulus {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a document that is not well-formed XML,
-    /// violates the QTI 3.0.1 XSD, or names a variable: a stimulus declares
-    /// none.
+    /// Rejects a document with the violations [`DocumentError`] describes; a
+    /// stimulus declares no variable, so that naming one is a violation.
     pub fn read(text: &str) -> Result<Self, DocumentError> {
         Self::read_tree(&xml::parse(text)?)
     }
@@ -61,8 +60,7 @@ impl AssessmentStimulus {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a tree that violates the QTI 3.0.1 XSD or
-    /// names a variable.
+    /// Rejects a tree as [`AssessmentStimulus::read`] rejects a document.
     pub fn read_tree(root: &Element) -> Result<Self, DocumentError> {
         read::tree(
             root,

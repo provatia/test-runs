@@ -9,7 +9,7 @@ use provatia_api::fingerprint;
 use provatia_qti::{AssessmentItem, Identifier, excerpt, xml};
 use provatia_qti_package::{
     Limits, MANIFEST, Package, PackageError, PackageFailure, PackagePath, PackagedFile,
-    ResourceType, resolve_href,
+    ResourceType, check_file, check_styles, resolve_href,
 };
 use provatia_qti_runtime::{IMAGE_HEADER_BYTES, ImageFile, ItemImages, image_files};
 use provatia_service::log;
@@ -22,20 +22,6 @@ use crate::content::documents::{Measure, score_by};
 use crate::content::item_summary::ItemSummary;
 use crate::content::{parts, pins, references, test_content, topics, versions};
 use crate::id::ContentKind;
-
-/// The resource types the kernel imports: documents, the parts of items,
-/// and web content.
-const IMPORTED: [ResourceType; 9] = [
-    ResourceType::Test,
-    ResourceType::Section,
-    ResourceType::Item,
-    ResourceType::Stimulus,
-    ResourceType::ResponseProcessingTemplate,
-    ResourceType::ResponseProcessing,
-    ResourceType::Fragment,
-    ResourceType::OutcomeDeclaration,
-    ResourceType::WebContent,
-];
 
 /// The resource types whose files are parts of the documents that include
 /// them or name them as templates.
@@ -85,11 +71,31 @@ pub(in crate::content) fn file_problems(detail: &str, error: PackageError) -> Ap
         .with_omitted(omitted)
 }
 
-/// A package read without error that holds only resources the kernel
-/// imports: its documents, its parts, and its assets, as the kernel stores
-/// them, and the fingerprint of the request that sent it. The bytes of each
-/// file are read from the package as the file is stored, so that an import
-/// holds those of the files it stores at once alone.
+/// Refuses `bytes` as the file at `path` where no package, and so no export,
+/// may hold it. The first ten bytes are enough, but for a stylesheet.
+pub(in crate::content) fn refuse_unpackable(path: &str, bytes: Bytes) -> Result<(), ApiError> {
+    check_file(path, &bytes.into()).map_err(unpackable)
+}
+
+/// Refuses the document at `path` whose element is `root` where a style in it
+/// keeps it from every package.
+pub(in crate::content) fn refuse_unpackable_styles(
+    path: &str,
+    root: &xml::Element,
+) -> Result<(), ApiError> {
+    check_styles(path, root).map_err(unpackable)
+}
+
+/// The refusal of a file that no package may hold for `error`.
+fn unpackable(error: PackageError) -> ApiError {
+    let detail = "no content package may hold the file; errors says why";
+    file_problems(detail, error)
+}
+
+/// A package that the kernel imports: its documents, its parts, and its
+/// assets, as the kernel stores them, and the fingerprint of the request that
+/// sent it. The bytes of each file are read from the package as the file is
+/// stored, so that an import holds those of the files it stores at once alone.
 pub(super) struct ReadPackage {
     /// The package, which holds the archive.
     pub(super) package: Package,
@@ -123,12 +129,11 @@ pub(super) struct PackagedDocument {
     pub(super) topic: Option<String>,
 }
 
-/// Reads the package `body`, refusing one that does not parse, holds a
-/// resource the kernel does not import, holds two documents of one kind
-/// with one QTI identifier, holds an item that is invalid scored by the
-/// template of the package it names, a document whose parts hold more than
-/// [`parts::MAX_PART_BYTES`], or a test that takes more memory than one may,
-/// and hashes its assets.
+/// Reads the package `body`, refusing one that does not parse, holds two
+/// documents of one kind with one QTI identifier, an item that is invalid
+/// scored by the template of the package it names, a document whose parts hold
+/// more than [`parts::MAX_PART_BYTES`], or a test that takes more memory than
+/// one may, and hashes its assets.
 pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
     let package = Package::read(body, limits(body.len())).map_err(|error| {
         file_problems(
@@ -136,7 +141,6 @@ pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
             error,
         )
     })?;
-    refuse_unimported_resources(&package)?;
     let documents = package_documents(&package)?;
     refuse_repeated_identifiers(&documents)?;
     refuse_large_tests(&package, &documents)?;
@@ -148,36 +152,6 @@ pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
         assets,
         package,
     })
-}
-
-/// Refuses a package with a resource of a type outside [`IMPORTED`].
-fn refuse_unimported_resources(package: &Package) -> Result<(), ApiError> {
-    let imported = IMPORTED.map(ResourceType::token).join(", ");
-    let errors: Vec<Invalid> = package
-        .manifest()
-        .resources
-        .iter()
-        .filter(|resource| !IMPORTED.contains(&resource.resource_type))
-        .map(|resource| {
-            Invalid::file(
-                MANIFEST,
-                None,
-                format!(
-                    "resource {} has the type {}; the kernel imports the types {imported}",
-                    resource.identifier, resource.resource_type
-                ),
-            )
-        })
-        .collect();
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(ApiError::new(
-            Code::InvalidContent,
-            "the package holds resources the kernel does not import",
-        )
-        .with_errors(errors))
-    }
 }
 
 /// The QTI documents of `package`, each as the package holds it, in the

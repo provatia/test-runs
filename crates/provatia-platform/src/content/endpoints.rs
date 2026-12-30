@@ -401,6 +401,12 @@ struct DescribedOutcome {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     external_scored: Option<ExternalScored>,
+    /// The source value of each entry of its lookup table that no score
+    /// reaches, in document order, since an entry before it takes every score
+    /// that it is for, and gives another value.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    unreached_entries: Vec<String>,
 }
 
 /// An element of a document whose behaviour QTI leaves to a vendor.
@@ -472,6 +478,7 @@ impl From<kernel_client::ContentDescription> for ContentDescription {
                         ExternalScored::ExternalMachine
                     }
                 }),
+                unreached_entries: outcome.unreached_entries.unwrap_or_default(),
             });
         Self {
             structure,

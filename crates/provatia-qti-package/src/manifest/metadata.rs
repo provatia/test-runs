@@ -50,7 +50,7 @@ impl ManifestMetadata {
         no_other_attribute(element, &[], problems);
         let mut children = Children::of(element);
         let schema = required_child(&mut children, "schema", problems).and_then(|child| {
-            let expected = "a schema of the content package schema";
+            let expected = PackageSchema::EXPECTED;
             token(child, problems, PackageSchema::from_token, expected)
         });
         let version = required_child(&mut children, "schemaversion", problems).and_then(|child| {
@@ -323,7 +323,10 @@ mod tests {
             )),
             Err(vec![
                 "3:3: imsqti:composite is \"yes\"; expected true, false, 1, or 0".to_owned(),
-                "4:3: imsqti:interactionType is \"choice\"; expected an interaction type of the QTI metadata schema".to_owned(),
+                format!(
+                    "4:3: imsqti:interactionType is \"choice\"; expected {}",
+                    InteractionType::EXPECTED
+                ),
                 "7:3: imsqti:toolVendor holds more than 256 characters".to_owned(),
                 "6:3: imsqti:itemTemplate is not allowed here in imsqti:qtiMetadata".to_owned(),
                 "9:1: schema is not allowed here in metadata".to_owned(),
@@ -393,7 +396,7 @@ mod tests {
                 "<schema>QTI Bundle</schema>\n<schemaversion>2.2</schemaversion>\n<schema>QTI Item</schema>"
             ),
             Err(vec![
-                "2:1: schema is \"QTI Bundle\"; expected a schema of the content package schema"
+                "2:1: schema is \"QTI Bundle\"; expected one of QTI Package, QTI Test Bank, QTI Item Bank, QTI Object Bank, QTI Test, QTI Section, or QTI Item"
                     .to_owned(),
                 "3:1: schemaversion is \"2.2\"; expected 3.0.0 or 3.0.1".to_owned(),
                 "4:1: schema is not allowed here in metadata".to_owned(),

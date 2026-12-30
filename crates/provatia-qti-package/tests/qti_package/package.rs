@@ -85,7 +85,9 @@ fn a_file_no_resource_declares_is_left_out_of_the_package() {
     edited.push(("images/phobos.png".to_owned(), b"\x89PNG".to_vec()));
     assert_eq!(
         support::rejections(&support::archive(&edited), Limits::default()),
-        ["items/item-1.xml: ../images/phobos.png does not resolve to a file of the package"],
+        [
+            "items/item-1.xml: ../images/phobos.png does not resolve to a file of the package: the archive holds it, and no resource of the manifest declares it"
+        ],
         "a reference to a file no resource declares does not resolve"
     );
 }
@@ -215,7 +217,7 @@ fn a_package_with_more_problems_than_are_reported_counts_the_rest() {
     );
     assert_eq!(
         error.rejections()[99].to_string(),
-        "items/099.xml: 1:1: the root element is qti-assessment-item; expected qti-assessment-item in the namespace http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+        "items/099.xml: 1:1: the root element is qti-assessment-item in no namespace; expected qti-assessment-item in the namespace http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
     );
     assert!(
         error.to_string().ends_with("\n50 more problems were found"),
@@ -254,11 +256,6 @@ fn a_document_that_two_resources_name_is_rejected() {
             format!(
                 r#"<qti-assessment-stimulus {QTI} identifier="moons" title="Moons"><qti-stimulus-body><p>Two moons.</p></qti-stimulus-body></qti-assessment-stimulus>"#
             ),
-        ),
-        (
-            "imsbasiclti_xmlv1p3",
-            r#"<cartridge_basiclti_link xmlns="http://www.imsglobal.org/xsd/imslticc_v1p0"/>"#
-                .to_owned(),
         ),
         (
             "resourcemetadata/xml",
@@ -461,10 +458,117 @@ fn references_to_no_stimulus_and_to_no_section_document_are_reported() {
             Limits::default()
         ),
         [
-            "item.xml: stimulus reference passage names passage.xml, which is not a stimulus of the package",
+            "item.xml: stimulus reference passage names passage.xml, which is not a stimulus of the package: the archive holds it, and the manifest declares no resource of the type imsqti_stimulus_xmlv3p0 for it",
             "test.xml: section reference S names sections/moons.xml, which is not a section of the package",
         ]
     );
+}
+
+/// What reading a package reports whose test names an item by
+/// `item_reference`, and whose item shows the picture `picture`, when its
+/// archive holds `one.xml` and `images/map.png` and its manifest declares
+/// the test and `resources`.
+fn rejections_of(item_reference: &str, picture: &str, resources: &str) -> Vec<String> {
+    let test = format!(
+        r#"<qti-assessment-test {QTI} identifier="t" title="Test">
+  <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="S" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="r" href="{item_reference}"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>"#
+    );
+    let body = format!(r#"<p><img src="{picture}" alt="Mars"/></p>"#);
+    let manifest = support::manifest(&format!(
+        r#"<resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml"><file href="test.xml"/></resource>{resources}"#
+    ));
+    support::rejections(
+        &support::text_archive(&[
+            ("imsmanifest.xml", &manifest),
+            ("test.xml", &test),
+            ("one.xml", &support::item("one", "", &body, "")),
+            ("images/map.png", "\u{89}PNG"),
+        ]),
+        Limits::default(),
+    )
+}
+
+/// qti/content-packages#Item that the manifest does not declare
+/// qti/content-packages#Picture named in another case
+/// qti/content-packages#Item declared as a test
+#[test]
+fn a_reference_that_finds_nothing_says_what_the_archive_holds() {
+    let declared = |resource_type: &str, files: &str| {
+        format!(
+            r#"<resource identifier="one" type="{resource_type}" href="one.xml"><file href="one.xml"/>{files}</resource>"#
+        )
+    };
+    let picture = r#"<file href="images/map.png"/>"#;
+    let item = declared("imsqti_item_xmlv3p0", picture);
+    let undeclared = "test.xml: item reference r names one.xml, which is not an item of the package: the archive holds it, and the manifest declares no resource of the type imsqti_item_xmlv3p0 for it";
+    let cases = [
+        (
+            "one.xml",
+            "images/map.png",
+            String::new(),
+            &[undeclared][..],
+        ),
+        (
+            "one.xml",
+            "images/map.png",
+            declared("webcontent", picture),
+            &[undeclared],
+        ),
+        (
+            "One.xml",
+            "images/map.png",
+            item.clone(),
+            &[
+                "test.xml: item reference r names One.xml, which is not an item of the package: the archive holds one.xml, which differs in case",
+            ],
+        ),
+        (
+            "one.xml",
+            "images/map.png",
+            declared("imsqti_item_xmlv3p0", ""),
+            &[
+                "one.xml: images/map.png does not resolve to a file of the package: the archive holds it, and no resource of the manifest declares it",
+            ],
+        ),
+        (
+            "one.xml",
+            "Images/Map.PNG",
+            item,
+            &[
+                "one.xml: Images/Map.PNG does not resolve to a file of the package: the archive holds images/map.png, which differs in case",
+            ],
+        ),
+        (
+            "one.xml",
+            "images/map.png",
+            declared("imsqti_item_xmlv3p0", r#"<file href="images/Map.png"/>"#),
+            &[
+                "imsmanifest.xml: resource one declares images/Map.png, which the package does not hold: the archive holds images/map.png, which differs in case",
+                "one.xml: images/map.png does not resolve to a file of the package: the archive holds it, and no resource of the manifest declares it",
+            ],
+        ),
+        (
+            "one.xml",
+            "images/map.png",
+            declared("imsqti_test_xmlv3p0", picture),
+            &[
+                undeclared,
+                "imsmanifest.xml: resource one declares the type imsqti_test_xmlv3p0, and its document one.xml is of the type imsqti_item_xmlv3p0",
+            ],
+        ),
+    ];
+    for (item_reference, picture, resources, expected) in cases {
+        assert_eq!(
+            rejections_of(item_reference, picture, &resources),
+            expected,
+            "{item_reference} {picture} {resources}"
+        );
+    }
 }
 
 /// qti/content-packages#Image at an absolute URL
@@ -519,6 +623,9 @@ fn an_asset_at_another_host_is_rejected_wherever_content_names_it() {
         r#"<p><m:math xmlns:m="http://www.w3.org/1998/Math/MathML"><m:mi><m:mglyph src="{url}" alt="Mars"/></m:mi></m:math></p>"#,
         r#"<p><m:math xmlns:m="http://www.w3.org/1998/Math/MathML" altimg="{url}"/></p>"#,
         r#"<qti-custom-interaction response-identifier="RESPONSE"><img src="{url}" alt="Mars"/></qti-custom-interaction>"#,
+        r#"<qti-custom-interaction response-identifier="RESPONSE"><IMG src="item.css" srcset="{url} 2x"/></qti-custom-interaction>"#,
+        r##"<qti-custom-interaction response-identifier="RESPONSE"><svg xmlns="http://www.w3.org/2000/svg"><use href="#cap"/><image href="{url}"/></svg></qti-custom-interaction>"##,
+        r#"<p><m:math xmlns:m="http://www.w3.org/1998/Math/MathML"><m:semantics><m:mi>x</m:mi><m:annotation-xml encoding="application/xhtml+xml"><img xmlns="http://www.w3.org/1999/xhtml" src="{url}"/></m:annotation-xml></m:semantics></m:math></p>"#,
         r#"<qti-rubric-block use="instructions" view="candidate"><qti-stylesheet href="{url}" type="text/css"/><qti-content-body/></qti-rubric-block>"#,
     ];
     let catalogs = [
@@ -558,6 +665,28 @@ fn an_asset_at_another_host_is_rejected_wherever_content_names_it() {
             let rejected = support::rejections(&archive, Limits::default());
             assert_eq!(rejected, expected, "{body}{after_body}");
         }
+    }
+}
+
+/// qti/content-packages#Style that content kept as written holds
+#[test]
+fn a_style_kept_as_written_that_names_a_file_at_another_host_is_rejected() {
+    for kept in [
+        r#"<div style="background: url(https://other.example/mars)"/>"#,
+        r#"<style>@import "https://other.example/mars";</style>"#,
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><rect fill="url(https://other.example/mars)" stroke="url(#red)"/></svg>"#,
+        r#"<m:math xmlns:m="http://www.w3.org/1998/Math/MathML"><m:mi style="background: url(https://other.example/mars)">x</m:mi></m:math>"#,
+    ] {
+        let body = format!(
+            r#"<qti-custom-interaction response-identifier="RESPONSE">{kept}</qti-custom-interaction>"#
+        );
+        assert_eq!(
+            support::rejections(&styled_item(&body, "", ""), Limits::default()),
+            [
+                "item.xml: https://other.example/mars is an absolute URL, and every asset is a file of the package"
+            ],
+            "{kept}"
+        );
     }
 }
 
@@ -602,6 +731,15 @@ fn markup_that_loads_a_file_and_names_no_asset_is_rejected() {
         };
         assert!(rejection.contains(&problem), "{rejection}");
     }
+}
+
+/// qti/content-packages#Stylesheet that marks links to other sites
+#[test]
+fn a_stylesheet_that_compares_or_shows_a_url_is_read() {
+    let css = "a[href^=\"https://\"] { color: red }\n\
+               a[href^=\"https://\"]::after { content: \" //other.example\" }\n";
+    Package::read(&styled_item("<p/>", "", css), Limits::default())
+        .unwrap_or_else(|error| panic!("{error}"));
 }
 
 /// qti/content-packages#Stylesheet that loads from another host
@@ -779,6 +917,26 @@ fn an_entry_named_in_another_normalization_form_is_the_file_an_href_names() {
         hrefs_and_paths(&package.items()["items/item.xml"].assets),
         [("../images/p\u{e9}tanque.png", "images/p\u{e9}tanque.png")]
     );
+}
+
+/// qti/content-packages#Entries whose names differ in case
+#[test]
+fn entries_whose_names_differ_in_case_are_two_files() {
+    let resources = r#"<resource identifier="item" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/><file href="images/Mars.png"/><file href="images/mars.png"/></resource>"#;
+    let body = r#"<p><img src="images/Mars.png" alt="Mars"/><img src="images/mars.png" alt="Its map"/></p>"#;
+    let package = support::read(&[
+        ("imsmanifest.xml", &support::manifest(resources)),
+        ("item.xml", &support::item("item", "", body, "")),
+        ("images/Mars.png", "the planet"),
+        ("images/mars.png", "its map"),
+    ]);
+    let shown: Vec<Bytes> = package.items()["item.xml"]
+        .assets
+        .iter()
+        .filter_map(|asset| package.file(asset.path.as_str()))
+        .map(provatia_qti_package::PackagedFile::bytes)
+        .collect();
+    assert_eq!(shown, ["the planet", "its map"]);
 }
 
 /// The test of interpretation INT-037 of the conformance suite.

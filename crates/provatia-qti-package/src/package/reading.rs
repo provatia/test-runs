@@ -1,7 +1,7 @@
 //! Reading the documents of a package: each checked against what the
 //! manifest declares, and every reference between them resolved.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::xml::{self, Element};
@@ -12,13 +12,14 @@ use provatia_qti::{
     visit_asset_references,
 };
 
+use super::file_rules::reject_file;
 use super::inclusion::Fragments;
 use super::memory::{self, Counted, Memory, Weights};
 use super::modules::ResolutionFiles;
 use super::references::References;
 use super::stylesheet;
 use super::{
-    AssetReference, DocumentSource, Package, PackagedItem, PackagedLtiLink, PackagedMetadata,
+    AssetReference, DocumentSource, Package, PackagedItem, PackagedMetadata,
     PackagedOutcomeDeclaration, PackagedSection, PackagedStimulus, PackagedTemplate, PackagedTest,
     text_of,
 };
@@ -28,12 +29,7 @@ use crate::manifest::{
     ResourceIdentifier, ResourceType,
 };
 use crate::path::{self, PackagePath};
-use crate::rejection::{PackageError, PackageFailure, Rejections};
-
-/// The namespace of the root of an LTI resource link's file,
-/// `cartridge_basiclti_link` (QTI 3 Best Practices and Implementation
-/// Guide, section 6.2.9.2 "Identifying LTI resources in a manifest").
-const LTI_LINK_NAMESPACE: &str = "http://www.imsglobal.org/xsd/imslticc_v1p0";
+use crate::rejection::{Found, PackageError, PackageFailure, Rejections};
 
 /// The types of the resources of external metadata (QTI 3 Best Practices
 /// and Implementation Guide, section 6.3 "External QTI Metadata").
@@ -51,35 +47,22 @@ const TEMPLATE_TYPES: [ResourceType; 2] = [
     ResourceType::ResponseProcessing,
 ];
 
-/// What an HTTP Live Streaming playlist begins with (RFC 8216, section
-/// 4.3.1.1).
-const PLAYLIST: &[u8] = b"#EXTM3U";
-
-/// Whether the name of the file at `path` ends in `.` and `extension`, in any
-/// case.
-fn has_extension(path: &PackagePath, extension: &str) -> bool {
-    path.as_str()
-        .rsplit_once('.')
-        .is_some_and(|(_, written)| written.eq_ignore_ascii_case(extension))
-}
-
 /// The manifest at the root of the package, rejecting a package without
 /// one, or with one that takes more than `memory` allows.
 pub(super) fn manifest(
     files: &BTreeMap<PackagePath, PackagedFile>,
     memory: &mut Memory,
 ) -> Result<Manifest, Rejections> {
-    let bytes = files
-        .get(MANIFEST)
-        .ok_or_else(|| {
-            let elsewhere = files
-                .keys()
-                .filter(|path| path.as_str().rsplit('/').next() == Some(MANIFEST))
-                .min_by_key(|path| path.as_str().split('/').count())
-                .cloned();
-            Rejections::one(None, PackageFailure::NoManifest { elsewhere })
-        })?
-        .bytes();
+    let file = files.get(MANIFEST).ok_or_else(|| {
+        let elsewhere = files
+            .keys()
+            .filter(|path| path.as_str().rsplit('/').next() == Some(MANIFEST))
+            .min_by_key(|path| path.as_str().split('/').count())
+            .cloned();
+        Rejections::one(None, PackageFailure::NoManifest { elsewhere })
+    })?;
+    manifest_within(memory.begin(file.size()))?;
+    let bytes = file.bytes();
     let text = text_of(&bytes).map_err(|failure| Rejections::one(Some(MANIFEST), failure))?;
     count_manifest(text, memory)?;
     Manifest::read(text).map_err(|error| {
@@ -93,12 +76,16 @@ pub(super) fn manifest(
 /// limit.
 pub(super) fn count_manifest(text: &str, memory: &mut Memory) -> Result<(), Rejections> {
     let counted = memory.read(text, Weights::MANIFEST);
-    match counted.and_then(|()| memory.hold_model()) {
-        Err(Some(limit_bytes)) => {
-            let failure = PackageFailure::TooMuchMemory { limit_bytes };
-            Err(Rejections::one(Some(MANIFEST), failure))
-        }
-        Ok(()) | Err(None) => Ok(()),
+    manifest_within(counted.and_then(|()| memory.hold_model()))
+}
+
+/// Rejects the manifest when counting its memory, `counted`, passed the limit.
+fn manifest_within(counted: Counted) -> Result<(), Rejections> {
+    let mut rejections = Rejections::new();
+    if memory::is_within(counted, MANIFEST, &mut rejections) {
+        Ok(())
+    } else {
+        Err(rejections)
     }
 }
 
@@ -120,11 +107,18 @@ impl Package {
             .flat_map(|resource| &resource.files)
             .map(|file| &file.path)
             .collect();
-        files.retain(|path, _| path.as_str() == MANIFEST || in_package.contains(path));
+        let undeclared: BTreeSet<PackagePath> = files
+            .extract_if(.., |path, _| {
+                path.as_str() != MANIFEST && !in_package.contains(path)
+            })
+            .map(|(path, _)| path)
+            .collect();
         let declared = Declared::new(&manifest);
         let fragments = fragments(&manifest);
         let mut reading = Reading {
             files: &files,
+            undeclared: &undeclared,
+            in_lower_case: OnceCell::new(),
             manifest: &manifest,
             fragments: Fragments::new(&files, &fragments, limits, memory),
             resolution_files: ResolutionFiles::new(&files),
@@ -132,12 +126,12 @@ impl Package {
             rejections: Rejections::new(),
         };
         reading.check_declarations(&in_package);
-        reading.check_stylesheets();
-        reading.check_playlists();
+        for (path, file) in &files {
+            reject_file(path.as_str(), file, &mut reading.rejections);
+        }
         let templates = reading.templates();
         let outcome_declarations = reading.outcome_declarations();
         let external_metadata = reading.external_metadata();
-        let lti_links = reading.lti_links();
         let stimuli = reading.stimuli();
         let items = reading.items(&declared);
         let sections = reading.sections(&declared);
@@ -156,7 +150,6 @@ impl Package {
             templates,
             outcome_declarations,
             external_metadata,
-            lti_links,
             fragments,
             places,
         })
@@ -203,7 +196,6 @@ fn places(manifest: &Manifest) -> BTreeMap<PackagePath, usize> {
 /// document reads, so that a document that does not read is reported once.
 struct Declared<'p> {
     items: BTreeSet<&'p PackagePath>,
-    lti_links: BTreeSet<&'p PackagePath>,
     sections: BTreeSet<&'p PackagePath>,
     stimuli: BTreeSet<&'p PackagePath>,
     templates: BTreeSet<&'p PackagePath>,
@@ -221,7 +213,6 @@ impl<'p> Declared<'p> {
         };
         Self {
             items: of(&[ResourceType::Item]),
-            lti_links: of(&[ResourceType::BasicLti]),
             sections: of(&[ResourceType::Section]),
             stimuli: of(&[ResourceType::Stimulus]),
             templates: of(&TEMPLATE_TYPES),
@@ -233,6 +224,11 @@ impl<'p> Declared<'p> {
 /// found so far.
 struct Reading<'p> {
     files: &'p BTreeMap<PackagePath, PackagedFile>,
+    /// The files of the archive that lie outside the package.
+    undeclared: &'p BTreeSet<PackagePath>,
+    /// Every file of the archive by its path in lower case, listed for the
+    /// first reference that names none.
+    in_lower_case: OnceCell<BTreeMap<String, &'p PackagePath>>,
     manifest: &'p Manifest,
     fragments: Fragments<'p>,
     resolution_files: ResolutionFiles<'p>,
@@ -276,6 +272,7 @@ impl<'p> Reading<'p> {
                         PackageFailure::MissingFile {
                             resource: resource.identifier.clone(),
                             path: file.path.clone(),
+                            found: self.found(Some(&file.path)),
                         },
                     );
                 }
@@ -302,43 +299,6 @@ impl<'p> Reading<'p> {
                         },
                     );
                 }
-            }
-        }
-    }
-
-    /// Rejects each URL by which a stylesheet of the package, a file named
-    /// `.css` in any case, may load from another host, whether a document or
-    /// a module applies it.
-    fn check_stylesheets(&mut self) {
-        for (path, file) in self.files {
-            if !has_extension(path, "css") {
-                continue;
-            }
-            let bytes = file.bytes();
-            if let Some(encoding) = stylesheet::encoding_other_than_utf_8(&bytes) {
-                let encoding = excerpt(&encoding);
-                self.reject(
-                    path.as_str(),
-                    PackageFailure::StylesheetEncoding { encoding },
-                );
-                continue;
-            }
-            stylesheet::check_urls(&bytes, |failure| self.reject(path.as_str(), failure));
-        }
-    }
-
-    /// Rejects each playlist. Chromium plays a file that begins as one,
-    /// whatever its name and media type, and `WebKit` one so named, whatever it
-    /// begins with, or one a `type` calls so, a byte order mark before it.
-    fn check_playlists(&mut self) {
-        for (path, file) in self.files {
-            let head = file.head(super::BYTE_ORDER_MARK.len() + PLAYLIST.len());
-            let text = head.strip_prefix(super::BYTE_ORDER_MARK).unwrap_or(&head);
-            if text.starts_with(PLAYLIST)
-                || has_extension(path, "m3u8")
-                || has_extension(path, "m3u")
-            {
-                self.reject(path.as_str(), PackageFailure::Playlist);
             }
         }
     }
@@ -423,31 +383,6 @@ impl<'p> Reading<'p> {
         external
     }
 
-    /// The LTI resource links the manifest declares, by the package path of
-    /// their file.
-    fn lti_links(&mut self) -> BTreeMap<PackagePath, PackagedLtiLink> {
-        let mut links = BTreeMap::new();
-        for resource in self.resources(&[ResourceType::BasicLti]) {
-            let read = |root: &Element, problems: &mut CappedList<Diagnostic>| {
-                if root
-                    .name
-                    .is(Some(LTI_LINK_NAMESPACE), "cartridge_basiclti_link")
-                {
-                    Some(())
-                } else {
-                    let expected = "cartridge_basiclti_link";
-                    problems.push(root.unexpected_root(expected, LTI_LINK_NAMESPACE));
-                    None
-                }
-            };
-            if let Some((source, (link, ()))) = self.other_document(resource, read) {
-                let path = source.path.clone();
-                links.insert(path, PackagedLtiLink { source, link });
-            }
-        }
-        links
-    }
-
     /// The stimuli the manifest declares, by package path, with their
     /// assets resolved.
     fn stimuli(&mut self) -> BTreeMap<PackagePath, PackagedStimulus> {
@@ -492,12 +427,11 @@ impl<'p> Reading<'p> {
                         }
                         stimulus_paths.insert(identifier, resolved);
                     }
-                    None => self.reject(
-                        path.as_str(),
-                        PackageFailure::UnresolvedStimulus {
-                            reference: stimulus_ref.identifier.clone(),
-                            href: excerpt(&stimulus_ref.href),
-                        },
+                    None => self.reject_reference(
+                        path,
+                        ResourceType::Stimulus,
+                        &stimulus_ref.identifier,
+                        &stimulus_ref.href,
                     ),
                 }
             }
@@ -549,7 +483,6 @@ impl<'p> Reading<'p> {
                 source,
                 section,
                 item_paths: targets.items,
-                linked_item_paths: targets.linked_items,
                 section_paths: targets.sections,
                 assets,
             };
@@ -615,7 +548,6 @@ impl<'p> Reading<'p> {
                 source,
                 test,
                 item_paths: targets.items,
-                linked_item_paths: targets.linked_items,
                 section_paths: targets.sections,
                 assets,
             });
@@ -664,6 +596,7 @@ impl<'p> Reading<'p> {
                 };
                 let mut files = Vec::new();
                 visit_asset_references(&root, &mut |_, href| files.push(href.to_owned()));
+                stylesheet::check_styles(&root, &mut |failure| self.reject(path.as_str(), failure));
                 Some((source, document, files))
             }
             Err(error) => {
@@ -675,9 +608,10 @@ impl<'p> Reading<'p> {
 
     /// The path of the main file of `resource` and the tree of its XML,
     /// rejecting a resource without a main file, one whose main file is that
-    /// of a resource read before, and a file that is not well-formed XML in
-    /// UTF-8. A main file the package lacks, whether declared and absent or
-    /// not declared, `check_declarations` rejects.
+    /// of a resource read before or a QTI document of another type, and a
+    /// file that is not well-formed XML in UTF-8. A main file the package
+    /// lacks, whether declared and absent or not declared,
+    /// `check_declarations` rejects.
     fn parsed(&mut self, resource: &'p Resource) -> Option<(&'p PackagePath, Element)> {
         let Some(path) = resource.main_file() else {
             self.reject(
@@ -699,6 +633,10 @@ impl<'p> Reading<'p> {
         }
         self.documents
             .insert(path, (&resource.identifier, file.size()));
+        let counted = self.fragments.memory.begin(file.size());
+        if !self.count_memory(path, counted) {
+            return None;
+        }
         let bytes = file.bytes();
         let text = match text_of(&bytes) {
             Ok(text) => text,
@@ -711,13 +649,29 @@ impl<'p> Reading<'p> {
         if !self.count_memory(path, counted) {
             return None;
         }
-        match xml::parse(text) {
-            Ok(root) => Some((path, root)),
+        let root = match xml::parse(text) {
+            Ok(root) => root,
             Err(error) => {
                 self.rejections.push_invalid(path.as_str(), error);
-                None
+                return None;
             }
+        };
+        let types = types_of(&root);
+        if let Some(own) = types.first()
+            && !types.contains(&resource.resource_type)
+        {
+            self.reject(
+                MANIFEST,
+                PackageFailure::OtherType {
+                    resource: resource.identifier.clone(),
+                    declared: resource.resource_type,
+                    path: path.clone(),
+                    own: *own,
+                },
+            );
+            return None;
         }
+        Some((path, root))
     }
 
     /// Counts `bytes` that reading the document at `path` expands again
@@ -757,10 +711,7 @@ impl<'p> Reading<'p> {
     /// Rejects the document at `path` when counting its memory, `counted`,
     /// first passed the limit. Returns whether it is within the limit.
     fn count_memory(&mut self, path: &PackagePath, counted: Counted) -> bool {
-        if let Err(Some(limit_bytes)) = counted {
-            self.reject(path.as_str(), PackageFailure::TooMuchMemory { limit_bytes });
-        }
-        counted.is_ok()
+        memory::is_within(counted, path.as_str(), &mut self.rejections)
     }
 
     /// Reads the file of `resource`, an XML document of another schema than
@@ -804,12 +755,17 @@ impl<'p> Reading<'p> {
                 self.reject(path.as_str(), PackageFailure::ExternalAsset { url });
                 continue;
             }
-            let resolved = path
-                .resolve(href)
-                .filter(|resolved| self.files.contains_key(resolved));
-            let Some(resolved) = resolved else {
+            let named = path.resolve(href);
+            let Some(resolved) = named
+                .as_ref()
+                .filter(|resolved| self.files.contains_key(*resolved))
+            else {
+                let found = self.found(named.as_ref());
                 let href = excerpt(href);
-                self.reject(path.as_str(), PackageFailure::UnresolvedAsset { href });
+                self.reject(
+                    path.as_str(),
+                    PackageFailure::UnresolvedAsset { href, found },
+                );
                 continue;
             };
             if !self.hold(path, [href, resolved.as_str()]) {
@@ -817,7 +773,7 @@ impl<'p> Reading<'p> {
             }
             assets.push(AssetReference {
                 href: href.to_owned(),
-                path: resolved,
+                path: resolved.clone(),
             });
         }
         assets
@@ -841,21 +797,22 @@ impl<'p> Reading<'p> {
         let location = processing.template_location.as_ref();
         let resolved = location.and_then(|location| target(path, location, templates));
         if resolved.is_none() {
+            let located = location.and_then(|location| path.resolve(location));
             self.reject(
                 path.as_str(),
                 PackageFailure::UnresolvedTemplate {
                     template: excerpt(template),
                     location: location.map(|location| excerpt(location)),
+                    found: self.found(located.as_ref()),
                 },
             );
         }
         resolved
     }
 
-    /// The items, the LTI resource links, and the section documents among
-    /// those `declared` that the item and section references of
-    /// `references`, those of the document at `path`, name, rejecting each
-    /// reference that names none.
+    /// The items and the section documents among those `declared` that the
+    /// item and section references of `references`, those of the document at
+    /// `path`, name, rejecting each reference that names none.
     fn references(
         &mut self,
         path: &PackagePath,
@@ -863,28 +820,17 @@ impl<'p> Reading<'p> {
         declared: &Declared<'_>,
     ) -> Targets {
         let mut item_paths = BTreeMap::new();
-        let mut linked_item_paths = BTreeMap::new();
         for item_ref in &references.items {
             let identifier = item_ref.identifier.clone();
             let href = &item_ref.href;
-            let (resolved, paths) = if let Some(item) = target(path, href, &declared.items) {
-                (item, &mut item_paths)
-            } else if let Some(link) = target(path, href, &declared.lti_links) {
-                (link, &mut linked_item_paths)
-            } else {
-                self.reject(
-                    path.as_str(),
-                    PackageFailure::UnresolvedItem {
-                        reference: identifier,
-                        href: excerpt(href),
-                    },
-                );
+            let Some(resolved) = target(path, href, &declared.items) else {
+                self.reject_reference(path, ResourceType::Item, &identifier, href);
                 continue;
             };
             if !self.hold(path, [identifier.as_str(), resolved.as_str()]) {
                 break;
             }
-            paths.insert(identifier, resolved);
+            item_paths.insert(identifier, resolved);
         }
         let mut section_paths = BTreeMap::new();
         for section_ref in &references.sections {
@@ -896,20 +842,55 @@ impl<'p> Reading<'p> {
                     }
                     section_paths.insert(identifier, resolved);
                 }
-                None => self.reject(
-                    path.as_str(),
-                    PackageFailure::UnresolvedSection {
-                        reference: section_ref.identifier.clone(),
-                        href: excerpt(&section_ref.href),
-                    },
+                None => self.reject_reference(
+                    path,
+                    ResourceType::Section,
+                    &section_ref.identifier,
+                    &section_ref.href,
                 ),
             }
         }
         Targets {
             items: item_paths,
-            linked_items: linked_item_paths,
             sections: section_paths,
         }
+    }
+
+    /// Rejects `reference`, of the document at `path`, whose `href` names no
+    /// document of a resource of `resource_type`.
+    fn reject_reference(
+        &mut self,
+        path: &PackagePath,
+        resource_type: ResourceType,
+        reference: &Identifier,
+        href: &str,
+    ) {
+        let failure = PackageFailure::UnresolvedDocument {
+            resource_type,
+            reference: reference.clone(),
+            href: excerpt(href),
+            found: self.found(path.resolve(href).as_ref()),
+        };
+        self.reject(path.as_str(), failure);
+    }
+
+    /// What the archive holds of the file at `path`, which a reference names
+    /// in vain, `None` where it names no path in the package.
+    fn found(&self, path: Option<&PackagePath>) -> Found {
+        let Some(path) = path else {
+            return Found::Nothing;
+        };
+        if self.files.contains_key(path) || self.undeclared.contains(path) {
+            return Found::Undeclared;
+        }
+        let lower = |path: &PackagePath| path.as_str().to_lowercase();
+        self.in_lower_case
+            .get_or_init(|| {
+                let archive = self.files.keys().chain(self.undeclared);
+                archive.map(|path| (lower(path), path)).collect()
+            })
+            .get(&lower(path))
+            .map_or(Found::Nothing, |other| Found::OtherCase((*other).clone()))
     }
 
     /// Records the problem `failure` of `file`.
@@ -922,8 +903,21 @@ impl<'p> Reading<'p> {
 /// name.
 struct Targets {
     items: BTreeMap<Identifier, PackagePath>,
-    linked_items: BTreeMap<Identifier, PackagePath>,
     sections: BTreeMap<Identifier, PackagePath>,
+}
+
+/// The types of the resources whose document may have the root element
+/// `root`, the usual one first; none unless it is that of a QTI 3 document.
+fn types_of(root: &Element) -> &'static [ResourceType] {
+    match root.name.local.as_str() {
+        "qti-assessment-test" => &[ResourceType::Test],
+        "qti-assessment-section" => &[ResourceType::Section],
+        "qti-assessment-item" => &[ResourceType::Item],
+        "qti-assessment-stimulus" => &[ResourceType::Stimulus],
+        "qti-outcome-declaration" => &[ResourceType::OutcomeDeclaration],
+        "qti-response-processing" => &TEMPLATE_TYPES,
+        _ => &[],
+    }
 }
 
 /// The package path `href`, written in the document at `base`, resolves to,

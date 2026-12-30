@@ -5,15 +5,15 @@
 use std::fmt;
 use std::str::FromStr;
 
-use provatia_qti::composed;
 use provatia_qti::content::FlowStatic;
+use provatia_qti::{as_seen, shown};
 use serde::{Serialize, Serializer};
 use thiserror::Error;
 use utoipa::ToSchema;
 
 use super::catalogs;
 use super::formulas::{Script, formula_on_one_line};
-use super::tree::{Element, Node, Obstacle, every, replaced};
+use super::tree::{Element, Node, Obstacle, every, first_diagnostic, replaced};
 
 /// The characters of a title taken from a text at most.
 const MAX_MADE_TITLE_CHARACTERS: usize = 100;
@@ -125,12 +125,31 @@ pub struct Mark<'a> {
     pub id: &'a str,
     /// The element the `span` stands in, if it stands in one.
     pub holder: Option<&'a str>,
-    /// Whether it holds nothing.
-    pub is_empty: bool,
-    /// Whether it has no attribute beside its `id`.
-    pub is_bare: bool,
     /// Whether it stands in another place that is marked.
     pub is_nested: bool,
+    /// The `span`.
+    span: &'a Element,
+}
+
+impl Mark<'_> {
+    /// Whether it holds nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.span.content.is_empty()
+    }
+
+    /// Whether it holds neither words nor a formula nor a picture with a
+    /// description.
+    #[must_use]
+    pub fn is_silent(&self) -> bool {
+        is_silent(&self.span.content)
+    }
+
+    /// Whether it has no attribute beside its `id`.
+    #[must_use]
+    pub fn is_bare(&self) -> bool {
+        self.span.attributes.len() == 1
+    }
 }
 
 /// One line of text, such as an option's, as markup.
@@ -146,6 +165,11 @@ impl Text {
     /// Refuses what no text of a question holds.
     pub(super) fn of(nodes: &[Node]) -> Result<Self, TextError> {
         markup_of(nodes).parse()
+    }
+
+    /// The `id` of each of its elements that has one.
+    pub(crate) fn ids(&self) -> impl Iterator<Item = &str> {
+        ids(&self.0)
     }
 
     /// The file of each `audio`, or `video`, of the text, as `media` says.
@@ -195,7 +219,7 @@ impl Text {
 
     /// The nodes with the words that stand in no block in a paragraph.
     pub(super) fn blocks(&self) -> Vec<Node> {
-        let start = self.loose_words();
+        let start = start_of_loose_words(&self.0);
         let mut blocks = self.0[..start].to_vec();
         if start < self.0.len() {
             let words = Element::new("p").children(self.0[start..].iter().cloned());
@@ -218,7 +242,7 @@ impl Text {
                 ) && element.characters().contains(char::is_alphanumeric)
             }
         };
-        let loose = self.loose_words();
+        let loose = start_of_loose_words(&self.0);
         let start = if loose < self.0.len() {
             loose
         } else {
@@ -239,19 +263,25 @@ impl Text {
     pub fn title(&self) -> Option<String> {
         first_words(&self.0)
     }
-
-    /// Where the words in no block begin: after the last block.
-    fn loose_words(&self) -> usize {
-        self.0.iter().rposition(is_block).map_or(0, |last| last + 1)
-    }
 }
 
 impl Line {
     /// What a candidate reads of it, the same of two that read the same.
     pub(crate) fn as_read(&self) -> String {
         let markup = markup_of(&self.0);
-        let words: Vec<_> = markup.split_whitespace().collect();
-        composed(&words.join(" ")).into_owned()
+        let shown = shown(&markup);
+        shown.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// Whether it holds neither words nor a formula nor a picture with a
+    /// description.
+    pub(crate) fn is_silent(&self) -> bool {
+        is_silent(&self.0)
+    }
+
+    /// The `id` of each of its elements that has one.
+    pub(crate) fn ids(&self) -> impl Iterator<Item = &str> {
+        ids(&self.0)
     }
 
     /// Its first words, cut as those of a [`Text`] that title a question;
@@ -281,28 +311,18 @@ impl FromStr for Text {
 
     fn from_str(markup: &str) -> Result<Self, TextError> {
         let mut nodes = read(markup)?;
-        // White space around a block says nothing, and that around words
-        // in none does not either.
-        let blocks: Vec<bool> = nodes.iter().map(is_block).collect();
-        let mut index = 0;
-        nodes.retain(|node| {
-            let beside_block =
-                index == 0 || blocks[index - 1] || blocks.get(index + 1).copied().unwrap_or(true);
-            index += 1;
-            !(node.is_white_space() && beside_block)
-        });
+        let mut loose = nodes.split_off(start_of_loose_words(&nodes));
+        // White space between blocks says nothing.
+        nodes.retain(|node| !node.is_white_space());
+        trim(&mut loose);
+        let elements = || nodes.iter().chain(&loose).filter_map(Node::element);
         // QTI takes this one inside another block alone.
-        let mut elements = nodes.iter().filter_map(Node::element);
-        if elements.any(|element| element.name == "details") {
+        if elements().any(|element| element.name == "details") {
             return Err(TextError::Element(
                 "details outside another block".to_owned(),
             ));
         }
-        let text = Self(nodes);
-        let loose = text.loose_words();
-        // A formula may stand between blocks as one of them does.
-        let is_formula = |node: &Node| node.element().is_some_and(|element| element.name == "math");
-        for element in text.0.iter().filter_map(Node::element) {
+        for element in elements() {
             if every(&element.content).any(is_media) {
                 return Err(TextError::NestedMedia);
             }
@@ -312,14 +332,12 @@ impl FromStr for Text {
                 return Err(TextError::Media(element.name.clone()));
             }
         }
-        if !text.0[..loose]
-            .iter()
-            .all(|node| is_block(node) || is_formula(node))
-        {
+        // A formula may stand between blocks as one of them does.
+        let is_formula = |node: &Node| node.element().is_some_and(|element| element.name == "math");
+        if !nodes.iter().all(|node| is_block(node) || is_formula(node)) {
             return Err(TextError::LooseWords);
         }
-        let mut nodes = text.0;
-        trim(&mut nodes[loose..]);
+        nodes.append(&mut loose);
         if nodes.is_empty() {
             return Err(TextError::Empty);
         }
@@ -337,8 +355,7 @@ impl FromStr for Line {
             return Err(TextError::NotOneLine(element.name.clone()));
         }
         trim(&mut nodes);
-        nodes.retain(|node| !matches!(node, Node::Text(text) if text.is_empty()));
-        if nodes.iter().all(Node::is_white_space) {
+        if nodes.is_empty() {
             return Err(TextError::Empty);
         }
         Ok(Self(nodes))
@@ -372,15 +389,6 @@ fn read(markup: &str) -> Result<Vec<Node>, TextError> {
     Ok(nodes)
 }
 
-/// What is wrong with markup, by the first diagnostic of `error`, without
-/// its position, which counts the characters of a document around it.
-fn first_diagnostic(error: &provatia_qti::DocumentError) -> String {
-    error
-        .diagnostics()
-        .first()
-        .map_or_default(|diagnostic| diagnostic.message().to_owned())
-}
-
 /// The markup of `nodes`.
 fn markup_of(nodes: &[Node]) -> String {
     nodes.iter().map(ToString::to_string).collect()
@@ -404,9 +412,8 @@ fn collect_marks<'a>(
         marks.extend(id.map(|id| Mark {
             id,
             holder,
-            is_empty: element.content.is_empty(),
-            is_bare: element.attributes.len() == 1,
             is_nested,
+            span: element,
         }));
         let is_nested = is_nested || id.is_some();
         collect_marks(&element.content, Some(&element.name), is_nested, marks);
@@ -453,6 +460,29 @@ pub(super) fn around_marks(
     body
 }
 
+/// Where the words of `nodes` in no block begin: after the last block.
+fn start_of_loose_words(nodes: &[Node]) -> usize {
+    nodes.iter().rposition(is_block).map_or(0, |last| last + 1)
+}
+
+/// The `id` of each element of `nodes` that has one.
+fn ids(nodes: &[Node]) -> impl Iterator<Item = &str> {
+    every(nodes).filter_map(|element| element.attribute("id"))
+}
+
+/// Whether `nodes` show no words, those of a formula included, and hold no
+/// picture that says in words what it shows.
+fn is_silent(nodes: &[Node]) -> bool {
+    nodes.iter().all(|node| match node {
+        Node::Text(text) => as_seen(text).is_empty(),
+        Node::Element(element) => {
+            let description = element.attribute("alt").filter(|_| element.name == "img");
+            description.is_none_or(|description| as_seen(description).is_empty())
+                && is_silent(&element.content)
+        }
+    })
+}
+
 /// Whether `node` stands on lines of its own.
 fn is_block(node: &Node) -> bool {
     node.element()
@@ -479,7 +509,10 @@ fn join_elements(node: &mut Node) {
 }
 
 /// Leaves out the white space at both ends of `nodes`.
-fn trim(nodes: &mut [Node]) {
+fn trim(nodes: &mut Vec<Node>) {
+    let said = |node: &Node| !node.is_white_space();
+    nodes.truncate(nodes.iter().rposition(said).map_or(0, |last| last + 1));
+    nodes.drain(..nodes.iter().position(said).unwrap_or(0));
     if let Some(Node::Text(text)) = nodes.first_mut() {
         *text = text.trim_start().to_owned();
     }
@@ -630,10 +663,20 @@ mod tests {
             let text: Text = markup.parse().expect(markup);
             assert_eq!(text.to_string(), markup);
         }
-        let spaced: Text = " <p>One</p>\n <ul> <li>Two</li>\n</ul> Three? "
-            .parse()
-            .expect("a text");
-        assert_eq!(spaced.to_string(), "<p>One</p><ul><li>Two</li></ul>Three?");
+        let formula = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mn>1</mn></math>";
+        for [spaced, kept] in [
+            [
+                " <p>One</p>\n <ul> <li>Two</li>\n</ul> Three? ",
+                "<p>One</p><ul><li>Two</li></ul>Three?",
+            ],
+            [
+                "<p>One</p> F\n F <p>Two</p> F  F ",
+                "<p>One</p>FF<p>Two</p>F  F",
+            ],
+        ] {
+            let text: Text = spaced.replace('F', formula).parse().expect("a text");
+            assert_eq!(text.to_string(), kept.replace('F', formula));
+        }
         let line: Line = " <i>Mars</i> \n".parse().expect("a line");
         assert_eq!(line.to_string(), "<i>Mars</i>");
     }

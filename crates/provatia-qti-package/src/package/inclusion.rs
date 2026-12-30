@@ -8,11 +8,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use provatia_qti::xml::{self, Element, Node, XSI};
 use provatia_qti::{Diagnostic, IncludeParse, Position, excerpt, rewrite_file_references};
 
-use super::memory::{Memory, Weights};
+use super::memory::{self, Counted, Memory, Weights};
 use super::text_of;
 use crate::archive::{Limits, PackagedFile};
 use crate::path::{self, Base, PackagePath};
-use crate::rejection::{InclusionFailure, PackageError, PackageFailure, Rejections};
+use crate::rejection::{Found, InclusionFailure, PackageError, PackageFailure, Rejections};
 
 /// The namespace of XInclude 1.0.
 const XINCLUDE: &str = "http://www.w3.org/2001/XInclude";
@@ -440,6 +440,10 @@ impl Resolution<'_, '_> {
                 return Vec::new();
             }
         }
+        let counted = self.fragments.memory.expand(found.size());
+        if !self.count_memory(counted) {
+            return Vec::new();
+        }
         let bytes = found.bytes();
         let text = match text_of(&bytes) {
             Ok(text) => text,
@@ -448,12 +452,8 @@ impl Resolution<'_, '_> {
                 return Vec::new();
             }
         };
-        if let Err(passed) = self.fragments.memory.include(text, Weights::DOCUMENT) {
-            self.resolved = false;
-            if let Some(limit_bytes) = passed {
-                let document = self.document;
-                self.reject(document, PackageFailure::TooMuchMemory { limit_bytes });
-            }
+        let counted = self.fragments.memory.include(text, Weights::DOCUMENT);
+        if !self.count_memory(counted) {
             return Vec::new();
         }
         if as_text {
@@ -530,7 +530,8 @@ impl Resolution<'_, '_> {
             }
             let Some(target) = base.as_ref().and_then(|base| base.resolve(reference)) else {
                 let href = excerpt(reference);
-                self.reject(file, PackageFailure::UnresolvedAsset { href });
+                let found = Found::Nothing;
+                self.reject(file, PackageFailure::UnresolvedAsset { href, found });
                 return reference.to_owned();
             };
             let suffix = reference
@@ -560,6 +561,15 @@ impl Resolution<'_, '_> {
         self.fragments.count_again(bytes).map_err(|passed| {
             passed.map(|limit_bytes| InclusionFailure::PackageTooLarge { limit_bytes })
         })
+    }
+
+    /// Rejects the document when counting the memory of a file it includes,
+    /// `counted`, first passed the limit. Returns whether it is within the
+    /// limit.
+    fn count_memory(&mut self, counted: Counted) -> bool {
+        let is_within = memory::is_within(counted, self.document.as_str(), self.rejections);
+        self.resolved &= is_within;
+        is_within
     }
 
     /// Counts `nodes` more elements and attributes of the document, which the

@@ -36,6 +36,10 @@ Where an examination states `ends_at`, an observation SHALL give no attempt, non
 - **WHEN** the invigilator grants that attempt 300 seconds at 11:40
 - **THEN** the attempt still has 50 minutes left
 
+#### Scenario: Most time left at another computer
+- **WHEN** of two candidates who write, the one with 10 minutes more enters their access code at another computer, and waits there to be admitted
+- **THEN** the most time left in an attempt is theirs
+
 ### Requirement: Observed entries found and counted
 An observation SHALL be read a page at a time, filterable by room, by the start of the candidate's name or reference, and by where an entry stands: `waiting` for admission, admitted with its open attempt `suspended` or `writing` it, admitted and `not_started`, or `absent`, `refused`, `completed`, or `withdrawn`. The assessment platform SHALL count the entries that stand each way, with the most time left in an attempt in progress and the timed units active in the open attempts.
 
@@ -52,11 +56,15 @@ An observation SHALL be read a page at a time, filterable by room, by the start 
 - **THEN** the entry of `2027-0043` alone is returned
 
 ### Requirement: Candidates still to come
-The counts of an observation SHALL say how many of the absent are still to come: those whose access code is accepted as they are counted, by the hours of their room where it has its own.
+The counts of an observation SHALL say how many of the absent are still to come: those whose access code is accepted as they are counted, by the hours of their room where it has its own. They SHALL say in the same way how many of the completed may start a further attempt.
 
 #### Scenario: Rooms one after the other
 - **WHEN** an examination that is open for 4 hours has 1 absent entry in "Lab 2", whose hours are the first, 2 in "Lab 3", whose hours are the second, and 1 in "Lab 4", which has none of its own
 - **THEN** 4 are absent, of whom 2 are still to come in the first hour, and 3 in the second
+
+#### Scenario: Second attempt left
+- **WHEN** an examination that allows 2 attempts and is open for 4 hours has 3 completed entries, of which one has made 1 attempt, one 2, and one an attempt that an invigilator terminated
+- **THEN** 1 may start again, and none once the 4 hours are over
 
 ### Requirement: Breaks observed
 An observation SHALL give an entry whose attempt is on a candidate's break as `on_break`, apart from those that stand `suspended`, with the time the break started and, where breaks are limited, the time left of them, and SHALL be filterable by it and count it. It SHALL give no other support of the candidate's PNP document.

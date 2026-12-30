@@ -3,16 +3,8 @@
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1,
-    "additionalSeconds": {
-      "SKD": 1800
-    },
-    "expect": {
-      "test": {
-        "remaining": {
-          "SKD": 7800
-        }
-      }
-    }
+    "additionalSeconds": { "SKD": 1800 },
+    "expect": { "test": { "remaining": { "SKD": 7800 } } }
   },
   "steps": []
 }

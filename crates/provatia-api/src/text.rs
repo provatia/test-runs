@@ -1,5 +1,6 @@
 //! Text that a client gives, such as a name, a title, or a comment, bounded
-//! in characters and without the control characters its kind does not hold.
+//! in characters and without the control characters its kind does not hold,
+//! nor the two others that no XML document holds.
 
 use thiserror::Error;
 
@@ -12,14 +13,15 @@ pub enum TextError {
         /// The characters the text holds at most.
         max_characters: usize,
     },
-    /// It holds this control character.
-    #[error("must not hold the control character U+{:04X}", u32::from(*.0))]
-    ControlCharacter(char),
+    /// It holds this character.
+    #[error("must not hold the character U+{:04X}", u32::from(*.0))]
+    Character(char),
 }
 
 /// `text`, of one line, such as a name or a title, [`trimmed`], when it then
-/// has 1 to `max_characters` characters, none of them a control character: one
-/// of Unicode's general category Cc, of which PostgreSQL stores no U+0000.
+/// has 1 to `max_characters` characters, none of them a control character, one
+/// of Unicode's general category Cc, of which PostgreSQL stores no U+0000, nor
+/// U+FFFE or U+FFFF, which no XML document holds.
 ///
 /// # Errors
 ///
@@ -69,7 +71,7 @@ fn shows_nothing(character: char) -> bool {
 
 /// `text`, which may have several lines, such as a comment, when it has 1
 /// to `max_characters` characters, none of them a control character but
-/// tabs, line feeds, and carriage returns.
+/// tabs, line feeds, and carriage returns, nor U+FFFE or U+FFFF.
 ///
 /// # Errors
 ///
@@ -100,14 +102,15 @@ fn check_length(text: &str, max_characters: usize) -> Result<(), TextError> {
     }
 }
 
-/// Refuses `text` when it holds a control character that is none of
-/// `held`.
+/// Refuses `text` when it holds a control character that is none of `held`,
+/// or U+FFFE or U+FFFF.
 fn check_controls(text: &str, held: &[char]) -> Result<(), TextError> {
-    match text
-        .chars()
-        .find(|character| character.is_control() && !held.contains(character))
-    {
-        Some(character) => Err(TextError::ControlCharacter(character)),
+    let is_refused = |character: &char| {
+        (character.is_control() && !held.contains(character))
+            || matches!(character, '\u{FFFE}' | '\u{FFFF}')
+    };
+    match text.chars().find(is_refused) {
+        Some(character) => Err(TextError::Character(character)),
         None => Ok(()),
     }
 }
@@ -145,30 +148,27 @@ mod tests {
         let name = "\u{D05}\u{D28}\u{D3F}\u{D32}\u{D4D}\u{200D}";
         assert_eq!(bounded(name, 200), Ok(name.to_owned()));
         assert_eq!(bounded("Year 12", 200), Ok("Year 12".to_owned()));
-        let refused = Err(TextError::ControlCharacter('\n'));
+        let refused = Err(TextError::Character('\n'));
         assert_eq!(bounded(" C-1\n", 200), refused);
     }
 
     #[test]
     fn only_text_of_several_lines_holds_tabs_and_line_breaks_and_none_another_control_character() {
-        for character in ['\0', '\u{1B}', '\u{7F}', '\u{85}'] {
+        for character in ['\0', '\u{1B}', '\u{7F}', '\u{85}', '\u{FFFE}', '\u{FFFF}'] {
             let text = format!("Budi{character}Santoso");
-            let refused = Err(TextError::ControlCharacter(character));
+            let refused = Err(TextError::Character(character));
             assert_eq!(bounded(&text, 200), refused);
             assert_eq!(bounded_lines(&text, 200), refused);
             assert_eq!(check_one_line(&text), refused.map(drop));
         }
         for character in ['\t', '\n', '\r'] {
             let text = format!("Budi{character}Santoso");
-            assert_eq!(
-                bounded(&text, 200),
-                Err(TextError::ControlCharacter(character))
-            );
+            assert_eq!(bounded(&text, 200), Err(TextError::Character(character)));
             assert_eq!(bounded_lines(&text, 200), Ok(text));
         }
         assert_eq!(
-            TextError::ControlCharacter('\0').to_string(),
-            "must not hold the control character U+0000"
+            TextError::Character('\0').to_string(),
+            "must not hold the character U+0000"
         );
     }
 }

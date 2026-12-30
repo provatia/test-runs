@@ -205,7 +205,8 @@ export const ENGLISH = {
     },
     materialNamed: (material: string, title: string) => `${material}, ${title}`,
     laterVersion: "This is an earlier version. The latest is",
-    putInNewTest: "Put it in a new test",
+    putInNewTest: (count: number): string =>
+      count === 1 ? "Put it in a new test" : "Put them in a new test",
     useInExamination: "Use it in an examination",
     export: "Export",
     testTimeLimit: "Time limit of the test",
@@ -229,6 +230,8 @@ export const ENGLISH = {
     },
     extensionAt: (extension: string, place: string, title?: string) =>
       `${extension} ${place}${title === undefined ? "" : ` in “${title}”`}`,
+    unreachedEntries: (outcome: string, entries: string) =>
+      `The table of ${outcome} never uses what it gives for ${entries}, since an earlier entry takes every such score. A table of lower bounds begins with the highest.`,
     outcomes: "Scores",
     outcome: "Score",
     minimum: "Lowest",

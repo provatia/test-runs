@@ -12,7 +12,8 @@ use sqlx::{AssertSqlSafe, PgPool};
 use crate::key_replacement::{replacing, run};
 
 /// The tables of the tool's schema.
-const TABLES: [&str; 15] = [
+const TABLES: [&str; 16] = [
+    "schema_compatibility",
     "registrations",
     "deployments",
     "signing_keys",
@@ -218,9 +219,10 @@ async fn a_user_who_is_no_superuser_migrates_the_database_and_acts_on_it() {
     }
 }
 
-/// Every table but the signing keys and the record of the key they are
-/// sealed under, which are the tool's, holds the data of a registration, or of its tenant, and limits each transaction to the
-/// rows of the one it acts for.
+/// Every table but the signing keys, the record of the key they are sealed
+/// under, and those of the migrations, which are the tool's, holds the data of
+/// a registration, or of its tenant, and limits each transaction to the rows
+/// of the one it acts for.
 #[tokio::test]
 async fn every_table_of_a_registrations_data_forces_its_isolation() {
     let database = ToolDatabase::create().await;
@@ -237,7 +239,15 @@ async fn every_table_of_a_registrations_data_forces_its_isolation() {
     .fetch_all(&database.pool)
     .await
     .expect("the tables without isolation");
-    assert_eq!(open, ["_sqlx_migrations", "sealing_key", "signing_keys"]);
+    assert_eq!(
+        open,
+        [
+            "_sqlx_migrations",
+            "schema_compatibility",
+            "sealing_key",
+            "signing_keys"
+        ]
+    );
 }
 
 /// The rows of a registration `a` of the tenant `ten_a` in every table of
@@ -293,10 +303,12 @@ async fn rows_read_for(pool: &PgPool, client_id: Option<&str>) -> Vec<(&'static 
         None => None,
     };
     let mut read = Vec::new();
-    for table in TABLES
-        .into_iter()
-        .filter(|table| !matches!(*table, "signing_keys" | "sealing_key"))
-    {
+    for table in TABLES.into_iter().filter(|table| {
+        !matches!(
+            *table,
+            "schema_compatibility" | "sealing_key" | "signing_keys"
+        )
+    }) {
         let mut transaction = pool.begin().await.expect("a transaction");
         sqlx::query("SET LOCAL ROLE provatia_lti_registration")
             .execute(&mut *transaction)

@@ -370,8 +370,8 @@ pub(crate) enum Needs {
     Each(&'static [Scope]),
     /// Either of the scopes; a refusal names the first.
     Either([Scope; 2]),
-    /// The second scope for a closed examination, and the first for any
-    /// other.
+    /// The second scope for a closed examination, the first for any other, and
+    /// either to learn that there is none.
     ByState([Scope; 2]),
     /// Each of the first scopes, and each of the others for what the request
     /// states.
@@ -412,8 +412,7 @@ impl Needs {
             Self::Scope(scope) | Self::StaffMember(scope) => std::slice::from_ref(scope),
             Self::AndEither(first, _) => std::slice::from_ref(first),
             Self::Each(scopes) | Self::ByRequest(scopes, _) => scopes,
-            Self::ByState(scopes) => &scopes[..1],
-            Self::Either(_) | Self::Administrator | Self::Own => &[],
+            Self::Either(_) | Self::ByState(_) | Self::Administrator | Self::Own => &[],
         }
     }
 
@@ -421,7 +420,7 @@ impl Needs {
     /// request names no resource and states nothing that needs another.
     pub(crate) fn sufficing(self) -> Vec<Vec<Scope>> {
         match self {
-            Self::Either(scopes) => scopes.map(|scope| vec![scope]).into(),
+            Self::Either(scopes) | Self::ByState(scopes) => scopes.map(|scope| vec![scope]).into(),
             Self::AndEither(first, scopes) => scopes.map(|scope| vec![first, scope]).into(),
             Self::StaffMember(_) | Self::Administrator | Self::Own => Vec::new(),
             _ => vec![self.scopes().to_vec()],
@@ -436,7 +435,7 @@ impl Needs {
             asked.find(|scope| !held.contains(scope)).copied()
         };
         match self {
-            Self::Either(scopes) | Self::AndEither(_, scopes) => {
+            Self::Either(scopes) | Self::ByState(scopes) | Self::AndEither(_, scopes) => {
                 let either = scopes.iter().any(|scope| held.contains(scope));
                 lacking(self.scopes()).or((!either).then_some(scopes[0]))
             }

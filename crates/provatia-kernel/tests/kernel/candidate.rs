@@ -536,6 +536,7 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
 /// The client that observes the attempt is told the title of the question.
 ///
 /// kernel/candidate-session#Titles that tell the answer
+/// kernel/candidate-session#Labels that tell the answer
 #[tokio::test]
 async fn no_answer_to_a_candidate_holds_the_title_of_a_question_or_of_its_passage() {
     let timed = item_ref("I1", "items/moon.xml").replace(
@@ -543,15 +544,16 @@ async fn no_answer_to_a_candidate_holds_the_title_of_a_question_or_of_its_passag
         r#"><qti-time-limits max-time="600"/></qti-assessment-item-ref>"#,
     );
     let question = item("moon", "Answer: Phobos", Some("../stimuli/passage.xml"))
-        .replace("The red planet", "Text on Phobos");
+        .replace("The red planet", "Text on Phobos")
+        .replace(
+            r#"identifier="ChoiceB""#,
+            r#"identifier="ChoiceB" label="The key""#,
+        );
+    let passage = stimulus("passage", "Text on Phobos").replace("<p>", r#"<p label="The key">"#);
     let files = package(&[
         (TEST_TYPE, "test.xml".to_owned(), test("planets", &timed)),
         (ITEM_TYPE, "items/moon.xml".to_owned(), question),
-        (
-            STIMULUS_TYPE,
-            "stimuli/passage.xml".to_owned(),
-            stimulus("passage", "Text on Phobos"),
-        ),
+        (STIMULUS_TYPE, "stimuli/passage.xml".to_owned(), passage),
     ]);
     let attempt = CandidateAttempt::start_of_package_delivered_with(
         &files,
@@ -591,8 +593,8 @@ async fn no_answer_to_a_candidate_holds_the_title_of_a_question_or_of_its_passag
     ];
     assert!(answers[4].contains("qti-prompt"), "{}", answers[4]);
     for answer in answers {
-        for title in ["Answer: Phobos", "Text on Phobos"] {
-            assert!(!answer.contains(title), "{title} is in {answer}");
+        for told in ["Answer: Phobos", "Text on Phobos", "The key"] {
+            assert!(!answer.contains(told), "{told} is in {answer}");
         }
     }
 }

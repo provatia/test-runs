@@ -39,9 +39,9 @@ pub use catalog::{
 pub use content::interaction::InteractionKind;
 pub use content_inspection::{
     AdaptiveSection, AnswerScores, AssetHref, AssetKind, CatalogCard, ContextVariable, Description,
-    DocumentKind, Outcome, PartStructure, SectionStructure, SectionsDescription, TestStructure,
-    TimeLimitsDescription, UnmatchedKey, UsedInteraction, VendorExtension, VendorExtensionKind,
-    rewrite_file_references, visit_asset_references,
+    DocumentKind, Outcome, PartChoice, PartStructure, SectionStructure, SectionsDescription,
+    TestStructure, TimeLimitsDescription, UnmatchedKey, UsedInteraction, VendorExtension,
+    VendorExtensionKind, rewrite_file_references, visit_asset_references,
 };
 pub use diagnostics::{
     Diagnostic, DocumentError, Location, MAX_DIAGNOSTICS_REPORTED, MAX_QUOTED_BYTES, Position,
@@ -79,7 +79,8 @@ pub use test::{
 };
 pub use validate::DeclaredVariables;
 pub use variable_value::{
-    File, MatchKey, Single, VariableValue, case_folded, composed, initial_value, initial_values,
+    File, MatchKey, Single, VariableValue, as_seen, case_folded, composed, initial_value,
+    initial_values, shown,
 };
 pub use variables::{
     AreaMapEntry, AreaMapping, BaseType, Cardinality, ContextDeclaration, CorrectResponse,

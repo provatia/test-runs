@@ -369,29 +369,29 @@ async fn a_package_with_one_invalid_item_of_ten_stores_nothing_and_names_the_ite
     );
 }
 
-/// A package declaring a resource of a type the kernel does not import is
-/// refused whole.
+/// kernel/content-repository#LTI resource link in an import
 #[tokio::test]
-async fn a_resource_type_the_kernel_does_not_import_is_refused() {
+async fn a_package_with_an_lti_resource_link_is_refused_naming_the_resource() {
     let tenant = content_tenant().await;
-    let client = &tenant.client;
-    let files = provatia_service_testing::content::edited(
-        "imsmanifest.xml",
-        r#"type="webcontent""#,
-        r#"type="controlfile""#,
+    let link = r#"<cartridge_basiclti_link xmlns="http://www.imsglobal.org/xsd/imslticc_v1p0"/>"#;
+    let files = package(&[
+        (ITEM_TYPE, "q1.xml".to_owned(), item("q1", "Mars", None)),
+        (
+            "imsbasiclti_xmlv1p3",
+            "europa.lti".to_owned(),
+            link.to_owned(),
+        ),
+    ]);
+    let refused = tenant.client.import(&files).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refused.code(), "invalid_content");
+    let errors = &refused.json()["errors"];
+    assert_eq!(errors[0]["file"], "imsmanifest.xml");
+    assert_eq!(
+        errors[0]["detail"],
+        "resource resource-1 is an LTI resource link: take it out of the package, with each reference to it"
     );
-    let response = client.import(&files).await;
-    assert_eq!(response.status, StatusCode::UNPROCESSABLE_ENTITY);
-    let problem = response.json();
-    assert_eq!(response.code(), "invalid_content", "{problem}");
-    assert_eq!(problem["errors"][0]["file"], "imsmanifest.xml", "{problem}");
-    assert!(
-        problem["errors"][0]["detail"]
-            .as_str()
-            .expect("an error has a detail")
-            .contains("controlfile"),
-        "{problem}"
-    );
+    assert_eq!(errors.as_array().map(Vec::len), Some(1), "{errors}");
     assert_eq!(tenant.client.content().await, json!({ "data": [] }));
 }
 

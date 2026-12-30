@@ -486,7 +486,7 @@ async fn an_item_naming_a_module_its_root_does_not_resolve_is_refused() {
     assert_eq!(
         errors,
         json!([
-            { "file": "items/graph.xml", "detail": "module axes has no location that is a file of the package" },
+            { "file": "items/graph.xml", "detail": "module axes has no location that is a file of the package: not modules/axes 2.js" },
             { "file": "items/graph.xml", "detail": "module graph has no location that is a file of the package" },
         ])
     );

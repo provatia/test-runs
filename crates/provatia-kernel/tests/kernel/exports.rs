@@ -187,12 +187,13 @@ fn declared(package: &Package) -> Vec<Resource> {
         .map(|resource| {
             let mut resource = resource.clone();
             resource.dependencies.clear();
-            let metadata = resource.metadata.as_mut();
-            if let Some(qti) = metadata.and_then(|metadata| metadata.qti.as_mut()) {
-                *qti = QtiMetadata {
-                    tool_name: qti.tool_name.take(),
+            if let Some(mut metadata) = resource.metadata.take() {
+                let tool_name = metadata.qti.and_then(|qti| qti.tool_name);
+                metadata.qti = tool_name.map(|tool_name| QtiMetadata {
+                    tool_name: Some(tool_name),
                     ..QtiMetadata::default()
-                };
+                });
+                resource.metadata = (metadata != ResourceMetadata::default()).then_some(metadata);
             }
             resource
         })
@@ -247,6 +248,47 @@ async fn an_exported_test_version_holds_each_file_as_imported_and_imports_equiva
         let copy = stored_document(&other.client, &reimport, path).await;
         assert_eq!(copy, original, "{path} is stored alike from the export");
     }
+}
+
+/// kernel/content-repository#Files that are neither content nor shown
+#[tokio::test]
+async fn the_files_of_every_other_resource_type_are_imported_and_exported_as_declared() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let mut resources = vec![(ITEM_TYPE, "q1.xml".to_owned(), item("q1", "Mars", None))];
+    let lom = r#"<lom xmlns="http://ltsc.ieee.org/xsd/LOM"/>"#;
+    for (resource_type, path, text) in [
+        (
+            "associatedcontent/learning-application-resource",
+            "a.mp3",
+            "",
+        ),
+        ("controlfile", "b.txt", ""),
+        ("resourcemetadata/xml", "c.xml", lom),
+        ("resourceextmetadata/xml", "d.xml", lom),
+        ("qtiusagedata/xml", "e.xml", "<usageData/>"),
+        ("pls", "f.pls", "<lexicon/>"),
+        ("css2", "g.css", "p { color: red }"),
+        ("css3", "h.css", ""),
+        ("extension", "i", ""),
+    ] {
+        resources.push((resource_type, path.to_owned(), text.to_owned()));
+    }
+    let files = package(&resources);
+    let archive = Bytes::from(provatia_service_testing::content::archive(&files));
+    let sent = Package::read(&archive, Limits::default()).expect("the package reads");
+    let import = import(client, &files).await;
+    let assets = import["assets"].as_array().expect("the import has assets");
+    let assets: Vec<&Value> = assets.iter().map(|asset| &asset["path"]).collect();
+    assert_eq!(
+        assets,
+        [
+            "a.mp3", "b.txt", "c.xml", "d.xml", "e.xml", "f.pls", "g.css", "h.css", "i"
+        ]
+    );
+    let items = json!({ "items": [{ "item": import["items"][0]["id"], "version": 1 }] });
+    let package = exported(&export(client, &items).await);
+    assert_eq!(declared(&package), declared(&sent));
 }
 
 #[tokio::test]
@@ -837,6 +879,37 @@ async fn an_export_whose_package_is_longer_than_an_import_takes_is_refused() {
     }
     let body = json!({ "test": import["tests"][0]["id"], "test_version": 1 });
     assert_invalid_request(&export(client, &body).await);
+}
+
+/// kernel/content-repository#Export of a file that no package may hold
+///
+/// No request stores such a file, so the test writes it in the place of one
+/// that is stored.
+#[tokio::test]
+async fn an_export_that_no_package_can_hold_is_refused_naming_the_file() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let files = package(&[
+        (
+            ITEM_TYPE,
+            "items/q1.xml".to_owned(),
+            item("q1", "Mars", None),
+        ),
+        ("webcontent", "film.mp4".to_owned(), "film".to_owned()),
+    ]);
+    let import = import(client, &files).await;
+    for object in asset_objects(&tenant).await {
+        tenant.store_object(&object, b"#EXTM3U").await;
+    }
+    let body = json!({ "items": [{ "item": import["items"][0]["id"], "version": 1 }] });
+    let response = export(client, &body).await;
+    assert_eq!(
+        (response.status, response.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+        "{}",
+        response.text()
+    );
+    assert_eq!(response.json()["errors"][0]["file"], "film.mp4");
 }
 
 /// kernel/content-repository#Export whose documents take too much memory

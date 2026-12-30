@@ -8,6 +8,7 @@ mod asset_references;
 mod catalog_cards;
 mod describe;
 mod unmatched_keys;
+mod unreached_entries;
 mod vendor_extensions;
 mod view;
 
@@ -16,8 +17,9 @@ pub use asset_references::{AssetHref, AssetKind, rewrite_file_references, visit_
 pub(crate) use asset_references::{carries_reference, check_assets};
 pub use catalog_cards::CatalogCard;
 pub use describe::{
-    AdaptiveSection, ContextVariable, Description, DocumentKind, Outcome, PartStructure,
-    SectionStructure, SectionsDescription, TestStructure, TimeLimitsDescription, UsedInteraction,
+    AdaptiveSection, ContextVariable, Description, DocumentKind, Outcome, PartChoice,
+    PartStructure, SectionStructure, SectionsDescription, TestStructure, TimeLimitsDescription,
+    UsedInteraction,
 };
 pub use unmatched_keys::UnmatchedKey;
 pub use vendor_extensions::{VendorExtension, VendorExtensionKind};

@@ -1,0 +1,66 @@
+{
+  "title": "White space around a string, more than one between two words, and characters that show nothing make no difference to a key or an answer; a joiner that shapes letters, the wide space of Chinese, and white space that bounds a word that is looked for do",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.28 Match Expression",
+      "quote": "The result is a single boolean with a value of true if the two expressions represent the same value and false if they do not."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.138.2 \"substring\" Characteristic Description",
+      "quote": "If true, then the comparison returns true if the first string contains the second one, otherwise it returns true only if they match entirely."
+    }
+  ],
+  "interpretations": ["INT-121"],
+  "scenarios": [
+    "qti/item-processing#Key on a line of its own",
+    "qti/item-processing#Soft hyphen in a key",
+    "qti/item-processing#Word looked for in an answer"
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "CITY": { "base": { "string": "New\u00a0York " } },
+          "PROCESS": { "base": { "string": "fotosintesis\u200e" } },
+          "SUBJECT": { "base": { "string": "Modern art" } }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "CITY": { "base": { "string": "New\u00a0York " } },
+            "PROCESS": { "base": { "string": "fotosintesis\u200e" } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "CITY_MATCHED": { "base": { "boolean": true } },
+            "CITY_COMPARED": { "base": { "boolean": true } },
+            "CITY_MAPPED": { "base": { "float": 1 } },
+            "PROCESS_MATCHED": { "base": { "boolean": true } },
+            "PROCESS_PATTERN": { "base": { "boolean": true } },
+            "PROCESS_MAPPED": { "base": { "float": 1 } },
+            "WORD_FOUND": { "base": { "boolean": true } },
+            "WORD_IN_ANOTHER": { "base": { "boolean": false } },
+            "JOINER_LEFT_OUT": { "base": { "boolean": false } },
+            "WIDE_SPACE_AS_ANOTHER": { "base": { "boolean": false } }
+          }
+        }
+      }
+    }
+  ]
+}

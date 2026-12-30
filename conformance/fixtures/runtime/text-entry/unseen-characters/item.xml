@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="unseen-characters" title="Three words" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="CITY" cardinality="single" base-type="string">
+    <qti-correct-response>
+      <qti-value>
+        New York
+      </qti-value>
+    </qti-correct-response>
+    <qti-mapping>
+      <qti-map-entry map-key=" New  York " mapped-value="1" case-sensitive="true"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="PROCESS" cardinality="single" base-type="string">
+    <qti-correct-response>
+      <qti-value>foto&#xAD;sintesis</qti-value>
+    </qti-correct-response>
+    <qti-mapping>
+      <qti-map-entry map-key="&#x200B;foto&#x2060;sintesis" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="SUBJECT" cardinality="single" base-type="string"/>
+  <qti-outcome-declaration identifier="CITY_MATCHED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="CITY_COMPARED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="CITY_MAPPED" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="PROCESS_MATCHED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="PROCESS_PATTERN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="PROCESS_MAPPED" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="WORD_FOUND" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="WORD_IN_ANOTHER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="JOINER_LEFT_OUT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="WIDE_SPACE_AS_ANOTHER" cardinality="single" base-type="boolean"/>
+  <qti-item-body>
+    <p>The largest city of the United States is <qti-text-entry-interaction response-identifier="CITY"/>.</p>
+    <p>A leaf makes sugar by <qti-text-entry-interaction response-identifier="PROCESS"/>.</p>
+    <p>The museum shows <qti-text-entry-interaction response-identifier="SUBJECT"/>.</p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="CITY_MATCHED">
+      <qti-match><qti-variable identifier="CITY"/><qti-correct identifier="CITY"/></qti-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CITY_COMPARED">
+      <qti-string-match case-sensitive="true"><qti-variable identifier="CITY"/><qti-base-value base-type="string">New&#x9;York</qti-base-value></qti-string-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CITY_MAPPED">
+      <qti-map-response identifier="CITY"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PROCESS_MATCHED">
+      <qti-match><qti-variable identifier="PROCESS"/><qti-correct identifier="PROCESS"/></qti-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PROCESS_PATTERN">
+      <qti-pattern-match pattern="foto[a-z]+"><qti-variable identifier="PROCESS"/></qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PROCESS_MAPPED">
+      <qti-map-response identifier="PROCESS"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WORD_FOUND">
+      <qti-string-match case-sensitive="false" substring="true"><qti-variable identifier="SUBJECT"/><qti-base-value base-type="string"> art </qti-base-value></qti-string-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WORD_IN_ANOTHER">
+      <qti-substring case-sensitive="false"><qti-base-value base-type="string"> mode </qti-base-value><qti-variable identifier="SUBJECT"/></qti-substring>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="JOINER_LEFT_OUT">
+      <qti-match><qti-base-value base-type="string">می&#x200C;خواهم</qti-base-value><qti-base-value base-type="string">میخواهم</qti-base-value></qti-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WIDE_SPACE_AS_ANOTHER">
+      <qti-match><qti-base-value base-type="string">山&#x3000;川</qti-base-value><qti-base-value base-type="string">山 川</qti-base-value></qti-match>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

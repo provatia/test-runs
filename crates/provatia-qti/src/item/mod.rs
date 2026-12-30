@@ -90,8 +90,7 @@ impl AssessmentItem {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a document that is not well-formed XML or
-    /// violates the QTI 3.0.1 XSD.
+    /// Rejects a document with the violations [`DocumentError`] describes.
     pub fn read(text: &str) -> Result<Self, DocumentError> {
         Self::read_tree(&xml::parse(text)?)
     }
@@ -114,7 +113,7 @@ impl AssessmentItem {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a tree that violates the QTI 3.0.1 XSD.
+    /// Rejects a tree with the violations [`DocumentError`] describes.
     pub fn read_tree(root: &Element) -> Result<Self, DocumentError> {
         read::tree(
             root,

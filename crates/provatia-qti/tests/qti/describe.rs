@@ -198,43 +198,65 @@ fn a_test_shows_solutions_where_the_control_in_force_for_an_item_of_it_does() {
     }
 }
 
-/// qti/content-inspection#Parts a candidate chooses
-#[test]
-fn a_part_is_chosen_by_the_variable_its_only_condition_asks_for_it() {
-    let member = |part: &str, variable: &str| {
-        format!(
-            r#"<qti-member><qti-base-value base-type="identifier">{part}</qti-base-value><qti-variable identifier="{variable}"/></qti-member>"#
-        )
+/// The condition that `variable` holds the identifier `part`.
+fn member(part: &str, variable: &str) -> String {
+    format!(
+        r#"<qti-member><qti-base-value base-type="identifier">{part}</qti-base-value><qti-variable identifier="{variable}"/></qti-member>"#
+    )
+}
+
+/// The condition that `variable` is not NULL.
+fn held(variable: &str) -> String {
+    format!(
+        r#"<qti-not><qti-is-null><qti-variable identifier="{variable}"/></qti-is-null></qti-not>"#
+    )
+}
+
+/// The condition that both `first` and `second` hold.
+fn both(first: &str, second: &str) -> String {
+    format!("<qti-and>{first}{second}</qti-and>")
+}
+
+/// The part `PSI` with the pre-conditions `conditions`, as a test describes it
+/// whose context variable `CHOSEN` takes the identifiers `default` when the
+/// context gives none.
+fn psi(conditions: &[String], default: &[&str]) -> PartStructure {
+    let conditions = conditions
+        .iter()
+        .map(|condition| format!("<qti-pre-condition>{condition}</qti-pre-condition>"))
+        .collect::<Vec<_>>()
+        .concat();
+    let values = default
+        .iter()
+        .map(|value| format!("<qti-value>{value}</qti-value>"))
+        .collect::<Vec<_>>()
+        .concat();
+    let default = if values.is_empty() {
+        values
+    } else {
+        format!("<qti-default-value>{values}</qti-default-value>")
     };
-    let held = |variable: &str| {
-        format!(
-            r#"<qti-not><qti-is-null><qti-variable identifier="{variable}"/></qti-is-null></qti-not>"#
-        )
-    };
-    let chosen = |conditions: &[String]| {
-        let conditions = conditions
-            .iter()
-            .map(|condition| format!("<qti-pre-condition>{condition}</qti-pre-condition>"))
-            .collect::<Vec<_>>()
-            .concat();
-        let test = AssessmentTest::read(&format!(
-            r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="skb" title="SKB">
-  <qti-context-declaration identifier="CHOSEN" cardinality="multiple" base-type="identifier"/>
+    let test = AssessmentTest::read(&format!(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="skb" title="SKB">
+  <qti-context-declaration identifier="CHOSEN" cardinality="multiple" base-type="identifier">{default}</qti-context-declaration>
   <qti-context-declaration identifier="COHORT" cardinality="single" base-type="identifier"/>
   <qti-outcome-declaration identifier="EARNED" cardinality="multiple" base-type="identifier"/>
   <qti-test-part identifier="PSI" navigation-mode="linear" submission-mode="individual">{conditions}<qti-assessment-section identifier="S1" title="Psikotes" visible="true"/></qti-test-part>
 </qti-assessment-test>"#
-        ))
-        .expect("the test reads");
-        structure(&test.describe(|_, _| None, |_, _| None)).parts[0]
-            .chosen_by
-            .as_ref()
-            .map(ToString::to_string)
-    };
-    let both = |held: String, member: String| format!("<qti-and>{held}{member}</qti-and>");
+    ))
+    .expect("the test reads");
+    structure(&test.describe(|_, _| None, |_, _| None)).parts[0].clone()
+}
+
+/// qti/content-inspection#Parts a candidate chooses
+#[test]
+fn a_part_is_chosen_by_the_variable_its_only_condition_asks_for_it() {
     let asked = member("PSI", "CHOSEN");
-    for condition in [asked.clone(), both(held("CHOSEN"), asked.clone())] {
-        assert_eq!(chosen(&[condition]).as_deref(), Some("CHOSEN"));
+    for condition in [asked.clone(), both(&held("CHOSEN"), &asked)] {
+        let chosen_by = psi(&[condition], &[])
+            .chosen_by
+            .map(|choice| choice.variable);
+        assert_eq!(chosen_by, Some(Identifier::from_static("CHOSEN")));
     }
     for conditions in [
         vec![],
@@ -242,10 +264,30 @@ fn a_part_is_chosen_by_the_variable_its_only_condition_asks_for_it() {
         vec![member("CAT", "CHOSEN")],
         vec![member("PSI", "EARNED")],
         vec![held("CHOSEN")],
-        vec![both(held("COHORT"), asked.clone())],
+        vec![both(&held("COHORT"), &asked)],
         vec![format!("<qti-not>{asked}</qti-not>")],
     ] {
-        assert_eq!(chosen(&conditions), None, "{conditions:?}");
+        assert_eq!(psi(&conditions, &[]).chosen_by, None, "{conditions:?}");
+    }
+}
+
+/// qti/content-inspection#Part that nobody chose
+#[test]
+fn a_part_says_whether_an_attempt_without_a_choice_is_presented_it() {
+    let asked = member("PSI", "CHOSEN");
+    let once_chosen = both(&held("CHOSEN"), &asked);
+    for (condition, default, presented) in [
+        (&asked, &[][..], true),
+        (&once_chosen, &[], false),
+        (&asked, &["CAT"], false),
+        (&once_chosen, &["CAT", "PSI"], true),
+    ] {
+        let chosen_by = psi(std::slice::from_ref(condition), default).chosen_by;
+        assert_eq!(
+            chosen_by.map(|choice| choice.presented_unchosen),
+            Some(presented),
+            "{condition} {default:?}"
+        );
     }
 }
 
@@ -381,6 +423,49 @@ fn the_planets_test_is_described_with_its_score_range_and_choice_items() {
             questions: BTreeMap::new(),
         }
     );
+}
+
+/// qti/content-inspection#Grades from the lowest bound up
+/// qti/content-inspection#Two entries for one integer
+#[test]
+fn the_entries_of_a_lookup_table_that_no_number_reaches_are_described() {
+    // The table, its entries, one that leaves out its bound with a `>`, and
+    // the source values that are described.
+    let cases = [
+        ("interpolation", "0 E, 50 C, 8e1 A", "50, 8e1"),
+        ("interpolation", "80 A, 50 C, 0 E", ""),
+        ("interpolation", "80 A, 60 C, 70 B", "70"),
+        ("interpolation", "80 A, 50 C, 60 C, 80 A", ""),
+        ("interpolation", ">9 A, 9 B", ""),
+        ("interpolation", "9 B, >9 A", "9"),
+        ("interpolation", "NaN A, 5 B, -INF C", ""),
+        ("interpolation", "5 B, NaN A, INF A", "NaN, INF"),
+        ("match", "1 integer, 2 float, 1 float", "1"),
+        ("match", "2 float, 1 float, 2 float", ""),
+    ];
+    for (table, entries, unreached) in cases {
+        let entry = |entry: &str| {
+            let (source, target) = entry.split_once(' ').expect("a source and a target");
+            let (source, more) = match source.strip_prefix('>') {
+                Some(source) => (source, r#" include-boundary="false""#),
+                None => (source, ""),
+            };
+            format!(
+                r#"<qti-{table}-table-entry source-value="{source}"{more} target-value="{target}"/>"#
+            )
+        };
+        let written: String = entries.split(", ").map(entry).collect();
+        let item = AssessmentItem::read(&format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
+  <qti-outcome-declaration identifier="GRADE" cardinality="single" base-type="identifier"><qti-{table}-table>{written}</qti-{table}-table></qti-outcome-declaration>
+</qti-assessment-item>"#
+        ))
+        .unwrap_or_else(|error| panic!("{entries}: {error}"));
+        let [grade] = &item.describe().outcomes[..] else {
+            panic!("{entries}: one outcome is declared")
+        };
+        assert_eq!(grade.unreached_entries.join(", "), unreached, "{entries}");
+    }
 }
 
 /// qti/content-inspection#Outcome for candidates

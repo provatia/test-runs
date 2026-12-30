@@ -31,7 +31,13 @@ import { ActionLink, Link, useQuery } from "../../navigation/routing.tsx";
 import { shownDay } from "../../time/shown.ts";
 import { EachNeeds } from "../examinations/needs.tsx";
 import { offeredPath } from "../examinations/offered.ts";
-import { Faults, KeyRemedy, NotRun, Scores } from "./description.tsx";
+import {
+  Faults,
+  KeyRemedy,
+  NotRun,
+  Scores,
+  UnreachedEntries,
+} from "./description.tsx";
 import { useDeletion } from "./deletion.ts";
 import { contentsOf, useListed } from "./listed.ts";
 import { QuestionSetShown } from "./question-set-shown.tsx";
@@ -399,6 +405,7 @@ function VersionScreen({
         </Notice>
       )}
       <NotRun extensions={description.value.vendor_extensions} />
+      <UnreachedEntries outcomes={description.value.outcomes} />
       {held.refusal?.problem?.code === "questions_not_exchangeable" ? (
         <Notice>{exchangeWords.refusals.questions_not_exchangeable}</Notice>
       ) : (

@@ -53,16 +53,6 @@ fn yielded(package: &Package) -> Value {
             value
         })
         .collect();
-    let lti_links: Vec<Value> = resources
-        .iter()
-        .filter_map(|resource| {
-            let link = package.lti_links().get(resource.main_file()?)?;
-            Some(json!({
-                "resource": link.source.resource.as_str(),
-                "path": link.source.path.as_str(),
-            }))
-        })
-        .collect();
     let variants: Vec<Value> = resources
         .iter()
         .flat_map(|resource| {
@@ -77,7 +67,6 @@ fn yielded(package: &Package) -> Value {
         .collect();
     for (member, values) in [
         ("externalMetadata", external_metadata),
-        ("ltiLinks", lti_links),
         ("variants", variants),
     ] {
         if !values.is_empty() {
@@ -109,9 +98,7 @@ fn document(package: &Package, resource: &Resource) -> Option<Value> {
                     }
                 }
             }
-            let mut targets = test.item_paths.clone();
-            targets.extend(test.linked_item_paths.clone());
-            let references = resolved(&items, &targets)
+            let references = resolved(&items, &test.item_paths)
                 .chain(resolved(&sections, &test.section_paths))
                 .chain(assets(&test.assets));
             ("test", &test.test.identifier, collect(references))
@@ -121,9 +108,7 @@ fn document(package: &Package, resource: &Resource) -> Option<Value> {
             let mut items = Hrefs::new();
             let mut sections = Hrefs::new();
             add_hrefs(&section.section, &mut items, &mut sections);
-            let mut targets = section.item_paths.clone();
-            targets.extend(section.linked_item_paths.clone());
-            let references = resolved(&items, &targets)
+            let references = resolved(&items, &section.item_paths)
                 .chain(resolved(&sections, &section.section_paths))
                 .chain(assets(&section.assets));
             ("section", &section.section.identifier, collect(references))

@@ -19,7 +19,7 @@ use provatia_authoring::questions::videos::Video;
 use provatia_authoring::questions::{Answers, Obstacle, Question};
 use provatia_qti::AssessmentItem;
 use provatia_qti_runtime::ItemContent;
-use provatia_service_testing::validate_against_schema;
+use provatia_service_testing::{validate_against_schema, validate_all_against_schema};
 use serde_json::json;
 
 use crate::any::{BLOCKS, HELPED, any_passage, any_question};
@@ -150,14 +150,19 @@ proptest! {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(16))]
+    #![proptest_config(ProptestConfig::with_cases(1))]
 
     #[test]
-    fn the_document_of_a_question_is_valid_and_its_item_runs(question in any_question()) {
-        let document = question.document(&identifier("q1"));
-        validate_against_schema("imsqti_asiv3p0p1_v1p0.xsd", &document);
-        let item = AssessmentItem::read(&document).expect("the item is read");
-        prop_assert!(ItemContent::new(item).is_ok(), "{}", document);
+    fn the_documents_of_questions_are_valid_and_their_items_run(
+        questions in prop::collection::vec(any_question(), 256),
+    ) {
+        let document = |question: &Question| question.document(&identifier("q1"));
+        let documents: Vec<String> = questions.iter().map(document).collect();
+        validate_all_against_schema("imsqti_asiv3p0p1_v1p0.xsd", &documents);
+        for document in documents {
+            let item = AssessmentItem::read(&document).expect("the item is read");
+            prop_assert!(ItemContent::new(item).is_ok(), "{}", document);
+        }
     }
 }
 

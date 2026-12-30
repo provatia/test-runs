@@ -61,7 +61,7 @@ pub(crate) mod tests_at_hand;
 pub(crate) mod topics;
 pub(crate) mod versions;
 
-use provatia_qti_package::package_path;
+use provatia_qti_package::{MANIFEST, package_path};
 use serde::Deserialize;
 use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
@@ -129,9 +129,13 @@ fn required_parameter(value: Option<String>) -> Result<String, String> {
     value.ok_or_else(|| "is required".to_owned())
 }
 
-/// The path, if it is a package path in canonical form.
+/// The path, if it is a package path in canonical form that a package leaves
+/// free.
 fn canonical_path(path: String) -> Result<String, String> {
     match package_path(&path) {
+        Some(canonical) if canonical.as_str() == MANIFEST => {
+            Err("is where a content package holds its manifest".to_owned())
+        }
         Some(canonical) if canonical.as_str() == path => Ok(path),
         Some(canonical) => Err(format!("is not in canonical form, which is {canonical}")),
         None => Err(

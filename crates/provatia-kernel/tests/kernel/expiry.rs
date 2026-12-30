@@ -4,14 +4,13 @@
 
 use std::time::Duration;
 
-use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::expiry::{self, Expired};
 use provatia_kernel::id::TenantId;
 use reqwest::StatusCode;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::support::{CandidateAttempt, Installation, SCOPES, Tenant, eu2, lock_table, poll};
+use crate::support::{CandidateAttempt, Installation, SCOPES, Tenant, poll};
 
 /// Records the idempotency key `key` of `tenant`, first used `age` ago, in
 /// `database`, since only time ages a key and a test waits for no fixed time.
@@ -61,8 +60,9 @@ async fn expired_idempotency_keys_and_candidate_session_tokens_are_deleted_and_o
         .await
         .expect("the key is locked");
 
-    let databases = installation.databases().await;
-    let expired = expiry::expire(&databases).await;
+    let expired = expiry::expire(&installation.connect().await)
+        .await
+        .expect("what has expired is deleted");
     assert_eq!(
         expired,
         Expired {
@@ -93,8 +93,8 @@ fn expired_records_are_deleted_twice_an_hour() {
 #[tokio::test]
 async fn an_instance_that_serves_deletes_what_has_expired() {
     let installation = Installation::new().await;
-    let database = installation.pool(&DatabaseName::main());
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let database = installation.pool();
+    let tenant = installation.create_tenant();
     let tenant = tenant.parse().expect("a tenant identifier");
     record_key(&database, tenant, "key-expired", "25 hours").await;
     let _server = installation.serve().await;
@@ -111,46 +111,14 @@ async fn an_instance_that_serves_deletes_what_has_expired() {
     assert_eq!(left, 0);
 }
 
-/// kernel/operations#Expiry past a database that fails
-#[tokio::test]
-async fn the_expired_records_of_a_database_are_deleted_while_another_fails() {
-    let eu2 = eu2();
-    let installation = Installation::with_databases(&[DatabaseName::main(), eu2.clone()]).await;
-    let mut tenants = Vec::new();
-    for database in [DatabaseName::main(), eu2.clone()] {
-        let tenant: TenantId = installation
-            .create_tenant(&database)
-            .parse()
-            .expect("a tenant identifier");
-        let pool = installation.pool(&database);
-        record_key(&pool, tenant, "key-expired", "25 hours").await;
-        tenants.push(database);
-    }
-    // The deletion on main waits for the lock until its timeout, and fails.
-    let main = installation.pool(&DatabaseName::main());
-    let held = lock_table(&main, "idempotency_keys").await;
-    let databases = installation.databases().await;
-    let expired = expiry::expire(&databases).await;
-    held.rollback().await.expect("the keys are released");
-    assert_eq!(expired.idempotency_keys, 1);
-    let mut left = Vec::new();
-    for database in &tenants {
-        let keys: i64 = sqlx::query_scalar("SELECT count(*) FROM idempotency_keys")
-            .fetch_one(&installation.pool(database))
-            .await
-            .expect("the keys are counted");
-        left.push(keys);
-    }
-    assert_eq!(left, [1, 0], "main keeps its key, and eu2's is deleted");
-}
-
 /// kernel/operations#Deletion by an instance whose computer's clock is ahead
 #[tokio::test]
 async fn an_instance_ahead_of_its_database_deletes_nothing_early() {
     let tenant = Tenant::with_clock_off(&SCOPES, "-13 hours").await;
     let attempt = CandidateAttempt::start_with(tenant).await;
-    let databases = attempt.tenant.installation().databases().await;
-    let expired = expiry::expire(&databases).await;
+    let expired = expiry::expire(&attempt.tenant.installation().connect().await)
+        .await
+        .expect("what has expired is deleted");
     assert_eq!(expired, Expired::default());
     attempt.view().await;
 }
@@ -192,10 +160,10 @@ async fn logs(database: &PgPool) -> Vec<(Uuid, i64, i64)> {
 #[tokio::test]
 async fn events_are_deleted_after_90_days_in_order_and_the_later_ones_kept() {
     let installation = Installation::new().await;
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     let mut tenants = Vec::new();
     for _ in 0..2 {
-        let tenant = installation.create_tenant(&DatabaseName::main());
+        let tenant = installation.create_tenant();
         tenants.push(tenant.parse::<TenantId>().expect("a tenant identifier"));
     }
     let [first, second] = tenants[..] else {
@@ -221,8 +189,9 @@ async fn events_are_deleted_after_90_days_in_order_and_the_later_ones_kept() {
         last_of(second, "90 days").await,
     );
 
-    let databases = installation.databases().await;
-    let expired = expiry::expire(&databases).await;
+    let expired = expiry::expire(&installation.connect().await)
+        .await
+        .expect("what has expired is deleted");
 
     assert_eq!(expired.events, 1103);
     let sequences: Vec<(Uuid, i64)> =
@@ -270,8 +239,9 @@ async fn an_attempt_s_trail_and_result_are_never_deleted_for_their_age() {
         before.push(kept.json());
     }
 
-    let databases = attempt.tenant.installation().databases().await;
-    let expired = expiry::expire(&databases).await;
+    let expired = expiry::expire(&attempt.tenant.installation().connect().await)
+        .await
+        .expect("what has expired is deleted");
 
     assert!(expired.events > 0, "the events are deleted");
     for (path, before) in paths.iter().zip(before) {

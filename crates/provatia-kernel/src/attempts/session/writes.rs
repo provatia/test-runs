@@ -1,7 +1,7 @@
 //! The writes of an attempt's session: its record, its plan as a stage
 //! extends it, and its item sessions.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::Identifier;
 use provatia_qti_runtime::{ItemKey, ItemState, Plan, TestContent, TestSession};
@@ -416,17 +416,24 @@ impl<P: Following> AttemptSession<P> {
         &self,
         transaction: &mut Transaction,
     ) -> Result<(), ApiError> {
-        let items = self.unreadable.items.iter().copied().map(stored_index);
-        let items = items.collect::<Result<Vec<i32>, _>>()?;
-        if !items.is_empty() {
+        let stored = |indexes: &BTreeSet<usize>| {
+            let indexes = indexes.iter().copied().map(stored_index);
+            indexes.collect::<Result<Vec<i32>, _>>()
+        };
+        let items = stored(&self.unreadable.items)?;
+        let states = stored(&self.unreadable.states)?;
+        if !items.is_empty() || !states.is_empty() {
             sqlx::query(
                 "UPDATE item_sessions
-                 SET unreadable = json_build_object(
-                         'session', session, 'interaction_states', interaction_states)
-                 WHERE attempt_id = $1 AND plan_index = ANY ($2)",
+                 SET unreadable = CASE WHEN plan_index = ANY ($2)
+                         THEN json_build_object(
+                             'session', session, 'interaction_states', interaction_states)
+                         ELSE json_build_object('interaction_states', interaction_states) END
+                 WHERE attempt_id = $1 AND plan_index = ANY ($2 || $3)",
             )
             .bind(self.record.id)
             .bind(items)
+            .bind(states)
             .execute(&mut **transaction)
             .await?;
         }

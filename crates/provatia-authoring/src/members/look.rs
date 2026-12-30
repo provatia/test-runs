@@ -8,10 +8,8 @@ use provatia_api::{Members, RequestError, member};
 use super::answers::number;
 use crate::questions::Answers;
 use crate::questions::gaps::Filled;
+use crate::questions::limits::MAX_KEPT;
 use crate::questions::look::{Look, MAX_COLUMNS, OptionLabels, Setting, Side};
-
-/// The settings that no member names at most.
-const MAX_KEPT: usize = 20;
 
 /// How `answers` look, unless they are at fault.
 pub(super) fn read<E: From<RequestError>>(

@@ -146,6 +146,17 @@ function noticesOf(
     );
 }
 
+/** platform/staff-interface/questions#Grades from the lowest bound up */
+test("the page of a version says which entries of a table no score reaches", async () => {
+  const outcomes = [
+    { identifier: "SCORE", maximum: 100 },
+    { identifier: "GRADE", unreached_entries: ["50", "80"] },
+  ];
+  await expect
+    .poll(noticesOf({ outcomes }, () => stored(1)))
+    .toEqual([[WORDS.unreachedEntries("GRADE", "50, 80")]]);
+});
+
 /** A question that asks for more answers than a candidate may give. */
 const EXCESS = {
   key_fault: "scores_nobody",

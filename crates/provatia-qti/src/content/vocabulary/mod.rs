@@ -20,9 +20,7 @@ use crate::element::read::Reporter;
 use crate::extension::ExtensionElement;
 use crate::xml::{Element, Name};
 use grammar::{Declaration, Group};
-pub(crate) use mathml::NAMESPACE as MATHML;
 use simple_type::SimpleType;
-pub(crate) use ssml::NAMESPACE as SSML;
 
 /// The elements of SSML that the XSD admits in QTI content, each of which
 /// may begin a tree of SSML.

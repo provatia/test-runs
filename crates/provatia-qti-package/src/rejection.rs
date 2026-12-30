@@ -10,7 +10,8 @@ use provatia_qti::{
 };
 use thiserror::Error;
 
-use crate::manifest::{MANIFEST, ResourceIdentifier, VariantIdentifier};
+use crate::manifest::{MANIFEST, ResourceIdentifier, ResourceType, VariantIdentifier};
+use crate::package::MAX_STYLESHEET_BYTES;
 use crate::path::{MAX_PATH_BYTES, PackagePath};
 
 /// The maximum number of problems a [`PackageError`] reports, the number
@@ -157,12 +158,31 @@ pub enum PackageFailure {
     #[error("{0}")]
     Invalid(Diagnostic),
     /// A resource declares a file the package does not hold.
-    #[error("resource {resource} declares {path}, which the package does not hold")]
+    #[error(
+        "resource {resource} declares {path}, which the package does not hold{}",
+        .found.told(None)
+    )]
     MissingFile {
         /// The resource's identifier.
         resource: ResourceIdentifier,
         /// The file's package path.
         path: PackagePath,
+        /// What the archive holds of it.
+        found: Found,
+    },
+    /// The document of a resource is a QTI document of another type.
+    #[error(
+        "resource {resource} declares the type {declared}, and its document {path} is of the type {own}"
+    )]
+    OtherType {
+        /// The resource's identifier.
+        resource: ResourceIdentifier,
+        /// The type it declares.
+        declared: ResourceType,
+        /// The package path of its document.
+        path: PackagePath,
+        /// The type of the document.
+        own: ResourceType,
     },
     /// A resource's `href` names a file that no resource declares, and that
     /// therefore lies outside the package.
@@ -238,6 +258,14 @@ pub enum PackageFailure {
         /// The encoding as written.
         encoding: String,
     },
+    /// A stylesheet is larger than [`MAX_STYLESHEET_BYTES`] ("Size of a
+    /// stylesheet", `qti/content-packages`).
+    #[error(
+        "the stylesheet is larger than {} bytes; put the fonts and the pictures it holds into \
+         files of their own",
+        MAX_STYLESHEET_BYTES
+    )]
+    StylesheetTooLarge,
     /// The file is a playlist ("Playlists are rejected",
     /// `qti/content-packages`).
     #[error(
@@ -248,47 +276,37 @@ pub enum PackageFailure {
     /// An asset reference of a document, or any reference to a file that
     /// content included from another directory holds, resolves to no file
     /// of the package.
-    #[error("{href} does not resolve to a file of the package")]
+    #[error("{href} does not resolve to a file of the package{}", .found.told(None))]
     UnresolvedAsset {
         /// The reference as written.
         href: String,
+        /// What the archive holds of the file.
+        found: Found,
     },
-    /// An item reference of a test or a section resolves to no item of the
-    /// package.
-    #[error("item reference {reference} names {href}, which is not an item of the package")]
-    UnresolvedItem {
-        /// The item reference's identifier.
+    /// An item, section, or stimulus reference resolves to no such document
+    /// of the package.
+    #[error("{}", unresolved_document(*.resource_type, .reference, .href, .found))]
+    UnresolvedDocument {
+        /// The type of the resource that the reference needs.
+        resource_type: ResourceType,
+        /// The reference's identifier.
         reference: Identifier,
         /// Its `href` as written.
         href: String,
-    },
-    /// A section reference of a test or a section resolves to no section
-    /// document of the package.
-    #[error("section reference {reference} names {href}, which is not a section of the package")]
-    UnresolvedSection {
-        /// The section reference's identifier.
-        reference: Identifier,
-        /// Its `href` as written.
-        href: String,
-    },
-    /// A stimulus reference of an item resolves to no stimulus of the
-    /// package.
-    #[error("stimulus reference {reference} names {href}, which is not a stimulus of the package")]
-    UnresolvedStimulus {
-        /// The stimulus reference's identifier.
-        reference: Identifier,
-        /// Its `href` as written.
-        href: String,
+        /// What the archive holds of the file.
+        found: Found,
     },
     /// An item's response processing names a template that is not
     /// standard, and its `template-location` locates no response
     /// processing template of the package.
-    #[error("{}", unresolved_template(.template, .location.as_deref()))]
+    #[error("{}", unresolved_template(.template, .location.as_deref(), .found))]
     UnresolvedTemplate {
         /// The `template` as written.
         template: String,
         /// The `template-location` as written, if the item gives one.
         location: Option<String>,
+        /// What the archive holds of the file it locates.
+        found: Found,
     },
     /// A module an item's portable custom interactions name has no location
     /// that is a file of the package. A location written as an absolute URL
@@ -296,13 +314,14 @@ pub enum PackageFailure {
     /// are files of the package", `qti/content-packages`).
     #[error(
         "module {module} has no location that is a file of the package{}",
-        only_absolute_urls(.urls)
+        none_of(.locations)
     )]
     UnresolvedModule {
         /// The module's identifier.
         module: Identifier,
-        /// Its locations written as absolute URLs, as written.
-        urls: Vec<String>,
+        /// The first two of its locations: each an absolute URL as written,
+        /// or the package path of a file that the package lacks.
+        locations: Vec<String>,
     },
     /// The file is not a module resolution file: a JSON object whose
     /// `paths` maps modules to their locations.
@@ -359,6 +378,37 @@ impl IntoIterator for PackageError {
     /// The problems reported.
     fn into_iter(self) -> Self::IntoIter {
         self.rejections.into_iter()
+    }
+}
+
+/// What the archive holds of a file that a reference names in vain.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Found {
+    /// No file of that path, in whatever case.
+    Nothing,
+    /// The file, which the manifest does not declare as the reference needs.
+    Undeclared,
+    /// This file, whose path differs in case alone.
+    OtherCase(PackagePath),
+}
+
+impl Found {
+    /// What the failure of a reference adds: what its author finds on opening
+    /// the archive, and the resource that the manifest lacks, which is of
+    /// `needed` where a document of one type alone will do.
+    fn told(&self, needed: Option<ResourceType>) -> String {
+        match (self, needed) {
+            (Self::Nothing, _) => String::new(),
+            (Self::Undeclared, None) => {
+                ": the archive holds it, and no resource of the manifest declares it".to_owned()
+            }
+            (Self::Undeclared, Some(needed)) => format!(
+                ": the archive holds it, and the manifest declares no resource of the type {needed} for it"
+            ),
+            (Self::OtherCase(path), _) => {
+                format!(": the archive holds {path}, which differs in case")
+            }
+        }
     }
 }
 
@@ -526,13 +576,34 @@ fn manifest_elsewhere(elsewhere: Option<&PackagePath>) -> String {
     })
 }
 
+/// Writes the failure of `reference`, whose `href` names no document of a
+/// resource of `resource_type`, where the archive holds what `found` states.
+fn unresolved_document(
+    resource_type: ResourceType,
+    reference: &Identifier,
+    href: &str,
+    found: &Found,
+) -> String {
+    let (kind, article) = match resource_type {
+        ResourceType::Section => ("section", "a"),
+        ResourceType::Stimulus => ("stimulus", "a"),
+        _ => ("item", "an"),
+    };
+    format!(
+        "{kind} reference {reference} names {href}, which is not {article} {kind} of the package{}",
+        found.told(Some(resource_type))
+    )
+}
+
 /// Writes the failure of response processing that names `template`, at
-/// `location` if it gives one, which is no template of the package.
-fn unresolved_template(template: &str, location: Option<&str>) -> String {
+/// `location` if it gives one, which is no template of the package, where the
+/// archive holds what `found` states.
+fn unresolved_template(template: &str, location: Option<&str>, found: &Found) -> String {
     match location {
         Some(location) => format!(
             "response processing names the template {template} at {location}, which is not a \
-             response processing template of the package"
+             response processing template of the package{}",
+            found.told(Some(ResourceType::ResponseProcessingTemplate))
         ),
         None => format!(
             "response processing names the template {template}, which is not standard, and no \
@@ -541,12 +612,12 @@ fn unresolved_template(template: &str, location: Option<&str>) -> String {
     }
 }
 
-/// What a rejected module's locations written as absolute URLs, `urls`,
-/// add to its rejection: nothing when there is none.
-fn only_absolute_urls(urls: &[String]) -> String {
-    if urls.is_empty() {
+/// What the `locations` of a rejected module add to its rejection: nothing
+/// when there is none.
+fn none_of(locations: &[String]) -> String {
+    if locations.is_empty() {
         String::new()
     } else {
-        format!(", only the absolute URLs {}", urls.join(", "))
+        format!(": not {}", locations.join(" nor "))
     }
 }

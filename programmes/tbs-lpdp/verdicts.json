@@ -11,18 +11,12 @@
     "verdict": "met",
     "runs": ["browser: text size for every candidate"]
   },
-  "flag-for-review": {
-    "verdict": "met",
-    "runs": ["browser: flag a question"]
-  },
+  "flag-for-review": { "verdict": "met", "runs": ["browser: flag a question"] },
   "flags-cleared-before-the-end": {
     "verdict": "met",
     "runs": ["browser: flagged questions before the end"]
   },
-  "free-movement-within-a-part": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "free-movement-within-a-part": { "verdict": "met", "runs": ["scores.json"] },
   "identity-check-before-start": {
     "verdict": "met",
     "runs": ["skd-cpns/browser: refused at the check"]
@@ -50,10 +44,7 @@
     "verdict": "met",
     "runs": ["minimum-time.json"]
   },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "part-score": { "verdict": "met", "runs": ["scores.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: subtest scores read"]
@@ -66,26 +57,14 @@
     "verdict": "met",
     "runs": ["browser: list shows chosen option"]
   },
-  "remaining-time-shown": {
-    "verdict": "met",
-    "runs": ["browser: time left"]
-  },
+  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
   "report-downloaded-by-candidate": {
     "verdict": "met",
     "runs": ["browser: report downloaded"]
   },
-  "score-shown-at-end": {
-    "verdict": "met",
-    "runs": ["browser: score at end"]
-  },
-  "start-code": {
-    "verdict": "met",
-    "runs": ["skd-cpns/browser: start code"]
-  },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
+  "score-shown-at-end": { "verdict": "met", "runs": ["browser: score at end"] },
+  "start-code": { "verdict": "met", "runs": ["skd-cpns/browser: start code"] },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
   "warning-in-the-last-seconds": {
     "verdict": "met",
     "runs": ["browser: last minute counted"]

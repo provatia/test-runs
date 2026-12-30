@@ -4,23 +4,85 @@
 
 use std::str::Chars;
 
-use bytes::Bytes;
 use provatia_qti::excerpt;
+use provatia_qti::xml::{Element, Node};
 
+use crate::archive::PackagedFile;
 use crate::path::as_browsers_read;
 use crate::rejection::PackageFailure;
+
+/// The bytes of a stylesheet at most, 2 MiB. Reading one takes ten times as
+/// many of memory, since a byte that is no UTF-8 becomes three, and a long name
+/// or URL is copied twice.
+pub const MAX_STYLESHEET_BYTES: u64 = 2 * 1024 * 1024;
+
+/// Passes to `reject` why no package may hold the stylesheet `file`, whether a
+/// document or a module applies it.
+pub(super) fn check(file: &PackagedFile, mut reject: impl FnMut(PackageFailure)) {
+    if file.size() > MAX_STYLESHEET_BYTES {
+        return reject(PackageFailure::StylesheetTooLarge);
+    }
+    let bytes = file.bytes();
+    match encoding_other_than_utf_8(&bytes) {
+        Some(encoding) => reject(PackageFailure::StylesheetEncoding {
+            encoding: excerpt(&encoding),
+        }),
+        None => check_urls(&bytes, reject),
+    }
+}
+
+/// The attributes that hold CSS: `style`, and those of SVG that may name a
+/// file.
+const STYLE_ATTRIBUTES: [&str; 10] = [
+    "clip-path",
+    "cursor",
+    "fill",
+    "filter",
+    "marker-end",
+    "marker-mid",
+    "marker-start",
+    "mask",
+    "stroke",
+    "style",
+];
+
+/// Passes to `reject` why no package may hold a style that `element` or an
+/// element inside it holds, as content kept as written may.
+pub(super) fn check_styles(element: &Element, reject: &mut impl FnMut(PackageFailure)) {
+    for attribute in &element.attributes {
+        let name = &attribute.name.local;
+        if STYLE_ATTRIBUTES
+            .iter()
+            .any(|style| name.eq_ignore_ascii_case(style))
+        {
+            check_urls(attribute.value.as_bytes(), &mut *reject);
+        }
+    }
+    for node in &element.content {
+        match node {
+            Node::Element(child) => check_styles(child, reject),
+            Node::Text { text, .. } if element.name.local.eq_ignore_ascii_case("style") => {
+                check_urls(text.as_bytes(), &mut *reject);
+            }
+            Node::Text { .. } => {}
+        }
+    }
+}
 
 /// Passes to `reject` each URL in the stylesheet `bytes` by which a browser
 /// may request something from another host, its escapes resolved: that of
 /// each `url()`, and that of each string, by which an `@import` or a function
-/// such as `image-set()` names a file. A string counts wherever it stands,
-/// since a custom property may carry it into such a function; those of
-/// `@namespace`, whose URL names no file, are left out.
-pub(super) fn check_urls(bytes: &Bytes, mut reject: impl FnMut(PackageFailure)) {
+/// such as `image-set()` names a file. A string counts even outside of these,
+/// since a custom property may carry it into such a function, but for one that
+/// an attribute selector compares, one that `content` shows, and that of
+/// `@namespace`, whose URL names no file.
+fn check_urls(bytes: &[u8], mut reject: impl FnMut(PackageFailure)) {
     let text = decoded(bytes);
     let mut stylesheet = Tokens(text.chars());
     // The property, or the at-rule with its `@`, whose value comes next.
     let mut property = String::new();
+    // Each `(` and `[` that is yet to be closed.
+    let mut open = Vec::new();
     while let Some(character) = stylesheet.0.next() {
         let (url, opens_part) = match character {
             '/' if stylesheet.skip("*") => {
@@ -37,11 +99,25 @@ pub(super) fn check_urls(bytes: &Bytes, mut reject: impl FnMut(PackageFailure)) 
                 property = format!("@{}", stylesheet.name().to_ascii_lowercase());
                 continue;
             }
+            '(' | '[' => {
+                open.push(character);
+                continue;
+            }
+            // One that closes nothing means nothing.
+            ')' | ']' => {
+                let opening = if character == ')' { '(' } else { '[' };
+                open.pop_if(|innermost| *innermost == opening);
+                continue;
+            }
             // `image-set()` takes a string for a URL.
-            '"' | '\'' => (
-                stylesheet.string(character),
-                property.starts_with("--") || property.contains("mask"),
-            ),
+            '"' | '\'' => {
+                let string = stylesheet.string(character);
+                if open.last() == Some(&'[') || open.is_empty() && property == "content" {
+                    continue;
+                }
+                let opens_part = property.starts_with("--") || property.contains("mask");
+                (string, opens_part)
+            }
             _ => {
                 let Some(first) = stylesheet.name_character(character) else {
                     continue;
@@ -53,6 +129,7 @@ pub(super) fn check_urls(bytes: &Bytes, mut reject: impl FnMut(PackageFailure)) 
                     }
                     continue;
                 }
+                open.push('(');
                 (stylesheet.url(), opens_parts(&property))
             }
         };
@@ -86,7 +163,7 @@ fn opens_parts(property: &str) -> bool {
 /// it is UTF-8. In another, such as ISO-2022-JP or Shift JIS, a browser may
 /// read the name of another host where UTF-8 holds none. CSS Syntax Module
 /// Level 3, section 3.2, looks for these very bytes in the first 1,024.
-pub(super) fn encoding_other_than_utf_8(bytes: &[u8]) -> Option<String> {
+fn encoding_other_than_utf_8(bytes: &[u8]) -> Option<String> {
     let declared = bytes
         .get(..1_024)
         .unwrap_or(bytes)
@@ -102,7 +179,7 @@ pub(super) fn encoding_other_than_utf_8(bytes: &[u8]) -> Option<String> {
 
 /// The text of a stylesheet: UTF-16 where a byte order mark says so, which a
 /// browser follows before anything else, and otherwise UTF-8.
-fn decoded(bytes: &Bytes) -> String {
+fn decoded(bytes: &[u8]) -> String {
     let unit: fn([u8; 2]) -> u16 = match bytes.get(..2) {
         Some([0xfe, 0xff]) => u16::from_be_bytes,
         Some([0xff, 0xfe]) => u16::from_le_bytes,
@@ -232,8 +309,8 @@ impl Tokens<'_> {
         value
     }
 
-    /// The URL of the `url(` just read, up to the quote or the `)` that ends
-    /// it.
+    /// The URL of the `url(` just read, up to the quote that ends it or before
+    /// the `)`.
     fn url(&mut self) -> String {
         self.0 = self.0.as_str().trim_start_matches(is_whitespace).chars();
         for (quote, written) in [('"', "\""), ('\'', "'")] {
@@ -242,12 +319,14 @@ impl Tokens<'_> {
             }
         }
         let mut url = String::new();
-        while let Some(character) = self.0.next() {
-            match character {
-                ')' => break,
-                '\\' => url.push(self.escaped()),
-                _ => url.push(character),
-            }
+        while !self.0.as_str().starts_with(')')
+            && let Some(character) = self.0.next()
+        {
+            url.push(if character == '\\' {
+                self.escaped()
+            } else {
+                character
+            });
         }
         url
     }
@@ -260,8 +339,7 @@ mod tests {
     /// The URLs for which the stylesheet `bytes` is rejected.
     fn found(bytes: impl AsRef<[u8]>) -> Vec<String> {
         let mut urls = Vec::new();
-        let bytes = Bytes::copy_from_slice(bytes.as_ref());
-        check_urls(&bytes, |failure| match failure {
+        check_urls(bytes.as_ref(), |failure| match failure {
             PackageFailure::ExternalAsset { url } => urls.push(url),
             PackageFailure::PartOfImage { url } => urls.push(format!("part {url}")),
             other => panic!("{other} is no failure of a URL"),
@@ -296,6 +374,11 @@ mod tests {
             "@namespace url(http://www.w3.org/1999/xhtml); p { background: url(https://other.example/a.css) }",
             "@namespace svg url(http://www.w3.org/2000/svg); @import 'https://other.example/a.css';",
             "p { & b { @namespace } background: url(https://other.example/a.css) }",
+            "p { content: image-set('https://other.example/a.css' 1x) }",
+            "p { content: url(a.png) image-set(url('b.png' c()) 1x, 'https://other.example/a.css' 2x) }",
+            "p[a='(' ] { background: image-set(url(a\\).png) 1x, 'https://other.example/a.css' 2x) }",
+            "p { background: image-set( ] 'https://other.example/a.css' 1x) }",
+            "@property --a { syntax: '<image>'; initial-value: 'https://other.example/a.css' }",
         ] {
             assert_eq!(found(text), ["https://other.example/a.css"], "{text}");
         }
@@ -386,6 +469,10 @@ mod tests {
             "/* url(https://other.example/a.png) */",
             "p::before { content: '// ' }",
             "p::before { content: 'Note: see https://other.example' }",
+            "a[href^=\"https://\"] { color: red }",
+            "a:not([href^='http:'], [href*='//other.example']) { color: red }",
+            "a::after { content: url(a.png) ' // other' }",
+            "a::after { content: '//other.example' / 'https://other.example' }",
             "p { my-url: curl(https) }",
             "p { background: my-url(https://other.example/a.png) }",
             "p { background: url(",

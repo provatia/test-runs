@@ -274,6 +274,84 @@ async fn an_upload_repeated_or_refused_stores_nothing_beside_the_assets() {
     }
 }
 
+/// kernel/content-repository#Asset that no package may hold
+#[tokio::test]
+async fn an_asset_that_no_package_may_hold_is_refused_and_leaves_its_path_free() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    for (path, media_type, text, named) in [
+        (
+            "a.css",
+            "text/css",
+            "@import 'https://other.example/x.css';",
+            "https://other.example/x.css",
+        ),
+        (
+            "b.CSS",
+            "text/plain",
+            "p { filter: url(a.svg#b) }",
+            "a.svg#b",
+        ),
+        ("c.css", "text/css", "@charset \"big5\";", "big5"),
+        ("film.mp4", "video/mp4", "#EXTM3U\n", "playlist"),
+        ("film.m3u8", "video/mp4", "", "playlist"),
+    ] {
+        let response = client
+            .upload(&root, path, media_type, text.as_bytes(), None)
+            .await;
+        assert_eq!(
+            (response.status, response.code()),
+            (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+            "{path}"
+        );
+        let error = &response.json()["errors"][0];
+        assert_eq!(error["file"], path);
+        let detail = error["detail"].as_str().unwrap_or_default();
+        assert!(detail.contains(named), "{path}: {detail}");
+    }
+    let long = vec![b' '; 2 * 1024 * 1024 + 1];
+    let long = client.upload(&root, "a.css", "text/css", &long, None).await;
+    assert_eq!(
+        (long.status, long.code()),
+        (StatusCode::PAYLOAD_TOO_LARGE, json!("body_too_large"))
+    );
+    assert_eq!(tenant.stored_objects().await, Vec::<String>::new());
+    let mended = client
+        .upload(&root, "a.css", "text/css", b"p { color: red }", None)
+        .await;
+    assert_eq!(mended.status, StatusCode::CREATED, "{}", mended.text());
+}
+
+/// kernel/content-repository#Media type of an uploaded asset
+#[tokio::test]
+async fn an_uploaded_asset_has_the_media_type_that_its_extension_gives() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    for (path, declared, given) in [
+        ("graph.js", "application/x-javascript", "text/javascript"),
+        ("notes.txt", "text/css", "text/plain"),
+        (
+            "moons.csv",
+            "Text/CSV; header=present",
+            "text/csv; header=present",
+        ),
+    ] {
+        let response = client.upload(&root, path, declared, b"Mars", None).await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.text());
+        assert_eq!(response.json()["media_type"], given, "{path}");
+        let served = client.root_file(&root, path).await;
+        assert_eq!(served.header("content-type"), given, "{path}");
+    }
+    let unnamed = client.upload(&root, "planets", "text/css", b"", None).await;
+    assert_eq!(
+        (unnamed.status, unnamed.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
+    );
+    assert_eq!(unnamed.json()["errors"][0]["field"], "path");
+}
+
 /// An asset whose bytes another asset of the tenant holds names that
 /// asset's object, and stores none of its own.
 #[tokio::test]

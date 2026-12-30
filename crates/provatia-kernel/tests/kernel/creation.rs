@@ -214,6 +214,7 @@ async fn a_document_that_its_place_or_its_object_does_not_admit_is_refused_and_n
 }
 
 /// kernel/content-repository#Item created without a path
+/// kernel/content-repository#Item at the path of the manifest
 #[tokio::test]
 async fn a_document_placed_nowhere_or_outside_its_root_is_refused_naming_what_is_wrong() {
     let tenant = Tenant::new(&SCOPES).await;
@@ -223,6 +224,7 @@ async fn a_document_placed_nowhere_or_outside_its_root_is_refused_naming_what_is
         (vec![("root", root.as_str())], "path"),
         (vec![("root", &root), ("path", "../item.xml")], "path"),
         (vec![("root", &root), ("path", "items/./item.xml")], "path"),
+        (vec![("root", &root), ("path", "imsmanifest.xml")], "path"),
         (
             vec![
                 ("root", "tst_00000000000000000000000000"),
@@ -257,6 +259,31 @@ async fn a_document_placed_nowhere_or_outside_its_root_is_refused_naming_what_is
         client.get("/v1/content").await.json(),
         json!({ "data": [] })
     );
+}
+
+#[tokio::test]
+async fn a_document_that_no_package_may_hold_is_refused() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let formula = r#"<qti-item-body><p><m:math xmlns:m="http://www.w3.org/1998/Math/MathML"><m:mi style="background: url(//other.example/x.png)">x</m:mi></m:math></p>"#;
+    let sound = item("planets", "Planets", None);
+    let styled = sound.replace("<qti-item-body>", formula);
+    for (path, document, named) in [
+        ("items/film.m3u8", &sound, "playlist"),
+        ("items/formula.xml", &styled, "//other.example/x.png"),
+    ] {
+        let refused = client.create_content(&root, path, document, None).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+            "{path}"
+        );
+        let error = &refused.json()["errors"][0];
+        assert_eq!(error["file"], path);
+        let detail = error["detail"].as_str().unwrap_or_default();
+        assert!(detail.contains(named), "{path}: {detail}");
+    }
 }
 
 /// kernel/content-repository#Invalid item

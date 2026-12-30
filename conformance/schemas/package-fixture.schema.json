@@ -58,13 +58,6 @@
             "$ref": "#/$defs/externalMetadata"
           }
         },
-        "ltiLinks": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/ltiLink"
-          }
-        },
         "variants": {
           "type": "array",
           "minItems": 1,
@@ -254,19 +247,6 @@
         },
         "qtiMetadata": {
           "$ref": "#/$defs/qtiMetadata"
-        }
-      }
-    },
-    "ltiLink": {
-      "type": "object",
-      "required": ["resource", "path"],
-      "additionalProperties": false,
-      "properties": {
-        "resource": {
-          "$ref": "fixture-definitions.schema.json#/$defs/identifier"
-        },
-        "path": {
-          "$ref": "#/$defs/packagePath"
         }
       }
     },

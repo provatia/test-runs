@@ -82,9 +82,8 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 |---|---|
 | A request names another tenant's resource and is answered differently from one naming no resource | `specs/kernel/access` "Tenant isolation" |
 | A transaction that does not name its tenant reads tenant data | `specs/kernel/access` "Tenant isolation" |
-| The role that reads the tenant directory reads tenant data | `specs/kernel/access` "Tenant isolation" |
+| The role of the work across tenants reads the data of one | `specs/kernel/access` "Tenant isolation" |
 | A worker processing one tenant's deadline reads another tenant's rows | `specs/kernel/access` "Tenant isolation" |
-| A tenant's data is stored on a database other than the one named for it | `specs/kernel/access` "Tenant placement" |
 | A teacher or a learner of a learning platform opens an examination of the organisation, whose tenant the LTI tool holds an API credential of | `specs/kernel/access` "One client that starts attempts" and `specs/lti/registrations` "Scopes of a registration's API credential" |
 | An API credential performs an operation its scopes do not authorise | `specs/kernel/access` "Scopes" |
 | A revoked API credential keeps authenticating | `specs/kernel/access` "Revoked and expired API credentials" |
@@ -94,7 +93,6 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 | The use of a tenant tells whoever bills it more than two numbers, the attempts that started in a month and the bytes stored, such as who its candidates are | `specs/kernel/access` "Use of a tenant" |
 | A suspended tenant keeps acting through its API credentials | `specs/kernel/access` "Tenant suspension" |
 | A suspended tenant's candidates keep acting through their candidate session tokens | `specs/kernel/access` "Tenant suspension" |
-| A suspension that failed half-way is shown as done while the tenant's requests are accepted | `specs/kernel/access` "Suspension that fails half-way" |
 | A tenant erasing a candidate erases another tenant's candidate of the same identifier | `specs/kernel/access` "Tenant isolation" |
 | A transaction of the LTI tool that does not name a registration reads a learning platform's data, the subject claims of its learners included | `specs/lti/registrations` "Registration isolation" |
 | A table of the LTI tool lacks the row-level security that shows each registration its rows alone | `specs/lti/registrations` "Registration isolation" |
@@ -170,9 +168,9 @@ Code carried in content runs in the candidate's browser with the candidate's aut
 | A portable custom interaction sends its frame to another site, with the question and the answer in the address | `specs/player/portable-custom-interactions` "Frame kept on the page" |
 | A portable custom interaction loads its module from another site, which can change it after the content is reviewed and learns which candidates load it | `specs/qti/content-packages` "Module locations are files of the package" |
 | Content loads a file from another site, which learns who is shown it | `specs/qti/content-packages` "Assets are files of the package", `specs/player/rendering` "Content loads from the kernel alone" |
-| A stylesheet of a package does so by `@import` or `url()` | `specs/qti/content-packages` "Stylesheets load files of the package", "Parts of images in stylesheets" |
+| A stylesheet, of a package or uploaded alone, does so by `@import` or `url()` | `specs/qti/content-packages` "Stylesheets load files of the package", "Parts of images in stylesheets"; `specs/kernel/content-repository` "Assets" |
 | It hides the URL in an encoding such as ISO-2022-JP or Shift JIS, which a browser reads and the library does not | `specs/qti/content-packages` "Stylesheets are UTF-8" |
-| A sound or a film of a package is a playlist, whose parts another site holds | `specs/qti/content-packages` "Playlists are rejected" |
+| A sound or a film is a playlist, whose parts another site holds | `specs/qti/content-packages` "Playlists are rejected"; `specs/kernel/content-repository` "Assets" |
 
 ## The microphone
 
@@ -259,6 +257,7 @@ Someone takes an attempt that is another candidate's, or one no invigilator admi
 | Whoever knows the address alone, without an account or an access code, takes the memory of an instance with a few long requests, and ends it for everybody | `specs/platform/api-conventions` "Bodies without an account" |
 | A candidate takes the memory of a kernel instance with a few requests of very many values | `specs/services/api-conventions` "JSON nesting" |
 | A client takes the memory of an instance with a body of many strings that hold U+0000 under a long name | `specs/services/api-conventions` "JSON nesting" |
+| A package of a few kilobytes, whose files expand to thousands of times that, takes the memory of an instance and ends it for everybody | `specs/qti/content-packages` "Archive limits", "Limit on all files", "Memory for the documents", "Size of a stylesheet" |
 | An author delivers tests whose documents take the most memory for their length, and their candidates start at the same moment, which ends the kernel instance for everybody | `specs/kernel/content-repository` "Memory of the tests of attempts" |
 | An attempt the kernel started that no entry names, as after a start that failed, goes on after the examination | `specs/platform/examinations` "What a close does" |
 
@@ -487,7 +486,7 @@ A browser keeps the address a QR code opened in its list of visited pages, with 
 
 A marker may recognise a candidate by what a response holds, such as a handwriting or a name the candidate wrote, be it after the last dot of a file's name, which nothing removes from it; the marker then returns the response, and another takes it (`specs/platform/marking` "Returning a response").
 
-An administrator holds every scope, and so reads every result before its release; the audit trail names them for what they change and for the access codes, results, and content they export, and not for what they read. The assessment platform's roles in the database add and read audit records alone, but whoever administers the PostgreSQL server can change or delete one, and nothing shows it.
+An administrator holds every scope, and so reads every result before its release; the audit trail names them for what they change, for the access codes, results, and content they export, and for each question, photo, and code they read, and not for the scores they read. The assessment platform's roles in the database add and read audit records alone, but whoever administers the PostgreSQL server can change or delete one, and nothing shows it.
 
 A photo shown on the invigilation screen, or printed on a slip, is outside the assessment platform once seen: the audit trail says to whom it was returned, and a printed slip is kept as its access code is. Who may admit an entry sees its photo from the day before the examination; an organisation that chooses to hold photos chooses that.
 
@@ -503,7 +502,7 @@ The services meet level 2 of OWASP ASVS 5.0.0 but for these requirements:
 | 3.4.3, `base-uri 'none'` | A page that shows the player names the kernel's origin, and in the assessment platform its own, since the frame of a portable custom interaction keeps the policy of the page around it and has its base at the kernel ([player guide](player.md#portable-custom-interactions)). An asset has the policy `sandbox` alone | A `base` element put into a page could point its relative addresses at the kernel |
 | 3.4.6, `frame-ancestors` | The pages of the LTI tool name none: a learning platform frames them from an address that no message states, and Canvas's is not its issuer's. Nor does an asset, which the pages of a tenant's own client show | Any site can frame them. A page of the tool that does something needs an ID token, or the secret address of a picker |
 | 3.5.4, a host for each application | One service serves the staff and the candidate interface at one address. The staff cookie is out of reach of scripts, and the code of an interaction runs in a frame of an opaque origin | A flaw that ran a script in a candidate's page would act as the staff member signed in in that browser |
-| 4.1.1, the encoding of text | An asset of a content package states the type its author declared or its extension gives, and a QTI document `application/xml`, neither with an encoding but a stylesheet's: the kernel does not know in which an asset was written, and XML states its own | A browser guesses the encoding of an asset that is a text |
+| 4.1.1, the encoding of text | An asset states the type its extension gives, or the one its upload declared, and a QTI document `application/xml`, neither with an encoding but a stylesheet's: the kernel does not know in which an asset was written, and XML states its own | A browser guesses the encoding of an asset that is a text |
 | 5.2.2, 5.4.3, files | The bytes of a candidate's file, but for a drawing, and of an asset are not compared with the type stated, and no file is scanned. A browser is told to trust the type and to run nothing ([Files of candidates](platform.md#files-of-candidates)) | A marker may open a harmful file with a program of their own, or start it, since it is saved with the extension the candidate gave it, such as `.exe`, which the button that saves it names |
 | 5.4.1, the name of a file | The answer with a candidate's file says `attachment` without a name. Its address ends with the file's identifier, and one that the database does not know is answered with 404, so no address gives the saved file another name | Opened by its address, a plain text is saved without an ending in Firefox. The interfaces name what they save themselves |
 | 6.2.8, the password as received | A password is brought to Unicode Normalization Form C before it is compared or hashed, as NIST SP 800-63B-4, section 3.1.1.2, recommends: keyboards write one accented letter in two ways | Nothing: two passwords that differ in that alone look alike |

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use axum::Json;
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -25,12 +25,16 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::creation::DocumentTurns;
 use super::roots::{self, PathHolder};
-use super::{Location, LocationQuery, documents};
-use provatia_api::{MAX_BODY_READ_TIME, RequestError, fingerprint, held_length};
+use super::{Location, LocationQuery, documents, packages};
+use provatia_api::{
+    MAX_BODY_READ_TIME, MAX_DOCUMENT_BYTES, RequestError, fingerprint, held_length, read_limited,
+};
 
+use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{AssetId, RootId, TenantId};
 use crate::storage::{
@@ -92,26 +96,31 @@ pub(crate) struct Asset {
     operation_id = "create_asset",
     tag = "content",
     summary = "Create an asset",
-    description = "Stores the body as an asset at a path of a root, in the media type the request declares, \
-                   with which it is served.",
+    description = "Stores the body as an asset at a path of a root, served in the media type that the extension of \
+                   its path gives, or else in the one the request declares. A file that no content package may hold \
+                   is refused, such as a stylesheet that loads something from another host.",
     params(
         LocationQuery,
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request create nothing; see the API conventions"),
     ),
-    request_body(content = Vec<u8>, content_type = "*/*", description = "The asset's bytes, at most 100 MB, declared in its media type"),
+    request_body(content = Vec<u8>, content_type = "*/*", description = "The asset's bytes, declared in its media type: at most 100 MB, and of a stylesheet at most 2 MiB"),
     responses(
         (status = 201, description = "The asset created, or created by the first request with the idempotency key", body = Asset),
         (status = 409, description = "The path holds a content object or another asset: `path_in_use`"),
-        (status = 413, description = "The body is longer than 100 MB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
+        (status = 413, description = "The body is longer than 100 MB, or than 2 MiB when it is a stylesheet: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
         (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`"),
-        (status = 422, description = "The root or the path is invalid: `invalid_request`"),
+        (status = 422, description = "The root or the path is invalid: `invalid_request`; or no content package may hold the file: `invalid_content`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
 )]
 pub(crate) async fn create(
     credential: Credential,
-    (State(storage), State(UploadRoom(room))): (State<Storage>, State<UploadRoom>),
+    State(storage): State<Storage>,
+    (State(UploadRoom(room)), State(DocumentTurns(documents))): (
+        State<UploadRoom>,
+        State<DocumentTurns>,
+    ),
     idempotency_key: IdempotencyKey,
     location: Result<Query<LocationQuery>, QueryRejection>,
     headers: HeaderMap,
@@ -119,7 +128,7 @@ pub(crate) async fn create(
 ) -> Result<(StatusCode, Json<Asset>), ApiError> {
     credential.require(Scope::ContentWrite)?;
     let location = location?.0.validate()?;
-    let media_type = headers
+    let declared = headers
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .and_then(declared_media_type)
@@ -129,6 +138,7 @@ pub(crate) async fn create(
                 "an asset is sent with its media type as Content-Type",
             )
         })?;
+    let media_type = uploaded_media_type(&location.path, declared)?;
     // A root the tenant lacks, or a path that holds something, is refused
     // before the body is stored. A repeat of an earlier request finds the
     // path holding the asset that request created, and is answered once its
@@ -140,6 +150,18 @@ pub(crate) async fn create(
     roots::require_free(&mut transaction, &location, repeated).await?;
     transaction.commit().await?;
     let arriving = room.room_for(held_length(&body, UPLOAD_PART_BYTES)).await?;
+    // A stylesheet is held whole, since a rule of it may be broken anywhere.
+    if is_stylesheet(&media_type) {
+        let stylesheet = read_limited(body, MAX_DOCUMENT_BYTES, MAX_BODY_READ_TIME).await?;
+        let turn = documents.take().await?;
+        let (path, bytes) = (location.path.clone(), stylesheet.clone());
+        blocking::run(move || {
+            let _turn = turn;
+            packages::refuse_unpackable(&path, bytes)
+        })
+        .await?;
+        body = Body::from(stylesheet);
+    }
     let staged = stage(&storage, credential.tenant, &mut body).await?;
     drop(arriving);
     let uploaded = Uploaded {
@@ -151,6 +173,11 @@ pub(crate) async fn create(
         .record(&credential, &storage, &idempotency_key)
         .await?;
     Ok((StatusCode::CREATED, Json(asset)))
+}
+
+/// Whether a browser applies a file of `media_type` as a stylesheet.
+fn is_stylesheet(media_type: &str) -> bool {
+    media_type.split([';', ' ', '\t']).next() == Some("text/css")
 }
 
 /// The references to assets that `tree`, a QTI document as a tree, holds,
@@ -251,8 +278,8 @@ impl Uploaded {
     ///
     /// # Errors
     ///
-    /// Refuses a path that holds something else and a reused idempotency
-    /// key.
+    /// Refuses a file that no package may hold, a path that holds something
+    /// else, and a reused idempotency key.
     async fn record(
         &self,
         credential: &Credential,
@@ -299,6 +326,10 @@ impl Uploaded {
         idempotency_key: &IdempotencyKey,
     ) -> Result<Kept, ApiError> {
         let location = &self.location;
+        // A stylesheet was checked whole.
+        if !is_stylesheet(&self.media_type) {
+            packages::refuse_unpackable(&location.path, self.staged.head.clone())?;
+        }
         let fingerprint = fingerprint(
             "create asset",
             &[
@@ -413,11 +444,12 @@ enum Kept {
     Repeat(AssetId),
 }
 
-/// An upload staged whole, with the SHA-256 digest of its bytes, their
-/// number, and the image they hold, if any.
+/// An upload staged whole, with the SHA-256 digest of its bytes, the first of
+/// them, their number, and the image they hold, if any.
 struct StagedUpload {
     staged: Staged,
     digest: Vec<u8>,
+    head: Bytes,
     size: i64,
     image: Option<ImageFile>,
 }
@@ -467,10 +499,12 @@ async fn stage(
     let mut passing = Passing::default();
     let bounds = (MAX_ASSET_BYTES, MAX_BODY_READ_TIME);
     let size = write(upload, body, bounds, |chunk| passing.pass(chunk)).await?;
+    let head = Bytes::copy_from_slice(&passing.header);
     let (digest, image) = passing.finish();
     Ok(StagedUpload {
         staged,
         digest,
+        head,
         size,
         image,
     })
@@ -542,42 +576,64 @@ pub(crate) fn response(media_type: String, asset: StoredAsset) -> Response {
 }
 
 /// The media type of a file at `path`, by its extension:
-/// `application/octet-stream` for an extension not listed.
+/// `application/octet-stream` for one that says nothing.
 #[must_use]
 pub(crate) fn media_type(path: &str) -> &'static str {
-    let extension = path
-        .rsplit_once('.')
-        .filter(|(name, _)| !name.ends_with('/') && !name.is_empty())
-        .map(|(_, extension)| extension.to_ascii_lowercase());
-    match extension.as_deref() {
-        Some("png") => "image/png",
-        Some("jpg" | "jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("svg") => "image/svg+xml",
-        Some("webp") => "image/webp",
-        Some("avif") => "image/avif",
-        // Without it a stylesheet takes the encoding of the page around it.
-        Some("css") => "text/css; charset=utf-8",
-        Some("js" | "mjs") => "text/javascript",
-        Some("json") => "application/json",
-        Some("xml") => "application/xml",
-        Some("html" | "htm") => "text/html",
-        Some("txt") => "text/plain",
-        Some("vtt") => "text/vtt",
-        Some("pdf") => "application/pdf",
-        Some("mp3") => "audio/mpeg",
-        Some("m4a") => "audio/mp4",
-        Some("wav") => "audio/wav",
-        Some("oga" | "ogg") => "audio/ogg",
-        Some("mp4" | "m4v") => "video/mp4",
-        Some("webm") => "video/webm",
-        Some("ogv") => "video/ogg",
-        Some("woff") => "font/woff",
-        Some("woff2") => "font/woff2",
-        Some("ttf") => "font/ttf",
-        Some("otf") => "font/otf",
-        _ => "application/octet-stream",
+    type_of_extension(path).unwrap_or("application/octet-stream")
+}
+
+/// The media type of an asset uploaded to `path`: that of its extension, as an
+/// import gives it, or else the one its request `declared`.
+///
+/// # Errors
+///
+/// Refuses a stylesheet that its name does not call one, since a package knows
+/// it by its name.
+fn uploaded_media_type(path: &str, declared: String) -> Result<String, ApiError> {
+    match type_of_extension(path) {
+        Some(known) => Ok(known.to_owned()),
+        None if is_stylesheet(&declared) => {
+            let detail = "must end in .css, since the asset is declared as a stylesheet";
+            Err(ApiError::invalid_request(vec![Invalid::field(
+                "path", detail,
+            )]))
+        }
+        None => Ok(declared),
     }
+}
+
+/// The media type that the extension of `path` stands for, if it is listed.
+fn type_of_extension(path: &str) -> Option<&'static str> {
+    let (_, extension) = path.rsplit_once('.')?;
+    Some(match extension.to_ascii_lowercase().as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "svg" => "image/svg+xml",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        // Without it a stylesheet takes the encoding of the page around it.
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript",
+        "json" => "application/json",
+        "xml" => "application/xml",
+        "html" | "htm" => "text/html",
+        "txt" => "text/plain",
+        "vtt" => "text/vtt",
+        "pdf" => "application/pdf",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "wav" => "audio/wav",
+        "oga" | "ogg" => "audio/ogg",
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "ogv" => "video/ogg",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        _ => return None,
+    })
 }
 
 /// Records each of `assets` in `root`, whose paths [`roots`] places.
@@ -862,7 +918,7 @@ mod tests {
         assert_eq!(media_type("images/mars.png"), "image/png");
         assert_eq!(media_type("styles/SLICE.CSS"), "text/css; charset=utf-8");
         assert_eq!(media_type("data/table.bin"), "application/octet-stream");
-        assert_eq!(media_type("images/.png"), "application/octet-stream");
+        assert_eq!(media_type("images.v2/README"), "application/octet-stream");
         assert_eq!(media_type("README"), "application/octet-stream");
     }
 }

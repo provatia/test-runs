@@ -54,7 +54,6 @@ provatia-lti-tool-testing = { path = "tools/provatia-lti-tool-testing" }
 provatia-qti = { path = "crates/provatia-qti" }
 provatia-qti-package = { path = "crates/provatia-qti-package" }
 provatia-qti-runtime = { path = "crates/provatia-qti-runtime" }
-provatia-runtime-adapter = { path = "tools/provatia-runtime-adapter" }
 provatia-service = { path = "crates/provatia-service" }
 provatia-service-testing = { path = "tools/provatia-service-testing" }
 provatia-test-cat-engine = { path = "tools/provatia-test-cat-engine" }

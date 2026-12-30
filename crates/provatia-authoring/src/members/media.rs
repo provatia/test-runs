@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use provatia_api::{Members, RequestError, member};
 use provatia_qti::Language;
 
+use super::scope::Scope;
 use super::{path, silent_text, states};
 use crate::questions::sounds::{MAX_PLAYS, PlayedSound, Sound};
 use crate::questions::videos::{Captions, Video};
@@ -20,9 +21,10 @@ const CAPTIONS: &str = "the captions or the says_nothing";
 pub(super) fn sounds_of_question<E: From<RequestError>>(
     members: &mut Members<E>,
     files: Option<&[String]>,
+    scope: &mut Scope,
 ) -> Vec<PlayedSound> {
     each(members, "sounds", files, TRANSCRIPT, |entry, file| {
-        let sound = sound(entry, file);
+        let sound = sound(entry, file, scope);
         let plays = entry.optional("plays", |value| {
             let plays = member::integer_within(value, 1..=i32::from(MAX_PLAYS))?;
             Ok(u8::try_from(plays).expect("a number of plays is at most 10"))
@@ -42,13 +44,16 @@ pub(super) fn sounds_of_question<E: From<RequestError>>(
 pub(super) fn sounds_of_passage<E: From<RequestError>>(
     members: &mut Members<E>,
     files: Option<&[String]>,
+    scope: &mut Scope,
 ) -> Vec<Sound> {
-    each(members, "sounds", files, TRANSCRIPT, sound)
+    each(members, "sounds", files, TRANSCRIPT, |entry, file| {
+        sound(entry, file, scope)
+    })
 }
 
 /// What `entry` states of the sound `file`.
-fn sound<E: From<RequestError>>(entry: &mut Members<E>, file: String) -> Sound {
-    let transcript = entry.optional("transcript", silent_text);
+fn sound<E: From<RequestError>>(entry: &mut Members<E>, file: String, scope: &mut Scope) -> Sound {
+    let transcript = entry.optional("transcript", |value| silent_text(value, scope));
     let tests_listening = has_none(entry, "transcript", "tests_listening");
     Sound {
         file,

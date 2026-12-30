@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use provatia_qti::expression::PatternMatch;
 use provatia_qti::{
     Automaton, Identifier, RegularExpression, RegularExpressionError, Single, VariableValue,
-    composed,
+    composed, shown,
 };
 use thiserror::Error;
 
@@ -108,9 +108,9 @@ impl Pattern {
     /// of the text times the pattern's positions of `work`, and nothing where
     /// the text is longer than any string the pattern matches; or `None` when
     /// that is more than [`MAX_MATCH_STEPS`], or than is left, and the run
-    /// stops. Text and pattern are both [`composed`].
+    /// stops. The pattern is [`composed`], and the text as it is [`shown`].
     pub(crate) fn matches(&self, text: &str, work: &Work) -> Option<bool> {
-        let text = &composed(text);
+        let text = &shown(text);
         if self.too_short(text) {
             return Some(false);
         }
@@ -127,7 +127,7 @@ impl Pattern {
     /// and its bytes times the pattern's positions do not exceed
     /// [`MAX_MASK_STEPS`].
     pub(crate) fn masks(&self, text: &str) -> bool {
-        let text = &composed(text);
+        let text = &shown(text);
         self.steps(text) <= MAX_MASK_STEPS && self.automaton.matches(text)
     }
 

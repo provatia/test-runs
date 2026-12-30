@@ -7,12 +7,10 @@ use super::scope::Scope;
 use super::{answers, look, points, points_of, text};
 use crate::questions::AnswerKind;
 use crate::questions::choices::PointsFor;
+use crate::questions::limits::MAX_PARTS;
 use crate::questions::parts::{Part, Parts};
 use crate::questions::points::Points;
 use crate::questions::{Answers, Asked};
-
-/// The parts of a question at most.
-const MAX_PARTS: usize = 20;
 
 /// The parts of a question, which `is_whole` where it states points that are
 /// given only for all of them together.
@@ -23,7 +21,7 @@ pub(super) fn read<E: From<RequestError>>(
 ) -> Option<Parts> {
     let parts = members.required_each("parts", 2..=MAX_PARTS, |part| {
         let id = part.required("id", |value| {
-            scope.add(member::parsed::<Identifier>(value)?)
+            scope.variable(member::parsed::<Identifier>(value)?)
         });
         let kind = part.required("kind", |value| {
             match member::enumerated::<AnswerKind>(value)? {

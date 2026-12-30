@@ -385,6 +385,7 @@ async fn an_essay_items_description_lists_its_score_as_scored_by_a_person() {
 
 /// platform/item-bank#Package with a key that names no option
 /// platform/item-bank#Question with a calculator
+/// platform/item-bank#Grades of an imported question from the lowest bound up
 #[tokio::test]
 async fn an_import_and_a_description_say_what_will_not_work_in_a_question() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
@@ -398,11 +399,15 @@ async fn an_import_and_a_description_say_what_will_not_work_in_a_question() {
 </qti-assessment-item>"#
         )
     };
+    let grades = r#"<qti-outcome-declaration identifier="GRADE" cardinality="single" base-type="identifier"><qti-interpolation-table><qti-interpolation-table-entry source-value="0" target-value="C"/><qti-interpolation-table-entry source-value="50" target-value="A"/></qti-interpolation-table></qti-outcome-declaration>"#;
     let calculator = "<qti-companion-materials-info><qti-calculator><qti-calculator-type>scientific</qti-calculator-type><qti-description>A scientific calculator</qti-description></qti-calculator></qti-companion-materials-info>";
     let files = package_of(
         "faults",
         &[
-            ("q1.xml".to_owned(), item("q1", "A", calculator)),
+            (
+                "q1.xml".to_owned(),
+                item("q1", "A", &[grades, calculator].concat()),
+            ),
             ("q2.xml".to_owned(), item("q2", "C", "")),
             (
                 "q3.xml".to_owned(),
@@ -449,6 +454,10 @@ async fn an_import_and_a_description_say_what_will_not_work_in_a_question() {
         async move { instance.read(&path, session).await }
     };
     let calculating = description(1).await;
+    assert_eq!(
+        calculating["outcomes"],
+        json!([{ "identifier": "SCORE" }, { "identifier": "GRADE", "unreached_entries": ["50"] }])
+    );
     assert_eq!(
         (
             calculating.get("key_fault"),

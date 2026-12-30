@@ -40,7 +40,7 @@ The library SHALL reject an archive that holds no `imsmanifest.xml` at its root,
 - **THEN** the library rejects the archive, naming `planets/imsmanifest.xml`
 
 ### Requirement: One resource for each document
-The library SHALL reject a package in which two resources name one file as their document, whether a QTI document, an LTI resource link, or external metadata, naming the file and both resources: which of the two a reference to the file means, and whose metadata and variants are the document's, is not known. A file of another kind, such as an image, MAY be named by several.
+The library SHALL reject a package in which two resources name one file as their document, whether a QTI document or external metadata, naming the file and both resources: which of the two a reference to the file means, and whose metadata and variants are the document's, is not known. A file of another kind, such as an image, MAY be named by several.
 
 #### Scenario: Document that two resources name
 - **WHEN** two item resources of a package name the document `mars.xml`, and so for two section, test, or stimulus resources
@@ -65,6 +65,21 @@ The library SHALL reject a package that has a manifest error, a missing declared
 - **WHEN** a package with 150 items that each hold one violation is read
 - **THEN** the library rejects the package, reports the first 100 problems with their file paths, and states that 50 more were found
 
+### Requirement: References that find nothing
+Where the archive holds what a reference or a resource names in vain, the library SHALL say so: the file that no resource declares, with the type of the resource that a document lacks, or the file whose path differs in case alone. It SHALL reject in the manifest a resource whose document is a QTI 3 document of another type, naming both types.
+
+#### Scenario: Item that the manifest does not declare
+- **WHEN** a test names the item `one.xml`, which the archive holds, and which the manifest declares by no resource, or as `webcontent`
+- **THEN** the library rejects the package, saying that the archive holds `one.xml`, and that the manifest declares no resource of the type `imsqti_item_xmlv3p0` for it
+
+#### Scenario: Picture named in another case
+- **WHEN** an item shows `Images/Map.PNG`, and the archive holds `images/map.png`
+- **THEN** the library rejects the package, naming `images/map.png`
+
+#### Scenario: Item declared as a test
+- **WHEN** the document of a resource of the type `imsqti_test_xmlv3p0` is an item
+- **THEN** the library rejects the package, naming in `imsmanifest.xml` the resource, its type, and the type `imsqti_item_xmlv3p0`
+
 ### Requirement: Values quoted in a rejection
 The library SHALL cut a value of the package that a problem quotes, such as an `href`, a URL, a token, or an entry's name, to its first 1,024 bytes, the longest path in a package, and mark it `…`, so that a report stays small whatever the package holds.
 
@@ -80,8 +95,12 @@ The library SHALL reject a package in which a document refers to an asset by wha
 - **THEN** the library rejects the package, naming the item and `http://farm3.static.flickr.com/mars.jpg`
 
 #### Scenario: Asset at another host, wherever content names it
-- **WHEN** a document names a file at `https://other.example/mars`, `//other.example/mars`, `\\other.example\mars`, or, with a tab in it, `/&#9;/other.example/mars` in an attribute or an element by which content loads one: in HTML, in the SSML `audio` and `lexicon`, in the MathML `math` and `mglyph`, in a catalog card, or in content kept as written
+- **WHEN** a document names a file at `https://other.example/mars`, `//other.example/mars`, `\\other.example\mars`, or, with a tab in it, `/&#9;/other.example/mars` in an attribute or an element by which content loads one: in HTML, in the SSML `audio` and `lexicon`, in the MathML `math` and `mglyph`, in a catalog card, or, in content kept as written, in HTML or SVG of any namespace
 - **THEN** the library rejects the package, naming the document and the reference
+
+#### Scenario: Style that content kept as written holds
+- **WHEN** a custom interaction holds `<div style="background: url(https://other.example/mars)"/>`
+- **THEN** the library rejects the package, naming the document and `https://other.example/mars`, by the rules of "Stylesheets load files of the package"
 
 ### Requirement: Stylesheets load files of the package
 The library SHALL reject a package in which a file whose name ends in `.css` names a URL of another host, by `url()`, `@import`, or a string a function of CSS may load from, naming the file and the URL, for the reasons of "Assets are files of the package". A `data:` URL counts as one, since a browser may take it for a stylesheet that imports from there, unless its media type is an image's or a font's, or it has none and is plain text. The URL of an `@namespace`, which names no file, does not.
@@ -89,6 +108,10 @@ The library SHALL reject a package in which a file whose name ends in `.css` nam
 #### Scenario: Stylesheet that loads from another host
 - **WHEN** a package's stylesheet `item.css` holds `@import "https://fonts.other.example/css";` and a rule whose background is `url(//other.example/mars.png)`
 - **THEN** the library rejects the package, naming `item.css` and each of the two URLs
+
+#### Scenario: Stylesheet that marks links to other sites
+- **WHEN** a package's stylesheet `item.css` holds a rule for `a[href^="https://"]`, and one whose `content` is `" //other.example"`
+- **THEN** the library yields the package, since neither loads anything
 
 #### Scenario: Stylesheet written in the URL of an import
 - **WHEN** a package's stylesheet `item.css` holds `@import "data:text/css,@import%20'https://other.example/mars.css';";`
@@ -108,12 +131,23 @@ The library SHALL reject a stylesheet whose `@charset` names an encoding other t
 - **WHEN** a package's stylesheet `item.css` begins with `@charset "iso-2022-jp";`
 - **THEN** the library rejects the package, naming `item.css` and `iso-2022-jp`
 
+### Requirement: Size of a stylesheet
+The library SHALL reject a stylesheet of more than 2 MiB, naming it, before it expands it, since reading one takes up to ten times its size of memory. One that large holds fonts or pictures in its URLs, which belong in files of their own.
+
+#### Scenario: Stylesheet one byte too long
+- **WHEN** a package's stylesheet has 2,097,152 bytes, and that of another 2,097,153
+- **THEN** the library yields the first package, and rejects the second, naming the stylesheet
+
 ### Requirement: Documents are UTF-8
-The library SHALL reject a package whose manifest, a QTI document, a file that a document includes, or a module resolution file is not UTF-8, naming the file. It SHALL leave out the byte order mark with which some editors begin such a file.
+The library SHALL reject a package whose manifest, a QTI document, a file that a document includes, or a module resolution file is not UTF-8, or whose XML declaration names another encoding, in which another system reads other characters, naming the file. It SHALL leave out the byte order mark with which some editors begin such a file.
 
 #### Scenario: Document in another encoding
 - **WHEN** an item of a package is written in UTF-16
 - **THEN** the library rejects the package, naming the item
+
+#### Scenario: Document that declares another encoding
+- **WHEN** an item of a package is written in UTF-8 and begins with `<?xml version="1.0" encoding="ISO-8859-1"?>`
+- **THEN** the library rejects the package, naming the item and `ISO-8859-1`
 
 #### Scenario: Files that begin with a byte order mark
 - **WHEN** the manifest, an item, a text it includes, and the module resolution file of its modules each begin with a byte order mark
@@ -180,11 +214,15 @@ The library SHALL reject an archive containing an entry whose name a file system
 - **THEN** the library rejects the archive, naming the entry
 
 ### Requirement: Entry names compared in Normalization Form C
-The library SHALL compare an archive entry's name and the package path an `href` resolves to after Unicode Normalization Form C (Unicode Standard Annex #15), so that a name spelled with combining characters names the same file as its composed spelling. Two entries whose names are equal in that form have the same path.
+The library SHALL compare an archive entry's name and the package path an `href` resolves to after Unicode Normalization Form C (Unicode Standard Annex #15), so that a name spelled with combining characters names the same file as its composed spelling. Two entries whose names are equal in that form have the same path. Two whose names differ in case alone SHALL be two files, though a file system may take them for one where the archive is unpacked.
 
 #### Scenario: Entry named in another normalization form
 - **WHEN** an archive holds the entry `images/pe\u{301}tanque.png`, its `e` followed by a combining acute accent, and an item refers to it as `../images/p\u{e9}tanque.png`, with the precomposed `é`
 - **THEN** the library reads the package and resolves the reference to that entry
+
+#### Scenario: Entries whose names differ in case
+- **WHEN** an archive holds `images/Mars.png` and `images/mars.png`, and an item shows both
+- **THEN** the library yields both files, and resolves each reference to its own
 
 ### Requirement: Archive limits
 The library SHALL reject an archive that exceeds a limit its caller sets, stopping at the first entry or byte past a limit. These limits and their defaults are:
@@ -228,11 +266,15 @@ The library SHALL reject a manifest of more than 1,000,000 elements and attribut
 - **THEN** the library reads the first, and rejects the second with a located diagnostic
 
 ### Requirement: Memory for the documents
-The library SHALL reject an archive whose documents exceed a limit its caller sets on the memory for them, 1 GB by default, twice what a manifest at its limit takes, stopping at the first byte past it. That memory SHALL be what the package holds of every document it has read, with what reading the largest takes, counted at no less than they take: from the text of a document before it is parsed, and from the path of each file that its references name before the next is resolved.
+The library SHALL reject an archive whose documents exceed a limit its caller sets on the memory for them, 1 GB by default, twice what a manifest at its limit takes, stopping at the first byte past it. That memory is what the package holds of every document read, with what reading the largest takes, counted at no less than they take: from the length of a document before it is expanded, its text before it is parsed, and the path of each file its references name before the next is resolved.
 
 #### Scenario: Documents beyond the memory
 - **WHEN** an archive of 178 kB that holds ten items of 900,000 empty paragraphs each is read with a limit of 256 MiB of memory for its documents
 - **THEN** the library rejects the archive, naming the limit and the first item, and takes less memory than the limit
+
+#### Scenario: Document longer than the memory
+- **WHEN** an item, a text that an item includes, a module resolution file, or the manifest holds 25 MB of spaces, and the archive is read with a limit of 20 MB of memory for its documents
+- **THEN** the library rejects the archive, naming the item or the file, and takes less memory than the limit
 
 #### Scenario: Items with long names
 - **WHEN** an archive of eight items, each of which declares 250 variables whose names have 1,000 characters, is read with a limit on the memory for its documents of what reading them takes
@@ -266,7 +308,7 @@ The library SHALL hold no item and no stimulus whole: it yields each when it is 
 - **THEN** the library yields the package
 
 ### Requirement: Portable custom interaction modules
-The library SHALL read and write the module files of portable custom interactions and the module resolution files an item's `primary-configuration` and `secondary-configuration` name, by default `modules/module_resolution.js` and `modules/fallback_module_resolution.js` (`InteractionModulesDType`). It SHALL reject a package in which an item names a module that neither a resolution file nor the item's `qti-interaction-module` declarations resolve to a file of the package.
+The library SHALL read and write the module files of portable custom interactions and the module resolution files an item's `primary-configuration` and `secondary-configuration` name, by default `modules/module_resolution.js` and `modules/fallback_module_resolution.js` (`InteractionModulesDType`). It SHALL reject an item that names a module which neither a resolution file nor its `qti-interaction-module` declarations resolve to a file of the package, naming the first two of its locations.
 
 #### Scenario: Package with a portable custom interaction
 - **WHEN** a package contains an item with a portable custom interaction, its module file, and a module resolution file
@@ -281,15 +323,15 @@ The library SHALL read and write the module files of portable custom interaction
 - **THEN** the library yields `modules/graph.js` as the primary location of `graph`
 
 #### Scenario: Unresolved module
-- **WHEN** an item names a module that nothing in the package resolves
-- **THEN** the library rejects the package and identifies the item and the module
+- **WHEN** an item names the module `graph`, which the package's resolution file locates at `modules/graph`, and the package lacks `modules/graph.js`
+- **THEN** the library rejects the package, naming the item, `graph`, and `modules/graph.js`
 
 #### Scenario: Module that two interactions declare
 - **WHEN** two interactions of an item declare the module `graph`, the first at `modules/absent.js`, which the package lacks, the second at `modules/graph.js`, which it holds
 - **THEN** the library yields `modules/graph.js` as the location of `graph`
 
 ### Requirement: Module locations are files of the package
-The library SHALL count as absent a module location that an item's `primary-path` or `fallback-path`, or a module resolution file, writes as an absolute URL, `//host` references included, so that the module loads from its other location, and SHALL name each such URL when it rejects a package whose module no location resolves: a module is code run in the candidate's browser, and is a file of the package for the reasons of "Assets are files of the package".
+The library SHALL count as absent a module location that an item's `primary-path` or `fallback-path`, or a module resolution file, writes as an absolute URL, `//host` references included, so that the module loads from its other location: a module is code run in the candidate's browser, and is a file of the package for the reasons of "Assets are files of the package".
 
 #### Scenario: Module at an absolute URL with a fallback in the package
 - **WHEN** an item declares `<qti-interaction-module id="graph" primary-path="https://cdn.example/graph.js" fallback-path="modules/graph.js"/>` and the package holds `modules/graph.js`
@@ -311,7 +353,7 @@ The library SHALL read and write the engine settings, usage data, and metadata f
 - **THEN** the library yields both files with the section's references to them resolved
 
 ### Requirement: Included fragments
-The library SHALL resolve each `xi:include` of a packaged QTI document as XInclude 1.0 does, to the file its `href` names relative to the document, declared in a resource of type `imsqti_fragment_xmlv3p0` or in the including resource. The file's root element, or with `parse="text"` its text, or else the `xi:fallback` when the file is absent, SHALL replace the `xi:include` before validation. Writing SHALL keep each `xi:include` and its file as read.
+The library SHALL resolve each `xi:include` of a packaged QTI document as XInclude 1.0 does, but for the language of what it includes, to the file its `href` names relative to the document, declared in a resource of type `imsqti_fragment_xmlv3p0` or in the including resource. The file's root element, or with `parse="text"` its text, or else the `xi:fallback` when the file is absent, SHALL replace the `xi:include` before validation. Writing SHALL keep each `xi:include` and its file as read.
 
 #### Scenario: Item body fragment
 - **WHEN** an item's body holds `<xi:include href="rtest01-fragment.xml" parse="xml"/>` and the package holds that file, whose root is a `div` holding a hottext interaction
@@ -324,6 +366,10 @@ The library SHALL resolve each `xi:include` of a packaged QTI document as XInclu
 #### Scenario: Fallback content
 - **WHEN** an item holds `<xi:include href="missing.xml"><xi:fallback><p>No passage</p></xi:fallback></xi:include>` and the package holds no `missing.xml`
 - **THEN** the library yields the item with `<p>No passage</p>` in the place of the `xi:include`
+
+#### Scenario: Fragment that states no language
+- **WHEN** a `div` of `xml:lang="fr"` includes a fragment without an `xml:lang`, to which XInclude 1.0, section 4.5.6, gives an empty one
+- **THEN** the library yields the fragment without one, so that its language is that of the `div`
 
 ### Requirement: Unresolvable inclusions
 The library SHALL reject a package holding an `xi:include` whose file is absent and that has no `xi:fallback`, one carrying an `xpointer`, and one that includes itself through a chain of inclusions. Each rejection gives the including file's path and the line and column of the `xi:include`.
@@ -458,11 +504,11 @@ The library SHALL read and write back external metadata, the elective feature P-
 - **THEN** the library yields that metadata as describing the item, with its QTI metadata read, and the written package declares the resource and holds its file unchanged
 
 ### Requirement: LTI resource links
-The library SHALL read and write back LTI resource links, the elective feature P-10: resources of type `imsbasiclti_xmlv1p3`, whose file an item reference may name in the place of an item.
+The library SHALL reject a package with an LTI resource link, the elective feature P-10, naming the resource: a tool of another party shows what the link stands for in the place of an item, and gives its score. A link is a resource of type `imsbasiclti_xmlv1p3`, or of `imslti_xmlv1p1` or `imsltia_xmlv1p0`, by which the guide's table and 1EdTech's examples name it.
 
 #### Scenario: LTI resource link
-- **WHEN** a test's `qti-assessment-item-ref` names the file of a resource of type `imsbasiclti_xmlv1p3`, and the package is read and then written
-- **THEN** the library yields the test with that reference resolved to the LTI resource link, and the written package declares the resource and holds its file unchanged
+- **WHEN** a manifest declares the resource `europa` of the type `imsbasiclti_xmlv1p3`, `imslti_xmlv1p1`, or `imsltia_xmlv1p0`
+- **THEN** the library rejects the package, naming `europa`, and says to take it out with each reference to it
 
 ### Requirement: Variants
 The library SHALL read and write back variants, the elective feature P-12: each `cpx:variant` of a resource, which names an alternative resource and, in its metadata, the conditions of its use.

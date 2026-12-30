@@ -138,7 +138,7 @@ impl Single {
 
     /// The value as `qti-match` compares it: two values match exactly when
     /// their keys are equal. A pair's identifiers are in order, and a zero
-    /// of either sign is one zero. A string is [`composed`]. NaN matches
+    /// of either sign is one zero. A string is [`as_seen`]. NaN matches
     /// nothing, so it has no key.
     #[must_use]
     pub fn match_key(&self) -> Option<MatchKey<'_>> {
@@ -156,7 +156,7 @@ impl Single {
                 (&pair.first).max(&pair.second),
             ),
             Single::Point(point) => MatchKey::Point(point.x, point.y),
-            Single::String(value) => MatchKey::String(composed(value)),
+            Single::String(value) => MatchKey::String(as_seen(value)),
             Single::Uri(value) => MatchKey::Uri(value),
         })
     }
@@ -457,9 +457,9 @@ pub fn initial_value(
     }
 }
 
-/// `text` in Unicode Normalization Form C, in which strings are compared: some
-/// keyboards give a letter and its accent as two characters, which look like
-/// the one character others give (interpretation INT-122).
+/// `text` in Unicode Normalization Form C: some keyboards give a letter and
+/// its accent as two characters, which look like the one character others give
+/// (interpretation INT-122).
 ///
 /// ```
 /// assert_eq!(provatia_qti::composed("Hue\u{302}\u{301}"), "Huế");
@@ -473,14 +473,71 @@ pub fn composed(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// `text`, [`composed`], without the characters that show nothing, such as the
+/// soft hyphen of a page that a word was copied from (interpretation INT-121).
+#[must_use]
+pub fn shown(text: &str) -> Cow<'_, str> {
+    if !text.contains(is_unseen) {
+        return composed(text);
+    }
+    let mut shown = String::with_capacity(text.len());
+    for character in text.chars() {
+        let joins = matches!(character, '\u{200C}' | '\u{200D}') && shown.ends_with(is_joined);
+        if joins || !is_unseen(character) {
+            shown.push(character);
+        }
+    }
+    Cow::Owned(shown.nfc().collect())
+}
+
+/// Whether `character` has no look of its own, of what Unicode names
+/// `Default_Ignorable_Code_Point`: a joiner changes that of the letters beside
+/// it, where they are joined at all.
+fn is_unseen(character: char) -> bool {
+    matches!(
+        character,
+        '\u{AD}'
+            | '\u{61C}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{FEFF}'
+    )
+}
+
+/// Whether `letter` is of a script without capitals: that of Persian or Hindi
+/// joins its letters, and none with capitals does.
+fn is_joined(letter: char) -> bool {
+    !letter.is_ascii() && !letter.is_lowercase() && !letter.is_uppercase()
+}
+
+/// `text` in the form strings are compared in: as it is [`shown`], without the
+/// white space around it, and with one plain space for that between two words,
+/// but for the ideographic space, which is as wide as a letter (interpretation
+/// INT-121).
+///
+/// ```
+/// let copied = " Olympus\u{A0} Mo\u{AD}ns\n";
+/// assert_eq!(provatia_qti::as_seen(copied), "Olympus Mons");
+/// ```
+#[must_use]
+pub fn as_seen(text: &str) -> String {
+    let shown = shown(text);
+    let words = shown
+        .trim()
+        .split(|character: char| character.is_whitespace() && character != '\u{3000}');
+    let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
+    words.join(" ")
+}
+
 /// `text` in the form strings are compared in where case does not count: two
 /// strings have one form when they are a canonical caseless match (The
-/// Unicode Standard, section 3.13, D145; interpretation INT-134), and the
-/// form is [`composed`], so that a letter is no part of the same letter with
-/// an accent.
+/// Unicode Standard, section 3.13, D145; interpretation INT-134) [`as_seen`],
+/// and the form is [`composed`], so that a letter is no part of the same
+/// letter with an accent.
 #[must_use]
 pub fn case_folded(text: &str) -> String {
-    let decomposed: String = text.nfd().collect();
+    let decomposed: String = as_seen(text).nfd().collect();
     UniCase::unicode(decomposed)
         .to_folded_case()
         .nfc()
@@ -508,8 +565,8 @@ pub enum MatchKey<'v> {
     Pair(&'v Identifier, &'v Identifier),
     /// A point.
     Point(i64, i64),
-    /// A string, [`composed`].
-    String(Cow<'v, str>),
+    /// A string, [`as_seen`].
+    String(String),
     /// A URI.
     Uri(&'v str),
 }
@@ -595,6 +652,25 @@ mod tests {
             Single::parse_as_written(BaseType::String, text),
             string(text)
         );
+    }
+
+    #[test]
+    fn a_string_is_seen_without_what_shows_nothing_and_with_what_shapes_its_letters() {
+        for (text, seen) in [
+            ("", ""),
+            (" \n\u{3000}\u{200B} ", ""),
+            ("\r\n\tNew\u{A0} \u{2003}York\n", "New York"),
+            ("\u{FEFF}Ma\u{AD}rs\u{200E}", "Mars"),
+            ("夏目\u{3000}漱石\u{3000}", "夏目\u{3000}漱石"),
+            ("Hue\u{302}\u{200B}\u{301}", "Huế"),
+            // A joiner parts the letters of Persian, and those of a German
+            // word on a page that is set with care.
+            ("می\u{200C}خواهم", "می\u{200C}خواهم"),
+            ("Auf\u{200C}lage", "Auflage"),
+            ("\u{200D}", ""),
+        ] {
+            assert_eq!(as_seen(text), seen, "{text:?}");
+        }
     }
 
     fn single_identifier(text: &str) -> Single {

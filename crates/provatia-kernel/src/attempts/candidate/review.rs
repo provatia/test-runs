@@ -28,6 +28,7 @@ use crate::attempts::presentation::{
 };
 use crate::attempts::recorded;
 use crate::attempts::result::ResultStatus;
+use crate::attempts::right_answers::is_right;
 use crate::attempts::session::AttemptSession;
 use crate::attempts::status::AttemptStatus;
 use crate::content::cache::ContentCache;
@@ -107,6 +108,12 @@ struct ReviewedItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, value_type = Option<BTreeMap<String, QtiValue>>)]
     correct_responses: Option<BTreeMap<Identifier, Value>>,
+    /// Where `correct_responses` is given: whether the answer is right, as the
+    /// result's answers say; absent for an item without a correct response,
+    /// for one annulled, and while its `SCORE` is awaited.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    correct: Option<bool>,
     /// Where `correct_responses` is given: the item's outcomes, by outcome
     /// identifier, in the JSON binding of QTI values, without those that
     /// rest on an external score still awaited. The correct responses and
@@ -358,6 +365,9 @@ impl Reviewed<'_> {
             markup,
             stimuli,
             responses: recorded::responses(content.item(), &session),
+            correct: correct_responses
+                .as_ref()
+                .and_then(|_| is_right(content, &session)),
             correct_responses,
             outcomes: unsettled.as_ref().map(|unsettled| {
                 let mut outcomes = recorded::declared_outcomes(content.item(), &session);

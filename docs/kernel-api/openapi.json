@@ -16,7 +16,7 @@
           "content"
         ],
         "summary": "Create an asset",
-        "description": "Stores the body as an asset at a path of a root, in the media type the request declares, with which it is served.",
+        "description": "Stores the body as an asset at a path of a root, served in the media type that the extension of its path gives, or else in the one the request declares. A file that no content package may hold is refused, such as a stylesheet that loads something from another host.",
         "operationId": "create_asset",
         "parameters": [
           {
@@ -48,7 +48,7 @@
           }
         ],
         "requestBody": {
-          "description": "The asset's bytes, at most 100 MB, declared in its media type",
+          "description": "The asset's bytes, declared in its media type: at most 100 MB, and of a stylesheet at most 2 MiB",
           "content": {
             "*/*": {
               "schema": {
@@ -141,7 +141,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 100 MB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`",
+            "description": "The body is longer than 100 MB, or than 2 MiB when it is a stylesheet: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -161,7 +161,7 @@
             }
           },
           "422": {
-            "description": "The root or the path is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The root or the path is invalid: `invalid_request`; or no content package may hold the file: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9536,7 +9536,7 @@
             }
           },
           "422": {
-            "description": "The body names a version the tenant lacks, an item that refers to a stimulus its root lacks, content whose roots hold different files at one path, content whose files exceed the 128 MiB an import takes, whose package would be longer than those 128 MiB, or whose documents take more memory than an import may: `invalid_request`",
+            "description": "The body names a version the tenant lacks, an item that refers to a stimulus its root lacks, content whose roots hold different files at one path, content whose files exceed the 128 MiB an import takes, whose package would be longer than those 128 MiB, or whose documents take more memory than an import may: `invalid_request`; or a file of its roots is one that no content package may hold: `invalid_content`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13165,10 +13165,11 @@
       },
       "LeftOutReason": {
         "type": "string",
-        "description": "Why a rescoring left an item out.\n\n- `several_adaptive_attempts`: The version is adaptive, and the candidate made more than one\n  attempt, or took a hint that counts as none: its score builds on\n  each, and only the responses of the last are kept. A version that is\n  not adaptive scores the item, from those.\n- `other_values`: The version would have shown the candidate another question, such as\n  another printed number, template block, or choice, so that it scores\n  answers to one they never saw. A version that leaves what the item\n  shows as it was scores the item.",
+        "description": "Why a rescoring left an item out.\n\n- `several_adaptive_attempts`: The version is adaptive, and the candidate made more than one\n  attempt, or took a hint that counts as none: its score builds on\n  each, and only the responses of the last are kept. A version that is\n  not adaptive scores the item, from those.\n- `other_values`: The version would have shown the candidate another question, such as\n  another printed number, template block, or choice, so that it scores\n  answers to one they never saw. A version that leaves what the item\n  shows as it was scores the item.\n- `unreadable_answer`: The kernel could not read the candidate's answer when the attempt\n  ended, and every version would score it as none. The item awaits\n  its score until it is annulled.",
         "enum": [
           "several_adaptive_attempts",
-          "other_values"
+          "other_values",
+          "unreadable_answer"
         ]
       },
       "ModuleUrl": {
@@ -13314,6 +13315,13 @@
             "type": "number",
             "format": "double",
             "description": "The least value it normally takes, when declared."
+          },
+          "unreached_entries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The `source-value` of each entry of its lookup table that no number\nreaches, in document order, since an entry before it matches every\nnumber that it matches, and gives another value."
           },
           "view": {
             "type": "array",
@@ -13548,6 +13556,10 @@
           "navigation_mode": {
             "$ref": "#/components/schemas/NavigationMode",
             "description": "How a candidate moves through its items."
+          },
+          "presented_unchosen": {
+            "type": "boolean",
+            "description": "Whether an attempt that is given no value of that variable is presented\nthe part, by the variable's default or because its `qti-pre-condition`\ndoes not ask whether it is NULL; stated with `chosen_by`."
           },
           "sections": {
             "type": "array",
@@ -14328,6 +14340,10 @@
               "$ref": "#/components/schemas/CatalogCard"
             },
             "description": "The cards of the catalogs of the item and its stimuli that the\nattempt's PNP document selects, as the item view selects them: the\nitem's, then each stimulus's, in the order of `stimuli` and of each\ndocument; absent for an attempt without a PNP document."
+          },
+          "correct": {
+            "type": "boolean",
+            "description": "Where `correct_responses` is given: whether the answer is right, as the\nresult's answers say; absent for an item without a correct response,\nfor one annulled, and while its `SCORE` is awaited."
           },
           "correct_responses": {
             "type": "object",
@@ -15277,7 +15293,7 @@
           "most": {
             "type": "integer",
             "format": "int64",
-            "description": "How many values of its correct response a candidate can give at most,\nwhere only the whole of it scores, and it holds more; absent otherwise.",
+            "description": "How many values of its correct response a candidate can give at most,\nwhere it holds more; absent otherwise.",
             "minimum": 0
           },
           "options": {

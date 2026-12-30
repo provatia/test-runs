@@ -199,9 +199,8 @@ pub(crate) fn asset_url<'a>(
 }
 
 /// The stimuli `item`, a version `test` pins, presents, in the order of its
-/// stimulus references, without their titles, which may tell an answer, with
-/// their asset URLs under the grant `signed_grant` and their catalogs handled
-/// by `catalogs`.
+/// stimulus references, as a candidate is to see them, with their asset URLs
+/// under the grant `signed_grant` and their catalogs handled by `catalogs`.
 ///
 /// # Errors
 ///
@@ -221,8 +220,7 @@ pub(crate) async fn stimuli(
         .zip(stored)
         .enumerate()
         .map(|(index, (reference, stored))| {
-            let mut shown = stored.stimulus.clone();
-            shown.title.clear();
+            let mut shown = stored.stimulus.candidate_view();
             shown.rewrite_asset_references(asset_url(&assets, &stored.location.path));
             PresentedStimulus {
                 identifier: reference.identifier.clone(),

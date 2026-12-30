@@ -13,7 +13,6 @@
     <resource identifier="moons" type="imsqti_section_xmlv3p0" href="sections/moons.xml">
       <file href="sections/moons.xml"/>
       <dependency identifierref="phobos"/>
-      <dependency identifierref="deimos"/>
     </resource>
     <resource identifier="mars" type="imsqti_item_xmlv3p0" href="items/mars.xml">
       <file href="items/mars.xml"/>
@@ -23,9 +22,6 @@
     </resource>
     <resource identifier="phobos" type="imsqti_item_xmlv3p0">
       <file href="items/phobos.xml"/>
-    </resource>
-    <resource identifier="deimos" type="imsbasiclti_xmlv1p3" href="links/deimos.lti">
-      <file href="links/deimos.lti"/>
     </resource>
     <resource identifier="red-planet" type="imsqti_stimulus_xmlv3p0" href="stimuli/red-planet.xml">
       <file href="stimuli/red-planet.xml"/>

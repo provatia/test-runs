@@ -250,8 +250,7 @@ impl OutcomeDeclaration {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a tree that violates the QTI 3.0.1
-    /// binding.
+    /// Rejects a tree with the violations [`DocumentError`] describes.
     pub fn read_tree(root: &Element) -> Result<Self, DocumentError> {
         read::tree(
             root,

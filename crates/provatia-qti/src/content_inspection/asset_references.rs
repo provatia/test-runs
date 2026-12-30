@@ -5,8 +5,8 @@
 
 use crate::catalog::FileHref;
 use crate::content::{
-    Audio, BodyPartMut, Img, InteractionModule, InteractionModules, MATHML, MediaAttributes,
-    Object, SSML, Source, TestRubricBlock, Track, Video, Walk,
+    Audio, BodyPartMut, Img, InteractionModule, InteractionModules, MediaAttributes, Object,
+    Source, TestRubricBlock, Track, Video, Walk,
 };
 use crate::diagnostics::Position;
 use crate::element::read::Reporter;
@@ -18,19 +18,30 @@ use crate::item::{
 use crate::simple_types::srcset;
 use crate::stylesheet::Stylesheet;
 use crate::test::TestFeedback;
-use crate::xml::{self, Element, Name, Node, QTI};
+use crate::xml::{self, Element, Node, QTI, XLINK};
 
-/// The attributes of a QTI document that hold a reference to an asset named
-/// from the document, each with the element that carries it. A `srcset`
-/// holds one in each of its image candidates.
-const ASSET_ATTRIBUTES: [(&str, &str); 9] = [
+/// The attributes that hold a reference to an asset named from the document,
+/// each with the element that carries it, of QTI, MathML, SSML, HTML, and SVG.
+/// They count in every namespace and any case, since what a renderer makes of
+/// content kept as written cannot be known. A `srcset` holds a reference in
+/// each of its image candidates.
+const ASSET_ATTRIBUTES: [(&str, &str); 18] = [
     ("audio", "src"),
+    ("feImage", "href"),
+    ("image", "href"),
     ("img", "src"),
+    ("img", "srcset"),
+    ("input", "src"),
+    ("lexicon", "uri"),
+    ("link", "href"),
+    ("math", "altimg"),
+    ("mglyph", "src"),
     ("object", "data"),
     ("qti-stylesheet", "href"),
     ("source", "src"),
     ("source", "srcset"),
     ("track", "src"),
+    ("use", "href"),
     ("video", "poster"),
     ("video", "src"),
 ];
@@ -53,17 +64,6 @@ const DOCUMENT_ATTRIBUTES: [(&str, &str); 7] = [
 /// from the document: the file of a companion material or a catalog card,
 /// and the icon of a companion material.
 const TEXT_REFERENCES: [&str; 2] = ["qti-file-href", "qti-resource-icon"];
-
-/// The attributes of MathML and SSML that hold a reference to a file named
-/// from the document, each with the namespace and the element that carries
-/// it: an image of an expression and of a symbol, a recording, and a
-/// pronunciation lexicon.
-const VOCABULARY_REFERENCES: [(&str, &str, &str); 4] = [
-    (MATHML, "math", "altimg"),
-    (MATHML, "mglyph", "src"),
-    (SSML, "audio", "src"),
-    (SSML, "lexicon", "uri"),
-];
 
 /// The number of assets and stimuli a document may refer to, a reference
 /// counted each time it is written, since whoever opens the content is sent
@@ -211,13 +211,8 @@ pub fn rewrite_file_references(element: &mut Element, mut rewrite: impl FnMut(&s
         ..
     } = element;
     for attribute in attributes.iter_mut() {
-        if attribute.name.namespace.is_some()
-            || !holds_reference(
-                name.namespace.as_deref(),
-                &name.local,
-                &attribute.name.local,
-            )
-        {
+        let xml::Name { namespace, local } = &attribute.name;
+        if !holds_reference(&name.local, (namespace.as_deref(), local), &attribute.value) {
             continue;
         }
         attribute.value = if attribute.name.local == "srcset" {
@@ -226,7 +221,7 @@ pub fn rewrite_file_references(element: &mut Element, mut rewrite: impl FnMut(&s
             rewrite_reference(&attribute.value, &mut rewrite)
         };
     }
-    if !holds_text_reference(name.namespace.as_deref(), &name.local) {
+    if !TEXT_REFERENCES.contains(&name.local.as_str()) {
         return;
     }
     for node in content {
@@ -242,8 +237,9 @@ pub fn rewrite_file_references(element: &mut Element, mut rewrite: impl FnMut(&s
 /// materials; the `href` of a stylesheet and of a card's file; the `src` of an
 /// image, an audio, a video, a source, and a track, the URL of each image
 /// candidate of the `srcset` of a source, the `poster` of a video, and the
-/// `data` of an object; and in MathML and SSML the image of a `math` and an
-/// `mglyph`, the `src` of an `audio`, and the `uri` of a `lexicon`.
+/// `data` of an object; in MathML and SSML the image of a `math` and an
+/// `mglyph`, the `src` of an `audio`, and the `uri` of a `lexicon`; and what
+/// HTML and SVG kept as written load besides.
 ///
 /// ```
 /// use provatia_qti::{visit_asset_references, xml};
@@ -268,9 +264,8 @@ pub fn visit_asset_references<'e>(element: &'e Element, visit: &mut impl FnMut(P
     } = element;
     for attribute in attributes {
         let local = attribute.name.local.as_str();
-        if attribute.name.namespace.is_none()
-            && holds_asset(name.namespace.as_deref(), &name.local, local)
-        {
+        let named = (attribute.name.namespace.as_deref(), local);
+        if holds_asset(&name.local, named, &attribute.value) {
             if local == "srcset" {
                 srcset::urls(&attribute.value).for_each(|url| visit(attribute.position, url));
             } else {
@@ -281,7 +276,7 @@ pub fn visit_asset_references<'e>(element: &'e Element, visit: &mut impl FnMut(P
             }
         }
     }
-    let is_text = holds_text_reference(name.namespace.as_deref(), &name.local);
+    let is_text = TEXT_REFERENCES.contains(&name.local.as_str());
     for node in content {
         match node {
             Node::Text { text, position } if is_text => {
@@ -401,11 +396,9 @@ impl References for Source {
 /// text, those of the elements inside it left out.
 impl References for ExtensionElement {
     fn rewrite(&mut self, kind: AssetKind, rewrite: &mut impl FnMut(AssetHref<'_>) -> String) {
-        let namespace = self.namespace.as_deref();
         for attribute in &mut self.attributes {
-            if attribute.namespace.is_some()
-                || !holds_reference(namespace, &self.name, &attribute.name)
-            {
+            let named = (attribute.namespace.as_deref(), attribute.name.as_str());
+            if !holds_reference(&self.name, named, &attribute.value) {
                 continue;
             }
             if attribute.name == "srcset" {
@@ -416,7 +409,7 @@ impl References for ExtensionElement {
                 attribute.value.rewrite(kind, rewrite);
             }
         }
-        if holds_text_reference(namespace, &self.name) {
+        if TEXT_REFERENCES.contains(&self.name.as_str()) {
             for node in &mut self.content {
                 if let ExtensionNode::Text(text) = node {
                     text.rewrite(kind, rewrite);
@@ -462,36 +455,33 @@ fn rewrite_part(part: BodyPartMut<'_>, rewrite: &mut impl FnMut(AssetHref<'_>) -
     }
 }
 
-/// Whether the element `element` may hold a reference to a file named from
-/// the document, in any of its attributes.
-pub(crate) fn carries_reference(element: &Name) -> bool {
+/// Whether an element named `element` may hold a reference to a file named
+/// from the document, in any of its attributes.
+pub(crate) fn carries_reference(element: &str) -> bool {
     ASSET_ATTRIBUTES
         .iter()
         .chain(&DOCUMENT_ATTRIBUTES)
-        .any(|&(carrier, _)| element.is(Some(QTI), carrier))
+        .any(|(carrier, _)| *carrier == element)
 }
 
-/// Whether the attribute `attribute`, in no namespace, of the element `local`
-/// in `namespace` holds a reference to a file named from the document.
-fn holds_reference(namespace: Option<&str>, local: &str, attribute: &str) -> bool {
-    holds_asset(namespace, local, attribute)
-        || namespace == Some(QTI) && DOCUMENT_ATTRIBUTES.contains(&(local, attribute))
+/// Whether the attribute `named`, by its namespace and its name, with `value`,
+/// of an element named `element` holds a reference to a file named from the
+/// document.
+fn holds_reference(element: &str, named: (Option<&str>, &str), value: &str) -> bool {
+    holds_asset(element, named, value)
+        || named.0.is_none() && DOCUMENT_ATTRIBUTES.contains(&(element, named.1))
 }
 
-/// Whether the attribute `attribute`, in no namespace, of the element `local`
-/// in `namespace` holds a reference to an asset named from the document.
-fn holds_asset(namespace: Option<&str>, local: &str, attribute: &str) -> bool {
-    match namespace {
-        Some(QTI) => ASSET_ATTRIBUTES.contains(&(local, attribute)),
-        Some(namespace) => VOCABULARY_REFERENCES.contains(&(namespace, local, attribute)),
-        None => false,
-    }
-}
-
-/// Whether the text of the element `local` in `namespace` is a reference to
-/// a file named from the document.
-fn holds_text_reference(namespace: Option<&str>, local: &str) -> bool {
-    namespace == Some(QTI) && TEXT_REFERENCES.contains(&local)
+/// Whether the attribute `named`, by its namespace and its name, with `value`,
+/// of an element named `element` holds a reference to an asset named from the
+/// document.
+fn holds_asset(element: &str, (namespace, name): (Option<&str>, &str), value: &str) -> bool {
+    // As `<use href="#cap"/>` names a part of the drawing it stands in.
+    let is_own_part = matches!(element, "feImage" | "use") && value.starts_with('#');
+    let is_held = |(carrier, attribute): &(&str, &str)| {
+        carrier.eq_ignore_ascii_case(element) && attribute.eq_ignore_ascii_case(name)
+    };
+    matches!(namespace, None | Some(XLINK)) && !is_own_part && ASSET_ATTRIBUTES.iter().any(is_held)
 }
 
 #[cfg(test)]
@@ -500,7 +490,7 @@ mod tests {
 
     /// An item that holds each reference to a file named from it once, but
     /// for an image, and a module location, which is not one.
-    const ITEM: &str = r#"
+    const ITEM: &str = r##"
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
             identifier="mars" title="Mars" time-dependent="false">
           <qti-response-declaration identifier="FUEL" cardinality="single" base-type="string"/>
@@ -522,7 +512,7 @@ mod tests {
               <qti-interaction-modules>
                 <qti-interaction-module id="fuelGauge" primary-path="modules/fuel-gauge.js"/>
               </qti-interaction-modules>
-              <qti-interaction-markup><div class="gauge"/><template><img src="images/gauge.png" alt="Gauge"/><picture><source srcset="images/gauge-2.png 2x"/></picture></template></qti-interaction-markup>
+              <qti-interaction-markup><div class="gauge"/><template><img src="images/gauge.png" srcset="images/gauge-3.png 3x" alt="Gauge"/><picture><source srcset="images/gauge-2.png 2x"/></picture><input type="image" src="images/dial.png"/><link rel="stylesheet" href="styles/gauge.css"/><h:IMG xmlns:h="http://www.w3.org/1999/xhtml" SRC="images/scale.png"/><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><filter id="worn"><feImage href="images/scratches.png"/></filter><image xlink:href="images/needle.png"/><use href="images/parts.svg#cap"/><use href="#worn"/></svg></template></qti-interaction-markup>
             </qti-portable-custom-interaction>
           </qti-item-body>
           <qti-catalog-info>
@@ -531,7 +521,7 @@ mod tests {
             </qti-catalog>
           </qti-catalog-info>
           <qti-response-processing template="https://example.org/fuel" template-location="templates/fuel.xml"/>
-        </qti-assessment-item>"#;
+        </qti-assessment-item>"##;
 
     /// A section document that holds a reference to a file named from it in
     /// each place a section can: its rubric block, an item reference, a
@@ -666,17 +656,13 @@ mod tests {
     fn every_place_that_holds_a_file_reference_is_met() {
         let met = found(ITEM).len() + found(SECTION).len() + found(ADAPTIVE_SECTION).len();
         // Each place holds one reference in the three documents, but for the
-        // `src` of `img`, which holds four, a `srcset`, which holds three, and
-        // the `href` of an item reference and the text of `qti-file-href`,
-        // which hold two each.
-        let more = 3 + 2 + 1 + 1;
+        // `src` of `img`, which holds five, the `srcset` of `source`, which
+        // holds three, and the `href` of an item reference, the text of
+        // `qti-file-href`, and the `src` of `audio`, which hold two each.
+        let more = 4 + 2 + 1 + 1 + 1;
         assert_eq!(
             met,
-            ASSET_ATTRIBUTES.len()
-                + DOCUMENT_ATTRIBUTES.len()
-                + TEXT_REFERENCES.len()
-                + VOCABULARY_REFERENCES.len()
-                + more
+            ASSET_ATTRIBUTES.len() + DOCUMENT_ATTRIBUTES.len() + TEXT_REFERENCES.len() + more
         );
     }
 }

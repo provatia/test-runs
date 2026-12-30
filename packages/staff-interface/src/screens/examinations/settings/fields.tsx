@@ -135,7 +135,7 @@ export function SettingsFields(props: SettingsFieldsProps): ReactNode {
     <>
       {state === "closed" ? null : (
         <>
-          <EndField {...fields} />
+          <EndField {...fields} test={offered.test} />
           {isDraft ? <BreaksField {...fields} /> : null}
           {isDraft || isInBrowser ? (
             <SafeExamBrowserField
@@ -161,7 +161,7 @@ export function SettingsFields(props: SettingsFieldsProps): ReactNode {
             isScheduleKept={
               !isDraft && examination?.part_schedule !== undefined
             }
-            parts={offered.test?.parts ?? []}
+            test={offered.test}
           />
           {isDraft ? <MarkingFields {...fields} /> : null}
         </>

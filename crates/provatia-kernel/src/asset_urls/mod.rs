@@ -34,7 +34,6 @@ use crate::id::{DeliveryId, RootId, TenantId, TestId};
 use crate::storage::AssetObject;
 use crate::storage::Storage;
 use crate::tenancy;
-use crate::tenancy::Directory;
 use crate::tenancy::tenants::TenantState;
 
 /// The tenants whose asset keys an instance keeps.
@@ -138,7 +137,7 @@ pub(crate) struct AssetPath {
     ),
 )]
 pub(crate) async fn serve(
-    State(directory): State<Arc<Directory>>,
+    State(database): State<Database>,
     State(asset_urls): State<AssetUrls>,
     State(cache): State<Arc<ContentCache>>,
     State(storage): State<Storage>,
@@ -155,9 +154,8 @@ pub(crate) async fn serve(
     let grant = Grant::parse(&grant).ok_or_else(missing)?;
     let root: RootId = provatia_api::from_path(&root)?;
     let tenant = grant.grant.tenant;
-    let database = directory.database(tenant).await?.ok_or_else(missing)?;
     let key = match asset_key(&asset_urls, &database, tenant).await {
-        // The tenant was deleted since the instance placed it.
+        // No such tenant, or one that was deleted.
         Err(sqlx::Error::RowNotFound) => return Err(missing()),
         key => key?,
     };

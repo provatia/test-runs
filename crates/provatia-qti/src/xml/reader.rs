@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use quick_xml::escape::resolve_predefined_entity;
-use quick_xml::events::{BytesRef, BytesStart, Event, attributes};
+use quick_xml::events::{BytesDecl, BytesRef, BytesStart, Event, attributes};
 use quick_xml::name::{NamespaceError, PrefixDeclaration, QName, ResolveResult};
 use quick_xml::{NsReader, XmlVersion};
 
@@ -121,8 +121,31 @@ pub(super) fn tree(text: &str, max_nodes: usize) -> Result<Element, Diagnostic> 
                     "a document type declaration stands after the root element begins",
                 ));
             }
-            Event::Decl(_) | Event::Comment(_) | Event::PI(_) | Event::DocType(_) => {}
+            Event::Decl(declaration) => encoding(&declaration, position)?,
+            Event::Comment(_) | Event::PI(_) | Event::DocType(_) => {}
         }
+    }
+}
+
+/// Checks that the XML `declaration` at `position` names no encoding but
+/// UTF-8, or US-ASCII, a part of it: a reader that follows another, as XML 1.0,
+/// section 4.3.3, has it, sees other characters.
+fn encoding(declaration: &BytesDecl<'_>, position: Position) -> Result<(), Diagnostic> {
+    let named = declaration.encoding().transpose();
+    let named = named.map_err(|error| not_well_formed(position, &error.to_string()))?;
+    let is_read = |named: &str| {
+        let read = ["UTF-8", "UTF8", "US-ASCII", "ASCII"];
+        read.iter().any(|name| named.eq_ignore_ascii_case(name))
+    };
+    match named {
+        Some(named) if !is_read(&named) => Err(Diagnostic::new(
+            position,
+            format!(
+                "the document declares the encoding {}; save it as UTF-8, and declare that or none",
+                excerpt(&named)
+            ),
+        )),
+        _ => Ok(()),
     }
 }
 
@@ -662,6 +685,27 @@ mod tests {
         let marked = parse("\u{FEFF}<?xml version='1.0'?><!DOCTYPE a>\n<a/>")
             .expect("the document is well-formed");
         assert_eq!(marked.position, Position::new(2, 1));
+    }
+
+    #[test]
+    fn a_document_declares_no_encoding_but_utf_8() {
+        for declared in ["", " encoding='utf-8'", " encoding=\"US-ASCII\""] {
+            let text = format!("<?xml version='1.0'{declared}?><a/>");
+            parse(&text).unwrap_or_else(|error| panic!("{text}: {error}"));
+        }
+        for (declared, rejection) in [
+            (
+                "encoding='ISO-8859-1'",
+                "1:1: the document declares the encoding ISO-8859-1; save it as UTF-8, and declare that or none",
+            ),
+            (
+                "encoding=UTF-8",
+                "1:1: the document is not well-formed XML: position 27: attribute value must be enclosed in `\"` or `'`",
+            ),
+        ] {
+            let text = format!("\u{FEFF}<?xml version='1.0' {declared}?><a/>");
+            assert_eq!(error(&text), rejection);
+        }
     }
 
     #[test]

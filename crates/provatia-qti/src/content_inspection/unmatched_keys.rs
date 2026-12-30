@@ -5,12 +5,14 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use super::answer_scores::{AnswerScores, MAXSCORE, SCORE, bounded};
 use crate::content::BodyPart;
 use crate::content::interaction::{Pairs, unlimited};
 use crate::diagnostics::Location;
 use crate::item::AssessmentItem;
 use crate::processing::StandardTemplate;
-use crate::simple_types::{Identifier, Lexical};
+use crate::simple_types::Identifier;
+use crate::variable_value::shown;
 use crate::variables::ResponseDeclaration;
 
 /// A response variable whose key no candidate can give.
@@ -22,7 +24,7 @@ pub struct UnmatchedKey {
     /// ends with a space between them.
     pub values: BTreeSet<String>,
     /// How many values of the correct response an answer holds at most,
-    /// where the item scores only one that holds them all, and they are more.
+    /// where they are more.
     pub most: Option<u64>,
     /// The options of the interaction, in document order.
     pub options: Vec<Identifier>,
@@ -35,10 +37,9 @@ impl AssessmentItem {
     /// whose mapping where it gives points, holds a value that no candidate
     /// can give: one that names no option of the interaction, or a pair that
     /// it does not let a candidate make. With them that whose correct response
-    /// a standard response processing template asks for, and which holds more
-    /// values than an answer, or an option more often than an answer uses it.
-    /// A correct response that template processing sets, and the key of an
-    /// interaction that lists no options, are not among them.
+    /// holds more values than an answer, or an option more often than an
+    /// answer uses it. A correct response that template processing sets, and
+    /// the key of an interaction that lists no options, are not among them.
     ///
     /// ```
     /// use provatia_qti::AssessmentItem;
@@ -66,23 +67,18 @@ impl AssessmentItem {
     pub fn unmatched_keys(&self) -> Vec<UnmatchedKey> {
         let offers = Offer::of_each(self);
         let corrected = self.corrected_by_template();
-        let asked_for = self.asked_for();
         self.response_declarations
             .iter()
             .filter_map(|declaration| {
                 let offer = offers.get(&declaration.identifier)?;
-                let values: BTreeSet<_> = declared_correct(declaration, &corrected)
+                let correct: Vec<_> = declared_correct(declaration, &corrected).collect();
+                let most = offer.exceeded_by(&correct);
+                let values: BTreeSet<_> = correct
+                    .into_iter()
                     .chain(worth_points(declaration))
                     .filter(|value| !offer.holds(value))
                     .map(|value| ends(value).collect::<Vec<_>>().join(" "))
                     .collect();
-                let most = asked_for
-                    .filter(|asked_for| asked_for.identifier == declaration.identifier)
-                    .and_then(|_| {
-                        offer.exceeded_by(
-                            &declared_correct(declaration, &corrected).collect::<Vec<_>>(),
-                        )
-                    });
                 (!values.is_empty() || most.is_some()).then(|| UnmatchedKey {
                     variable: declaration.identifier.clone(),
                     values,
@@ -96,8 +92,10 @@ impl AssessmentItem {
 
     /// Whether the item can be seen to give every response no points: a
     /// standard response processing template scores it, and compares its
-    /// response with one that no candidate can give, or maps it, and nothing
-    /// that a candidate can give is worth more than 0.
+    /// response with one that no candidate can give, or gives the right one
+    /// nothing, and a wrong one no more; or maps it, and nothing that a
+    /// candidate can give is worth more than 0. Nobody can give a text that
+    /// shows nothing.
     #[must_use]
     pub fn scores_nobody(&self) -> bool {
         let Some((template, declaration)) = self.scored_by_template() else {
@@ -105,24 +103,25 @@ impl AssessmentItem {
         };
         let offers = Offer::of_each(self);
         let offer = offers.get(&declaration.identifier);
-        let can_be_given = |value: &str| offer.is_none_or(|offer| offer.holds(value));
+        let is_out_of_reach = || {
+            let corrected = self.corrected_by_template();
+            let correct: Vec<_> = declared_correct(declaration, &corrected).collect();
+            !correct.iter().all(|value| can_be_given(offer, value))
+                || offer.is_some_and(|offer| offer.exceeded_by(&correct).is_some())
+        };
+        let gives_nothing = |outcome| {
+            let number = self.number_at_start(outcome);
+            number.is_some_and(|number| number <= 0.0)
+        };
         match template {
-            StandardTemplate::MatchCorrect | StandardTemplate::MatchBasic => {
-                let corrected = self.corrected_by_template();
-                let correct: Vec<_> = declared_correct(declaration, &corrected).collect();
-                !correct.iter().copied().all(can_be_given)
-                    || offer.is_some_and(|offer| offer.exceeded_by(&correct).is_some())
+            StandardTemplate::MatchCorrect => is_out_of_reach(),
+            // A wrong answer keeps what SCORE starts with.
+            StandardTemplate::MatchBasic => {
+                gives_nothing(SCORE) && (gives_nothing(MAXSCORE) || is_out_of_reach())
             }
             StandardTemplate::MapResponse | StandardTemplate::MapResponseFeedback => {
-                let Some(mapping) = &declaration.mapping else {
-                    return false;
-                };
-                let attributes = &mapping.attributes;
-                let mut given_to_all = attributes
-                    .default_value
-                    .iter()
-                    .chain(&attributes.lower_bound);
-                !given_to_all.any(is_positive) && !worth_points(declaration).any(can_be_given)
+                AnswerScores::mapped(declaration, offer)
+                    .is_some_and(|scores| bounded(declaration, scores.maximum) <= 0.0)
             }
             StandardTemplate::MapResponsePoint => false,
         }
@@ -135,17 +134,6 @@ impl AssessmentItem {
         let response = self.response_declaration(&Identifier::from_static("RESPONSE"))?;
         Some((template, response))
     }
-
-    /// The response variable of which only the whole correct response scores,
-    /// as a standard template compares the two.
-    fn asked_for(&self) -> Option<&ResponseDeclaration> {
-        let (template, response) = self.scored_by_template()?;
-        matches!(
-            template,
-            StandardTemplate::MatchCorrect | StandardTemplate::MatchBasic
-        )
-        .then_some(response)
-    }
 }
 
 /// What an interaction lists for a candidate to choose from.
@@ -155,7 +143,7 @@ pub(super) struct Offer<'i> {
     /// The pairs it lets a candidate make, where an answer holds pairs.
     pairs: Option<Pairs<'i>>,
     /// How many values an answer holds at most.
-    most: u64,
+    pub(super) most: u64,
 }
 
 impl<'i> Offer<'i> {
@@ -198,10 +186,10 @@ impl<'i> Offer<'i> {
         }
     }
 
-    /// Whether each value that a candidate can give is one of those that
-    /// `named` holds for. Pairs are not gone through.
-    pub(super) fn is_each(&self, named: impl Fn(&str) -> bool) -> bool {
-        self.pairs.is_none() && self.names.iter().all(|name| named(name))
+    /// Whether each value that a candidate can give is one of `values`. Pairs
+    /// are not gone through.
+    pub(super) fn is_within(&self, values: &HashSet<&str>) -> bool {
+        self.pairs.is_none() && self.names.is_subset(values)
     }
 
     /// How many of `key`, the values of a correct response, an answer holds
@@ -222,6 +210,16 @@ impl<'i> Offer<'i> {
         let most = most.min(self.most);
         (count(key.len()) > most).then_some(most)
     }
+}
+
+/// Whether a candidate can give `value` to the interaction that has `offer`,
+/// or to one that lists no options, where a text that shows nothing is no
+/// answer.
+pub(super) fn can_be_given(offer: Option<&Offer<'_>>, value: &str) -> bool {
+    offer.map_or_else(
+        || !shown(value).trim().is_empty(),
+        |offer| offer.holds(value),
+    )
 }
 
 /// How many options or pairs the interaction `part` takes; 0 sets no limit.
@@ -271,10 +269,6 @@ fn worth_points(declaration: &ResponseDeclaration) -> impl Iterator<Item = &str>
         .mapping
         .iter()
         .flat_map(|mapping| &mapping.entries)
-        .filter(|entry| is_positive(&entry.mapped_value))
+        .filter(|entry| *entry.mapped_value.value() > 0.0)
         .map(|entry| entry.map_key.as_str())
-}
-
-fn is_positive(value: &Lexical<f64>) -> bool {
-    *value.value() > 0.0
 }
