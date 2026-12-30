@@ -85,7 +85,7 @@ export const INPUT_WIDTH_CHARACTERS = [
  */
 export function applyChoicesContainerWidth(
   interaction: Element,
-  container: HTMLElement,
+  container: ElementCSSInlineStyle,
 ): void {
   const width = Number(
     interaction.getAttribute("data-choices-container-width") ?? "",

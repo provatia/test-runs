@@ -1,0 +1,125 @@
+feature	constructs
+T-1	qti-assessment-test > qti-outcome-declaration
+T-2	qti-assessment-test > qti-time-limits
+T-3	qti-assessment-test qti-stylesheet, qti-assessment-section qti-stylesheet
+T-4	qti-test-part
+T-5	qti-test-part > qti-item-session-control
+T-6	qti-test-part > qti-time-limits
+T-7	qti-test-part
+T-8	qti-test-part > qti-test-feedback
+T-9	qti-outcome-processing
+T-10	qti-assessment-test > qti-test-feedback
+T-11	qti-assessment-test > qti-test-part ~ qti-test-part
+T-12	qti-test-part > qti-assessment-section ~ qti-assessment-section
+T-13	qti-assessment-test > qti-rubric-block, qti-test-part > qti-rubric-block
+S-0	:root > qti-assessment-section
+S-1	qti-assessment-section > qti-item-session-control
+S-2	qti-assessment-section > qti-time-limits
+S-3	qti-selection
+S-4	qti-ordering
+S-5	qti-assessment-section > qti-rubric-block
+S-6	qti-assessment-section xinclude
+S-7	qti-assessment-item-ref
+S-8	qti-assessment-section qti-assessment-section
+S-9	qti-assessment-section-ref
+I-0	qti-assessment-item
+I-1	qti-response-declaration
+I-2	qti-assessment-item > qti-outcome-declaration
+I-3	qti-template-declaration
+I-4	qti-assessment-stimulus-ref
+I-5	qti-template-processing
+I-6	qti-assessment-item qti-stylesheet, qti-assessment-stimulus qti-stylesheet
+I-7	qti-item-body
+I-8	html
+I-9a	qti-response-processing > *
+I-9b	qti-response-processing[template]:empty, qti-response-processing[template-location]:empty
+I-10	qti-modal-feedback
+I-11	qti-assessment-item qti-rubric-block
+I-12	qti-assessment-item xinclude, qti-assessment-stimulus xinclude
+I-13	qti-companion-materials-info
+I-14	qti-catalog-info
+I-15	qti-context-declaration
+I-16	qti-assessment-item-ref > qti-time-limits
+I-17	interaction ~ interaction
+I-18	mathml
+I-19	interaction .qti-*, interaction [data-choices-container-width], interaction [data-first-column-header], interaction [data-max-selections-message], interaction [data-min-selections-message], interaction [data-patternmask-message], interaction [data-prompt], interaction [data-qti-media-player-controls], interaction [data-qti-media-player-pause-count], interaction [data-qti-media-player-pause-delay], interaction [data-qti-media-player-pause-duration]
+I-20	.qti-*
+Q-1	qti-associate-interaction
+Q-2	qti-choice-interaction
+Q-3	qti-drawing-interaction
+Q-4	qti-end-attempt-interaction
+Q-5	qti-extended-text-interaction
+Q-6	qti-gap-match-interaction
+Q-7	qti-graphic-associate-interaction
+Q-8	qti-graphic-gap-match-interaction
+Q-9	qti-graphic-order-interaction
+Q-10	qti-hotspot-interaction
+Q-11	qti-hottext-interaction
+Q-12	qti-inline-choice-interaction
+Q-13	qti-match-interaction
+Q-14	qti-media-interaction
+Q-15	qti-order-interaction
+Q-16	qti-portable-custom-interaction
+Q-17	qti-position-object-interaction
+Q-18	qti-select-point-interaction
+Q-19	qti-slider-interaction
+Q-20	qti-text-entry-interaction
+Q-21	qti-upload-interaction
+Q-31	qti-custom-interaction
+A-1	img[alt]
+A-2a	[aria-describedby], [aria-hidden], [aria-label], [aria-labelledby], [aria-live], [role]
+A-2b	[aria-*]
+A-3a	ssml
+A-3b	[data-ssml]
+A-4a	[dir], bdo, bdi
+A-4b	ruby
+A-5	additional-directions
+A-6	additional-testing-time
+A-7	alternative-text
+A-8	answer-masking
+A-9	audio-description
+A-10a	braille
+A-10b	braille > *
+A-11	breaks=true, breaks=1
+A-12	calculator-on-screen
+A-13a	captions
+A-13b	track[kind=captions]
+A-15	glossary-on-screen
+A-16	hazard-avoidance
+A-17	high-contrast
+A-18	homophone-checker-on-screen
+A-19	input-requirements
+A-20	invert-display-polarity
+A-21	item-translation
+A-22	keyboard-directions
+A-23	keyword-emphasis, .qti-keyword-emphasis
+A-24	keyword-translation
+A-25	language-of-interface
+A-26	layout-single-column
+A-27	line-reader
+A-28	linguistic-guidance
+A-29	long-description
+A-30a	magnification
+A-30b	[zoom-amount]
+A-31	note-taking-on-screen
+A-32	outliner-on-screen
+A-33	peer-interaction-on-screen
+A-34	prohibit-set
+A-36	sign-language
+A-37	simplified-graphics
+A-38	simplified-language-portions
+A-39	spell-checker-on-screen
+A-40a	reading-type=screen-reader, reading-type=
+A-40b	reading-type=computer-read-aloud
+A-40c	restriction-type
+A-40d	speech-rate, pitch, volume, link-indication
+A-40e	typing-echo
+A-40f	[data-qti-suppress-tts]
+A-41	tactile
+A-42a	text-appearance
+A-42b	font-size, font-face, line-spacing, line-height, letter-spacing, uniform-font-sizing, word-spacing, word-wrapping
+A-43	thesaurus-on-screen
+A-44	transcript
+A-45	visual-organizer-on-screen
+A-46	activate-as-option-set
+A-47	activate-at-initialization-set

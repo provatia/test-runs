@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 use super::authentication::Candidate;
 use super::changes::{Change, ItemPath, SavedResponses, record};
 use crate::api::body::Members;
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems};
 use crate::attempts::rejections::{Input, input_rejected};
 use crate::content::cache::ContentCache;
 use crate::id::AttemptId;
@@ -78,12 +78,8 @@ impl SaveComment {
     request_body(content = SaveComment, content_type = "application/json"),
     responses(
         (status = 200, description = "The comment is saved, or was saved before", body = SavedResponses),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The revision is not current, the item is not presented, its session control allows no comment, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `comment_not_allowed`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
+        (status = 409, description = "The revision is not current, the item is not presented, its session control allows no comment, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `comment_not_allowed`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),

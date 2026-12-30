@@ -21,7 +21,12 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { COORDINATOR, DRAFT, INVIGILATOR_OF_LAB_2 } from "./support.ts";
+import {
+  COORDINATOR,
+  DRAFT,
+  INVIGILATOR_OF_LAB_2,
+  titledTest,
+} from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -287,7 +292,7 @@ test.for([
         : body !== undefined
           ? { id: "exm_1", title: "Mars", state: "draft" }
           : path === `/v1/tests/${chosen}`
-            ? { id: chosen, title: "Mars", version: 1, parts: [] }
+            ? titledTest(chosen, "Mars")
             : { data: path.startsWith("/v1/groups") ? [YEAR_12] : [] },
     );
     window.history.replaceState(null, "", `/examinations/new?test=${chosen}`);
@@ -314,11 +319,7 @@ test.for([
 test("the test chosen for a new examination says what it needs of each candidate", async () => {
   answerRequests((path) =>
     path === "/v1/tests/tst_3"
-      ? {
-          id: "tst_3",
-          title: "SKB",
-          version: 1,
-          parts: [],
+      ? titledTest("tst_3", "SKB", {
           candidate_needs: {
             scores: [
               {
@@ -333,7 +334,7 @@ test("the test chosen for a new examination says what it needs of each candidate
               { identifier: "PSI", title: "Psikotes", variable: "CHOSEN" },
             ],
           },
-        }
+        })
       : { data: [] },
   );
   window.history.replaceState(null, "", "/examinations/new?test=tst_3");

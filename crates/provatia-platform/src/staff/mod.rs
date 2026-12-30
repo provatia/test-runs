@@ -109,9 +109,9 @@ provatia_api::named_values! {
     /// The locale the staff interface shows a staff member.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum Locale("a locale", "A locale of the staff interface.") {
-        /// English, `en`.
+        /// English.
         English = "en",
-        /// Indonesian, `id`.
+        /// Indonesian.
         Indonesian = "id",
     }
 }
@@ -327,7 +327,7 @@ pub struct StaffMemberChange<'a> {
 /// # Errors
 ///
 /// Returns that the change would leave the organisation without an active
-/// administrator, or the database's error.
+/// administrator who has enrolled, or the database's error.
 pub async fn update(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -417,7 +417,7 @@ async fn exists(
 /// # Errors
 ///
 /// Returns that the deactivation would leave the organisation without an
-/// active administrator, or the database's error.
+/// active administrator who has enrolled, or the database's error.
 pub async fn update_deactivated(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -549,9 +549,11 @@ impl From<sqlx::Error> for StorageError {
 /// A change to a staff member that is refused, or that failed.
 #[derive(Debug, Error)]
 pub enum ChangeError {
-    /// The change would leave the organisation without an active staff
-    /// member holding the administrator role.
-    #[error("the change would leave the organisation without an administrator")]
+    /// The change would leave the organisation without an active
+    /// administrator who has enrolled.
+    #[error(
+        "the change would leave the organisation without an active administrator who has enrolled"
+    )]
     LastAdministrator,
     /// The database failed.
     #[error("the staff member cannot be changed")]
@@ -577,12 +579,14 @@ async fn lock_administration(
 }
 
 /// Refuses unless the organisation `transaction` acts for keeps an active
-/// staff member holding the administrator role.
+/// administrator who has enrolled: the link of one who has not may be lost
+/// or expire, and nobody there could then give them another.
 async fn keep_an_administrator(transaction: &mut PgConnection) -> Result<(), ChangeError> {
     let kept: bool = sqlx::query_scalar(
         "SELECT EXISTS (
            SELECT FROM staff_members
-           WHERE 'administrator' = ANY (roles) AND deactivated_at IS NULL
+           WHERE 'administrator' = ANY (roles)
+             AND deactivated_at IS NULL AND totp_secret IS NOT NULL
          )",
     )
     .fetch_one(transaction)

@@ -17,10 +17,7 @@ use crate::instance::{Answer, Instance, SendChecked};
 /// An operation, as its method and its path's template.
 type Named = (&'static str, &'static str);
 
-/// The operations of each scope, but for [`DELETE_EXAMINATION`],
-/// [`OF_WITHDRAWALS`], [`OF_WHAT_WAS_ANSWERED`], [`STATING_EXAMINATIONS`],
-/// [`LIST_ENTRIES`], [`LIST_ACCESS_CODES`], [`START_PREVIEW`], [`TESTS`],
-/// and [`SIGN_REPORT`].
+/// The operations of each scope, but for those of the constants below.
 const OF_SCOPES: [(Scope, &[Named]); 19] = [
     (
         Scope::ContentRead,
@@ -157,13 +154,8 @@ const OF_SCOPES: [(Scope, &[Named]); 19] = [
         &[
             ("POST", "/v1/examinations/{examination}/room-change"),
             ("POST", "/v1/examinations/{examination}/entries"),
-            ("POST", "/v1/examinations/{examination}/entries/import"),
             ("DELETE", "/v1/examinations/{examination}/entries/{entry}"),
             ("PATCH", "/v1/examinations/{examination}/entries/{entry}"),
-            (
-                "POST",
-                "/v1/examinations/{examination}/entries/{entry}/move",
-            ),
             (
                 "POST",
                 "/v1/examinations/{examination}/entries/{entry}/access-code",
@@ -311,6 +303,17 @@ const LIST_ENTRIES: Named = ("GET", "/v1/examinations/{examination}/entries");
 /// besides `candidates:read` to be limited to a reference.
 const LIST_ACCESS_CODES: Named = ("GET", "/v1/examinations/{examination}/access-codes");
 
+/// The list of candidates of an examination, which needs `candidates:write`
+/// and `entries:write`, and besides `results:write` to give a score.
+const IMPORT_ENTRIES: Named = ("POST", "/v1/examinations/{examination}/entries/import");
+
+/// The move of an entry, which needs `entries:write`, and besides
+/// `invigilation:write` where its attempt is open.
+const MOVE_ENTRY: Named = (
+    "POST",
+    "/v1/examinations/{examination}/entries/{entry}/move",
+);
+
 /// The start of a preview, which needs `content:read`, and besides
 /// `content:write` for a question the request states.
 const START_PREVIEW: Named = ("POST", "/v1/previews");
@@ -370,8 +373,9 @@ pub(crate) enum Needs {
     /// The second scope for a closed examination, and the first for any
     /// other.
     ByState([Scope; 2]),
-    /// The first scope, and each of the others for what the request states.
-    ByRequest(&'static [Scope]),
+    /// Each of the first scopes, and each of the others for what the request
+    /// states.
+    ByRequest(&'static [Scope], &'static [Scope]),
     /// The scope, in a staff session.
     StaffMember(Scope),
     /// The administrator role.
@@ -388,8 +392,10 @@ impl Needs {
             Self::Either(scopes) | Self::ByState(scopes) => {
                 scopes.iter().map(|scope| scope.name()).collect()
             }
-            Self::Each(scopes) | Self::ByRequest(scopes) => {
-                scopes.iter().map(|scope| scope.name()).collect()
+            Self::Each(scopes) => scopes.iter().map(|scope| scope.name()).collect(),
+            Self::ByRequest(scopes, stated) => {
+                let named = scopes.iter().chain(stated);
+                named.map(|scope| scope.name()).collect()
             }
             Self::AndEither(first, [second, third]) => {
                 [first, second, third].map(Scope::name).into()
@@ -405,10 +411,20 @@ impl Needs {
         match self {
             Self::Scope(scope) | Self::StaffMember(scope) => std::slice::from_ref(scope),
             Self::AndEither(first, _) => std::slice::from_ref(first),
-            Self::Each(scopes) => scopes,
+            Self::Each(scopes) | Self::ByRequest(scopes, _) => scopes,
             Self::ByState(scopes) => &scopes[..1],
-            Self::ByRequest(scopes) => &scopes[..1],
             Self::Either(_) | Self::Administrator | Self::Own => &[],
+        }
+    }
+
+    /// Each choice of scopes that opens the operation to a credential whose
+    /// request names no resource and states nothing that needs another.
+    pub(crate) fn sufficing(self) -> Vec<Vec<Scope>> {
+        match self {
+            Self::Either(scopes) => scopes.map(|scope| vec![scope]).into(),
+            Self::AndEither(first, scopes) => scopes.map(|scope| vec![first, scope]).into(),
+            Self::StaffMember(_) | Self::Administrator | Self::Own => Vec::new(),
+            _ => vec![self.scopes().to_vec()],
         }
     }
 
@@ -440,14 +456,13 @@ impl Needs {
         };
         match self {
             Self::Scope(scope) => json!(each(&[scope])),
-            Self::Each(scopes) => json!(each(scopes)),
+            Self::Each(scopes) | Self::ByRequest(scopes, _) => json!(each(scopes)),
             Self::ByState([first, second]) | Self::Either([first, second]) => {
                 json!([each(&[first]), each(&[second])].concat())
             }
             Self::AndEither(first, [second, third]) => {
                 json!([each(&[first, second]), each(&[first, third])].concat())
             }
-            Self::ByRequest(scopes) => json!(each(&scopes[..1])),
             Self::StaffMember(scope) => json!([{ "staff_session": [scope.name()] }]),
             Self::Administrator | Self::Own => json!([{ "staff_session": [] }]),
         }
@@ -482,19 +497,25 @@ fn table() -> BTreeMap<Named, Needs> {
         Scope::ContentRead,
         Scope::MarksRead,
     ]);
-    let stating = Needs::ByRequest(&[
-        Scope::ExaminationsWrite,
-        Scope::ResultsRelease,
-        Scope::ContentRead,
-    ]);
-    let listing_entries = Needs::ByRequest(&[Scope::ExaminationsRead, Scope::CandidatesRead]);
-    let listing_codes = Needs::ByRequest(&[Scope::EntriesWrite, Scope::CandidatesRead]);
-    let previewing = Needs::ByRequest(&[Scope::ContentRead, Scope::ContentWrite]);
+    let stating = Needs::ByRequest(
+        &[Scope::ExaminationsWrite],
+        &[Scope::ResultsRelease, Scope::ContentRead],
+    );
+    let listing_entries = Needs::ByRequest(&[Scope::ExaminationsRead], &[Scope::CandidatesRead]);
+    let listing_codes = Needs::ByRequest(&[Scope::EntriesWrite], &[Scope::CandidatesRead]);
+    let importing = Needs::ByRequest(
+        &[Scope::CandidatesWrite, Scope::EntriesWrite],
+        &[Scope::ResultsWrite],
+    );
+    let moving = Needs::ByRequest(&[Scope::EntriesWrite], &[Scope::InvigilationWrite]);
+    let previewing = Needs::ByRequest(&[Scope::ContentRead], &[Scope::ContentWrite]);
     let signing = Needs::StaffMember(Scope::InvigilationWrite);
     let others = [
         (DELETE_EXAMINATION, deletion),
         (LIST_ENTRIES, listing_entries),
         (LIST_ACCESS_CODES, listing_codes),
+        (IMPORT_ENTRIES, importing),
+        (MOVE_ENTRY, moving),
         (START_PREVIEW, previewing),
         (SIGN_REPORT, signing),
         (EXPORT_CANDIDATE, copying),

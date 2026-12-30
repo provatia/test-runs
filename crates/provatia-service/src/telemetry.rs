@@ -9,6 +9,8 @@
 //! the trace its client sent.
 
 use std::fmt;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -20,7 +22,7 @@ use opentelemetry::context::FutureExt;
 use opentelemetry::metrics::Histogram;
 use opentelemetry::trace::{SpanKind, Status, TraceContextExt, Tracer};
 use opentelemetry::{Context, KeyValue, global};
-use opentelemetry_http::{HeaderExtractor, HeaderInjector};
+use opentelemetry_http::{Bytes, HeaderExtractor, HeaderInjector, HttpClient, HttpError};
 use opentelemetry_otlp::{
     ExporterBuildError, MetricExporter, SpanExporter, WithExportConfig, WithHttpConfig,
 };
@@ -56,12 +58,17 @@ const EXPORT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const EXPORT_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The duration of each request, which also counts requests by operation
-/// and status.
+/// and status, in the buckets that the OpenTelemetry semantic conventions
+/// advise ("Metrics for HTTP"). Those of the SDK, made for milliseconds, hold
+/// every request of up to 5 s in one.
 static REQUEST_DURATION: LazyLock<Histogram<f64>> = LazyLock::new(|| {
     global::meter(SCOPE)
         .f64_histogram("http.server.request.duration")
         .with_unit("s")
         .with_description("Duration of HTTP requests")
+        .with_boundaries(vec![
+            0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0,
+        ])
         .build()
 });
 
@@ -100,13 +107,13 @@ impl Telemetry {
         };
         let spans = SpanExporter::builder()
             .with_http()
-            .with_http_client(http.clone())
+            .with_http_client(ExportClient::new(http.clone(), Signal::Traces))
             .with_endpoint(format!("{endpoint}{}", Signal::Traces.path()))
             .build()
             .map_err(failed(Signal::Traces))?;
         let metrics = MetricExporter::builder()
             .with_http()
-            .with_http_client(http)
+            .with_http_client(ExportClient::new(http, Signal::Metrics))
             .with_endpoint(format!("{endpoint}{}", Signal::Metrics.path()))
             .build()
             .map_err(failed(Signal::Metrics))?;
@@ -377,6 +384,67 @@ fn export_client() -> Result<reqwest::blocking::Client, TelemetryStartError> {
     .join()
     .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     .map_err(TelemetryStartError::HttpClient)
+}
+
+/// Sends the exports of one signal, and logs the first of a row that fails
+/// and the first that the collector takes after it, neither of which the SDK
+/// tells.
+#[derive(Debug)]
+struct ExportClient {
+    http: reqwest::blocking::Client,
+    signal: Signal,
+    /// Whether the export before this one failed.
+    failing: AtomicBool,
+}
+
+impl ExportClient {
+    /// A client that sends the exports of `signal` through `http`.
+    fn new(http: reqwest::blocking::Client, signal: Signal) -> Self {
+        Self {
+            http,
+            signal,
+            failing: AtomicBool::new(false),
+        }
+    }
+
+    /// Logs that an export failed, for the reason `failure`, or, without
+    /// one, that the collector took it, unless the one before ended alike.
+    fn log(&self, failure: Option<String>) {
+        if self.failing.swap(failure.is_some(), Ordering::Relaxed) == failure.is_some() {
+            return;
+        }
+        let signal = ("signal", json!(self.signal.name()));
+        match failure {
+            Some(error) => log::error(
+                "telemetry cannot be exported",
+                [signal, ("error", json!(error))],
+            ),
+            None => log::info("telemetry is exported again", [signal]),
+        }
+    }
+}
+
+impl HttpClient for ExportClient {
+    // The signature is the one that `async_trait` writes for the trait's.
+    fn send_bytes<'client, 'sending>(
+        &'client self,
+        request: Request<Bytes>,
+    ) -> Pin<Box<dyn Future<Output = Result<Response<Bytes>, HttpError>> + Send + 'sending>>
+    where
+        'client: 'sending,
+        Self: 'sending,
+    {
+        Box::pin(async move {
+            let address = request.uri().to_string();
+            let sent = self.http.send_bytes(request).await;
+            self.log(match &sent {
+                Ok(answer) if answer.status().is_success() => None,
+                Ok(answer) => Some(format!("{address} answered {}", answer.status())),
+                Err(error) => Some(log::chain(error.as_ref())),
+            });
+            sent
+        })
+    }
 }
 
 /// A request being observed, which records it when dropped: once its

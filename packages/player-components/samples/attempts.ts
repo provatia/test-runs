@@ -70,6 +70,7 @@ export function snapshotAt(
     hasUnstored: false,
     unsentItems: [],
     hasRefused: false,
+    refusedItems: [],
     refusals: [],
     brokenConstraints: {},
     review: undefined,

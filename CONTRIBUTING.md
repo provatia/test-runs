@@ -9,7 +9,8 @@ How to change Provatia, and the standard every change meets. [README](README.md)
 | What the product does | The specs under `openspec/`, with the scenarios its tests name |
 | Why it is built so | The decisions in the `design.md` of each change under `openspec/changes/archive/` |
 | How a change is made, and how good it is | This document |
-| How to operate or use a part | Its guide in `docs/`, or its README |
+| What an operation of an API takes, answers, and refuses, and what each value means | The OpenAPI description of its service, generated from the code, in `docs/kernel-api/` and `docs/platform-api/` |
+| How to operate or use a part | Its guide in `docs/`, or its README. That of an API tells what no single operation shows |
 
 Two of them that disagree are a defect. A fact is written in one of them, and the others link to it.
 
@@ -102,6 +103,7 @@ Code is a cost: each line is read, tested, and kept. Before writing some, take t
 - An error is handled once: returned with its context, or logged with its causes. One that is dropped has a comment saying why nothing is lost.
 - What an operator must act on shows in the health, a metric, or the log, and the guide of the service says what it means and what to do.
 - A rejected request leaves the state as it was.
+- A fact that changes reaches whatever was computed, shown, signed, or sent from it before, such as a score, a rank, a report, or another service's copy: each is made again, or says that it is old. The design of the change names them.
 - A repeated request has the effect of one. When a service commits after another has acted, its design says what happens if it fails in between, and a test makes it fail there.
 - Every asynchronous operation is awaited, cancelled, or owned by something that cancels it.
 - What is restored from storage is checked against the content it belongs to before it is used.

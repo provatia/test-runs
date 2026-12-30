@@ -15,7 +15,8 @@ pub struct UnknownNameError {
 
 /// Defines an enumeration of an API, each value written with its name. After
 /// the type's name stand what a value is, for the error of a name that names
-/// none, and the type's description in the API description.
+/// none, and the type's description in the API description, which lists after
+/// it each value that has a comment, with that comment.
 ///
 /// The type has the constant `ALL` of its values, in the order they are
 /// written, and `name`, and implements `Display`, `FromStr`, `Serialize`,
@@ -26,13 +27,23 @@ pub struct UnknownNameError {
 macro_rules! named_values {
     (
         $(#[$attribute:meta])*
-        $vis:vis enum $type:ident($what:literal, $description:literal) {
-            $($(#[$value_attribute:meta])* $value:ident = $name:literal,)+
+        $vis:vis enum $type:ident($what:literal, $description:literal $(,)?) {
+            $(
+                $(#[doc = $meaning:literal])*
+                // `$default` matches nothing: only what names a variable can
+                // be repeated below.
+                $(#[default $($default:tt)?])?
+                $value:ident = $name:literal,
+            )+
         }
     ) => {
         $(#[$attribute])*
         $vis enum $type {
-            $($(#[$value_attribute])* $value,)+
+            $(
+                $(#[doc = $meaning])*
+                $(#[default $($default)?])?
+                $value,
+            )+
         }
 
         impl $type {
@@ -96,7 +107,10 @@ macro_rules! named_values {
                 $crate::__private::utoipa::openapi::schema::ObjectBuilder::new()
                     .schema_type($crate::__private::utoipa::openapi::schema::Type::String)
                     .enum_values(Some(Self::ALL.map(Self::name)))
-                    .description(Some($description))
+                    .description(Some($crate::__private::with_meanings(
+                        $description,
+                        &[$(($name, &[$($meaning),*])),+],
+                    )))
                     .into()
             }
         }
@@ -109,6 +123,23 @@ macro_rules! named_values {
     };
 }
 
+/// The `description` of an enumeration, followed by a list in Markdown of the
+/// values that have a comment, whose lines each begin with a space.
+#[doc(hidden)]
+#[must_use]
+pub fn with_meanings(description: &str, values: &[(&str, &[&str])]) -> String {
+    let meanings: Vec<String> = values
+        .iter()
+        .filter(|(_, comment)| !comment.is_empty())
+        .map(|(name, comment)| format!("- `{name}`:{}", comment.join("\n ")))
+        .collect();
+    if meanings.is_empty() {
+        description.to_owned()
+    } else {
+        format!("{description}\n\n{}", meanings.join("\n"))
+    }
+}
+
 /// Without the feature `sqlx`, nothing.
 #[cfg(not(feature = "sqlx"))]
 #[doc(hidden)]
@@ -119,11 +150,16 @@ macro_rules! __held_by_name {
 
 #[cfg(test)]
 mod tests {
+    use utoipa::PartialSchema;
+
     crate::named_values! {
         /// A locale of the interface.
-        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
         enum Locale("a locale", "A locale of the interface.") {
+            #[default]
             English = "en",
+            /// The language of most candidates, which
+            /// the examinations are in.
             Indonesian = "id",
         }
     }
@@ -138,5 +174,15 @@ mod tests {
         assert_eq!(read, Locale::ALL);
         let refused = "fr".parse::<Locale>().expect_err("no name of a locale");
         assert_eq!(refused.to_string(), "fr is not a locale");
+        assert_eq!(Locale::default(), Locale::English);
+    }
+
+    #[test]
+    fn the_comment_of_a_value_describes_it_in_the_api() {
+        let schema = serde_json::to_value(Locale::schema()).expect("a schema");
+        assert_eq!(
+            schema["description"],
+            "A locale of the interface.\n\n- `id`: The language of most candidates, which\n  the examinations are in."
+        );
     }
 }

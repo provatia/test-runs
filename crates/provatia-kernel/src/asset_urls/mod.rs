@@ -26,7 +26,7 @@ use uuid::Uuid;
 
 use self::grant::Grant;
 use self::range::Requested;
-use crate::api::problem::{ApiError, Code, InternalErrorProblem, Problem};
+use crate::api::problem::{ApiError, Code, InternalErrorProblem};
 use crate::content::cache::ContentCache;
 use crate::content::{assets, nfc, test_content};
 use crate::database::{Database, Transaction, tenant_transaction};
@@ -123,16 +123,8 @@ pub(crate) struct AssetPath {
                 ("Content-Range" = String, description = "The range sent and the asset's size, as `bytes <first>-<last>/<size>`"),
             )
         ),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "The grant has expired, and a newly retrieved item carries a valid URL: `grant_expired`; or its tenant is suspended: `tenant_suspended`", body = Problem, content_type = "application/problem+json"),
-        (
-            status = 503,
-            description = "The database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
-            body = Problem,
-            content_type = "application/problem+json",
-            headers(("Retry-After" = u64, description = "The seconds after which to repeat the request")),
-        ),
-        (status = 404, description = "No such asset of the delivery, an identifier of another type, or a grant that is not valid: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The grant has expired, and a newly retrieved item carries a valid URL: `grant_expired`; or its tenant is suspended: `tenant_suspended`"),
+        (status = 404, description = "No such asset of the delivery, an identifier of another type, or a grant that is not valid: `not_found`"),
         (
             status = 416,
             description = "The range asked for starts at or beyond the end of the asset; the body is empty",
@@ -141,6 +133,7 @@ pub(crate) struct AssetPath {
                 ("Access-Control-Allow-Origin" = String, description = "`*`"),
             )
         ),
+        (status = 503, description = "The database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`"),
         InternalErrorProblem,
     ),
 )]

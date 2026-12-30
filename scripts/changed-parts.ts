@@ -169,7 +169,8 @@ const INSTALLATION = [
   "docs/lti-tool.md",
   "docs/operating.md",
   "installation",
-  "scripts/crate-notices.sh",
+  "scripts/executable-notices.sh",
+  "scripts/notices",
   "scripts/lib/services.sh",
 ];
 

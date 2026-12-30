@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{AttemptId, EventPosition};
+use provatia_kernel_client::{AttemptId, DeliveryId, EventPosition};
 use reqwest::Url;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
@@ -59,13 +59,13 @@ pub struct ClaimedScore {
     pub subject: String,
     /// The attempt and time to publish the score of.
     pub score: PendingScore,
-    /// Whether the scores of its learning platform were held together, which
-    /// an answer to its publication ends.
+    /// Whether it was held together with others, which an answer to its
+    /// publication ends.
     pub after_hold: bool,
 }
 
-/// When a score whose publication failed is tried again, or the scores of a
-/// learning platform held together: after `first_wait`, then after twice
+/// When a score whose publication failed is tried again, or the scores
+/// held together: after `first_wait`, then after twice
 /// the previous wait up to `longest_wait`, until `period` has passed since
 /// the first failure.
 #[derive(Debug)]
@@ -73,6 +73,21 @@ pub struct RetrySchedule {
     pub(crate) first_wait: Duration,
     pub(crate) longest_wait: Duration,
     pub(crate) period: Duration,
+}
+
+/// What the kernel held once and holds no more.
+#[derive(Debug, Default)]
+pub struct Gone {
+    /// Attempts, such as those of a candidate it erased.
+    pub attempts: Vec<AttemptId>,
+    /// The deliveries deleted, each with every attempt of it.
+    pub deliveries: Vec<DeliveryId>,
+}
+
+impl Gone {
+    fn is_empty(&self) -> bool {
+        self.attempts.is_empty() && self.deliveries.is_empty()
+    }
 }
 
 /// What became of a score whose publication failed.
@@ -110,13 +125,13 @@ pub async fn load_position(
 
 /// Moves the position of `registration_id`'s learning platform from `read`,
 /// the position the events were read after, to `next`, records the attempts
-/// of `unrecorded` and deletes its launches settled, deletes `erased`, the
-/// attempts of the erasures read, and adds the scores of `results`, in
-/// kernel order, as `insert` does, in one transaction. An erased attempt
-/// takes its pending scores and its line items along, whichever learning
-/// platform it was launched through. Returns `false`, having changed
-/// nothing, when the stored position is no longer `read` because another
-/// instance moved it first, so that each event is applied once.
+/// of `unrecorded` and deletes its launches settled, deletes the attempts that
+/// are `gone`, and adds the scores of `results`, in kernel order, as `insert`
+/// does, in one transaction. A deleted attempt takes its pending scores and
+/// its line items along, whichever learning platform it was launched through.
+/// Returns `false`, having changed nothing, when the stored position is no
+/// longer `read` because another instance moved it first, so that each event
+/// is applied once.
 ///
 /// # Errors
 ///
@@ -127,7 +142,7 @@ pub async fn update_position(
     read: Option<&EventPosition>,
     next: &EventPosition,
     results: &[ResultRevision],
-    erased: &[AttemptId],
+    gone: &Gone,
     unrecorded: &Unrecorded,
 ) -> Result<bool, sqlx::Error> {
     let mut transaction = registration_transaction(pool, registration_id).await?;
@@ -149,17 +164,17 @@ pub async fn update_position(
     if !unrecorded.attempts.is_empty() {
         starts::record(&mut transaction, &unrecorded.attempts).await?;
     }
-    // Before the scores are added, so that an erased attempt gets none.
-    if !erased.is_empty() {
-        attempts::delete(&mut transaction, erased).await?;
+    // Before the scores are added, so that a deleted attempt gets none.
+    if !gone.is_empty() {
+        attempts::delete(&mut transaction, &gone.attempts, &gone.deliveries).await?;
     }
     insert(&mut transaction, registration_id, results).await?;
     // After the attempts, the order in which a launch that ends locks them.
     if !unrecorded.settled.is_empty() {
         starts::delete(&mut transaction, &unrecorded.settled).await?;
     }
-    if !erased.is_empty() || unrecorded.is_erasure_missed {
-        starts::update_erasures(&mut transaction, registration_id).await?;
+    if !gone.is_empty() || unrecorded.is_deletion_missed {
+        starts::update_deletions(&mut transaction, registration_id).await?;
     }
     transaction.commit().await?;
     Ok(true)
@@ -209,11 +224,11 @@ pub(crate) async fn insert(
         revisions.push(i64::from(result.revision));
         times.push(result.made_at);
     }
-    // The attempts are locked first, as by an erasure, so that another
-    // registration's follower that erases one has either deleted it or
-    // waits. One statement may change a row once: of the results of one
-    // attempt, the last in kernel order is kept, and of the scores of one
-    // line item and user, that of the latest attempt.
+    // The attempts are locked first, as by their deletion, so that another
+    // registration's follower has either deleted one or waits. One statement
+    // may change a row once: of the results of one attempt, the last in kernel
+    // order is kept, and of the scores of one line item and user, that of the
+    // latest attempt.
     sqlx::query(
         "WITH results AS (
              SELECT DISTINCT ON (attempt_id) attempt_id, revision, made_at
@@ -260,8 +275,8 @@ type ClaimedRow = (i64, String, String, String, String, OffsetDateTime, bool);
 
 /// Claims for `lease` a pending score of `registration_id` that is neither
 /// claimed nor held back after a failure, and returns it: the earliest of
-/// those that never failed, or else the one whose wait ended first; none
-/// while the scores of the learning platform are held together.
+/// those that never failed, or else the one whose wait ended first; none that
+/// is held with others of its deployment or its learning platform.
 ///
 /// # Errors
 ///
@@ -278,12 +293,15 @@ pub async fn update_claim(
          WHERE pending_score_id = (
              SELECT pending_score_id FROM pending_scores
              WHERE registration_id = $1 AND claimed_until < now() AND retry_at <= now()
-                 AND NOT EXISTS (SELECT FROM publication_holds
-                                 WHERE registration_id = $1 AND held_until > now())
+                 AND NOT EXISTS (SELECT FROM publication_holds AS held
+                                 WHERE held.registration_id = $1 AND held_until > now()
+                                     AND coalesce(held.deployment_id = pending_scores.deployment_id, true))
              ORDER BY retry_at, pending_score_id LIMIT 1
              FOR UPDATE SKIP LOCKED)
          RETURNING pending_score_id, deployment_id, line_item, subject, attempt_id, occurred_at,
-             EXISTS (SELECT FROM publication_holds WHERE registration_id = $1)",
+             EXISTS (SELECT FROM publication_holds AS held
+                     WHERE held.registration_id = $1
+                         AND coalesce(held.deployment_id = pending_scores.deployment_id, true))",
     )
     .bind(registration_id.0)
     .bind(lease.as_secs_f64())
@@ -312,8 +330,8 @@ pub async fn update_claim(
 }
 
 /// How long until a pending score of `registration_id` that is claimed, held
-/// back after a failure, or held with the scores of its learning platform
-/// may be claimed next, if any is at a finite time; a score that may be
+/// back after a failure, or held with others may be claimed next, if any is
+/// at a finite time; a score that may be
 /// claimed now counts for none, since only a concurrent statement keeps it
 /// from a claim.
 ///
@@ -327,9 +345,12 @@ pub async fn load_next_wait(
     let mut transaction = registration_transaction(pool, registration_id).await?;
     let seconds: Option<f64> = sqlx::query_scalar(
         "SELECT extract(epoch FROM min(claimable_at) - now())::float8
-         FROM (SELECT greatest(s.claimed_until, s.retry_at, h.held_until) AS claimable_at
-               FROM pending_scores s LEFT JOIN publication_holds h USING (registration_id)
-               WHERE s.registration_id = $1) AS waiting
+         FROM (SELECT greatest(claimed_until, retry_at,
+                   (SELECT max(held_until) FROM publication_holds AS held
+                    WHERE held.registration_id = $1
+                        AND coalesce(held.deployment_id = pending_scores.deployment_id, true))) AS claimable_at
+               FROM pending_scores
+               WHERE registration_id = $1) AS waiting
          WHERE claimable_at > now() AND isfinite(claimable_at)",
     )
     .bind(registration_id.0)
@@ -395,12 +416,13 @@ pub async fn update_failure(
     })
 }
 
-/// Holds every score of `registration_id` together, since the publication
-/// of `claimed` failed for a cause they share, for the wait `schedule` gives
-/// the holds in a row, and ends the claim, the score then following those
-/// not tried. The failure counts as the first of each score that had none,
-/// and each whose first is longer ago than `schedule`'s period is deleted,
-/// but for those another publication has claimed.
+/// Holds together every score of `deployment` on the learning platform of
+/// `claimed`, or every score of that learning platform for `None`, since the
+/// publication of `claimed` failed for a cause they share, for the wait
+/// `schedule` gives the holds in a row, and ends the claim, the score then
+/// following those not tried. The failure counts as the first of each score
+/// held that had none, and each whose first is longer ago than `schedule`'s
+/// period is deleted, but for those another publication has claimed.
 ///
 /// Returns the attempts of those deleted, or `None`, having only ended the
 /// claim, when the scores are held already, as once another publication at
@@ -411,10 +433,11 @@ pub async fn update_failure(
 /// Returns a failure of the database.
 pub async fn update_hold(
     pool: &PgPool,
-    registration_id: RegistrationId,
     claimed: &ClaimedScore,
+    deployment: Option<&str>,
     schedule: &RetrySchedule,
 ) -> Result<Option<Vec<AttemptId>>, sqlx::Error> {
+    let registration_id = claimed.registration_id;
     let mut transaction = registration_transaction(pool, registration_id).await?;
     // Placed behind the scores not tried, so that the next one tried is
     // another, which a learning platform that answers for every line item but
@@ -432,9 +455,9 @@ pub async fn update_hold(
     // The holds in a row have no bound, and 2 to the power of 1,024 has no
     // double: after 30 of them, every wait is the longest.
     let held = sqlx::query(
-        "INSERT INTO publication_holds (registration_id, held_until, failures)
-         VALUES ($1, now() + make_interval(secs => $2), 1)
-         ON CONFLICT (registration_id) DO UPDATE
+        "INSERT INTO publication_holds (registration_id, held_until, failures, deployment_id)
+         VALUES ($1, now() + make_interval(secs => $2), 1, $4)
+         ON CONFLICT ON CONSTRAINT publication_holds_scores DO UPDATE
          SET held_until = now() + make_interval(
                  secs => least($2 * power(2, least(publication_holds.failures, 30)), $3)),
              failures = publication_holds.failures + 1
@@ -443,6 +466,7 @@ pub async fn update_hold(
     .bind(registration_id.0)
     .bind(schedule.first_wait.as_secs_f64())
     .bind(schedule.longest_wait.as_secs_f64())
+    .bind(deployment)
     .execute(&mut *transaction)
     .await?
     .rows_affected()
@@ -451,22 +475,25 @@ pub async fn update_hold(
         let expired: Vec<String> = sqlx::query_scalar(
             "DELETE FROM pending_scores WHERE pending_score_id IN (
                  SELECT pending_score_id FROM pending_scores
-                 WHERE registration_id = $1 AND first_failed_at <= now() - make_interval(secs => $2)
-                     AND claimed_until < now()
+                 WHERE registration_id = $1 AND coalesce(deployment_id = $3, true)
+                     AND first_failed_at <= now() - make_interval(secs => $2) AND claimed_until < now()
                  FOR UPDATE SKIP LOCKED)
              RETURNING attempt_id",
         )
         .bind(registration_id.0)
         .bind(schedule.period.as_secs_f64())
+        .bind(deployment)
         .fetch_all(&mut *transaction)
         .await?;
         sqlx::query(
             "UPDATE pending_scores SET first_failed_at = now() WHERE pending_score_id IN (
                  SELECT pending_score_id FROM pending_scores
-                 WHERE registration_id = $1 AND first_failed_at IS NULL
+                 WHERE registration_id = $1 AND coalesce(deployment_id = $2, true)
+                     AND first_failed_at IS NULL
                  FOR UPDATE SKIP LOCKED)",
         )
         .bind(registration_id.0)
+        .bind(deployment)
         .execute(&mut *transaction)
         .await?;
         Some(expired.into_iter().map(AttemptId::from).collect())
@@ -511,21 +538,22 @@ pub async fn update_suspended(
     transaction.commit().await
 }
 
-/// Ends the hold on the scores of `registration_id`, whose learning platform
-/// answered a publication.
+/// Ends the holds on the scores of `claimed`'s learning platform and of its
+/// deployment, whose publication the learning platform answered.
 ///
 /// # Errors
 ///
 /// Returns a failure of the database.
-pub async fn delete_hold(
-    pool: &PgPool,
-    registration_id: RegistrationId,
-) -> Result<(), sqlx::Error> {
-    let mut transaction = registration_transaction(pool, registration_id).await?;
-    sqlx::query("DELETE FROM publication_holds WHERE registration_id = $1")
-        .bind(registration_id.0)
-        .execute(&mut *transaction)
-        .await?;
+pub async fn delete_holds(pool: &PgPool, claimed: &ClaimedScore) -> Result<(), sqlx::Error> {
+    let mut transaction = registration_transaction(pool, claimed.registration_id).await?;
+    sqlx::query(
+        "DELETE FROM publication_holds
+         WHERE registration_id = $1 AND coalesce(deployment_id = $2, true)",
+    )
+    .bind(claimed.registration_id.0)
+    .bind(&claimed.deployment_id)
+    .execute(&mut *transaction)
+    .await?;
     transaction.commit().await
 }
 

@@ -112,7 +112,7 @@ pub(crate) struct ShownStimulus {
 impl From<PresentedStimulus> for ShownStimulus {
     fn from(stimulus: PresentedStimulus) -> Self {
         Self {
-            identifier: stimulus.identifier,
+            identifier: stimulus.identifier.to_string(),
             markup: stimulus.markup,
         }
     }

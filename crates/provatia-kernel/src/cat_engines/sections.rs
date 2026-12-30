@@ -90,8 +90,8 @@ pub(crate) struct EngineAccess {
 /// (`content_not_deliverable`); an engine or token endpoint whose address is
 /// refused (`cat_engine_refused`); a section an engine did not create or
 /// report (`cat_engine_failed`); one whose item pool on its engine differs
-/// (`item_pool_mismatch`); and one whose files find no room in the instance
-/// (`temporarily_unavailable`).
+/// (`item_pool_mismatch`); and one whose files the object store does not
+/// give, or find no room in the instance (`temporarily_unavailable`).
 pub(crate) async fn create<'a>(
     engines: &CatEngines,
     (storage, creation): (&Storage, Creation<'_>),
@@ -522,18 +522,7 @@ async fn section_data(
 ) -> Result<SectionData, ApiError> {
     let read = async |file: &Option<AssetObject>| -> Result<Option<Vec<u8>>, ApiError> {
         match file {
-            Some(file) => Ok(Some(
-                storage
-                    .load_asset_bytes(tenant, file)
-                    .await
-                    .map_err(|error| {
-                        ApiError::internal(
-                            "a file of an adaptive section cannot be read",
-                            [("error", json!(log::chain(&error)))],
-                        )
-                    })?
-                    .to_vec(),
-            )),
+            Some(file) => Ok(Some(storage.load_asset_bytes(tenant, file).await?.to_vec())),
             None => Ok(None),
         }
     };

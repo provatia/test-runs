@@ -7,7 +7,7 @@ Defines how results of the kernel reach the grade book of a learning platform th
 ## Requirements
 
 ### Requirement: Score publication
-For an attempt whose test declares a `SCORE` maximum above 0, the tool SHALL publish a score each time its result is created awaiting external scoring, finalised, or revised, to each line item of its launches: the `lineitem` of a launch's Assignment and Grade Services claim, with which the launch is associated (Assignment and Grade Services 2.0 section 3.1), when the claim carries the scope `https://purl.imsglobal.org/spec/lti-ags/scope/score`. For any other attempt it SHALL publish none.
+For an attempt whose test declares a `SCORE` maximum above 0, the tool SHALL publish a score each time its result is created awaiting external scoring, finalised, or revised, to each line item of its launches: the `lineitem` of a launch's claim of Assignment and Grade Services 2.0 (section 3.1), when the claim carries the scope `https://purl.imsglobal.org/spec/lti-ags/scope/score`. For any other it SHALL publish none, but one without points after one sent before, to clear that (section 3.4.4).
 
 #### Scenario: Machine-scored attempt completes
 - **WHEN** the result of a learner's attempt is finalised with a score of 8 out of 10
@@ -24,6 +24,10 @@ For an attempt whose test declares a `SCORE` maximum above 0, the tool SHALL pub
 #### Scenario: Claim without the score scope
 - **WHEN** an attempt is completed whose launch carried an Assignment and Grade Services claim with `lineitem` `https://platform.example/lineitems/7/lineitem` and only the scope `https://purl.imsglobal.org/spec/lti-ags/scope/lineitem`
 - **THEN** the tool publishes no score, keeps none waiting, and logs nothing about it
+
+#### Scenario: Maximum taken away by a correction
+- **WHEN** a line item has received a learner's score of 8 out of 10, and the delivery is rescored with a version of its test that declares no maximum for `SCORE`
+- **THEN** the learning platform receives a score without `scoreGiven`
 
 #### Scenario: Read past events of other types
 - **WHEN** the tool's read of the event log returns no event and a position past events of types the tool does not publish
@@ -104,6 +108,13 @@ The tool SHALL give each score it sends a `timestamp`, with millisecond precisio
 - **WHEN** the learning platform accepts a score with the timestamp `2026-12-07T10:00:00.000Z`, and the tool stops before deleting the score and sends it again after it restarts
 - **THEN** the send after the restart carries the timestamp `2026-12-07T10:00:01.000Z`
 
+### Requirement: Time of submission
+Each score SHALL name when its attempt was completed as its `submission.submittedAt`, with millisecond precision, since Assignment and Grade Services 2.0 section 3.4.10.2 has the tool "include the submittedAt in subsequent score updates". Canvas takes a score that names another time, or none, for a further submission made as it arrives: late after the due date, and refused beyond the attempts that the assignment allows.
+
+#### Scenario: Score of a result revised later
+- **WHEN** an attempt was completed at `2026-12-07T09:40:00Z`, and the kernel records a revision of its result at `2026-12-07T10:00:00Z`
+- **THEN** the score of the revision carries the `timestamp` `2026-12-07T10:00:00.000Z` and the `submittedAt` `2026-12-07T09:40:00.000Z`
+
 ### Requirement: Scores of launches not recorded
 The tool SHALL publish the score of an attempt the kernel started for a launch, once for each change of its result, whether it reads the result's event before or after it has recorded the attempt, or never records it because it stopped or the kernel's answer did not arrive. It SHALL store what a launch's scores need before its first request to the kernel for the learner, and SHALL wait for no launch while it reads events. A launch SHALL be recorded though the learner's browser has left.
 
@@ -183,19 +194,23 @@ The tool SHALL publish at most 8 scores of one learning platform at once on an i
 - **WHEN** the tool is sending a score to a learning platform that takes the connection and does not answer, and the kernel records the `candidate.erased` event of another attempt
 - **THEN** the tool deletes the attempt erased while the score is still being sent
 
-### Requirement: Learning platform held as a whole
-A failure that every score of a learning platform shares SHALL hold them all for one wait on the schedule of "Retrying a score": no answer from the learning platform or the kernel, no access token, a client assertion not signed, or a 401 or 403 from the kernel. The tool SHALL then try one score, another than the last while others wait, and the others once it is answered. The failure SHALL count as the first of every waiting score that had none.
+### Requirement: Scores held together
+A failure that scores share SHALL hold them for one wait on the schedule of "Retrying a score": those of a deployment, when the token endpoint refuses it with a 4xx status other than 408 and 429; all of the learning platform, when that or the kernel does not answer, no access token comes otherwise, or the kernel answers 401 or 403. The tool SHALL then try one, not the last one tried while others wait, and all once it is answered. The failure SHALL count as the first of each held that had none.
 
 #### Scenario: Learning platform that does not answer
 - **WHEN** 20 scores wait for a learning platform at whose address nothing accepts a connection
 - **THEN** the tool tries one of them, and one again 1, 2, 4, and 8 minutes after each failure, and logs each failure once
+
+#### Scenario: Access token refused to one deployment
+- **WHEN** 20 scores of a deployment wait and then one of another, and the token endpoint refuses an access token to the first deployment alone
+- **THEN** the tool tries one of the 20, and the learning platform receives the score of the other deployment without a wait
 
 #### Scenario: Access token refused
 - **WHEN** the learning platform's token endpoint answers 401 to the tool's request for an access token
 - **THEN** the score stays waiting and is retried on the schedule, and the tool logs a warning naming the learning platform
 
 ### Requirement: Retrying a score
-The tool SHALL retry a score whose publication failed for any cause other than those for which "Discarding a waiting score" deletes it, such as an unreachable kernel or learning platform, a timeout, or a 5xx status. It SHALL wait 1 minute before the first retry, so that a brief outage delays a score by about a minute, and twice the previous wait before each next, up to 1 hour. It SHALL hold a score back alone, unless "Learning platform held as a whole" applies.
+The tool SHALL retry a score whose publication failed for any cause other than those for which "Discarding a waiting score" deletes it, such as an unreachable kernel or learning platform, a timeout, or a 5xx status. It SHALL wait 1 minute before the first retry, so that a brief outage delays a score by about a minute, and twice the previous wait before each next, up to 1 hour. It SHALL hold a score back alone, unless "Scores held together" applies.
 
 #### Scenario: Learning platform temporarily unavailable
 - **WHEN** the learning platform's score service answers 503 to a score four times and then accepts it
@@ -214,7 +229,7 @@ The tool SHALL retry a score whose publication failed for any cause other than t
 - **THEN** the score stays waiting and is retried on the schedule, and the tool logs a warning naming the learning platform
 
 ### Requirement: Discarding a waiting score
-The tool SHALL delete a waiting score only: once it is published or a later score replaces it, as "Score order" states; once the score service answers it with a 4xx status other than 401, 403, 408, and 429, or the kernel answers 404 for its result or attempt, logging a `warning`; 7 days after its first failure, logging a `warning` that it was not published; and with its attempt, as "Erasure of a candidate's attempts" in `specs/lti/personal-data` states.
+The tool SHALL delete a waiting score only: once it is published or a later score replaces it, as "Score order" states; once the score service answers it with a 4xx status other than 401, 403, 408, and 429, or the kernel answers 404 for its result or attempt, logging a `warning`; 7 days after its first failure, logging a `warning` that it was not published; and with its attempt, as "Attempts erased or deleted" in `specs/lti/personal-data` states.
 
 #### Scenario: Score refused by the learning platform
 - **WHEN** the learning platform's score service answers 400 to a score

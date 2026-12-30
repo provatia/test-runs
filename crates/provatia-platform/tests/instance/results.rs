@@ -3,6 +3,7 @@
 use axum::extract::RawQuery;
 use axum::routing::MethodRouter;
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use reqwest::Url;
 use serde_json::{Value, json};
 
@@ -16,13 +17,10 @@ pub(crate) fn kernel_with_results(results: MethodRouter) -> Router {
 
 /// The description of a test of no items, which lets a review show solutions.
 pub(crate) fn description() -> Value {
-    json!({
-        "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
-        "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
-        "adaptive_sections": [], "features": [], "vendor_extensions": [], "plays_sound": false,
-        "items": [],
-        "structure": { "time_limits": {}, "shows_solutions": true, "parts": [] },
-    })
+    answer(
+        "ContentDescription",
+        json!({ "title": "Mars", "qti_identifier": "mars", "structure": { "shows_solutions": true } }),
+    )
 }
 
 /// A page of the final results of the attempts that the request names, 100 at
@@ -41,13 +39,14 @@ pub(crate) fn final_results(RawQuery(query): RawQuery, score: impl Fn(&str) -> f
         .into_iter()
         .map(|attempt| {
             let score = score(&attempt);
-            json!({
-                "attempt": attempt, "delivery": "dlv_1", "scored_test_version": 1,
-                "status": "final", "revision": 1,
-                "reason": "completion", "revised_at": "2027-01-11T09:41:07Z",
-                "completed_at": "2027-01-11T09:41:07Z",
-                "test_outcomes": { "SCORE": { "base": { "float": score } } },
-            })
+            answer(
+                "AttemptResult",
+                json!({
+                    "attempt": attempt, "status": "final", "revised_at": "2027-01-11T09:41:07Z",
+                    "completed_at": "2027-01-11T09:41:07Z",
+                    "test_outcomes": { "SCORE": { "base": { "float": score } } },
+                }),
+            )
         })
         .collect();
     Json(json!({ "data": results, "next_cursor": null }))

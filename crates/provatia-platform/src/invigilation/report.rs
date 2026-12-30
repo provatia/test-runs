@@ -22,7 +22,7 @@ use utoipa::ToSchema;
 use super::breaks::{self, EntryBreak};
 use super::incidents::{self, Incident, IncidentQuery};
 use super::interventions::{self, Act};
-use super::observation::{ROOM_INVALID, RoomFilter};
+use super::observation::RoomFilter;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorize, authorized};
@@ -549,9 +549,8 @@ const NOT_FINISHED: &str = "The examination is not closed: `examination_not_clos
         (status = 200, description = "The report", body = Report, headers(
             ("ETag" = String, description = "The entity tag of what a signature of the report is of"),
         )),
-        (status = 403, description = "No assignment of the staff member covers the room or, where none is named, every room: `not_assigned`"),
+        (status = 403, description = "no assignment of the staff member covers the room or, where none is named, every room: `not_assigned`"),
         (status = 409, description = NOT_FINISHED),
-        (status = 422, description = ROOM_INVALID),
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
 )]

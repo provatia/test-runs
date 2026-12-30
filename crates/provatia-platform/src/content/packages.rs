@@ -143,6 +143,7 @@ fn imported<I: fmt::Display>(
         companion_materials: imported
             .companion_materials
             .into_iter()
+            .flatten()
             .map(CompanionMaterialKind::from)
             .collect(),
     })
@@ -305,13 +306,17 @@ impl ExportRequest {
     }
 
     /// The content the kernel exports for the request.
-    fn content(&self) -> ExportContent<'_> {
+    fn content(&self) -> ExportContent {
         match self {
-            Self::TestVersion(test, version) => ExportContent::TestVersion {
-                test,
-                test_version: *version,
+            Self::TestVersion(test, version) => ExportContent {
+                test: Some(test.to_string()),
+                test_version: Some(*version),
+                items: None,
             },
-            Self::ItemVersions(items) => ExportContent::ItemVersions { items },
+            Self::ItemVersions(items) => ExportContent {
+                items: Some(items.clone()),
+                ..ExportContent::default()
+            },
         }
     }
 

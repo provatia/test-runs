@@ -19,7 +19,7 @@ use utoipa::ToSchema;
 
 use super::authentication::Candidate;
 use super::portable::{self, PortableInteraction};
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code};
 use crate::asset_urls::{self, AssetUrls};
 use crate::attempts::accommodations::read_stored;
 use crate::attempts::plan::DeliveredItem;
@@ -148,9 +148,8 @@ struct ReviewedItem {
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for")),
     responses(
         (status = 200, description = "The review", body = AttemptReview),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is not completed: `attempt_not_completed`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`"),
+        (status = 409, description = "The attempt is not completed: `attempt_not_completed`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),

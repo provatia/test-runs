@@ -649,6 +649,27 @@ async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_afte
     assert!(closed.get("rank_given_at").is_none(), "{closed}");
 }
 
+/// platform/results-release#Result of an attempt that staff ended
+#[tokio::test]
+async fn whoever_staff_ended_reads_their_result_and_has_no_attempt_left() {
+    let mut members = at_completion("score");
+    members["attempt_limit"] = json!(2);
+    let files = provatia_service_testing::content::files();
+    let published = Published::by_administrator((&files, 1), &members).await;
+    let (entry_token, ..) = started(&published, 0).await;
+    let entry = published.codes[0].0;
+    let terminated = published.act(&format!("entries/{entry}/termination")).await;
+    assert_eq!(terminated.status(), StatusCode::OK, "{}", terminated.text());
+    read_results(&published, &entry_token).await;
+
+    let (entered, token) = published.entered(entry).await;
+
+    assert_eq!(entered["state"], "completed");
+    let results = read_results(&published, &token).await;
+    assert_eq!(results["results"].as_array().map(Vec::len), Some(1));
+    assert_eq!(results["attempts_left"], 0);
+}
+
 /// A result its candidate may cancel is released as they keep it, and shows
 /// them the solutions then (`specs/platform/results-release` "Solutions at
 /// completion").

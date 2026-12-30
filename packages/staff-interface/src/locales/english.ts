@@ -169,7 +169,7 @@ export const ENGLISH = {
     kernel_unavailable:
       "The service that holds the tests and the answers did not respond. Try again.",
     last_administrator:
-      "This is the last administrator. Make someone else one first.",
+      "No other administrator can sign in yet. Make someone else one, and wait until they have set up their sign-in.",
     missing_scope:
       "Your roles do not let you do this. They may have changed: reload the page.",
     no_open_attempt: "They are not writing any more.",
@@ -369,6 +369,16 @@ export const ENGLISH = {
       `Section ${section} gives each candidate ${shown(select)} of ${counted(items, "question")}, and their points differ.`,
     evened: "With a score out of 100, everybody's full score is the same.",
     even: "Score out of 100",
+  },
+  /** What the scores of a test are called that it gives no label. */
+  scores: {
+    total: "Total",
+    passed: "Passed",
+    /** One whose name another has, with the sections it is the score of. */
+    ofSections: (name: string, first: number, last: number) =>
+      first === last
+        ? `${name} (section ${String(first)})`
+        : `${name} (sections ${String(first)} to ${String(last)})`,
   },
   order: {
     moveUp: (name: string) => `Move ${name} up`,
