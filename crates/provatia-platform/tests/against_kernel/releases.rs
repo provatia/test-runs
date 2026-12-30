@@ -440,7 +440,7 @@ async fn the_first_release_lets_the_released_review_and_ends_every_earlier_token
         // while it was stopped, which no request can stage: the attempt
         // open, and a candidate session token the kernel accepts.
         let attempt: String = sqlx::query_scalar(
-            "UPDATE entry_attempts SET completed_at = NULL, completed_by = NULL WHERE entry_id = $1
+            "UPDATE entry_attempts SET completed_at = NULL, attempt_end = NULL WHERE entry_id = $1
              RETURNING attempt_id",
         )
         .bind(left_out.uuid())
