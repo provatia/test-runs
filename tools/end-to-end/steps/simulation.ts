@@ -275,23 +275,25 @@ function named(number: QuestionNumber): string {
 
 /** The question shown, while it is question `number`. */
 export function question(page: Page, number: QuestionNumber): Locator {
-  return page.getByRole("region", {
-    name: new RegExp(`^${named(number)}( of \\d+)?$`),
+  return page.locator('provatia-player [part="item"]').filter({
+    has: page.locator("#item-label", {
+      hasText: new RegExp(`^\\s*${named(number)}( of \\d+)?\\s*$`),
+    }),
   });
 }
 
 /**
- * Expects the question shown to be question `number` of `count`, as the name
- * of its region says in every test part.
+ * Expects the question shown to be question `number` of `count`, as the first
+ * words of its region say in every test part.
  */
 export async function expectPlace(
   page: Page,
   number: QuestionNumber,
   count: number,
 ): Promise<void> {
-  await expect(
-    page.locator('provatia-player [part="item"]'),
-  ).toHaveAccessibleName(`${named(number)} of ${String(count)}`);
+  await expect(page.locator("provatia-player #item-label")).toHaveText(
+    `${named(number)} of ${String(count)}`,
+  );
 }
 
 /** Opens question `number` of `count` from the list of questions. */
