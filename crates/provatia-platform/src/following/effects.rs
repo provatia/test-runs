@@ -114,8 +114,8 @@ pub(super) struct Revision {
     /// What is kept of its result, unless the kernel holds it no more.
     pub(super) read: Option<ReadOutcomes>,
     /// The keys of the items of its result of which a rescoring may have
-    /// changed which marks count.
-    pub(super) rescored: Vec<String>,
+    /// changed which marks count, each with whether it let their scores go.
+    pub(super) rescored: Vec<(String, bool)>,
 }
 
 /// The end of a rescoring.
@@ -381,7 +381,7 @@ async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Eff
     if let Some(attempt) = completed_attempt(event) {
         return completion(asking, named, (event, attempt)).await;
     }
-    Ok(revision(asking, named, event).await?)
+    revision(asking, named, event).await
 }
 
 /// The effect of `event`, which completes `attempt`.
@@ -461,7 +461,7 @@ async fn ask_of_completed(
     if let Some((delivery, delivered)) = at_completion
         && completion.awaiting.is_empty()
         && let Some(with_abilities) =
-            cohort_scoring::write_abilities(client, delivered, delivery, (attempt, entry.id))
+            cohort_scoring::write_abilities(asking.tenant, delivered, delivery, (attempt, entry.id))
                 .await?
     {
         result = with_abilities;
@@ -534,7 +534,7 @@ async fn revision(
     asking: &Asking<'_>,
     named: &Named,
     event: &Event,
-) -> Result<Effect, RequestError> {
+) -> Result<Effect, TenantError> {
     // The resource of `result.finalized` and `result.revised` is the result,
     // and its state names the attempt.
     let Some((entry, attempt)) = event
@@ -564,11 +564,12 @@ async fn revision(
     let is_rescoring =
         (result.as_ref()).is_some_and(|result| result.reason == RevisionReason::Rescored);
     let rescored = (result.into_iter().flat_map(|result| result.items))
-        .filter(|item| {
+        .filter_map(|item| {
             let mut responses = responses.into_iter().flatten();
-            responses.any(|response| response.is_rescored_in(item, is_rescoring))
+            let response = responses.find(|one| one.is_rescored_in(&item, is_rescoring))?;
+            let is_let_go = response.is_let_go_in(&item);
+            Some((item.key, is_let_go))
         })
-        .map(|item| item.key)
         .collect();
     Ok(Effect::Revision(Revision {
         entry,
@@ -590,7 +591,7 @@ async fn revised_abilities(
     named: &Named,
     entry: &Entry,
     result: &AttemptResult<Vec<ScoredItem>>,
-) -> Result<Option<AttemptResult<Vec<ScoredItem>>>, RequestError> {
+) -> Result<Option<AttemptResult<Vec<ScoredItem>>>, TenantError> {
     let Some(delivered) = named.examinations.get(&result.delivery) else {
         return Ok(None);
     };
@@ -601,7 +602,7 @@ async fn revised_abilities(
         return Ok(None);
     }
     cohort_scoring::write_abilities(
-        asking.client,
+        asking.tenant,
         delivered,
         &result.delivery,
         (&result.attempt, entry.id),

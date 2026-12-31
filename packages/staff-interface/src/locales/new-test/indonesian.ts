@@ -68,7 +68,7 @@ export const INDONESIAN: typeof ENGLISH = {
     unknownScoring: "Ada soal yang nilai jawaban salahnya tidak diketahui",
     asks: (points) => `Harus tepat ${shown(points)} poin.`,
     refused: (question) =>
-      `${question} tidak bisa dipakai lagi di sini: soalnya sudah diubah atau dihapus. Pilih yang lain.`,
+      `“${question}” tidak bisa dipakai lagi di sini: soalnya sudah diubah atau dihapus. Pilih yang lain.`,
     kept: "Pilihan Anda tersimpan di browser ini. Untuk beberapa hari atau bersama rekan, pakai kumpulan soal.",
     startOver: "Buang dan mulai dari awal",
     discarded: "Pilihan Anda dibuang.",

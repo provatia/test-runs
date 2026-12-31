@@ -64,16 +64,17 @@ GRANT SELECT, INSERT, DELETE,
     TO provatia_platform_organization;
 
 -- What a result held before the rescorings that have not ended: its numeric
--- outcomes, as entry_attempts keeps them, NULL where its processing had
--- stopped, and the rank of its entry, where the entry was ranked by it. No key
--- leads from here, or from rescoring_changes, to an entry, as none does from
--- entry_ranks.
+-- outcomes, as entry_attempts keeps them, NULL where they did not count, as
+-- while its cohort score was being computed, whether it awaited a mark, and the
+-- rank of its entry, where the entry was ranked by it. No key leads from here,
+-- or from rescoring_changes, to an entry, as none does from entry_ranks.
 CREATE TABLE results_before_rescoring (
     organization_id  uuid    NOT NULL,
     examination_id   uuid    NOT NULL,
     attempt_id       text    NOT NULL,
     entry_id         uuid    NOT NULL,
     numeric_outcomes jsonb   CHECK (jsonb_typeof(numeric_outcomes) = 'object'),
+    awaited_mark     boolean NOT NULL,
     rank             integer CHECK (rank >= 1),
     PRIMARY KEY (organization_id, examination_id, attempt_id),
     FOREIGN KEY (organization_id, examination_id) REFERENCES rescoring_comparisons ON DELETE CASCADE

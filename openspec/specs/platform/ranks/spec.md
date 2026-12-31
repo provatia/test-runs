@@ -168,7 +168,7 @@ An entry whose deciding result is final and holds NULL as the rank's first outco
 - **THEN** the other two have the ranks 1 and 2, of 2 ranked, and the third has no rank, and its candidate reads neither one still to come nor a place as to the cut
 
 ### Requirement: Reading why an entry has no rank
-The results of an examination returned to a request with `results:read` SHALL say of each attempt whether a request terminated it. A candidate who reads their rank SHALL read that it is still to come while their entry is to be ranked and has none, before the close and after it, and SHALL NOT where "No rank of a terminated attempt" or "No rank without a score" leaves it without one.
+The results of an examination returned to a request with `results:read` SHALL say of each attempt whether a request terminated it. A candidate who reads their rank SHALL read that it is still to come while their entry is to be ranked and has none, before the close and after it, and SHALL NOT where "No rank of a terminated attempt" or "No rank without a score" leaves it without one, or where the kernel holds no result of it any more.
 
 #### Scenario: Terminated attempt read by staff
 - **WHEN** an administrator reads the results of an examination that ranks, in which an invigilator terminated the attempt of one entry and a close on request ended that of another

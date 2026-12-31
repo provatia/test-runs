@@ -72,7 +72,7 @@ export const ENGLISH = {
       "This test was created before your last changes, which are kept in the template. Exchange its questions here, or delete it and create it again.",
     asks: (points: number) => `It takes exactly ${counted(points, "point")}.`,
     refused: (question: string) =>
-      `${question} cannot stand here any more: it was changed or deleted. Choose another.`,
+      `“${question}” cannot stand here any more: it was changed or deleted. Choose another.`,
     kept: "Your choices are kept in this browser. For several days, or with a colleague, use a question set.",
     startOver: "Discard and start over",
     discarded: "Your choices are discarded.",

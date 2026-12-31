@@ -23,6 +23,7 @@ const AWAITED: PartScheduleSnapshot = {
   status: {
     awaiting_test_part: {
       identifier: "english",
+      number: 2,
       title: "Bahasa Inggris",
       opens_at: "2026-12-19T02:25:00Z",
     },
@@ -30,7 +31,7 @@ const AWAITED: PartScheduleSnapshot = {
 };
 
 /** The part that closed before the candidate started. */
-const MATH = { identifier: "math", title: "Matematika Dasar" };
+const MATH = { identifier: "math", title: "Matematika Dasar", number: 1 };
 
 /** The part schedule of `story`. */
 function render(story: Arguments): HTMLElement {
@@ -83,6 +84,7 @@ export const Untitled: Story = {
         ...AWAITED.status,
         awaiting_test_part: {
           identifier: "english",
+          number: 2,
           opens_at: "2026-12-19T02:25:00Z",
         },
       },
@@ -131,11 +133,12 @@ export const RightToLeft: Story = {
       status: {
         awaiting_test_part: {
           identifier: "reading",
+          number: 2,
           title: "القراءة",
           opens_at: "2026-12-19T02:25:00Z",
         },
         test_parts_closed_before_start: [
-          { identifier: "math", title: "الرياضيات" },
+          { identifier: "math", title: "الرياضيات", number: 1 },
         ],
       },
     },

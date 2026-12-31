@@ -318,6 +318,8 @@ A formula comes as text on one line, such as "1/3", with "[formula]" behind it, 
 
 **… to check**, above the rest, lists what was stored and will not work: a question on which nobody can score, whose key has an answer that nobody can give, or that comes with a calculator or a document, which Provatia does not show to candidates. Open it to read what is wrong.
 
+What an imported test itself says at its end, such as who has passed, candidates read above their answers, and only where the examination lets them read these.
+
 A package imported again gives a new version to each question that changed; the others stay as they were. Examinations keep the version they were given.
 
 **… put back to an earlier version** stands first where the package is older than what is here: it undid a change made since, such as a corrected key. Press **See version …** to see the version it replaced, and make it again where it was right.
@@ -495,7 +497,7 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | | **Candidates read the marker's comment** | With their result, where a marker wrote one. A comment written before you tick this never comes with it |
 | | **Rank**, **Entries within a cut pass to the next stage** | Ranks the entries of every room together, by up to 5 scores, and marks a cut. The list of results shows the first of these scores beside each rank. A rank follows each new result within 30 seconds, and a candidate whose score has just changed has none until then. Candidates who see their result as they end see the rank so far with it. Of several attempts the last ranks a candidate, or the first where they see the solutions with their result. For a rank within each formation, make one examination for each |
 | | **Issue each final result as a score report** | A signed report the candidate downloads and you [print](#print-the-score-reports), which anyone checks by its number |
-| **Cohort scores** | **Change the cohort scores** | Scores computed over every candidate after the close, for an administrator, or an invigilator who is also an author. A test made from a template brings its own. A standardised score, as in a tryout of UTBK, compares the candidates of one examination alone, and the same answers give another score in another: hold the sessions you compare [in one](#hold-it-in-several-rooms). For an imported test, choose the JSON file that came with it: the screen shows its scores and what they change before you press **Use these scores**. Such a file holds: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
+| **Cohort scores** | **Change the cohort scores** | Scores computed over every candidate after the close, for an administrator, or an invigilator who is also an author. A test made from a template brings its own. A standardised score, as in a tryout of UTBK, compares the candidates of one examination alone, and among fewer than 30 says little, while the same answers give another score in another: hold the sessions you compare [in one](#hold-it-in-several-rooms). An ability, as in TKA, rests on the answers of the candidate alone and on the discrimination and the difficulty that each question declares, without the constant 1.702: it is the likeliest value from -4 to 4 of a two-parameter logistic model, before which abilities are normally distributed around 0. It takes questions that are right or wrong, and nothing between. For an imported test, choose the JSON file that came with it: the screen shows its scores and what they change before you press **Use these scores**. Such a file holds: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
 | **Score board** | **Show the score board** | A public page of released results by entry number, without names. It needs results that candidates see **As soon as they end** |
 
 Only an administrator, or an invigilator with the role **Results** too, lets candidates cancel, issues score reports, and shows the score board. To anyone else the screen shows how these stand.
@@ -520,7 +522,7 @@ Publishing gives each candidate an access code, and fixes some settings for good
 3. Where the examination shares questions with another, the screen names it and asks once more.
 4. "Published. Each candidate has a code." appears.
 
-Where a section gives each candidate some of its questions, and these are worth different points, the page says before that "Candidates' papers are worth 18 to 23 points.", for example. Who draws the easier questions can then reach fewer points. Press **Score out of 100**, and everybody's full score is the same. This needs the role Author too.
+Where a section gives each candidate some of its questions, and these are worth different points, the page says before that "Candidates' papers are worth 18 to 23 points.", for example. Who draws those of few points can then reach fewer. Press **Score out of 100**, and everybody's full score is the same. This needs the role Author too. It does not even out how hard the questions are: put easy and hard ones in sections of their own, and draw from each. Drawn together, chance decides who gets the easy ones, and so who passes or ranks higher. The page says that of every such section where the examination has a rank or a pass mark, also when all questions give the same points.
 
 A question that turns out wrong can still be [corrected](#correct-a-question), before the day and after it.
 
@@ -568,7 +570,7 @@ On a published examination, press **Share the codes**, or open **Access codes**.
 
 Candidates who use a device of their own need Chrome or Edge 135, Firefox 136, Safari 16.4, or a later version, and on an iPhone or iPad iOS 16.4 or later. Tell them before the day, and have them open the address on it: the page should ask for the code.
 
-**Reading aloud** uses a voice of the device, which needs one for the language of the test. Where it has none, the candidate is told so, and nothing is read. On Windows, press the Windows logo key, Ctrl, and N, choose to add voices, press "Add voices" under "Manage voices", and choose the language. Do so before the day on each computer at which such a candidate sits.
+**Reading aloud** uses a voice of the device, which needs one for the language of the test. Where it has none, the candidate is told so, and nothing is read. A voice that Chrome or Edge fetches from the network does not count, as the question would go to its maker. On Windows, press the Windows logo key, Ctrl, and N, choose to add voices, press "Add voices" under "Manage voices", and choose the language. Do so before the day on each computer at which such a candidate sits.
 
 | To | Do |
 |---|---|
@@ -709,6 +711,8 @@ The marks of someone you untick still count, and they are given no more answers.
 
 Whoever is ticked and was deactivated since, or lost the role, stands there with "Can no longer mark." When that is so of everyone ticked, the answers wait for an administrator, and the page says so: tick somebody else.
 
+Where several people have marked the same question, **Marking** on the examination's page lists them for you as an administrator below the questions: how many marks each gave, their mean from 20 marks on, how often they decided between two others' marks, and how many responses they left to another marker, under the mean of all marks. Nobody else sees it. Unless two markers marked the same answers, a difference may be chance: among a few dozen essays of 10 points, equally strict markers can lie a point apart. Read some of the answers before you talk to a marker.
+
 ## Results
 
 Administrators and the role **Results**. On the examination's page, press **Results**. The lead says how many are to release, how many are not final yet, and how many are released.
@@ -827,6 +831,8 @@ Released results change too. A mark stays, unless the version does not allow it,
 A candidate whose score stayed may have another rank, because others moved. A cancelled result whose score changed says "Cancelled by the candidate", and stays cancelled until they keep it: they may have chosen on the old score, so tell them that the same code now shows the new one and lets them keep it, at any time. Once kept, it is released as any other. In an examination with cohort scores the list follows once these are computed again, within a minute.
 
 Until then its results say "Waits for the cohort scores", and still have no score. That lasts while an answer waits for a marker again, or where the scores could not be computed: **Cohort scores** on the examination's page says why, and what to do.
+
+Neither **Rescore** nor **Compute them again** is taken while someone whose result is released has no score that the cohort scores are computed from, such as an interview set to **No …** since: everyone else's cohort score would change with it. The page leads to that result. Give the score, or [withdraw the candidate](#withdraw-a-result), and repeat it.
 
 Some imported questions keep an old score, and so does [what a CAT engine computed](#when-a-score-comes-from-a-cat-engine). **Results** then says "The rescoring left an old score in … results."
 

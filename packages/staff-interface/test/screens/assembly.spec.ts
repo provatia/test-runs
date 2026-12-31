@@ -662,8 +662,11 @@ test("items are ordered by pointer, and an imported test is not offered to be ch
   const mark = await importMarkedPackage();
   await page.goto("/item-bank/assembly");
   await findItems(page, mark);
-  await page.getByRole("button", { name: `Add ${mark} Moons of Mars` }).click();
-  await page.getByRole("button", { name: `Add ${mark} Larger moon` }).click();
+  for (const title of [`${mark} Moons of Mars`, `${mark} Larger moon`]) {
+    await page
+      .getByRole("button", { name: ITEM_BANK.assembly.addItem(title) })
+      .click();
+  }
   await page
     .getByRole("button", { name: `Move ${mark} Larger moon up` })
     .click();

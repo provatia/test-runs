@@ -39,32 +39,32 @@ import { ReportsDownload } from "./reports-download.tsx";
 import {
   CohortScoresAwaited,
   useScoresAtWork,
-  useUntilEnded,
+  useWorkOnScores,
 } from "./scores-at-work.tsx";
 import { resultsWorkbook, takesAnswers } from "./workbook.ts";
 
 /**
- * What is at work on the results of `examination`: on its scores, or the count
- * of its right answers, when `onEnded` is called once it has ended. Once the
- * scores stand, it says how much the last rescoring changed, which leads to
- * the changes.
+ * What is at work on the results of `examination`, on its scores or the count
+ * of its right answers, with `onChanged` called as it begins and as it ends.
+ * Once the scores stand, it says how much the last rescoring changed, which
+ * leads to the changes.
  */
 function Progress({
   examination,
-  onEnded,
+  onChanged,
 }: {
   readonly examination: Loaded<ExaminationInFull>;
-  readonly onEnded: () => void;
+  readonly onChanged: () => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().results;
   const { value } = examination;
   const last = value?.last_rescoring;
   const isCounting = value?.counting_right_answers === true;
   const said = useScoresAtWork(value);
-  useUntilEnded(
+  useWorkOnScores(
     said === undefined ? (isCounting ? "answers" : undefined) : "scores",
     examination,
-    onEnded,
+    onChanged,
   );
   return (
     <p role="status">
@@ -236,6 +236,7 @@ export function ExaminationResults({
     state,
     title,
     results_released: releasedBy,
+    candidates_may_cancel: mayCancel,
     cohort_scores: cohortScores,
   } = examination.value;
   const {
@@ -256,7 +257,13 @@ export function ExaminationResults({
       lead={
         <p>
           {[
-            ...(final.length === 0 ? [] : [words.readyCount(final.length)]),
+            ...(final.length === 0
+              ? []
+              : [
+                  mayCancel && state === "published"
+                    ? words.finalCount(final.length)
+                    : words.readyCount(final.length),
+                ]),
             ...(notFinal === 0 ? [] : [words.notFinalCount(notFinal)]),
             ...(released === 0 ? [] : [words.releasedCount(released)]),
             ...(state === "published" && releasedBy === "by_staff"
@@ -351,7 +358,7 @@ export function ExaminationResults({
           />
         </div>
       ) : null}
-      <Progress examination={examination} onEnded={reload} />
+      <Progress examination={examination} onChanged={reload} />
       <CohortScoresAwaited examination={examination.value} />
       {notRescored === 0 ? null : (
         <div className="staff-section">

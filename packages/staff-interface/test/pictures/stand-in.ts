@@ -20,6 +20,7 @@ import type {
   LastMark,
   ListedContent,
   ListedExamination,
+  MarkersCompared,
   MarkingProgress,
   MarksOfResponse,
   Me,
@@ -232,6 +233,7 @@ const TEST: Test = {
   },
   device_check: "none",
   shows_solutions: true,
+  draws_items: false,
 };
 
 /** The examination that is open, with two rooms. */
@@ -1115,7 +1117,7 @@ const MARKS: MarksOfResponse = {
 const ESSAY = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="sky" title="Why the sky is blue" time-dependent="false">
   <qti-response-declaration identifier="ESSAY" cardinality="single" base-type="string"/>
   <qti-item-body>
-    <qti-extended-text-interaction response-identifier="ESSAY">
+    <qti-extended-text-interaction response-identifier="ESSAY" data-least-words="50" data-greatest-words="100">
       <qti-prompt>Why is the sky blue?</qti-prompt>
     </qti-extended-text-interaction>
     <qti-rubric-block use="scoring" view="scorer"><qti-content-body><p>Give 5 for scattering that grows as the wavelength shrinks, 3 for scattering alone, and 0 otherwise.</p></qti-content-body></qti-rubric-block>
@@ -1165,10 +1167,12 @@ export const RESULT: ResultOfOneAttempt = {
   entry: ENTRIES[3]?.id ?? "",
   name: NAMES[3],
   reference: referenceOf(3),
+  attempts: [{ attempt: ATTEMPT, number: 1, ranked: false }],
   completed_at: "2027-01-08T03:31:00Z",
   withdrawn: false,
   withdrawals: [],
   status: "final",
+  cancellable: false,
   candidate_outcomes: outcomes(70),
   outcomes: outcomes(70),
   sections_cut_short: [],
@@ -1250,6 +1254,35 @@ const PROGRESS: MarkingProgress = {
     },
   ],
   last_mark: LAST_MARK,
+};
+
+/** The markers of its essay beside each other. */
+const COMPARED: MarkersCompared = {
+  markers_of_each: 1,
+  items: [
+    {
+      item: "sky",
+      title: "Why the sky is blue",
+      number: 12,
+      means: { SCORE: 3.24 },
+      markers: [
+        {
+          marker: identifier("stf", 1),
+          marks: 23,
+          decided: 0,
+          returned: 0,
+          means: { SCORE: 3.846 },
+        },
+        {
+          marker: identifier("stf", 2),
+          marks: 2,
+          decided: 0,
+          returned: 4,
+          means: {},
+        },
+      ],
+    },
+  ],
 };
 
 /** The access codes of the entries. */
@@ -1400,6 +1433,7 @@ function ofExamination(id: string): Answers {
       reportIn(searchParams.get("room")),
     [`${at}/marking-progress`]: PROGRESS,
     [`${at}/markers`]: { markers: [] },
+    [`${at}/markers/comparison`]: COMPARED,
     [`${at}/results`]: page(RESULTS),
     [`${at}/release`]: RELEASE,
     [`${at}/corrected-content`]: page(CORRECTED),

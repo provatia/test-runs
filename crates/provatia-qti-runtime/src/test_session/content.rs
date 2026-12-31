@@ -69,7 +69,6 @@ pub struct TestContent {
     /// The adaptive sections, each a member of a test part, in document
     /// order, each with the identifier of its test part.
     adaptive_sections: Vec<(Identifier, Identifier)>,
-    /// The time limits of the test.
     test_time_limits: Option<Limits>,
     /// The time limits of each test part, section, and item reference that
     /// declares them, by its identifier.
@@ -289,7 +288,8 @@ impl TestContent {
     /// against it ([`crate::TestSession::reevaluate`]): a session whose item
     /// was re-evaluated runs, and restores, only with content that carries
     /// the version, and one whose item was not only with content that does
-    /// not.
+    /// not. Of the instances of a reference in a section that selects with
+    /// replacement, one re-evaluated decides for all.
     ///
     /// # Errors
     ///
@@ -541,7 +541,6 @@ impl TestContent {
             .any(|section| self.is_adaptive(section))
     }
 
-    /// The time limits of the test.
     pub(crate) fn test_time_limits(&self) -> Option<Limits> {
         self.test_time_limits
     }
@@ -552,7 +551,6 @@ impl TestContent {
         self.time_limits.get(holder).copied()
     }
 
-    /// Whether the test has a test part with the identifier `identifier`.
     pub(crate) fn has_test_part(&self, identifier: &Identifier) -> bool {
         self.test_part(identifier).is_some()
     }
@@ -579,7 +577,6 @@ impl TestContent {
             .position(|part| part.identifier == *test_part)
     }
 
-    /// The test part `test_part`.
     fn test_part(&self, test_part: &Identifier) -> Option<&TestPart> {
         self.test
             .test_parts
@@ -756,7 +753,6 @@ pub(crate) struct Place {
     pub(crate) categories: Vec<Identifier>,
     /// The item session control in force for the reference's item.
     pub(crate) control: ItemControl,
-    /// The weights of the reference, by identifier.
     pub(crate) weights: BTreeMap<Identifier, f64>,
     /// The variable mappings of the reference: each outcome variable of its
     /// item by the name outcome processing knows it by.

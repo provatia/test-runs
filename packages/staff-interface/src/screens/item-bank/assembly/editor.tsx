@@ -45,6 +45,7 @@ import {
   changed,
   type Draft,
   type DraftSection,
+  hasPassScore,
   rulesIn,
   type SectionName,
   type StoredVersion,
@@ -336,7 +337,7 @@ export function AssemblyEditor({
           onChange={settings}
         />
         {unequal === undefined ? null : (
-          <UnequalPapers points={unequal}>
+          <UnequalPapers points={unequal} decides={hasPassScore(draft)}>
             <Button
               onPress={() => {
                 settings({ scale: "out_of_100" });

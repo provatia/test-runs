@@ -129,6 +129,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   choose_markers: "/examinations/:examination/markers",
   list_examinations_to_mark: "/examinations",
   read_marking_progress: "/examinations/:examination/marking",
+  compare_markers: "/examinations/:examination/marking",
   take_next_response: "/examinations/:examination/marking",
   take_next_adjudication: "/examinations/:examination/marking",
   get_taken_response: "/examinations/:examination/marking/:item/:taken",

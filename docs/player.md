@@ -37,7 +37,7 @@ The player tells the page what happens through events, which [`@provatia/player`
 
 | On | The page |
 |---|---|
-| `provatia-player-failed` with status 401 | Sets `token` to a new candidate session token of the same attempt. Answers on the device are sent with it. Where its server says that the attempt is over, it calls the player's `leaveEnded()` instead, which removes from the device what it holds of the attempt, and says whether every answer is saved and which questions' last change the kernel may not have |
+| `provatia-player-failed` with status 401 | Sets `token` to a new candidate session token of the same attempt. The answers on the device are sent with it, and what the page alone has: a comment being typed, unless another was written elsewhere since, and an answer that the device did not take. A page that places another player with the new token instead removes the first in the same task, or before: while the first still stands, the next takes up nothing of what it alone has. Where its server says that the attempt is over, it calls the player's `leaveEnded()` instead, which removes from the device what it holds of the attempt, and says whether every answer is saved and which questions' last change the kernel may not have |
 | `provatia-player-failed` with `isOpening` | Says that the test cannot be shown, as the kernel refused it and the player shows nothing. Without a connection there is no such event: the player says that the test is opening, and goes on trying |
 | `provatia-attempt-completed` | Goes on, as to a page of the course. Its `change` says what ended the attempt, and its `allSaved` whether the kernel took every answer, so that the page promises no more than that. It comes once the kernel has answered for the last one |
 
@@ -74,7 +74,7 @@ stateDiagram-v2
 | The attempt is suspended | Stays held, with what was typed or recorded until then, and is sent once the attempt resumes, also where the page was closed meanwhile |
 | The operator [suspends the tenant](kernel.md#suspending-a-tenant) | Stays held, and is sent within a minute of the reinstatement; the time goes on, and the candidate is told that the service is suspended and whom to ask |
 | The candidate takes a break | Is saved before the break starts; what is typed or recorded as it starts is held, and sent once the question is back |
-| The device cannot store it, or takes over 5 seconds to | Is sent from memory, and the page told through `provatia-player-failed` |
+| The device cannot store it, or takes over 5 seconds to | Is sent from memory, and the page told through `provatia-player-failed`. Where the candidate would read that their answers are kept, they read to leave the page open until this one is saved |
 | A proxy takes no body of its size | Stays held and unsent. The candidate is told of which question it is, and asked to give it again before going on, which would leave it unsaved; the end opens the first such question |
 | A file is given again while the first is being sent | Takes its place at once: the first is sent no more |
 | The time of a question ends while its file is being sent | Is sent no more, since the kernel would refuse it. The next question is shown at once, and the candidate is told where the file is not recorded |
@@ -130,6 +130,7 @@ The kernel decides every one of them, and the player follows with a request that
 | A lost connection is told after 3 seconds, and so is a move that is not answered yet | Most are back before the candidate could do anything |
 | A page shown again asks the kernel for the time left | The clock of a phone may stand still while it sleeps |
 | The time left goes up only where time is granted, or after an [outage](kernel.md#outages) of the kernel | An answer of the kernel that a stalled network brings late reports more than there is |
+| A time that others change by 30 seconds or more is told once, with what is left | The candidate may have hidden the clock, and a screen reader is not told as it jumps; an answer of the kernel is on its way for less |
 | A hidden page keeps its waiting request, one a minute | A suspension, the end of a break, and that of the attempt stand there as the candidate comes back |
 | Code of a question that did not load is told in its place, with "Try again" | The question would otherwise be missing without a word |
 | Code loaded later that has several files runs once links have brought them all, and a page that builds the player itself does the same or shows such a question in Safari only once it loads anew | WebKit, measured in 27.2, asks again for a module whose `import()` failed, but keeps the failure of one that it imports |
@@ -386,7 +387,7 @@ Where QTI leaves the presentation open:
 | Any whose item's `time-dependent` is true | Has a sentence above its question, while it takes an answer, that the time spent on it counts towards the score | QTI 3 Best Practices and Implementation Guide, 4.3 |
 | Portable custom | Is left at the second press of Next where it answers nothing | Its script may have failed, and the candidate could not go on |
 | Choice | Describes a checkbox by its place, "1 of 4" | WAI-ARIA 1.2 gives a checkbox no `aria-posinset` |
-| Order | Has no answer until a choice is first moved | The order shown first is the author's, as QTI 3.0.1, 2.4.1.2, notes |
+| Order | Has no answer until a choice is first moved, or "Answer with this order" beneath it is pressed; until then it says that the order is not the answer yet. Each move is told with the place it led to | The order shown first is the author's, as QTI 3.0.1, 2.4.1.2, notes |
 | Order of the class `qti-orientation-horizontal`, or of that `orientation` without a class of one | Has its choices side by side while all have room on one line, with "Left" and "Right" in the place of "Up" and "Down", and one under another elsewhere | On a second line, the place after the last of the first would be to neither side (INT-154) |
 | Match | Is a row for each choice of the first set: radio buttons where it takes one match, and a control for each match where it takes several | A candidate answers each as a question of its own |
 | Match of the class `qti-match-tabular` | Is a table while the longest words of its headings and a readable part of its statements have room, and rows elsewhere. Headings of up to three lines stay in sight as the rows go by. To a screen reader each statement is the same group in both, and each cell a radio button or a checkbox named by its heading | A table would scroll sideways on a narrow screen, and screen readers differ in how they reach the controls in the cells of an HTML table (shared vocabulary, 1.2.8.2; INT-153) |
@@ -407,6 +408,7 @@ Where QTI leaves the presentation open:
 | The same, as the candidate returns to it | Goes on from where it stopped in a stimulus or a rubric block, and plays once more in a question's own body | What is to be heard once in all, also after a reload, belongs in a media interaction with `max-plays`, whose plays the kernel counts |
 | Every audio and video | Has a control of its volume beside its controls, from 0 to 100% in steps of 10%, which shows 0% while content mutes it, and starts at the volume set last, there, at the browser's own controls, or in the device check of the start page | A recording of a test of listening is heard at one volume throughout, and the browser's own control has neither those steps nor a name with its value |
 | Every audio and video, where the browser leaves the volume to the buttons of the device, as an iPhone does | Has no control of its volume | It would move and change nothing |
+| Drawing | Has a control that takes back the last line, as one finger draws on the canvas and scrolls nothing | A swipe that was meant to scroll would else cost the whole drawing |
 | Drawing | Is recorded in the format of its canvas, or in PNG where the browser does not write that format | INT-035 |
 | Text bound to a number | Takes no text that is no number, such as one with a decimal comma, nor, where the language of the question or of the interface marks thousands with a point, one such as 1.500, which may mean 1500 or 1.5; says beside the field that it is not saved, and how to write it | The kernel would record no answer, or one that the candidate did not mean. A question of the staff interface that accepts a number with decimals binds the text itself, and takes a point or a comma |
 | End attempt | Submits nothing in a part submitted at once | Its responses are processed when the part ends |
@@ -497,7 +499,7 @@ A page whose content security policy restricts these allows them, as a `srcdoc` 
 
 ### The recording interaction
 
-QTI has no interaction that records sound, so a package states one as a portable custom interaction of the type identifier `urn:provatia:interaction:recording`, bound to a single `file` response, with `data-preparation-seconds` and `data-response-seconds`, and, where the candidate goes at a pace of their own, `data-begin-early` and `data-playback`. The player runs it with a component of its own, loaded when an item first uses it, and loads nothing of the module the package names for it, which serves another player:
+QTI has no interaction that records sound, so a package states one as a portable custom interaction of the type identifier `urn:provatia:interaction:recording`, bound to a single `file` response, with `data-response-seconds`, a number above 0, without which the kernel refuses the item, `data-preparation-seconds`, and, where the candidate goes at a pace of their own, `data-begin-early` and `data-playback`. The player runs it with a component of its own, loaded when an item first uses it, and loads nothing of the module the package names for it, which serves another player:
 
 ```mermaid
 stateDiagram-v2

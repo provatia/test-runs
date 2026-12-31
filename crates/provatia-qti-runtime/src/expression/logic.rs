@@ -98,7 +98,6 @@ impl Comparison {
 /// them.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Tolerance<T> {
-    /// `exact`.
     Exact,
     /// `absolute`: from `x - lower` to `x + upper`.
     Absolute(Range<T>),

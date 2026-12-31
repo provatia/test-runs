@@ -110,7 +110,6 @@ pub(super) fn selection<'m>(
     }
 }
 
-/// Whether `section` selects its item references with replacement.
 pub(super) fn selects_with_replacement(section: &AssessmentSection) -> bool {
     match &section.assembly {
         SectionAssembly::Rules {

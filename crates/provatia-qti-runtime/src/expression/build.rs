@@ -235,7 +235,6 @@ fn inside(
     ))
 }
 
-/// The unary operator `operator` of `operand`.
 fn unary(operator: UnaryOperator, operand: Box<Expression>) -> Expression {
     match operator {
         UnaryOperator::IsNull => Expression::IsNull(operand),
@@ -250,7 +249,6 @@ fn unary(operator: UnaryOperator, operand: Box<Expression>) -> Expression {
     }
 }
 
-/// The binary operator `operator` of `operands`.
 fn binary(operator: BinaryOperator, operands: Box<[Expression; 2]>) -> Expression {
     match operator {
         BinaryOperator::Match => Expression::Match(operands),
@@ -277,7 +275,6 @@ fn binary(operator: BinaryOperator, operands: Box<[Expression; 2]>) -> Expressio
     }
 }
 
-/// The operator `operator` of any number of `operands`.
 fn variadic(operator: VariadicOperator, operands: Vec<Expression>) -> Expression {
     match operator {
         VariadicOperator::And => Expression::Connective(Connective::And, operands),

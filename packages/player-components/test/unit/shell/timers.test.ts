@@ -95,6 +95,21 @@ test("the time left in a section stands beside its title", async () => {
   expect(shown(await placed([ofWarmUp(600)]))).toBe("Warm-up 10:00");
 });
 
+/** player/shell#Timer of a test part without a title */
+test("the time left in a test part without a title stands beside its number", async () => {
+  const element = await placed([
+    ofTest(1200),
+    {
+      unit: "test_part",
+      identifier: "TP2",
+      number: 2,
+      seconds: 600,
+      running: true,
+    },
+  ]);
+  expect(shown(element)).toContain("Part 2 10:00");
+});
+
 test("the time left at a question stands beside its number, or its title where it stands for none", async () => {
   const element = await placed([
     {

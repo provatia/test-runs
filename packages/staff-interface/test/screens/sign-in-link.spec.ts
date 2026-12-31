@@ -9,8 +9,7 @@ import {
   PASSWORD,
 } from "@provatia/platform-testing/staff-members";
 
-import { ENGLISH } from "../../src/locales/english.ts";
-import { ALL_ENGLISH, type AllStrings } from "../strings.ts";
+import { type AllStrings, ALL_ENGLISH as ENGLISH } from "../strings.ts";
 import {
   checkScreen,
   DISPLAY_NAME,
@@ -104,7 +103,7 @@ test("on a phone, the app of the same phone comes first, then the key to copy, a
   await expect(opens).toHaveAttribute("href", /^otpauth:\/\/totp\//);
   await expect(page.getByAltText(words.qrCode)).toBeHidden();
   await expect(page.getByText("Google Authenticator")).toBeVisible();
-  await checkScreen(page, ALL_ENGLISH, [signsInTo(page, ALL_ENGLISH)]);
+  await checkScreen(page, ENGLISH, [signsInTo(page, ENGLISH)]);
   await page.getByRole("button", { name: words.copyKey }).tap();
   await expect(toastOf(page)).toContainText(words.keyCopied);
   const copied = await page.evaluate(() => navigator.clipboard.readText());

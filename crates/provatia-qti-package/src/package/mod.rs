@@ -72,8 +72,8 @@ impl Package {
     /// [`Package::item`] and [`Package::stimulus`] read again.
     ///
     /// The files of the package may expand to the limit `limits` sets on a
-    /// package with what reading expands again, the section documents each
-    /// test includes.
+    /// package, where a section document counts again for each test that
+    /// includes it, which is checked against it.
     ///
     /// [`PackageFailure`]: crate::PackageFailure
     ///
@@ -188,7 +188,7 @@ impl Package {
         &self.stylesheets
     }
 
-    /// The bytes of a file of the package.
+    /// The file of the package at `path`; `None` when it holds none there.
     #[must_use]
     pub fn file(&self, path: &str) -> Option<&PackagedFile> {
         self.files.get(path)

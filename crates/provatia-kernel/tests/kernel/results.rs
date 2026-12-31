@@ -1372,8 +1372,9 @@ async fn a_score_on_an_earlier_revision_is_refused_and_one_sent_again_answered_a
             .json(&json!({ "scorer": "rater-12", "scores": scores }));
         client.send(request).await
     };
-    let read = client.get(&result).await;
-    let read = read.header("etag");
+    let listed = format!("/v1/deliveries/{}/results?items=false", attempt.delivery);
+    let listed = client.get(&listed).await.json();
+    let read = listed["data"][0]["etag"].as_str().expect("a tag");
 
     let first = supply_on(read, 541.29, "first").await;
     let late = supply_on(read, 612.40, "late").await;

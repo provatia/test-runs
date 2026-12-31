@@ -75,10 +75,10 @@ export const ENGLISH = {
           : `${shown(count)} have started`,
     annulled: "Annulled: everyone got its points",
     annul: "Give everyone its points",
-    annulOf: (title: string) => `Give everyone its points in ${title}`,
+    annulOf: (title: string) => `Give everyone its points in “${title}”`,
     annulment: {
       title: (title: string, points?: number) =>
-        `Give everyone ${points === undefined ? "its points" : counted(points, "point")} in ${title}?`,
+        `Give everyone ${points === undefined ? "its points" : counted(points, "point")} in “${title}”?`,
       reaches:
         "Everyone who got this question gets its points, whatever they answered.",
       released:
@@ -94,9 +94,9 @@ export const ENGLISH = {
       give: (count: number, points?: number) =>
         `Give ${points === undefined ? "its points" : counted(points, "point")} to ${counted(count, "person", "people")}`,
       done: (title: string) =>
-        `Everyone who got this question in ${title} gets its points.`,
+        `Everyone who got this question in “${title}” gets its points.`,
       doneBefore: (title: string) =>
-        `Everyone who got this question in ${title} was given its points already.`,
+        `Everyone who got this question in “${title}” was given its points already.`,
       rules: { "/reason": "Enter a reason of 1 to 500 characters." },
       refusals: {
         marked: {
@@ -260,12 +260,12 @@ export const ENGLISH = {
     },
     documentHeading: "QTI document",
     delete: "Delete",
-    deleteTitle: (title: string) => `Delete ${title}?`,
+    deleteTitle: (title: string) => `Delete “${title}”?`,
     deleteConsequences: (versions: number) =>
       versions === 1
         ? "It is gone for good. Export it first if you may need it again."
         : `All ${String(versions)} versions are gone for good. Export them first if you may need them again.`,
-    isDeleted: (title: string) => `${title} is deleted.`,
+    isDeleted: (title: string) => `“${title}” is deleted.`,
     deletedAfterPreview:
       "It is being deleted. A preview or a deleted examination that used it is being removed first.",
     keptByPreview:
@@ -276,11 +276,14 @@ export const ENGLISH = {
     usedByQuestions: "Questions and question sets that use it",
     usedByDeliveries: "Deliveries of other programs that use it",
     preview: "Preview",
-    previewTitle: (title: string) => `Preview of ${title}`,
+    previewTitle: (title: string) => `Preview of “${title}”`,
     previewPurpose:
       "This is what a candidate sees. Nothing you answer is kept.",
     previewStarting: "Starting.",
     previewCompleted: "You have reached the end.",
+    /** After it, in the preview of a test, whose own end feedback is shown. */
+    previewTestEnd:
+      "What the test itself says at its end, such as who has passed, candidates read above their answers, and only where the examination lets them read these.",
     previewDeleted: "This preview has ended, because this is being deleted.",
     previewAgain: "Start again",
     previewOptions: "Set the context",
@@ -308,7 +311,7 @@ export const ENGLISH = {
     isCutOff:
       "Saving this version was cut off, so no test can hold it. Change the set again to save one that is whole.",
     isImported: (title: string) =>
-      `${title} came with a package, in a test of its own, and cannot be added to another.`,
+      `“${title}” came with a package, in a test of its own, and cannot be added to another.`,
     rules: {
       items: "Add 1 to 200 questions.",
       select:
@@ -341,37 +344,37 @@ export const ENGLISH = {
     points: (points: number) => counted(points, "point"),
     ofQuestionSet: "These belong to a question set, which stays as it is here.",
     exchange: "Exchange",
-    exchangeTitle: (title: string) => `Exchange ${title}`,
-    inPlaceOf: (title: string) => `In place of ${title}`,
+    exchangeTitle: (title: string) => `Exchange “${title}”`,
+    inPlaceOf: (title: string) => `In place of “${title}”`,
     laterVersion: (later: number, held: number) =>
       `Version ${String(later)} in place of version ${String(held)}`,
     notCompared:
       "One of the two questions does not say all of how it scores, so they were not compared. Check that they score alike.",
     putBack: "Put back",
-    putBackTitle: (title: string) => `Put back ${title}`,
-    isPutBack: (title: string) => `${title} is back in its place.`,
-    pickerTitle: (title: string) => `In place of ${title}`,
+    putBackTitle: (title: string) => `Put back “${title}”`,
+    isPutBack: (title: string) => `“${title}” is back in its place.`,
+    pickerTitle: (title: string) => `In place of “${title}”`,
     hasLater: (latest: number, held: number) =>
       `This question was changed since: the test has version ${String(held)}, and the latest is version ${String(latest)}.`,
     useVersion: (version: number) => `Use version ${String(version)}`,
     use: "Use",
-    useTitle: (title: string) => `Use ${title}`,
+    useTitle: (title: string) => `Use “${title}”`,
     isTaken: "already in the test",
     noPoints: "states no points",
     mustGive: (points: number) => `must give ${counted(points, "point")} here`,
     otherPoints: (title: string, points: number | undefined, before: number) =>
-      `${title} ${points === undefined ? "does not say how many points it gives" : `gives ${counted(points, "point")}`}, and the question it replaces gives ${counted(before, "point")}. They must be the same.`,
+      `“${title}” ${points === undefined ? "does not say how many points it gives" : `gives ${counted(points, "point")}`}, and the question it replaces gives ${counted(before, "point")}. They must be the same.`,
     scoresOtherwise: (title: string, must: string) =>
-      `${title} scores another way than the question it replaces: ${must}.`,
+      `“${title}” scores another way than the question it replaces: ${must}.`,
     takesPlace: (title: string, before: string) =>
-      `${title} takes the place of ${before}.`,
+      `“${title}” takes the place of “${before}”.`,
     count: (count: number) =>
       count === 0
         ? "No question is exchanged yet."
         : `${counted(count, "question")} exchanged.`,
     none: "No question is exchanged yet. Exchange one, then save.",
     notTaken: (title: string) =>
-      `${title} cannot be used any more. Exchange it for another.`,
+      `“${title}” cannot be used any more. Exchange it for another.`,
     saved: (version: number) => `Version ${String(version)} is saved.`,
   },
   assembly: {
@@ -379,7 +382,7 @@ export const ENGLISH = {
     purpose:
       "Choose questions and put them in order. You can change the test later: examinations keep the version they were given.",
     revise: "Change it",
-    reviseTitle: (title: string) => `Change ${title}`,
+    reviseTitle: (title: string) => `Change “${title}”`,
     revisePurpose: (version: number) =>
       `You start from version ${String(version)}, which stays as it is.`,
     title: "Title of the test",
@@ -528,13 +531,13 @@ export const ENGLISH = {
     stopAddingTo: (section: string) => `Done adding to ${section}`,
     pickerTitle: (section: string) => `Questions for ${section}`,
     add: "Add",
-    addItem: (title: string) => `Add ${title}`,
+    addItem: (title: string) => `Add “${title}”`,
     addShown: (count: number) => `Add all ${shown(count)} shown`,
-    added: (title: string) => `${title} is added.`,
+    added: (title: string) => `“${title}” is added.`,
     addedTogether: (count: number) => `${counted(count, "question")} added.`,
     isTaken: "already added",
     closePreview: "Close the preview",
-    versionOf: (title: string) => `Version of ${title}`,
+    versionOf: (title: string) => `Version of “${title}”`,
     latestVersion: "Latest version",
     version: (version: number) => `Version ${String(version)}`,
     toSection: "To another section",
@@ -544,14 +547,14 @@ export const ENGLISH = {
     moveToNumber: "Number",
     moveHere: "Move here",
     movedToSection: (name: string, place: number, section: string) =>
-      `${name} is now number ${String(place)} of ${section}.`,
+      `“${name}” is now number ${String(place)} of ${section}.`,
     remove: "Remove",
-    removeItem: (title: string) => `Remove ${title}`,
-    removed: (title: string) => `${title} is removed.`,
+    removeItem: (title: string) => `Remove “${title}”`,
+    removed: (title: string) => `“${title}” is removed.`,
     shuffle: "Shuffle the questions anew for each candidate",
     select: "Present only some of them: how many",
     selectDescription:
-      "Chosen at random for each candidate. Leave it empty to present all.",
+      "Chosen at random for each candidate. Leave it empty to present all. Give easy and hard questions a section or a question set of their own, and draw from each: drawn together, chance decides who gets the easy ones.",
     removeSection: "Remove the section",
     removeSectionNamed: (section: string) => `Remove the section: ${section}`,
     summary: (sections: number, items: number) =>

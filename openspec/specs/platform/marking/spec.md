@@ -109,6 +109,20 @@ The assessment platform SHALL return to a request with `marks:write`, for an exa
 - **WHEN** in an examination with 2 markers one marker has marked all 4 responses of an essay item, and a second has marked 1 of them, too far apart from the first
 - **THEN** the progress counts 3 awaiting another and 1 marked for the first marker, 3 awaiting a second mark and 1 marked for the second, and 3 awaiting a second mark and 1 awaiting adjudication for a third
 
+### Requirement: Markers beside each other
+The assessment platform SHALL return to a request with `marks:read`, for each item of an examination that more than one marker has marked or returned a response to, each of its markers, with how many of their marks count, from 20 on the mean of these for each outcome, and how many of its responses they returned and have not marked since. It SHALL return the mean of all marks that count, and how many markers mark each response. It SHALL judge no marker by them.
+
+#### Scenario: Marker stricter than another
+- **WHEN** one marker has given 24 essays 4 points each, another has given 20 others 2 points each and returned 3, of which they marked 1 later, a third has given 2 others 5 points each, and a fourth has returned 2 and marked none, and an administrator compares the markers of the examination
+- **THEN** the essay is returned with 24 marks, whose mean is 4, 20 marks, whose mean is 2, and 2 returned, 2 marks without a mean, and no mark and 2 returned, and the mean of all, 3.17
+
+### Requirement: Marks that decide are compared with none
+A mark that decided between two others ("Adjudication") SHALL be counted apart in the comparison of "Markers beside each other", and be in no mean of it, since only responses whose marks lie too far apart are decided.
+
+#### Scenario: Marks that decided between two
+- **WHEN** two markers have given the same 21 essays 4 points and 1 point each, and a third has decided one of them
+- **THEN** the third stands with no mark and 1 decided, and the mean of all is 2.5
+
 ### Requirement: Numbers of items
 An item's number SHALL be that of its first question in the test, as the kernel gives it to the candidate (`specs/kernel/candidate-session` "Questions an item stands for"). It SHALL have none in a test that may give each attempt its items in an order of its own, or not all of them, as one that shuffles, selects, or skips items by a pre-condition or a branch rule does, or whose sections stand in documents of their own; and an item that stands for no question SHALL have none.
 

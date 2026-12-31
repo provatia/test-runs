@@ -68,10 +68,10 @@ export const INDONESIAN: typeof ENGLISH = {
         : `${shown(count)} orang sudah mulai`,
     annulled: "Dianulir: semua dapat poinnya",
     annul: "Semua dapat poinnya",
-    annulOf: (title) => `Semua dapat poinnya di ${title}`,
+    annulOf: (title) => `Semua dapat poinnya di “${title}”`,
     annulment: {
       title: (title, points) =>
-        `Semua dapat ${points === undefined ? "poinnya" : `${shown(points)} poin`} di ${title}?`,
+        `Semua dapat ${points === undefined ? "poinnya" : `${shown(points)} poin`} di “${title}”?`,
       reaches:
         "Apa pun jawabannya, semua yang mendapat soal ini mendapat poinnya.",
       released:
@@ -87,9 +87,9 @@ export const INDONESIAN: typeof ENGLISH = {
       give: (count, points) =>
         `Beri ${points === undefined ? "poinnya" : `${shown(points)} poin`} ke ${shown(count)} orang`,
       done: (title) =>
-        `Semua yang mendapat soal ini di ${title} mendapat poinnya.`,
+        `Semua yang mendapat soal ini di “${title}” mendapat poinnya.`,
       doneBefore: (title) =>
-        `Semua yang mendapat soal ini di ${title} sudah diberi poinnya.`,
+        `Semua yang mendapat soal ini di “${title}” sudah diberi poinnya.`,
       rules: { "/reason": "Isi alasan 1 sampai 500 karakter." },
       refusals: {
         marked: {
@@ -251,12 +251,12 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     documentHeading: "Dokumen QTI",
     delete: "Hapus",
-    deleteTitle: (title) => `Hapus ${title}?`,
+    deleteTitle: (title) => `Hapus “${title}”?`,
     deleteConsequences: (versions) =>
       versions === 1
         ? "Ini hilang selamanya. Ekspor dulu bila mungkin masih Anda perlukan."
         : `Seluruh ${String(versions)} versinya hilang selamanya. Ekspor dulu bila mungkin masih Anda perlukan.`,
-    isDeleted: (title) => `${title} sudah dihapus.`,
+    isDeleted: (title) => `“${title}” sudah dihapus.`,
     deletedAfterPreview:
       "Sedang dihapus. Pratinjau atau ujian terhapus yang memakainya dibersihkan dulu.",
     keptByPreview:
@@ -267,11 +267,13 @@ export const INDONESIAN: typeof ENGLISH = {
     usedByQuestions: "Soal dan kumpulan soal yang memakainya",
     usedByDeliveries: "Penyajian program lain yang memakainya",
     preview: "Pratinjau",
-    previewTitle: (title) => `Pratinjau ${title}`,
+    previewTitle: (title) => `Pratinjau “${title}”`,
     previewPurpose:
       "Inilah yang dilihat peserta. Jawaban Anda di sini tidak disimpan.",
     previewStarting: "Sedang dimulai.",
     previewCompleted: "Anda sudah sampai di akhir.",
+    previewTestEnd:
+      "Yang dikatakan tes itu sendiri di akhirnya, misalnya siapa yang lulus, dibaca peserta di atas jawaban mereka, dan hanya bila ujiannya mengizinkan mereka membaca jawaban itu.",
     previewDeleted: "Pratinjau ini berakhir, karena isinya sedang dihapus.",
     previewAgain: "Mulai lagi",
     previewOptions: "Atur konteks",
@@ -299,7 +301,7 @@ export const INDONESIAN: typeof ENGLISH = {
     isCutOff:
       "Penyimpanan versi ini terputus, jadi tidak bisa dipakai di tes mana pun. Ubah lagi kumpulan soal ini untuk menyimpan versi yang utuh.",
     isImported: (title) =>
-      `${title} berasal dari paket, di dalam tesnya sendiri, dan tidak bisa ditambahkan ke tes lain.`,
+      `“${title}” berasal dari paket, di dalam tesnya sendiri, dan tidak bisa ditambahkan ke tes lain.`,
     rules: {
       items: "Tambahkan 1 sampai 200 soal.",
       select:
@@ -333,36 +335,36 @@ export const INDONESIAN: typeof ENGLISH = {
     ofQuestionSet:
       "Ini bagian dari kumpulan soal, yang di sini tetap apa adanya.",
     exchange: "Tukar",
-    exchangeTitle: (title) => `Tukar ${title}`,
-    inPlaceOf: (title) => `Menggantikan ${title}`,
+    exchangeTitle: (title) => `Tukar “${title}”`,
+    inPlaceOf: (title) => `Menggantikan “${title}”`,
     laterVersion: (later, held) =>
       `Versi ${String(later)} menggantikan versi ${String(held)}`,
     notCompared:
       "Salah satu dari kedua soal ini tidak menyebutkan semua penskorannya, jadi keduanya tidak dibandingkan. Pastikan penskorannya sama.",
     putBack: "Kembalikan",
-    putBackTitle: (title) => `Kembalikan ${title}`,
-    isPutBack: (title) => `${title} kembali ke tempatnya.`,
-    pickerTitle: (title) => `Pengganti untuk ${title}`,
+    putBackTitle: (title) => `Kembalikan “${title}”`,
+    isPutBack: (title) => `“${title}” kembali ke tempatnya.`,
+    pickerTitle: (title) => `Pengganti untuk “${title}”`,
     hasLater: (latest, held) =>
       `Soal ini sudah diubah: tes memakai versi ${String(held)}, dan yang terbaru versi ${String(latest)}.`,
     useVersion: (version) => `Pakai versi ${String(version)}`,
     use: "Pakai",
-    useTitle: (title) => `Pakai ${title}`,
+    useTitle: (title) => `Pakai “${title}”`,
     isTaken: "sudah ada di tes",
     noPoints: "poinnya tidak tercatat",
     mustGive: (points) => `di sini harus ${shown(points)} poin`,
     otherPoints: (title, points, before) =>
-      `${title} ${points === undefined ? "tidak menyebutkan poinnya" : `bernilai ${shown(points)} poin`}, sedangkan soal yang digantikan ${shown(before)} poin. Poinnya harus sama.`,
+      `“${title}” ${points === undefined ? "tidak menyebutkan poinnya" : `bernilai ${shown(points)} poin`}, sedangkan soal yang digantikan ${shown(before)} poin. Poinnya harus sama.`,
     scoresOtherwise: (title, must) =>
-      `Penskoran ${title} lain dari soal yang digantikan: ${must}.`,
-    takesPlace: (title, before) => `${title} menggantikan ${before}.`,
+      `Penskoran “${title}” lain dari soal yang digantikan: ${must}.`,
+    takesPlace: (title, before) => `“${title}” menggantikan “${before}”.`,
     count: (count) =>
       count === 0
         ? "Belum ada soal yang ditukar."
         : `${shown(count)} soal ditukar.`,
     none: "Belum ada soal yang ditukar. Tukar dulu satu soal, lalu simpan.",
     notTaken: (title) =>
-      `${title} tidak bisa dipakai lagi. Tukar dengan soal lain.`,
+      `“${title}” tidak bisa dipakai lagi. Tukar dengan soal lain.`,
     saved: (version) => `Versi ${String(version)} tersimpan.`,
   },
   assembly: {
@@ -370,7 +372,7 @@ export const INDONESIAN: typeof ENGLISH = {
     purpose:
       "Pilih soal dan urutkan. Tesnya bisa diubah nanti: ujian tetap memakai versi yang sudah diberikan.",
     revise: "Ubah",
-    reviseTitle: (title) => `Ubah ${title}`,
+    reviseTitle: (title) => `Ubah “${title}”`,
     revisePurpose: (version) =>
       `Anda mulai dari versi ${String(version)}, yang tetap seperti sekarang.`,
     title: "Judul tes",
@@ -510,13 +512,13 @@ export const INDONESIAN: typeof ENGLISH = {
     stopAddingTo: (section) => `Selesai menambah ke ${section}`,
     pickerTitle: (section) => `Soal untuk ${section}`,
     add: "Tambah",
-    addItem: (title) => `Tambah ${title}`,
+    addItem: (title) => `Tambah “${title}”`,
     addShown: (count) => `Tambah semua ${shown(count)} yang tampil`,
-    added: (title) => `${title} ditambahkan.`,
+    added: (title) => `“${title}” ditambahkan.`,
     addedTogether: (count) => `${shown(count)} soal ditambahkan.`,
     isTaken: "sudah ditambahkan",
     closePreview: "Tutup pratinjau",
-    versionOf: (title) => `Versi ${title}`,
+    versionOf: (title) => `Versi “${title}”`,
     latestVersion: "Versi terbaru",
     version: (version) => `Versi ${String(version)}`,
     toSection: "Ke bagian lain",
@@ -526,14 +528,14 @@ export const INDONESIAN: typeof ENGLISH = {
     moveToNumber: "Nomor",
     moveHere: "Pindahkan ke sini",
     movedToSection: (name, place, section) =>
-      `${name} sekarang nomor ${String(place)} di ${section}.`,
+      `“${name}” sekarang nomor ${String(place)} di ${section}.`,
     remove: "Hapus",
-    removeItem: (title) => `Hapus ${title}`,
-    removed: (title) => `${title} dihapus.`,
+    removeItem: (title) => `Hapus “${title}”`,
+    removed: (title) => `“${title}” dihapus.`,
     shuffle: "Acak urutannya untuk tiap peserta",
     select: "Sajikan sebagian saja: berapa",
     selectDescription:
-      "Dipilih secara acak untuk tiap peserta. Kosongkan untuk menyajikan semua.",
+      "Dipilih secara acak untuk tiap peserta. Kosongkan untuk menyajikan semua. Pisahkan soal mudah dan soal sulit di bagian atau kumpulan soal sendiri-sendiri, lalu undi dari masing-masing: bila dicampur, undian menentukan siapa yang mendapat soal mudah.",
     removeSection: "Hapus bagian ini",
     removeSectionNamed: (section) => `Hapus bagian ini: ${section}`,
     summary: (sections, items) =>

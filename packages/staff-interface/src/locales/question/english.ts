@@ -19,7 +19,7 @@ export const ENGLISH = {
   atMostMatches: (count: number) =>
     `There may be ${String(count)} matches, those of none included.`,
   likeness: (title: string) =>
-    `It starts as ${title}. A change of one leaves the other as it is.`,
+    `It starts as “${title}”. A change of one leaves the other as it is.`,
   kind: "Kind of question",
   moreKinds: "More kinds",
   moreKindsDescription: "Choose one. What you have written is kept.",

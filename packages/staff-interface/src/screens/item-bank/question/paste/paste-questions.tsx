@@ -19,6 +19,7 @@ import { Notice, Row, Table, TextField } from "../../../../components/index.ts";
 import { useDrafts } from "../../../../forms/draft-store.tsx";
 import { Restorable, useDraft } from "../../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../../forms/form.tsx";
+import { writtenDecimal } from "../../../../language/entered-number.ts";
 import {
   itemBankStrings,
   newTestStrings,
@@ -268,8 +269,10 @@ function PasteForm({
         language: first,
         text: "",
         topic: "",
-        points: query.get("points") ?? "1",
-        wrongCosts: least?.startsWith("-") ? least.slice(1) : undefined,
+        points: writtenDecimal(query.get("points") ?? "1"),
+        wrongCosts: least?.startsWith("-")
+          ? writtenDecimal(least.slice(1))
+          : undefined,
         pictures: {},
         ownPoints: {},
         rights: {},

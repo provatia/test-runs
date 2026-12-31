@@ -115,12 +115,14 @@ export function saveState(
   ) {
     return "unsaved";
   }
+  const saves = Object.values(snapshot.saves);
   if (snapshot.isHolding) {
-    return snapshot.isConnected ? "saving" : "kept";
+    // The device has not said yet that it holds one just given.
+    return snapshot.isConnected || saves.includes("accepted")
+      ? "saving"
+      : "kept";
   }
-  return Object.values(snapshot.saves).includes("saved") || isAnswered(snapshot)
-    ? "saved"
-    : undefined;
+  return saves.includes("saved") || isAnswered(snapshot) ? "saved" : undefined;
 }
 
 /**

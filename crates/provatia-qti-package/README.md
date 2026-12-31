@@ -104,7 +104,7 @@ Reading resolves these references, and rejects a package in which one resolves t
 |---|---|
 | `Limits::entries` | The entries of the archive, counted before a record of any is kept |
 | `Limits::file_bytes` | One file |
-| `Limits::package_bytes` | All files, with what reading expands again, the section documents each test includes |
+| `Limits::package_bytes` | All files, and each section document again for each test that includes it, which is checked against it |
 | `Limits::document_memory_bytes` | The memory of what the package holds of its documents, with what reading the largest takes, counted from the length of each before it is expanded, from its text before it is parsed, and from each reference as it resolves |
 | `MAX_STYLESHEET_BYTES`, 2 MiB | A stylesheet |
 | 1,024 bytes | A path in the package, and a value a rejection quotes |

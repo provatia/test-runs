@@ -49,35 +49,6 @@ export const INDONESIAN: Strings = {
     missingPassword: "Isi kata sandi Anda.",
     missingCode: "Isi kode dari aplikasi autentikator Anda.",
   },
-  signInLink: {
-    title: "Siapkan akun Anda",
-    linkMissing: "Buka tautan yang Anda terima untuk menyiapkan akun.",
-    linkNotValid:
-      "Tautan ini sudah dipakai atau sudah lewat waktunya. Minta yang baru kepada administrator.",
-    passwordHeading: "Pilih kata sandi",
-    password: "Kata sandi",
-    passwordDescription: "15 sampai 128 karakter, bebas.",
-    passwordLength: "Isi kata sandi dengan 15 sampai 128 karakter.",
-    continue: "Lanjut",
-    signsInTo: (organization, address, roles) =>
-      `${organization}, di ${address}. Peran Anda: ${roles.join(", ")}`,
-    verificationHeading: "Tambahkan aplikasi autentikator",
-    verificationInstructions:
-      "Pindai ini dengan aplikasi autentikator di ponsel, misalnya Google Authenticator, atau ketik kuncinya di sana. Lalu isi 6 angka yang muncul.",
-    eachSignIn:
-      "Setiap kali masuk, Anda mengetik 6 angka dari aplikasi itu. Bila belum punya, pasang dulu, misalnya Google Authenticator.",
-    openApp: "Buka aplikasinya",
-    copyKey: "Salin kuncinya",
-    keyCopied: "Kuncinya sudah disalin.",
-    keyNotCopied:
-      "Browser tidak mengizinkan kuncinya disalin. Kuncinya ada di “Pindai dengan ponsel lain”.",
-    scanWithAnother: "Pindai dengan ponsel lain",
-    qrCode: "Kode QR kunci Anda",
-    key: "Kunci",
-    keyShownOnce: "Kunci ini hanya ditampilkan di sini.",
-    codeNotAccepted:
-      "Kode ini tidak diterima. Isi kode yang tampil sekarang di aplikasi.",
-  },
   time: {
     parts: {
       day: "Tanggal",
@@ -99,6 +70,8 @@ export const INDONESIAN: Strings = {
   underWay: "Masih diproses.",
   changedMeanwhile: (now) =>
     `Ini ${now === undefined ? "diubah" : now === "" ? "dikosongkan" : `diubah menjadi “${now}”`} setelah Anda membukanya. Menyimpan akan menggantinya dengan isian Anda.`,
+  resultOf: (name) =>
+    name === undefined ? "Hasil yang dimaksud" : `Hasil ${name}`,
   problems: {
     administrator_required:
       "Hanya administrator yang boleh. Mungkin peran Anda berubah: muat ulang halaman ini.",
@@ -184,6 +157,8 @@ export const INDONESIAN: Strings = {
       "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa diubah.",
     results_released:
       "Hasil sudah dirilis, jadi yang dilihat peserta tetap seperti sekarang.",
+    source_missing:
+      "Ada peserta yang hasilnya sudah dirilis, tetapi skor yang menjadi dasar skor kohortnya tidak ada. Bila dihitung ulang sekarang, skor kohort semua peserta lain ikut berubah. Isi dulu skor itu, atau keluarkan peserta itu.",
     temporarily_unavailable: "Sedang terlalu sibuk. Coba lagi.",
     test_not_assembled:
       "Tes ini tidak disusun di sini. Hanya soalnya yang bisa ditukar.",
@@ -242,6 +217,12 @@ export const INDONESIAN: Strings = {
     results: "Hasil",
   },
   guideForMarkers: "Pedoman penilai",
+  wordsAsked: (words, least, greatest) =>
+    `${shown(words)} kata, diminta ${
+      greatest === undefined
+        ? `paling sedikit ${String(least)}`
+        : `${least === undefined ? "paling banyak" : `${least} sampai`} ${greatest}`
+    }`,
   recording: {
     play: "Putar",
     pause: "Jeda",
@@ -295,7 +276,7 @@ export const INDONESIAN: Strings = {
     titleContains: "Cari judul",
     empty: "Belum ada isinya.",
     choose: "Pilih",
-    chooseItem: (title) => `Pilih ${title}`,
+    chooseItem: (title) => `Pilih “${title}”`,
     latestVersion: (version) => `${String(version)} (terbaru)`,
     versionNumber: (version) => `versi ${String(version)}`,
     found: "Soal yang ditemukan",
@@ -338,6 +319,8 @@ export const INDONESIAN: Strings = {
     drawn: (section, select, items) =>
       `Bagian ${section} mengundi ${shown(select)} dari ${shown(items)} soal, dan poinnya tidak sama.`,
     evened: "Dengan skor dari 100, nilai penuh semua orang sama.",
+    drawnApart:
+      "Bila sebagian soal lebih sulit, undian bisa menentukan siapa yang lulus atau peringkatnya lebih tinggi. Pisahkan soal mudah dan soal sulit di bagian masing-masing, lalu undi dari tiap bagian.",
     even: "Hitung skor dari 100",
   },
   scores: {

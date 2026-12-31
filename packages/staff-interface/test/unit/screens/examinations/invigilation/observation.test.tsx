@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { ReadsOfScreen } from "../../../../../src/api/reads.tsx";
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { InvigilatedEntry } from "../../../../../src/screens/examinations/invigilation/entry.tsx";
@@ -743,6 +744,62 @@ test("a connection lost while the room is watched is said once, over those read 
 
   expect(refusals()).toBe(1);
   expect(host.textContent).toContain("Ani");
+});
+
+/**
+ * platform/staff-interface/loading#Silence while a screen follows
+ * platform/staff-interface/loading#Silence that a press does not end
+ */
+test("a room whose reading gets no answer is headed as not up to date until one comes in time, also where it is tried again", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const words = EXAMINATIONS.invigilation;
+  let answers = Promise.resolve(undefined);
+  answerRequests(async (path) => {
+    await answers;
+    return path === "/v1/examinations/exm_1"
+      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      : room([], 1)(path);
+  });
+  const { host } = showScreen(
+    <>
+      <ReadsOfScreen />
+      <Invigilation
+        id="exm_1"
+        me={staff(["invigilation:read"])}
+        arePhotosHeld={false}
+      />
+    </>,
+  );
+  const heading = () => host.querySelector("h1")?.textContent;
+  await expect.poll(heading).toBe(words.allIsWell);
+
+  const { promise, resolve: answer } = Promise.withResolvers<undefined>();
+  answers = promise;
+  await vi.advanceTimersByTimeAsync(9_000);
+  await drawn();
+  expect(heading()).toBe(words.allIsWell);
+  await vi.advanceTimersByTimeAsync(1_000);
+  await expect.poll(heading).toBe(words.notUpToDate);
+  expect(host.textContent).toContain(words.isBehind);
+  expect(host.textContent).toContain(words.writingCount(1, 1));
+
+  press(await shownButton(host, ENGLISH.retry));
+  await vi.advanceTimersByTimeAsync(1_000);
+  await drawn();
+  expect(heading()).toBe(words.notUpToDate);
+  expect(host.textContent).toContain(ENGLISH.fetching);
+
+  await vi.advanceTimersByTimeAsync(8_000);
+  answer(undefined);
+  await expect.poll(() => host.textContent).not.toContain(ENGLISH.fetching);
+  expect(heading()).toBe(words.notUpToDate);
+
+  await vi.advanceTimersByTimeAsync(2_000);
+  await expect.poll(heading).toBe(words.allIsWell);
+  expect(host.textContent).not.toContain(words.isBehind);
 });
 
 /** An entry on a break since `minutes` ago, with 6 minutes of breaks left. */

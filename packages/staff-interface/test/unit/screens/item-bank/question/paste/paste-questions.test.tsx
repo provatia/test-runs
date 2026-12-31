@@ -1071,6 +1071,25 @@ test("the page opened with points and a cost of a wrong answer shows both, and k
   expect([...stored.values()]).toMatchObject([{ points: 4, wrong_costs: 1 }]);
 });
 
+test("the page opened in Indonesian shows the points of its section with a comma", async () => {
+  const { documentElement: root } = document;
+  const { lang } = root;
+  root.lang = "id";
+  window.history.replaceState(null, "", "?points=2.5&least=-0.5&most=2.5");
+  onTestFinished(() => {
+    root.lang = lang;
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+  bank();
+
+  const { host, field } = open();
+  paste(field, THREE);
+
+  await expect.poll(() => host.textContent).toContain(words.found(3));
+  expect(fieldOf(host, words.points).value).toBe("2,5");
+  expect(fieldOf(host, ENGLISH.wrongCosts).value).toBe("0,5");
+});
+
 /** platform/staff-interface/questions#Essays with a model answer */
 test("an essay is shown with what its markers read, and saved without a right option or a cost of a wrong answer", async () => {
   const { stored } = bank();

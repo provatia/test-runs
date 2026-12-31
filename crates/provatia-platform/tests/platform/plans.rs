@@ -275,6 +275,11 @@ fn lists_of_an_examination() -> Vec<FilteredList> {
             &["marks_last"],
         ),
         (
+            format!("/v1/examinations/{closed}/markers/comparison"),
+            "FROM marks WHERE",
+            &["marks_last", "responses_item"],
+        ),
+        (
             format!("/v1/examinations/{examination}"),
             "min(released_at)",
             &["entries_released"],
@@ -314,14 +319,16 @@ fn lists_of_an_examination() -> Vec<FilteredList> {
 
 /// `plans` without their scans of the tables whose rows are too few for an
 /// index: the 100 examinations, and their rescorings, the computations of
-/// their cohort scores, and the deletions of them under way, of which there is
-/// none, and the queue, with a row for each kind of work of an organisation.
+/// their cohort scores, the deletions of them under way, and the credentials
+/// of the organisation, of which there is none, and the queue, with a row for
+/// each kind of work of an organisation.
 fn without_small_tables(plans: &[String]) -> String {
     let small = [
         "examinations",
         "rescorings",
         "cohort_computations",
         "examination_deletions",
+        "platform_credentials",
         "queued_work",
     ];
     small.iter().fold(plans.join("\n"), |plan, table| {
@@ -527,7 +534,7 @@ async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
          SELECT organization_id, 'tst_' || lpad(n::text, 26, '0'), 1,
                 '{ "title": "Planets", "outcomes": [], "parts": [], "timed_units": [],
                    "candidate_needs": { "scores": [], "parts": [] }, "device_check": "none",
-                   "shows_solutions": false }'
+                   "shows_solutions": false, "draws_items": false }'
          FROM organizations, generate_series(1, 100000) AS n"#,
         r#"INSERT INTO question_sets (organization_id, section_id, version, qti_identifier,
                                       question_set, item_versions, points, answer_points)

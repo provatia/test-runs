@@ -1,6 +1,7 @@
 /** A question in parts, each of which asks something of its own. */
 import type { Question } from "@provatia/platform-client";
 
+import { writtenDecimal } from "../../../../language/entered-number.ts";
 import { aidFaults, type Aids } from "../aids.ts";
 import { isBlank } from "../words.ts";
 import {
@@ -253,7 +254,10 @@ export function partsOf(
             id,
             text,
             sounds: soundsOf(text, sounds),
-            points: part.points?.toString() ?? empty.points,
+            points:
+              part.points === undefined
+                ? empty.points
+                : writtenDecimal(part.points),
             look: lookRead(answers.kind, look),
           },
         ];

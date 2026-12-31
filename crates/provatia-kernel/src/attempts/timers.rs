@@ -15,6 +15,7 @@ use serde_json::Value;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::status::part_number;
 use crate::api::problem::ApiError;
 use crate::timestamps::timestamp;
 
@@ -40,6 +41,12 @@ pub(crate) struct RemainingTime {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     title: Option<String>,
+    /// The place of a test part among those of the test, counted from 1, by
+    /// which a candidate knows one that declares no title; no other unit has
+    /// one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false, minimum = 1)]
+    number: Option<usize>,
     /// The seconds left, to the millisecond, before the unit's maximum time
     /// elapses.
     #[schema(minimum = 0)]
@@ -120,10 +127,13 @@ impl Timers {
                 } else {
                     Timer::Stopped { remaining: left }
                 };
+                let number = (unit.kind == RuntimeUnitKind::TestPart)
+                    .then(|| part_number(content, &unit.identifier));
                 Some(UnitTimer {
                     kind: unit.kind.into(),
                     unit: unit.identifier,
                     title: unit.title.map(str::to_owned),
+                    number,
                     visible: unit.visible,
                     timer,
                 })
@@ -169,6 +179,7 @@ impl Timers {
                     kind: timer.kind,
                     unit: timer.unit.clone(),
                     title: timer.title.clone(),
+                    number: timer.number,
                     visible: timer.visible,
                     timer: match timer.timer {
                         Timer::Running { elapses_at } => StoredTimer::ElapsesAt(elapses_at),
@@ -200,6 +211,7 @@ impl Timers {
                 kind: stored.kind,
                 unit: stored.unit,
                 title: stored.title,
+                number: stored.number,
                 visible: stored.visible,
                 timer: match stored.timer {
                     StoredTimer::ElapsesAt(elapses_at) => Timer::Running { elapses_at },
@@ -221,6 +233,8 @@ struct UnitTimer {
     unit: Identifier,
     /// The unit's title, where it has one.
     title: Option<String>,
+    /// The place of a test part in the test, counted from 1.
+    number: Option<usize>,
     /// Whether the candidate sees the unit.
     visible: bool,
     timer: Timer,
@@ -237,6 +251,7 @@ impl UnitTimer {
             unit: self.kind,
             identifier: self.unit.clone(),
             title: self.title.clone(),
+            number: self.number,
             seconds: Duration::from_millis(milliseconds(left)).as_secs_f64(),
             running,
         }
@@ -261,13 +276,15 @@ struct StoredTimers {
 }
 
 /// The timer of one unit as stored, with the unit's kind, identifier,
-/// title, and visibility.
+/// title, number, and visibility.
 #[derive(Serialize, Deserialize)]
 struct StoredUnit {
     kind: TimedUnitKind,
     unit: Identifier,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    number: Option<usize>,
     visible: bool,
     #[serde(flatten)]
     timer: StoredTimer,
@@ -313,7 +330,7 @@ mod tests {
     use super::*;
 
     /// The timers of a test titled "The planets", running 20 minutes from
-    /// `at`, of its invisible section `hidden`, running 10 minutes, and of
+    /// `at`, of its second part, untitled, running 15 minutes, of its invisible section `hidden`, running 10 minutes, and of
     /// the reference `I1` to an item titled "Red planet", stopped with 90.5
     /// seconds left.
     fn planets(at: OffsetDateTime) -> Timers {
@@ -322,15 +339,27 @@ mod tests {
                 kind: TimedUnitKind::Test,
                 unit: Identifier::from_static("planets"),
                 title: Some("The planets".to_owned()),
+                number: None,
                 visible: true,
                 timer: Timer::Running {
                     elapses_at: timestamp(at + time::Duration::minutes(20)),
                 },
             },
             UnitTimer {
+                kind: TimedUnitKind::TestPart,
+                unit: Identifier::from_static("P2"),
+                title: None,
+                number: Some(2),
+                visible: true,
+                timer: Timer::Running {
+                    elapses_at: timestamp(at + time::Duration::minutes(15)),
+                },
+            },
+            UnitTimer {
                 kind: TimedUnitKind::Section,
                 unit: Identifier::from_static("hidden"),
                 title: Some("Hidden".to_owned()),
+                number: None,
                 visible: false,
                 timer: Timer::Running {
                     elapses_at: timestamp(at + time::Duration::minutes(10)),
@@ -340,6 +369,7 @@ mod tests {
                 kind: TimedUnitKind::Item,
                 unit: Identifier::from_static("I1"),
                 title: Some("Red planet".to_owned()),
+                number: None,
                 visible: true,
                 timer: Timer::Stopped {
                     remaining: Duration::from_millis(90_500),
@@ -358,8 +388,18 @@ mod tests {
             unit,
             identifier: Identifier::from_static(identifier),
             title: Some(title.to_owned()),
+            number: None,
             seconds,
             running,
+        }
+    }
+
+    /// The time left in the untitled second part of [`planets`].
+    fn second_part(seconds: f64) -> RemainingTime {
+        RemainingTime {
+            title: None,
+            number: Some(2),
+            ..remaining(TimedUnitKind::TestPart, "P2", "", (seconds, true))
         }
     }
 
@@ -379,6 +419,13 @@ mod tests {
                         "title": "The planets",
                         "visible": true,
                         "elapses_at_milliseconds": 1_767_604_800_000_i64
+                    },
+                    {
+                        "kind": "test_part",
+                        "unit": "P2",
+                        "number": 2,
+                        "visible": true,
+                        "elapses_at_milliseconds": 1_767_604_500_000_i64
                     },
                     {
                         "kind": "section",
@@ -427,6 +474,7 @@ mod tests {
             timers.remaining_at(later),
             [
                 remaining(TimedUnitKind::Test, "planets", "The planets", (900.0, true)),
+                second_part(600.0),
                 remaining(TimedUnitKind::Section, "hidden", "Hidden", (300.0, true)),
                 remaining(TimedUnitKind::Item, "I1", "Red planet", (90.5, false)),
             ]
@@ -454,6 +502,7 @@ mod tests {
                     "The planets",
                     (1_200.0, true)
                 ),
+                second_part(900.0),
                 item,
             ]
         );

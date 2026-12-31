@@ -22,7 +22,6 @@ const HOTTEXTS: &str = "among the hottexts of an interaction";
 /// The identifiers of the choices of an interaction met so far, by class.
 pub(super) type Choices<'m> = HashMap<&'static str, Unique<'m>>;
 
-/// A choice of an interaction.
 pub(super) struct Choice<'m> {
     pub(super) element: &'static str,
     /// The choices among which its identifier must be unique.

@@ -104,6 +104,17 @@ The result of an attempt SHALL hold the outcomes its candidate reads once it is 
 - **WHEN** an administrator reads the result of an attempt whose score was corrected after its report was issued, once the report is replaced
 - **THEN** it names the number of the report that replaced the first
 
+### Requirement: Attempts beside a result
+The result of an attempt SHALL name each completed attempt of its entry by its number, and say which of them the entry is ranked by (`specs/platform/ranks` "Rank"). It SHALL say whether its candidate can still cancel it (`specs/platform/results-release` "Cancelling a result").
+
+#### Scenario: First of two attempts
+- **WHEN** a candidate completes two attempts of an examination that ranks by the first, and an administrator reads the result of each
+- **THEN** both name the first and the second as 1 and 2, and the first as the one that the entry is ranked by
+
+#### Scenario: Result that can still be cancelled
+- **WHEN** of three candidates who may cancel their result one has not chosen, one has cancelled it, and one has kept it, and an administrator reads the three results before the close and the first again after it
+- **THEN** the first alone says before the close that it can still be cancelled, and none does after it
+
 ### Requirement: Items of a result
 The result of an attempt SHALL hold each item the attempt was given, in the order of the numbers the candidate saw, and SHALL leave out one that a pre-condition or a branch rule passed over. Each SHALL have its number, whether the candidate opened it, whether its answer is right, or that it is annulled, its outcomes, its duration, and the greatest score that the version which scored it declares, or would have.
 
@@ -112,7 +123,7 @@ The result of an attempt SHALL hold each item the attempt was given, in the orde
 - **THEN** the result holds the three with the numbers 1, 2, and 3, the first opened and the others not, and none of them right
 
 ### Requirement: Answers of a result
-To a request with `results:read` that also has `content:read`, or `results:release` once the examination is closed, the assessment platform SHALL return, for each item, its title, the labels chosen and those right, the correct responses, and the candidate's responses, files, and comment, and, one at a time, the item as the candidate saw it, one that a person scores with its rubric. Before the close `results:release` alone SHALL be refused an item or a file with 409 and `examination_not_closed`.
+To a request with `results:read` that also has `content:read`, or `results:release` once the examination is closed, the assessment platform SHALL return, for each item, its title, the options chosen and those right, the correct responses, and the candidate's responses, files, and comment, and, one at a time, the item as the candidate saw it, one that a person scores with its rubric. Before the close `results:release` alone SHALL be refused an item or a file with 409 and `examination_not_closed`.
 
 #### Scenario: Results role before and after the close
 - **WHEN** a staff member holding only the results role opens the first item of a result, which its candidate answered `ChoiceA` in place of `ChoiceB`, before the examination is closed, again after, and then the same item in the item bank
@@ -129,6 +140,13 @@ To a request with `results:read` that also has `content:read`, or `results:relea
 #### Scenario: Question as it was asked
 - **WHEN** an administrator reads the essay item, the third of its test, of a completed attempt whose essay was marked 4 of 5
 - **THEN** the item is returned with the question, its rubric, the candidate's text, and `SCORE` with the value 4 and the maximum 5, and the result gives it the number 3
+
+### Requirement: Options of a result without labels
+Where a question asks for one response and its options have no labels, the result of an attempt SHALL name those chosen and those right as "Names in the table of the answers" states.
+
+#### Scenario: Options without letters
+- **WHEN** an administrator reads the result of a candidate who chose "Mars" and "The red planet", the two right ones, in a question whose options have no letters
+- **THEN** the question is returned with both named so among those chosen and those right
 
 ### Requirement: Outcomes without content
 A result returned to any other request with `results:read` SHALL hold, for each item, what "Items of a result" states, and SHALL hold no response, no correct response, and no part of the item.

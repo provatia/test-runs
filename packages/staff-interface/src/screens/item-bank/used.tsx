@@ -26,6 +26,7 @@ import {
   itemBankStrings,
 } from "../../locales/part-strings.ts";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
+import { currentTime } from "../../time/current.ts";
 import { shownMoment } from "../../time/shown.ts";
 import { AnnulmentButton } from "./annulment.tsx";
 
@@ -48,7 +49,7 @@ function standing(
   words: ItemBankStrings["used"],
   language: Language,
 ): readonly string[] {
-  if (state === "published" && Date.parse(opens) > Date.now()) {
+  if (state === "published" && Date.parse(opens) > currentTime()) {
     return [words.opens(shownMoment(opens, language))];
   }
   return [

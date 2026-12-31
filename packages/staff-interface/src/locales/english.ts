@@ -56,41 +56,6 @@ export const ENGLISH = {
     missingPassword: "Enter your password.",
     missingCode: "Enter the code your authenticator app shows.",
   },
-  signInLink: {
-    title: "Set up your sign-in",
-    linkMissing: "Open the link you were given to set up your sign-in.",
-    linkNotValid:
-      "This link has been used, or is too old. Ask an administrator for a new one.",
-    passwordHeading: "Choose a password",
-    password: "Password",
-    passwordDescription: "15 to 128 characters, of any kind.",
-    passwordLength: "Enter a password of 15 to 128 characters.",
-    continue: "Continue",
-    /** Where they will sign in, and as what. */
-    signsInTo: (
-      organization: string,
-      address: string,
-      roles: readonly string[],
-    ) =>
-      `${organization}, at ${address}. Your ${roles.length === 1 ? "role" : "roles"}: ${roles.join(", ")}`,
-    verificationHeading: "Add your authenticator app",
-    verificationInstructions:
-      "Scan this with an authenticator app on your phone, such as Google Authenticator, or type the key into it. Then enter the 6 digits it shows.",
-    /** On a device that cannot scan its own screen. */
-    eachSignIn:
-      "Each time you sign in, you type 6 digits from that app. If you have none, install one first, such as Google Authenticator.",
-    openApp: "Open the app",
-    copyKey: "Copy the key",
-    keyCopied: "The key is copied.",
-    keyNotCopied:
-      "The browser did not let the key be copied. It stands under “Scan with another device”.",
-    scanWithAnother: "Scan with another device",
-    qrCode: "QR code of your key",
-    key: "Key",
-    keyShownOnce: "The key is shown here only.",
-    codeNotAccepted:
-      "This code was not accepted. Enter the one your app shows now.",
-  },
   time: {
     parts: {
       day: "Day",
@@ -117,6 +82,9 @@ export const ENGLISH = {
    */
   changedMeanwhile: (now?: string) =>
     `This was ${now === undefined ? "changed" : now === "" ? "emptied" : `changed to “${now}”`} after you opened it. Saving puts yours in its place.`,
+  /** The way to the result of `name`, or of whoever a refusal concerns. */
+  resultOf: (name?: string) =>
+    name === undefined ? "The result it concerns" : `The result of ${name}`,
   /** What each problem of the API means to who meets it. */
   problems: {
     administrator_required:
@@ -205,6 +173,8 @@ export const ENGLISH = {
       "This response is not marked yet, or its score is still being stored, so its score cannot be changed yet.",
     results_released:
       "Results were released, so what candidates see stays as it is.",
+    source_missing:
+      "Someone whose result is released lacks a score that cohort scores are computed from, so computing them again would change those of everyone else. First give them that score, or withdraw them.",
     temporarily_unavailable: "It is too busy to answer now. Try again.",
     test_not_assembled:
       "This test was not assembled here. Only its questions can be exchanged.",
@@ -271,6 +241,13 @@ export const ENGLISH = {
   },
   /** What the author of a question writes for its markers, who read it. */
   guideForMarkers: "Guide for markers",
+  /** Beneath the answer to an essay that asks for some words. */
+  wordsAsked: (words: number, least?: string, greatest?: string) =>
+    `${counted(words, "word")}, ${
+      greatest === undefined
+        ? `at least ${String(least)}`
+        : `${least === undefined ? "at most" : `${least} to`} ${greatest}`
+    } asked for`,
   /** The player of a recording. */
   recording: {
     play: "Play",
@@ -325,7 +302,7 @@ export const ENGLISH = {
     titleContains: "Find by title",
     empty: "Nothing is here yet.",
     choose: "Choose",
-    chooseItem: (title: string) => `Choose ${title}`,
+    chooseItem: (title: string) => `Choose “${title}”`,
     latestVersion: (version: number) => `${String(version)} (latest)`,
     versionNumber: (version: number) => `version ${String(version)}`,
     found: "Questions found",
@@ -368,6 +345,9 @@ export const ENGLISH = {
     drawn: (section: string, select: number, items: number) =>
       `Section ${section} gives each candidate ${shown(select)} of ${counted(items, "question")}, and their points differ.`,
     evened: "With a score out of 100, everybody's full score is the same.",
+    /** Said where the examination passes or ranks its candidates. */
+    drawnApart:
+      "If some questions are harder than others, the draw can decide who passes or ranks higher. Put easy and hard questions in sections of their own, and draw from each.",
     even: "Score out of 100",
   },
   /** What the scores of a test are called that it gives no label. */

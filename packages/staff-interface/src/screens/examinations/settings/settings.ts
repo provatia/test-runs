@@ -26,6 +26,7 @@ import {
 import {
   enteredDecimal,
   enteredNumber,
+  writtenDecimal,
 } from "../../../language/entered-number.ts";
 import { haveHours } from "../rooms/rooms.ts";
 
@@ -185,7 +186,7 @@ function enteredCutOf({
 }: NonNullable<Rank["cut"]>): EnteredCut {
   return {
     places: String(places),
-    multiple: String(multiple),
+    multiple: writtenDecimal(multiple),
     label,
     eligible: eligible ?? "",
   };
@@ -240,7 +241,7 @@ export function settingsOf(examination: Examination): Settings {
     commentsShown: examination.marker_comments_shown,
     marking: {
       markers: examination.marking.markers,
-      tolerance: String(examination.marking.tolerance ?? ""),
+      tolerance: writtenDecimal(examination.marking.tolerance),
       resolution: examination.marking.resolution ?? "",
     },
     contextValues: examination.context_values ?? {},

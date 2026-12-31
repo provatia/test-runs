@@ -56,16 +56,22 @@ export const INDONESIAN: Locale = {
         "Halaman berikutnya tidak termuat. Periksa jaringan Anda, lalu muat ulang halaman ini: jawaban Anda disimpan di perangkat ini.",
       unavailable:
         "Tes sedang sibuk sebentar. Jangan tutup halaman ini: jawaban Anda disimpan di perangkat ini, dan semuanya berlanjut sendiri sebentar lagi.",
+      unavailableUnstored:
+        "Tes sedang sibuk sebentar, dan perangkat ini tidak bisa menyimpan jawaban terakhir Anda. Jangan tutup halaman ini sampai jawaban itu tersimpan.",
       unavailableTimeUp:
         "Waktu habis, dan tes sedang sibuk. Hanya jawaban yang tersimpan sebelum itu yang dihitung. Jangan tutup halaman ini: prosesnya berlanjut sendiri.",
       tenantSuspended:
         "Layanan tes ini sedang dihentikan sementara, sedangkan batas waktu tetap berjalan. Jangan tutup halaman ini: jawaban Anda disimpan di perangkat ini, dan dikirim begitu layanannya kembali. Tanyakan kepada pemberi tes apa yang harus dilakukan.",
+      tenantSuspendedUnstored:
+        "Layanan tes ini sedang dihentikan sementara, sedangkan batas waktu tetap berjalan, dan perangkat ini tidak bisa menyimpan jawaban terakhir Anda. Jangan tutup halaman ini sampai jawaban itu tersimpan, dan tanyakan kepada pemberi tes apa yang harus dilakukan.",
       online: "Jaringan sudah kembali, dan semuanya tersimpan.",
       onlineUnsaved: "Jaringan sudah kembali.",
       timeLeft: (time) =>
         `Tinggal ${time}. Saat waktu habis, Anda tidak perlu menekan apa pun: semua jawaban yang sudah tersimpan tetap ada.`,
       question: (place) => `soal ${numbers(place)}`,
       timeLeftFor: (time, units) => `Tinggal ${time} untuk ${units}.`,
+      moreTime: "Waktu Anda bertambah.",
+      lessTime: "Waktu Anda berkurang.",
       ended: (units) =>
         `Waktu untuk ${units} habis. Jawaban Anda yang sudah tersimpan di sana tetap ada.`,
       unsaved: {
@@ -81,6 +87,8 @@ export const INDONESIAN: Locale = {
           `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan. Jawab sekali lagi.`,
         comment: (place) =>
           `Yang terakhir Anda tulis di komentar untuk ${question(place)} tidak tersimpan.`,
+        commentElsewhere: (place) =>
+          `Yang terakhir Anda tulis di komentar untuk ${question(place)} tidak tersimpan, karena komentar itu juga diubah di perangkat atau jendela lain. Yang tersimpan dari sana tetap ada.`,
       },
       invalid:
         "Jawaban ini perlu diubah dulu sebelum lanjut. Yang perlu diubah tertulis di dekatnya.",
@@ -99,6 +107,8 @@ export const INDONESIAN: Locale = {
         `Jawaban terakhir Anda untuk ${question(place)} tidak bisa dikirim. Jawab sekali lagi sebelum melanjutkan.`,
       suspended:
         "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai.",
+      suspendedUnstored:
+        "Sedang dijeda, dan perangkat ini tidak bisa menyimpan jawaban terakhir Anda. Jangan tutup halaman ini sampai jawaban itu tersimpan, setelah jeda selesai.",
     },
     item: {
       region: "Soal",
@@ -153,6 +163,11 @@ export const INDONESIAN: Locale = {
       remove: "Hapus",
       choices: "Pilihan",
       answer: "Urutan",
+      placed: (choice, place, count) =>
+        `${choice}, ${String(place)} dari ${String(count)}`,
+      untouched: "Urutan ini belum menjadi jawaban Anda.",
+      take: "Jawab dengan urutan ini",
+      taken: "Urutan ini menjadi jawaban Anda.",
     },
     association: {
       pairs: "Pasangan",
@@ -185,6 +200,8 @@ export const INDONESIAN: Locale = {
     drawing: {
       keys: "Tombol panah menggerakkan pena, sepuluh langkah dengan Shift; Enter atau spasi menambahkan titik pada garis, dan Escape mengakhirinya.",
       endLine: "Akhiri garis",
+      takeBack: "Batalkan garis terakhir",
+      takenBack: "Garis terakhir dibatalkan.",
       loading: "Gambarnya sedang dimuat.",
     },
     endAttempt: {
@@ -249,6 +266,7 @@ export const INDONESIAN: Locale = {
     timers: {
       label: (times) => `Sisa waktu: ${times}`,
       whole: "Seluruhnya",
+      part: (number) => `Bagian ${String(number)}`,
       hide: "Sembunyikan waktu",
       show: "Tampilkan waktu",
       separator: ".",

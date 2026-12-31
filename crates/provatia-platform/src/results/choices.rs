@@ -138,7 +138,9 @@ async fn offered(
         identifiers.contains(outcome)
             && (result.unsettled.iter()).all(|unsettled| unsettled.as_str() != outcome)
     });
-    let read = candidate_results(examination, (&versions, results), (vec![attempt], None)).pop();
+    // The scale of the cohort scores was computed without it.
+    let of = (vec![attempt], None);
+    let read = candidate_results(examination, (&versions, results), of, &[]).pop();
     Ok((read.ok_or_else(gone)?, scores))
 }
 
@@ -248,7 +250,7 @@ struct Prepared {
 
 /// Whether the candidate of `attempt`, of `examination`, may keep or cancel its
 /// result now.
-fn is_open(examination: &Examination, attempt: &AdmittedAttempt) -> bool {
+pub(super) fn is_open(examination: &Examination, attempt: &AdmittedAttempt) -> bool {
     awaits_choice(examination, attempt) && !examination.held_back.is_some_and(HeldBack::passes)
 }
 

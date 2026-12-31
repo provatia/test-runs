@@ -17,27 +17,21 @@ use crate::variables::{BaseType, Cardinality, ValueType};
 /// What a reference to a variable must name.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Wanted {
-    /// Any variable.
     Any,
-    /// A response variable.
     Response,
     /// A response variable whose declaration has a `qti-mapping`.
     ResponseWithMapping,
     /// A response variable whose declaration has a `qti-area-mapping`.
     ResponseWithAreaMapping,
-    /// An outcome variable.
     Outcome,
     /// An outcome variable whose declaration has a lookup table.
     OutcomeWithLookupTable,
-    /// A template variable.
     Template,
     /// An outcome variable whose value shows or hides content.
     OutcomeThatShows,
     /// A template variable whose value shows or hides content.
     TemplateThatShows,
-    /// A template or an outcome variable.
     TemplateOrOutcome,
-    /// A response or an outcome variable.
     ResponseOrOutcome,
 }
 

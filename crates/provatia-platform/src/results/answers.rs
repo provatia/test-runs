@@ -155,6 +155,9 @@ struct Names {
 /// none of a response that offers no options.
 type Options = HashMap<String, (usize, String)>;
 
+/// The names of each item version.
+type NamesOfVersions = HashMap<(kernel_client::ItemId, u32), Names>;
+
 /// An export that is being written.
 struct Written {
     _turn: SharedTurn,
@@ -165,7 +168,7 @@ struct Written {
     /// Whether what was asked and answered is written.
     with_answers: bool,
     /// Those of each item version met so far.
-    names: HashMap<(kernel_client::ItemId, u32), Names>,
+    names: NamesOfVersions,
 }
 
 impl Written {
@@ -181,7 +184,12 @@ impl Written {
         }))
         .await?;
         if self.with_answers {
-            self.read_names(read.iter().flatten().flatten()).await?;
+            read_names(
+                &self.client,
+                &mut self.names,
+                read.iter().flatten().flatten(),
+            )
+            .await?;
         }
         let rows = some.iter().zip(read).flat_map(|(answered, items)| {
             let items = items.unwrap_or_default().into_iter();
@@ -189,35 +197,6 @@ impl Written {
             items.filter_map(|item| self.row(answered, &item))
         });
         Ok(Some(csv::write(rows)))
-    }
-
-    /// Reads the names of each version of `items` not met before.
-    async fn read_names(
-        &mut self,
-        items: impl Iterator<Item = &ItemOfResult>,
-    ) -> Result<(), ApiError> {
-        let mut unread: Vec<(kernel_client::ItemId, u32)> = items
-            .map(|item| (item.item.clone(), item.version))
-            .filter(|version| !self.names.contains_key(version))
-            .collect();
-        unread.sort();
-        unread.dedup();
-        let client = &self.client;
-        let read: Vec<_> = stream::iter(unread)
-            .map(async |(item, version)| {
-                let document = client.read_content_version(&item, version).await?;
-                let document = document.unwrap_or_default();
-                Ok((
-                    (item, version),
-                    names_in(&String::from_utf8_lossy(&document)),
-                ))
-            })
-            .buffer_unordered(REQUESTS_AT_ONCE)
-            .try_collect()
-            .await
-            .map_err(|error| kernel::failure(&error))?;
-        self.names.extend(read);
-        Ok(())
     }
 
     /// The row of `item`, which `answered` was given.
@@ -252,6 +231,67 @@ impl Written {
             written(item.maximum),
         ])
     }
+}
+
+/// Reads into `names` those of each version of `items` not met before.
+async fn read_names(
+    client: &Client,
+    names: &mut NamesOfVersions,
+    items: impl Iterator<Item = &ItemOfResult>,
+) -> Result<(), ApiError> {
+    let mut unread: Vec<(kernel_client::ItemId, u32)> = items
+        .map(|item| (item.item.clone(), item.version))
+        .filter(|version| !names.contains_key(version))
+        .collect();
+    unread.sort();
+    unread.dedup();
+    let read: Vec<_> = stream::iter(unread)
+        .map(async |(item, version)| {
+            let document = client.read_content_version(&item, version).await?;
+            let document = document.unwrap_or_default();
+            Ok((
+                (item, version),
+                names_in(&String::from_utf8_lossy(&document)),
+            ))
+        })
+        .buffer_unordered(REQUESTS_AT_ONCE)
+        .try_collect()
+        .await
+        .map_err(|error| kernel::failure(&error))?;
+    names.extend(read);
+    Ok(())
+}
+
+/// Gives each of `items` that asks to choose, and whose options have no
+/// labels, the names of its options in the place of labels.
+pub(super) async fn name_choices(
+    client: &Client,
+    items: &mut [ItemOfResult],
+) -> Result<(), ApiError> {
+    let mut names = NamesOfVersions::new();
+    let mut unnamed: Vec<&mut ItemOfResult> = (items.iter_mut())
+        .filter(|item| {
+            let mut right = item.correct_responses.iter().flat_map(BTreeMap::values);
+            item.correct_labels.is_none() && right.any(holds_options)
+        })
+        .collect();
+    read_names(client, &mut names, unnamed.iter().map(|item| &**item)).await?;
+    for item in &mut unnamed {
+        let names = names.get(&(item.item.clone(), item.version));
+        // Those of several responses are not told apart in one list.
+        let Some([(response, options)]) = names.map(|names| names.responses.as_slice()) else {
+            continue;
+        };
+        if options.is_empty() {
+            continue;
+        }
+        let labels = |values: &Option<BTreeMap<String, Value>>| {
+            Some(shown_each(values.as_ref()?.get(response)?, options))
+        };
+        item.chosen_labels = labels(&item.responses);
+        item.correct_labels = labels(&item.correct_responses);
+    }
+    Ok(())
 }
 
 /// `text` as a cell holds it.
@@ -406,13 +446,26 @@ fn shown_all(values: &BTreeMap<String, Value>, names: &Names) -> String {
 
 /// `value`, in the JSON binding of QTI values, as a person reads it.
 fn shown(value: &Value, options: &Options) -> String {
+    shown_each(value, options).join(", ")
+}
+
+/// Each single value of `value`, in the order of `options`.
+fn shown_each(value: &Value, options: &Options) -> Vec<String> {
     let mut singles: Vec<(Vec<usize>, String)> = (singles(value).into_iter())
         .map(|single| single_shown(single, options))
         .collect();
     // Whoever chose the same options gave the same answer.
     singles.sort_by(|(place, _), (other, _)| place.cmp(other));
-    let singles: Vec<String> = singles.into_iter().map(|(_, shown)| shown).collect();
-    singles.join(", ")
+    singles.into_iter().map(|(_, shown)| shown).collect()
+}
+
+/// Whether `value` names options, or pairs of them.
+fn holds_options(value: &Value) -> bool {
+    let held = ["base", "list"]
+        .into_iter()
+        .filter_map(|held| value.get(held)?.as_object());
+    held.flat_map(Map::keys)
+        .any(|base_type| ["identifier", "pair", "directedPair"].contains(&base_type.as_str()))
 }
 
 /// The single values that `value` holds.

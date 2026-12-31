@@ -281,6 +281,10 @@ test.each([
           return scaleOf(component);
         })
         .toEqual(shown);
+      // The browser tells of a size once a frame, and of none that is taken
+      // back within one, as where the look that follows the first layout
+      // finds the larger text already.
+      await new Promise(requestAnimationFrame);
     }
   },
 );

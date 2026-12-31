@@ -333,7 +333,7 @@ pub(crate) async fn supply(
         };
         let revision = result.revision.to_be_bytes();
         let by = (&*given.given_by, given.reason.as_deref());
-        match supply_scores(client, attempt, &revision, by, &[score]).await? {
+        match supply_scores(client, attempt, &revision, by, &[score], None).await? {
             Some(with_score) => result = with_score,
             None => return Ok(None),
         }

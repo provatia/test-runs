@@ -45,14 +45,14 @@ function readAloudControl(item: Element): HTMLElement | null | undefined {
 
 /**
  * Has the item renderer showing `body` with `supports` read aloud, and
- * resolves with the item renderer and what speech synthesis was given
- * once the reading ends.
+ * resolves with the item renderer and what speech synthesis was given,
+ * recorded in `spoken`, once the reading ends.
  */
 async function readItem(
   body: string,
   supports: ActiveSupports,
+  spoken = recordSpeech(),
 ): Promise<{ item: ProvatiaItem; spoken: Spoken[] }> {
-  const spoken = recordSpeech();
   const item = placeItem(itemMarkup(body));
   item.supports = supports;
   await item.updateComplete;
@@ -686,9 +686,9 @@ test("modal feedback in its dialog and test feedback each offer a control that r
 });
 
 test("one reading ends as another starts, as its dialog closes, and as what it reads is replaced", async () => {
-  // Speech synthesis that speaks on until it is cancelled.
+  // The voices of a device, which speak on until they are cancelled.
+  recordSpeech();
   const speaking = vi.spyOn(speechSynthesis, "speak").mockReturnValue();
-  onTestFinished(() => speaking.mockRestore());
   const { start, startFeedback, stop } = ENGLISH.strings.readAloud;
   const item = placeItem(itemMarkup("<p>Mars</p>"));
   const ended = document.createElement("provatia-test-feedback");
@@ -752,6 +752,76 @@ test("what is in a language that the device has no voice for is not read in anot
   // The next question may be in a language that it has a voice for.
   item.markup = itemMarkup("<p>Venus</p>");
   await expect.poll(told).toBe("");
+});
+
+/**
+ * An item in Indonesian that a text is typed into, read aloud and echoed word
+ * by word, once "Marsnya " is typed and the question has been read.
+ */
+async function readAndTyped(): Promise<ProvatiaItem> {
+  const item = placeItem(
+    itemMarkup(
+      '<p xml:lang="id">Sebutkan planetnya: <qti-text-entry-interaction response-identifier="RESPONSE"/></p>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>',
+    ),
+  );
+  item.supports = spokenOn(
+    "<reading-type>computer-read-aloud</reading-type><link-indication>none</link-indication><typing-echo>words</typing-echo>",
+  );
+  await item.updateComplete;
+  const control = readAloudControl(item);
+  const field = bodyRoot(item)
+    .querySelector("provatia-text-entry-interaction")
+    ?.shadowRoot?.querySelector("input");
+  if (field == null || control == null) {
+    throw new Error("the item shows no field, or no control");
+  }
+  await userEvent.type(field, "Marsnya ");
+  await userEvent.click(control);
+  await expect
+    .poll(() => control.textContent.trim())
+    .toBe(ENGLISH.strings.readAloud.start);
+  return item;
+}
+
+/** player/accessibility#Voice of a service alone */
+test("a voice that the browser has a service on the network speak is given neither the question nor what is typed, and counts for none", async () => {
+  const spoken = recordSpeech(["en-US"], ["id-ID"]);
+  const item = await readAndTyped();
+  expect(spoken).toEqual([]);
+  expect(
+    item.shadowRoot
+      ?.querySelector('[part="read-aloud"] + [role="status"]')
+      ?.textContent.trim(),
+  ).toBe(ENGLISH.strings.readAloud.noVoice("Indonesian"));
+});
+
+/** player/accessibility#Voice of a service beside one of the device */
+test("the voice of the device is given the question and what is typed, where one of a service on the network stands before it", async () => {
+  const spoken = recordSpeech(["en-US", "id_ID"], ["id-ID"]);
+  await readAndTyped();
+  expect(spoken.map(({ text }) => text)).toEqual([
+    "Marsnya",
+    "Sebutkan planetnya:",
+  ]);
+  for (const { voice } of spoken) {
+    expect(voice).toEqual({ lang: "id_ID", localService: true });
+  }
+});
+
+test("the browser chooses among the voices of the device, whose user may prefer one", async () => {
+  const spoken = recordSpeech(["id-ID", "id-ID"], ["en-US"]);
+  await readAndTyped();
+  expect(spoken.map(({ voice }) => voice)).toEqual([undefined, undefined]);
+});
+
+test("a voice that lists the language by another name than the text is given, as the browser may not know it for one", async () => {
+  const { spoken } = await readItem(
+    '<p xml:lang="no">Hvilken planet er rød?</p>',
+    READS_ALOUD,
+    recordSpeech(["nb-NO"], ["en-US"]),
+  );
+  expect(spoken.map(({ voice }) => voice?.lang)).toEqual(["nb-NO"]);
 });
 
 /** player/accessibility#No voice for the language */

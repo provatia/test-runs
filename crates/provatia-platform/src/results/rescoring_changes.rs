@@ -42,7 +42,7 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::organization_transaction;
-use crate::examinations::entries::{self, AdmittedAttempt, Choice, is_final};
+use crate::examinations::entries::{self, AdmittedAttempt, Choice, counts};
 use crate::examinations::offered_test::described_scoring;
 use crate::examinations::{Examination, held_back};
 use crate::id::{AttemptId, EntryId, ExaminationId, ItemId, OrganizationId, RescoringId};
@@ -110,17 +110,19 @@ pub(super) async fn begin(
     }
     ranks::update_due(transaction, examination).await?;
     delete_held(transaction, examination).await?;
-    // A result that awaits a mark holds no score that a rescoring could
-    // change; one whose processing stopped may get one.
+    // Neither a result that awaits a mark nor one whose processing stopped
+    // holds a score that rests on it. The rescoring may give the second the
+    // others; what the first gets of them comes from a mark. One whose cohort
+    // score is being computed gets it, unless it is cancelled.
     sqlx::query(concat!(
         "INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id,
-                                               entry_id, numeric_outcomes, rank)
+                                               entry_id, numeric_outcomes, awaited_mark, rank)
          SELECT attempt.organization_id, entry.examination_id, attempt.attempt_id,
                 attempt.entry_id,
                 CASE WHEN ",
-        is_final!("attempt"),
+        counts!("attempt"),
         " THEN attempt.numeric_outcomes END,
-                ranked.rank
+                attempt.finalized_at IS NULL AND NOT attempt.processing_stopped, ranked.rank
          FROM entries AS entry
          JOIN entry_attempts AS attempt USING (organization_id, entry_id)
          LEFT JOIN entry_ranks AS ranked
@@ -128,8 +130,9 @@ pub(super) async fn begin(
                AND ranked.entry_id = attempt.entry_id
                AND ranked.attempt_id = attempt.attempt_id
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn' AND (",
-        is_final!("attempt"),
-        " OR attempt.processing_stopped)"
+        counts!("attempt"),
+        " OR attempt.processing_stopped OR entry.cohort_scores_due_at < 'infinity'
+                AND attempt.chosen IS DISTINCT FROM 'cancelled')"
     ))
     .bind(examination)
     .execute(transaction)
@@ -235,12 +238,14 @@ async fn compare(
                      FROM jsonb_each(held.numeric_outcomes) WHERE key = ANY($2)) AS scores_before,
                     (SELECT jsonb_object_agg(key, round(value::numeric, 8))
                      FROM jsonb_each(attempt.numeric_outcomes)
-                     WHERE key = ANY($2) AND ",
-        is_final!("attempt"),
+                     WHERE key = ANY($2)
+                       AND (NOT held.awaited_mark OR held.numeric_outcomes ? key) AND ",
+        counts!("attempt"),
         ") AS scores_after,
                     CASE WHEN coalesce(ranked.attempt_id, held.attempt_id) = held.attempt_id
                          THEN held.rank END AS rank_before,
-                    CASE WHEN ranked.attempt_id = held.attempt_id THEN ranked.rank END AS rank_after
+                    CASE WHEN ranked.attempt_id = held.attempt_id AND NOT held.awaited_mark
+                         THEN ranked.rank END AS rank_after
              FROM results_before_rescoring AS held
              JOIN entry_attempts AS attempt USING (organization_id, entry_id, attempt_id)
              LEFT JOIN entry_ranks AS ranked USING (organization_id, entry_id)

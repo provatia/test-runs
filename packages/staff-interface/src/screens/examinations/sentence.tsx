@@ -33,6 +33,7 @@ import { SearchField } from "../../lists/search-field.tsx";
 import { useSteady } from "../../lists/steady.tsx";
 import { useLanguage } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
+import { currentTime } from "../../time/current.ts";
 import {
   shownClock,
   shownDay,
@@ -434,7 +435,8 @@ export function Sentence({
   const clock = wallClockOf(opensAt, zone);
   const minutes =
     (Date.parse(closesAt) - Date.parse(opensAt)) / MINUTE_MILLISECONDS;
-  const present = () => wallClockOf(new Date().toISOString(), zone);
+  const present = () =>
+    wallClockOf(new Date(currentTime()).toISOString(), zone);
   const now = present();
   // By the calendar, since a day on which a clock changes has 23 hours or 25.
   const days = Array.from({ length: DAYS }, (_, index) =>
@@ -468,7 +470,7 @@ export function Sentence({
   /** Opens it on `day`, at once where that is today and its time has passed. */
   const openOn = (day: string) => {
     const opens = instantOf({ ...clock, ...dayOf(day) }, zone);
-    const hasPassed = opens !== undefined && Date.parse(opens) < Date.now();
+    const hasPassed = opens !== undefined && Date.parse(opens) < currentTime();
     open(day === today && hasPassed ? present() : dayOf(day));
   };
   // How often something offered was chosen in each blank with a field, which

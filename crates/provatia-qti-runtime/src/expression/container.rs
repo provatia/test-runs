@@ -25,17 +25,11 @@ pub(crate) enum ContainerOperation {
     Collection(Collection, Vec<Expression>),
     /// `qti-container-size`.
     Size(Box<Expression>),
-    /// `qti-contains`.
     Contains(Box<[Expression; 2]>),
-    /// `qti-member`.
     Member(Box<[Expression; 2]>),
-    /// `qti-delete`.
     Delete(Box<[Expression; 2]>),
-    /// `qti-index`.
     Index(Parameter<i64>, Box<Expression>),
-    /// `qti-field-value`.
     FieldValue(Identifier, Box<Expression>),
-    /// `qti-repeat`.
     Repeat(Parameter<i64>, Vec<Expression>),
 }
 
@@ -143,16 +137,32 @@ impl Collection {
     pub(crate) fn apply(self, operands: &[VariableValue]) -> VariableValue {
         let mut values = Vec::new();
         for operand in operands {
-            match (self, operand) {
-                (_, value) if value.is_null() => {}
-                (_, VariableValue::Single(single)) => values.push(single.clone()),
-                (Collection::Multiple, VariableValue::Multiple(singles))
-                | (Collection::Ordered, VariableValue::Ordered(singles)) => {
-                    values.extend(singles.iter().cloned());
-                }
-                _ => return VariableValue::Null,
+            if !self.add(operand, &mut values) {
+                return VariableValue::Null;
             }
         }
+        self.of_values(values)
+    }
+
+    /// Adds the values of `operand` to `values`, none where it is NULL, or
+    /// returns false when it is of a cardinality the collection does not
+    /// take.
+    fn add(self, operand: &VariableValue, values: &mut Vec<Single>) -> bool {
+        match (self, operand) {
+            (_, value) if value.is_null() => {}
+            (_, VariableValue::Single(single)) => values.push(single.clone()),
+            (Collection::Multiple, VariableValue::Multiple(singles))
+            | (Collection::Ordered, VariableValue::Ordered(singles)) => {
+                values.extend(singles.iter().cloned());
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// The collection of `values`, or NULL when there is none or they are
+    /// not all of one base type.
+    fn of_values(self, values: Vec<Single>) -> VariableValue {
         if !one_base_type(&values) {
             return VariableValue::Null;
         }
@@ -312,18 +322,16 @@ pub(crate) fn repeat(
         let Some(round) = rounds() else {
             return VariableValue::Null;
         };
-        let VariableValue::Ordered(round) = Collection::Ordered.apply(&round) else {
-            continue;
-        };
-        values.extend(round);
+        for operand in &round {
+            if !Collection::Ordered.add(operand, &mut values) {
+                return VariableValue::Null;
+            }
+        }
         if values.len() > MAX_REPEATED_VALUES {
             return VariableValue::Null;
         }
     }
-    if !one_base_type(&values) {
-        return VariableValue::Null;
-    }
-    VariableValue::Ordered(values).normalized()
+    Collection::Ordered.of_values(values)
 }
 
 /// Whether `values` are all of one base type.
@@ -531,6 +539,15 @@ mod tests {
         assert_eq!(repeat(Some(0), round), NULL);
         assert_eq!(repeat(None, round), NULL);
         assert_eq!(repeat(Some(3), || Some(vec![NULL])), NULL);
+        for other in [integer(1), multiple(&["B"])] {
+            let mut rounds = 0;
+            let of_two_kinds = repeat(Some(3), || {
+                rounds += 1;
+                let other = if rounds == 2 { other.clone() } else { NULL };
+                Some(vec![single("A"), other])
+            });
+            assert_eq!(of_two_kinds, NULL, "{other:?}");
+        }
         let too_many = i64::try_from(MAX_REPEATED_VALUES).expect("the limit fits") + 1;
         assert_eq!(repeat(Some(too_many), || Some(vec![single("A")])), NULL);
         assert_eq!(

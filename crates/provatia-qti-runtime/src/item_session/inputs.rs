@@ -228,9 +228,10 @@ impl ItemSession {
 
     /// Ends the attempt by the default submission: each end-attempt
     /// response variable is set to false and response processing runs. The
-    /// session closes unless the item is adaptive and response processing
-    /// left `completionStatus` other than `completed`, in which case it
-    /// stays interacting and a further attempt may begin (QTI 3.0.1
+    /// session stays interacting, and a further attempt may begin, where
+    /// response processing left the `completionStatus` of an adaptive item
+    /// other than `completed`, and where `max-attempts` allows another at an
+    /// item that is not adaptive; otherwise it closes (QTI 3.0.1
     /// information model, section 2.5). A session that validates
     /// responses, as its setup says, first checks each response against the
     /// constraints of its interaction.

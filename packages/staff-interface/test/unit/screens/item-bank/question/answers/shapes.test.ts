@@ -6,6 +6,7 @@ import {
   movedTo,
   newShape,
   percentOf,
+  rescaled,
   type Shape,
   sizedTo,
 } from "../../../../../../src/screens/item-bank/question/answers/shapes.ts";
@@ -58,6 +59,33 @@ test("a circle grows and shrinks by a pixel at a time", () => {
   expect(
     [39, 41].map((width) => sizedTo(circle, { width }, PICTURE)),
   ).toMatchObject([{ radius: 19 }, { radius: 21 }]);
+});
+
+test("an outline keeps its form on another picture, and is a rectangle where it would be a line", () => {
+  const [, , outline = newShape("circle", PICTURE)] = SHAPES;
+  expect(rescaled(outline, PICTURE, { width: 402, height: 198 })).toEqual({
+    shape: "outline",
+    corners: [
+      [20, 20],
+      [120, 24],
+      [60, 100],
+    ],
+  });
+  const flat: Shape = {
+    shape: "outline",
+    corners: [
+      [10, 10],
+      [60, 12],
+      [30, 14],
+    ],
+  };
+  expect(rescaled(flat, PICTURE, { width: 201, height: 9 })).toEqual({
+    shape: "rectangle",
+    left: 10,
+    top: 1,
+    width: 50,
+    height: 1,
+  });
 });
 
 test("an outline that is moved keeps its form", () => {

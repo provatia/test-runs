@@ -19,6 +19,7 @@ import { examinationsStrings } from "../../locales/part-strings.ts";
 import { ChangesLink, seesChanges } from "../../navigation/changes-link.tsx";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
+import { currentTime } from "../../time/current.ts";
 import { shownAt, shownDate } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
 import { type Closing, StillTaking, useClose } from "./closing.tsx";
@@ -111,7 +112,7 @@ function NextStep({
         ? step(words.codesReady(entries), "/access-codes", words.shareCodes)
         : null;
     case "running":
-      if (Date.parse(examination.closes_at) <= Date.now()) {
+      if (Date.parse(examination.closes_at) <= currentTime()) {
         return scopes.includes("invigilation:read") ? (
           <StillTaking
             examination={examination}
@@ -364,7 +365,7 @@ export function ExaminationScreen({
             .filter(
               ({ name }) =>
                 state === "closed" ||
-                Date.parse(hoursOf(value, name).closes_at) <= Date.now(),
+                Date.parse(hoursOf(value, name).closes_at) <= currentTime(),
             )
             .map(({ name }) => ({
               to: reportOf(name),

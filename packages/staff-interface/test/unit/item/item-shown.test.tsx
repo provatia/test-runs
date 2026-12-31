@@ -6,14 +6,14 @@ import { ItemShown } from "../../../src/item/item-shown.tsx";
 import { ENGLISH } from "../../../src/locales/english.ts";
 import { buttonOf, press, showScreen } from "../../support.tsx";
 
-/** An essay with a rubric for `view`, and its answer. */
-function essay(view: string) {
+/** An essay with a rubric for `view`, and its answer, that asks for `words`. */
+function essay(view: string, words = "") {
   return {
     kernel_url: "https://kernel.example/",
     markup: `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="sky" title="Sky" time-dependent="false" xml:lang="id">
       <qti-response-declaration identifier="ESSAY" cardinality="single" base-type="string"/>
       <qti-item-body>
-        <qti-extended-text-interaction response-identifier="ESSAY"/>
+        <qti-extended-text-interaction response-identifier="ESSAY" ${words}/>
         <qti-rubric-block use="scoring" view="${view}"><qti-content-body><p>Give 3 for scattering.</p></qti-content-body></qti-rubric-block>
       </qti-item-body>
     </qti-assessment-item>`,
@@ -39,6 +39,32 @@ test("what a marker alone reads of an item is named, in the language of the inte
   show(<ItemShown answered={essay("candidate scorer")} />);
   await expect.poll(() => guide.query()).toBeNull();
   await expect.element(rubric).toBeVisible();
+});
+
+/** platform/staff-interface/results#Essay that is too short */
+test("beneath an essay stands how many words it has beside how many are asked for, and nothing where none are", async () => {
+  const least = 'data-least-words="100"';
+  const greatest = 'data-greatest-words="250"';
+  const { show } = showScreen(
+    <ItemShown answered={essay("scorer", `${least} ${greatest}`)} />,
+  );
+  const answer = page.getByText("The air scatters it.");
+  await expect
+    .element(page.getByText("4 words, 100 to 250 asked for"))
+    .toBeVisible();
+  await expect.element(answer).toBeVisible();
+  show(<ItemShown answered={essay("scorer", least)} />);
+  await expect
+    .element(page.getByText("4 words, at least 100 asked for"))
+    .toBeVisible();
+  show(<ItemShown answered={essay("scorer", greatest)} />);
+  await expect
+    .element(page.getByText("4 words, at most 250 asked for"))
+    .toBeVisible();
+
+  show(<ItemShown answered={essay("scorer")} />);
+  await expect.poll(() => page.getByText("asked for").query()).toBeNull();
+  await expect.element(answer).toBeVisible();
 });
 
 /** A row that shows an item once React has time to draw it. */

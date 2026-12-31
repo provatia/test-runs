@@ -9,7 +9,8 @@ use super::text_offsets::TextOffsets;
 /// `text`, that of an item whose response processing takes its rules from a
 /// template, with the rules of `template` as its response processing, in the
 /// place of the reference to the template. The rest of the text is unchanged,
-/// as is the whole text of an item that takes no rules from a template.
+/// as is the whole text of an item that writes rules of its own, or has no
+/// response processing.
 ///
 /// ```
 /// use provatia_qti::ResponseProcessing;

@@ -170,6 +170,21 @@ The staff interface SHALL show every time, and take every time a staff member en
 - **WHEN** staff members whose browsers' time zones are `Asia/Makassar` and `Asia/Singapore` read the interface in English and in Indonesian
 - **THEN** the page names WITA to the first in both, and to the second Singapore Time and Waktu Singapura
 
+### Requirement: Time by the assessment platform
+Where the staff interface compares a time that the assessment platform states with the present, such as whether an examination has opened, a room is over, or a day is today, it SHALL go by the platform's clock, as the `Date` header of its last answer to a read gives it, and not by the device's.
+
+#### Scenario: Invigilator's computer an hour ahead
+- **WHEN** an examination may be started from 13:00 to 13:30 in a room of 20 candidates, of whom 3 wait and nobody has started, and at 13:05 the clock of the invigilator's computer is an hour ahead, or an hour behind
+- **THEN** the room's screen says who is still to come, and not that everyone has finished, and the list of examinations says that it can be started until 13:30
+
+#### Scenario: Audit trail on a computer a day ahead
+- **WHEN** an administrator whose computer's clock is a day ahead opens the audit trail
+- **THEN** it shows the records of the day by the assessment platform's clock
+
+#### Scenario: New examination on a computer three days ahead
+- **WHEN** a coordinator whose computer's clock is three days ahead opens the address of a new examination on a Saturday
+- **THEN** the examination is proposed for the Monday after it
+
 ### Requirement: Dates entered by their parts
 The staff interface SHALL ask for a date by its day, its month, and its year, and for a time by its hour and its minute, each in a field named in the words of the locale, since a browser writes a date as its own language does, and 01/11 is two dates. What is typed into a pressed field SHALL replace what it held. One that limits a list, or stands in the sentence of a new examination, SHALL count once it is entered, and one that does not exist SHALL change nothing, which its field SHALL say.
 
@@ -208,7 +223,7 @@ On a device used by touch, a field SHALL call up the keys of a number alone only
 - **THEN** the second calls up the keys of a number with decimals, and each other every key
 
 ### Requirement: Numbers that may be thousands
-The interface SHALL read a point and a comma in a number as the mark before its decimals, and the first of the two in a right answer that holds both as parting its thousands. It SHALL say what a right answer counts as where that may have been meant as thousands. With more than 2 decimals it SHALL take neither points, nor a mark, nor a score that may reach 1,000.
+The interface SHALL read a point and a comma in a number as the mark before its decimals, and the first of the two in a right answer that holds both as parting its thousands. It SHALL say what a right answer counts as where that may have been meant as thousands. With more than 2 decimals it SHALL take neither points, nor a mark, nor a score that may reach 1,000. A field SHALL show a stored number as the language of the interface writes it.
 
 #### Scenario: Right answer that may be thousands
 - **WHEN** an author enters `1.500` as the right number of a question
@@ -217,6 +232,10 @@ The interface SHALL read a point and a comma in a number as the mark before its 
 #### Scenario: Right number with its thousands parted
 - **WHEN** an author enters `1.384,5` as the right number of a question
 - **THEN** the question is saved with 1384.5 as its right answer
+
+#### Scenario: Right number opened again
+- **WHEN** an author with the interface in Indonesian opens a question of 1.5 points whose right answer is 1.234, and saves it as it is
+- **THEN** its fields show `1,5` and `1,234`, and the question keeps both numbers
 
 #### Scenario: Mark of a thousand
 - **WHEN** a marker enters `1.000` as the mark of an essay of 1000 points and records it

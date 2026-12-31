@@ -131,7 +131,7 @@ macro_rules! value_container {
 pub struct DefaultValue {
     /// A description of the value.
     pub interpretation: Option<String>,
-    /// The values, one for a single variable and any number for a container.
+    /// The values, one for a single variable and at least one for a container.
     pub values: Vec<Value>,
 }
 

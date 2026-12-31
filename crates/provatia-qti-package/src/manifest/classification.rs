@@ -1,7 +1,8 @@
 //! The discipline that the LOM metadata of a resource classifies it by: a
-//! `classification` whose `purpose` is the `discipline` of LOM's own
+//! `classification` whose `purpose` is `discipline`, a value of LOM's own
 //! vocabulary, which `imsmd_strict_v1p3p2.xsd` lists and
-//! `imsmd_loose_v1p3p2.xsd`, the schema of manifests, leaves open.
+//! `imsmd_loose_v1p3p2.xsd`, the schema of manifests, leaves open. It is
+//! written with that vocabulary as its source, and read whatever its source.
 
 use provatia_qti::{ExtensionElement, ExtensionNode, Location};
 
@@ -88,7 +89,6 @@ fn is_by_discipline(element: &ExtensionElement) -> bool {
             .is_some_and(|purpose| text(purpose) == DISCIPLINE)
 }
 
-/// The LOM element `name` that holds `content`.
 fn lom(name: &str, content: Vec<ExtensionNode>) -> ExtensionElement {
     ExtensionElement {
         namespace: Some(LOM_NAMESPACE.into()),
@@ -99,7 +99,6 @@ fn lom(name: &str, content: Vec<ExtensionNode>) -> ExtensionElement {
     }
 }
 
-/// Whether `element` is the LOM element `name`.
 fn is_lom(element: &ExtensionElement, name: &str) -> bool {
     element.namespace.as_deref() == Some(LOM_NAMESPACE) && element.name == name
 }
@@ -113,7 +112,6 @@ fn child<'e>(parent: &'e ExtensionElement, name: &str) -> Option<&'e ExtensionEl
         .find(|element| is_lom(element, name))
 }
 
-/// The element that `node` is, if it is one.
 fn element(node: &ExtensionNode) -> Option<&ExtensionElement> {
     match node {
         ExtensionNode::Element(element) => Some(element),

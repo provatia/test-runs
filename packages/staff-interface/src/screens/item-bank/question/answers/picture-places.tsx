@@ -31,7 +31,10 @@ import {
 } from "../../../../components/index.ts";
 import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
-import { enteredDecimal } from "../../../../language/entered-number.ts";
+import {
+  enteredDecimal,
+  writtenDecimal,
+} from "../../../../language/entered-number.ts";
 import {
   questionStrings,
   textEditorStrings,
@@ -107,7 +110,7 @@ function PercentField({
         label={label}
         inputMode="decimal"
         autoComplete="off"
-        value={typed ?? String(percent)}
+        value={typed ?? writtenDecimal(percent)}
         onChange={(text) => {
           setTyped(text);
           const entered = enteredDecimal(text);

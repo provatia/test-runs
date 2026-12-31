@@ -13,6 +13,13 @@ The area of the item bank SHALL be named "Questions" in English and "Soal" in In
 - **WHEN** an author whose interface is in Indonesian opens a question and follows the link back
 - **THEN** the link, the heading of the page it leads to, and the area marked in the navigation all read "Soal"
 
+### Requirement: Question named in a sentence
+A sentence or a control that names a question SHALL hold its title in the quotation marks of the language of the interface, since that is its first words, which often end as a sentence does.
+
+#### Scenario: Question that ends with a question mark
+- **WHEN** an author whose interface is in Indonesian deletes the question "Berapa setengah dari lima?"
+- **THEN** the dialog asks "Hapus “Berapa setengah dari lima?”?"
+
 ### Requirement: Finding questions
 The item bank and the picker of a test SHALL show each question by its title and its kind, let an author narrow them by words, by kind, and by topic, and let the picker preview a question before it is added.
 
@@ -437,6 +444,13 @@ Where a preview is refused, the interface SHALL say why. It SHALL ask for contex
 #### Scenario: Preview of content that declares no context
 - **WHEN** an author previews an essay that declares no context variable, and then a test with an item that declares `COHORT`
 - **THEN** the first preview offers to start again, and the second to set the context too
+
+### Requirement: End of the preview of a test
+At the end of the preview of a test the interface SHALL say that candidates read what the test itself says there above their answers, and only where the examination lets them read these.
+
+#### Scenario: Test that says at its end who has passed
+- **WHEN** an author comes to the end of the preview of a test, and of one of a question
+- **THEN** the first says when candidates read what the test says there, and the second says only that the end is reached
 
 ### Requirement: Preview of a test whose parts are chosen
 The interface SHALL begin the preview of a test with every part that candidates choose among, which would otherwise be left out, and SHALL offer the author the context variables that name them, with these parts entered, so that the author can take some out.

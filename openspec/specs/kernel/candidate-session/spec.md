@@ -677,11 +677,15 @@ The kernel's clock SHALL be that of its database, which every instance reads, so
 - **THEN** the attempt has the 20 minutes, and its activity trail gives the time of the database
 
 ### Requirement: Timed units named by title
-The kernel SHALL report each timed unit with its kind, the test, a test part, a section, or an item, its QTI identifier, and its title: that of the test, of a test part that declares one, of a section, and, for an item reference, of its item. What the candidate is told SHALL leave out the title of an item, which may tell the answer, and a section whose `visible` is false, whose time limits still apply.
+The kernel SHALL report each timed unit with its kind, the test, a test part, a section, or an item, its QTI identifier, and its title: that of the test, of a test part that declares one, of a section, and, for an item reference, of its item; and each test part with its place among those of the test. What the candidate is told SHALL leave out the title of an item, which may tell the answer, and a section whose `visible` is false, whose time limits still apply.
 
 #### Scenario: Timed unit named by its title
 - **WHEN** a candidate is in the section `S1`, titled "Warm-up", whose maximum time applies
 - **THEN** the remaining times the candidate receives carry the section `S1` with the title "Warm-up"
+
+#### Scenario: Timed test part named by its place
+- **WHEN** a candidate is in the second test part, whose time until its close runs
+- **THEN** the remaining times the candidate receives carry the test part with the number 2
 
 #### Scenario: Invisible section
 - **WHEN** a candidate is in a section whose `visible` is false and whose maximum time applies
@@ -918,7 +922,7 @@ The kernel SHALL accept a file whose media type is of the type `audio` as the re
 - **THEN** the kernel refuses the upload, naming its media type
 
 ### Requirement: Test part awaiting its opening
-In a delivery with a `part_schedule` (`specs/kernel/deliveries` "Schedule of test parts"), an attempt SHALL enter no test part before its `opens_at`: until then, every response to the candidate SHALL say that the attempt awaits the opening of that part, with its title and its `opens_at`, the kernel SHALL give no item of it, and a waiting request SHALL return as the part opens, with the attempt at the part's first item and the opening as the reason for its position.
+In a delivery with a `part_schedule` (`specs/kernel/deliveries` "Schedule of test parts"), an attempt SHALL enter no test part before its `opens_at`: until then, every response to the candidate SHALL say that the attempt awaits the opening of that part, with its title, its place in the test, and its `opens_at`, the kernel SHALL give no item of it, and a waiting request SHALL return as the part opens, with the attempt at the part's first item and the opening as the reason for its position.
 
 #### Scenario: Part ended before the next opens
 - **WHEN** a candidate ends the part `math`, scheduled from 01:30:00Z to 02:25:00Z, at 02:10:00Z, and the part `english` opens at 02:25:00Z

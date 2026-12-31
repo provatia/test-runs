@@ -33,6 +33,7 @@ import {
   replaceQuery,
   useQuery,
 } from "../../navigation/routing.tsx";
+import { currentTime } from "../../time/current.ts";
 import { shownTime } from "../../time/shown.ts";
 import { useIsNarrow } from "./narrow.ts";
 
@@ -100,7 +101,7 @@ function filterOf(query: URLSearchParams): Filter {
     resource: query.get("resource") ?? "",
     actor: query.get("actor") ?? "",
     action: query.get("action") ?? "",
-    from: query.size === 0 ? written(new Date()) : day("from"),
+    from: query.size === 0 ? written(new Date(currentTime())) : day("from"),
     until: day("until"),
   };
 }

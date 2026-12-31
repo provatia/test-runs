@@ -222,7 +222,8 @@ export class ProvatiaAnswerCheck extends LaterElement {
     if (!this.busy) {
       this.#isTurned = !this.#isTurned;
       this.requestUpdate();
-      // An update never rejects, so nothing is lost.
+      // An update rejects only where rendering throws, which the browser then
+      // reports.
       void this.updateComplete.then(() => {
         this.focus();
       });

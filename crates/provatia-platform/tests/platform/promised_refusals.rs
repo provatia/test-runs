@@ -131,9 +131,10 @@ pub(crate) const DRAFT: &str = "UPDATE examinations SET state = 'draft', deliver
 
 /// The test and the question set the paths name were made on the platform.
 pub(crate) const ASSEMBLED: &str = r#"
-    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly)
+    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly,
+                            topic_identifiers)
         SELECT organization_id, 'tst_00000000000000000000000007', 1, 'ALGEBRA',
-               '{ "title": "Algebra", "navigation_mode": "linear", "parts": [] }'
+               '{ "title": "Algebra", "navigation_mode": "linear", "parts": [] }', '{}'
         FROM organizations;
     INSERT INTO question_sets (organization_id, section_id, version, qti_identifier,
                                question_set, item_versions, answer_points)

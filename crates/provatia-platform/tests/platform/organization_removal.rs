@@ -41,8 +41,8 @@ const FILLED: &str = "
         FROM candidate_groups JOIN candidate_records USING (organization_id);
     INSERT INTO erasures (organization_id, erasure_id, candidate_record_id, candidate, accepted_at)
         SELECT organization_id, candidate_record_id, candidate_record_id, candidate, now() FROM candidate_records;
-    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly)
-        SELECT organization_id, 'tst_1', 1, 'T1', '{}' FROM organizations;
+    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly, topic_identifiers)
+        SELECT organization_id, 'tst_1', 1, 'T1', '{}', '{}' FROM organizations;
     INSERT INTO template_tests (organization_id, test_id, template)
         SELECT organization_id, 'tst_1', 'tka' FROM organizations;
     INSERT INTO question_sets (organization_id, section_id, version, qti_identifier, question_set, item_versions, answer_points)
@@ -127,8 +127,8 @@ const FILLED: &str = "
         FROM examinations;
     INSERT INTO rescoring_comparisons (organization_id, examination_id, held_for)
         SELECT organization_id, examination_id, '{}' FROM examinations;
-    INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id, entry_id)
-        SELECT organization_id, examination_id, 'att_1', entry_id FROM entries;
+    INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id, entry_id, awaited_mark)
+        SELECT organization_id, examination_id, 'att_1', entry_id, false FROM entries;
     INSERT INTO rescoring_changes (organization_id, examination_id, position, attempt_id, entry_id)
         SELECT organization_id, examination_id, 1, 'att_1', entry_id FROM entries;";
 

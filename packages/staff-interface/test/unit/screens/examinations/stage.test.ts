@@ -81,15 +81,15 @@ test("a closed examination whose cohort scores were refused stands before its re
     responses_to_mark: 0,
     entries_unreleased: 30,
   } as const;
-  expect(
-    stageOf({ ...closed, cohort_scores_refused: "score_out_of_range" }),
-  ).toBe("scoring");
+  expect(stageOf({ ...closed, cohort_scores_refused: "source_missing" })).toBe(
+    "scoring",
+  );
   expect(stageOf(closed)).toBe("releasing");
   expect(
     EXAMINATIONS.examinations.cohortRefused(
-      EXAMINATIONS.results.cohort.refusals.score_out_of_range,
+      EXAMINATIONS.results.cohort.refusals.source_missing,
     ),
   ).toBe(
-    "Its cohort scores could not be computed: that of one attempt lies beyond the maximum its outcome declares.",
+    "Its cohort scores could not be computed: one attempt has no value of the outcome standardised, or waits for a score it rests on.",
   );
 });

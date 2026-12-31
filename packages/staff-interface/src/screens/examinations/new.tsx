@@ -28,6 +28,7 @@ import {
 } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { useNavigate, useQuery } from "../../navigation/routing.tsx";
+import { currentTime } from "../../time/current.ts";
 import { shownAt, shownEnd } from "../../time/shown.ts";
 import { HOUR_MILLISECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
@@ -59,7 +60,7 @@ const USUAL_HOURS = 3;
 
 /** `settings` on the next weekday's morning. */
 function usuallyTimed(settings: Settings): Settings {
-  const opens = new Date();
+  const opens = new Date(currentTime());
   do {
     opens.setDate(opens.getDate() + 1);
   } while ([0, 6].includes(opens.getDay()));
@@ -175,7 +176,7 @@ function Ending({
   const words = examinationsStrings.useStrings().examinations;
   const language = useLanguage();
   const { closesAt, endsAt } = settings;
-  const isToCome = Date.parse(closesAt) > Date.now();
+  const isToCome = Date.parse(closesAt) > currentTime();
   const stopsThen = endsAt === closesAt;
   return (
     <>

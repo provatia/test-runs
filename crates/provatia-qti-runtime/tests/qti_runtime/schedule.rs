@@ -631,6 +631,10 @@ fn a_session_suspended_while_waiting_enters_the_part_with_its_whole_time_once_re
         .suspend(&content, time(2, 20, 0))
         .expect("a waiting session is suspended");
     assert_eq!(
+        session.suspend(&content, time(2, 21, 0)),
+        Err(TestInputError::Suspended)
+    );
+    assert_eq!(
         session.next_expiry(&content),
         None,
         "no part opens while suspended"

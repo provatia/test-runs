@@ -178,7 +178,6 @@ impl Decimal {
         })
     }
 
-    /// The float nearest to it.
     fn nearest(self) -> Option<f64> {
         format!("{}e{}", self.digits, self.scale).parse().ok()
     }

@@ -1,6 +1,6 @@
 /** A question as it is written, and as the API takes and gives it. */
 import type { Question, StoredQuestion } from "@provatia/platform-client";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 
 import {
   gapOf,
@@ -268,6 +268,37 @@ test.for(Object.entries(QUESTIONS))(
     expect(draft && questionOf(draft)).toEqual(question);
   },
 );
+
+/** platform/staff-interface/accessibility#Right number opened again */
+test("the numbers of a stored question stand in its fields as the language of the page writes them, and are sent as they were", () => {
+  const { documentElement: page } = document;
+  const { lang } = page;
+  onTestFinished(() => {
+    page.lang = lang;
+  });
+  const typed = {
+    ...COMMON,
+    kind: "typed",
+    answer: "number",
+    accepted: ["1.234"],
+    points: 1.5,
+    wrong_costs: 0.25,
+  } as const;
+  for (const [language, fields] of [
+    ["id", { accepted: ["1,234"], points: "1,5", wrongCosts: "0,25" }],
+    ["en", { accepted: ["1.234"], points: "1.5", wrongCosts: "0.25" }],
+  ] as const) {
+    page.lang = language;
+    const draft = draftOf(stored(typed), "", EMPTY);
+    expect(draft).toMatchObject(fields);
+    expect(draft && questionOf(draft)).toEqual(typed);
+  }
+  page.lang = "id";
+  for (const question of Object.values(QUESTIONS)) {
+    const draft = draftOf(stored(question), "", EMPTY);
+    expect(draft && questionOf(draft)).toEqual(question);
+  }
+});
 
 test.for(Object.entries(QUESTIONS))(
   "another like a question asks the same, in the root of its files: %s",

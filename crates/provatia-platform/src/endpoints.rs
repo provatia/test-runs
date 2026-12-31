@@ -370,6 +370,7 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(marking::progress::examinations_to_mark))
         .routes(routes!(marking::progress::marking_progress))
         .routes(routes!(marking::markers::get, marking::markers::put))
+        .routes(routes!(marking::comparison::compare))
         .routes(routes!(marking::taking::take))
         .routes(routes!(marking::taking::take_adjudication))
         .routes(routes!(marking::taking::get))

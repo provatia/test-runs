@@ -318,6 +318,8 @@ Rumus menjadi teks satu baris, misalnya "1/3", dengan "[rumus]" di belakangnya, 
 
 **… perlu diperiksa**, di atas isi lainnya, mencantumkan yang tersimpan tetapi tidak akan berfungsi: soal yang tidak bisa memberi poin kepada siapa pun, yang kuncinya memuat jawaban yang tidak bisa diberikan siapa pun, atau yang membawa kalkulator atau dokumen, yang tidak ditampilkan Provatia kepada peserta. Buka soalnya untuk membaca apa yang salah.
 
+Yang dikatakan tes yang diimpor di akhirnya, misalnya siapa yang lulus, dibaca peserta di atas jawaban mereka, dan hanya bila ujiannya mengizinkan mereka membaca jawaban itu.
+
 Paket yang diimpor lagi memberi versi baru kepada setiap soal yang berubah; soal lainnya tetap. Ujian tetap memakai versi yang sudah diberikan kepadanya.
 
 **… kembali ke versi lama** muncul paling atas bila paketnya lebih lama daripada yang ada di sini: impornya membatalkan perubahan sesudahnya, misalnya kunci yang sudah dibetulkan. Tekan **Lihat versi …** untuk melihat versi yang digantikan, lalu ubah lagi bila perubahan itu benar.
@@ -495,7 +497,7 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | | **Peserta membaca komentar penilai** | Bersama hasilnya, bila penilai menulisnya. Komentar yang ditulis sebelum pilihan ini dicentang tidak pernah menyertainya |
 | | **Peringkat**, **Peserta dalam batas peringkat lolos ke tahap berikutnya** | Memeringkat peserta dari semua ruang bersama, menurut paling banyak 5 skor, dan menandai batas peringkat. Daftar hasil menampilkan skor pertama di antaranya di samping setiap peringkat. Peringkat mengikuti setiap hasil baru dalam 30 detik, dan peserta yang skornya baru berubah tidak punya peringkat sampai saat itu. Peserta yang melihat hasilnya begitu selesai melihat peringkatnya sejauh ini bersamanya. Dari beberapa percobaan, yang terakhir menentukan peringkat, atau yang pertama bila peserta melihat pembahasan bersama hasilnya. Untuk peringkat di setiap formasi, buat satu ujian untuk setiap formasi |
 | | **Terbitkan setiap hasil final sebagai laporan skor** | Laporan bertanda tangan yang diunduh peserta dan Anda [cetak](#mencetak-laporan-skor), yang dapat diperiksa siapa pun lewat nomornya |
-| **Skor kohort** | **Ubah skor kohort** | Skor yang dihitung dari semua peserta setelah ujian ditutup, untuk administrator, atau pengawas yang juga penyusun soal. Tes dari templat sudah membawanya. Skor terstandar, misalnya di tryout UTBK, hanya membandingkan peserta satu ujian, dan jawaban yang sama mendapat skor lain di ujian lain: selenggarakan sesi yang ingin Anda bandingkan [dalam satu ujian](#menyelenggarakannya-di-beberapa-ruang). Untuk tes impor, pilih berkas JSON yang datang bersama tesnya: layar menampilkan skornya dan apa yang berubah sebelum Anda menekan **Pakai skor ini**. Contoh isi berkasnya: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
+| **Skor kohort** | **Ubah skor kohort** | Skor yang dihitung dari semua peserta setelah ujian ditutup, untuk administrator, atau pengawas yang juga penyusun soal. Tes dari templat sudah membawanya. Skor terstandar, misalnya di tryout UTBK, hanya membandingkan peserta satu ujian, tidak banyak berarti bila pesertanya kurang dari 30, dan jawaban yang sama mendapat skor lain di ujian lain: selenggarakan sesi yang ingin Anda bandingkan [dalam satu ujian](#menyelenggarakannya-di-beberapa-ruang). Kemampuan (theta), misalnya di TKA, hanya bergantung pada jawaban peserta itu sendiri, serta daya beda dan tingkat kesulitan yang dinyatakan setiap soal, tanpa tetapan 1,702: nilainya yang paling mungkin dari -4 sampai 4 menurut model logistik dua parameter, dengan sebaran awal normal di sekitar 0. Soalnya harus benar atau salah, tanpa poin sebagian. Untuk tes impor, pilih berkas JSON yang datang bersama tesnya: layar menampilkan skornya dan apa yang berubah sebelum Anda menekan **Pakai skor ini**. Contoh isi berkasnya: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
 | **Papan skor** | **Tampilkan papan skor** | Halaman umum berisi hasil yang sudah dirilis menurut nomor ujian, tanpa nama. Papan ini memerlukan hasil yang dilihat peserta **Begitu mereka selesai** |
 
 Hanya administrator, atau pengawas yang juga berperan **Hasil**, yang mengizinkan peserta membatalkan hasil, menerbitkan laporan skor, dan menampilkan papan skor. Bagi yang lain, layar hanya menunjukkan keadaannya.
@@ -520,7 +522,7 @@ Penerbitan memberi setiap peserta kode akses. Setelah itu, sebagian pengaturanny
 3. Bila ujian ini memakai soal yang sama dengan ujian lain, layar menyebut ujian itu dan bertanya sekali lagi.
 4. "Sudah terbit. Tiap peserta punya kodenya sendiri." muncul.
 
-Bila sebuah bagian mengundi sebagian soalnya, dan poin soal-soal itu tidak sama, halaman itu lebih dulu menyebutkan misalnya "Nilai penuh tiap peserta berbeda, dari 18 sampai 23 poin." Peserta yang mendapat soal berpoin kecil tidak bisa mencapai nilai setinggi yang lain. Tekan **Hitung skor dari 100**, dan nilai penuh semua orang menjadi sama. Untuk ini Anda juga perlu peran Penyusun soal.
+Bila sebuah bagian mengundi sebagian soalnya, dan poin soal-soal itu tidak sama, halaman itu lebih dulu menyebutkan misalnya "Nilai penuh tiap peserta berbeda, dari 18 sampai 23 poin." Peserta yang mendapat soal berpoin kecil tidak bisa mencapai nilai setinggi yang lain. Tekan **Hitung skor dari 100**, dan nilai penuh semua orang menjadi sama. Untuk ini Anda juga perlu peran Penyusun soal. Tingkat kesulitan soalnya tidak ikut disamakan: pisahkan soal mudah dan soal sulit di bagian masing-masing, lalu undi dari tiap bagian. Bila dicampur, undian menentukan siapa yang mendapat soal mudah, dan dengan begitu siapa yang lulus atau peringkatnya lebih tinggi. Halaman itu mengatakannya untuk setiap bagian seperti ini bila ujiannya punya peringkat atau batas lulus, juga bila poin semua soal sama.
 
 Soal yang ternyata salah masih bisa [diperbaiki](#memperbaiki-soal), sebelum harinya maupun sesudahnya.
 
@@ -568,7 +570,7 @@ Pada ujian yang sudah terbit, tekan **Bagikan kode**, atau buka **Kode akses**. 
 
 Peserta yang memakai perangkat sendiri memerlukan Chrome atau Edge 135, Firefox 136, Safari 16.4, atau versi yang lebih baru, dan di iPhone atau iPad iOS 16.4 atau yang lebih baru. Beri tahu mereka sebelum hari ujian, dan minta mereka membuka alamatnya di perangkat itu: halamannya harus meminta kode.
 
-**Pembacaan nyaring** memakai suara dari perangkatnya, yang harus punya suara untuk bahasa tesnya. Bila tidak ada, peserta diberi tahu, dan tidak ada yang dibacakan. Di Windows, tekan tombol logo Windows, Ctrl, dan N, pilih untuk menambahkan suara, tekan "Tambahkan suara" di bawah "Kelola suara", lalu pilih bahasanya. Lakukan sebelum hari ujian di setiap komputer yang akan dipakai peserta tersebut.
+**Pembacaan nyaring** memakai suara dari perangkatnya, yang harus punya suara untuk bahasa tesnya. Bila tidak ada, peserta diberi tahu, dan tidak ada yang dibacakan. Suara yang diambil Chrome atau Edge dari jaringan tidak dihitung, karena soalnya akan terkirim ke pembuatnya. Di Windows, tekan tombol logo Windows, Ctrl, dan N, pilih untuk menambahkan suara, tekan "Tambahkan suara" di bawah "Kelola suara", lalu pilih bahasanya. Lakukan sebelum hari ujian di setiap komputer yang akan dipakai peserta tersebut.
 
 | Untuk | Lakukan |
 |---|---|
@@ -709,6 +711,8 @@ Yang tidak lagi dicentang tidak mendapat jawaban lagi, dan nilai yang sudah dibe
 
 Yang dicentang lalu dinonaktifkan, atau tidak lagi berperan Penilai, tetap ada di sana dengan tulisan "Tidak bisa menilai lagi." Bila semua yang dicentang begitu, jawabannya menunggu administrator, dan halamannya menyebutkannya: centang orang lain.
 
+Bila satu soal dinilai beberapa orang, **Penilaian** di halaman ujiannya mencantumkan mereka untuk Anda sebagai administrator di bawah soal-soalnya: berapa nilai yang diberikan masing-masing, rata-ratanya mulai dari 20 nilai, berapa kali ia memutuskan di antara dua nilai lain, dan berapa jawaban yang diserahkan ke penilai lain, di bawah rata-rata semua nilai. Tidak ada orang lain yang melihatnya. Kecuali bila dua orang menilai jawaban yang sama, selisihnya bisa kebetulan: pada beberapa puluh esai bernilai 10 poin, penilai yang sama ketatnya dapat berselisih satu poin. Baca dulu beberapa jawabannya sebelum berbicara dengan penilainya.
+
 ## Hasil
 
 Administrator dan peran **Hasil**. Di halaman ujian, tekan **Hasil**. Bagian atasnya menyebut berapa yang siap dirilis, berapa yang belum final, dan berapa yang sudah dirilis.
@@ -827,6 +831,8 @@ Hasil yang sudah dirilis ikut berubah. Nilai dari penilai tetap, kecuali yang ti
 Peserta yang skornya tetap bisa berganti peringkat, karena peserta lain bergeser. Hasil batal yang skornya berubah bertuliskan "Dibatalkan oleh peserta", dan tetap batal sampai pesertanya mempertahankannya: ia mungkin memilih berdasarkan skor lama, jadi beri tahu bahwa kode yang sama kini menampilkan skor barunya dan bisa dipakai mempertahankan hasil itu kapan saja. Setelah itu hasilnya dirilis seperti yang lain. Pada ujian dengan skor kohort, daftarnya muncul setelah skor itu dihitung lagi, dalam semenit.
 
 Sampai saat itu hasilnya bertuliskan "Menunggu skor kohort", dan belum punya skor. Ini berlanjut selama ada jawaban yang menunggu penilai lagi, atau bila skornya tidak dapat dihitung: **Skor kohort** di halaman ujian menyebutkan alasannya, dan apa yang perlu dilakukan.
+
+**Hitung ulang**, baik untuk ujian maupun untuk skor kohort, ditolak selama ada peserta yang hasilnya sudah dirilis tetapi skor yang menjadi dasar skor kohortnya tidak ada, misalnya nilai wawancara yang kemudian diisi **Tanpa …**: skor kohort semua peserta lain akan ikut berubah. Halamannya mengantar ke hasil itu. Isi skornya, atau [keluarkan pesertanya](#mengeluarkan-peserta-dari-hasilnya), lalu ulangi.
 
 Beberapa soal hasil impor tetap memakai skor lama, begitu juga [yang dihitung mesin CAT](#bila-skornya-dari-mesin-cat). **Hasil** lalu menyebutkan "Hitung ulang menyisakan skor lama di … hasil."
 

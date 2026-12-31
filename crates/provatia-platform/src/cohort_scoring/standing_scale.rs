@@ -8,7 +8,8 @@
 //! set, no cohort score of the entry's results counts. It is `infinity` while
 //! the entry waits for a mark, for a score on its way to the kernel, or, being
 //! withdrawn, for its reinstatement, whose end makes it due again, and once its
-//! computation was refused. A computation over all takes the place of it.
+//! computation was refused, alone or among all. A computation over all takes the
+//! place of its own.
 
 use std::collections::BTreeSet;
 
@@ -67,19 +68,59 @@ pub(crate) async fn make_due_of(
 }
 
 /// Has a computation over all of `examination`, which `transaction` has
-/// locked, take the place of those of single entries.
+/// locked, take the place of those of single entries. Each of `left_out`, which
+/// it was refused for, waits.
 pub(super) async fn replace(
     transaction: &mut PgConnection,
     examination: ExaminationId,
+    left_out: &[EntryId],
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "UPDATE entries SET cohort_scores_due_at = NULL
-         WHERE examination_id = $1 AND cohort_scores_due_at IS NOT NULL",
+        "UPDATE entries
+         SET cohort_scores_due_at = CASE WHEN entry_id = ANY($2) THEN 'infinity'::timestamptz END
+         WHERE examination_id = $1
+           AND (cohort_scores_due_at IS NOT NULL OR entry_id = ANY($2))",
     )
     .bind(examination)
+    .bind(left_out)
     .execute(transaction)
     .await?;
     Ok(())
+}
+
+/// The attempts of released entries of `examination`, none withdrawn, whose
+/// cohort scores count no more for want of the outcome that one standardises,
+/// as once a score from elsewhere was taken back: a new scale would leave them
+/// out, and move the released scores of all others. While no scale stands,
+/// there is none, since no score counts that could move. One that awaits a mark
+/// is left out: a computation over all waits for it.
+pub(super) async fn list_without_source(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<Vec<AttemptId>, sqlx::Error> {
+    let attempts: Vec<String> = sqlx::query_scalar(
+        "SELECT attempt.attempt_id
+         FROM examinations AS examination
+              JOIN cohort_computations AS computation USING (organization_id, examination_id)
+              JOIN entries AS entry USING (organization_id, examination_id)
+              JOIN entry_attempts AS attempt USING (organization_id, entry_id)
+         WHERE examination.examination_id = $1 AND computation.scale IS NOT NULL
+           AND entry.released_at IS NOT NULL AND entry.state <> 'withdrawn'
+           AND entry.cohort_scores_due_at IS NOT NULL
+           AND attempt.completed_at IS NOT NULL
+           AND attempt.chosen IS DISTINCT FROM 'cancelled'
+           AND NOT EXISTS (SELECT FROM responses AS response
+                           WHERE response.attempt_id = attempt.attempt_id
+                             AND response.state <> 'settled')
+           AND EXISTS (SELECT FROM jsonb_array_elements(examination.cohort_scores) AS score
+                       WHERE score ->> 'method' = 'standardised'
+                         AND NOT attempt.numeric_outcomes ? (score ->> 'source'))
+         ORDER BY attempt.attempt_id",
+    )
+    .bind(examination)
+    .fetch_all(transaction)
+    .await?;
+    Ok(attempts.into_iter().map(AttemptId::from).collect())
 }
 
 /// The entries that are due, and since when: of an examination whose scale is
@@ -152,22 +193,27 @@ async fn compute(tenant: &Tenant, entry: &EntryId) -> Result<(), TenantError> {
     };
     let client = tenant.client().await?;
     let of_test = (&started.delivery, &started.test);
-    let (mut cohort, bounds) =
-        super::read_cohort(client, of_test, &started.scores, &started.attempts).await?;
-    let refused = match cohort.compute(&bounds, Some(&started.scale.0)) {
-        Ok((written, _)) => {
+    let (mut cohort, bounds) = super::read_cohort(
+        (tenant, client),
+        of_test,
+        &started.scores,
+        &started.attempts,
+    )
+    .await?;
+    let ended = match cohort.compute(&bounds, Some(&started.scale.0)) {
+        Ok(computed) => {
             let of = (started.examination, &started.attempts);
-            super::write(tenant, client, of, written).await?;
-            None
+            super::write(tenant, client, of, computed.written).await?;
+            Ok(!computed.bounded.is_empty())
         }
         // Its attempts are cancelled or erased since.
-        Err(refused) if refused.refusal == Refusal::NoCompletedAttempts => None,
-        Err(refused) => Some(Refused {
+        Err(refused) if refused.refusal == Refusal::NoCompletedAttempts => Ok(false),
+        Err(refused) => Err(Refused {
             attempt: (refused.attempt).or_else(|| started.attempts.keys().next().cloned()),
             ..refused
         }),
     };
-    end(tenant, entry, &started, refused).await
+    end(tenant, entry, &started, ended).await
 }
 
 /// Starts the due computation of `entry`, of `tenant`, and returns what it
@@ -224,14 +270,15 @@ async fn start(tenant: &Tenant, entry: EntryId) -> Result<Option<Started>, sqlx:
     }))
 }
 
-/// Ends the computation of `entry` that `started`, which was `refused` or
-/// wrote its scores. Where another scale is computed or due since, one over all
-/// follows, since this one may have written over a score of the later scale.
+/// Ends the computation of `entry` that `started`, which wrote its scores, one
+/// of them bounded or none, or was refused. Where another scale is computed or
+/// due since, one over all follows, since this one may have written over a
+/// score of the later scale.
 async fn end(
     tenant: &Tenant,
     entry: EntryId,
     started: &Started,
-    refused: Option<Refused>,
+    ended: Result<bool, Refused>,
 ) -> Result<(), TenantError> {
     let examination = started.examination;
     let mut transaction = tenant.begin().await?;
@@ -250,24 +297,28 @@ async fn end(
         transaction.commit().await?;
         return Ok(());
     }
-    sqlx::query(
-        "UPDATE entries SET cohort_scores_due_at = CASE WHEN $3 THEN 'infinity'::timestamptz END
-         WHERE entry_id = $1 AND cohort_scores_due_at = $2",
+    let counts: Option<bool> = sqlx::query_scalar(
+        "UPDATE entries
+         SET cohort_scores_due_at = CASE WHEN $3 IS NULL THEN 'infinity'::timestamptz END,
+             cohort_score_bounded = coalesce($3, cohort_score_bounded)
+         WHERE entry_id = $1 AND cohort_scores_due_at = $2
+         RETURNING state <> 'withdrawn'",
     )
     .bind(entry)
     .bind(started.due_at)
-    .bind(refused.is_some())
-    .execute(&mut *transaction)
+    .bind(ended.as_ref().ok())
+    .fetch_optional(&mut *transaction)
     .await?;
-    if let Some(refused) = &refused {
+    // One that is due anew, erased, or withdrawn since waits for nothing that
+    // staff could give.
+    if let (Err(refused), Some(true)) = (&ended, counts) {
         sqlx::query(
             "UPDATE cohort_computations
-             SET refusal = $2, refused_item = $3, refused_attempt = $4
+             SET refusal = $2, refused_attempt = $3
              WHERE examination_id = $1",
         )
         .bind(examination)
         .bind(refused.refusal)
-        .bind(refused.item.as_deref())
         .bind(refused.attempt.as_ref().map(AttemptId::as_str))
         .execute(&mut *transaction)
         .await?;
@@ -291,7 +342,7 @@ pub(super) async fn forget_refusal(
     let due: Option<OffsetDateTime> = sqlx::query_scalar(
         "WITH forgotten AS (
              UPDATE cohort_computations AS computation
-             SET refusal = NULL, refused_item = NULL, refused_attempt = NULL
+             SET refusal = NULL, refused_attempt = NULL
              WHERE examination_id = ANY($1) AND scale IS NOT NULL AND refusal IS NOT NULL
                AND NOT EXISTS (
                    SELECT FROM entry_attempts AS attempt

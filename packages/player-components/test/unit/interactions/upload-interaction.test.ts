@@ -158,6 +158,38 @@ test("an interaction of files of any type takes one of a type the browser does n
   });
 });
 
+/** player/rendering#File of a type that the browser does not know */
+test.each([
+  ["Moons.IPYNB", "application/x-ipynb+json"],
+  ["moons.tex", "text/x-tex"],
+])(
+  "%s, whose type the browser does not know, is taken where the interaction names that type",
+  async (name, mime) => {
+    const { item, input, reported } = await placeUpload(
+      undefined,
+      `application/pdf ${mime}`,
+    );
+    choose(input, new File(["Phobos"], name));
+    await item.readResponses();
+    expect(reported.get("RESPONSE")).toMatchObject({
+      base: { file: { name, mime, data: btoa("Phobos") } },
+    });
+  },
+);
+
+test("a file of neither a type nor an extension that the interaction names is refused", async () => {
+  const { component, input, reported } = await placeUpload(
+    undefined,
+    "application/pdf image/*",
+  );
+  for (const name of ["moons.dat", "moons", "moons.*"]) {
+    choose(input, new File(["Phobos"], name));
+    await component.updateComplete;
+    expect(messageOf(component)).toBe("This type of file is not accepted.");
+  }
+  expect(reported.has("RESPONSE")).toBe(false);
+});
+
 test("a file larger than the kernel accepts is neither read nor recorded, and a message states the largest size", async () => {
   const { component, input, reported } = await placeUpload();
   let isRead = false;

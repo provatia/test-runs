@@ -13,6 +13,7 @@ import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { questionName } from "../question.ts";
 import { FOLLOWED_AFTER_MILLISECONDS } from "../stage.ts";
+import { ComparedMarkers } from "./compared-markers.tsx";
 import { LastMark } from "./last-mark.tsx";
 import { WhoMarks } from "./markers.tsx";
 import { awaitingOf, type Purpose, useTaking } from "./taking.ts";
@@ -21,13 +22,16 @@ import { awaitingOf, type Purpose, useTaking } from "./taking.ts";
 export function Progress({
   id,
   readsExaminations,
-  choosesMarkers = false,
+  isAdministrator = false,
 }: {
   readonly id: string;
   /** Whether the examination has a screen the staff member may open. */
   readonly readsExaminations: boolean;
-  /** Whether the staff member chooses who marks the examination. */
-  readonly choosesMarkers?: boolean;
+  /**
+   * Whether the staff member is an administrator, who chooses the markers and
+   * sees them beside each other.
+   */
+  readonly isAdministrator?: boolean;
 }): ReactNode {
   const areaStrings = examinationsStrings.useStrings();
   const words = areaStrings.marking;
@@ -113,7 +117,12 @@ export function Progress({
           }}
         </Rows>
       )}
-      {choosesMarkers ? <WhoMarks id={id} /> : null}
+      {isAdministrator ? (
+        <>
+          <ComparedMarkers id={id} />
+          <WhoMarks id={id} />
+        </>
+      ) : null}
     </Page>
   );
 }

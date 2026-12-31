@@ -103,11 +103,12 @@ impl TestSession {
     /// Each part that does not restore is returned beside the session, which
     /// has in the place of an item's session one that closed after an attempt
     /// without responses, which are lost ([`ItemSession::responses_lost`]),
-    /// and whose response processing stopped if it scores any
-    /// ([`ItemSession::stopped_processing`]), and in the place of the
-    /// test-level part one that gave the candidate every item, whose outcome
-    /// processing stopped ([`TestSession::outcome_processing_stopped`]) until
-    /// the outcomes are processed again.
+    /// and whose response processing stopped if it scores any or an external
+    /// score is awaited ([`ItemSession::stopped_processing`]), and in the
+    /// place of the test-level part one that gave the candidate every item,
+    /// whose outcome processing stopped
+    /// ([`TestSession::outcome_processing_stopped`]) until the outcomes are
+    /// processed again.
     ///
     /// # Errors
     ///
@@ -273,8 +274,9 @@ impl<P: Plan> TestSession<P> {
     }
 
     /// The instance part of the serialised form of the item at `position`,
-    /// if the session holds it. It is fixed when the session is created: no
-    /// input changes it.
+    /// if the session holds it. It is fixed when the session is created, or
+    /// when the stage of an adaptive section brings the item: no input
+    /// changes it.
     ///
     /// ```
     /// # use provatia_qti_runtime::{TestSession, Timestamp};
@@ -357,10 +359,9 @@ impl<P: Plan> TestSession<P> {
     }
 
     /// The positions, in order, of the items held whose session
-    /// [`TestSession::save_item_session`] gives: those the candidate was at,
-    /// and those given template defaults when their test part began or
-    /// re-evaluated after it ended. The session of any other follows from
-    /// its instance.
+    /// [`TestSession::save_item_session`] gives: those an input changed, and
+    /// those whose template defaults were evaluated once the test session
+    /// was created. The session of any other follows from its instance.
     ///
     /// ```
     /// # use provatia_qti_runtime::{TestSession, Timestamp};

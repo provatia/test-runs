@@ -25,6 +25,14 @@ When what a screen shows has not come after a second, the staff interface SHALL 
 - **WHEN** the connection is lost while the invigilation screen, or the list of examinations, is shown
 - **THEN** the screen says it once, however many lists it reads, and keeps what it read last, and the invigilation screen is headed as not up to date where it said that all is well
 
+#### Scenario: Silence while a screen follows
+- **WHEN** a reading of the invigilation screen, which repeats it every 2 seconds, has had no answer for 8 seconds
+- **THEN** the screen is headed as not up to date where it said that all is well, and says that it gets no answer, until a reading is answered within 8 seconds
+
+#### Scenario: Silence that a press does not end
+- **WHEN** the invigilator presses "Try again" on that screen, and no answer comes for another 8 seconds
+- **THEN** the screen says after a second that it is loading, and is headed as not up to date all the while
+
 ### Requirement: Form that is answered late
 While what a form sent has not been answered after a second, the staff interface SHALL say beneath the form that it is still working, and to a screen reader as well.
 

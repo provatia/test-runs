@@ -280,6 +280,7 @@ pub(crate) struct SavedFile {
         deserialize_with = "deserialize_media_type"
     )]
     media_type: MimeType,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     name: Option<String>,
 }
 

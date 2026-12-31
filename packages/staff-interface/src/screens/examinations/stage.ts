@@ -9,6 +9,7 @@ import type { ListedExamination } from "@provatia/platform-client";
 import { sentenceCase } from "../../language/sentence-case.ts";
 import type { Language } from "../../locales/locale.ts";
 import type { ExaminationsStrings } from "../../locales/part-strings.ts";
+import { currentTime } from "../../time/current.ts";
 import { shownEnd, shownWindow } from "../../time/shown.ts";
 
 /** How long where one stands is shown before it is read again. */
@@ -58,7 +59,7 @@ export function stageOf(
     case "draft":
       return "draft";
     case "published":
-      return Date.parse(opens) > Date.now() ? "published" : "running";
+      return Date.parse(opens) > currentTime() ? "published" : "running";
     case "closed":
       return toMark > 0
         ? "marking"
@@ -123,7 +124,7 @@ export function shownOpening(
   { examinations: words }: ExaminationsStrings,
   language: Language,
 ): string {
-  return Date.parse(closes) > Date.now()
+  return Date.parse(closes) > currentTime()
     ? words.openUntil(shownEnd(closes, language))
     : words.startsNobody;
 }
