@@ -497,7 +497,7 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | | **Peserta membaca komentar penilai** | Bersama hasilnya, bila penilai menulisnya. Komentar yang ditulis sebelum pilihan ini dicentang tidak pernah menyertainya |
 | | **Peringkat**, **Peserta dalam batas peringkat lolos ke tahap berikutnya** | Memeringkat peserta dari semua ruang bersama, menurut paling banyak 5 skor, dan menandai batas peringkat. Daftar hasil menampilkan skor pertama di antaranya di samping setiap peringkat. Peringkat mengikuti setiap hasil baru dalam 30 detik, dan peserta yang skornya baru berubah tidak punya peringkat sampai saat itu. Peserta yang melihat hasilnya begitu selesai melihat peringkatnya sejauh ini bersamanya. Dari beberapa percobaan, yang terakhir menentukan peringkat, atau yang pertama bila peserta melihat pembahasan bersama hasilnya. Untuk peringkat di setiap formasi, buat satu ujian untuk setiap formasi |
 | | **Terbitkan setiap hasil final sebagai laporan skor** | Laporan bertanda tangan yang diunduh peserta dan Anda [cetak](#mencetak-laporan-skor), yang dapat diperiksa siapa pun lewat nomornya |
-| **Skor kohort** | **Ubah skor kohort** | Skor yang dihitung dari semua peserta setelah ujian ditutup, untuk administrator, atau pengawas yang juga penyusun soal. Tes dari templat sudah membawanya. Skor terstandar, misalnya di tryout UTBK, hanya membandingkan peserta satu ujian, dan jawaban yang sama mendapat skor lain di ujian lain: selenggarakan sesi yang ingin Anda bandingkan [dalam satu ujian](#menyelenggarakannya-di-beberapa-ruang). Untuk tes impor, pilih berkas JSON yang datang bersama tesnya: layar menampilkan skornya dan apa yang berubah sebelum Anda menekan **Pakai skor ini**. Contoh isi berkasnya: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
+| **Skor kohort** | **Ubah skor kohort** | Skor yang dihitung dari semua peserta setelah ujian ditutup, untuk administrator, atau pengawas yang juga penyusun soal. Tes dari templat sudah membawanya. Skor terstandar, misalnya di tryout UTBK, hanya membandingkan peserta satu ujian, tidak banyak berarti bila pesertanya kurang dari 30, dan jawaban yang sama mendapat skor lain di ujian lain: selenggarakan sesi yang ingin Anda bandingkan [dalam satu ujian](#menyelenggarakannya-di-beberapa-ruang). Kemampuan (theta), misalnya di TKA, hanya bergantung pada jawaban peserta itu sendiri, serta daya beda dan tingkat kesulitan yang dinyatakan setiap soal, tanpa tetapan 1,702: nilainya yang paling mungkin dari -4 sampai 4 menurut model logistik dua parameter, dengan sebaran awal normal di sekitar 0. Soalnya harus benar atau salah, tanpa poin sebagian. Untuk tes impor, pilih berkas JSON yang datang bersama tesnya: layar menampilkan skornya dan apa yang berubah sebelum Anda menekan **Pakai skor ini**. Contoh isi berkasnya: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
 | **Papan skor** | **Tampilkan papan skor** | Halaman umum berisi hasil yang sudah dirilis menurut nomor ujian, tanpa nama. Papan ini memerlukan hasil yang dilihat peserta **Begitu mereka selesai** |
 
 Hanya administrator, atau pengawas yang juga berperan **Hasil**, yang mengizinkan peserta membatalkan hasil, menerbitkan laporan skor, dan menampilkan papan skor. Bagi yang lain, layar hanya menunjukkan keadaannya.
@@ -549,7 +549,7 @@ Satu ujian memuat semua ruang, tempat, dan sesi, dengan satu peringkat, satu pap
 
 1. Ketik **Nama ruang**, misalnya "Lab 1", atau "Bandung, sesi 1" bila perlu keduanya, lalu tekan **Tambah ruang**. Lanjutkan dengan yang berikutnya. Ruang yang disebut di daftar peserta Anda sudah ada di sana.
 2. Tekan **Bagi … peserta**. Setiap ruang punya angka yang sudah terisi merata, dan mendapat peserta sebanyak itu menurut urutan di daftarnya. Bila kursi sebuah ruang lebih sedikit, ketik jumlahnya: sisanya terbagi ke ruang yang lain. Di bawahnya tertulis berapa yang tetap tanpa ruang, atau berapa kelebihannya. **Bagi … peserta** di sana memberi semuanya ruang sekaligus.
-3. Buka ruang yang punya jam sendiri, lalu pilih kapan **Dibuka**, dan **Tidak ada yang mulai setelah** pukul berapa, di dalam waktu ujiannya. Ruang tanpa jam memakai jam ujiannya. Bila kebutuhan khusus seorang peserta memberinya waktu lebih lama, daftar ruang menulis sampai kapan: mulai sesi berikutnya di sana setelah itu. Bila semua berhenti sebelum itu, majukan **Tidak ada yang mulai setelah** ruang itu, atau undurkan **Semua berhenti** di **Pengaturan**.
+3. Tekan **Atur jam beberapa ruang**, isi kapan **Dibuka** dan **Tidak ada yang mulai setelah** pukul berapa, di dalam waktu ujiannya, lalu centang ruangnya, misalnya semua ruang satu sesi. Bila ruangnya sepuluh atau lebih, ketik bagian nama yang sama, misalnya "sesi 1", lalu tekan **Pilih semua … ruang**. Lanjutkan dengan sesi berikutnya. Untuk satu ruang, buka ruangnya dan isi jamnya di sana. Ruang tanpa jam memakai jam ujiannya, di setiap harinya: begitu ada ruang yang punya jam sendiri, daftarnya menyebut ruang mana yang belum. Bila kebutuhan khusus seorang peserta memberinya waktu lebih lama, daftar ruang menulis sampai kapan: mulai sesi berikutnya di sana setelah itu. Bila semua berhenti sebelum itu, majukan **Tidak ada yang mulai setelah** ruang itu, atau undurkan **Semua berhenti** di **Pengaturan**.
 4. Centang **Pengawas**-nya. Mereka menangani setiap ruang tempat mereka dicentang, dan tidak menangani ruang lain. Ruang berisi peserta yang belum punya pengawas sendiri menonjol di daftar.
 5. Cetak kartunya di [Kode akses](#kode-akses). Setiap kartu menulis kapan pesertanya datang, dan paling lambat mulai pukul berapa.
 
@@ -558,7 +558,7 @@ Bila ada peserta yang ditambahkan belakangan, halaman ujian dan daftar pesertany
 | Bila | Lakukan |
 |---|---|
 | Nama sebuah ruang salah | Buka ruangnya, perbaiki **Nama ruang**, lalu tekan **Simpan**. Peserta dan pengawasnya ikut |
-| Sebuah sesi dipindah | Buka ruangnya, lalu ubah jamnya |
+| Sebuah sesi dipindah | Tekan **Atur jam beberapa ruang**, lalu centang ruang-ruangnya. Untuk satu ruang, buka ruangnya, lalu ubah jamnya |
 | Sebuah sesi batal | Buka ruangnya, lalu tekan **Bagi … pesertanya ke ruang yang lain**. Kodenya tetap berlaku, dan yang sudah mulai tetap di sana |
 | Sebuah ruang tidak diperlukan | Tekan **Hapus** di barisnya |
 
@@ -605,7 +605,7 @@ Tekan namanya, dari **Periksa satu per satu** atau dari **Semua peserta**, yang 
 | Menambah waktu | **Tambah waktu** | **Beri … menit**, atau **Menit lain** dan **Beri**. Bila waktu seluruh tes dan waktu satu bagiannya sama-sama berjalan, **Ditambahkan ke** memilih salah satunya |
 | Memanggilnya kembali dari istirahat | **Akhiri istirahat** | Selama istirahat waktunya berhenti, dan peserta mengakhirinya sendiri. Tombol ini mengakhirinya untuk dia |
 | Mengakhiri ujiannya karena pelanggaran | **Akhiri ujiannya**, tulis apa yang dilakukannya, lalu pastikan | Berita acara dan catatannya memuat alasan itu. Jawabannya sejauh ini tersimpan, ia tidak mendapat laporan skor maupun peringkat, dan kodenya tidak memberi kesempatan lagi. Daftar hasil menampilkan "dihentikan karena pelanggaran" pada namanya. Bila penghentiannya keliru, pindahkan ia ke ujian lain dengan **Pindahkan ke ujian lain** di halamannya, sampai ujian ditutup |
-| Memindahkannya ke ujian susulan, misalnya karena sakit | **Pindahkan ke ujian lain** | Pilih **Ujian**, dan **Ruang** bila ujian itu punya beberapa, isi **Alasan**, lalu tekan **Pindahkan …**. Jawabannya tersimpan, dan kode barunya ditampilkan: **Salin tautan**, atau cetak sebagai kartu. Bila ia selesai mengerjakan sesudah halaman itu Anda buka, halamannya mengatakannya dan belum memindahkannya, karena hasilnya akan ikut keluar dari ujian ini: tekan lagi bila ia tetap dipindahkan. Buat ujian susulan lebih dulu |
+| Memindahkannya ke ujian susulan, misalnya karena sakit | **Pindahkan ke ujian lain** | Pilih **Ujian**, dan **Ruang** bila ujian itu punya beberapa, isi **Alasan**, lalu tekan **Pindahkan …**. Jawabannya tersimpan, dan kode barunya ditampilkan: **Salin tautan**, atau cetak sebagai kartu. Bila ia selesai mengerjakan sesudah halaman itu Anda buka, halamannya mengatakannya dan belum memindahkannya, karena hasilnya akan ikut keluar dari ujian ini: tekan lagi bila ia tetap dipindahkan. Buat ujian susulan lebih dulu, atau minta administrator [menugaskan](#menugaskan-ke-ujian-atau-ruang) Anda di ujian susulan buatan orang lain |
 | Mencatat kejadian | Di **Catat kejadian**, isi **Apa yang terjadi**, dan jamnya di bawah **Bila bukan baru saja** | Tekan **Catat**. Catatan tidak bisa diubah: tulis catatan lain untuk memperbaikinya |
 
 **Semua yang terjadi** mencantumkan setiap langkah peserta, dari memasukkan kode sampai selesai.
@@ -620,7 +620,7 @@ Peserta yang muncul di sana dengan "tidak terhubung sejak pukul …" sudah lebih
 
 **Catat kejadian**, di sana dan di bawah **Yang dicatat**, menyimpan satu kali apa yang dialami semua orang, misalnya alarm itu: pilih ruangnya, atau **Seluruh ujian**, di **Siapa yang mengalaminya**. Berita acara dan riwayat setiap pesertanya memuatnya. Yang menyangkut satu peserta saja, catat pada peserta itu.
 
-"Provatia tidak dapat dihubungi", dengan jamnya, tampil di sini dan di halaman ujian sesudah gangguan. Jangan beri tambahan waktu untuk itu: waktu semua peserta yang sedang mengerjakan berhenti selama gangguan, dan akhir ujian yang sudah dekat ikut mundur. Jika server dimatikan setiap malam dan akhirnya tidak boleh mundur, kembalikan jamnya di **Pengaturan**. Siapa pun yang tidak sempat mulai sebelum ujian ditutup mengikuti [ujian lain](#memasukkan-peserta-ke-ujian-lain).
+"Provatia tidak dapat dihubungi", dengan jamnya, tampil di sini dan di halaman ujian sesudah gangguan. Jangan beri tambahan waktu untuk itu: waktu semua peserta yang sedang mengerjakan berhenti selama gangguan, dan akhir ujian yang sudah dekat ikut mundur. Halaman yang waktunya habis selama gangguan menulis bahwa menurut jamnya waktu habis sampai terhubung lagi dengan Provatia, paling lama sekitar setengah menit sesudah gangguan berakhir: jangan biarkan siapa pun pulang sebelum itu. Jika server dimatikan setiap malam dan akhirnya tidak boleh mundur, kembalikan jamnya di **Pengaturan**. Siapa pun yang tidak sempat mulai sebelum ujian ditutup mengikuti [ujian lain](#memasukkan-peserta-ke-ujian-lain).
 
 Selama semua ruang dijeda, peserta yang belum mulai juga tidak bisa mulai, termasuk setelah Anda melanjutkan peserta satu per satu: layar menulis "Tidak ada yang bisa mulai sampai ujian dilanjutkan untuk semua." Tekan **Lanjutkan untuk semua** untuk mengakhirinya. Tombol itu ada pada administrator dan siapa pun yang ditugaskan ke semua ruang.
 
@@ -628,7 +628,7 @@ Bila ujian memakai **Semua berhenti**, jeda dan tambahan waktu tidak menggeserny
 
 Ruang yang tidak bisa melanjutkan, misalnya karena listrik padam, bisa mengikuti tes di hari lain:
 
-1. Buat ujian susulannya, lalu pilih ruangnya di **Ruang**.
+1. Buat ujian susulannya. Bila orang lain yang membuatnya, minta administrator [menugaskan](#menugaskan-ke-ujian-atau-ruang) Anda di ujian itu, atau di ruang tujuannya: sebelum itu Anda tidak bisa memindahkan siapa pun ke sana. Lalu pilih ruang yang tidak bisa melanjutkan di **Ruang**.
 2. Di **Seluruh ruang**, tekan **Jeda semua … orang**, lalu **Pindahkan mereka ke ujian lain**. Yang dijeda sudah tercentang. Hilangkan centang siapa pun yang tetap di sini, atau tekan **Pilih semua … orang**.
 3. Isi ujian tujuan dan alasannya, seperti untuk satu peserta, lalu tekan **Pindahkan …**. Percobaan setiap orang berakhir dengan jawaban yang tersimpan sejauh ini, dan tidak bisa dilanjutkan. Waktu tambahan, bagian pilihan, dan skornya [ikut terbawa](#memasukkan-peserta-ke-ujian-lain).
 4. Tekan **Cetak … kartu** untuk kode barunya. Siapa yang tidak dipindahkan disebut beserta sebabnya, misalnya karena sudah mengakhiri tesnya sebelum itu.
@@ -668,12 +668,14 @@ Setelah ujian ditutup, **Berita acara** di halaman ujian menampilkan siapa yang 
 2. Tekan **Tandatangani berita acara**. Nama Anda dan waktunya ditambahkan. Bila berita acara berubah setelah Anda membukanya, halaman menampilkan yang terbaru dan belum menandatanganinya: baca lagi, lalu tekan sekali lagi.
 3. Tanda tangan bertuliskan "Tidak berubah sejak itu." sampai berita acara berubah, lalu "Berita acara sudah berubah sejak itu." Tandatangani lagi bila begitu.
 
+Setelah ujian ditutup, mintalah agar data browser dihapus di setiap komputer yang juga dipakai orang lain. Bila peserta menutup halaman sebelum selesai, jawaban yang tidak sempat terkirim dan catatannya tetap ada di sana, dan yang sudah dihapus halaman masih bisa terbaca di berkas browser itu. Sebelum ujian ditutup, ini akan menghapus jawaban yang masih menunggu dikirim.
+
 ### Memasukkan peserta ke ujian lain
 
 Setelah ujian ditutup, halamannya menyebutkan berapa peserta yang tidak ikut, beserta namanya: yang tidak datang, dan yang sudah memasukkan kode tetapi belum diterima atau belum mulai saat ujian ditutup. Di ujian itu tidak ada yang berubah, dan mereka mendapat kode baru untuk ujian yang lain.
 
 1. Tekan **Masukkan ke ujian lain**, dan hilangkan centang pada yang tidak perlu dimasukkan. Pada yang tidak diterima masuk, halamannya menyebutkan bahwa kodenya sudah dimasukkan.
-2. Tekan **Masukkan … peserta** di samping ujiannya. Ujian dengan tes yang sama ada di urutan pertama. Bila ujian itu punya beberapa ruang, pilih satu sesudahnya.
+2. Tekan **Masukkan … peserta** di samping ujiannya. Ujian dengan tes yang sama ada di urutan pertama. Bila ujian itu punya beberapa ruang, pilih satu sesudahnya. Bila orang lain yang membuatnya, lengkap dengan ruang, administrator [menugaskan](#menugaskan-ke-ujian-atau-ruang) Anda di sana lebih dulu.
 3. Tekan **Cetak … kartu**, atau **Salin tautan** di samping tiap kode. Ujian yang belum terbit memberi kodenya setelah diterbitkan.
 
 Waktu tambahan, bagian yang dipilih peserta, dan skor dari luar ikut terbawa. Bila tes di sana tidak memakai salah satunya, halamannya menyebutkannya dulu; tekan sekali lagi untuk melanjutkan tanpa itu.
@@ -835,6 +837,8 @@ Hasil yang sudah dirilis ikut berubah. Nilai dari penilai tetap, kecuali yang ti
 Peserta yang skornya tetap bisa berganti peringkat, karena peserta lain bergeser. Hasil batal yang skornya berubah bertuliskan "Dibatalkan oleh peserta", dan tetap batal sampai pesertanya mempertahankannya: ia mungkin memilih berdasarkan skor lama, jadi beri tahu bahwa kode yang sama kini menampilkan skor barunya dan bisa dipakai mempertahankan hasil itu kapan saja. Setelah itu hasilnya dirilis seperti yang lain. Pada ujian dengan skor kohort, daftarnya muncul setelah skor itu dihitung lagi, dalam semenit.
 
 Sampai saat itu hasilnya bertuliskan "Menunggu skor kohort", dan belum punya skor. Ini berlanjut selama ada jawaban yang menunggu penilai lagi, atau bila skornya tidak dapat dihitung: **Skor kohort** di halaman ujian menyebutkan alasannya, dan apa yang perlu dilakukan.
+
+**Hitung ulang**, baik untuk ujian maupun untuk skor kohort, ditolak selama ada peserta yang sudah punya skor kohort setelah rilis pertama tetapi skor yang menjadi dasarnya tidak ada, misalnya nilai wawancara yang kemudian diisi **Tanpa …**: skor kohort semua peserta lain akan ikut berubah. Halamannya mengantar ke hasil itu. Isi skornya, atau [keluarkan pesertanya](#mengeluarkan-peserta-dari-hasilnya), lalu ulangi.
 
 Beberapa soal hasil impor tetap memakai skor lama, begitu juga [yang dihitung mesin CAT](#bila-skornya-dari-mesin-cat). **Hasil** lalu menyebutkan "Hitung ulang menyisakan skor lama di … hasil."
 
