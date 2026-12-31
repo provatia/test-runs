@@ -2,7 +2,9 @@
 import type { CandidateEntry } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
+import { aboutTime } from "../../../src/entry/accepted-code/told.ts";
 import { follow } from "../../../src/entry/api.ts";
+import { ATTEMPT_STRINGS } from "../../../src/locales/attempt.ts";
 import {
   ADMITTED,
   CHECKING,
@@ -41,7 +43,29 @@ test("a candidate who waits is shown the start page once admitted, and no attemp
   expect(endpoints.attemptAccess).not.toHaveBeenCalled();
   expect(token()).toBe("ent_secret");
   // The start page follows the entry, as the waiting page does.
-  expect(endpoints.follow.mock.calls.at(-1)?.[1]).toBe("admitted");
+  expect(endpoints.follow.mock.calls.at(-1)?.[1]).toBe(ADMITTED);
+});
+
+/** platform/candidate-interface#Test described after the start page */
+test("a start page asks for what the kernel has not told yet, says so, and shows it as it comes", async () => {
+  const { flow, views, endpoints } = tab("ent_secret");
+  const untold = { ...ADMITTED, test_described: false };
+  const costs = { wrong_answer: "points", no_answer: "nothing" } as const;
+  const told = { ...ADMITTED, penalty: { ...costs, sections: [] } };
+  endpoints.follow
+    .mockResolvedValueOnce(ok(untold))
+    .mockResolvedValueOnce(ok(told));
+  void flow.start();
+  await settle();
+  expect(endpoints.follow.mock.calls.map(([, seen]) => seen)).toEqual([
+    undefined,
+    untold,
+    told,
+  ]);
+  expect(views).toEqual([startOf(untold), startOf(told)]);
+  const sentence = ATTEMPT_STRINGS.en.markingAwaited;
+  expect(aboutTime(untold, "en")).toContain(sentence);
+  expect(aboutTime(told, "en")).not.toContain(sentence);
 });
 
 /** platform/candidate-interface#Room and hours changed while the candidate waits */
@@ -107,7 +131,7 @@ test("a candidate who waits is told of no connection from the second request wit
   await vi.advanceTimersByTimeAsync(8_000);
   expect(told()).toEqual([false, true, false]);
   // A request after one without an answer asks for no wait.
-  expect(endpoints.follow.mock.calls.map(([, seen]) => seen)).toEqual([
+  expect(endpoints.follow.mock.calls.map(([, seen]) => seen?.state)).toEqual([
     undefined,
     "waiting",
     undefined,
@@ -127,7 +151,7 @@ test("a candidate who waits is told of no connection within 100 seconds of one t
   void flow.start();
   // The platform holds the first for up to 55 seconds.
   await vi.advanceTimersByTimeAsync(55_000);
-  expect(sent).toEqual(["/v1/entry?seen=waiting&wait=55"]);
+  expect(sent).toEqual(["/v1/entry?seen=waiting&described=true&wait=55"]);
   await vi.advanceTimersByTimeAsync(45_000);
   expect(sent.slice(1, 2)).toEqual(["/v1/entry"]);
   expect(views.at(-1)).toEqual({

@@ -27,13 +27,13 @@ use crate::api::filter_text;
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
-use crate::candidates::{self, CandidateQuery, photos};
+use crate::candidates::{self, CandidateQuery, groups, photos};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::notifications::Subject;
 use crate::records::AuditRecord;
 use crate::staff::assignments;
 use crate::state::{ApiState, PublicUrl};
-use crate::text::deserialize_composed;
+use crate::text::{deserialize_plain, is_ignorable};
 
 /// The symbols of an access code: the digits and the capital letters
 /// without `I`, `L`, `O`, and `U`.
@@ -85,8 +85,8 @@ pub fn issue(key: &SealingKeys, organization: OrganizationId, entry: EntryId) ->
 }
 
 /// The access code a candidate typed as `typed`, read without regard to
-/// case, spaces, or hyphens, with `I` and `L` as `1` and `O` as `0`; `None`
-/// when that is no access code.
+/// case, spaces, hyphens, or characters that show nothing, with `I` and `L`
+/// as `1` and `O` as `0`; `None` when that is no access code.
 pub(crate) fn read(typed: &str) -> Option<String> {
     read_symbols(typed, SYMBOLS)
 }
@@ -119,7 +119,9 @@ pub(crate) fn symbols_of(bytes: &[u8]) -> String {
 pub(crate) fn read_symbols(typed: &str, symbols: usize) -> Option<String> {
     let code: String = typed
         .chars()
-        .filter(|character| !character.is_whitespace() && *character != '-')
+        .filter(|&character| {
+            !character.is_whitespace() && !is_ignorable(character) && character != '-'
+        })
         .map(|character| match character.to_ascii_uppercase() {
             'I' | 'L' => '1',
             'O' => '0',
@@ -198,6 +200,11 @@ pub(crate) struct DisclosedAccessCode {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     reference: Option<String>,
+    /// The names of the groups the candidate is in, in order, for a request
+    /// with `candidates:read`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    groups: Option<Vec<String>>,
     /// The access code, 12 symbols of the digits and the capital letters
     /// other than `I`, `L`, `O`, and `U`.
     access_code: String,
@@ -217,7 +224,7 @@ pub(crate) struct DisclosedAccessCode {
 pub(crate) struct DisclosureFilter {
     /// Only the access code of the candidate with this reference, whose case
     /// counts, for a request with `candidates:read`.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_plain")]
     #[param(nullable = false)]
     reference: Option<String>,
 }
@@ -230,7 +237,7 @@ pub(crate) struct DisclosureFilter {
     summary = "Disclose the access codes of an examination",
     description = "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's \
                    number and the link that enters with the code by itself, and to a request with `candidates:read` \
-                   with its candidate's name and reference, and to one with `admission:write` with whether the \
+                   with its candidate's name, reference, and groups, and to one with `admission:write` with whether the \
                    candidate's record holds a photo, \
                    a page at a time in the order of the entries' identifiers, limited to the candidate of a \
                    reference, when given, which needs `candidates:read`. In an \
@@ -286,14 +293,13 @@ pub(crate) async fn disclose(
                 .collect();
             let photos = photos::list_readable(transaction, &scopes, &entered).await?;
             // Names follow `candidates:read`, as in a list of entries.
-            let records: HashMap<_, _> = if scopes.contains(&Scope::CandidatesRead) {
-                candidates::list(transaction, &CandidateQuery::of(&entered))
-                    .await?
-                    .into_iter()
-                    .map(|record| (record.id, record))
-                    .collect()
+            let (records, mut groups) = if scopes.contains(&Scope::CandidatesRead) {
+                let records = candidates::list(transaction, &CandidateQuery::of(&entered)).await?;
+                let records = records.into_iter().map(|record| (record.id, record));
+                let groups = groups::list_names(transaction, &entered).await?;
+                (records.collect(), groups)
             } else {
-                HashMap::new()
+                (HashMap::new(), HashMap::new())
             };
             let mut disclosed = Vec::with_capacity(sealed.data.len());
             for code in sealed.data {
@@ -305,6 +311,7 @@ pub(crate) async fn disclose(
                     room: code.room,
                     name: record.map(|record| record.name.clone()),
                     reference: record.map(|record| record.reference.clone()),
+                    groups: record.map(|record| groups.remove(&record.id).unwrap_or_default()),
                     entry_url: entry_url(&state, &access_code),
                     access_code,
                     has_photo: photos
@@ -453,7 +460,7 @@ mod tests {
         assert_eq!(read("7k3m-9qx2-t4hw").as_deref(), Some("7K3M9QX2T4HW"));
         assert_eq!(read("OAIB2C3D4E5F").as_deref(), Some("0A1B2C3D4E5F"));
         assert_eq!(
-            read(" oal b2c\u{a0}3d4e5f\t").as_deref(),
+            read(" oal b2c\u{a0}3d4\u{200b}e5f\u{202c}\t").as_deref(),
             Some("0A1B2C3D4E5F")
         );
         for typed in [

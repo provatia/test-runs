@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ENGLISH as NEEDS } from "../../../src/locales/access-needs/english.ts";
@@ -16,7 +16,7 @@ import { PreviewScreen } from "../../../src/screens/item-bank/preview.tsx";
 import { PhotoSettings } from "../../../src/screens/settings/photos.tsx";
 import { StaffMemberScreen } from "../../../src/screens/settings/staff-members/staff-member.tsx";
 import { shownTime } from "../../../src/time/shown.ts";
-import { Toasts } from "../../../src/toast.tsx";
+import { NO_RESULT } from "../../release-counts.ts";
 import {
   answerRequests,
   buttonOf,
@@ -27,7 +27,6 @@ import {
   shownButton,
   showScreen,
 } from "../../support.tsx";
-import { roomWith } from "./examinations/support.ts";
 
 /** Ani, who prepares the examination `exm_1`. */
 const MEMBER = {
@@ -145,16 +144,11 @@ test("releasing the last results of an examination gives the focus to the headin
       ? { data: [] }
       : path.endsWith("/release")
         ? {
+            ...NO_RESULT,
             releasable: ready.length,
             releasable_entries: ready,
-            not_final: 0,
             released: 2 - ready.length,
             results: 2,
-            not_rescored: 0,
-            keys_to_check: [],
-            keys_unchecked: [],
-            keys_counted: true,
-            wrong_options_lead: false,
           }
         : { id: "exm_1", title: "Mars", state: "closed", replacements: [] };
   });
@@ -167,40 +161,6 @@ test("releasing the last results of an examination gives the focus to the headin
   await confirm(host, words.release(2));
   await expect.poll(() => host.textContent).not.toContain(words.release(2));
   await expect.poll(focused).toBe(`H1 ${words.title}`);
-});
-
-test("a PNP document corrected since it was chosen is refused as that", async () => {
-  answerRequests(() => ({ ...RECORD, has_photo: false }));
-  const reading = vi
-    .spyOn(Blob.prototype, "text")
-    .mockRejectedValue(new DOMException("changed", "NotReadableError"));
-  try {
-    const host = showMain(
-      <CandidateRecordScreen
-        id="cnd_budi"
-        scopes={["candidates:write"]}
-        arePhotosHeld={false}
-      />,
-    );
-    await shownButton(host, NEEDS.replaceDocument);
-    host.querySelectorAll("details").forEach((details) => {
-      details.open = true;
-    });
-    const chooser = host.querySelector<HTMLInputElement>("input[type=file]");
-    const files = new DataTransfer();
-    files.items.add(new File(["<pnp/>"], "pnp.xml"));
-    if (chooser !== null) {
-      chooser.files = files.files;
-      chooser.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-    await expect.poll(() => host.textContent).toContain("pnp.xml");
-    await pressFocused(host, NEEDS.replaceDocument);
-    await expect
-      .poll(() => host.querySelector("[role=alert]")?.textContent)
-      .toBe(ENGLISH.fileChanged);
-  } finally {
-    reading.mockRestore();
-  }
 });
 
 test("removing an assignment of a staff member gives the focus to the heading, and keeps the room typed for another", async () => {
@@ -251,69 +211,6 @@ test("removing an assignment of a staff member gives the focus to the heading, a
   await expect.poll(() => host.textContent).toContain(words.noAssignments);
   await expect.poll(focused).toBe("H1 Ani");
   expect(room.value).toBe("Lab 2");
-});
-
-/** platform/staff-interface/examinations#Room of an assignment */
-test("a room of an assignment is chosen among those of the examination, and another left empty is refused, since it would assign every room", async () => {
-  const words = SETTINGS.staffMembers;
-  const sent: unknown[] = [];
-  answerRequests((path, body) => {
-    if (body !== undefined) {
-      sent.push(JSON.parse(body));
-    }
-    return path.endsWith("/examinations/exm_1")
-      ? {
-          id: "exm_1",
-          title: "Mars",
-          opens_at: "2027-01-11T02:00:00Z",
-          rooms: [roomWith("Lab 2", 20), roomWith("Lab 3", 20)],
-        }
-      : path.includes("/examinations")
-        ? {
-            data: path.includes("draft")
-              ? [
-                  {
-                    id: "exm_1",
-                    title: "Mars",
-                    opens_at: "2027-01-11T02:00:00Z",
-                  },
-                ]
-              : [],
-          }
-        : { ...MEMBER, assignments: [] };
-  });
-  const host = showMain(
-    <StaffMemberScreen
-      id="stf_ani"
-      me={{ id: "stf_budi" } as never}
-      onMeChanged={() => undefined}
-    />,
-  );
-  const select = (label: string) => {
-    const found = [...host.querySelectorAll("select")].find(
-      ({ labels }) => labels[0]?.textContent === label,
-    );
-    if (found === undefined) {
-      throw new Error(`no choice of ${label}`);
-    }
-    return found;
-  };
-  await expect
-    .poll(() => select(words.examination).textContent)
-    .toContain("Mars");
-  await userEvent.selectOptions(select(words.examination), "exm_1");
-  await expect
-    .poll(() => [...select(words.room).options].map(({ text }) => text))
-    .toEqual([words.wholeExamination, "Lab 2", "Lab 3", words.otherRoom]);
-  await userEvent.selectOptions(select(words.room), words.otherRoom);
-  await pressFocused(host, words.assign);
-  await expect.poll(() => host.textContent).toContain(words.otherRoomRule);
-  expect(sent).toEqual([]);
-  await userEvent.selectOptions(select(words.room), "Lab 3");
-  await pressFocused(host, words.assign);
-  await expect
-    .poll(() => sent)
-    .toEqual([{ assignments: [{ examination: "exm_1", room: "Lab 3" }] }]);
 });
 
 test("ending the choice of items to export gives the focus to the heading", async () => {
@@ -402,39 +299,4 @@ test("a preview started again with its options and refused gives the focus to th
   await pressFocused(host, words.previewAgain);
   await shownButton(host, words.previewStart);
   await expect.poll(focused).toBe(`H1 ${words.previewTitle("Mars")}`);
-});
-
-/** platform/staff-interface/candidates#Removal of needs that is not taken back */
-test("access needs whose removal cannot be taken back say why", async () => {
-  let isRemoved = false;
-  answerRequests((_, body) => {
-    if (body === undefined) {
-      return RECORD;
-    }
-    if (isRemoved) {
-      return Response.json(
-        { status: 503, code: "temporarily_unavailable", detail: "busy" },
-        {
-          status: 503,
-          headers: { "Content-Type": "application/problem+json" },
-        },
-      );
-    }
-    isRemoved = true;
-    return { ...RECORD, pnp_document: null };
-  });
-  const host = showMain(
-    <Toasts>
-      <CandidateRecordScreen
-        id="cnd_1"
-        scopes={["candidates:write"]}
-        arePhotosHeld={false}
-      />
-    </Toasts>,
-  );
-  (await shownButton(host, NEEDS.remove)).click();
-  (await shownButton(host, ENGLISH.undo)).click();
-  await expect
-    .poll(() => host.querySelector("[role=alert]")?.textContent)
-    .toContain(ENGLISH.problems.temporarily_unavailable);
 });

@@ -14,7 +14,7 @@ const INTERNAL_ERROR: &str = "The kernel failed; the request may be repeated: `i
 /// The description of the 503 response of every endpoint that takes a
 /// tenant's secret.
 const TEMPORARILY_UNAVAILABLE: &str = "The kernel did not record in time what the request \
-    stored, the database or the object store did not answer in time, or the instance was at work \
+    stored, the database or the object store was unavailable, or the instance was at work \
     on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be \
     repeated: `temporarily_unavailable`";
 /// The problem responses of every endpoint that takes an API credential:

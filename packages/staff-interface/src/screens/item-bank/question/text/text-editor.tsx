@@ -3,10 +3,15 @@
  * description, and the error that every field has, and with buttons for its
  * markup. Its value is the markup the API takes.
  */
-import { useStableCallback } from "../../../../stable-callback.ts";
 import "./text-editor.css";
 import { directionOf } from "@provatia/player-components/direction";
-import { BOLD, ITALIC, SUBSCRIPT, SUPERSCRIPT } from "@provatia/tokens/icons";
+import {
+  BOLD,
+  ITALIC,
+  SUBSCRIPT,
+  SUPERSCRIPT,
+  UNDERLINE,
+} from "@provatia/tokens/icons";
 import type { Node, Slice } from "prosemirror-model";
 import {
   type Command,
@@ -45,6 +50,7 @@ import { Button, Notice, Popover } from "../../../../components/index.ts";
 import { useLanguage, useStrings } from "../../../../locales/localization.tsx";
 import { textEditorStrings } from "../../../../locales/part-strings.ts";
 import { Parts } from "../../../../navigation/parts.tsx";
+import { useStableCallback } from "../../../../stable-callback.ts";
 import { useAddressOf, useStoring } from "../files.tsx";
 import { FormulaEditor } from "../formula/index.ts";
 import { hasUnreadFormula, type PlaceKind, XHTML } from "../words.ts";
@@ -179,6 +185,7 @@ function hasVideo(text: Node, whole: string): boolean {
 const STYLES: readonly (readonly [CharacterStyle, string])[] = [
   ["strong", BOLD],
   ["em", ITALIC],
+  ["underline", UNDERLINE],
   ["sup", SUPERSCRIPT],
   ["sub", SUBSCRIPT],
 ];

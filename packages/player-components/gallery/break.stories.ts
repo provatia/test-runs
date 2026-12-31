@@ -1,3 +1,4 @@
+import type { RemainingTime } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import type { BreakSnapshot } from "../src/shell/breaks.ts";
@@ -18,11 +19,20 @@ interface Arguments {
 
 type Story = StoryObj<Arguments>;
 
-/** A break with nine minutes left, in a delivery that ends in an hour. */
+/** The time left in the test. */
+function ofTest(seconds: number): RemainingTime {
+  return { unit: "test", identifier: "T1", seconds, running: true };
+}
+
+/**
+ * A break with nine minutes left, in a delivery that ends in an hour, before
+ * the time of the test.
+ */
 const ON_BREAK: BreakSnapshot = {
   breaks: { state: "running", secondsLeft: 540 },
-  timers: [{ unit: "test", identifier: "T1", seconds: 1500, running: true }],
+  timers: [ofTest(4500)],
   untilDeliveryEnd: 3600,
+  deliveryEndComesFirst: true,
   isConnected: true,
 };
 
@@ -82,6 +92,7 @@ export const Unlimited: Story = {
       ...ON_BREAK,
       breaks: { state: "running", secondsLeft: undefined },
       untilDeliveryEnd: undefined,
+      deliveryEndComesFirst: false,
     },
   },
 };
@@ -100,7 +111,12 @@ export const LastMinuteOffline: Story = {
 /** The limit has ended the break, and the time of the test runs. */
 export const Over: Story = {
   args: {
-    snapshot: { ...ON_BREAK, breaks: { state: "none", secondsLeft: 0 } },
+    snapshot: {
+      ...ON_BREAK,
+      breaks: { state: "none", secondsLeft: 0 },
+      timers: [ofTest(1500)],
+      deliveryEndComesFirst: false,
+    },
   },
 };
 

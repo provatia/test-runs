@@ -27,7 +27,7 @@ export const ENGLISH = {
     subjects: (count: number) => `Show ${counted(count, "subject")}`,
     found: (count: number) => `${counted(count, "template")} found`,
     noneFound:
-      "No template matches. Try a language, a level, or a subject, or make the test from scratch.",
+      "No template has these words. Templates are named by what a test is for, not by the name of a test. They are all listed here, or make the test from scratch.",
   },
   template: {
     time: "Time",

@@ -112,6 +112,9 @@ CREATE TABLE cat_engine_calls (
     -- report.
     failures        integer     NOT NULL DEFAULT 0 CHECK (failures >= 0),
     first_failed_at timestamptz,
+    -- When its engine first refused it, with 400 or 404, of the refusals in a
+    -- row that its last failures are; NULL where the last was another.
+    first_refused_at timestamptz,
     -- How many times in a row its processing has failed short of an answer
     -- to record: the kernel holds the row back, through `claimed_until`,
     -- for longer each time.

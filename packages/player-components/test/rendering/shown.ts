@@ -62,6 +62,7 @@ async function offerBreaks(
       breaks: { state: "running", secondsLeft: undefined },
       timers: [],
       untilDeliveryEnd: undefined,
+      deliveryEndComesFirst: false,
       isConnected: true,
     };
     current().replaceWith(screen);

@@ -205,7 +205,7 @@ test("the choices of the first item are masked for a candidate whose PNP documen
 });
 
 /** player/accessibility#Spoken through the screen reader */
-test("a player whose PNP document activates spoken with no reading type offers no read-aloud control and speaks nothing", async () => {
+test("a player whose PNP document activates spoken with no reading type offers no read-aloud control and speaks nothing, and lets the candidate have recordings start again", async () => {
   const speaking = vi.spyOn(speechSynthesis, "speak");
   onTestFinished(() => speaking.mockRestore());
   const { element, item } = await firstItemShown(
@@ -214,10 +214,27 @@ test("a player whose PNP document activates spoken with no reading type offers n
       "<spoken><reading-type/><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>",
     ),
   );
-  expect(toggles(element)).toEqual({});
+  expect(toggles(element)).toEqual({ "screen-reader": true });
   expect(item.shadowRoot?.querySelector('[part="read-aloud"]')).toBeNull();
   await userEvent.click(item);
   expect(speaking).not.toHaveBeenCalled();
+  await userEvent.click(await whenShown(element, '[part="toggle"]'));
+  await expect.poll(() => [...item.supports.names]).toEqual([]);
+  expect(toggles(element)).toEqual({ "screen-reader": false });
+});
+
+/** player/accessibility#Screen reader offered as an option */
+test("a candidate who is offered a screen reader's support turns it on by a toggle that says what it does", async () => {
+  const { element, item } = await firstItemShown(
+    "<activate-as-option-set><spoken/></activate-as-option-set>",
+  );
+  expect(toggles(element)).toEqual({ "screen-reader": false });
+  expect([...item.supports.names]).toEqual([]);
+  const toggle = await whenShown(element, '[part="toggle"]');
+  expect(toggle.textContent.trim()).toBe("Start recordings myself");
+  await userEvent.click(toggle);
+  await expect.poll(() => [...item.supports.names]).toEqual(["spoken"]);
+  expect(toggles(element)).toEqual({ "screen-reader": true });
 });
 
 test("a player whose PNP document offers reading aloud by the computer offers it, and the item is read aloud once it is on", async () => {

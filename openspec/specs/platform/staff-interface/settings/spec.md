@@ -13,6 +13,13 @@ Where the staff interface names a staff member whose name is removed, it SHALL c
 - **WHEN** an administrator removes the name of a staff member and opens the audit trail of what they did
 - **THEN** each record names the former staff member as the list of staff members does, and leads to a screen that offers what they did and nothing to change
 
+### Requirement: Staff members named to others
+Wherever the staff interface says who did something, it SHALL name each staff member to an administrator, to whom alone the assessment platform lists them (`specs/platform/staff` "Listing staff members"). To anyone else it SHALL name themselves, and everybody else as a colleague. A signature of a report SHALL show its name to whoever reads the report.
+
+#### Scenario: Result read by someone with the results role alone
+- **WHEN** a staff member holding only the results role opens how a result came about, which they released themselves, and whose mark an administrator corrected
+- **THEN** it names them beside the release, and "A colleague" beside the correction, and asks the assessment platform for no list of staff members
+
 ### Requirement: Staff member found by name or address
 The list of staff members SHALL offer a search by the start of a display name or an email address, and SHALL say when it finds nobody.
 
@@ -60,11 +67,11 @@ The screens of an examination, a candidate record, and a staff member SHALL lead
 - **THEN** the audit trail is headed by the examination's title and shows its records alone, the colleague's change among them, and one press shows every record of the organisation
 
 ### Requirement: Deletions by a retention are foreseen
-Where closed examinations have a retention, the page of a closed examination SHALL say the day it is deleted, and the settings SHALL name the first to be deleted, with the day, and how many more follow within a day. Beside the retention, given or not, the settings SHALL say that the results and the candidates left in no other examination and no group go for good, and that results still needed are downloaded before.
+Where closed examinations have a retention, the page of a closed examination SHALL say the day it is deleted, and the settings SHALL name the first to be deleted, with the day, and how many more follow within a day. Beside the retention, given or not, the settings SHALL say that the results and the candidates left in no other examination and no group go for good, that results still needed are downloaded before, and that whoever checks a score report of such an examination no longer finds it.
 
 #### Scenario: Retention about to be given
 - **WHEN** an administrator opens the settings of closed examinations in an organisation that keeps them
-- **THEN** the screen says what a deletion takes with it for good, and to download the results before, above the button that gives a retention
+- **THEN** the screen says what a deletion takes with it for good, to download the results before, and that its score reports can no longer be checked, above the button that gives a retention
 
 #### Scenario: Retention shortened
 - **WHEN** an administrator shortens the retention to 365 days on 1 March 2027, with 3 examinations closed more than 365 days before, "Planets 2024" the first of them

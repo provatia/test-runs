@@ -574,7 +574,9 @@ async fn the_course_of_an_examination_sends_the_same_for_one_entry_as_for_a_hund
             (
                 "publication",
                 vec![
+                    "GET /v1/content/tst",
                     "GET /v1/content/tst/versions/1/description",
+                    "GET /v1/deliveries/dlv/corrected-content",
                     "POST /v1/deliveries",
                 ],
             ),
@@ -1660,7 +1662,7 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("export", 12, 1),
             ("preview", 14, 2),
             ("end of a preview", 17, 4),
-            ("examination", 19, 0),
+            ("examination", 20, 0),
             ("entry record", 18, 1),
             ("annulment", 8, 1),
             ("close", 37, 4),

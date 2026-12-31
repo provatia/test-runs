@@ -9,6 +9,7 @@
  * Each picture stands in it as a mark with its number.
  */
 import { wholeText } from "../../words.ts";
+import { readMarks, settled } from "../marked.ts";
 import { lettersOf, PICTURE } from "../plain-question.ts";
 import {
   ALL_LETTERS,
@@ -30,8 +31,10 @@ import {
 import { type Block, blockOf, isChosen, unreadOf } from "./blocks.ts";
 import { headsAnswers, type Keys } from "./keys.ts";
 import { isExplanation, type Line, lineOf, linesOf } from "./lines.ts";
+import { readLooked } from "./looks.ts";
 import { LOST_PICTURE } from "./marks.ts";
 import { CROSSES, FIRST_OPTION, LETTERED, TICKS } from "./options.ts";
+import { type PartsOf, withParts } from "./parts.ts";
 import { blocksOfRows, onLines, rowsOf } from "./rows.ts";
 import {
   isJudging,
@@ -322,8 +325,8 @@ function sharedKeys(
 }
 
 /** The blocks of `text`, written in lines. */
-function blocksOfLines(text: string): readonly Block[] {
-  const lines = linesOf(text);
+function blocksOfLines(text: string, parts: PartsOf): readonly Block[] {
+  const lines = linesOf(text, parts);
   const read: (Reading | Block)[] = [];
   let reading: Reading | undefined;
   /** The number of the last question that had one. */
@@ -484,6 +487,23 @@ function blocksOfLines(text: string): readonly Block[] {
 }
 
 /**
+ * The blocks of `text`, which has no marks of looks, in their order; `parts`
+ * are the marked words of its sentences.
+ */
+function blocksOfText(text: string, parts: PartsOf): readonly Block[] {
+  const rows = rowsOf(text);
+  // Beside a table of statements, questions stand in the lines of a sheet.
+  const isSpreadsheet =
+    rows.every(
+      ([first = "", ...others]) => others.length > 2 && !LETTERED.test(first),
+    ) && tablesIn(rows).size === 0;
+  return (
+    (isSpreadsheet ? blocksOfRows(rows) : undefined) ??
+    blocksOfLines(onLines(text), parts)
+  );
+}
+
+/**
  * The blocks of `pasted`, in their order. A picture whose number `isHeld`
  * does not know was left out.
  */
@@ -496,14 +516,6 @@ export function blocksOf(
   ).replaceAll(PICTURE, (mark, number: string) =>
     isHeld(number) ? mark : LOST_PICTURE,
   );
-  const rows = rowsOf(text);
-  // Beside a table of statements, questions stand in the lines of a sheet.
-  const isSpreadsheet =
-    rows.every(
-      ([first = "", ...others]) => others.length > 2 && !LETTERED.test(first),
-    ) && tablesIn(rows).size === 0;
-  return (
-    (isSpreadsheet ? blocksOfRows(rows) : undefined) ??
-    blocksOfLines(onLines(text))
-  );
+  const { marked, parts } = withParts(settled(readMarks(text)));
+  return readLooked(marked, (words) => blocksOfText(words, parts));
 }

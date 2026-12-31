@@ -2,7 +2,7 @@
  * The test an examination offers, as of the version it offers: a later one
  * may have other parts, scores, and context variables.
  */
-import type { Test } from "@provatia/platform-client";
+import type { Scope, Test } from "@provatia/platform-client";
 import { useState } from "react";
 
 import { withParameter } from "../../api/lists.ts";
@@ -14,6 +14,14 @@ import type { Settings } from "./settings/settings.ts";
 /** The path of `test` with the outline of its version `version`. */
 export function offeredPath(test: string, version: number): string {
   return withParameter(`/v1/tests/${test}`, "version", String(version));
+}
+
+/** Whether `scopes` let a staff member read the test of an examination. */
+export function readsOffered(scopes: readonly Scope[]): boolean {
+  return (
+    scopes.includes("examinations:read") &&
+    (scopes.includes("content:read") || scopes.includes("examinations:write"))
+  );
 }
 
 /** The test that a form of settings names. */
