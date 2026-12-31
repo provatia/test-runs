@@ -226,6 +226,21 @@ A request with `results:write` SHALL list what was corrected since a published o
 - **WHEN** an administrator asks for what was corrected since a draft
 - **THEN** the assessment platform refuses with `examination_not_published`, as it refuses to rescore a draft
 
+### Requirement: Questions annulled in another examination
+What was corrected since an examination SHALL hold before its versions each item of its test that is annulled in another examination and not in it, once, by the last annulment: with the version that scores it, when, by whom as for a version, in which examination, and with the reason. An item that the examination presents in a later version than the one annulled SHALL NOT be listed. Nothing SHALL be annulled by itself.
+
+#### Scenario: Question annulled in session A
+- **WHEN** Rina Halim annuls a question in session A, with the reason "B and C are both right", and an administrator asks for what was corrected since session B, which presents the same version of it
+- **THEN** the list has the question first as annulled, with session A, Rina Halim, the time, and the reason, and the scores of session B are as they were
+
+#### Scenario: Question annulled in both
+- **WHEN** the question is then annulled in session B too
+- **THEN** the list of session B does not hold it
+
+#### Scenario: Question corrected after it was annulled elsewhere
+- **WHEN** the question is corrected, and session C is published with the corrected version
+- **THEN** the list of session C does not hold the annulment in session A
+
 ### Requirement: Marks that a corrected version does not allow
 Each version that "What was corrected since an examination" lists, and that a rescoring could take, SHALL say how many responses have a score, by their marks or a correction, outside the range it gives their outcome (`specs/platform/marking` "Range of a score"). The staff interface SHALL show that number before the rescoring is asked for.
 

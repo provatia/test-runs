@@ -78,6 +78,28 @@ test("before the start a candidate reads what each score asks for", () => {
   ]);
 });
 
+/** platform/candidate-interface#Wrong answers that cost points in one part */
+test("before the start a candidate reads where a wrong answer can cost points, and that no answer costs none", () => {
+  const told = (sections: readonly string[], spares: boolean) => {
+    const entry = { ...ENTRY, penalty: { sections, spares_blanks: spares } };
+    return [allowed(entry, "en")[0], allowed(entry, "id")[0]];
+  };
+  expect(told(["Verbal"], true)).toEqual([
+    [
+      "Wrong answers",
+      "Can take points away in Verbal. A question left unanswered takes none.",
+    ],
+    [
+      "Jawaban salah",
+      "Bisa mengurangi poin di Verbal. Soal yang tidak dijawab tidak mengurangi poin.",
+    ],
+  ]);
+  expect(told([], false)).toEqual([
+    ["Wrong answers", "Can take points away."],
+    ["Jawaban salah", "Bisa mengurangi poin."],
+  ]);
+});
+
 test("what the kernel did not tell in time is left out, and a start on another day has its date", () => {
   const tomorrow = new Date(2027, 0, 17, 8, 30).toISOString();
   expect(allowed({ ...ENTRY, closes_at: tomorrow }, "en")).toEqual([

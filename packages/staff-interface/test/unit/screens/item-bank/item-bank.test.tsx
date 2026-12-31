@@ -29,6 +29,7 @@ import {
   notEditable,
   press,
   refused,
+  shownButton,
   showScreen,
 } from "../../../support.tsx";
 
@@ -245,6 +246,14 @@ test("the questions stand first, under a heading that offers to paste others, an
     "/item-bank/questions/paste",
     "/item-bank/questions/new",
   ]);
+  const chosenFrom = () =>
+    [...host.querySelectorAll("li")]
+      .filter((row) => row.querySelector("input[type=checkbox]") !== null)
+      .map((row) => row.querySelector("a")?.textContent);
+  expect(chosenFrom()).toEqual([]);
+  press(await shownButton(host, ENGLISH.more));
+  press(await shownButton(host, ITEM_BANK.itemBank.exportSome));
+  await expect.poll(chosenFrom).toEqual(["Mars, item"]);
 });
 
 test("an item bank without content offers writing a question first, and pasting, a passage, a package, and a template beside it", async () => {
@@ -554,6 +563,7 @@ test.for([
     expect(latest.querySelector(".staff-lead")?.textContent).toMatch(
       /version 3 \u00b7 created /,
     );
+    expect(latest.querySelectorAll(".staff-versions li")).toHaveLength(3);
     const earlier = shown(1);
     await expect
       .poll(() => earlier.textContent)

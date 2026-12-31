@@ -7039,7 +7039,7 @@
           "results"
         ],
         "summary": "List what was corrected since an examination",
-        "description": "Each item that the test of a published or closed examination presents whose latest version is later than the one that scores it there and has another document, and the test where the scoring of its latest version differs from the one in force; the latest stored first, a page at a time. Each has what a rescoring of the examination with that version would be refused for.",
+        "description": "Each item that the test of a published or closed examination presents whose latest version is later than the one that scores it there and has another document, and the test where the scoring of its latest version differs from the one in force; the latest stored first, a page at a time. Each has what a rescoring of the examination with that version would be refused for. Before them the first page holds, beside its `limit`, each item that is annulled in another examination, in a version no earlier than the one that scores this examination, and not annulled here, the last annulled first.",
         "operationId": "list_corrected_content",
         "parameters": [
           {
@@ -11683,6 +11683,198 @@
         ]
       }
     },
+    "/v1/examinations/{examination}/key-confirmation": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Say that a key in doubt is right",
+        "description": "Says that staff have looked at a question whose key the answers of the examination put in doubt, and that it is right. `GET /v1/examinations/{examination}/release` states that question no longer among those whose keys are to be checked, nor does the examination await it, however many candidates answer it later. A later version of the item is judged anew: once one with another document is stored, a rescoring takes it over, and the key of the earlier is no longer said to be right. No result changes. A key that staff said is right already stays so.",
+        "operationId": "confirm_key",
+        "parameters": [
+          {
+            "name": "examination",
+            "in": "path",
+            "description": "The examination, published or closed",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExaminationId"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A key of 1 to 255 visible ASCII characters the client chooses, with\nwhich a repeat of the request within 24 hours creates or acts on\nnothing, and is answered with what the first created or acted on.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyOfVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The key said to be right",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyOfVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The staff session or the platform credential lacks `results:write`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The examination is a draft: `examination_not_published`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`: `unsupported_media_type`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body is invalid, the key of that version of the item is not in doubt, as while the answers are counted again, or a later version of the item is stored: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: `temporarily_unavailable`; the request may be repeated",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staff_session": [
+              "results:write"
+            ]
+          },
+          {
+            "platform_credential": [
+              "results:write"
+            ]
+          }
+        ]
+      }
+    },
     "/v1/examinations/{examination}/markers": {
       "get": {
         "tags": [
@@ -12831,7 +13023,7 @@
           "results"
         ],
         "summary": "Count what a release would release",
-        "description": "How many entries of the examination a release of every entry whose results are final would release, and which, of which of them an incident is recorded, how many it would leave out, and how many are released already, of those that have made an attempt; how many results the examination has; in how many of them a rescoring left the score of an item as it was; and, while a result is not released, the three questions answered right least often. The answer to a request with `content:read` as well names each of these and, where it has one right option, that one and the wrong one chosen most, and is then recorded as `content.read` of the version of the test.",
+        "description": "How many entries of the examination a release of every entry whose results are final would release, and which, of which of them an incident is recorded, how many it would leave out, and how many are released already, of those that have made an attempt; how many results the examination has; in how many of them a rescoring left the score of an item as it was; the questions whose keys are to be checked; and, before a release, what was corrected since the examination, or annulled in another, and is not in force in it. The answer to a request with `content:read` as well names each of these and, where it has one right option, that one and the wrong one chosen most, and is then recorded as `content.read` of the version of the test.",
         "operationId": "count_release",
         "parameters": [
           {
@@ -13153,7 +13345,7 @@
           "invigilation"
         ],
         "summary": "Read the report of an examination or of a room",
-        "description": "Returns the report of a closed examination or, where `room` names one, of that room, from when its hours are over and none of its candidates writes: its attendance list, each entry with its number, room, state, the times of its attempts, and the examination it was moved to, with its candidate's name and reference to a request that also has `candidates:read`; the refusals, suspensions, resumptions, grants of time, terminations, incidents, withdrawals, reinstatements, moves, breaks, times in which nothing was heard of a candidate, and ends of an attempt by a close that a request asked for, in the order of time, each with its actor, and for the whole examination that close and the releases of its start code; the names of the staff members among these; and its staff's signatures, each with whether the report still holds what was signed. In an examination with rooms, an invigilator or a coordinator who is not an administrator reads the report of a room they are assigned to.",
+        "description": "Returns the report of a closed examination or, where `room` names one, of that room, from when its hours are over and none of its candidates writes: its attendance list, each entry with its number, room, state, the times of its attempts, and the examination it was moved to, with its candidate's name and reference to a request that also has `candidates:read`; the refusals, suspensions, resumptions, grants of time, terminations, incidents, withdrawals, reinstatements, moves, breaks, times in which nothing was heard of a candidate, the 100 longest of an attempt, and ends of an attempt by a close that a request asked for, in the order of time, each with its actor, and for the whole examination that close and the releases of its start code; the names of the staff members among these; and its staff's signatures, each with whether the report still holds what was signed. In an examination with rooms, an invigilator or a coordinator who is not an administrator reads the report of a room they are assigned to.",
         "operationId": "get_report",
         "parameters": [
           {
@@ -27171,6 +27363,29 @@
           }
         }
       },
+      "AnnulledIn": {
+        "type": "object",
+        "description": "Another examination in which an item is annulled.",
+        "required": [
+          "examination",
+          "title",
+          "reason"
+        ],
+        "properties": {
+          "examination": {
+            "$ref": "#/components/schemas/ExaminationId",
+            "description": "The examination."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why, as whoever annulled the item wrote it."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title."
+          }
+        }
+      },
       "AnnulledItem": {
         "type": "object",
         "description": "A question that was annulled in an examination.",
@@ -28050,6 +28265,12 @@
             "description": "The entries that wait for admission, of those that the assignments of\nthe staff member cover.",
             "minimum": 0
           },
+          "keys_in_doubt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its questions whose keys the answers put in doubt and staff have not\nsaid are right, for a request with `results:read`.",
+            "minimum": 0
+          },
           "responses_to_mark": {
             "type": "integer",
             "format": "int64",
@@ -28312,6 +28533,10 @@
             },
             "description": "The test parts that open and close by the clock, in order, of those\nthat an attempt of the entry is presented, and all of the test where\nthe kernel does not describe it within 1 second; none where the time of\nthe test begins with its attempt."
           },
+          "penalty": {
+            "$ref": "#/components/schemas/CandidatePenalty",
+            "description": "Where a wrong answer can take points away, by the version of the test\nthat gives the results; absent where the documents of the questions show\nthat none does, or the kernel does not describe the test within 1\nsecond."
+          },
           "questions": {
             "type": "integer",
             "format": "int32",
@@ -28367,7 +28592,7 @@
             "items": {
               "$ref": "#/components/schemas/CandidateOutcome"
             },
-            "description": "The scores that candidates read, each without a value, each of which\nhas to reach its `pass_score` to pass; none where candidates read no\nresult, or the kernel does not describe the test within 1 second."
+            "description": "The scores that candidates read, each without a value, each of which\nhas to reach its `pass_score` to pass, by the version of the test that\ngives the results; none where candidates read no result, or the kernel\ndoes not describe the test within 1 second."
           }
         }
       },
@@ -28495,7 +28720,28 @@
           },
           "title": {
             "type": "string",
-            "description": "The title of the test part, or those of its sections where it declares\nnone; absent when the kernel does not describe the test within 1\nsecond."
+            "description": "The title of the test part, or those of its sections that candidates\nsee where it declares none; absent where it has neither, or the kernel\ndoes not describe the test within 1 second."
+          }
+        }
+      },
+      "CandidatePenalty": {
+        "type": "object",
+        "description": "Where a wrong answer to a question of an attempt can take points away.",
+        "required": [
+          "sections",
+          "spares_blanks"
+        ],
+        "properties": {
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The titles of the test parts, and of the sections of others, that hold\nsuch a question; none where each one with a question does, where the\nrules of a question do not show what a wrong answer costs, and where\ncandidates see no title of a place that holds one."
+          },
+          "spares_blanks": {
+            "type": "boolean",
+            "description": "Whether a question left without an answer takes none away."
           }
         }
       },
@@ -29308,7 +29554,7 @@
       },
       "CorrectedContent": {
         "type": "object",
-        "description": "Something corrected since an examination: an item its test presents, or the\ntest, whose latest version a rescoring could score its results by.",
+        "description": "Something corrected since an examination: an item its test presents, or the\ntest, whose latest version a rescoring could score its results by, or an\nitem that is annulled in another examination.",
         "required": [
           "id",
           "kind",
@@ -29319,21 +29565,25 @@
           "differences"
         ],
         "properties": {
+          "annulled_in": {
+            "$ref": "#/components/schemas/AnnulledIn",
+            "description": "Of an item annulled elsewhere, where and why."
+          },
           "corrected_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the version was stored."
+            "description": "When the version was stored, or the item annulled."
           },
           "corrected_by": {
             "type": "string",
-            "description": "The name of the staff member who stored it; absent when a platform\ncredential or the operator did, and once the staff member is removed."
+            "description": "The name of the staff member who stored or annulled it; absent when a\nplatform credential or the operator did, and once the staff member is\nremoved."
           },
           "differences": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ContentDifference"
             },
-            "description": "What a rescoring with the version would be refused for: empty where\nthe kernel would accept it."
+            "description": "What a rescoring with the version would be refused for: empty where\nthe kernel would accept it, and of an item annulled elsewhere."
           },
           "id": {
             "type": "string",
@@ -29372,7 +29622,7 @@
           "version": {
             "type": "integer",
             "format": "int32",
-            "description": "The number of its latest version.",
+            "description": "The number of its latest version, and of one annulled elsewhere that of\nthe version that scores this examination.",
             "minimum": 1
           }
         }
@@ -29476,6 +29726,7 @@
         "description": "A question, as only who reads content is told of it.",
         "required": [
           "item",
+          "version",
           "title"
         ],
         "properties": {
@@ -29494,6 +29745,12 @@
           "title": {
             "type": "string",
             "description": "The title of the item."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the last version of it that scored an answer.",
+            "minimum": 1
           }
         }
       },
@@ -30758,7 +31015,7 @@
               },
               "counting_right_answers": {
                 "type": "boolean",
-                "description": "Whether its right answers are being counted, for a request with\n`results:read`, once it is closed and staff release its results: the\ncount of a release names no question until they are. `false` where it\nwould name none, as of fewer than 30 candidates."
+                "description": "Whether its right answers are being counted, for a request with\n`results:read`, once it is closed: the count of a release names no\nquestion until they are. `false` where it would name none, as of fewer\nthan 30 candidates."
               },
               "covers_every_entry": {
                 "type": "boolean",
@@ -30822,7 +31079,7 @@
                 "items": {
                   "$ref": "#/components/schemas/SharedItems"
                 },
-                "description": "The other examinations, published or closed, that can present items\nof its test version, whatever their test: the 20 that open last, the\nlast first; absent when the kernel does not describe its test version\nwithin 1 second.",
+                "description": "The other examinations, published or closed, that can present items\nof its test version, whatever their test: the 20 that open last, the\nlast first, after those in which an item of a draft is annulled; absent\nwhen the kernel does not describe its test version within 1 second, or,\nof a draft, does not say within another which items are annulled.",
                 "maxItems": 20
               }
             }
@@ -32010,6 +32267,26 @@
           "scores_nobody",
           "unmatched_key"
         ]
+      },
+      "KeyOfVersion": {
+        "type": "object",
+        "description": "The key of a question, by the version of the item that states it.",
+        "required": [
+          "item",
+          "version"
+        ],
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ItemId",
+            "description": "The item."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the version.",
+            "minimum": 1
+          }
+        }
       },
       "LabelledPlace": {
         "allOf": [
@@ -33389,6 +33666,33 @@
           "shown_otherwise",
           "answer_unreadable"
         ]
+      },
+      "NotTakenOver": {
+        "type": "object",
+        "description": "Something corrected since an examination and not in force there, as the\ncount of its release names it.",
+        "required": [
+          "id",
+          "kind",
+          "annulled"
+        ],
+        "properties": {
+          "annulled": {
+            "type": "boolean",
+            "description": "Whether it is an item annulled in another examination, and not one\ncorrected."
+          },
+          "id": {
+            "type": "string",
+            "description": "Its identifier in the kernel, with the prefix of its kind."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CorrectedKind",
+            "description": "Whether it is an item or the test."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title, for a request with `content:read`."
+          }
+        }
       },
       "NumberType": {
         "type": "string",
@@ -36037,16 +36341,36 @@
           "released",
           "results",
           "not_rescored",
-          "least_right"
+          "keys_to_check",
+          "keys_unchecked",
+          "keys_counted",
+          "wrong_options_lead"
         ],
         "properties": {
-          "least_right": {
+          "corrected_content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotTakenOver"
+            },
+            "description": "What was corrected since the closed examination, or annulled in another\none, and is not in force in this one, while staff have a result to\nrelease: each item annulled, and then the 100 others stored last, as\n`GET /v1/examinations/{examination}/corrected-content` lists them. Absent\nwhere nothing is to be released, and where the kernel does not say so\nwithin 1 second."
+          },
+          "keys_counted": {
+            "type": "boolean",
+            "description": "Whether the answers have been counted, without which neither list says\nanything of a key."
+          },
+          "keys_to_check": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RightAnswers"
             },
-            "description": "The questions of the closed examination answered right least often, the\nleast first, whose keys staff check before they release the results:\nnone once every result is released, nor until they are counted, a while\nafter the close and after each rescoring.",
-            "maxItems": 3
+            "description": "The questions whose keys staff check. While staff have a result to\nrelease, they are three, or as many as are in doubt: first each whose key\nthe answers put in doubt, then those whose wrong option chosen most lies\nfurthest above the right one, then those answered right least often.\nOtherwise they are those in doubt. None that staff said is right\n(`POST /v1/examinations/{examination}/key-confirmation`), nor any until\nthe answers are counted: a while after the close and after each\nrescoring, and, while results are released at completion, a day after an\nattempt ended."
+          },
+          "keys_unchecked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UncheckedKeys"
+            },
+            "description": "How many of its questions were not checked, by reason, those that were\nannulled left out."
           },
           "not_final": {
             "type": "integer",
@@ -36086,6 +36410,10 @@
             "type": "integer",
             "description": "The results of the examination, one of each completed attempt but those\ncancelled and those of withdrawn entries.",
             "minimum": 0
+          },
+          "wrong_options_lead": {
+            "type": "boolean",
+            "description": "Whether, of at least 10 questions with one right option whose keys were\nchecked, a wrong option was chosen more often than the right one in more\nthan three quarters, as where the key is another paper's."
           }
         }
       },
@@ -37086,9 +37414,19 @@
         "description": "How often a question was answered right.",
         "required": [
           "opened",
-          "right"
+          "right",
+          "key_doubted",
+          "corrected"
         ],
         "properties": {
+          "corrected": {
+            "type": "boolean",
+            "description": "Whether its key is in doubt and a later version of its item is stored,\nwith another document, which a rescoring takes over; false where the\nkernel does not say so within 1 second."
+          },
+          "key_doubted": {
+            "type": "boolean",
+            "description": "Whether its key may be wrong, by the answers. Of a question with one\nright option: a wrong one was chosen more often, and those who were\nright have on average a smaller share of the points of all other\nquestions than the others, or are fewer than 5. Of any other: nobody was\nright, or, unless a CAT engine chose it, those who were right have such\na smaller share, with at least 5 of each."
+          },
           "number": {
             "type": "integer",
             "format": "int32",
@@ -37098,7 +37436,7 @@
           "opened": {
             "type": "integer",
             "format": "int32",
-            "description": "The candidates who opened it.",
+            "description": "The candidates who opened it and whose answer to it is scored.",
             "minimum": 30
           },
           "question": {
@@ -37639,6 +37977,18 @@
           "items"
         ],
         "properties": {
+          "annulled": {
+            "type": "integer",
+            "description": "For a draft, how many of the items are annulled there, in a version no\nearlier than that of the draft, so that everyone given one has its\npoints.",
+            "minimum": 0
+          },
+          "annulled_titles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The titles of these, for a request with `content:read`."
+          },
           "examination": {
             "$ref": "#/components/schemas/ExaminationId",
             "description": "The other examination."
@@ -38926,6 +39276,37 @@
           }
         ],
         "description": "A gap in which a candidate types."
+      },
+      "UncheckedKeys": {
+        "type": "object",
+        "description": "How many questions were not checked for one reason.",
+        "required": [
+          "reason",
+          "questions"
+        ],
+        "properties": {
+          "questions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many questions.",
+            "minimum": 1
+          },
+          "reason": {
+            "$ref": "#/components/schemas/UncheckedReason",
+            "description": "Why."
+          }
+        }
+      },
+      "UncheckedReason": {
+        "type": "string",
+        "description": "Why the answers say nothing of the key of a question.\n\n- `few_candidates`: Fewer than 30 candidates have a scored answer to it.\n- `scored_elsewhere`: A person or another program gives its score, or a part of it.\n- `no_greatest_score`: It declares no greatest score above 0, by which an answer is right.\n- `every_option_scores`: Each of its options gives points, so that none is wrong.\n- `several_questions`: Its item stands for several questions, whose answers are counted as\n  one.",
+        "enum": [
+          "few_candidates",
+          "scored_elsewhere",
+          "no_greatest_score",
+          "every_option_scores",
+          "several_questions"
+        ]
       },
       "UnequalSection": {
         "type": "object",

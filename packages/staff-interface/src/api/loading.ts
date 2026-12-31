@@ -41,7 +41,10 @@ export interface Loaded<Value> {
    * read, such as the next page of a list, the earlier value stays.
    */
   readonly value: Value | undefined;
-  /** Whether `value` is of another path than the one asked for. */
+  /**
+   * Whether `value` is of another path than the one asked for, or is not whole
+   * yet.
+   */
   readonly isEarlier: boolean;
   /**
    * The entity tag `value` was read with, which a change of it sends, as

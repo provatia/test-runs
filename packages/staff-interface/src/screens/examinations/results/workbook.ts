@@ -5,7 +5,7 @@
  * answers say of each question, and every answer. The headings and the states
  * are in the language of the interface.
  */
-import type { QtiValue } from "@provatia/platform-client";
+import type { QtiValue, ReleaseCounts } from "@provatia/platform-client";
 
 import type { Language } from "../../../locales/locale.ts";
 import type {
@@ -102,11 +102,14 @@ function percent(share: number | undefined): CellValue {
   return share === undefined ? undefined : Math.round(share * 1000) / 10;
 }
 
-/** The sheet of `questions`. */
+/** The sheet of `questions`, whose keys the assessment platform checked or not. */
 function questionsSheet(
   questions: readonly JudgedQuestion[],
   { questions: words }: Words,
-  readsContent: boolean,
+  {
+    readsContent,
+    areChecked,
+  }: { readonly readsContent: boolean; readonly areChecked: boolean },
 ): Sheet {
   const { headings } = words;
   return sheetOf<JudgedQuestion>(
@@ -115,7 +118,7 @@ function questionsSheet(
       [headings.question, numberOf],
       [headings.title, ({ title }) => title, "content"],
       [
-        headings.doubt,
+        areChecked ? headings.doubt : headings.doubtUnchecked,
         ({ doubt, isAnnulled }) =>
           isAnnulled ? words.annulled : doubt && words.doubts[doubt],
       ],
@@ -171,8 +174,10 @@ function* part<Value>(
   }
 }
 
-/** The sheets of the `count` answers of `exported`: a further one for those
- * that the one before has no room for. */
+/**
+ * The sheets of the `count` answers of `exported`: a further one for those
+ * that the one before has no room for.
+ */
 function answersSheets(
   exported: string,
   { count, readsContent }: { count: number; readsContent: boolean },
@@ -212,7 +217,6 @@ function answersSheets(
   );
 }
 
-/** The sheet of the results `exported`. */
 function resultsSheet(
   exported: string,
   words: Words,
@@ -298,24 +302,31 @@ export function takesAnswers(answered: Blob | undefined): answered is Blob {
 
 /**
  * The workbook of the results `exported` and of their answers `answered`,
- * where it takes them.
+ * where it takes them, which names the keys in doubt among those of `counts`.
  */
 export async function resultsWorkbook(
   exported: Blob,
   answered: Blob | undefined,
+  counts: Pick<ReleaseCounts, "keys_to_check" | "keys_counted">,
   words: Words,
   list: ListEntryStrings,
   language: Language,
 ): Promise<Blob> {
   const answers = takesAnswers(answered) ? await answered.text() : "";
-  const { count, questions } = judge(readAnswers(answers));
+  const { count, questions } = judge(
+    readAnswers(answers),
+    counts.keys_to_check,
+  );
   const readsContent = questions.some(({ title }) => title !== "");
   return writeSheets([
     resultsSheet(await exported.text(), words, list, language),
     ...(count === 0
       ? []
       : [
-          questionsSheet(questions, words, readsContent),
+          questionsSheet(questions, words, {
+            readsContent,
+            areChecked: counts.keys_counted,
+          }),
           ...answersSheets(answers, { count, readsContent }, words, list),
         ]),
   ]);

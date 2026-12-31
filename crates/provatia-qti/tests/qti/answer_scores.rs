@@ -1,6 +1,6 @@
 //! What one answer gives the score of an item, from the worst to the best.
 
-use provatia_qti::AssessmentItem;
+use provatia_qti::{AssessmentItem, Penalty};
 
 /// An option of each of `identifiers` for the response `response`, of which
 /// `most` may be chosen, or any number where that is 0.
@@ -411,4 +411,158 @@ fn a_score_from_outside_gives_its_declared_range_and_an_item_without_one_nothing
         assert_eq!(from(scorer, ""), none, "{scorer}");
     }
     assert_eq!(scores("", "<p>Read.</p>", ""), none);
+}
+
+/// qti/content-inspection#Wrong answer that costs, and none that does not
+/// qti/content-inspection#No answer that costs as a wrong one does
+/// qti/content-inspection#Points that a person takes away
+#[test]
+fn an_item_shows_that_a_wrong_answer_takes_points_and_whether_none_does() {
+    let body = choice("RESPONSE", 1, &["A", "B", "C"]);
+    let costing = mapped("single", &[("B", "4")], "-1");
+    let judged = |start: &str, last: &str| {
+        let right = format!(
+            r#"<qti-{start}><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>{}</qti-{start}>"#,
+            set(&points("4"))
+        );
+        right + &otherwise(&set(&points(last)))
+    };
+    let unasked = |last: &str| {
+        let branches = judged("response-if", last);
+        rules(&format!(
+            "<qti-response-condition>{branches}</qti-response-condition>"
+        ))
+    };
+    let blank = |points_for_none: &str| {
+        let none = set(&points(points_for_none));
+        let branches = judged("response-else-if", "-1");
+        rules(&format!(
+            r#"<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null>{none}</qti-response-if>{branches}</qti-response-condition>"#
+        ))
+    };
+    let start = |score: &str| {
+        let score = format!(
+            r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>{score}</qti-value></qti-default-value></qti-outcome-declaration>"#
+        );
+        score
+            + r#"<qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>4</qti-value></qti-default-value></qti-outcome-declaration><qti-outcome-declaration identifier="FEEDBACKBASIC" cardinality="single" base-type="identifier"/>"#
+    };
+    let marked = r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" external-scored="human" normal-minimum="-2" normal-maximum="5"/>"#;
+    let plain = SCORE.to_owned();
+    let begun = costing.replace(
+        "<qti-correct-response>",
+        "<qti-default-value><qti-value>A</qti-value></qti-default-value><qti-correct-response>",
+    );
+    let begun = item(&(begun + SCORE), &body, &template("map_response"));
+    let costs = |spares_blanks| {
+        Some(Penalty {
+            is_shown: true,
+            spares_blanks,
+        })
+    };
+    assert_eq!(
+        begun.penalty(),
+        costs(false),
+        "an answer is there from the start"
+    );
+    for (outcomes, processing, penalty) in [
+        (&plain, template("map_response"), costs(true)),
+        (&plain, template("match_correct"), None),
+        (&plain, blank("0"), costs(true)),
+        (&plain, blank("-1"), costs(false)),
+        (&plain, unasked("-1"), costs(false)),
+        (&plain, unasked("0"), None),
+        (&start("-1"), template("CC2_match_basic"), costs(false)),
+        (&start("0"), template("CC2_match_basic"), None),
+        (&marked.to_owned(), String::new(), None),
+    ] {
+        let item = item(&(costing.clone() + outcomes), &body, &processing);
+        assert_eq!(item.penalty(), penalty, "{outcomes} {processing}");
+    }
+}
+
+/// qti/content-inspection#No answer asked for after the right one
+/// qti/content-inspection#Rules that do not show what they take away
+/// qti/content-inspection#Rules that take nothing away
+#[test]
+fn an_item_whose_rules_are_not_read_may_take_points_only_where_they_hold_less_than_0() {
+    let declared = r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>B</qti-value></qti-correct-response></qti-response-declaration>"#;
+    let is = |option: &str| {
+        format!(
+            r#"<qti-match><qti-variable identifier="RESPONSE"/><qti-base-value base-type="identifier">{option}</qti-base-value></qti-match>"#
+        )
+    };
+    let judged = |test: &str, given: &str, otherwise: &str| {
+        let (first, second) = (set(&points("4")), set(&points(given)));
+        rules(&format!(
+            "<qti-response-condition><qti-response-if>{}{first}</qti-response-if><qti-response-else-if>{test}{second}</qti-response-else-if><qti-response-else>{}</qti-response-else></qti-response-condition>",
+            is("B"),
+            set(&points(otherwise))
+        ))
+    };
+    let null = r#"<qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null>"#;
+    let any = format!("<qti-not>{null}</qti-not>");
+    let less = |points_taken: &str| {
+        let taken = points(points_taken);
+        set(&format!(
+            "<qti-sum>{}<qti-round>{taken}</qti-round></qti-sum>",
+            points("1")
+        ))
+    };
+    let subtracted = set(&format!(
+        "<qti-subtract>{}{}</qti-subtract>",
+        points("0"),
+        points("1")
+    ));
+    let from = |outcome: &str, number: &str| {
+        format!(
+            r#"<qti-outcome-declaration identifier="{outcome}" cardinality="single" base-type="float"><qti-default-value><qti-value>{number}</qti-value></qti-default-value></qti-outcome-declaration>"#
+        )
+    };
+    let areas = |other: &str| {
+        format!(
+            r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point"><qti-area-mapping default-value="{other}"><qti-area-map-entry shape="circle" coords="5,5,5" mapped-value="1"/></qti-area-mapping></qti-response-declaration>"#
+        )
+    };
+    let penalty = |is_shown, spares_blanks| {
+        Some(Penalty {
+            is_shown,
+            spares_blanks,
+        })
+    };
+    let raw = rules(&set(&points("-1")).replace("SCORE", "RAW"));
+    let plain = declared.to_owned() + SCORE;
+    let on_areas = template("map_response_point");
+    for (declarations, processing, expected) in [
+        (&plain, judged(&any, "-1", "0"), penalty(true, true)),
+        (&plain, judged(&any, "-1", "-2"), penalty(true, false)),
+        (&plain, judged(null, "0", "-1"), penalty(true, true)),
+        (&plain, judged(null, "-2", "-1"), penalty(true, false)),
+        (&plain, judged(null, "0", "0"), None),
+        (&plain, judged(&is("C"), "2", "0"), None),
+        (&plain, judged(&is("C"), "2", "-1"), penalty(false, false)),
+        (&plain, rules(&less("1")), None),
+        (&plain, rules(&less("-1")), penalty(false, false)),
+        (&plain, rules(&subtracted), penalty(false, false)),
+        (
+            &(declared.to_owned() + &from("SCORE", "1")),
+            judged(null, "0", "0"),
+            None,
+        ),
+        (
+            &(declared.to_owned() + &from("SCORE", "-1")),
+            judged(null, "0", "0"),
+            penalty(false, true),
+        ),
+        (
+            &(declared.to_owned() + &from("RAW", "0")),
+            raw,
+            penalty(false, false),
+        ),
+        (&(areas("0") + SCORE), on_areas.clone(), None),
+        (&(areas("-1") + SCORE), on_areas, penalty(false, true)),
+    ] {
+        let item = item(declarations, "<p>Which?</p>", &processing);
+        assert_eq!(item.penalty(), expected, "{declarations} {processing}");
+    }
 }

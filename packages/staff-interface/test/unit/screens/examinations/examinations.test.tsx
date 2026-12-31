@@ -133,6 +133,53 @@ test.for([
   },
 );
 
+/** platform/staff-interface/examinations#Key in doubt in a practice test */
+test("an open examination that nobody waits in leads to its keys in doubt, before one that needs nobody", async () => {
+  const practice = (id: string, keys: number) => ({
+    ...running(id, "2026-01-01T08:00:00Z", 0),
+    admitted_by: "automatic",
+    codes_used: true,
+    keys_in_doubt: keys,
+  });
+  answerRequests((path) => ({
+    data: path.includes("state=published")
+      ? [practice("sound", 0), practice("doubtful", 2)]
+      : [],
+  }));
+  const { host } = showScreen(<Examinations scopes={["results:read"]} />);
+  const rows = () =>
+    [...host.querySelectorAll("li")].map((row) => [
+      row.querySelector("a[aria-label]")?.ariaLabel,
+      row.textContent.includes(WORDS.keysInDoubt(2)),
+    ]);
+  await expect.poll(rows).toEqual([
+    [WORDS.ofExamination(WORDS.checkKeys, "doubtful"), true],
+    [WORDS.ofExamination(WORDS.results, "sound"), false],
+  ]);
+});
+
+/** platform/staff-interface/examinations#Key in doubt while an invigilator admits */
+test("an open examination with an invigilator leads to the invigilation while a key of it is in doubt", async () => {
+  answerRequests((path) => ({
+    data: path.includes("state=published")
+      ? [
+          {
+            ...running("in a room", "2026-01-01T08:00:00Z", 0),
+            codes_used: true,
+            keys_in_doubt: 1,
+          },
+        ]
+      : [],
+  }));
+  const { host } = showScreen(
+    <Examinations scopes={["results:read", "invigilation:read"]} />,
+  );
+  await expect.poll(() => host.textContent).toContain(WORDS.keysInDoubt(1));
+  expect(host.querySelector("li .provatia-button")?.ariaLabel).toBe(
+    WORDS.ofExamination(WORDS.openInvigilation, "in a room"),
+  );
+});
+
 /** platform/staff-interface/loading#List of examinations that is not read */
 test("a list that is not read is not said to need nobody, and its refusal is said once", async () => {
   refuseRequests((path) => !path.includes("state=draft"));

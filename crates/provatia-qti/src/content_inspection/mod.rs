@@ -12,7 +12,7 @@ mod unreached_entries;
 mod vendor_extensions;
 mod view;
 
-pub use answer_scores::AnswerScores;
+pub use answer_scores::{AnswerScores, Penalty};
 pub use asset_references::{AssetHref, AssetKind, rewrite_file_references, visit_asset_references};
 pub(crate) use asset_references::{carries_reference, check_assets};
 pub use catalog_cards::CatalogCard;

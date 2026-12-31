@@ -48,7 +48,7 @@ Memuat ulang halaman tidak mengubah tempat Anda. Tab atau browser baru meminta k
 2. Tunggu. Waktu Anda belum berjalan. Saat pengawas menerima Anda, halamannya berganti sendiri: "Anda boleh mulai, …."
 3. Bila halaman meminta **Token**, ketik token yang diumumkan pengawas di ruangan.
 4. Bila diminta, lakukan [uji perangkat](#uji-perangkat).
-5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, batas lulus tiap skor, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti. Setiap jam disertai zona waktunya, misalnya WIB, yaitu zona waktu perangkat Anda.
+5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, batas lulus tiap skor, di mana jawaban salah bisa mengurangi poin, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti. Setiap jam disertai zona waktunya, misalnya WIB, yaitu zona waktu perangkat Anda.
 6. Tekan **Mulai ujian**. Waktu yang tertulis di halamannya berjalan sejak itu, kecuali tertulis bahwa setiap bagian menurut jam.
 
 Bila ujiannya menerima Anda hanya dengan kode, Anda langsung ke langkah 3, dan beri tahu pemberi kode bila ada masalah.

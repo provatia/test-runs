@@ -348,6 +348,51 @@ async fn a_score_that_rests_on_no_stopped_question_is_neither_gone_nor_new() {
     assert_eq!(ranked.changes().await, [], "it stopped before as well");
 }
 
+/// The numbers kept of a result hold the score of a mark that was changed
+/// until the kernel has the new one.
+#[tokio::test]
+async fn a_score_whose_mark_is_being_changed_is_none_before_a_rescoring_and_after_it() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked.ask(1).await;
+    ranked
+        .run(
+            "INSERT INTO responses (organization_id, response_id, examination_id, entry_id,
+                                    attempt_id, item_key, item_title, outcomes, state, scored)
+             SELECT organization_id, gen_random_uuid(), examination_id, entry_id,
+                    attempt.attempt_id, 'ESSAY', 'Red planet, essay', '{SCORE}',
+                    'awaiting_adjudication', true
+             FROM entry_attempts AS attempt JOIN entries USING (organization_id, entry_id)
+             WHERE attempt.attempt_id LIKE '%001'",
+        )
+        .await;
+
+    ranked.end().await;
+
+    assert_eq!(
+        ranked.changes().await,
+        [
+            change("2027-0043", (Some(3.0), None), (Some(2), None)),
+            change("2027-0044", (Some(2.0), Some(2.0)), (Some(3), Some(2))),
+            change("2027-0045", (Some(1.0), Some(1.0)), (Some(4), Some(3))),
+        ]
+    );
+    ranked
+        .run(
+            "UPDATE entry_attempts SET finalized_at = NULL, processing_stopped = true
+             WHERE attempt_id LIKE '%001'",
+        )
+        .await;
+    ranked.ask(2).await;
+    ranked.run("UPDATE responses SET state = 'settled'").await;
+    ranked.score(1, Some(3.0)).await;
+    ranked.end().await;
+    assert_eq!(
+        ranked.changes().await[0],
+        change("2027-0043", (None, Some(3.0)), (None, Some(2))),
+        "another question of it had stopped too"
+    );
+}
+
 /// platform/rescoring#Result that awaits its mark
 #[tokio::test]
 async fn a_result_that_awaited_a_mark_is_compared_by_the_scores_it_held() {

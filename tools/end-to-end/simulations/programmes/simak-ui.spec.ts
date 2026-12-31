@@ -253,6 +253,12 @@ test("a candidate of SIMAK UI takes the five subtests in turn while a proctoring
 
   const ani = await newPage(browser);
   await enterCode(ani, codeOf(ANI));
+  // A wrong answer costs a point in three of the five subtests.
+  await expect(
+    ani.getByText(
+      "Can take points away in Kemampuan Verbal, Kemampuan Kuantitatif, and Kemampuan Logika. A question left unanswered takes none.",
+    ),
+  ).toBeVisible();
   await ani.getByRole("button", { name: "Start" }).click();
   await runs.run("five options", async () => {
     await expectOptions(ani, "ABCDE");
