@@ -638,7 +638,7 @@ While a choice of "Cancelling a result" is open, an access code of the entry SHA
 - **THEN** the candidate reads the outcomes with the choice to keep or cancel them, and the entry is still `completed`
 
 ### Requirement: Choice of a result is final
-A choice to keep or cancel a result SHALL NOT change, but as "Cancelled result kept after all" says: the same choice repeated SHALL have the effect of one, the other choice SHALL be refused with 409 and the code `result_chosen`, also after the close, and a first choice after the close with 409 and the code `choice_closed`. While the examination is rescored, a first choice SHALL be refused with 409 and the code `rescoring_in_progress`, since the score it would go by is about to change.
+A choice to keep or cancel a result SHALL NOT change, but as "Cancelled result kept after all" says: the same choice repeated SHALL have the effect of one, the other choice SHALL be refused with 409 and the code `result_chosen`, also after the close, and a first choice after the close with 409 and the code `choice_closed`. While the examination is rescored, or its cohort scores are computed, a choice SHALL be refused with 409 and the code `rescoring_in_progress` or `cohort_scoring_in_progress`.
 
 #### Scenario: Choice repeated and changed
 - **WHEN** a candidate cancels a result, the request is repeated, and the candidate then keeps it
@@ -651,6 +651,10 @@ A choice to keep or cancel a result SHALL NOT change, but as "Cancelled result k
 #### Scenario: Choice while a rescoring goes on
 - **WHEN** a candidate asks to cancel a result before a rescoring of the examination with a corrected answer key has ended
 - **THEN** the choice is refused with 409 and the code `rescoring_in_progress`, and is still open once the rescoring has ended
+
+#### Scenario: Choice while cohort scores are computed
+- **WHEN** a candidate asks to keep a cancelled result that a corrected answer key changed, while the cohort scores of the closed examination are computed again
+- **THEN** the choice is refused with 409 and the code `cohort_scoring_in_progress`
 
 ### Requirement: Cancelled result
 A cancelled result SHALL NOT be released, SHALL keep its outcomes with the status `cancelled` for staff, and SHALL be left out of `specs/platform/ranks` "Rank", of the values of `specs/platform/score-board`, and of `specs/platform/cohort-scoring`. Its candidate SHALL be told, with the access code, that the result was cancelled, and SHALL read no outcome of it.

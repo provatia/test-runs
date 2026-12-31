@@ -536,7 +536,7 @@ A move SHALL name the attempt that the entry had when it was read, or none, and 
 - **THEN** the assessment platform refuses with 422, naming `/attempt` and `/attempt_open`
 
 ### Requirement: Move refused
-A move SHALL be refused, changing nothing, where the withdrawal would be for a cause other than an open attempt, with 409 and the code `entry_moved` where its reinstatement would be, with 409 and the code `examination_closed` where the other examination is closed, and with 409 and the code `entry_exists` where the candidate record has an entry in it.
+A move SHALL be refused, changing nothing, where the withdrawal would be for a cause other than an open attempt, with 409 and the code `entry_moved` where its reinstatement would be, with 409 and the code `examination_closed` where either examination is closed, and with 409 and the code `entry_exists` where the candidate record has an entry in it.
 
 #### Scenario: Entry waiting to be moved
 - **WHEN** an invigilator moves an entry that waits for admission with no attempt

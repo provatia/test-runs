@@ -164,7 +164,7 @@ async fn offered(
     responses(
         (status = 200, description = "The choice made", body = ChosenResult),
         (status = 404, description = "No completed attempt of the entry has the identifier: `not_found`"),
-        (status = 409, description = "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; or no result of it counts while it is rescored: `rescoring_in_progress`"),
+        (status = 409, description = "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`"),
         (status = 422, description = "`choice` is missing or invalid: `invalid_request`"),
         KernelProblems,
     ),
