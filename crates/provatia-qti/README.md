@@ -103,6 +103,8 @@ Where the XSD of the PNP profile, its information model, and the Best Practices 
 
 Inspection reads a checked model and runs none of it. `view` gives an item as one QTI role is to see it: the rubric blocks whose `view` names the role, and for the candidate no correct response, mapping, processing, outcome, template, or context declaration, or feedback. Of a view, `catalog_cards` gives the cards whose support a PNP document activates or offers and does not prohibit (INT-023, INT-025).
 
+What a wrong answer costs is said too often rather than too seldom. `penalty`, and the description of a test, say that one may take points where a lookup table gives the score, whatever the table holds, and where a question takes some that its test does not count.
+
 ```rust
 use provatia_qti::pnp::PnpDocument;
 use provatia_qti::{AssessmentItem, DocumentError, View};
