@@ -1,0 +1,9 @@
+cargo test --locked -p provatia-platform --lib -- supports 2>&1 | grep -E "^test |^test result|^error|panicked" | cut -c1-200
+python3 -I - <<'PY'
+p="crates/provatia-platform/src/examinations/supports.rs"
+t=open(p).read(); o=".filter(|member| !named.contains(&member.to_string()))"; assert t.count(o)==1
+open(p,"w").write(t.replace(o,".filter(|member| !named.contains(&member.to_string()) || member.to_string() == \"spoken\")"))
+PY
+echo "== an offer is added beside the candidate's own"
+cargo test --locked -p provatia-platform --lib -- supports 2>&1 | grep -E "FAILED|^test result|^error"
+true
