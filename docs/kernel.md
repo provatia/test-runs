@@ -67,7 +67,7 @@ flowchart LR
 
 ## Object store
 
-The object store holds what is too large for a row. An object is written before the transaction that names it, in a directory as far as the disk, at a key no other write uses, and never changes:
+The object store holds what is too large for a row. An object is written before the transaction that names it, and in a store that is a directory it is on the disk by then, so that a loss of power takes none that a row names. Its key is one that no other write uses, and it never changes:
 
 | Object | Key |
 |---|---|
