@@ -133,9 +133,10 @@ export class Bars implements ReactiveController {
 
   /**
    * Has a bar scroll with the question where it, and the one above, would
-   * leave the question less than half of the height of what scrolls it, as
-   * they do on a phone with large text, and states what the others cover. How
-   * high a bar is does not depend on it, so that this never undoes itself.
+   * leave the question less than half of the height of what scrolls it, or a
+   * third during a pause, as they do on a phone with large text, and states
+   * what the others cover. How high a bar is does not depend on it, so that
+   * this never undoes itself.
    */
   #leaveRoom(): void {
     this.#giveBack?.();
@@ -145,6 +146,10 @@ export class Bars implements ReactiveController {
     this.#giveBack = () => {
       Object.assign(style, { scrollPaddingTop, scrollPaddingBottom });
     };
+    const isPaused =
+      this.#player.renderRoot.querySelector("provatia-notices")?.snapshot
+        ?.state === "suspended";
+    const most = scroller.clientHeight * (isPaused ? 2 / 3 : 1 / 2);
     let taken = 0;
     for (const [place, side] of [
       [".top", "scrollPaddingTop"],
@@ -155,7 +160,7 @@ export class Bars implements ReactiveController {
         continue;
       }
       taken += bar.offsetHeight;
-      bar.toggleAttribute("data-scrolls", taken > scroller.clientHeight / 2);
+      bar.toggleAttribute("data-scrolls", taken > most);
       const stated = getComputedStyle(scroller)[side];
       let covered = stated === "auto" ? "0px" : stated;
       if (getComputedStyle(bar).position === "sticky") {

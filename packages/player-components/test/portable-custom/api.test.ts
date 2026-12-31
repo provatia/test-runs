@@ -5,7 +5,7 @@
  * test module reports.
  */
 import { nextEvent } from "@provatia/browser-testing/events";
-import type { ItemKey, ResponseId } from "@provatia/kernel-client";
+import type { ItemKey, QtiValue, ResponseId } from "@provatia/kernel-client";
 import {
   reportCount,
   reportsUntil,
@@ -241,8 +241,8 @@ test("while the item is read-only, the interaction is told it is closed, and its
     }),
   ).toMatchObject({ properties: { status: "closed" } });
   const frame = frameContent(item);
-  await frame.getByLabelText("Answer").fill("Phobos");
-  await frame.getByRole("button", { name: "Done" }).click();
+  await commands.writeInFrame("input", "Phobos");
+  await commands.pressInFrame("button");
   expect(
     await renderingAfter(() => {
       item.readOnly = false;
@@ -269,7 +269,7 @@ test("a change told of before the item became read-only is reported, though ondo
   await renderingAfter(() => {
     item.readOnly = true;
   });
-  await frame.getByRole("button", { name: "Done" }).click();
+  await commands.pressInFrame("button");
   expect((await reported).value).toEqual({ base: { string: "Phobos" } });
 });
 
@@ -431,15 +431,125 @@ test("an item no longer interacting takes no response and no submission from its
     });
   }
   const count = await reportCount();
-  const frame = frameContent(item);
-  await frame.getByLabelText("Answer").fill("Phobos");
+  await commands.writeInFrame("input", "Phobos");
   await reportsUntil(count, "getState");
-  await frame.getByRole("button", { name: "Done" }).click();
+  await commands.pressInFrame("button");
   // The frame answers in the order it is asked, after the change and the
   // ondone it sent first.
   await item.readResponses();
   expect(events).toEqual([]);
 });
+
+/** player/portable-custom-interactions#Pause while an answer is typed */
+test("an interaction that closes as the candidate types in it takes no more of it, says what they answered, and takes their input once it is open again", async () => {
+  const item = await placeReady();
+  const field = frameContent(item).getByLabelText("Answer");
+  let given: QtiValue | undefined;
+  item.addEventListener(ResponseChangedEvent.type, ({ value }) => {
+    given = value ?? given;
+  });
+  const type = async (key: string) => {
+    await userEvent.keyboard(key);
+    await item.readResponses();
+  };
+  await userEvent.click(field);
+  await type("1");
+  expect(given).toEqual({ base: { string: "1" } });
+  const said = () =>
+    componentOf(item)
+      .shadowRoot?.querySelector('[role="status"]')
+      ?.textContent.trim();
+  expect(said()).toBe("");
+
+  item.responses = { ["RESPONSE" as ResponseId]: given ?? { base: null } };
+  item.status = "closed";
+  await item.updateComplete;
+  await type("2");
+  expect(said()).toBe("Your answer: 1");
+  // Nor once they press in the frame again.
+  await commands.clickWhere("input");
+  await type("2");
+  await type("{Tab}2");
+
+  item.status = "interacting";
+  await item.updateComplete;
+  expect(said()).toBe("");
+  // It reports what its field holds, where that is no longer the answer.
+  await item.readResponses();
+  expect(given).toEqual({ base: { string: "1" } });
+  await userEvent.click(field);
+  await type("3");
+  expect(given).toEqual({ base: { string: "13" } });
+});
+
+/** player/portable-custom-interactions#Closed interaction wider than a phone */
+test("a closed interaction wider than its frame scrolls across, and hears of no key and no press on it", async () => {
+  const before = await reportCount();
+  const item = await placeModule(
+    "wide",
+    moduleConstructing(`dom.innerHTML = "<b>Wide</b>";
+      dom.style.width = "3000px";
+      ["keydown", "pointerdown", "click"].forEach(function (type) {
+        (type === "keydown" ? document : dom).addEventListener(type, function () {
+          console.info("api " + JSON.stringify({ method: type }));
+        });
+      });`),
+  );
+  await item.updateComplete;
+  await componentOf(item).constructed;
+  await commands.clickWhere("b");
+  await userEvent.keyboard("a");
+  const open = await methodsUntil(before, "keydown");
+  expect(open).toEqual(expect.arrayContaining(["pointerdown", "click"]));
+
+  item.status = "closed";
+  await item.updateComplete;
+  await commands.clickWhere("b");
+  await userEvent.keyboard("a");
+  expect(await commands.scrollFrameAcross()).toBeGreaterThan(0);
+  expect(await reportCount()).toBe(before + open.length);
+});
+
+test.each([
+  [{ base: null }, "No answer"],
+  [undefined, "No answer"],
+  [{ base: { boolean: false } }, "Your answer: false"],
+  [{ list: { point: [[1, 2], "3 4"] } }, "Your answer: 1, 2, 3 4"],
+  [
+    { base: { file: { mime: "image/png", name: "graph.png", data: "AA==" } } },
+    "Your answer: graph.png",
+  ],
+  [
+    { base: { file: { mime: "image/png", data: "AA==" } } },
+    "Your answer: image/png",
+  ],
+  [
+    {
+      record: [
+        { name: "x", base: { integer: 0 } },
+        { name: "y", base: null },
+      ],
+    },
+    "Your answer: 0",
+  ],
+  // What the code of an interaction may give all the same.
+  [{ base: { string: null } }, "No answer"],
+  [{ record: 5 }, "Your answer: 5"],
+])(
+  "the answer %j of a closed interaction is told as %j",
+  async (response, told) => {
+    const item = await placeReady();
+    item.responses = { ["RESPONSE" as ResponseId]: response as QtiValue };
+    item.status = "closed";
+    await item.updateComplete;
+    await componentOf(item).updateComplete;
+    expect(
+      componentOf(item)
+        .shadowRoot?.querySelector('[role="status"]')
+        ?.textContent.trim(),
+    ).toBe(told);
+  },
+);
 
 /**
  * player/portable-custom-interactions#Interaction that does not answer

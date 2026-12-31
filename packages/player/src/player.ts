@@ -38,7 +38,10 @@ import {
   shippedLanguage,
   SubmitItemEvent,
 } from "@provatia/player-components";
-import { ignorePresses } from "@provatia/tokens/presses";
+import {
+  DOUBLE_CLICK_MILLISECONDS,
+  ignorePresses,
+} from "@provatia/tokens/presses";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { cache } from "lit/directives/cache.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -211,6 +214,8 @@ export class ProvatiaPlayer extends LitElement {
   #isStageLate = false;
   /** The navigation operation asked for that is in progress, if any. */
   #asked: "move" | "end" | "submission" | undefined;
+  /** When the candidate last asked for one, by the page's clock. */
+  #askedAt = -Infinity;
   /** Whether the kernel refused to go on until the item on screen is answered. */
   #isHeld = false;
   /** What the kernel refused last as a minimum time had not passed, if anything. */
@@ -893,7 +898,12 @@ export class ProvatiaPlayer extends LitElement {
     }
     if (position !== undefined && position !== this.#position) {
       this.#position = position;
-      if (snapshot.positionChange === "time_limit_elapsed") {
+      // Whoever has just asked for it means it with their next press.
+      if (
+        left !== undefined &&
+        (snapshot.positionChange !== "moved" ||
+          performance.now() - this.#askedAt > DOUBLE_CLICK_MILLISECONDS)
+      ) {
         ignorePresses(this, "item");
       }
       this.dispatchEvent(new PositionChangedEvent(position));
@@ -1464,6 +1474,7 @@ export class ProvatiaPlayer extends LitElement {
     }
     const from = controller.snapshot.item?.item;
     this.#asked = asked;
+    this.#askedAt = performance.now();
     this.#isHeld = false;
     this.#minimumTimeHold = undefined;
     this.requestUpdate();
