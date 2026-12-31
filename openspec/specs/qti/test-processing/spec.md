@@ -191,11 +191,15 @@ The library SHALL evaluate an item reference's template defaults, which may read
 - **THEN** the template variable of `I2` starts at 0, the score `I1` held when the part started
 
 ### Requirement: Pre-conditions
-In a linear test part, the library SHALL evaluate the pre-conditions of an item reference or section before entering it and SHALL skip it when any is false. It SHALL ignore those of the sections and item references of a nonlinear test part.
+In a linear test part, the library SHALL evaluate the pre-conditions of an item reference or section before entering it and SHALL skip it unless each is true, so also when one is NULL. It SHALL ignore those of the sections and item references of a nonlinear test part.
 
 #### Scenario: Section skipped
 - **WHEN** a section's pre-condition requires an earlier outcome to exceed 5 and that outcome is 3
 - **THEN** the session skips the section and presents none of its items
+
+#### Scenario: Pre-condition without a value
+- **WHEN** of an item's two pre-conditions one is true and the other NULL
+- **THEN** the session skips the item
 
 #### Scenario: Section whose pre-condition draws a random number
 - **WHEN** the pre-condition of a section of three items holds when a random integer from 0 to 1 is 0
@@ -206,7 +210,7 @@ In a linear test part, the library SHALL evaluate the pre-conditions of an item 
 - **THEN** the item remains available to the candidate
 
 ### Requirement: Pre-conditions of a test part
-The library SHALL evaluate the pre-conditions of a test part once, as the session comes to it, whatever its navigation mode, and SHALL skip it when any is false, so that a session awaits the opening of no scheduled part (`specs/kernel/candidate-session` "Test part awaiting its opening") that it then skips. A score supplied later SHALL NOT bring back a part skipped.
+The library SHALL evaluate the pre-conditions of a test part once, as the session comes to it, whatever its navigation mode, and SHALL skip it unless each is true, so that a session awaits the opening of no scheduled part (`specs/kernel/candidate-session` "Test part awaiting its opening") that it then skips. A score supplied later SHALL NOT bring back a part skipped.
 
 #### Scenario: Pre-condition on a test part
 - **WHEN** the second of two nonlinear test parts carries a pre-condition that is false when the first part ends

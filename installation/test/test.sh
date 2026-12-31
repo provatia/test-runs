@@ -23,7 +23,6 @@ BLOCK_TIMEOUT_SECONDS=300
 work=$(mktemp -d)
 root=$PWD
 candidates_pid=
-images=()
 standbys=()
 domain=provatia.test
 # What the script and Compose take from their environment.
@@ -111,8 +110,11 @@ cleanup() {
   fi
   installation down --volumes --remove-orphans >/dev/null 2>&1 || true
   authority down >/dev/null 2>&1 || true
-  mapfile -t named < <(docker image ls --quiet --filter "reference=$COMPOSE_PROJECT_NAME-*")
-  docker image rm --force "${named[@]}" "${images[@]}" >/dev/null 2>&1 || true
+  mapfile -t named < <(
+    docker image ls --quiet --filter "reference=$COMPOSE_PROJECT_NAME-*"
+    docker image ls --quiet --filter "label=$COMPOSE_PROJECT_NAME"
+  )
+  docker image rm --force "${named[@]}" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -276,12 +278,19 @@ fails_to_install() {
 # services/operations#New host
 # services/operations#Given twice
 # services/operations#Given again while it builds
+# services/operations#Port that is taken
 # services/operations#Certificate that cannot serve
 # services/operations#Name that leads elsewhere
 # services/operations#Installation without it
 install_services() {
-  local tools installing
+  local tools installing listening
   start_authority
+  node --eval "net.createServer().listen($PROVATIA_HTTPS_PORT, '127.0.0.2')" &
+  listening=$!
+  wait_for 10 bash -c ": >/dev/tcp/127.0.0.2/$PROVATIA_HTTPS_PORT" 2>/dev/null
+  refuses "listens at 127.0.0.2:$PROVATIA_HTTPS_PORT" install "$domain" "$work/live" </dev/null
+  kill "$listening"
+  wait "$listening" 2>/dev/null || true
   refuses "does not cover kernel.example.org" install example.org "$work/live" </dev/null
   refuses "has expired" install "$domain" "$work/expired" </dev/null
   refuses "has no subject alternative name" install "$domain" "$work/nameless" </dev/null
@@ -331,12 +340,25 @@ deliver_test() {
 }
 
 # While candidates answer, one command adds the LTI tool, with its name in the
-# certificate, and goes on where it was cut off before its end.
+# certificate, and goes on where it was cut off before its end. It waits until
+# the installation has its certificate renewed, by an authority that takes
+# seconds for it.
 #
 # services/operations#Added while candidates answer
+# services/operations#Added while the certificate is renewed
 add_lti_tool() {
+  local renewal="$proxied/certificates/renewal/provatia.conf" renewing
   start_candidates
+  # A setting of certbot, by which it is due at any time.
+  sed -i '1i renew_before_expiry = 99 days' "$renewal"
+  authority pause
+  installation exec --no-TTY certificate /etc/nginx/certificate.sh once </dev/null >/dev/null &
+  renewing=$!
+  wait_for 30 test -e "$proxied/certificates/.certbot.lock"
+  (sleep 5 && authority unpause) &
   bounded 3600 operate add-lti-tool </dev/null
+  wait "$renewing" || fail "the certificate is not renewed while the LTI tool is added"
+  sed -i '/^renew_before_expiry/d' "$renewal"
   sed -i '$d' "$proxied/installation.env"
   bounded 3600 operate add-lti-tool </dev/null
   through_proxy lti /configuration --fail --output /dev/null
@@ -541,8 +563,7 @@ cut_backup_off() {
   (trap '' INT; bounded "$BLOCK_TIMEOUT_SECONDS" operate backup "$work/cut-off") </dev/null &
   pid=$!
   wait_for 60 has_unfinished_backup
-  kill_tree "$pid"
-  wait "$pid" 2>/dev/null || true
+  cut_off "$pid"
   has_unfinished_backup || fail "the backup had ended before it was cut off"
   refuses "is no whole backup" restore "$work/cut-off"/*.unfinished </dev/null
 
@@ -555,6 +576,13 @@ cut_backup_off() {
 }
 has_unfinished_backup() {
   [[ $(ls "$work/cut-off") == *.unfinished ]]
+}
+# Kills a command of the script. What it was starting at that moment may go on
+# for a few seconds, and holds the installation until then.
+cut_off() {
+  kill_tree "$1"
+  wait "$1" 2>/dev/null || true
+  wait_for 60 flock --nonblock "$PROVATIA_INSTALLATION_DIRECTORY" true
 }
 kill_tree() {
   local child
@@ -736,19 +764,15 @@ exceed_bounds() {
     fail "60 sign-ins at once from another address were answered, by status: $(sort <<<"$answered" | uniq --count)"
 }
 
-# Gives the service of the first argument the image of a next release: the one
-# it has, with the instructions of a Dockerfile that follow.
+# Gives the build of the service of the first argument a next release: the one
+# installed first, with the instructions of a Dockerfile that follow.
+releases=0
 release_next() {
-  local image container instruction changes=()
-  image=$(image_of "$1")
+  local service=$1
   shift
-  for instruction in "$@"; do
-    changes+=(--change "$instruction")
-  done
-  images+=("$(docker image inspect --format '{{.Id}}' "$image")")
-  container=$(docker create "$image")
-  images+=("$(docker commit "${changes[@]}" "$container" "$image")")
-  docker rm "$container" >/dev/null
+  mkdir -p "$work/next/$service"
+  printf '%s\n' "FROM $(image_of "$service")-installed" "LABEL $COMPOSE_PROJECT_NAME=$((releases += 1))" "$@" \
+    >"$work/next/$service/Dockerfile"
 }
 
 # Fails unless one container of each service runs, of the image that the
@@ -769,6 +793,12 @@ images_running() {
   done
 }
 
+# Whether a service runs, of another image than the second argument.
+runs_another() {
+  local running
+  running=$(images_running "$1" 2>/dev/null) && [ -n "$running" ] && [ "$running" != "$2" ]
+}
+
 # Fails unless an upgrade fails for the reason given, and leaves the images of
 # the services named after it running, ready, and named as before.
 fails_to_upgrade() {
@@ -779,33 +809,46 @@ fails_to_upgrade() {
   fails "$reason" upgrade
   [ "$(images_running "$@")" = "$earlier" ] || fail "the upgrade that failed left another release"
   runs_newest "$@"
+  keeps_no_image
   wait_behind_proxy kernel lti exams
+}
+
+# Fails where an upgrade that has ended still keeps an image by a second name.
+keeps_no_image() {
+  [ -z "$(docker image ls --quiet --filter "reference=$COMPOSE_PROJECT_NAME-*:earlier")" ] ||
+    fail "the upgrade left the images of the earlier release"
 }
 
 # While candidates answer, one command upgrades the installation, first to a
 # kernel that does not start, to a platform that does not migrate, and to one
-# that does not start. Each leaves the earlier release at work. It goes on
-# where it was killed. The guide goes back from the new platform once it has
-# started. The next release is an image that the test makes, in place of what
-# the script would build.
+# that does not start. Each leaves the earlier release at work, also one that
+# follows one that was killed. It goes on where it was killed. The guide goes
+# back from the new platform once it has started. What Compose builds of the
+# next release is the image installed, with another command.
 #
 # kernel/operations#Installation by Compose upgraded during an examination
 # kernel/operations#New kernel that does not become ready
 # services/operations#Platform that does not migrate
 # services/operations#Platform that does not start
 # services/operations#Upgrade cut off
+# services/operations#Upgrade cut off, and given again in vain
 # services/operations#Upgrade before any backup
 # services/operations#Termination while it starts
 upgrade_during_examination() {
-  local service earlier_platform pid serving stopped log
+  local service pid earlier serving started stopped log
   {
     echo "services:"
     for service in kernel lti-tool platform; do
-      printf '  %s:\n    build: !reset null\n    image: %s\n' "$service" "$(image_of "$service")"
+      docker tag "$(image_of "$service")" "$(image_of "$service")-installed" >&2
+      release_next "$service"
+      printf '  %s:\n    build: !override %s\n' "$service" "$work/next/$service"
     done
   } >"$work/images.yaml"
   # shellcheck disable=SC2016 # The settings are read by a shell.
   echo 'COMPOSE_FILE=$COMPOSE_FILE:'"$work/images.yaml" >>"$proxied/installation.env"
+  # The images that serve have one name each, as an operator's do.
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-deps --build kernel lti-tool platform </dev/null
+  wait_behind_proxy kernel lti exams
 
   refuses "An upgrade writes a backup beside the last one" upgrade </dev/null
   rm -rf "$work/backups"/*
@@ -814,8 +857,8 @@ upgrade_during_examination() {
   release_next kernel 'CMD ["--version"]'
   fails_to_upgrade "The new kernel did not become ready" kernel lti-tool platform
 
-  release_next kernel 'CMD ["serve"]'
-  release_next lti-tool 'CMD ["serve"]'
+  release_next kernel
+  release_next lti-tool
   release_next platform 'ENTRYPOINT ["/none"]'
   fails_to_upgrade "A database was not migrated" lti-tool platform
   runs_newest kernel
@@ -823,17 +866,49 @@ upgrade_during_examination() {
   release_next platform 'CMD ["--version"]'
   fails_to_upgrade "The new platform did not become ready" lti-tool platform
 
-  earlier_platform=$(docker image inspect --format '{{.Id}}' "$(image_of platform)")
-  release_next lti-tool 'CMD ["serve"]'
-  release_next platform 'CMD ["serve"]'
+  # One that nobody reaches is waited for while the upgrade is killed.
+  earlier=$(images_running platform)
+  release_next platform 'ENV PROVATIA_PLATFORM_LISTEN_ADDRESS=127.0.0.1:8082'
+  rm -rf "$work/backups"/*
+  (trap '' INT; bounded "$BLOCK_TIMEOUT_SECONDS" operate upgrade) </dev/null &
+  pid=$!
+  wait_for 120 runs_another platform "$earlier"
+  cut_off "$pid"
+  release_next kernel 'CMD ["--version"]'
+  rm -rf "$work/backups"/*
+  fails "The new kernel did not become ready" upgrade
+  release_next kernel
+  release_next platform 'CMD ["--version"]'
+  rm -rf "$work/backups"/*
+  fails "The new platform did not become ready" upgrade
+  [ "$(images_running platform)" = "$earlier" ] ||
+    fail "an upgrade that failed after one that was killed does not go back to what served last"
+  keeps_no_image
+  wait_behind_proxy kernel lti exams
+
+  # Killed as it had stopped the earlier kernel, it leaves this one beside
+  # that which has taken its place.
+  release_next kernel
+  serving=$(installation ps --quiet kernel </dev/null)
+  installation build --quiet kernel </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-deps --no-recreate --scale kernel=2 kernel </dev/null
+  started=$(installation ps --quiet kernel </dev/null | grep --invert-match "$serving")
+  wait_for 30 installation exec --no-TTY proxy curl --silent --fail --output /dev/null \
+    "http://${started:0:12}:8080/health/ready" </dev/null
+  docker stop "$serving" >/dev/null
+  release_next kernel 'CMD ["--version"]'
+  fails_to_upgrade "The new kernel did not become ready" kernel lti-tool platform
+
+  release_next kernel
+  release_next lti-tool
+  release_next platform
   rm -rf "$work/backups"/*
   # The platform's migration waits for a lock while the upgrade is killed.
   hold_migrations provatia_platform 120
   (trap '' INT; bounded "$BLOCK_TIMEOUT_SECONDS" operate upgrade) </dev/null &
   pid=$!
   wait_for 120 has_locks_on_migrations provatia_platform "NOT granted"
-  kill_tree "$pid"
-  wait "$pid" 2>/dev/null || true
+  cut_off "$pid"
   ask_database postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
     WHERE datname = 'provatia_platform' AND wait_event = 'PgSleep'" >/dev/null
   # Killed a little earlier, it leaves the kernel that it had stopped as well:
@@ -849,16 +924,16 @@ upgrade_during_examination() {
   [[ $log == *'"message":"stopped"'* ]] || fail "a kernel told to stop does not say that it did: $log"
   [[ $log != *'"message":"listening"'* ]] || fail "the kernel was told to stop only once it had started"
   wait "$pid"
-  release_next kernel 'CMD ["serve"]'
+  release_next kernel
   rm -rf "$work/backups"/*
   bounded "$BLOCK_TIMEOUT_SECONDS" operate upgrade </dev/null
   runs_newest kernel lti-tool platform
+  keeps_no_image
   wait_behind_proxy kernel lti exams
 
-  # The image of the earlier release gets its name again, as a build from its
-  # checkout gives it.
-  docker tag "$earlier_platform" "$(image_of platform)"
-  bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-deps lti-tool platform </dev/null
+  # As the checkout of the earlier release builds it.
+  release_next platform
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-deps --build lti-tool platform </dev/null
   runs_newest lti-tool platform
   wait_behind_proxy lti exams
 
@@ -1027,6 +1102,11 @@ stop_services() {
     done
   done
 }
+
+# A build deletes an image that loses its only name to it in containerd's
+# store, which a new Docker has, and not in the older one.
+[[ $(docker info --format '{{.DriverStatus}}') == *io.containerd.snapshotter* ]] && store="containerd's" || store="the older"
+echo "Docker $(docker version --format '{{.Server.Version}}') keeps its images in $store store"
 
 install_services
 # While the steps before its use wait for containers.

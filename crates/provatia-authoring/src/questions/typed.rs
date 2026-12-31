@@ -39,11 +39,17 @@ const NUMBER_CHARACTERS: [&str; 13] = [
     ".．٫", ",，", "+＋",
 ];
 
+/// The marks that look like an apostrophe.
+const APOSTROPHES: &str = "‘’‛ʻʼʾʿ′＇";
+
+/// The marks that stand for an apostrophe between two letters alone, since
+/// code is typed with them.
+const APOSTROPHES_IN_WORDS: &str = "`´";
+
 /// The characters that a word processor writes, or a page has, for each that a
-/// keyboard types. The backtick is none of them, since code is typed with it,
-/// and no fraction is, since `1½` is not `11/2`.
+/// keyboard types. No fraction is one, since `1½` is not `11/2`.
 const TYPED: [(&str, &str); 4] = [
-    ("‘’‛ʻʼʾʿ′", "'"),
+    (APOSTROPHES, "'"),
     ("“”„‟«»″", "\""),
     (DASHES, "-"),
     ("…", "..."),
@@ -68,14 +74,16 @@ pub struct Typed {
 #[serde(tag = "answer", content = "accepted", rename_all = "snake_case")]
 pub enum Accepted {
     /// A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the
-    /// same, as are `1384.5` and `1.384,5`, and `１３８４．５` and `١٣٨٤٫٥`.
+    /// same, as are `-3.5` and `- 3.5`, `1384.5` and `1.384,5`, and
+    /// `１３８４．５` and `١٣٨٤٫٥`.
     /// Where every accepted number is whole, a whole number is typed, in the
     /// digits of ASCII.
     Number(Vec<Number>),
-    /// A text, in any case, and with its apostrophes, quotation marks, dashes,
-    /// and dots as a keyboard types them or as a word processor writes them.
-    /// It is kept without characters that show nothing, with one space between
-    /// its words and none around them.
+    /// A text, in any case, with any dash for a hyphen or another dash, with
+    /// any mark that looks like an apostrophe for one, and with its quotation
+    /// marks and dots as a keyboard types them or as a word processor writes
+    /// them. It is kept without characters that show nothing, with one space
+    /// between its words and none around them.
     Text(Vec<String>),
 }
 
@@ -145,18 +153,18 @@ impl Number {
     }
 
     /// The pattern of the ways to type the number: with a decimal point or
-    /// a decimal comma, with zeros that say nothing, and with its thousands
-    /// parted by another mark than the one before its decimals, by a space, or
-    /// by the Arabic mark of thousands. A point or a comma that stands twice, as in
-    /// `3.000.000`, parts thousands, and one alone, as in `1.384`, is always
-    /// that before decimals.
+    /// a decimal comma, with zeros that say nothing, with a space after its
+    /// sign, and with its thousands parted by another mark than the one before
+    /// its decimals, by a space, or by the Arabic mark of thousands. A point or
+    /// a comma that stands twice, as in `3.000.000`, parts thousands, and one
+    /// alone, as in `1.384`, is always that before decimals.
     fn pattern_in_ascii(&self) -> String {
         if self.0 == "0" {
-            return format!("\\s*[-+{DASHES}]?(0+([.,]0*)?|[.,]0+)\\s*");
+            return format!("\\s*[-+{DASHES}]?\\s*(0+([.,]0*)?|[.,]0+)\\s*");
         }
         let (sign, digits) = match self.0.strip_prefix('-') {
-            Some(digits) => (format!("[-{DASHES}]"), digits),
-            None => ("\\+?".to_owned(), self.0.as_str()),
+            Some(digits) => (format!("[-{DASHES}]\\s*"), digits),
+            None => ("\\+?\\s*".to_owned(), self.0.as_str()),
         };
         let digits = match digits.split_once('.') {
             Some(("0", decimals)) => format!("[.,]{decimals}0*"),
@@ -275,6 +283,14 @@ impl Accepted {
                 numbers.iter().map(digits).sum()
             }
             Self::Number(_) | Self::Text(_) => 0,
+        }
+    }
+
+    /// How many ways there are to write the texts, each of which an item lists.
+    pub(super) fn ways(&self) -> usize {
+        match self {
+            Self::Number(_) => 0,
+            Self::Text(texts) => texts.iter().map(|text| ways(text).len()).sum(),
         }
     }
 
@@ -435,18 +451,70 @@ impl Typed {
 
 /// `text` as a keyboard types it.
 pub(super) fn as_typed(text: &str) -> String {
-    TYPED
+    let text = TYPED
         .iter()
         .fold(text.to_owned(), |text, (written, typed)| {
             text.replace(|character| written.contains(character), typed)
-        })
+        });
+    replaced(&text, APOSTROPHES_IN_WORDS, '\'', |before, after| {
+        before.is_alphabetic() && after.is_alphabetic()
+    })
 }
 
-/// The ways to write the accepted `text`: it, as a keyboard types it, and as a
-/// word processor or a phone sets what is typed, which takes an apostrophe at
-/// the start of a word for an opening quotation mark, and with that one mended.
-fn ways(text: &str) -> [String; 4] {
+/// `text` with `mark` for each of the characters `others` that stands, by what
+/// is before and after it, where `is_there` says; a space is at either end.
+fn replaced(text: &str, others: &str, mark: char, is_there: impl Fn(char, char) -> bool) -> String {
+    let mut before = ' ';
+    let mut characters = text.chars().peekable();
+    let mut written = String::with_capacity(text.len());
+    while let Some(character) = characters.next() {
+        let after = characters.peek().copied().unwrap_or(' ');
+        let is_other = others.contains(character) && is_there(before, after);
+        written.push(if is_other { mark } else { character });
+        before = character;
+    }
+    written
+}
+
+/// The ways to write the accepted `text`, each once: it, those of [`set`] with
+/// each dash for every hyphen or for each between spaces, which a word
+/// processor sets alone, and as a keyboard types it with each mark that looks
+/// like an apostrophe for every one.
+fn ways(text: &str) -> Vec<String> {
+    let mut ways = vec![text.to_owned()];
+    let mut add = |way: String| {
+        if !ways.contains(&way) {
+            ways.push(way);
+        }
+    };
     let typed = as_typed(text);
+    let set = set(&typed);
+    for way in &set {
+        add(way.clone());
+    }
+    for dash in DASHES.chars() {
+        for way in &set {
+            add(way.replace('-', dash.encode_utf8(&mut [0; 4])));
+            add(replaced(way, "-", dash, |before, after| {
+                before.is_whitespace() && after.is_whitespace()
+            }));
+        }
+    }
+    for mark in APOSTROPHES.chars() {
+        add(typed.replace('\'', mark.encode_utf8(&mut [0; 4])));
+    }
+    for mark in APOSTROPHES_IN_WORDS.chars() {
+        add(replaced(&typed, "'", mark, |before, after| {
+            before.is_alphabetic() && after.is_alphabetic()
+        }));
+    }
+    ways
+}
+
+/// `typed`, a text as a keyboard types it, and as a word processor or a phone
+/// sets it, which takes an apostrophe at the start of a word for an opening
+/// quotation mark, and with that one mended.
+fn set(typed: &str) -> [String; 3] {
     let mut opens = true;
     let set = typed.chars().map(|character| {
         let mark = match character {
@@ -461,7 +529,7 @@ fn ways(text: &str) -> [String; 4] {
     });
     let set = set.collect::<String>().replace("...", "…");
     let mended = set.replace('‘', "’");
-    [text.to_owned(), typed, set, mended]
+    [typed.to_owned(), set, mended]
 }
 
 /// The digits `whole`, parted by `mark` in threes from the last.
@@ -546,10 +614,10 @@ mod tests {
             assert_eq!(Number::of_pattern(&number.pattern()), Some(number));
         }
         let hundreds: Number = "384.5".parse().expect("a number");
-        assert_eq!(hundreds.pattern_in_ascii(), "\\s*\\+?0*384[.,]50*\\s*");
+        assert_eq!(hundreds.pattern_in_ascii(), "\\s*\\+?\\s*0*384[.,]50*\\s*");
         assert_eq!(
             hundreds.pattern(),
-            "\\s*[+＋]?[0０٠۰]*[3３٣۳][8８٨۸][4４٤۴][.．٫,，][5５٥۵][0０٠۰]*\\s*"
+            "\\s*[+＋]?\\s*[0０٠۰]*[3３٣۳][8８٨۸][4４٤۴][.．٫,，][5５٥۵][0０٠۰]*\\s*"
         );
         assert_eq!(Number::of_pattern("[a-z]*"), None);
         for text in ["", "-", "3,5", "1.", ".5", "+1", "1e3", "−1"] {

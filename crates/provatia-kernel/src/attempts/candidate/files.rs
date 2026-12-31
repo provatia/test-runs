@@ -247,7 +247,8 @@ async fn receive(
 ) -> Result<SavedResponses, ApiError> {
     let (media_type, mime_type) = declared_type(headers)?;
     provatia_api::require_length(body, MAX_FILE_BYTES)?;
-    let file = FileId::generate();
+    // A marker reads it, and is not to learn when the candidate answered.
+    let file = FileId::random();
     let value = VariableValue::Single(Single::File(File {
         reference: file.to_string(),
         media_type: mime_type,

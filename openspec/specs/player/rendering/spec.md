@@ -211,7 +211,7 @@ The player SHALL present the modal, inline, and block feedback of an item and th
 - **THEN** the player shows "Part 1 complete"
 
 ### Requirement: Media
-The player SHALL render an audio or a video of content as its attributes ask (INT-105), with the browser's controls where it has `controls`, starting by itself where it has `autoplay`, and with the browser's controls where it has neither, as an `object` of an audio or a video type is, since nothing else would start it; and SHALL offer the caption tracks content declares for a video, each by its `label`, or else by its language.
+The player SHALL render an audio or a video of content as its attributes ask (INT-105), with the browser's controls where it has `controls`, starting by itself where it has `autoplay` and no support has it wait, and with the browser's controls where it has neither, as an `object` of an audio or a video type is, since nothing else would start it; and SHALL offer the caption tracks content declares for a video, each by its `label`, or else by its language.
 
 #### Scenario: Video with captions
 - **WHEN** an item holds a video with `controls` and an English caption track
@@ -241,15 +241,19 @@ Media of content with `autoplay` and without `controls` SHALL play once, also wh
 - **THEN** the audio plays once more
 
 ### Requirement: Recording that stands still
-Wherever media that plays once stands still before its end, as where the browser refuses to start it, it does not load, or the device takes the sound for a call, the player SHALL offer a control that plays it on, which the keyboard reaches and assistive technology names, until it plays. Where the browser refused to start it, the player SHALL say so under the control, and announce it.
+Wherever media that plays once stands still before its end, as where the browser refuses to start it, it does not load, or the device takes the sound for a call, the player SHALL offer a control that plays it on, which the keyboard reaches and assistive technology names. The control SHALL keep the focus as the media plays, and go once the focus is elsewhere or the media ends. Where the browser refused to start it, the player SHALL say so under the control until it plays, and announce it.
 
 #### Scenario: Recording that starts by itself, refused
 - **WHEN** the browser refuses to start an audio of a shared stimulus with `autoplay` and without `controls`
-- **THEN** the player offers a control named "Play" that starts it, says that the audio did not start by itself and to press "Play", and shows neither once the audio plays
+- **THEN** the player offers a control named "Play" that starts it, says that the audio did not start by itself and to press "Play", until the audio plays
+
+#### Scenario: Focus as a recording plays on
+- **WHEN** the candidate presses "Play" of an audio in the body or the stimulus
+- **THEN** the focus stays on that control, whose name stays too, so that a screen reader says nothing over the audio; another press neither stops the audio nor starts it anew; and as the audio ends the focus goes to the control of its volume, or keeps its place where there is none
 
 #### Scenario: Recording that starts by itself, not loaded
 - **WHEN** an audio of a shared stimulus with `autoplay` and without `controls` does not load, and the candidate presses "Play" once it can
-- **THEN** the audio loads and plays, and the focus goes to the control of its volume
+- **THEN** the audio loads and plays, and the focus goes to the control of its volume as the audio ends
 
 #### Scenario: Recording played on by the keyboard on a phone
 - **WHEN** a candidate presses "Play" by the keyboard on an iPhone, whose browser lets no page set the volume, and then Tab
@@ -264,7 +268,7 @@ Wherever media that plays once stands still before its end, as where the browser
 - **THEN** the player offers a control named "Play", which plays the audio on from 0:40
 
 ### Requirement: Media autostart
-The player SHALL start a media interaction's media on its own, as `autostart` asks, only where the interaction offers the candidate a control that pauses it; otherwise the media SHALL wait for the candidate to play it, as WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of audio and of moving information that start automatically.
+The player SHALL start a media interaction's media on its own, as `autostart` asks, only where the interaction offers the candidate a control that pauses it, and none of the supports has it wait; otherwise the media SHALL wait for the candidate to play it, as WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of audio and of moving information that start automatically.
 
 #### Scenario: Autostart with a pause control
 - **WHEN** a media interaction with `autostart="true"` offers the control that plays and pauses its media
@@ -289,6 +293,44 @@ Where the media of an interaction with `autostart` waits for the candidate, as "
 - **WHEN** a call pauses the media of a media interaction with `autostart="true"` and `max-plays="1"` that names `none` in `data-qti-media-player-controls`, at 0:40
 - **THEN** the player offers the control again, by which the media goes on from 0:40, and its response counts 1 play
 
+### Requirement: Control under the focus as media plays
+Where a media interaction offers no control that pauses its media, the control that plays it SHALL NOT become unavailable while it has the focus and the media plays, since a screen reader would say so over the media, and a press of it meanwhile SHALL do nothing. Between two plays that `loop` adds, neither the name nor the state of the control that plays the media SHALL change.
+
+#### Scenario: Focus on the control of media without a pause
+- **WHEN** a candidate presses "Play" of a media interaction with `autostart="true"`, `loop="true"`, and `max-plays="2"` that names `none` in `data-qti-media-player-controls`, and presses it again as the media plays
+- **THEN** both plays are heard whole, and the control becomes unavailable only as the second ends, or once the focus leaves it before
+
+#### Scenario: Loop of media that may be paused
+- **WHEN** a candidate presses "Play" of a media interaction with `loop="true"` and `max-plays="2"` that offers the control that plays and pauses it
+- **THEN** the control is named "Pause" from the start of the first play to the end of the second
+
+### Requirement: Recordings that wait for a screen reader
+While `spoken` is on with the `reading-type` `screen-reader`, whose voice says where the candidate is as a question or feedback is shown, media that would start by itself SHALL wait, at first and after a break, until they press the control that plays it, as "Media autostart that waits" and "Recording that stands still" have it. What `loop` adds SHALL follow without a press. The player SHALL NOT say that the media did not start by itself.
+
+#### Scenario: Recording that waits for a screen reader
+- **WHEN** a candidate for whom `spoken` is on with no `reading-type` reaches a question whose media interaction has `autostart="true"` and `max-plays="1"`, or whose stimulus or body holds an audio with `autoplay` and without `controls`
+- **THEN** nothing plays, and the player offers a control named "Play" and says nothing of a start that failed; once the candidate presses it, the recording plays from its beginning, and the media interaction counts 1 play
+
+#### Scenario: Recording with the browser's controls that waits
+- **WHEN** the body holds an audio with `autoplay` and `controls`
+- **THEN** nothing plays until the candidate plays it by the browser's controls
+
+#### Scenario: Recording without a screen reader
+- **WHEN** a candidate without that support reaches the same question, in a browser that lets the page start media
+- **THEN** the recording starts by itself
+
+#### Scenario: Recording that waits, heard twice
+- **WHEN** the media interaction has `loop` and a `max-plays` of 2, and the candidate presses "Play" once
+- **THEN** both plays are heard, and the response counts 2
+
+#### Scenario: Recording that waits after a break
+- **WHEN** the candidate takes a break at 0:40 of the recording, and returns
+- **THEN** it stands at 0:40 until they press "Play", and no further play is counted
+
+#### Scenario: Recording that waits, page loaded anew
+- **WHEN** the page is loaded anew at 0:40 of the only play of a media interaction, as "Media at a break" has it for every candidate
+- **THEN** the count of plays is 1, nothing plays, and no other play is offered
+
 ### Requirement: Media autostart refused
 Where the browser refuses to start the media of an interaction with `autostart`, the player SHALL say, until the media plays, that it did not start by itself and which control starts it, and announce it.
 
@@ -297,7 +339,7 @@ Where the browser refuses to start the media of an interaction with `autostart`,
 - **THEN** the media waits, the player says that it did not start by itself and to press "Play", and once the candidate presses that control it plays, the words go, and its response counts 1 play
 
 ### Requirement: Media at a break
-Media that plays when a break starts SHALL stop, and SHALL go on from the same position once the candidate returns, by the control of its interaction or, where it offers none, on its own. The break SHALL count as no further play. A page loaded anew does not know the position, during a break as at any other time: the media is at its start, and the play it stopped stays counted.
+Media that plays when a break starts SHALL stop, and SHALL go on from the same position once the candidate returns, by the control of its interaction or, where it offers none and no support has it wait, on its own. The break SHALL count as no further play. A page loaded anew does not know the position, during a break as at any other time: the media is at its start, and the play it stopped stays counted.
 
 #### Scenario: Recording played once
 - **WHEN** a candidate takes a break at 0:40 of a recording whose `max-plays` is 1, and returns
@@ -693,6 +735,10 @@ The player SHALL apply the presentation defined by the QTI 3 shared interaction 
 - **WHEN** a choice interaction carries the class `qti-choices-stacking-3`
 - **THEN** its choices are laid out in three columns, or in as many as there is room for on a narrower screen
 
+#### Scenario: Underlined comma
+- **WHEN** a comma or a semicolon has the class `qti-underline`
+- **THEN** its underline is seen beneath it from one side to the other
+
 #### Scenario: Message past the maximum
 - **WHEN** a candidate tries to select a third choice of a choice interaction whose `max-choices` is 2 and whose `data-max-selections-message` is "Choose at most two answers"
 - **THEN** the choice stays unselected and the player shows "Choose at most two answers" beside the interaction
@@ -807,7 +853,7 @@ A drawing interaction SHALL take no line until the canvas shows its image and th
 - **THEN** its field carries `autocapitalize="off"`
 
 ### Requirement: Numbers that a candidate types
-A text interaction bound to a number SHALL give no answer for a text that is no such number, nor for one that may be two: a decimal of the form 1.500 where the language of the content or of the interface marks thousands with a point. It SHALL say beside the field that the text is not saved, and how to write it, until the candidate changes it. The first field of an item for a decimal SHALL say from the start how a number is written.
+A text interaction bound to a number SHALL give no answer for a text that is no such number, nor for one that may be two: a decimal of the form 1.500 where the language of the content or of the interface marks thousands with a point. It SHALL say beside the field that the text is not saved, and how to write it, until the candidate changes it. It SHALL take a dash as the minus sign, and a space after it. The first field of an item for a decimal SHALL say from the start how a number is written.
 
 #### Scenario: Text that is no number
 - **WHEN** a candidate types "3,7" into a text entry bound to a float
@@ -816,6 +862,10 @@ A text interaction bound to a number SHALL give no answer for a text that is no 
 #### Scenario: Whole number written with a mark of thousands
 - **WHEN** a candidate types "1.540" into a text entry bound to an integer
 - **THEN** the interaction says that this is not saved, and to write a whole number in its digits alone, as in 1500, until the candidate changes it
+
+#### Scenario: Minus sign of a phone
+- **WHEN** candidates type `−5`, `–5`, and `- 5` into a text entry bound to an integer
+- **THEN** each response is -5
 
 #### Scenario: Whole number of a question in another number base
 - **WHEN** a candidate types "12" into a text entry bound to an integer whose `base` is 2
@@ -1142,6 +1192,13 @@ Where a media interaction of the same item starts by itself, the recording inter
 #### Scenario: Item left while the question is heard
 - **WHEN** a candidate leaves the item while its media plays, before the preparation
 - **THEN** the recording interaction frees the microphone, and records nothing
+
+### Requirement: Preparation after a recording that waits
+Where the media of the item waits as "Recordings that wait for a screen reader" states, the recording interaction SHALL ask the candidate to press the control that plays it, and SHALL NOT count the time until they do towards the 20 seconds of "Preparation after what is heard". Its words SHALL NOT change as the media starts, so that nothing is announced over it.
+
+#### Scenario: Question that waits for a screen reader
+- **WHEN** a candidate for whom the media waits reaches the item, and presses "Play" after 30 seconds
+- **THEN** the recording interaction says until then, and while the media plays, to press "Play" and that the preparation starts after the recording, and starts the preparation once the media has played to its end
 
 ### Requirement: Counts stretched by additional time
 The recording interaction SHALL multiply both its counts by the time multiplier of the additional testing time the attempt's PNP document declares, and SHALL leave them as stated where it declares additional minutes, which give no ratio.

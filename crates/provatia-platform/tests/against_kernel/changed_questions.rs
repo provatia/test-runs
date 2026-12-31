@@ -151,12 +151,10 @@ pub(crate) async fn document(
     number: u32,
 ) -> String {
     let item = question["id"].as_str().expect("an identifier");
-    let document = crate::support::kernel(credential)
+    crate::support::kernel(credential)
         .read_content_version(&ItemId::from(item.to_owned()), number)
         .await
         .expect("the version")
-        .expect("a document of at most 2 MiB");
-    String::from_utf8(document).expect("a document is UTF-8")
 }
 
 #[tokio::test]
@@ -225,7 +223,7 @@ async fn a_correction_reaches_an_examination_by_a_rescoring_alone() {
     assert_eq!(score().await, 0.0);
 
     let path = format!("/v1/examinations/{}/rescoring", published.examination);
-    let version = json!({ "item": question["id"], "version": 2 });
+    let version = json!({ "item": question["id"], "version": 2, "reason": "Wrong key" });
     instance
         .post(path.as_str(), &administrator, &version)
         .await

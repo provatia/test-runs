@@ -81,14 +81,14 @@ The assessment platform SHALL issue no report for an attempt that a request of `
 - **THEN** a report of that attempt is issued
 
 ### Requirement: Report numbers
-A report number SHALL be 16 symbols of the alphabet of access codes (`specs/platform/entries` "Access codes"), drawn at random, unique among the reports of the installation, and printed in four groups of four. It SHALL be read without regard to case, spaces, or hyphens, as an access code is.
+A report number SHALL be 16 symbols of the alphabet of access codes (`specs/platform/entries` "Access codes"), drawn at random, unique among the reports of the installation, and printed in four groups of four. It SHALL be read as an access code is.
 
 #### Scenario: Number typed in lower case
 - **WHEN** a report's number is `7K3M9QX2T4HW8RNC` and a person types `7k3m-9qx2-t4hw-8rnc` into the lookup page
 - **THEN** the lookup returns that report
 
 ### Requirement: Signed statement of a report
-Each report SHALL carry a JSON Web Signature in its compact serialisation (RFC 7515, section 7.1), with the algorithm `Ed25519` (RFC 9864, section 2.2), under the organisation's current report key, whose `kid` header names that key and whose payload holds the report's number, the examination's identifier and title, the candidate's name, the entry number, the completion date, the time of issue, and the identifier, label, value, range, and least score that passes of each outcome the report shows.
+Each report SHALL carry a JSON Web Signature in its compact serialisation (RFC 7515, section 7.1), with the algorithm `Ed25519` (RFC 9864, section 2.2), under the organisation's current report key, which its `kid` names. Its payload SHALL hold the identifiers of the organisation and the examination, the number, the title, the name, the entry number, the times of completion and issue, and each outcome the report shows, with its identifier, label, value, range, and least score that passes.
 
 #### Scenario: Value changed in the statement
 - **WHEN** a person changes, each in its own copy of a report's signature, `SCORE` from 412 to 482, its maximum from 550 to 450, and the examination's title from "Tryout SKD 3" to "SKD CPNS 2027"
@@ -109,11 +109,15 @@ Where the address of "QR code of a report" is longer than 2,331 bytes, the most 
 - **THEN** its QR code holds the address of its lookup page without the fragment, and the report says that it is verified on that page
 
 ### Requirement: Published report keys
-The assessment platform SHALL publish, at an address that needs no token and no sign-in, each organisation's report keys as a JSON Web Key Set (RFC 7517, section 5): its current key and every earlier key, not revoked, that signed a report not yet withdrawn or erased, each with its `kid` and its public part only.
+The assessment platform SHALL publish, at an address that needs no token and no sign-in, each organisation's report keys as a JSON Web Key Set (RFC 7517, section 5) with the organisation's name: its current key and every earlier key that is not revoked, whether or not a report it signed is still held, each with its `kid` and its public part only.
 
 #### Scenario: Key set after a rotation
 - **WHEN** an organisation's report key is rotated after 300 reports were issued under the first key
 - **THEN** the key set holds both keys, and the 300 reports still verify
+
+#### Scenario: Key whose reports are erased
+- **WHEN** every report that an organisation's first key signed is erased with its examination, and the key has been rotated since
+- **THEN** the key set still holds the first key
 
 #### Scenario: Private part
 - **WHEN** a person reads the key set of an organisation
@@ -145,7 +149,7 @@ When a value, label, range, or least score that passes, as an issued report hold
 
 #### Scenario: Score corrected after the report
 - **WHEN** an administrator corrects a score of a released result whose report shows `SCORE` 32, so that it becomes 33
-- **THEN** within 60 seconds the report shows as withdrawn on its lookup page, and a new report with another number shows 33
+- **THEN** within 60 seconds the report shows as withdrawn on its lookup page, which says that a newer one has taken its place, and a new report with another number shows 33, and the first's number with the day it was withdrawn
 
 #### Scenario: Name corrected after the report
 - **WHEN** an administrator corrects the name "Budi Santosa" of a candidate record to "Budi Santoso", whose report is issued
@@ -163,6 +167,21 @@ When a value, label, range, or least score that passes, as an issued report hold
 - **WHEN** a rescoring changes an item's outcome `RAW` that the examination does not give its candidates, and no value a report shows
 - **THEN** every report keeps its number
 
+### Requirement: Report that replaces another
+A report issued of an attempt after another was withdrawn SHALL name the number of the last withdrawn and the day it was, on its document, on its lookup page, and beside its download on the candidate's page. The lookup page of a withdrawn report SHALL say whether a newer one of the same result is issued, without its number.
+
+#### Scenario: First report withdrawn without another
+- **WHEN** an entry whose report is issued is withdrawn, and an employer looks its number up
+- **THEN** the page says that the report was withdrawn, and of no newer one
+
+#### Scenario: Mark given again alike
+- **WHEN** a rescoring lets go the mark of a released result whose report is issued, another has the mark count again with the same score, and the candidate reads the result
+- **THEN** beside the download of its new report stand the number of the first and when it was withdrawn
+
+#### Scenario: Reinstated after its report
+- **WHEN** an invigilator withdraws an entry whose report is issued, reinstates it after the report is withdrawn, and the candidate enters the code again
+- **THEN** beside the download of its new report stand the number of the first and when it was withdrawn
+
 ### Requirement: Report of a result that is final no more
 Where the result of an issued report is `final` no more, since a mark of it was let go or its cohort scores count no more (`specs/platform/cohort-scoring` "Cohort scores that count no more"), the assessment platform SHALL withdraw the report within 60 seconds, and SHALL issue another once the result is `final`. While the examination is rescored or its cohort scores are computed, it SHALL leave each report as it is, so that one whose values these leave keeps its number.
 
@@ -177,8 +196,15 @@ A report SHALL name the organisation as it was named when the report was issued.
 - **WHEN** the operator renames the organisation "Northfield" to "Northfield Board" after a report is issued, and a reference it holds is corrected later
 - **THEN** the report shows "Northfield" until the correction withdraws it, and the report issued in its place shows "Northfield Board"
 
+### Requirement: Report of a cohort that has changed
+A report SHALL say how many candidates a standardised score compares (`specs/platform/cohort-scoring` "How many candidates a standardised score compares") as they were when the report was issued. Another number of them alone SHALL withdraw no report.
+
+#### Scenario: Smaller cohort at the same score
+- **WHEN** two of the four candidates of an examination are withdrawn after its reports are issued, its cohort scores are computed again, and the score of a third stays at 600
+- **THEN** that candidate's report keeps its number and says that the score compares 4 candidates, and their result says 2
+
 ### Requirement: Looking up a report
-The assessment platform SHALL return, to a request that names a report's number and carries no token and no sign-in, the values the report holds except the candidate's reference, and that it is issued, or, for a withdrawn report, that it is withdrawn and since when, and nothing more. It SHALL answer a number that names no report, or one of a report erased, with the same 404, and the lookup page SHALL then say that no report has that number.
+The assessment platform SHALL return, to a request that names a report's number and carries no token and no sign-in, the values the report holds except the candidate's reference, and that it is issued, or, for a withdrawn report, that it is withdrawn, since when, and whether a newer one is issued, and nothing more. It SHALL answer a number that names no report, or one of a report erased, with the same 404.
 
 #### Scenario: Report looked up by its number
 - **WHEN** an employer opens the address in the QR code of a report that is still issued
@@ -199,6 +225,56 @@ The assessment platform SHALL return, to a request that names a report's number 
 #### Scenario: Withdrawn report
 - **WHEN** a person looks up a report withdrawn at 2027-02-03T10:00:00Z
 - **THEN** the page says that the report was withdrawn at that time and shows no outcome and no name
+
+### Requirement: Number that names no report
+Of a number that names no report the lookup page SHALL say that none has it and to check it, that where it is right the report may be genuine and no longer kept, and to ask the organisation that issued it.
+
+#### Scenario: Report of a deleted examination
+- **WHEN** an employer opens the page of a report whose examination has been deleted since
+- **THEN** the page says that no report has the number, that the report may be genuine and no longer kept, and to ask the organisation, and nowhere that it is false
+
+### Requirement: Statement of a report that is not kept
+Where a number names no report and the address holds the statement of that number, the lookup page SHALL verify it in the browser against the keys of the organisation that it names. Of one that verifies, it SHALL show the values, and the organisation's present name, and SHALL say that the organisation signed it and no longer keeps the examination or the candidate's record, that nobody can see there whether the report was withdrawn or replaced before that, and to ask the organisation.
+
+#### Scenario: Genuine report of a deleted examination
+- **WHEN** an employer scans the QR code of a report whose examination has been deleted since
+- **THEN** the page shows the organisation, the title, the name, the entry number, the dates, and the scores that the statement holds, and says that the organisation signed them, and what cannot be seen any more
+
+### Requirement: Statement that does not verify
+Of a statement that the published key it names does not verify, the lookup page SHALL say that the organisation did not sign it. Of one under a key that the organisation does not publish, as after its revocation, it SHALL say that the QR code shows neither that the report is genuine nor that it is false, and to ask the organisation. It SHALL show no value of either.
+
+#### Scenario: Changed statement of a deleted examination
+- **WHEN** a person changes the score in the statement of a report whose examination has been deleted, and an employer opens the address
+- **THEN** the page says that the organisation did not sign what the QR code states, and shows no score
+
+#### Scenario: Report under a key revoked since
+- **WHEN** an examination is deleted, the key that signed its reports is revoked later, and an employer scans the QR code of one
+- **THEN** the page says that the code shows neither that the report is genuine nor that it is false
+
+### Requirement: Statement that says nothing
+A statement of another number than the one looked up, one that is cut off, one whose organisation is removed, and one in a browser without Ed25519 SHALL change nothing of what the lookup page says of a number that names no report.
+
+#### Scenario: Code of another report
+- **WHEN** a person takes the address in the QR code of a withdrawn report, and changes a letter of the number in its path so that it names no report
+- **THEN** the page says that no report has that number, and shows nothing of the statement
+
+#### Scenario: Organisation that is gone
+- **WHEN** an employer scans the QR code of a report whose organisation the operator has removed
+- **THEN** the page says that no report has the number, that the report may be genuine and no longer kept, and to ask the organisation
+
+### Requirement: Statement kept in the browser
+The lookup page SHALL send nothing of the statement but the identifier of the organisation, by which it reads the keys, and that only where the number names no report.
+
+#### Scenario: Requests of the lookup page
+- **WHEN** an employer scans the QR code of a report whose examination has been deleted since
+- **THEN** the page asks for the report by its number and for the keys of the organisation, and no request holds a name, a score, or the signature
+
+### Requirement: How long a report is shown on its page
+The PDF document of a report SHALL say that its lookup page shows it as long as the organisation keeps the examination and the candidate's record, and to ask the organisation how long that is. It SHALL name no day, since staff may change the retention, or delete the examination, on any.
+
+#### Scenario: Report of an organisation with a retention
+- **WHEN** a candidate downloads the report of an examination in an organisation that deletes closed examinations after 365 days
+- **THEN** the document says on what its page depends and whom to ask, and names no day of a deletion
 
 ### Requirement: Reports erased with their results
 The assessment platform SHALL erase the reports of an attempt when its candidate record is erased (`specs/platform/candidates` "Erasure of a candidate record") or its examination deleted, after which a lookup of their numbers SHALL be answered as for a number of no report.

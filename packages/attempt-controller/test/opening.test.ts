@@ -396,7 +396,7 @@ test("a response the store lists late is sent, though the kernel has saved a sta
   const { controller, held, list } = await openUnlisted(kernel);
   try {
     controller.respond(FIRST_ITEM, RESPONSE, undefined, "started");
-    await firstSnapshot(controller, ({ saves }) => saves[RESPONSE] === "saved");
+    await expect.poll(() => kernel.received).toHaveLength(1);
     list();
     await expect.poll(held).toEqual([]);
     expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_C });

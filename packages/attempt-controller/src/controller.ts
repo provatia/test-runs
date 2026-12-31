@@ -13,6 +13,7 @@ import {
   type ResponseId,
   type SavedResponses,
   type SaveId,
+  secondsOnWay,
   UnexpectedResponseError,
 } from "@provatia/kernel-client";
 
@@ -197,6 +198,7 @@ export class AttemptController {
   readonly #listeners = new Set<SnapshotListener>();
   /** Aborted by {@link AttemptController.close}. */
   readonly #closing = new AbortController();
+  readonly #countdown = new Countdown(() => this.#update());
   readonly #requests = new RepeatedRequests(
     this.#closing.signal,
     (outcome) => {
@@ -206,9 +208,8 @@ export class AttemptController {
         isTenantSuspended: outcome === "tenant_suspended",
       });
     },
-    () => this.#countdown.untilNextZero,
+    this.#countdown,
   );
-  readonly #countdown = new Countdown(() => this.#update());
   /** What the kernel has recorded of each item it has told of. */
   readonly #recorded = new Map<ItemKey, Recorded>();
   /** The files asked for, but for those refused. */
@@ -282,6 +283,7 @@ export class AttemptController {
       isTenantSuspended: false,
       timers: [],
       untilDeliveryEnd: undefined,
+      deliveryEndComesFirst: false,
       untilOpening: undefined,
       breaks: undefined,
       timeWarningMinutes: DEFAULT_WARNING_MINUTES,
@@ -1374,7 +1376,11 @@ export class AttemptController {
     if (status.version < this.#version || this.#isTakenBack(status)) {
       return {};
     }
-    this.#countdown.report(status, status.version === this.#version);
+    this.#countdown.report(
+      status,
+      status.version === this.#version,
+      secondsOnWay(status),
+    );
     this.#version = status.version;
     const current = status.breaks?.current;
     if (current === this.#breakAskedFor) {
@@ -1638,6 +1644,7 @@ export class AttemptController {
       ...this.#saves.shown(next.item?.item),
       timers: this.#countdown.timers,
       untilDeliveryEnd: this.#countdown.untilDeliveryEnd,
+      deliveryEndComesFirst: next.status?.delivery_end_comes_first ?? false,
       untilOpening: this.#countdown.untilOpening,
       breaks: this.#breaks(next.status),
       highlights: next.item === undefined ? [] : this.#highlights,

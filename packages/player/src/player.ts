@@ -13,6 +13,7 @@ import {
   type ActiveSupports,
   CheckAnswersEvent,
   defaultRegistry,
+  deliveryEndAhead,
   EndTestEvent,
   FlagItemEvent,
   initialSupports,
@@ -498,6 +499,20 @@ export class ProvatiaPlayer extends LitElement {
   }
 
   /**
+   * Moves the focus to the question on screen once it shows all of its
+   * content, unless the candidate goes somewhere else in the player meanwhile:
+   * for a host whose page has the focus where the first question comes, which
+   * the player leaves there. Resolves once that question is on screen, which may
+   * be before it shows all of its content.
+   */
+  async focusQuestion(): Promise<void> {
+    // It is not on screen yet as the player tells of it.
+    await this.updateComplete;
+    // Not awaited, so that the candidate may go on before all of it is there.
+    void this.#arrive();
+  }
+
+  /**
    * Has the device forget the attempt, which is over, as the player has told
    * the host, or as the host has learned where the kernel refuses the candidate
    * session token, and says which of its answers the kernel may not have.
@@ -905,6 +920,7 @@ export class ProvatiaPlayer extends LitElement {
           performance.now() - this.#askedAt > DOUBLE_CLICK_MILLISECONDS)
       ) {
         ignorePresses(this, "item");
+        ignorePresses(this, "navigation");
       }
       this.dispatchEvent(new PositionChangedEvent(position));
       if (this.#asked === undefined) {
@@ -1359,9 +1375,7 @@ export class ProvatiaPlayer extends LitElement {
     this.#checking = undefined;
     this.#minimumTimeHold = hold;
     this.requestUpdate();
-    await this.updateComplete;
-    // Not awaited, so that the candidate may go on before all of it is there.
-    void this.#arrive();
+    await this.focusQuestion();
   }
 
   /**
@@ -1408,25 +1422,40 @@ export class ProvatiaPlayer extends LitElement {
 
   /**
    * Moves the focus to the item that the kernel moved the candidate to, as at
-   * the end of a section's time, where it was on what that took away.
+   * the end of a section's time, where it was on what that took away, or on
+   * the region of the item, which stays.
    */
   async #focusMoved(): Promise<void> {
     await this.#itemComplete();
-    if (document.activeElement === document.body) {
+    if (
+      document.activeElement === document.body ||
+      this.renderRoot.querySelector('[part="item"]:focus')
+    ) {
       this.#focusOn("item");
     }
   }
 
   /**
    * Moves the focus to the region `part`, or to the element `within` it, and
-   * its start into sight where it lies above the screen.
+   * its start into sight where it lies above the screen. One that has the focus
+   * already loses it for a frame: a screen reader says what is there as the
+   * focus comes, and is told of none that stays.
    */
   #focusOn(part: string, within = ""): void {
     const region = this.renderRoot.querySelector(`[part="${part}"]`);
     const target = this.renderRoot.querySelector<HTMLElement>(
       `[part="${part}"] ${within}`,
     );
-    target?.focus({ preventScroll: true });
+    if (target?.matches(":focus") === true) {
+      target.blur();
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) {
+          target.focus({ preventScroll: true });
+        }
+      });
+    } else {
+      target?.focus({ preventScroll: true });
+    }
     if (region !== null && region.getBoundingClientRect().top < 0) {
       region.scrollIntoView();
     }
@@ -1793,7 +1822,7 @@ export class ProvatiaPlayer extends LitElement {
           <slot name="timers">
             <provatia-timers
               .timers=${snapshot?.timers ?? []}
-              .deliveryEnd=${snapshot?.untilDeliveryEnd}
+              .deliveryEnd=${snapshot && deliveryEndAhead(snapshot)}
               .place=${title ?? numbers}
               .warningMinutes=${snapshot?.timeWarningMinutes}
               .locale=${locale}

@@ -175,6 +175,75 @@ async fn a_room_whose_hours_are_taken_away_has_those_of_the_examination() {
     }
 }
 
+/// platform/audit#Room taken out and another added
+/// platform/audit#Room of a list renamed and given hours
+#[tokio::test]
+async fn the_trail_tells_what_changed_of_each_room_wherever_it_stands() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let examination = format!("/v1/examinations/{}", draft(&instance, &session).await);
+    let listed = json!({
+        "candidates": [{ "reference": "2027-0100", "name": "Eko Prasetyo", "room": "Lab 9" }],
+    });
+    let import = format!("{examination}/entries/import");
+    let imported = instance.post(&import, &session, &listed).await;
+    assert_eq!(imported.status(), StatusCode::OK, "{}", imported.text());
+    let at = |minute: u8| format!("2047-01-11T08:{minute:02}:00Z");
+    let hours = |minute| json!({ "opens_at": at(0), "closes_at": at(minute) });
+    let until = |name: &str, minute| {
+        let mut room = hours(minute);
+        room["name"] = json!(name);
+        room
+    };
+    let [one, two, three, four] =
+        [("Lab 1", 10), ("Lab 2", 20), ("Lab 3", 30), ("Lab 4", 40)].map(|(n, m)| until(n, m));
+    let mut renamed = until("Lab 9A", 50);
+    renamed["renamed_from"] = json!("Lab 9");
+
+    for (rooms, told) in [
+        (
+            json!([one, two, three]),
+            json!([
+                { "field": "/rooms/0", "after": hours(10) },
+                { "field": "/rooms/1", "after": hours(20) },
+                { "field": "/rooms/2", "after": hours(30) },
+            ]),
+        ),
+        (
+            json!([two, three, four]),
+            json!([
+                { "field": "/rooms/0", "before": hours(10) },
+                { "field": "/rooms/2", "after": hours(40) },
+            ]),
+        ),
+        (
+            json!([renamed, two, three, four]),
+            json!([
+                { "field": "/rooms/0/name" },
+                { "field": "/rooms/0/closes_at", "after": at(50) },
+                { "field": "/rooms/0/opens_at", "after": at(0) },
+            ]),
+        ),
+        // Left out, "Lab 9A" stays a room, since a candidate is in it.
+        (
+            json!([two, three]),
+            json!([
+                { "field": "/rooms/3", "before": hours(40) },
+                { "field": "/rooms/2/closes_at", "before": at(50) },
+                { "field": "/rooms/2/opens_at", "before": at(0) },
+            ]),
+        ),
+    ] {
+        let change = json!({ "rooms": rooms });
+        let changed = instance.patch(&examination, &session, &change).await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+        let trail = instance
+            .read("/v1/audit-records?action=examination.update", &session)
+            .await;
+        let last = trail["data"].as_array().and_then(|records| records.last());
+        assert_eq!(last.expect("a record")["changes"], told, "{rooms}");
+    }
+}
+
 /// platform/examinations#Room typed wrongly
 #[tokio::test]
 async fn a_room_renamed_takes_everyone_in_it_and_its_staff_along() {
@@ -235,16 +304,9 @@ async fn a_room_renamed_takes_everyone_in_it_and_its_staff_along() {
         me["assignments"],
         json!([{ "examination": examination, "room": "Lab Komputer 1" }])
     );
-    let of_each = [
-        ("entry.update", 20),
-        ("examination.update", 1),
-        ("staff.update", 1),
-    ];
     assert_eq!(
         published.recorded_since(before).await,
-        of_each
-            .map(|(action, count)| (action.to_owned(), count))
-            .into()
+        [("examination.update".to_owned(), 1)].into()
     );
     let (_, printed_before) = &entries[3];
     let entered = instance.enter(printed_before).await;
@@ -367,7 +429,7 @@ async fn candidates_without_a_room_are_divided_in_the_order_they_were_entered() 
     assert_eq!(rooms, expected.concat());
     assert_eq!(
         published.recorded_since(before).await,
-        [("entry.update".to_owned(), 55)].into()
+        [("entry.set_room".to_owned(), 55)].into()
     );
 }
 
@@ -395,7 +457,7 @@ async fn of_two_who_divide_the_same_candidates_one_divides_them() {
     assert_eq!(published.seated().await, twenty.into());
     assert_eq!(
         published.recorded_since(before).await,
-        [("entry.update".to_owned(), 60)].into()
+        [("entry.set_room".to_owned(), 60)].into()
     );
 }
 

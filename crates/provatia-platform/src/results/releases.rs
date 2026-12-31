@@ -22,6 +22,8 @@ use utoipa::ToSchema;
 
 use super::corrected_content::{NotTakenOver, list_not_taken_over};
 use super::endpoints::published_or_closed;
+use super::of_attempt::reads_answers;
+use super::ranks::DecidingAttempt;
 use super::right_answers::{self, Checked, RightAnswers, UncheckedKeys};
 use super::{Standing, ranks};
 use crate::access::Scope;
@@ -59,6 +61,9 @@ struct Attempted {
     /// How many such results, those of withdrawn entries among them, a
     /// rescoring left whole or with an earlier score.
     not_rescored: usize,
+    /// How many of the entries that are not withdrawn are still to be ranked,
+    /// in an examination that ranks ([`ranks::is_to_be_ranked`]).
+    to_rank: Option<usize>,
 }
 
 /// The entries of `examination`, of the organisation `transaction` acts for,
@@ -88,6 +93,11 @@ async fn attempted(
     let entries = entries::list(transaction, &query).await?;
     let ids: Vec<EntryId> = entries.iter().map(|entry| entry.id).collect();
     let admitted = entries::list_attempts_of_each(transaction, &ids).await?;
+    let ranks_by = (
+        DecidingAttempt::of(examination.settings.solutions_shown),
+        examination.choosing(),
+    );
+    attempted.to_rank = examination.settings.rank.as_ref().map(|_| 0);
     for entry in entries {
         let attempts = admitted.get(&entry.id).map_or(&[][..], Vec::as_slice);
         let completed = attempts.iter().filter(|attempt| attempt.completed);
@@ -99,6 +109,12 @@ async fn attempted(
             continue;
         }
         attempted.results += results.len();
+        if let Some(to_rank) = &mut attempted.to_rank {
+            let is_final = |attempt: &AdmittedAttempt| {
+                Standing::kept(&examination, attempt) == Standing::Final
+            };
+            *to_rank += usize::from(ranks::is_to_be_ranked(attempts, is_final, ranks_by));
+        }
         if results.is_empty() && !cancelled.is_empty() {
             continue;
         }
@@ -382,6 +398,7 @@ impl ReleaseResults {
             not_final: Vec::new(),
             results: attempted.results,
             not_rescored: attempted.not_rescored,
+            to_rank: attempted.to_rank,
         })
     }
 
@@ -510,6 +527,12 @@ pub(crate) struct ReleaseCounts {
     /// The entries whose results are released already.
     #[schema(minimum = 0)]
     released: usize,
+    /// The entries that are still to be ranked, released or not, in an
+    /// examination that ranks: until it is 0, no rank that a release gives is
+    /// final.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    to_rank: Option<usize>,
     /// The results of the examination, one of each completed attempt but those
     /// cancelled and those of withdrawn entries.
     #[schema(minimum = 0)]
@@ -558,12 +581,13 @@ pub(crate) struct ReleaseCounts {
     summary = "Count what a release would release",
     description = "How many entries of the examination a release of every entry whose results are final would \
                    release, and which, of which of them an incident is recorded, how many it would leave out, and how many are released already, of those \
-                   that have made an attempt; how many results the examination has; in how many of them a \
+                   that have made an attempt; in an examination that ranks, how many are still to be ranked; how many results the examination has; in how many of them a \
                    rescoring left the score of an item as it was; the questions whose keys are to be checked; and, \
                    before a release, \
                    what was corrected since the examination, or annulled in another, and is not in force in it. The answer to a request with `content:read` as well names \
-                   each of these and, where it has one right option, that one and the wrong one chosen most, and \
-                   is then recorded as `content.read` of the version of the test.",
+                   each of these, and that to one with `results:release` the questions to check and those \
+                   annulled once the examination is closed. A question with one right option is named with that one and the wrong one chosen most, \
+                   which is then recorded as `content.read` of the version of the test.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The counts", body = ReleaseCounts),
@@ -622,13 +646,16 @@ pub(crate) async fn count(
         }
     }
     corrected_content = corrected_content.filter(|_| awaits_release);
+    let reads_answers = reads_answers(&held, &found);
     if !held.contains(&Scope::ContentRead) {
         corrected_content = corrected_content.map(|listed| {
             listed
                 .into_iter()
-                .map(NotTakenOver::without_title)
+                .map(|content| content.without_content(reads_answers))
                 .collect()
         });
+    }
+    if !reads_answers {
         keys_to_check = keys_to_check
             .into_iter()
             .filter_map(RightAnswers::without_question)
@@ -648,6 +675,7 @@ pub(crate) async fn count(
         releasable_entries,
         not_final,
         released: attempted.releasable.len() + attempted.not_final.len() - releasable - not_final,
+        to_rank: attempted.to_rank,
         results: attempted.results,
         not_rescored: attempted.not_rescored,
         keys_to_check,

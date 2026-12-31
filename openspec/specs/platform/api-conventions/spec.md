@@ -46,7 +46,7 @@ The assessment platform SHALL refuse U+FFFE and U+FFFF, which no XML document ho
 - **THEN** the answer is 422 with `invalid_request`, naming `/title`
 
 ### Requirement: One spelling of names
-The assessment platform SHALL hold a candidate's name and reference, the name of a group, a room, and the display name and the email address of a staff member in Unicode Normalization Form C, count their characters in it, and read a text that limits a list by one of them so too, so that two texts that show the same letters name the same. It SHALL take white space and characters without a width off the ends of these and of every other name and title, and refuse one of nothing else.
+The assessment platform SHALL hold a candidate's name and reference, the name of a group, a room, and the display name and the email address of a staff member in Unicode Normalization Form C, count their characters in it, and read a text that limits a list by one of them so too, so that two texts that show the same letters name the same.
 
 #### Scenario: Group named with a combining accent
 - **WHEN** a group is named `Café` with the `é` as one code point, and a second is created with the `é` as `e` and a combining acute accent
@@ -60,6 +60,9 @@ The assessment platform SHALL hold a candidate's name and reference, the name of
 - **WHEN** an organisation has the staff member "Renée", the first `é` as one code point, and an administrator imports a row of theirs with the `é` as `e` and a combining acute accent
 - **THEN** the row is accepted as theirs, and a list limited to either spelling holds them
 
+### Requirement: Names as a reader sees them
+The assessment platform SHALL hold every name and title, and read a text that limits a list by one, without white space at its ends, with one plain space for that between two words, but for an ideographic space, and without a character that has no width, but for a joiner behind a letter of a script without capitals and a mark of direction between two other characters. It SHALL refuse one of nothing else.
+
 #### Scenario: Blank beside a reference in a list
 - **WHEN** an organisation holds `C-1`, and an administrator imports a list whose row holds `C-1` with a space behind it, and the same name and group with a U+200B behind them
 - **THEN** no candidate record and no group is created
@@ -67,6 +70,25 @@ The assessment platform SHALL hold a candidate's name and reference, the name of
 #### Scenario: Group whose name shows nothing
 - **WHEN** a staff member creates a group named by three spaces, and another named by U+200B
 - **THEN** the assessment platform refuses both with 422, naming `/name`
+
+#### Scenario: Group named with a no-break space
+- **WHEN** an organisation has the group "Year 12", and a staff member creates one whose name has a no-break space before the `12` and a U+200B within it
+- **THEN** the assessment platform refuses it with 409 and `group_name_in_use`
+
+#### Scenario: Name in Persian
+- **WHEN** a staff member creates a group whose name has a U+200C between two Persian letters, and another of the same letters without it, which is seen otherwise
+- **THEN** each group has its name as it was written
+
+### Requirement: References and email addresses of what is seen
+The assessment platform SHALL hold a candidate's reference and a staff member's email address, and read a text that limits a list by one, without any character that Unicode names `Default_Ignorable_Code_Point`, and with a plain space for any other white space, so that no two that look the same are held beside each other.
+
+#### Scenario: Number copied from a web page
+- **WHEN** an organisation holds the reference `8002`, and a staff member enters a list in an examination whose row has it with a U+200B between its zeros, and then lists the candidate records of the reference written so, and those that start with it
+- **THEN** no candidate record is created, and both lists hold the one there is
+
+#### Scenario: Email address with a soft hyphen
+- **WHEN** an organisation has the staff member `rina@example.org`, and an administrator creates one with the address with a U+00AD in it
+- **THEN** the assessment platform refuses it with 409 and `email_address_in_use`
 
 ### Requirement: Comparison without regard to case
 Where the assessment platform compares names, references, or email addresses without regard to case, it SHALL do so for the letters of every alphabet, whatever the locale of its database.
@@ -88,6 +110,13 @@ An export, an import of candidate records, of staff members, or of the candidate
 #### Scenario: Operations that take a key
 - **WHEN** a client reads the published description
 - **THEN** every `POST` operation of a staff endpoint names the parameter `Idempotency-Key`, but for those of this requirement and the sign-in, the sign-in link, and the sign-out
+
+### Requirement: Requests made on what was read
+A request to a staff endpoint that changes or deletes something that stands SHALL take an `If-Match` (`specs/services/api-conventions` "Changes made on what was read"), except an act of the moment, such as a pause or a close, one that itself names all that it changes, such as the release of named entries, and a staff member's own operations but the change of their settings.
+
+#### Scenario: Operations made on what was read
+- **WHEN** a client reads the published description
+- **THEN** every operation of a staff endpoint that changes or deletes something that stands names the parameter `If-Match`, but for those of this requirement
 
 ### Requirement: Kernel failures
 When the kernel does not answer a request the assessment platform makes for a staff or candidate request that acts on one resource, or answers with a failure of its own, the assessment platform SHALL respond with 503 and the code `kernel_unavailable`, and SHALL leave its own data as it was before the request, but for the move of an entry, which stands (`specs/platform/entries` "Move through a kernel failure").

@@ -27,7 +27,8 @@ provatia_api::named_values! {
         /// Admitting and refusing waiting entries, and seeing their photos.
         AdmissionWrite = "admission:write",
         /// Observing attempts, and reading the start code, incidents, records
-        /// of entries, and reports.
+        /// of entries, with each score from elsewhere they were given, and
+        /// reports.
         InvigilationRead = "invigilation:read",
         /// Suspending, resuming, granting time, terminating, recording
         /// incidents, reading the quit password of Safe Exam Browser, and

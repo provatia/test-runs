@@ -42,8 +42,19 @@
   border-color: transparent;
 }
 
+/* The button beside it covers no part of its focus ring. */
+.staff-text-toolbar > :focus-visible {
+  z-index: 1;
+}
+
 .staff-text-toolbar > [data-variant="text"] {
   margin-inline: auto 0;
+}
+
+/* As candidates see it: whole, also beneath a comma. */
+.staff-text .qti-underline {
+  text-decoration: underline;
+  text-underline-position: under;
 }
 
 .staff-text :is(sup, sub) {

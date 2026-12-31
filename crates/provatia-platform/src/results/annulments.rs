@@ -49,7 +49,7 @@ pub(super) async fn list(
 ) -> Result<Vec<AnnulledItem>, sqlx::Error> {
     sqlx::query_as(
         "SELECT content_id, actor, actor_id, asked_at, reason FROM rescorings
-         WHERE examination_id = $1 AND reason IS NOT NULL AND number IS NOT NULL
+         WHERE examination_id = $1 AND version IS NULL AND number IS NOT NULL
          ORDER BY asked_at, rescoring_id",
     )
     .bind(examination)
@@ -68,15 +68,23 @@ pub(super) fn first_held<Items>(
     annulled
         .filter(|item| !before.contains(item))
         .filter_map(|item| {
-            let mut of_item = annulments.iter().filter(|held| held.item == item.as_str());
-            let earlier = of_item
-                .clone()
-                .rfind(|held| held.annulled_at <= result.revised_at);
-            // One whose answer was lost has the time it was last asked for,
-            // which can follow what it did.
-            earlier.or_else(|| of_item.next()).cloned()
+            let of_item = annulments.iter().filter(|held| held.item == item.as_str());
+            done_by(of_item, |held| held.annulled_at, result.revised_at).cloned()
         })
         .collect()
+}
+
+/// Which of `asked`, rescorings with the same thing in order, each last asked
+/// for at `asked_at`, did what a revision of `revised_at` holds.
+pub(super) fn done_by<'a, T>(
+    mut asked: impl DoubleEndedIterator<Item = &'a T> + Clone,
+    asked_at: impl Fn(&T) -> OffsetDateTime,
+    revised_at: OffsetDateTime,
+) -> Option<&'a T> {
+    let earlier = asked.clone().rfind(|held| asked_at(held) <= revised_at);
+    // One whose answer was lost has the time it was last asked for, which can
+    // follow what it did.
+    earlier.or_else(|| asked.next())
 }
 
 provatia_api::named_values! {

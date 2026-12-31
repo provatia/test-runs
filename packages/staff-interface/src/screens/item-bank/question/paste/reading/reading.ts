@@ -9,6 +9,7 @@
  * Each picture stands in it as a mark with its number.
  */
 import { wholeText } from "../../words.ts";
+import { readMarks, settled } from "../marked.ts";
 import { lettersOf, PICTURE } from "../plain-question.ts";
 import {
   ALL_LETTERS,
@@ -28,11 +29,15 @@ import {
   type Reading,
 } from "./beginnings.ts";
 import { type Block, blockOf, isChosen, unreadOf } from "./blocks.ts";
-import { headsAnswers, type Keys } from "./keys.ts";
+import { withoutInitials } from "./initials.ts";
+import { headsAnswers, type Keys, nameOf, partOf } from "./keys.ts";
 import { isExplanation, type Line, lineOf, linesOf } from "./lines.ts";
+import { readLooked } from "./looks.ts";
 import { LOST_PICTURE } from "./marks.ts";
+import { asksToMatch, type Part, placeIn, sharedOut } from "./matching.ts";
 import { CROSSES, FIRST_OPTION, LETTERED, TICKS } from "./options.ts";
-import { blocksOfRows, onLines, rowsOf } from "./rows.ts";
+import { type PartsOf, withParts } from "./parts.ts";
+import { blocksOfRows, isWholeQuestion, onLines, rowsOf } from "./rows.ts";
 import {
   isJudging,
   isTicked,
@@ -78,14 +83,21 @@ function begun({ words, number, rest, options, table }: Line): Reading {
 }
 
 /**
- * The keys that begin at `index` of `lines`, and where they end: two or more,
- * and before them the lines of their headings. What stands before the options
- * of a question is of its text.
+ * The keys that begin at `index` of `lines`, where they end, the lines above
+ * them, and the part that the last of these names: two or more, and before them
+ * the lines of their headings. What stands before the options of a question is
+ * of its text.
  */
 function keysAt(
   lines: readonly Line[],
   index: number,
-): (Keys & { readonly end: number }) | undefined {
+):
+  | (Keys & {
+      readonly end: number;
+      readonly part: string | undefined;
+      readonly titles: readonly string[];
+    })
+  | undefined {
   const { words = "", keyed, answer = "" } = lines[index] ?? {};
   if (keyed === undefined && (answer !== "" || !headsAnswers(words))) {
     return undefined;
@@ -96,6 +108,12 @@ function keysAt(
     // The headings of a table stand beneath the heading of the keys.
     end = nextOf(lines, end + 1, isSpeaking);
   }
+  const part = partOf(lines[end - 1]?.words ?? "");
+  const heading = keyed?.heading ?? words;
+  const titles = [
+    heading,
+    ...lines.slice(index, end).map((line) => line.words),
+  ];
   const given = [];
   for (let line = lines[end]; line?.keyed; line = lines[end]) {
     given.push(line.keyed.keys);
@@ -111,7 +129,7 @@ function keysAt(
     ({ number, options }) => number !== undefined || options !== undefined,
   );
   return lines[next]?.options === undefined
-    ? { heading: keyed?.heading ?? words, keys, end }
+    ? { heading, keys, end, part, titles }
     : undefined;
 }
 
@@ -269,15 +287,41 @@ function explain(current: Reading, { words, counted, answer }: Line): void {
 
 /**
  * Whether `keys` are of the statements that the text of `current` counts, and
- * of no question before it: they are as many.
+ * of no question before it: they are as many, and the line `below` them does
+ * not head that text again, whose own answers would follow it.
  */
-function areOfText(keys: Keys["keys"], current: Reading | undefined): boolean {
+function areOfText(
+  keys: Keys["keys"],
+  current: Reading | undefined,
+  below: string,
+): boolean {
   return (
     current !== undefined &&
     !isChosen(current) &&
     current.ending === undefined &&
-    current.step === keys.length
+    current.step === keys.length &&
+    !current.text.some((line) => nameOf(line) === nameOf(below))
   );
+}
+
+/** Whether `current` is only a heading, which was one of those `headed`. */
+function headsAgain(
+  current: Reading | undefined,
+  headed: readonly string[],
+): boolean {
+  const [title = "", ...others] = current?.text ?? [];
+  return others.length === 0 && headed.includes(nameOf(title));
+}
+
+/** Those of `questions` in `part`, if it is one of those that are `headed`. */
+function questionsIn(
+  part: string | undefined,
+  questions: readonly Reading[],
+  headed: readonly string[],
+): readonly Reading[] | undefined {
+  return part !== undefined && headed.includes(part)
+    ? questions.filter((question) => question.part === part)
+    : undefined;
 }
 
 /**
@@ -322,8 +366,8 @@ function sharedKeys(
 }
 
 /** The blocks of `text`, written in lines. */
-function blocksOfLines(text: string): readonly Block[] {
-  const lines = linesOf(text);
+function blocksOfLines(text: string, parts: PartsOf): readonly Block[] {
+  const lines = linesOf(text, parts);
   const read: (Reading | Block)[] = [];
   let reading: Reading | undefined;
   /** The number of the last question that had one. */
@@ -331,14 +375,26 @@ function blocksOfLines(text: string): readonly Block[] {
   /** The questions whose keys may follow, and whether some have. */
   let asked: Reading[] = [];
   let areKeyed = false;
-  const end = () => {
-    if (reading !== undefined) {
+  /** The names of the parts of the text, the last of which goes on. */
+  const headed: string[] = [];
+  let part: Part = { heading: [] };
+  /** Ends what is read, which is said nowhere if it `headsKeys`. */
+  const end = (headsKeys = false) => {
+    if (reading !== undefined && !headsKeys) {
       const { number, hasUnread = false } = reading;
       read.push(reading);
-      if (isChosen(reading) || (number !== undefined && hasUnread)) {
+      part = placeIn(part, reading);
+      if (
+        isChosen(reading) ||
+        reading.items !== undefined ||
+        (number !== undefined && hasUnread)
+      ) {
         asked = areKeyed ? [] : asked;
+        reading.part = headed.at(-1);
         asked.push(reading);
         areKeyed = false;
+      } else if (number === undefined) {
+        headed.push(...reading.text.flatMap((line) => partOf(line) ?? []));
       }
     }
     reading = undefined;
@@ -417,12 +473,32 @@ function blocksOfLines(text: string): readonly Block[] {
         : undefined;
     if (keyed !== undefined) {
       const { heading, keys } = keyed;
-      const isOfText = areOfText(keys, reading);
-      end();
+      const current = reading;
+      const isTitle = headsAgain(current, headed);
+      end(isTitle);
+      const above =
+        current?.number === undefined &&
+        current?.options === undefined &&
+        current?.items === undefined
+          ? (current?.text ?? [])
+          : [];
+      const titles = [...above, ...keyed.titles];
+      const isMixed = asksToMatch(titles) || asked.some((each) => each.items);
+      const own = questionsIn(keyed.part, asked, headed);
+      const { [keyed.end]: { words: below } = { words: "" } } = lines;
+      const isToMatch =
+        current?.items !== undefined && current.number === undefined;
+      const isNamed = own !== undefined || isToMatch;
+      const isOfText = areOfText(keys, isNamed ? undefined : current, below);
       areKeyed ||= !isOfText;
-      const left = answerBy(keys, isOfText ? [] : asked);
+      const behind = isOfText ? [] : asked;
+      const { of, counted, others } = isMixed
+        ? sharedOut(keys, titles, behind)
+        : { of: own ?? behind, counted: keys, others: [] };
+      const left = [...answerBy(counted, of), ...others];
       if (left.length > 0) {
-        read.push(unreadOf([heading, ...left.map((key) => key.words)]));
+        const title = isTitle ? (current?.text ?? []) : [heading];
+        read.push(unreadOf([...title, ...left.map((key) => key.words)]));
       }
       from = keyed.end;
       continue;
@@ -479,8 +555,46 @@ function blocksOfLines(text: string): readonly Block[] {
   end();
   // The title of a question before its number says nothing itself.
   return read
-    .map((each) => ("kind" in each ? each : blockOf(each)))
+    .map((each) =>
+      "kind" in each
+        ? each
+        : each.items === undefined
+          ? blockOf(each)
+          : unreadOf([...each.text, ...(each.options?.texts ?? [])]),
+    )
     .filter((block) => block.kind === "question" || block.start !== "");
+}
+
+/**
+ * Whether each of `rows` is a question, and not a line of one, as an option or
+ * a statement is. A letter before cells that say something else is an initial,
+ * and what stands beneath a row with options or an answer is no table of it.
+ */
+function areQuestions(rows: readonly (readonly string[])[]): boolean {
+  const [heads = []] = rows;
+  return (
+    rows.every(
+      (row) =>
+        row.length > 3 &&
+        (!LETTERED.test(row[0] ?? "") ||
+          row.some((cell) => cell !== "" && !LETTERED.test(cell))),
+    ) &&
+    [...tablesIn(rows).keys()].every((at) =>
+      isWholeQuestion(heads, rows[at - 1]),
+    )
+  );
+}
+
+/**
+ * The blocks of `text`, which has no marks of looks, in their order; `parts`
+ * are the marked words of its sentences.
+ */
+function blocksOfText(text: string, parts: PartsOf): readonly Block[] {
+  const rows = rowsOf(text);
+  return withoutInitials(
+    (areQuestions(rows) ? blocksOfRows(rows) : undefined) ??
+      blocksOfLines(onLines(text), parts),
+  );
 }
 
 /**
@@ -496,14 +610,6 @@ export function blocksOf(
   ).replaceAll(PICTURE, (mark, number: string) =>
     isHeld(number) ? mark : LOST_PICTURE,
   );
-  const rows = rowsOf(text);
-  // Beside a table of statements, questions stand in the lines of a sheet.
-  const isSpreadsheet =
-    rows.every(
-      ([first = "", ...others]) => others.length > 2 && !LETTERED.test(first),
-    ) && tablesIn(rows).size === 0;
-  return (
-    (isSpreadsheet ? blocksOfRows(rows) : undefined) ??
-    blocksOfLines(onLines(text))
-  );
+  const { marked, parts } = withParts(settled(readMarks(text)));
+  return readLooked(marked, (words) => blocksOfText(words, parts));
 }

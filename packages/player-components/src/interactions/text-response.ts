@@ -10,6 +10,9 @@ const DOUBLE = /^([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?|-?INF|NaN)$/;
 /** A decimal whose point stands where one that marks thousands would. */
 const ONE_POINT_OF_THOUSANDS = /^[+-]?[1-9]\d{0,2}\.\d{3}$/;
 
+/** The sign of a number, which a phone may type as a dash, and a space after it. */
+const MINUS = /^[-\u2010-\u2015\u2212\uff0d]\s*/;
+
 /** The digits of the number bases from 2 to 36, in order of value. */
 const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
 
@@ -19,6 +22,14 @@ const XHTML_ESCAPES: Readonly<Record<string, string>> = {
   "<": "&lt;",
   ">": "&gt;",
 };
+
+/**
+ * What a candidate typed for a number, `text`, without white space around it,
+ * and with a hyphen alone for its minus sign.
+ */
+function writtenNumber(text: string): string {
+  return text.trim().replace(MINUS, "-");
+}
 
 /**
  * The integer that `text` writes in the number base `base`, from 2 to 36,
@@ -48,7 +59,7 @@ function valueOf(
   declaration: ResponseDeclaration,
   base: number,
 ): string | number | undefined {
-  const written = text.trim();
+  const written = writtenNumber(text);
   switch (declaration.baseType) {
     case "integer":
       return integerOf(written, base);
@@ -84,7 +95,7 @@ export function twoNumbers(
   typed: string,
   languages: readonly string[],
 ): readonly [whole: string, decimal: string] | undefined {
-  const text = typed.trim();
+  const text = writtenNumber(typed);
   if (
     !ONE_POINT_OF_THOUSANDS.test(text) ||
     !languages.some(marksThousandsByPoint)

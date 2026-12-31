@@ -162,6 +162,12 @@ export interface Snapshot {
    */
   readonly untilDeliveryEnd: number | undefined;
   /**
+   * Whether the delivery's end comes before the time limits of the test and
+   * its test parts can have ended the attempt, as the kernel last reported it;
+   * false while it reports no end.
+   */
+  readonly deliveryEndComesFirst: boolean;
+  /**
    * The breaks the candidate may take, while the attempt is open; `undefined`
    * for a candidate who is granted none.
    */
@@ -202,7 +208,8 @@ export interface Snapshot {
   readonly comment: string | undefined;
   /**
    * How far each response the candidate gave to the item on screen has
-   * come, by response identifier.
+   * come, by response identifier; none for a portable custom interaction that
+   * has given its state alone, as the one it starts in.
    */
   readonly saves: Readonly<Record<ResponseId, SaveState>>;
   /**

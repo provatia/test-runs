@@ -3,6 +3,7 @@ import type {
   AddedEntries,
   ExaminationInFull,
   ListedExamination,
+  Me,
 } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
 
@@ -46,6 +47,12 @@ const ABSENT = ["Dimas", "Eka", "Mega"].map((name) => absentEntry(name));
 const MAKE_UP = listed("Make-up", 20, { test_title: "Mathematics, form B" });
 const PHYSICS = listed("Physics", 18, { test: "tst_2", test_title: "Physics" });
 
+/** The coordinator who created the make-up examination. */
+const ITS_COORDINATOR: Me = {
+  ...COORDINATOR,
+  assignments: [{ examination: MAKE_UP.id, room: null }],
+};
+
 /** What a request to enter the absent has asked for. */
 interface Asked {
   readonly path: string;
@@ -68,6 +75,7 @@ function showAbsent({
   leftOut = [],
   needs = { scores: [], parts: [] },
   enter = () => ({ added: [] }),
+  me = ITS_COORDINATOR,
 }: {
   readonly absent?: readonly object[];
   readonly refused?: readonly object[];
@@ -79,6 +87,7 @@ function showAbsent({
   /** What the test they were absent from needs of each candidate. */
   readonly needs?: ExaminationInFull["candidate_needs"];
   readonly enter?: (sent: number) => unknown;
+  readonly me?: Me;
 } = {}): { readonly host: HTMLElement; readonly asked: readonly Asked[] } {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 12, 8) });
   onTestFinished(() => {
@@ -107,7 +116,7 @@ function showAbsent({
   });
   const { host } = showScreen(
     <Toasts>
-      <AbsentCandidates id={CLOSED.id} me={COORDINATOR} />
+      <AbsentCandidates id={CLOSED.id} me={me} />
     </Toasts>,
   );
   return { host, asked };
@@ -325,6 +334,34 @@ test("of several rooms one is asked for before anybody is entered", async () => 
 
   await expect.poll(() => asked).toHaveLength(1);
   expect(asked[0]?.body).toMatchObject({ room: "Lab 3" });
+});
+
+test("of several rooms only those that one is assigned to are offered, and whoever is to none reads who assigns them", async () => {
+  const roomsFor = async (...own: readonly string[]) => {
+    const { host } = showAbsent({
+      rooms: ["Lab 2", "Lab 3"],
+      me: {
+        ...COORDINATOR,
+        assignments: own.map((room) => ({ examination: MAKE_UP.id, room })),
+      },
+    });
+    press(await shownButton(host, entering(3, MAKE_UP.title)));
+    await shownButton(host, entering(3, "Lab 3"));
+    return {
+      rooms: ["Lab 2", "Lab 3"].filter((room) =>
+        host.textContent.includes(room),
+      ),
+      told: host.querySelector("[role=alert]")?.textContent,
+    };
+  };
+  expect(await roomsFor("Lab 3")).toEqual({
+    rooms: ["Lab 3"],
+    told: undefined,
+  });
+  expect(await roomsFor()).toEqual({
+    rooms: ["Lab 2", "Lab 3"],
+    told: EXAMINATIONS.moves.toBeAssigned(MAKE_UP.title),
+  });
 });
 
 /** platform/staff-interface/examinations#Answer lost on the way */

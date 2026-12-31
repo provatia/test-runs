@@ -4,6 +4,7 @@ export const ENGLISH = {
   styles: {
     strong: "Bold",
     em: "Italic",
+    underline: "Underline",
     sup: "Superscript",
     sub: "Subscript",
   },
@@ -48,5 +49,8 @@ export const ENGLISH = {
     media:
       "The sound or the video was left out. Insert it here from a file of its own.",
     kept: "What was kept as it is there was put in as its words.",
+    strike: "The strike-through was left out.",
+    color:
+      "The colour or the highlight was left out. Mark the words otherwise, such as with an underline.",
   },
 };

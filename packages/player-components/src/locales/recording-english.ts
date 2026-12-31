@@ -18,6 +18,11 @@ export const ENGLISH_RECORDING = {
   /** For an interaction without time to prepare. */
   listeningUnprepared:
     "Listen first. There is no time to prepare: speak as soon as it has ended.",
+  /** Where the recording waits for the candidate to play it. */
+  playFirst:
+    "Press Play to listen first. Your preparation starts after the recording.",
+  playFirstUnprepared:
+    "Press Play to listen first. There is no time to prepare: speak as soon as it has ended.",
   preparing: (seconds: number) =>
     `Prepare your answer. Recording starts in ${counted(seconds, "second")}.`,
   recording: (seconds: number) =>

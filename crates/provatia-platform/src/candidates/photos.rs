@@ -429,7 +429,7 @@ pub(crate) fn sealing_context(organization: OrganizationId, record: CandidateRec
         (status = 413, description = "The body has not arrived within 10 minutes: `body_too_slow`"),
         (status = 415, description = "The body is not `image/jpeg` or `image/png`: `unsupported_media_type`"),
         (status = 422, description = "The body is not a JPEG or a PNG image of at most 10 MiB and 10,000 pixels on a side, which `errors` names as `photo`: `invalid_request`"),
-        (status = 503, description = "The database did not answer in time, or other files leave no room for this one: `temporarily_unavailable`; the request may be repeated"),
+        (status = 503, description = "The database was unavailable, or other files leave no room for this one: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = ["candidates:write"]), ("platform_credential" = ["candidates:write"])),
 )]

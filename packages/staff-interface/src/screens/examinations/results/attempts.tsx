@@ -129,6 +129,7 @@ export function AttemptRow({
   const words = areaStrings.results;
   const language = useLanguage();
   const { number, status, outcomes, sections_cut_short: cutShort } = attempt;
+  const rank = entry.rank?.attempt === attempt.attempt ? entry.rank : undefined;
   return (
     <Row
       title={
@@ -160,17 +161,20 @@ export function AttemptRow({
           ...(attempt.terminated ? [words.isTerminated] : []),
           ...(attempt.not_rescored ? [words.isNotRescored] : []),
           ...(entry.released_at === undefined ? [] : [words.isReleased]),
-          ...(entry.rank?.attempt === attempt.attempt
-            ? [words.rankOf(entry.rank.rank, entry.rank.ranked)]
-            : []),
-          ...(entry.rank?.attempt === attempt.attempt && entry.rank.cut
-            ? [
-                words.cutOf(
-                  entry.rank.cut.within,
-                  entry.rank.cut.entries_within,
+          ...(rank === undefined
+            ? []
+            : [
+                (rank.final ? words.rankOf : words.rankSoFar)(
+                  rank.rank,
+                  rank.ranked,
                 ),
-              ]
-            : []),
+              ]),
+          ...(rank?.cut === undefined
+            ? []
+            : [words.cutOf(rank.cut.within, rank.cut.entries_within)]),
+          ...(rank?.changed_at === undefined
+            ? []
+            : [words.rankChanged(shownMoment(rank.changed_at, language))]),
         ].join(", ")}
       </p>
       {/* A report names no attempt: the entry's first row lists them. */}

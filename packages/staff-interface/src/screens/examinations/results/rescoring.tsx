@@ -1,27 +1,37 @@
 /**
  * Rescoring an examination with what was corrected since: a question, or the
- * scoring of its test, each by one button, or with the reason why it cannot
- * be used. A question annulled in another examination is annulled here too on
- * its page.
+ * scoring of its test, each by one button, which asks why, or with the reason
+ * why it cannot be used. A question annulled in another examination is
+ * annulled here too on its page.
  */
 import type {
   CorrectedContent,
   RescoredExamination,
   Scope,
 } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { usePages } from "../../../api/lists.ts";
 import { useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
-import { RefusalNotice } from "../../../api/refusal.tsx";
-import { Button, Row } from "../../../components/index.ts";
+import {
+  detailsAt,
+  errorAt,
+  type Refusal,
+  RefusalNotice,
+} from "../../../api/refusal.tsx";
+import { Button, Modal, Row, TextField } from "../../../components/index.ts";
+import { Form } from "../../../forms/form.tsx";
 import { Listing } from "../../../lists/listing.tsx";
-import { useLanguage } from "../../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
+import { LackingResult } from "../../lacking-result.tsx";
+
+/** The lines the reason starts with. */
+const REASON_LINES = 2;
 
 /**
  * Whether `content` is a question that nothing but its points keeps from being
@@ -86,6 +96,67 @@ function CorrectedNote({
   );
 }
 
+/** Asks why the examination `id` is rescored with `content`, and rescores it. */
+function Asking({
+  id,
+  content: { id: corrected, kind, title, version },
+  onClose,
+  onRescored,
+  onOvertaken,
+}: {
+  readonly id: string;
+  readonly content: CorrectedContent;
+  readonly onClose: () => void;
+  readonly onRescored: () => void;
+  /** Says that `content` is no version to rescore with any more. */
+  readonly onOvertaken: (refusal: Refusal) => void;
+}): ReactNode {
+  const { cancel } = useStrings();
+  const words = examinationsStrings.useStrings().results;
+  const { asking } = words;
+  const rescoring = useOperation();
+  const [reason, setReason] = useState("");
+  const [name, pointer] =
+    kind === "test"
+      ? [{ test_version: version }, "/test_version"]
+      : [{ item: corrected, version }, "/version"];
+  const rescore = async () => {
+    const answer = await rescoring.answerTo<RescoredExamination>(
+      "POST",
+      `/v1/examinations/${id}/rescoring`,
+      { body: { ...name, reason } },
+    );
+    if (answer?.ok === true) {
+      onRescored();
+    } else if (answer !== undefined && detailsAt(answer, pointer).length > 0) {
+      onOvertaken(answer);
+    }
+  };
+  return (
+    <Modal title={asking.title(title)} onCancel={onClose}>
+      <Form operation={rescoring} rules={asking.rules} onSubmit={rescore}>
+        <TextField
+          label={words.reason}
+          description={asking.reasonDescription}
+          name="reason"
+          lines={REASON_LINES}
+          isRequired
+          value={reason}
+          onChange={setReason}
+          {...errorAt(rescoring.refusal, asking.rules, "/reason")}
+        />
+        <LackingResult examination={id} refusal={rescoring.refusal} />
+        <div className="provatia-dialog-actions">
+          <Button type="submit" variant="primary">
+            {words.rescore}
+          </Button>
+          <Button onPress={onClose}>{cancel}</Button>
+        </div>
+      </Form>
+    </Modal>
+  );
+}
+
 /**
  * The screen that rescores the examination `id`, for a staff member whose
  * scopes are `scopes`.
@@ -101,7 +172,8 @@ export function Rescoring({
   const path = `/v1/examinations/${id}`;
   const examination = useLoaded<RescoredExamination>(path);
   const corrected = usePages<CorrectedContent>(`${path}/corrected-content`);
-  const rescoring = useOperation();
+  const [chosen, setChosen] = useState<CorrectedContent>();
+  const [refusal, setRefusal] = useState<Refusal>();
   const navigate = useNavigate();
   const parent = {
     to: `/examinations/${id}/results`,
@@ -116,18 +188,6 @@ export function Rescoring({
       />
     );
   }
-  const rescore = async ({ kind, id: item, version }: CorrectedContent) => {
-    const rescored = await rescoring.send<RescoredExamination>(
-      "POST",
-      `${path}/rescoring`,
-      { body: kind === "test" ? { test_version: version } : { item, version } },
-    );
-    if (rescored === undefined) {
-      corrected.reload();
-    } else {
-      navigate(parent.to);
-    }
-  };
   // The list offers what the kernel accepts, unless it changed since.
   const rules = {
     invalid_request: words.correctedMeanwhile,
@@ -153,7 +213,20 @@ export function Rescoring({
         </>
       }
     >
-      <RefusalNotice refusal={rescoring.refusal} rules={rules} isOfRows />
+      <RefusalNotice refusal={refusal} rules={rules} isOfRows />
+      {chosen === undefined ? null : (
+        <Asking
+          id={id}
+          content={chosen}
+          onClose={() => setChosen(undefined)}
+          onRescored={() => navigate(parent.to)}
+          onOvertaken={(refused) => {
+            setChosen(undefined);
+            setRefusal(refused);
+            corrected.reload();
+          }}
+        />
+      )}
       <section className="staff-section">
         <h2>{words.correctedSince}</h2>
         <Listing
@@ -191,7 +264,10 @@ export function Rescoring({
                 ) : content.differences.length === 0 ? (
                   <Button
                     label={words.rescoreWith(content.title)}
-                    onPress={() => rescore(content)}
+                    onPress={() => {
+                      setRefusal(undefined);
+                      setChosen(content);
+                    }}
                   >
                     {words.rescore}
                   </Button>

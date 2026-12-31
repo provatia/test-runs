@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 
 import "@provatia/tokens/tokens.css";
@@ -9,7 +9,7 @@ import "../../../src/components/components.css";
 import { Notice } from "../../../src/components/notice.tsx";
 import { Row } from "../../../src/components/rows.tsx";
 import "../../../src/staff.css";
-import { brokenWords, showScreen } from "../../support.tsx";
+import { brokenWords, enlargeText, showScreen } from "../../support.tsx";
 
 /** At twice the text size wider than a phone in every font. */
 const LONG_WORD = "mempertanggungjawabkannya";
@@ -69,10 +69,7 @@ const PARTS: readonly (readonly [name: string, part: ReactNode])[] = [
 /** Makes the window as wide as a phone, with text at 200%. */
 async function enlargeOnPhone(): Promise<void> {
   await page.viewport(320, 640);
-  document.documentElement.style.fontSize = "200%";
-  onTestFinished(() => {
-    document.documentElement.style.fontSize = "";
-  });
+  enlargeText("200%");
 }
 
 /** platform/staff-interface/accessibility#Text enlarged on a phone */

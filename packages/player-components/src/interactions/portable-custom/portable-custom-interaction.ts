@@ -20,6 +20,7 @@ import {
 import {
   RenderingFailedEvent,
   ResponseChangedEvent,
+  ResponseKeptEvent,
   SubmitItemEvent,
 } from "../../events.js";
 import { DelayedReport } from "../delayed-report.js";
@@ -269,8 +270,9 @@ function watchTheme(element: Element, changed: () => void): () => void {
  * returns, NULL while it returns nothing, and its state, but for one that
  * cannot be read, of which the candidate and the host are told; ondone then
  * asks the host to submit the item, as an end-attempt interaction does, unless
- * the interaction is being removed. The state onready gives, and the response
- * and state read before the item is left or the interaction removed, are
+ * the interaction is being removed. The state onready gives, that of a change
+ * to no response where there was none, and the response and state read before
+ * the item is left or the interaction removed, are
  * reported where they differ from those last reported; while the item is
  * read-only, or its status is other than `interacting`, nothing is reported or
  * submitted. A change of the item's status is passed to its
@@ -357,7 +359,14 @@ class ProvatiaPortableCustomInteraction
   /** The change last told of, until it is reported. */
   #changed: Reported | undefined;
   readonly #delayed = new DelayedReport(this, () => {
-    this.#report(this.#changed?.response, this.#changed?.state);
+    const { response, state } = this.#changed ?? {};
+    if (this.#isNone(response) && this.#isNone(this.response)) {
+      // As of one that tells of a change as it starts, before any answer.
+      this.#reportChange(response, state);
+      this.dispatchEvent(new ResponseKeptEvent());
+    } else {
+      this.#report(response, state);
+    }
   });
   /** The rendering properties the interaction was last told, as their JSON. */
   #told: string | undefined;
@@ -489,14 +498,16 @@ class ProvatiaPortableCustomInteraction
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (changed.has("status")) {
+      // What was typed last counts before it is told.
+      this.#delayed.flush();
       // A closed interaction is hidden from a screen reader.
-      this.tell(({ strings: { answer, portableCustom } }) => {
+      this.tell(({ strings }) => {
         const given = valuesIn(this.response).join(", ");
         return this.status !== "closed"
           ? ""
           : given
-            ? portableCustom.answer(given)
-            : answer.none;
+            ? strings.portableCustom.answer(given)
+            : strings.answer.none;
       });
       // From the frame to what stands around it: a field would take keys on.
       const { activeElement } = this.renderRoot as ShadowRoot;
@@ -702,6 +713,11 @@ class ProvatiaPortableCustomInteraction
     return cardinality === "record"
       ? { record: null }
       : responseOf([], "identifier", cardinality);
+  }
+
+  /** Whether `response` holds no value. */
+  #isNone(response: QtiValue | undefined): boolean {
+    return isSame(response ?? this.#none, this.#none);
   }
 
   /**
