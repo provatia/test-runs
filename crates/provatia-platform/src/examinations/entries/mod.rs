@@ -31,9 +31,9 @@ pub(crate) use self::attempts::{
     ReadOutcomes, admitted_columns, awaits_given, awaits_scale, counts, is_final,
     list_answered_attempts, list_attempts_of, list_attempts_of_each, list_completed_attempts,
     list_ended_by_close, list_granting_breaks, list_kept_revisions, list_silences,
-    list_unfinalized_attempts, list_unfollowed_attempts, load_last_end, load_open_attempt,
-    update_chosen, update_completed_at, update_outcomes, update_silences, update_skipped,
-    update_told,
+    list_unfinalized_attempts, list_unfollowed_attempts, load_any_started, load_last_end,
+    load_open_attempt, update_chosen, update_completed_at, update_outcomes, update_silences,
+    update_skipped, update_told,
 };
 pub use self::attempts::{StartedAttempt, insert_attempt};
 pub(crate) use self::given_scores::remove_scores;

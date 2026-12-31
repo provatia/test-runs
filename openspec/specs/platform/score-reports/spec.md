@@ -145,7 +145,7 @@ When a value, label, range, or least score that passes, as an issued report hold
 
 #### Scenario: Score corrected after the report
 - **WHEN** an administrator corrects a score of a released result whose report shows `SCORE` 32, so that it becomes 33
-- **THEN** within 60 seconds the report shows as withdrawn on its lookup page, and a new report with another number shows 33
+- **THEN** within 60 seconds the report shows as withdrawn on its lookup page, which says that a newer one has taken its place, and a new report with another number shows 33, and the first's number with the day it was withdrawn
 
 #### Scenario: Name corrected after the report
 - **WHEN** an administrator corrects the name "Budi Santosa" of a candidate record to "Budi Santoso", whose report is issued
@@ -163,6 +163,13 @@ When a value, label, range, or least score that passes, as an issued report hold
 - **WHEN** a rescoring changes an item's outcome `RAW` that the examination does not give its candidates, and no value a report shows
 - **THEN** every report keeps its number
 
+### Requirement: Report that replaces another
+A report issued of an attempt after another was withdrawn SHALL name the number of the last withdrawn and the day it was, on its document and its lookup page. The lookup page of a withdrawn report SHALL say whether a newer one of the same result is issued, without its number.
+
+#### Scenario: First report withdrawn without another
+- **WHEN** an entry whose report is issued is withdrawn, and an employer looks its number up
+- **THEN** the page says that the report was withdrawn, and of no newer one
+
 ### Requirement: Report of a result that is final no more
 Where the result of an issued report is `final` no more, since a mark of it was let go or its cohort scores count no more (`specs/platform/cohort-scoring` "Cohort scores that count no more"), the assessment platform SHALL withdraw the report within 60 seconds, and SHALL issue another once the result is `final`. While the examination is rescored or its cohort scores are computed, it SHALL leave each report as it is, so that one whose values these leave keeps its number.
 
@@ -178,7 +185,7 @@ A report SHALL name the organisation as it was named when the report was issued.
 - **THEN** the report shows "Northfield" until the correction withdraws it, and the report issued in its place shows "Northfield Board"
 
 ### Requirement: Looking up a report
-The assessment platform SHALL return, to a request that names a report's number and carries no token and no sign-in, the values the report holds except the candidate's reference, and that it is issued, or, for a withdrawn report, that it is withdrawn and since when, and nothing more. It SHALL answer a number that names no report, or one of a report erased, with the same 404, and the lookup page SHALL then say that no report has that number.
+The assessment platform SHALL return, to a request that names a report's number and carries no token and no sign-in, the values the report holds except the candidate's reference, and that it is issued, or, for a withdrawn report, that it is withdrawn, since when, and whether a newer one is issued, and nothing more. It SHALL answer a number that names no report, or one of a report erased, with the same 404, and the lookup page SHALL then say that no report has that number.
 
 #### Scenario: Report looked up by its number
 - **WHEN** an employer opens the address in the QR code of a report that is still issued

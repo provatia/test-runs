@@ -280,6 +280,11 @@ fn lists_of_an_examination() -> Vec<FilteredList> {
             &["marks_last", "responses_item"],
         ),
         (
+            format!("/v1/examinations/{closed}"),
+            "FROM marks WHERE",
+            &["marks_last"],
+        ),
+        (
             format!("/v1/examinations/{examination}"),
             "min(released_at)",
             &["entries_released"],

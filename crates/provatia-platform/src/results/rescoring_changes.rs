@@ -112,7 +112,8 @@ pub(super) async fn begin(
     delete_held(transaction, examination).await?;
     // Neither a result that awaits a mark nor one whose processing stopped
     // holds a score that rests on it. The rescoring may give the second the
-    // others; what the first gets of them comes from a mark.
+    // others; what the first gets of them comes from a mark. One whose cohort
+    // score is being computed gets it, unless it is cancelled.
     sqlx::query(concat!(
         "INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id,
                                                entry_id, numeric_outcomes, awaited_mark, rank)
@@ -130,7 +131,8 @@ pub(super) async fn begin(
                AND ranked.attempt_id = attempt.attempt_id
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn' AND (",
         counts!("attempt"),
-        " OR attempt.processing_stopped)"
+        " OR attempt.processing_stopped OR entry.cohort_scores_due_at < 'infinity'
+                AND attempt.chosen IS DISTINCT FROM 'cancelled')"
     ))
     .bind(examination)
     .execute(transaction)
