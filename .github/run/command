@@ -1,0 +1,135 @@
+code=0
+plain() { sed 's/\x1b\[[0-9;]*m//g'; }
+# check <name> <pattern> <command ...>: runs it, prints the lines of the pattern, and keeps its failure.
+check() {
+  local name=$1 pattern=$2 ended=0; shift 2
+  "$@" > /tmp/check.log 2>&1 || ended=$?
+  echo "== $name: ended with $ended"
+  plain < /tmp/check.log | grep -E "$pattern" | cut -c1-230 | tail -30
+  if [ $ended != 0 ]; then code=1; plain < /tmp/check.log | grep -E "^error|×|✘|FAIL|Error:|panicked" | sort -u | cut -c1-230 | head -40; fi
+}
+# broken <name> <file> <old> <new> <pattern of a failed test> <command ...>: the command has to fail by a test.
+broken() {
+  local name=$1 file=$2 old=$3 new=$4 pattern=$5 ended=0; shift 5
+  python3 -I - "$file" "$old" "$new" <<'PY' || { code=1; echo "== break: $name: did not apply"; return; }
+import sys
+p,o,n=sys.argv[1:]
+t=open(p).read(); assert t.count(o)==1,(p,o,t.count(o)); open(p,"w").write(t.replace(o,n))
+PY
+  "$@" > /tmp/break.log 2>&1 || ended=$?
+  if [ $ended != 0 ] && plain < /tmp/break.log | grep -qE "$pattern"; then echo "== break: $name: caught"; else code=1; echo "== break: $name: NOT caught, ended with $ended"; fi
+  plain < /tmp/break.log | grep -E "$pattern" | sort -u | cut -c1-230 | head -6
+  git checkout -q -- packages crates
+}
+sound() { sudo apt-get install --yes --no-install-recommends pulseaudio && pulseaudio --start --exit-idle-time=-1 && pulseaudio --check; }
+VITEST='Tests +[0-9]+ failed'
+KERNEL="scripts/test-with-kernel.sh pnpm --filter"
+T='test result|panicked|FAILED|failed'
+V="$VITEST|Tests |Test Files|FAIL|MEASURED"
+P="$KERNEL ./packages/player exec vitest run --project=kernel"
+if [ "$SHARD" = 1 ]; then
+  check clippy 'warning|error' cargo clippy --locked --package provatia-kernel --package provatia-qti-runtime --all-targets -- -D warnings
+  check runtime "$T" cargo test --locked --no-fail-fast --package provatia-qti-runtime
+  export CARGO_PROFILE_DEV_OPT_LEVEL=1
+  check kernel "$T" cargo test --locked --no-fail-fast --package provatia-kernel
+elif [ "$SHARD" = 2 ]; then
+  sound
+  check player "$V" $P
+  cat > packages/player/test/kernel/measure.test.ts <<'MEASURE'
+import { findThroughShadowRoots, whenShown } from "@provatia/browser-testing/shadow-roots";
+import { startAttemptOf, suspendAttempt } from "@provatia/kernel-testing/management";
+import { SAMPLE } from "@provatia/kernel-testing/test-packages";
+import { ENGLISH } from "@provatia/player-components/locales";
+import { typeText } from "@provatia/player-testing/typing";
+import { test, vi } from "vitest";
+import "../../src/index.ts";
+import { moveTo, noticesOf, placePlayer } from "./placed-player.ts";
+
+async function until(holds: () => boolean, begun: number): Promise<number> {
+  while (!holds()) await new Promise((resolve) => setTimeout(resolve, 5));
+  return Math.round(performance.now() - begun);
+}
+
+async function essay() {
+  const { attempt, candidateSessionToken } = await startAttemptOf(SAMPLE);
+  await moveTo(candidateSessionToken, "EXTENDED_TEXT");
+  const player = placePlayer(candidateSessionToken);
+  const field = (await whenShown(player, "textarea")) as HTMLTextAreaElement;
+  const isPaused = () =>
+    (findThroughShadowRoots(player, "textarea") as HTMLTextAreaElement | undefined)?.readOnly === true;
+  const isKept = () => noticesOf(player).includes(ENGLISH.strings.notices.suspended);
+  return { attempt, player, field, isPaused, isKept };
+}
+
+test("ordinary", async () => {
+  const learnt: number[] = [];
+  const kept: number[] = [];
+  for (let turn = 0; turn < 25; turn += 1) {
+    const { attempt, player, field, isPaused, isKept } = await essay();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    typeText(field, "Iron.");
+    const begun = performance.now();
+    const suspending = suspendAttempt(attempt);
+    learnt.push(await until(isPaused, begun));
+    kept.push(await until(isKept, begun));
+    await suspending;
+    player.remove();
+  }
+  const by = (a: number, b: number) => a - b;
+  console.log(`MEASURED ordinary, ms: learnt ${learnt.sort(by).join(" ")}; kept ${kept.sort(by).join(" ")}`);
+}, 120_000);
+
+test("slowest", async () => {
+  const send = window.fetch.bind(window);
+  let hungAt = 0;
+  vi.spyOn(window, "fetch").mockImplementation((input, init) => {
+    const request = new Request(input, init);
+    const wait = new URL(request.url).searchParams.get("wait");
+    if (hungAt > 0 || !request.url.includes("/state?") || wait === null || wait === "0") {
+      return send(input, init);
+    }
+    hungAt = performance.now();
+    return new Promise((_, reject) => {
+      const signal = init?.signal ?? request.signal;
+      signal.addEventListener("abort", () => reject(signal.reason as Error));
+    });
+  });
+  const { attempt, field, isPaused, isKept } = await essay();
+  while (hungAt === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+  typeText(field, "Iron.");
+  const begun = performance.now();
+  await suspendAttempt(attempt);
+  const learnt = await until(isPaused, begun);
+  const kept = await until(isKept, begun);
+  console.log(`MEASURED slowest, ms: learnt ${learnt}; kept ${kept}; the answer to the waiting request was lost ${Math.round(begun - hungAt)} before`);
+}, 150_000);
+MEASURE
+  check measure "$V" $P test/kernel/measure.test.ts --project=kernel --reporter=default
+  rm packages/player/test/kernel/measure.test.ts
+  check controller "$V" $KERNEL ./packages/attempt-controller test
+  check lifecycle ' passed| failed|✘' scripts/test-with-kernel.sh tools/end-to-end/attempts
+else
+  sound
+  F="$P test/kernel/typing.test.ts test/kernel/recordings.test.ts test/kernel/suspension.test.ts"
+  broken "the player reads nothing as the pause comes" packages/player/src/player.ts "(snapshot.state === \"suspended\" && previous.state !== \"suspended\")" "false" "$VITEST|FAIL" $F
+  broken "the page says kept while a recording ends" packages/player/src/player.ts "(isSuspended && this.#delaying.size > 0)" "false" "$VITEST|FAIL" $F
+  C="pnpm --filter ./packages/player-components exec vitest run --project=unit"
+  N=packages/player-components/src/shell/notices.ts
+  broken "kept although an answer is held" $N "!(snapshot.isHolding || this.comments === \"saving\")" "!(this.comments === \"saving\")" "$VITEST|FAIL" $C test/unit/shell/notices.test.ts
+  broken "kept although a comment is on its way" $N "!(snapshot.isHolding || this.comments === \"saving\")" "!snapshot.isHolding" "$VITEST|FAIL" $C test/unit/shell/notices.test.ts
+  broken "told at once" $N "const UNSENT_MILLISECONDS = 1_000;" "const UNSENT_MILLISECONDS = 0;" "$VITEST|FAIL" $C test/unit/shell/notices.test.ts
+  broken "the loss said after the microphone" packages/player-components/src/interactions/recording-interaction.ts "      this.requestUpdate();
+      await this.updateComplete;
+    }
+" "      this.requestUpdate();
+    }
+" "$VITEST|FAIL" pnpm --filter ./packages/player-components exec vitest run --project=recording test/recording/recording-interaction.test.ts
+  check components "$V" pnpm --filter ./packages/player-components test
+  # The attempt controller as it was, which held every change of a suspension.
+  A=packages/attempt-controller/src/controller.ts
+  sed -i 's/version === this.#refusedAt);/version >= 0);/' $A && ! git diff --quiet $A && pnpm --filter ./packages/attempt-controller build
+  $F > /tmp/held.log 2>&1; echo "== break: held until the attempt resumes: ended with $?"
+  plain < /tmp/held.log | grep -E "$V" | sort -u | cut -c1-230 | head -14
+  git checkout -q -- packages
+fi
+exit $code
