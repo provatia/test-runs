@@ -68,6 +68,9 @@ pub struct TestStructure {
     /// Whether the [`ItemControl`] in force for any of its item references
     /// allows a review and shows the solution.
     pub shows_solutions: bool,
+    /// What its own outcome processing may take for a wrong answer, beside what
+    /// its items do.
+    pub penalty: Option<Penalty>,
     /// Its test parts.
     pub parts: Vec<PartStructure>,
 }
@@ -131,8 +134,7 @@ pub struct SectionStructure {
     /// How many of its members its `qti-selection` presents, when it has
     /// one.
     pub presented: Option<i32>,
-    /// That a wrong answer to an item it holds itself takes points away, or
-    /// may, and spares blanks where each such item does.
+    /// What a wrong answer to an item it holds itself takes, and no answer.
     pub penalty: Option<Penalty>,
 }
 
@@ -528,6 +530,7 @@ impl AssessmentTest {
         let structure = TestStructure {
             time_limits: TimeLimitsDescription::of(self.time_limits.as_ref()),
             shows_solutions: walk.shows_solutions,
+            penalty: self.penalty(walk.weighs_below_0),
             parts,
         };
         let plays_itself = plays_sound(&self.rubric_blocks)
@@ -608,6 +611,8 @@ struct SectionWalk<'s, I, S> {
     plays_sound: bool,
     /// Whether a review shows the solution at an item reference met.
     shows_solutions: bool,
+    /// Whether a weight of an item reference met is below 0.
+    weighs_below_0: bool,
     described: SectionsDescription,
 }
 
@@ -654,6 +659,7 @@ where
             context_variables: Listed::default(),
             plays_sound: false,
             shows_solutions: false,
+            weighs_below_0: false,
             described: SectionsDescription {
                 adaptive_sections: Vec::new(),
                 unresolved_items: Vec::new(),
@@ -696,6 +702,8 @@ where
                 Some(SectionMember::ItemRef(item_ref)) => {
                     let control = control.within(&item_ref.controls);
                     self.shows_solutions |= control.allow_review && control.show_solution;
+                    let mut weights = item_ref.weights.iter();
+                    self.weighs_below_0 |= weights.any(|weight| *weight.value.value() < 0.0);
                     let penalty = self.item_ref(document, item_ref);
                     let section = &mut structure[place];
                     section.penalty = Penalty::of_either(section.penalty, penalty);

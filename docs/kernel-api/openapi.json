@@ -12026,6 +12026,15 @@
           "weight"
         ]
       },
+      "Cost": {
+        "type": "string",
+        "description": "What an answer takes from the score.\n\n- `nothing`: Nothing.\n- `not_shown`: Perhaps points: the rules hold what can take some, and do not show\n  when they do.\n- `points`: Points.",
+        "enum": [
+          "nothing",
+          "not_shown",
+          "points"
+        ]
+      },
       "CreateDelivery": {
         "type": "object",
         "description": "A request to create a delivery.",
@@ -13611,19 +13620,19 @@
       },
       "PenaltyDescription": {
         "type": "object",
-        "description": "That a wrong answer takes points away, or may.",
+        "description": "That a wrong answer, or none, takes points away, or may.",
         "required": [
-          "shown",
-          "spares_blanks"
+          "wrong_answer",
+          "no_answer"
         ],
         "properties": {
-          "shown": {
-            "type": "boolean",
-            "description": "Whether each of these items shows that one does. Otherwise the rules of\none hold what can take points away, and do not show when they do."
+          "no_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a question left unanswered takes: `points` where one shows it."
           },
-          "spares_blanks": {
-            "type": "boolean",
-            "description": "Whether the documents show that no answer takes none away."
+          "wrong_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a wrong answer takes: `points` where each question of which one\ntakes some shows it."
           }
         }
       },
@@ -14940,7 +14949,7 @@
           },
           "penalty": {
             "$ref": "#/components/schemas/PenaltyDescription",
-            "description": "What a wrong answer to an item it holds itself costs; absent where the\ndocuments of its items show that none takes points away."
+            "description": "What a wrong answer to an item it holds itself takes, and no answer;\nabsent where the documents of its items show that neither takes points."
           },
           "presented": {
             "type": "integer",
@@ -15297,6 +15306,10 @@
               "$ref": "#/components/schemas/PartStructureDescription"
             },
             "description": "Its test parts."
+          },
+          "penalty": {
+            "$ref": "#/components/schemas/PenaltyDescription",
+            "description": "What the rules of the test itself may take for a wrong answer, and for\nnone, beside what those of its items do; absent where they take nothing."
           },
           "shows_solutions": {
             "type": "boolean",
