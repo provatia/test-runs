@@ -3316,7 +3316,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "The `ETag` of the result as the client read it, from its `GET` or the answer to its last scores; without it, the scores are taken on any revision",
+            "description": "The `etag` of the result as the client read it, alone, in a list, or in the answer to its last scores; without it, the scores are taken on any revision",
             "required": false,
             "schema": {
               "type": "string"
@@ -10704,6 +10704,7 @@
           "preview",
           "status",
           "revision",
+          "etag",
           "reason",
           "revised_at",
           "scored_test_version",
@@ -10756,6 +10757,10 @@
           },
           "delivery": {
             "$ref": "#/components/schemas/DeliveryId"
+          },
+          "etag": {
+            "type": "string",
+            "description": "The entity tag of the revision, as the `ETag` of the result: scores\nare supplied on it with `If-Match`."
           },
           "id": {
             "$ref": "#/components/schemas/ResultId"
