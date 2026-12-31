@@ -1,8 +1,9 @@
 /**
  * The list of an examination's candidates as a file: who is in it but not yet
  * entered is, and what the test needs of each is set. What a list would
- * change is shown first, from what to what, and the same list may be entered
- * again at any time (`specs/platform/entries` "List of candidates").
+ * change is shown first, from what to what, and done as it was shown or not
+ * at all; the same list may be entered again at any time
+ * (`specs/platform/entries` "List of candidates").
  */
 import type {
   Answer,
@@ -22,6 +23,7 @@ import {
   Rows,
   TextField,
 } from "../../components/index.ts";
+import { OTHER_HEADINGS } from "../../forms/column-names.ts";
 import { saveFile } from "../../forms/file-button.tsx";
 import { Form } from "../../forms/form.tsx";
 import {
@@ -29,6 +31,7 @@ import {
   ListEntry,
   type PreviewedList,
 } from "../../forms/list-entry.tsx";
+import { plain } from "../../language/entered-text.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   candidatesStrings,
@@ -40,6 +43,7 @@ import {
   compared,
   type ListColumn,
   type ListRow,
+  spelled,
   writeList,
 } from "../../spreadsheets/lists.ts";
 import { useToast } from "../../toast.tsx";
@@ -55,6 +59,7 @@ import {
 } from "./needs.tsx";
 import { ownRoom, type Reach } from "./reach.ts";
 import { roomsOf } from "./rooms/rooms.ts";
+import { WayToGroups } from "./way-to-groups.tsx";
 
 /** The most candidates that one request enters. */
 const CANDIDATES_AT_ONCE = 1000;
@@ -148,8 +153,38 @@ function partsNamed(
     : undefined;
 }
 
-/** What `answers` did together. */
-function together(answers: readonly TakenList[]): TakenList {
+/**
+ * The rooms among `brought` and `held` that differ in capitals, spaces, or
+ * joiners alone, one of `brought` among them, those alike beside each other.
+ */
+function alikeAmong(
+  brought: readonly string[],
+  held: readonly string[],
+): readonly string[] {
+  const spellings = new Map<string, readonly string[]>();
+  for (const room of [...held, ...brought]) {
+    const name = plain(compared(room)).replaceAll(" ", "");
+    spellings.set(name, [...(spellings.get(name) ?? []), room]);
+  }
+  return [...spellings.values()]
+    .filter(
+      (alike) =>
+        alike.length > 1 && alike.some((room) => brought.includes(room)),
+    )
+    .flat();
+}
+
+/** What a list would do, or did. */
+interface Looked extends TakenList {
+  /**
+   * The entity tag of what each part of it, as it is sent, found of its
+   * candidates.
+   */
+  readonly tags: readonly (string | undefined)[];
+}
+
+/** What `answers` did together, each of which came with its tag of `tags`. */
+function together(answers: readonly TakenList[], tags: Looked["tags"]): Looked {
   const all = (count: keyof Omit<TakenList, "changes">) =>
     answers.reduce((sum, answer) => sum + answer[count], 0);
   return {
@@ -159,14 +194,21 @@ function together(answers: readonly TakenList[]): TakenList {
     unchanged: all("unchanged"),
     withdrawn: all("withdrawn"),
     changes: answers.flatMap(({ changes }) => changes),
+    tags,
   };
 }
 
-/** `answer` to the part of a list that starts at `from`, by the list's places. */
+/** What a list did of which no part was taken. */
+const NOTHING_DONE = together([], []);
+
+/**
+ * The refusal `answer` of the part of a list that starts at `from`, by the
+ * list's places.
+ */
 function ofWhole(
-  answer: Answer<TakenList> | undefined,
+  answer: Answer<never> | undefined,
   from: number,
-): Answer<TakenList> | undefined {
+): Answer<never> | undefined {
   if (answer?.ok !== false || answer.problem?.errors === undefined) {
     return answer;
   }
@@ -184,21 +226,41 @@ function ofWhole(
   return { ...answer, problem: { ...answer.problem, errors } };
 }
 
+/** What a list that is sent was looked at as. */
+interface SentOn extends Pick<Looked, "tags"> {
+  /**
+   * Looks at it again, since something was changed, once the parts before the
+   * one that is refused did `done`.
+   */
+  readonly renew: (done: Looked) => Promise<void>;
+}
+
+/** What came of sending a list. */
+interface Sent {
+  /** The answer to the part sent last. */
+  readonly answer: Answer<unknown> | undefined;
+  /** What the parts that were taken did, or would do. */
+  readonly done: Looked;
+}
+
 /** The screen of what `list` would do. */
 function ToTake({
   list: read,
   newRooms,
+  alikeRooms,
   usualRoom,
   nameOf,
   differencesOf,
   parent,
   send,
   onLeave,
-  onAnswer,
+  onSent,
 }: {
-  readonly list: PreviewedList<TakenList>;
+  readonly list: PreviewedList<Looked>;
   /** The rooms in it that the examination does not have, where it has others. */
   readonly newRooms: readonly string[];
+  /** The rooms that it brings, and those they differ from in capitals or spaces alone. */
+  readonly alikeRooms: readonly string[];
   /** The room of those whom it gives none, if they go to one. */
   readonly usualRoom: string | undefined;
   /** The name of the candidate with `reference`. */
@@ -213,23 +275,39 @@ function ToTake({
     operation: Operation,
     rows: readonly ListRow[],
     members: object,
-  ) => Promise<Answer<TakenList> | undefined>;
+    on?: SentOn,
+  ) => Promise<Sent>;
   readonly onLeave: () => void;
-  readonly onAnswer: (answer: Answer<TakenList> | undefined) => void;
+  readonly onSent: (sent: Sent) => void;
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const { becomes, notYet } = candidatesStrings.useStrings();
-  const { others } = listEntryStrings.useStrings();
+  const { others, headings } = listEntryStrings.useStrings();
+  const groupNames = new Set(
+    [headings.groups, ...OTHER_HEADINGS.groups].map(spelled),
+  );
   const names = new Intl.ListFormat(useLanguage());
   const say = useToast();
   const taking = useOperation();
+  const looking = useOperation();
   const [reason, setReason] = useState("");
   const { file, rows, preview } = read;
+  const [looked, setLooked] = useState(preview);
+  /** What was done of it before a part was refused. */
+  const [done, setDone] = useState(NOTHING_DONE);
   const { entered, registered, unchanged, withdrawn, released, changes } =
-    preview;
+    looked;
   const { list } = words;
-  const rules = { [REASON]: words.scoreReasonRule };
+  const { problems } = strings;
+  const until = (why: string) =>
+    `${list.entered(done.entered, done.changes.length)} ${why}`;
+  const rules = {
+    [REASON]: words.scoreReasonRule,
+    precondition_failed: until(list.changedSince),
+    examination_changed: until(problems.examination_changed),
+    examination_closed: until(problems.examination_closed),
+  };
   const reasonError = errorAt(taking.refusal, rules, REASON);
   const asksReason = released > 0 || "errorMessage" in reasonError;
 
@@ -259,19 +337,31 @@ function ToTake({
   ];
   const isNothing = would.length === 0;
 
+  const renew = async (before: Looked) => {
+    setDone(before);
+    const { answer, done: found } = await send(looking, rows, {
+      preview: true,
+    });
+    if (answer?.ok === true) {
+      setLooked(found);
+    } else {
+      onSent({ answer, done: before });
+    }
+  };
   const take = async () => {
     if (asksReason && reason.trim() === "") {
       taking.refuse(REASON);
       return;
     }
-    const answer = await send(
+    const sent = await send(
       taking,
       rows,
       asksReason ? { reason: reason.trim() } : {},
+      { tags: looked.tags, renew },
     );
-    onAnswer(answer);
-    if (answer?.ok === true) {
-      const { entered: come, changes: made, unchanged: same } = answer.value;
+    onSent(sent);
+    if (sent.answer?.ok === true) {
+      const { entered: come, changes: made, unchanged: same } = sent.done;
       // A list whose first answer was lost is held already.
       say(
         come + made.length === 0
@@ -300,10 +390,25 @@ function ToTake({
     >
       <Form operation={taking} rules={rules} layout="section" onSubmit={take}>
         <AsRead list={read} />
+        {read.unread.some(
+          ({ kind, name }) =>
+            kind === "heading" && groupNames.has(spelled(name)),
+        ) ? (
+          <WayToGroups>{list.groupsUnread}</WayToGroups>
+        ) : null}
         {newRooms.length === 0 ? null : (
           <p>
             <Highlight>
               {list.newRooms(newRooms.length, names.format(newRooms))}
+            </Highlight>
+          </p>
+        )}
+        {alikeRooms.length === 0 ? null : (
+          <p>
+            <Highlight>
+              {list.alikeRooms(
+                names.format(alikeRooms.map((room) => `“${room}”`)),
+              )}
             </Highlight>
           </p>
         )}
@@ -407,7 +512,11 @@ export function CandidatesImport({
       rule: rules.reference,
       isRequired: true,
     },
-    { id: "name", headings: [headings.name], rule: words.list.nameRule },
+    {
+      id: "name",
+      headings: [headings.name],
+      rule: words.list.nameRule,
+    },
     { id: "room", headings: [headings.room], rule: rules.room },
     ...scores.map((needed) => ({
       id: scoreColumn(needed.identifier),
@@ -511,9 +620,12 @@ export function CandidatesImport({
     operation: Operation,
     rows: readonly ListRow[],
     members: object,
-  ): Promise<Answer<TakenList> | undefined> => {
+    on?: SentOn,
+  ): Promise<Sent> => {
     const candidates = rows.map(candidateOf);
     const taken: TakenList[] = [];
+    const tags: (string | undefined)[] = [];
+    let last: Answer<TakenList> | undefined;
     for (let from = 0; from < rows.length; from += CANDIDATES_AT_ONCE) {
       const answer = await operation.answerTo<TakenList>(
         "POST",
@@ -523,14 +635,24 @@ export function CandidatesImport({
             ...members,
             candidates: candidates.slice(from, from + CANDIDATES_AT_ONCE),
           },
+          ...(on === undefined
+            ? {}
+            : {
+                changes: {
+                  tag: on.tags[taken.length],
+                  renew: () => on.renew(together(taken, tags)),
+                },
+              }),
         },
       );
       if (answer?.ok !== true) {
-        return ofWhole(answer, from);
+        return { answer: ofWhole(answer, from), done: together(taken, tags) };
       }
+      last = answer;
       taken.push(answer.value);
+      tags.push(answer.tag);
     }
-    return { ok: true, value: together(taken) };
+    return { answer: last, done: together(taken, tags) };
   };
   const save = async (listed: readonly Entry[]) => {
     const workbook = await writeList(
@@ -550,25 +672,27 @@ export function CandidatesImport({
   };
   const rooms = roomsOf(examination, [], language).map(({ name }) => name);
   const newRoomsOf = (rows: readonly ListRow[]) =>
-    rooms.length === 0
-      ? []
-      : [...new Set(rows.map(({ cells }) => cells["room"] ?? ""))].filter(
-          (room) => room !== "" && !rooms.includes(room),
-        );
+    [...new Set(rows.map(({ cells }) => cells["room"] ?? ""))].filter(
+      (room) => room !== "" && !rooms.includes(room),
+    );
   const parent = {
     to: `/examinations/${examination.id}/candidates`,
     title: words.entries,
   };
   return (
-    <ListEntry<TakenList>
+    <ListEntry<Looked>
       parent={parent}
       columns={columns}
       rowKey="reference"
-      check={(checking, { rows }) => send(checking, rows, { preview: true })}
+      check={async (checking, { rows }) => {
+        const { answer, done } = await send(checking, rows, { preview: true });
+        return answer?.ok === true ? { ok: true, value: done } : answer;
+      }}
       confirm={(list, leave, answered) => (
         <ToTake
           list={list}
-          newRooms={newRoomsOf(list.rows)}
+          newRooms={rooms.length === 0 ? [] : newRoomsOf(list.rows)}
+          alikeRooms={alikeAmong(newRoomsOf(list.rows), rooms)}
           usualRoom={
             own !== "" && list.rows.some(({ cells }) => lacksRoom(cells))
               ? own
@@ -579,10 +703,13 @@ export function CandidatesImport({
           parent={parent}
           send={send}
           onLeave={leave}
-          onAnswer={(answer) => {
+          onSent={({ answer, done }) => {
             // Of a long list, the parts before a refused one are taken.
             onTaken();
-            answered(answer);
+            answered(
+              answer,
+              words.list.entered(done.entered, done.changes.length),
+            );
           }}
         />
       )}

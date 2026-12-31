@@ -9,6 +9,7 @@ use axum::http::HeaderValue;
 use provatia_api::MAX_PACKAGE_BYTES;
 use provatia_service::Background;
 use provatia_service::notifications::{self, Waiting};
+use provatia_service::outages::Noting;
 use provatia_service::sealing::SealingKeys;
 use reqwest::Url;
 use sqlx::PgPool;
@@ -31,16 +32,8 @@ use crate::turns::SharedTurns;
 use crate::worker::process_due;
 use crate::{outages, pictures, results};
 
-/// What the endpoints share: the database and its outbox; the requests
-/// waiting for its changes; what goes on beside the requests until the last
-/// clone is dropped, which wakes those that wait, follows the kernel's events,
-/// and processes the queue; the key the secrets it holds are sealed under; the
-/// assessment platform's own origin and the staff interface's base URL; the
-/// kernel, and what it answered that is kept: the descriptions of content, the
-/// numbers of the items of tests, and the open attempts of the examinations
-/// observed; the bytes of packages held at once;
-/// and the passwords hashed and the photos made at once.
-/// A clone shares them: the router makes several for each request.
+/// What the endpoints share. A clone shares it: the router makes several for
+/// each request.
 #[derive(Debug, Clone)]
 pub struct ApiState(Arc<Shared>);
 
@@ -48,9 +41,17 @@ pub struct ApiState(Arc<Shared>);
 #[derive(Debug)]
 pub struct Shared {
     pub(crate) database: Database,
+    /// The requests that wait for a change of the database.
     pub(crate) waiting: Arc<Waiting<Subject>>,
+    /// What goes on beside the requests until the last clone is dropped: it
+    /// wakes those that wait, follows the kernel's events, and processes the
+    /// queue.
     _background: Vec<Background>,
+    /// The notes that the instance serves.
+    pub(crate) noting: Noting,
+    /// The keys that seal the secrets in the database.
     pub(crate) secret_keys: SealingKeys,
+    /// The assessment platform's own origin.
     pub(crate) origin: HeaderValue,
     pub(crate) public_url: PublicUrl,
     pub(crate) kernel: Kernel,
@@ -92,8 +93,9 @@ impl ApiState {
     ///
     /// # Errors
     ///
-    /// Returns the database's error when the connection of the outbox or of
-    /// the listener cannot be opened.
+    /// Returns the database's error when the connection of the outbox or of the
+    /// listener cannot be opened, or when it cannot be noted that the instance
+    /// serves.
     ///
     /// # Panics
     ///
@@ -113,7 +115,7 @@ impl ApiState {
             configuration.secret_keys.clone(),
         );
         let lags = Lags::default();
-        let descriptions = Arc::new(Descriptions::default());
+        let descriptions = Arc::clone(&kernel.descriptions);
         let numberings = Arc::new(Numberings::default());
         let following = Following {
             database: database.clone(),
@@ -126,7 +128,6 @@ impl ApiState {
         let noting = outages::keep_noting(database.pool().clone()).await?;
         let background = vec![
             listening,
-            noting,
             Background::start(follow_every_organization(following)),
             Background::start(process_due(database.clone(), kernel.clone())),
         ];
@@ -135,6 +136,7 @@ impl ApiState {
             database,
             waiting,
             _background: background,
+            noting,
             secret_keys: configuration.secret_keys.clone(),
             origin: HeaderValue::try_from(configuration.public_url.origin().ascii_serialization())
                 .expect("an origin is a header value"),

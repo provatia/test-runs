@@ -84,7 +84,7 @@ Each of these scopes SHALL authorise these operations:
 |---|---|
 | `admission:write` | Admitting and refusing waiting entries, and seeing their photos |
 | `invigilation:write` | Suspending, resuming, granting time, terminating, recording incidents, reading the quit password of Safe Exam Browser, and signing reports |
-| `marks:write` | Listing the examinations to mark, reading marking progress, taking, reading, and returning responses, and recording and changing marks |
+| `marks:write` | Reading what there is to mark and one's own marks, taking, reading, and returning responses, and recording and changing marks |
 
 #### Scenario: Marking with the invigilation scope
 - **WHEN** a platform credential with only `invigilation:write` takes a response to mark
@@ -98,11 +98,11 @@ The scope `coordination:write` SHALL authorise releasing an examination's start 
 - **THEN** the assessment platform refuses with 403 and names `coordination:write`
 
 ### Requirement: Write scopes of results and records
-Each of these scopes SHALL authorise these operations:
+Each scope SHALL authorise its operations:
 
 | Scope | Operations |
 |---|---|
-| `results:release` | Releasing results, turning score boards on or off, setting `candidates_may_cancel` or `score_reports` to true, or, beyond a practice examination, `results_released` or `solutions_shown` to `at_completion` |
+| `results:release` | Releasing results, lifting terminations, switching score boards, setting `candidates_may_cancel` or `score_reports` to true, or, beyond a practice examination, `results_released` or `solutions_shown` to `at_completion` |
 | `results:write` | Correcting scores, giving outcomes, rescoring, computing cohort scores again |
 | `records:delete` | Erasing candidate records and deleting closed examinations |
 

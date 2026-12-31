@@ -20,6 +20,10 @@ export interface SheetRow {
   /** The number beside the row, from 1. */
   readonly number: number;
   readonly cells: readonly string[];
+  /** The places, from 0, of the cells whose formula gives an error. */
+  readonly errors?: readonly number[];
+  /** The places, from 0, of the cells that show a date or a time. */
+  readonly dates?: readonly number[];
   /** Whether the spreadsheet hides it, as a filter does. */
   readonly isHidden?: boolean;
 }
@@ -228,6 +232,20 @@ function textOf(holder: Element): string {
     .join("");
 }
 
+/** The least whole number of more than the 15 digits that a spreadsheet keeps. */
+const SHORTENED = 1e15;
+
+/**
+ * `value`, of a cell whose format shows at least `least` digits of a whole
+ * number, or as a spreadsheet shows one of more digits than it keeps, such as
+ * `3.27301E+15`.
+ */
+function shownNumber(value: number, least: number): string {
+  return value < SHORTENED
+    ? String(value).replace(/^\d+$/, (whole) => whole.padStart(least, "0"))
+    : value.toExponential(5).toUpperCase();
+}
+
 /** The place of the column that `reference`, such as `AB12`, names, from 0. */
 function columnOf(reference: string): number {
   let place = 0;
@@ -237,12 +255,25 @@ function columnOf(reference: string): number {
   return place - 1;
 }
 
-/**
- * The least digits that each style of `styles`, by its place, shows of a whole
- * number: more than one where its format is made of zeros alone, by which a
- * number keeps those it begins with.
- */
-function digitsOf(styles: string | undefined): readonly number[] {
+/** What a style shows of a number. */
+interface Shown {
+  /**
+   * The least digits of a whole one: more than one where the format is made of
+   * zeros alone, by which a number keeps those it begins with.
+   */
+  readonly least: number;
+  /** Whether it shows the date or the time that the number counts. */
+  readonly isDate: boolean;
+}
+
+/** The formats of dates and times that no file spells out (ECMA-376-1, 18.8.30). */
+const DATES = /^(?:1[4-9]|2[0-2]|4[5-7])$/;
+
+/** What a format shows as it stands, or leaves free, or says in brackets. */
+const LITERAL = /"[^"]*"|[\\_*].|\[[^\]]*\]/g;
+
+/** What each style of `styles`, by its place, shows of a number. */
+function shownBy(styles: string | undefined): readonly Shown[] {
   if (styles === undefined) {
     return [];
   }
@@ -257,8 +288,15 @@ function digitsOf(styles: string | undefined): readonly number[] {
     ]),
   );
   return within("cellXfs").map((style) => {
-    const code = codes.get(style.getAttribute("numFmtId")) ?? "";
-    return /^0+$/.test(code) ? code.length : 1;
+    const format = style.getAttribute("numFmtId") ?? "";
+    const code = codes.get(format);
+    return {
+      least: /^0+$/.test(code ?? "") ? (code ?? "").length : 1,
+      isDate:
+        code === undefined
+          ? DATES.test(format)
+          : /[dmyhs]/i.test(code.replaceAll(LITERAL, "")),
+    };
   });
 }
 
@@ -301,28 +339,34 @@ export async function readWorkbook(file: Blob): Promise<Workbook> {
     strings === undefined
       ? []
       : [...parsed(strings).getElementsByTagNameNS("*", "si")].map(textOf);
-  const digits = digitsOf(await archive.text("xl/styles.xml"));
+  const styles = shownBy(await archive.text("xl/styles.xml"));
   const rows: SheetRow[] = [];
   let number = 0;
   for (const row of await elements(first.path, "row")) {
     number = Number(row.getAttribute("r") ?? number + 1);
     const cells: string[] = [];
+    const errors: number[] = [];
+    const dates: number[] = [];
     let place = -1;
     for (const cell of row.children) {
       const reference = cell.getAttribute("r");
       place = reference === null ? place + 1 : columnOf(reference);
       const value = cell.getElementsByTagNameNS("*", "v")[0]?.textContent ?? "";
       const type = cell.getAttribute("t") ?? "n";
-      const least = digits[Number(cell.getAttribute("s"))] ?? 1;
+      const { least = 1, isDate = false } =
+        styles[Number(cell.getAttribute("s"))] ?? {};
+      if (type === "e") {
+        errors.push(place);
+      } else if (value !== "" && (type === "d" || (type === "n" && isDate))) {
+        dates.push(place);
+      }
       cells[place] =
         type === "s"
           ? (shared[Number(value)] ?? "")
           : type === "inlineStr"
             ? textOf(cell)
             : type === "n" && value !== ""
-              ? String(Number(value)).replace(/^\d+$/, (whole) =>
-                  whole.padStart(least, "0"),
-                )
+              ? shownNumber(Number(value), least)
               : value;
     }
     if (cells.some((cell) => cell !== "")) {
@@ -330,6 +374,8 @@ export async function readWorkbook(file: Blob): Promise<Workbook> {
       rows.push({
         number,
         cells: Array.from(cells, (cell: string | undefined) => cell ?? ""),
+        ...(errors.length === 0 ? {} : { errors }),
+        ...(dates.length === 0 ? {} : { dates }),
         ...(/^(?:1|true)$/.test(row.getAttribute("hidden") ?? "")
           ? { isHidden: true }
           : {}),

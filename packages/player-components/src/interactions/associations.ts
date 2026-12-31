@@ -17,7 +17,7 @@ export interface Associable {
 }
 
 /** A pair of choice identifiers, from a source to a target where directed. */
-type Pair = readonly [string, string];
+export type Pair = readonly [string, string];
 
 /** What an interaction allows of its associations. */
 interface AssociationRules {

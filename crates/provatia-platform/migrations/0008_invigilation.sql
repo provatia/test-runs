@@ -14,7 +14,8 @@ CREATE TABLE interventions (
     entry_id        uuid        NOT NULL,
     attempt_id      text        NOT NULL,
     kind            text        NOT NULL CHECK (kind IN (
-                                    'suspension', 'resumption', 'time_grant', 'termination')),
+                                    'suspension', 'resumption', 'resumption_keeping_break',
+                                    'time_grant', 'termination')),
     unit            text,
     seconds         integer,
     -- What the assessment platform makes it for, where no one asked: it
@@ -34,6 +35,11 @@ CREATE TABLE interventions (
     kernel_key      text        NOT NULL,
     asked_at        timestamptz NOT NULL,
     recorded_at     timestamptz,
+    -- Since when a termination counts no more, and who lifted it, and why.
+    lifted_at       timestamptz,
+    lifted_by       text        CHECK (lifted_by IN ('staff_member', 'platform_credential')),
+    lifted_by_id    uuid,
+    lifting_reason  text        CHECK (char_length(lifting_reason) BETWEEN 1 AND 500),
     PRIMARY KEY (organization_id, intervention_id),
     UNIQUE (organization_id, kernel_key),
     FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE,
@@ -42,7 +48,9 @@ CREATE TABLE interventions (
                                               WHEN 'examination_resumed' THEN 'resumption'
                                               ELSE 'suspension' END),
     CHECK ((actor = 'assessment_platform') = (cause IS NOT NULL AND cause <> 'move')),
-    CHECK ((kind = 'termination' AND cause IS NULL) = (stated_reason IS NOT NULL))
+    CHECK ((kind = 'termination' AND cause IS NULL) = (stated_reason IS NOT NULL)),
+    CHECK (num_nulls(lifted_at, lifted_by, lifted_by_id, lifting_reason) IN (0, 4)),
+    CHECK (lifted_at IS NULL OR stated_reason IS NOT NULL)
 );
 
 CREATE INDEX interventions_of_entry ON interventions (organization_id, entry_id, asked_at);
@@ -51,8 +59,9 @@ CREATE INDEX interventions_unrecorded ON interventions (organization_id, attempt
 
 CALL provatia_isolate('interventions');
 
-GRANT SELECT, INSERT, UPDATE (asked_at, recorded_at), DELETE ON interventions
-    TO provatia_platform_organization;
+GRANT SELECT, INSERT, DELETE,
+      UPDATE (asked_at, recorded_at, lifted_at, lifted_by, lifted_by_id, lifting_reason)
+    ON interventions TO provatia_platform_organization;
 
 -- What an invigilator or a proctoring service records of an entry, or, with
 -- none, of a room, or, with neither, of a whole examination. Nothing changes

@@ -87,7 +87,7 @@ impl Repeated {
             let done = match template.rsplit('/').next() {
                 Some("admission") => json!({ "admitted": 0, "not_admitted": [] }),
                 Some("room-change") => json!({ "changed": 0, "left": 0 }),
-                _ => json!({ "changed": 0, "not_changed": [] }),
+                _ => json!({ "changed": 0, "on_break": 0, "not_changed": [] }),
             };
             assert_eq!(second, done, "{template}");
             assert_ne!(first, done, "{template}");
@@ -331,6 +331,10 @@ async fn ask_of_an_examination(repeated: &mut Repeated) {
     ask_of_a_key(repeated, by, this).await;
     repeated.twice(by, (&every("close"), &[this]), None).await;
     published.completed(2).await;
+    let cleared = json!({ "reason": "The telephone was not theirs" });
+    repeated
+        .twice(by, (&of_entry("termination-lifting"), one), Some(cleared))
+        .await;
     for act in ["report/signatures", "release"] {
         repeated.twice(by, (&every(act), &[this]), None).await;
     }
@@ -403,7 +407,7 @@ async fn ask_of_scoring(repeated: &mut Repeated) {
                 "/v1/examinations/{examination}/rescoring",
                 &[&rescored.published.examination],
             ),
-            Some(json!({ "item": item, "version": version })),
+            Some(json!({ "item": item, "version": version, "reason": "Wrong key" })),
         )
         .await;
 

@@ -151,6 +151,7 @@ pub(crate) fn launch_failure(failure: &LaunchError) -> &'static str {
         LaunchError::WrongIssuer => "wrong_issuer",
         LaunchError::WrongAudience => "wrong_audience",
         LaunchError::WrongAuthorizedParty => "wrong_authorized_party",
+        LaunchError::IssuedAhead => "issued_ahead",
         LaunchError::NonceMismatch => "nonce_mismatch",
         LaunchError::UnsupportedVersion(_) => "unsupported_version",
         LaunchError::UnknownDeployment(_) => "unknown_deployment",

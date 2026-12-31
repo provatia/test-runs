@@ -22,7 +22,7 @@ use utoipa::ToSchema;
 
 use super::breaks::{self, EntryBreak};
 use super::incidents::{self, Incident, IncidentQuery};
-use super::interventions::{self, Act};
+use super::interventions::{self, Act, liftings};
 use super::observation::RoomFilter;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -125,12 +125,12 @@ struct MovedTo {
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct Occurrence {
     /// What: `start_code.released`, `entry.refused`, `attempt.suspended`, `attempt.resumed`,
-    /// `attempt.time_granted`, `attempt.terminated`, `attempt.cut_off` for a
-    /// time in which nothing was heard of the candidate, `break.taken`,
-    /// `incident.recorded`, `entry.withdrawn`, `entry.reinstated`,
-    /// `entry.moved`, or `examination.closed` for a close that a request
-    /// asked for: once for the examination, and once for each attempt that it
-    /// ended.
+    /// `attempt.time_granted`, `attempt.terminated`,
+    /// `attempt.termination_lifted`, `attempt.cut_off` for a time in which
+    /// nothing was heard of the candidate, `break.taken`, `incident.recorded`,
+    /// `entry.withdrawn`, `entry.reinstated`, `entry.moved`, or
+    /// `examination.closed` for a close that a request asked for: once for the
+    /// examination, and once for each attempt that it ended.
     #[serde(rename = "type")]
     kind: &'static str,
     /// When; for a break, when it started, and for a time in which nothing
@@ -176,7 +176,7 @@ struct Occurrence {
     #[schema(required = false, nullable = false)]
     ended_by: Option<String>,
     /// Why the entry was withdrawn or reinstated, if the request said so, or
-    /// its attempt terminated.
+    /// its attempt terminated or that lifted.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     stated_reason: Option<String>,
@@ -465,7 +465,7 @@ async fn close(
 /// in no order: the refusals, the interventions, but the completion of a
 /// moved entry's attempt, which its move stands for, the incidents, the
 /// breaks, the times in which nothing was heard of a candidate, the
-/// withdrawals and reinstatements, and the moves.
+/// withdrawals and reinstatements, the terminations lifted, and the moves.
 async fn happenings(
     transaction: &mut PgConnection,
     (examination, room): (ExaminationId, Option<&str>),
@@ -481,7 +481,7 @@ async fn happenings(
     for intervention in interventions::list_recorded(transaction, entries).await? {
         let kind = match intervention.act {
             Act::Suspend => "attempt.suspended",
-            Act::Resume => "attempt.resumed",
+            Act::Resume | Act::ResumeKeepingBreak => "attempt.resumed",
             Act::GrantTime { .. } => "attempt.time_granted",
             Act::Terminate => "attempt.terminated",
         };
@@ -539,6 +539,15 @@ async fn happenings(
             entry: Some(withdrawal.entry),
             stated_reason: withdrawal.reason,
             ..blank(kind, at, withdrawal.actor)
+        });
+    }
+    for lifting in liftings::list(transaction, entries).await? {
+        let kind = EventType::AttemptTerminationLifted.name();
+        happenings.push(Occurrence {
+            entry: Some(lifting.entry),
+            attempt: Some(lifting.attempt),
+            stated_reason: Some(lifting.reason),
+            ..blank(kind, lifting.lifted_at, lifting.actor)
         });
     }
     for moved in moves::list(transaction, entries).await? {

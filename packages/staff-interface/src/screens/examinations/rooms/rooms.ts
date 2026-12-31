@@ -24,6 +24,8 @@ export interface Hours {
 /** A room of an examination. */
 export interface Room extends Hours {
   readonly name: string;
+  /** Whether its hours are its own, and not the examination's. */
+  readonly isTimed: boolean;
   /** How many candidates sit in it. */
   readonly candidates: number;
   /** Who is assigned to it itself, and not with every room. */
@@ -62,6 +64,11 @@ export function hoursOf(
   return opens_at === undefined || closes_at === undefined
     ? examination
     : { opens_at, closes_at };
+}
+
+/** Whether `entered` is an instant, and not empty or the parts of a time begun. */
+export function isInstant(entered: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}T/.test(entered);
 }
 
 /**
@@ -172,6 +179,7 @@ export function roomsOf(
   return byName(examination.rooms, ({ name }) => name, language)
     .map(({ name, entries, opens_at, closes_at }) => ({
       name,
+      isTimed: opens_at !== undefined,
       opens_at: opens_at ?? examination.opens_at,
       closes_at: closes_at ?? examination.closes_at,
       candidates: entries,

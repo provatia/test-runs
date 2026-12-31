@@ -141,9 +141,11 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "/v1/examinations/{examination}/entries/{entry}/withdrawal"
             | "/v1/examinations/{examination}/entries/{entry}/reinstatement",
         ) => Some(json!({ "reason": "Taken ill" })),
-        ("POST", "/v1/examinations/{examination}/entries/{entry}/termination") => {
-            Some(json!({ "reason": "A second telephone" }))
-        }
+        (
+            "POST",
+            "/v1/examinations/{examination}/entries/{entry}/termination"
+            | "/v1/examinations/{examination}/entries/{entry}/termination-lifting",
+        ) => Some(json!({ "reason": "A second telephone" })),
         (
             "POST",
             "/v1/examinations/{examination}/entries/{entry}/incidents"
@@ -211,12 +213,14 @@ fn marking_body(method: &Method, template: &str) -> Option<Value> {
         }),
         ("POST", "/v1/responses/{response}/marks")
         | ("PUT", "/v1/responses/{response}/own-mark") => json!({ "values": { "SCORE": 3 } }),
-        (
-            "POST",
-            "/v1/examinations/{examination}/key-confirmation"
-            | "/v1/examinations/{examination}/rescoring",
-        ) => {
+        ("POST", "/v1/examinations/{examination}/key-confirmation") => {
             json!({ "item": "itm_01m92pkxq2ebc9va3d6mefk9v4", "version": 2 })
+        }
+        ("POST", "/v1/examinations/{examination}/rescoring") => json!({
+            "item": "itm_01m92pkxq2ebc9va3d6mefk9v4", "version": 2, "reason": "Wrong key",
+        }),
+        ("POST", "/v1/examinations/{examination}/cohort-scoring") => {
+            json!({ "reason": "Two candidates were withdrawn" })
         }
         _ => return None,
     })

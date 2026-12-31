@@ -8,7 +8,7 @@ use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, Instance};
+use crate::instance::{Answer, Instance, SendChecked};
 use crate::release_at_completion::{answer, read_results, started};
 use crate::score_reports::{all_checked, issued, look_up, reports_once};
 use crate::support::{
@@ -248,6 +248,76 @@ async fn a_score_given_on_an_entry_read_before_another_gave_it_one_is_refused() 
             .await
             .expect("the audit trail");
     assert_eq!(given, 3);
+}
+
+/// platform/entries#Score given twice before the attempt
+/// platform/audit#Score replaced
+#[tokio::test]
+async fn each_score_an_entry_was_given_stands_in_its_record_and_its_outcome_in_the_trail() {
+    let (instance, rina, _) = signed_in(&[Role::Administrator]).await;
+    let stage = second_stage_package();
+    let examination = examination_with_entries(&instance, &rina, (&stage, 1), &open_window()).await;
+    let organization = organization_of(&instance).await;
+    let budi = instance
+        .staff_session(organization, "budi@example.org", &[Role::Administrator])
+        .await;
+    let entries = format!("/v1/examinations/{examination}/entries");
+    let listed = instance.read(&entries, &rina).await["data"][0].clone();
+    let entry = format!("{entries}/{}", listed["id"].as_str().expect("an entry"));
+    let list = json!({
+        "reason": "Objection 14 upheld",
+        "candidates": [{ "reference": listed["reference"], "outcomes": { "SKD": 450 } }],
+    });
+
+    let give_skd = async |value: Value| {
+        let value = json!({ "value": value });
+        let given = give(&instance, &rina, (&entry, "SKD"), value).await;
+        assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    };
+
+    give_skd(json!(350)).await;
+    give_skd(json!(350)).await;
+    let import = format!("{entries}/import");
+    let taken = instance.post(&import, &budi, &list).await;
+    assert_eq!(taken.status(), StatusCode::OK, "{}", taken.text());
+    give_skd(json!(null)).await;
+
+    let record = instance.read(&format!("{entry}/record"), &rina).await;
+    let mut ids = Vec::new();
+    for session in [&rina, &budi] {
+        ids.push(instance.read("/v1/me", session).await["id"].clone());
+    }
+    let given: Vec<Value> = (record["happenings"].as_array().expect("happenings").iter())
+        .filter(|happening| happening["type"] == "entry.score_given")
+        .map(|given| {
+            assert_eq!(given["outcome"], "SKD");
+            json!([given["actor"], given["score"], given["stated_reason"]])
+        })
+        .collect();
+    assert_eq!(
+        given,
+        [
+            json!([ids[0], 350.0, null]),
+            json!([ids[1], 450.0, "Objection 14 upheld"]),
+            json!([ids[0], null, null]),
+        ]
+    );
+    let trail = instance
+        .read("/v1/audit-records?action=outcome.supply", &rina)
+        .await;
+    let changes: Vec<&Value> = (trail["data"].as_array().expect("the audit trail").iter())
+        .map(|record| &record["changes"])
+        .collect();
+    assert_eq!(changes, [&json!([{ "field": "/outcomes/SKD" }]); 3]);
+
+    let deletion = instance.with_session(Method::DELETE, &entry, &rina);
+    let deleted = deletion.send_checked().await.status();
+    assert_eq!(deleted, StatusCode::NO_CONTENT);
+    let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM entry_scores")
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("the scores given");
+    assert_eq!(kept, 0);
 }
 
 /// platform/entries#Corrected list after the release

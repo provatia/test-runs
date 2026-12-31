@@ -4,6 +4,7 @@ import type { PropertyDeclarations, PropertyValues } from "lit";
 
 import {
   type ActiveSupports,
+  holdsRecordings,
   NO_SUPPORTS,
 } from "../accessibility/active-supports.js";
 import { AppliedPresentation } from "../accessibility/applied-presentation.js";
@@ -119,6 +120,7 @@ export abstract class FeedbackElement extends LaterElement {
         registry,
         base: new URL(base),
         locale,
+        holdsMedia: holdsRecordings(this.supports),
         unloaded: (error) => this.#report(error),
       });
       this.parts = parts;

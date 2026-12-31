@@ -3,14 +3,13 @@
 //! answer is refused, or comes after what it was asked for has changed.
 
 use std::io;
-use std::net::TcpListener;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use axum::body::Body;
-use axum::extract::RawQuery;
-use axum::response::Response;
+use axum::extract::{Path, RawQuery};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{any, delete, get, post};
 use axum::{Json, Router};
 use futures_util::{FutureExt, Stream, StreamExt, stream};
@@ -153,36 +152,111 @@ fn code(answer: &Answer) -> Value {
     answer.json::<Value>()["code"].clone()
 }
 
-/// services/operations#Kernel that never answers
-#[tokio::test]
-async fn an_import_the_kernel_never_answers_is_refused_30_seconds_after_it_is_sent() {
-    // The system accepts connections into the listener's backlog, so the
-    // import is sent and never answered.
-    let silent = TcpListener::bind("127.0.0.1:0").expect("a port");
-    let kernel = format!("http://{}", silent.local_addr().expect("an address"));
-    let instance = Instance::start(&kernel).await;
+/// An instance on a test clock, a session of an author of its organisation,
+/// what the kernel tells of each package, file, and list of content it is asked
+/// for, and the permits by which it answers a package or a file. It creates a
+/// root, and answers nothing else, such as the reads of its event log.
+async fn kernel_that_waits() -> (
+    (LocalServer, Instance),
+    String,
+    (Arc<Notify>, Arc<Semaphore>),
+) {
+    let (asked, awaited) = (Arc::new(Notify::new()), Arc::new(Semaphore::new(0)));
+    let stored = |schema: &'static str| {
+        let (asks, answers) = (Arc::clone(&asked), Arc::clone(&awaited));
+        post(async move |_: Body| {
+            asks.notify_one();
+            let answered = answers.acquire().await.expect("a kernel that answers");
+            answered.forget();
+            (StatusCode::CREATED, Json(answer(schema, json!({}))))
+        })
+    };
+    let asks = Arc::clone(&asked);
+    let silent = async move || {
+        asks.notify_one();
+        std::future::pending::<Response>().await
+    };
+    let root = answer("Root", json!({ "id": "rot_00000000000000000000000001" }));
+    let app = Router::new()
+        .route("/v1/content", get(silent))
+        .route("/v1/packages", stored("Import"))
+        .route("/v1/assets", stored("Asset"))
+        .route("/v1/roots", post((StatusCode::CREATED, Json(root))))
+        .fallback(std::future::pending::<Response>);
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let instance = Instance::start_with_test_clock(kernel.url().as_str()).await;
     let organization = instance.database.store_organization("Northfield").await;
     let session = instance
         .staff_session(organization, "rina@example.org", &[Role::Author])
         .await;
+    ((kernel, instance), session, (asked, awaited))
+}
 
-    let started = Instant::now();
-    let answer = instance
-        .with_session(Method::POST, "/v1/packages", &session)
-        .header(CONTENT_TYPE, "application/zip")
-        .body(provatia_service_testing::content::archive(
-            &provatia_service_testing::content::files(),
-        ))
-        .send_checked()
-        .await;
-    let elapsed = started.elapsed();
+/// Asserts that `sent`, for which the kernel tells `asked` that it was asked,
+/// is refused by `instance` once the kernel has been silent for `silence`, and
+/// not a second before.
+async fn assert_given_up_after(
+    silence: Duration,
+    instance: &Instance,
+    asked: &Notify,
+    sent: impl Future<Output = Answer>,
+) {
+    let mut sent = std::pin::pin!(sent);
+    let second = Duration::from_secs(1);
+    let waited = async {
+        asked.notified().await;
+        instance.advance(silence.saturating_sub(second)).await;
+        // Of the test's own clock, in which the refusal would arrive.
+        tokio::time::sleep(second / 2).await;
+    };
+    tokio::select! {
+        early = &mut sent => panic!("{} before {silence:?}: {}", early.status(), early.text()),
+        () = waited => {}
+    }
+    instance.advance(second).await;
+    let refused = sent.await;
+    assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(code(&refused), json!("kernel_unavailable"));
+}
 
-    assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(code(&answer), json!("kernel_unavailable"));
-    assert!(
-        (Duration::from_secs(30)..Duration::from_secs(40)).contains(&elapsed),
-        "the import was given up after {elapsed:?}"
-    );
+/// services/operations#Kernel that never answers
+#[tokio::test]
+async fn a_request_the_kernel_never_answers_is_refused_30_seconds_after_it_is_sent() {
+    let ((_kernel, instance), session, (asked, _)) = kernel_that_waits().await;
+
+    let listed = instance.get("/v1/content", &session);
+
+    assert_given_up_after(Duration::from_secs(30), &instance, &asked, listed).await;
+}
+
+/// services/operations#Package that takes the kernel minutes
+/// services/operations#Kernel that never answers an import
+#[tokio::test]
+async fn the_kernel_has_10_minutes_to_answer_a_package_and_a_file() {
+    let ((_kernel, instance), session, (asked, awaited)) = kernel_that_waits().await;
+
+    for (path, media_type, body) in [
+        ("/v1/packages", "application/zip", "PK"),
+        ("/v1/question-files", "text/vtt", "WEBVTT\n"),
+    ] {
+        let send = || {
+            instance
+                .with_session(Method::POST, path, &session)
+                .header(CONTENT_TYPE, media_type)
+                .body(body)
+                .send_checked()
+        };
+        let after_9_minutes = async {
+            asked.notified().await;
+            instance.advance(Duration::from_mins(9)).await;
+            awaited.add_permits(1);
+        };
+
+        let (stored, ()) = tokio::join!(send(), after_9_minutes);
+
+        assert_eq!(stored.status(), StatusCode::CREATED, "{}", stored.text());
+        assert_given_up_after(Duration::from_mins(10), &instance, &asked, send()).await;
+    }
 }
 
 /// What the kernel tells of a test is left out, and the rest is read whatever
@@ -246,6 +320,56 @@ async fn what_the_kernel_tells_of_a_test_after_1_second_is_left_out_until_the_ne
     assert!(read["candidate_needs"].is_object(), "{read}");
     let asked_again = asked.notified().now_or_never();
     assert_eq!(asked_again, None, "the kernel was asked once more");
+}
+
+/// The kernel describes the test only once a request waits, which asks again.
+///
+/// platform/admission#Test described while a candidate waits
+#[tokio::test]
+async fn a_waiting_request_ends_once_the_kernel_has_described_the_test() {
+    let (asked, is_up) = (Arc::new(Notify::new()), Arc::new(AtomicBool::new(false)));
+    let (asks, describes) = (Arc::clone(&asked), Arc::clone(&is_up));
+    let describe = async move || {
+        let is_described = describes.load(Ordering::SeqCst);
+        asks.notify_one();
+        if is_described {
+            Json(answer("ContentDescription", json!({ "title": "Planets" }))).into_response()
+        } else {
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
+    };
+    let document = r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets"><qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S" title="S" visible="true"/></qti-test-part></qti-assessment-test>"#;
+    let version = "/v1/content/{test}/versions/{version}";
+    let app = Router::new()
+        .route(&format!("{version}/description"), get(describe))
+        .route(version, get(async move || document));
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let (instance, _, _, entries) = published_entries(kernel.url().as_str(), 1).await;
+    let entered = (instance.enter(&entries[0].1).await).json_with(StatusCode::CREATED);
+    assert_eq!(entered["candidate_entry"]["test_described"], false);
+    let token = entered["entry_token"].as_str().expect("an entry token");
+    // Of the requests that were answered before.
+    let _earlier = asked.notified().now_or_never();
+
+    let waiting = instance
+        .request(
+            Method::GET,
+            "/v1/entry?seen=waiting&described=false&wait=55",
+        )
+        .header(AUTHORIZATION, format!("Bearer {token}"))
+        .send_checked();
+    let (followed, ()) = tokio::join!(
+        tokio::time::timeout(Duration::from_secs(30), waiting),
+        async {
+            asked.notified().await;
+            is_up.store(true, Ordering::SeqCst);
+        }
+    );
+
+    let followed: Value = followed.expect("an answer before the wait is over").json();
+    assert_eq!(followed["state"], "waiting");
+    assert_eq!(followed["test_described"], true, "{followed}");
+    assert_eq!(followed["questions"], 0);
 }
 
 /// platform/api-conventions#Admission while the kernel is down
@@ -390,11 +514,12 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer, [Value; 
     followed.complete(2).await;
     applied(&followed.instance, "2").await;
     let instance = followed.instance;
-    let (organization, examination): (OrganizationId, ExaminationId) =
-        sqlx::query_as("SELECT organization_id, examination_id FROM examinations")
-            .fetch_one(&instance.database.pool)
-            .await
-            .expect("the examination");
+    let (organization, examination): (OrganizationId, ExaminationId) = sqlx::query_as(
+        "UPDATE examinations SET score_reports = true RETURNING organization_id, examination_id",
+    )
+    .fetch_one(&instance.database.pool)
+    .await
+    .expect("the examination issues score reports");
     let session = instance
         .staff_session(organization, "ani@example.org", &[Role::Administrator])
         .await;
@@ -432,8 +557,8 @@ async fn staff_read_which_sections_a_cat_engine_s_failure_cut_short_and_the_cand
 {
     for (sections, exported) in [(&["S1", "S2"][..], "S1 S2"), (&[], "")] {
         let (results, export, [report, released]) = read_with_cut_short(sections).await;
-        let rows = export.columns(["sections_cut_short"]);
-        assert_eq!(rows, [[exported]]);
+        let columns = ["withdrawn_report_numbers", "sections_cut_short"];
+        assert_eq!(export.columns(columns), [["", exported]]);
         for result in results {
             assert_eq!(result["status"], "final", "{result}");
             assert_eq!(result["sections_cut_short"], json!(sections), "{result}");
@@ -450,6 +575,19 @@ async fn staff_read_which_sections_a_cat_engine_s_failure_cut_short_and_the_cand
 fn number_of(attempt: &str) -> f64 {
     let (_, number) = attempt.split_at(attempt.len() - 3);
     number.parse().expect("a number")
+}
+
+/// Makes the ranks of the one examination due, as a change of a result after
+/// its close does.
+async fn ranks_due(pool: &PgPool) {
+    sqlx::raw_sql(
+        "UPDATE examinations SET state = 'closed', closed_at = now();
+         INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
+         SELECT organization_id, examination_id, 0, now() FROM examinations",
+    )
+    .execute(pool)
+    .await
+    .expect("the ranks are due");
 }
 
 /// The third of three ranked entries holds the highest score in the kernel by
@@ -469,12 +607,7 @@ async fn an_export_gives_no_rank_beside_a_result_that_it_was_not_computed_from()
         published_entries(kernel.url().as_str(), 3).await;
     let pool = &instance.database.pool;
     rank_by_scores(pool, &entries, &[3.0, 2.0, 1.0]).await;
-    let ranks_due = "INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
-                     SELECT organization_id, examination_id, 0, now() FROM examinations";
-    sqlx::query(ranks_due)
-        .execute(pool)
-        .await
-        .expect("the ranks are due");
+    ranks_due(pool).await;
     let session = instance
         .staff_session(organization, "ani@example.org", &[Role::Administrator])
         .await;
@@ -484,8 +617,86 @@ async fn an_export_gives_no_rank_beside_a_result_that_it_was_not_computed_from()
 
     assert_eq!(export.status(), StatusCode::OK, "{}", export.text());
     assert_eq!(
-        export.columns(["rank", "within_cut"]),
-        [["1", "true"], ["2", "false"], ["", ""]]
+        export.columns(["rank", "rank_final", "within_cut"]),
+        [["1", "true", "true"], ["2", "true", "false"], ["", "", ""]]
+    );
+}
+
+/// Of five entries, the first has an attempt, and the last was withdrawn
+/// before it had one.
+///
+/// platform/results#Candidates who made no attempt in an export
+#[tokio::test]
+async fn an_export_has_a_row_for_a_candidate_without_an_attempt_where_it_is_asked_for() {
+    let results = async |query| final_results(query, |_| 3.0);
+    // The export has a column for each outcome that the description names.
+    let score = json!({ "identifier": "SCORE", "cardinality": "single", "base_type": "float" });
+    let description = answer("ContentDescription", json!({ "outcomes": [score] }));
+    let kernel = kernel_with_results(get(results)).route(
+        "/v1/content/{content}/versions/{version}/description",
+        get(async move || Json(description)),
+    );
+    let kernel = LocalServer::start(std::future::ready(kernel)).await;
+    let (instance, organization, examination, entries) =
+        published_entries(kernel.url().as_str(), 5).await;
+    let pool = &instance.database.pool;
+    rank_by_scores(pool, &entries[..1], &[3.0]).await;
+    ranks_due(pool).await;
+    sqlx::query("UPDATE examinations SET score_reports = true")
+        .execute(pool)
+        .await
+        .expect("the examination issues score reports");
+    for ((entry, _), state) in
+        entries
+            .iter()
+            .zip(["completed", "absent", "refused", "waiting", "withdrawn"])
+    {
+        sqlx::query("UPDATE entries SET state = $2, room = 'Lab ' || number WHERE entry_id = $1")
+            .bind(entry)
+            .bind(state)
+            .execute(pool)
+            .await
+            .expect("the state of the entry");
+    }
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{examination}/results/export");
+
+    let attempted = instance.get(&path, &session).await;
+    let all = instance
+        .get(&format!("{path}?without_attempt=true"), &session)
+        .await;
+
+    assert_eq!(attempted.columns(["status"]), [["final"]]);
+    let columns = [
+        "status",
+        "attempt",
+        "withdrawn",
+        "started_at",
+        "rank",
+        "rank_final",
+        "within_cut",
+        "SCORE",
+    ];
+    let rows = all.columns(columns);
+    let of_attempt = &rows[0];
+    assert_eq!(of_attempt[..3], ["final", "1", "false"]);
+    assert!(
+        of_attempt[3..].iter().all(|cell| !cell.is_empty()),
+        "{of_attempt:?}"
+    );
+    let others =
+        ["absent", "refused", "waiting"].map(|state| [state, "", "false", "", "", "", "", ""]);
+    assert_eq!(rows[1..], others);
+    let of_reports = ["withdrawn", "report_number", "withdrawn_report_numbers"];
+    let header = all.text().lines().next().expect("a header");
+    assert!(header.contains(&of_reports.join(",")), "{header}");
+    assert_eq!(all.columns(of_reports), [["false", "", ""]; 4]);
+    let rooms = all.columns(["room"]);
+    assert!(
+        rooms.iter().flatten().all(|room| room.starts_with("Lab ")),
+        "{rooms:?}"
     );
 }
 
@@ -509,12 +720,7 @@ async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
     let pool = &instance.database.pool;
     let scores: Vec<f64> = (0_u8..101).rev().map(f64::from).collect();
     rank_by_scores(pool, &entries, &scores).await;
-    let ranks_due = "INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
-                     SELECT organization_id, examination_id, 0, now() FROM examinations";
-    sqlx::query(ranks_due)
-        .execute(pool)
-        .await
-        .expect("the ranks are due");
+    ranks_due(pool).await;
     let session = instance
         .staff_session(organization, "ani@example.org", &[Role::Administrator])
         .await;
@@ -596,9 +802,9 @@ async fn an_export_ends_without_its_last_chunk_where_the_scores_were_given_again
         "UPDATE examinations SET rescorings_ended = 1",
         "UPDATE cohort_computations SET ended_at = now()",
         "INSERT INTO rescorings
-             (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
-              kernel_key, asked_at)
-         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'staff_member',
+             (organization_id, rescoring_id, examination_id, content_id, version, reason, actor,
+              actor_id, kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'Wrong key', 'staff_member',
                 gen_random_uuid(), 'corrected', now()
          FROM examinations",
     ] {
@@ -724,14 +930,13 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
     }
 }
 
-/// A package can bring a test and an item of more than the 2 MiB the kernel
-/// takes of a document alone, such as an item that holds its pictures, or one
-/// that declares thousands of outcomes. The kernel has no item to give here:
-/// none is asked for.
+/// The longest responses, to an item that declares thousands of outcomes, in a
+/// test of the longest document. No length of the item's document matters: the
+/// kernel refuses it here, and the response is to mark without it.
 ///
 /// platform/operations#Long responses to a long item
 #[tokio::test]
-async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
+async fn the_longest_responses_item_and_test_leave_a_response_to_mark() {
     let revoked = delete(async || StatusCode::NO_CONTENT);
     let result = async || {
         let essay = json!({
@@ -759,6 +964,15 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
             json!({ "title": "Red planet, essay", "outcomes": outcomes }),
         ))
     };
+    let test = r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
+      <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
+        <qti-assessment-section identifier="S" title="Planets" visible="true">
+          <qti-assessment-item-ref identifier="ESSAY" href="essay.xml"/>
+        </qti-assessment-section>
+      </qti-test-part>
+    </qti-assessment-test>"#;
+    // The kernel stores documents of at most 2 MiB.
+    let test = test.to_owned() + &" ".repeat(2 * 1024 * 1024 - test.len());
     let app = Router::new()
         .route(
             &format!("/v1/attempts/{ATTEMPT}/candidate-session-tokens"),
@@ -767,7 +981,13 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
         .route(&format!("/v1/attempts/{ATTEMPT}/result"), get(result))
         .route(
             "/v1/content/{content}/versions/1",
-            get(async || " ".repeat(2 * 1024 * 1024 + 1)),
+            get(async move |Path(content): Path<String>| {
+                if content == ITEM {
+                    Err(StatusCode::NOT_FOUND)
+                } else {
+                    Ok(test.clone())
+                }
+            }),
         )
         .route(
             "/v1/content/{content}/versions/1/description",
@@ -781,7 +1001,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
             .fetch_one(&instance.database.pool)
             .await
             .expect("a response to mark");
-    assert_eq!(held, ("Red planet, essay".to_owned(), None));
+    assert_eq!(held, ("Red planet, essay".to_owned(), Some(1)));
 }
 
 /// A kernel that has done two deletions of content, and answers what it is
@@ -802,8 +1022,9 @@ pub(crate) async fn with_two_deletions(
     for item in [1, 2] {
         // A lost deletion, older than the settling time, which a test cannot wait for.
         sqlx::query(
-            "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
-             VALUES ($1, $2, 'staff_member', gen_random_uuid(), now() - interval '1 hour')",
+            "INSERT INTO content_deletions
+               (organization_id, content_id, qti_identifier, actor, actor_id, asked_at)
+             VALUES ($1, $2, 'mars', 'staff_member', gen_random_uuid(), now() - interval '1 hour')",
         )
         .bind(organization.uuid())
         .bind(format!("itm_{item:026}"))

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { createAdministrator } from "@provatia/platform-testing/platform";
+import { ENGLISH as PLAYER } from "@provatia/player-components/locales";
 import {
   recordApiRequests,
   undescribedRequests,
@@ -25,7 +26,12 @@ import {
   releaseOthers,
   scoreInPoints,
 } from "../steps/staff.ts";
-import { questionsOf, writeQuestion, type Written } from "./questions.ts";
+import {
+  field,
+  questionsOf,
+  writeQuestion,
+  type Written,
+} from "./questions.ts";
 import { SUBJECTS } from "./subjects.ts";
 
 test.afterEach(async ({ browser }) => {
@@ -121,7 +127,122 @@ async function answerAll(
   return marked;
 }
 
+/**
+ * Questions that are typed, each with what three candidates type: the first
+ * two the right answer written otherwise than its author did, and the third a
+ * wrong one that is close to it. Before it, each types what the page `refuses`.
+ */
+const TYPED_ALIKE: readonly {
+  readonly text: string;
+  readonly label: string;
+  readonly accepted: string;
+  readonly refuses?: string;
+  readonly typed: readonly [string, string, string];
+}[] = [
+  {
+    text: "Tulis lima di bawah nol.",
+    label: QUESTION.typedNumber,
+    accepted: "-5",
+    typed: ["\u22125", "\u2013 5", "5"],
+  },
+  {
+    text: "Tulis dua setengah di bawah nol.",
+    label: QUESTION.typedNumber,
+    accepted: "-2.5",
+    refuses: "- 2,5 cm",
+    typed: ["- 2,5", "\u2212\u00a02,5", "2,5"],
+  },
+  {
+    text: "Apa ibu kota Prancis?",
+    label: QUESTION.typedText,
+    accepted: "Paris",
+    typed: ["Paris.", "PARIS", "Paris,"],
+  },
+  {
+    text: "Serangga apa yang berasal dari ulat?",
+    label: QUESTION.typedText,
+    accepted: "kupu-kupu",
+    typed: ["kupu\u2013kupu", "kupu\u2011kupu", "kupu - kupu"],
+  },
+  {
+    text: "Hari apa sesudah Kamis?",
+    label: QUESTION.typedText,
+    accepted: "Jum'at",
+    typed: ["Jum`at", "Jum\u02bcat", "Jumat"],
+  },
+];
+
 test.describe.configure({ mode: "parallel" });
+
+test("an answer typed with another dash, a space after its sign, a backtick, or a full stop has its points, one that reads otherwise has none, and one that is no number is not saved", async ({
+  browser,
+}) => {
+  const mark = crypto.randomUUID().slice(0, 8);
+  const topic = `Typed ${mark}`;
+  const title = `Typed alike ${mark}`;
+  const group = `Class typed ${mark}`;
+  const candidates = ["Eka Putri", "Rizky Pratama", "Siti Rahma"].map(
+    (name, index) => ({ name, reference: `${mark}-${String(index + 1)}` }),
+  );
+  const questionsFor = (candidate: number): readonly Written[] =>
+    TYPED_ALIKE.map(({ text, label, accepted, refuses, typed }) => ({
+      text,
+      kind: "typed",
+      points: 1,
+      write: async (page) => {
+        await field(page, label).check();
+        await field(page, QUESTION.accepted(1)).fill(accepted);
+      },
+      answer: async (page) => {
+        const box = page.getByRole("textbox");
+        if (refuses !== undefined) {
+          await box.fill(refuses);
+          await expect(
+            page.getByText(PLAYER.strings.answer.notNumber).first(),
+          ).toBeVisible();
+        }
+        await box.fill(typed[candidate] ?? accepted);
+      },
+    }));
+
+  const page = await newPage(browser);
+  await joinStaff(
+    page,
+    createAdministrator(`author.${mark}@example.org`, "Dewi Lestari"),
+  );
+  for (const question of questionsFor(0)) {
+    await writeQuestion(page, { language: "id", topic }, question);
+  }
+  await assembleTest(page, { topic, title }, TYPED_ALIKE.length);
+  await importCandidates(page, candidates, group);
+  const id = await createExamination(page, {
+    title: `Examination typed ${mark}`,
+    test: title,
+    group,
+    admitsByCode: true,
+    markers: 1,
+  });
+  const codes = await publish(page, candidates.length);
+
+  const taken: [candidate: Page, code: string, score: string][] = [];
+  for (const [index, { reference }] of candidates.entries()) {
+    const candidate = await newPage(browser);
+    const code = codes.get(reference) ?? "";
+    await enterCode(candidate, code);
+    await candidate.getByRole("button", { name: "Start" }).click();
+    await answerAll(candidate, questionsFor(index), "id");
+    await endTest(candidate);
+    await expectPage(candidate, "Done. All your answers are saved.");
+    const count = String(TYPED_ALIKE.length);
+    taken.push([candidate, code, `${index < 2 ? count : "0"} of ${count}`]);
+  }
+
+  await closeExamination(page, id);
+  await releaseOthers(page, id, candidates.length);
+  for (const [candidate, code, score] of taken) {
+    await expectResult(candidate, code, score);
+  }
+});
 
 for (const subject of SUBJECTS) {
   const { language } = subject;
@@ -212,6 +333,11 @@ for (const subject of SUBJECTS) {
       })
       .press("Enter");
     await page.getByRole("button", { name: /^Rescore with “/ }).press("Enter");
+    const why = page.getByRole("dialog");
+    await why
+      .getByRole("textbox", { name: EXAMINATIONS.results.reason, exact: true })
+      .fill("The key was wrong.");
+    await press(why, EXAMINATIONS.results.rescore);
     await expect(async () => {
       await expectResult(
         candidate,

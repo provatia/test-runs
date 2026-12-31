@@ -35,6 +35,7 @@ use crate::api::idempotency::{IdempotencyKey, reused};
 use crate::api::kernel;
 use crate::api::problem::{ApiError, Code, KernelProblems, ProblemEntry};
 use crate::id::{ItemId, TestId};
+use crate::kernel::IMPORT_SETTLING_TIME;
 use crate::records::event_type::EventType;
 use crate::records::{AuditRecord, Event, unconfirmed};
 use crate::state::ApiState;
@@ -187,7 +188,7 @@ fn imported<I: fmt::Display>(
         (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`"),
         (status = 422, description = "The kernel refused the package: `invalid_content`"),
         KernelProblems,
-        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or other imports leave no room for the package: `temporarily_unavailable`; the request may be repeated"),
+        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database was unavailable, or other imports leave no room for the package: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
 )]
@@ -225,6 +226,7 @@ pub(crate) async fn import(
         authenticated.staff_actor(),
         &kernel_key,
         &AuditRecord::new("content.import_unconfirmed", &organization),
+        IMPORT_SETTLING_TIME,
         client.import_package(archive, &kernel_key),
     )
     .await?

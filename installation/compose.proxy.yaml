@@ -25,9 +25,9 @@ services:
     image: nginx:1.31.10@sha256:a786635fd3c7b9a57ea089ab1c0713e510f3b548b65fe699ce3d59e4a926b37e
     command: [/etc/nginx/serve.sh]
     volumes:
-      # The directory and not its files, since a checkout replaces a file,
+      # The directory and not its files, since an upgrade replaces a file,
       # and a container goes on with the one it was given.
-      - ./proxy:/etc/nginx:ro
+      - ${PROVATIA_CONTAINER_FILES}/proxy:/etc/nginx:ro
       - ${PROVATIA_CERTIFICATE_DIRECTORY:?set the directory of fullchain.pem and privkey.pem}:/etc/provatia/certificates:ro
       # What a body larger than the proxy's buffers waits in.
       - proxy:/var/cache/nginx
@@ -82,7 +82,7 @@ services:
       # Python trusts a list of its own otherwise.
       REQUESTS_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
     volumes:
-      - ./proxy:/etc/nginx:ro
+      - ${PROVATIA_CONTAINER_FILES}/proxy:/etc/nginx:ro
       - ${PROVATIA_CERTIFICATE_DIRECTORY}:/etc/letsencrypt
       - *authorities
     # With their mode, without which a container that starts again finds them

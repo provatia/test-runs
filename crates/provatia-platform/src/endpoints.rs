@@ -323,6 +323,7 @@ fn examination_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(invigilation::interventions::endpoints::resume))
         .routes(routes!(invigilation::interventions::endpoints::grant_time))
         .routes(routes!(invigilation::interventions::endpoints::terminate))
+        .routes(routes!(invigilation::interventions::liftings::lift))
         .routes(routes!(
             invigilation::interventions::endpoints::suspend_each
         ))
@@ -369,6 +370,7 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(results::outcomes::give))
         .routes(routes!(results::of_attempt::get_file))
         .routes(routes!(marking::progress::examinations_to_mark))
+        .routes(routes!(marking::progress::examinations_marked))
         .routes(routes!(marking::progress::marking_progress))
         .routes(routes!(marking::markers::get, marking::markers::put))
         .routes(routes!(marking::comparison::compare))
@@ -377,6 +379,7 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(marking::taking::get))
         .routes(routes!(marking::taking::get_file))
         .routes(routes!(marking::taking::return_taken))
+        .routes(routes!(marking::marks::own::list))
         .routes(routes!(marking::marks::own::put))
         .routes(routes!(
             marking::marks::endpoints::list,

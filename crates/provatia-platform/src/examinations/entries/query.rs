@@ -150,23 +150,39 @@ pub(crate) async fn list(
     statement.build_query_as().fetch_all(transaction).await
 }
 
+/// An entry whose results are exported.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct ExportedEntry {
+    /// The entry.
+    #[sqlx(rename = "entry_id")]
+    pub(crate) id: EntryId,
+    /// When its results were released, if they were.
+    pub(crate) released_at: Option<OffsetDateTime>,
+    /// Its state.
+    pub(crate) state: EntryState,
+    /// Whether its candidate started an attempt.
+    pub(crate) attempted: bool,
+}
+
 /// The entries of `examination`, of the organisation `transaction` acts for,
-/// whose candidates started an attempt, in the order of the candidates'
-/// references, each with when its results were released, if they were, and
-/// whether it is withdrawn.
-pub(crate) async fn list_attempted_by_reference(
+/// whose candidates started an attempt, and, `with_unattempted`, those of the
+/// others that are not withdrawn, in the order of the candidates' references.
+pub(crate) async fn list_exported(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-) -> Result<Vec<(EntryId, Option<OffsetDateTime>, bool)>, sqlx::Error> {
+    with_unattempted: bool,
+) -> Result<Vec<ExportedEntry>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT entry.entry_id, entry.released_at, entry.state = 'withdrawn'
+        "SELECT entry.entry_id, entry.released_at, entry.state,
+                entry.attempt_id IS NOT NULL AS attempted
          FROM entries AS entry
              JOIN candidate_records AS record USING (organization_id, candidate_record_id)
          WHERE entry.examination_id = $1
-           AND EXISTS (SELECT FROM entry_attempts AS attempt WHERE attempt.entry_id = entry.entry_id)
+           AND (entry.attempt_id IS NOT NULL OR ($2 AND entry.state <> 'withdrawn'))
          ORDER BY record.reference COLLATE \"C\"",
     )
     .bind(examination)
+    .bind(with_unattempted)
     .fetch_all(transaction)
     .await
 }

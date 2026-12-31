@@ -9,10 +9,10 @@ use provatia_kernel_client::Client;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use super::passages;
 use super::places::{self, Place};
 use super::requests::{self, ChangedQuestion, NewQuestion};
 use super::storing::{self, Target, Written};
+use super::{files, passages};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::IdempotencyKey;
@@ -191,18 +191,15 @@ pub(crate) async fn change(
     let changed = if let Some((item, version)) = earlier(&state, organization, &once).await? {
         stored(&client, read(&client, item, Some(version)).await?).await?
     } else {
-        let (_, place, before) = read(&client, item, Some(version)).await?;
-        question.common.passage = before.common.passage;
-        let (version, place) = storing::store(
-            (&state, &client),
-            &authenticated,
-            &once,
-            (
-                Written::Question(&question),
-                Target::NextVersion(item, place),
-            ),
-        )
-        .await?;
+        let ([begun, place], latest) =
+            places::read_latest(&client, item, version, Question::read).await?;
+        question.common.passage = latest.common.passage;
+        let written = Written::Question(&question);
+        let asked = (&state, &client, organization, &once);
+        files::bring_along(asked, (&begun, &place), written).await?;
+        let written = (written, Target::NextVersion(item, place));
+        let (version, place) =
+            storing::store((&state, &client), &authenticated, &once, written).await?;
         stored(&client, (version, place, question)).await?
     };
     let location = format!("/v1/content/{}/versions/{}", changed.id, changed.version);

@@ -148,9 +148,9 @@ pub(crate) async fn take_along(
         for field in untaken {
             *left_out.entry(field).or_insert(0) += 1;
         }
-        taken.push(&*entry);
+        taken.push((&*entry, stated.id));
     }
-    entries::update_stated(transaction, &taken).await?;
+    entries::update_stated(transaction, &from.settings.title, &taken).await?;
     Ok(left_out
         .into_iter()
         .map(|(field, entries)| LeftOut { field, entries })

@@ -186,6 +186,12 @@ impl<'i> Offer<'i> {
         }
     }
 
+    /// Whether an answer may hold more than one option. Of pairs, it does not
+    /// say, since not every two go together.
+    pub(super) fn takes_several_options(&self) -> bool {
+        self.pairs.is_none() && self.most > 1
+    }
+
     /// Whether each value that a candidate can give is one of `values`. Pairs
     /// are not gone through.
     pub(super) fn is_within(&self, values: &HashSet<&str>) -> bool {

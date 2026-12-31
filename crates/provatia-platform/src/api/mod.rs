@@ -39,17 +39,16 @@ pub(crate) fn filter_text(parameter: &'static str, text: Option<&str>) -> Result
         .map_err(|error| InvalidField::new(parameter, error.to_string()))
 }
 
-/// The condition, after `AND`, that one of `columns` starts with `starting`,
-/// compared without regard to case, through the index of each. Each column
-/// holds text in lower case, in the order of its code points.
+/// The condition, after `AND`, that one of `columns` starts with the text
+/// beside it, compared without regard to case, through the index of each. Each
+/// column holds text in lower case, in the order of its code points.
 pub(crate) fn push_starting(
     statement: &mut QueryBuilder<Postgres>,
-    columns: [&'static str; 2],
-    starting: &str,
+    columns: [(&'static str, &str); 2],
 ) {
     // No text holds the last code point, a noncharacter, so a text that
     // starts with another comes before the other followed by it.
-    for (before, column) in [" AND ((", " OR ("].into_iter().zip(columns) {
+    for (before, (column, starting)) in [" AND ((", " OR ("].into_iter().zip(columns) {
         statement
             .push(before)
             .push(column)

@@ -271,6 +271,7 @@ serveAttempt(ON_BREAK, {
     ...status("suspended"),
     breaks: { seconds_left: 540, current: "gallery-break" as SaveId },
     seconds_until_delivery_end: 3600,
+    delivery_end_comes_first: true,
   },
 });
 

@@ -235,7 +235,7 @@ pub(crate) async fn update(
         (status = 204, description = "The password is changed, and the staff member's other staff sessions ended", headers(("Set-Cookie" = String, description = "The staff session's cookie from now on; the former one ends"))),
         (status = 403, description = "the current password or the code is wrong: `reauthentication_failed`"),
         (status = 422, description = "A member is missing, or the new password has fewer than 15 characters or more than 128: `invalid_request`; or the new password is a commonly used one, or made of names known of the staff member: `password_too_common`"),
-        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
+        (status = 503, description = "The database was unavailable, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = [])),
 )]
@@ -355,7 +355,7 @@ impl fmt::Debug for Confirm {
     responses(
         (status = 204, description = "The staff member confirmed who they are", headers(("Set-Cookie" = String, description = "The staff session's cookie from now on; the former one ends"))),
         (status = 403, description = "the password or the code is wrong: `reauthentication_failed`"),
-        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
+        (status = 503, description = "The database was unavailable, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = [])),
 )]

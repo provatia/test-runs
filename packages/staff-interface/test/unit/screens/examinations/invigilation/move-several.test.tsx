@@ -31,6 +31,7 @@ import {
 const WORDS = EXAMINATIONS.moves;
 const CODES = EXAMINATIONS.examinations;
 const MAKE_UP = listed("Make-up", 20);
+const REPEAT = listed("Repeat", 27);
 const REASON = "Power cut, 09:10";
 
 beforeEach(holdClock);
@@ -50,6 +51,7 @@ function observed(
     attempt: {
       id: `att_${name}`,
       state,
+      break_held: false,
       items_presented: 12,
       items_responded: 7,
       remaining_times: [{ identifier: "physics", seconds }],
@@ -127,10 +129,11 @@ function showMoves({
       return { timed_units: [{ identifier: "P1", title: "Mathematics" }] };
     }
     return path.includes("state=")
-      ? { data: path.includes("published") ? [MAKE_UP] : [] }
-      : path.endsWith(MAKE_UP.id)
-        ? { ...DRAFT, ...MAKE_UP }
-        : DRAFT;
+      ? { data: path.includes("published") ? [MAKE_UP, REPEAT] : [] }
+      : {
+          ...DRAFT,
+          ...[MAKE_UP, REPEAT].find(({ id }) => path.endsWith(id)),
+        };
   });
   const { host } = showScreen(
     <Toasts>
@@ -140,22 +143,25 @@ function showMoves({
   return { host, asked, paths };
 }
 
-/** The button that moves `count` to the make-up examination. */
-function moving(count: number): string {
-  const day = shownDay(MAKE_UP.opens_at, "en");
-  return WORDS.moveCount(count, `${MAKE_UP.title}, ${day}`);
+/** The button that moves `count` to `there`. */
+function moving(count: number, there = MAKE_UP): string {
+  const day = shownDay(there.opens_at, "en");
+  return WORDS.moveCount(count, `${there.title}, ${day}`);
 }
 
 /** Chooses the make-up examination, and why. */
 async function chooseMakeUp(host: HTMLElement): Promise<void> {
-  await expect.poll(() => host.querySelectorAll("option")).toHaveLength(2);
+  await expect.poll(() => host.querySelectorAll("option")).toHaveLength(3);
   choose(host, WORDS.to, MAKE_UP.id);
   await userEvent.fill(host.querySelector("textarea") ?? host, REASON);
 }
 
 const headingOf = (host: HTMLElement) => host.querySelector("h1")?.textContent;
 
-/** platform/staff-interface/examinations#Power cut in one room */
+/**
+ * platform/staff-interface/examinations#Power cut in one room
+ * platform/staff-interface/invigilation#Move of several, one without a connection
+ */
 test("those paused in a room are chosen, and moved to the make-up examination at once", async () => {
   const { attempt: open, ...dewi } = observed("Dewi", "in_progress", 1800);
   const since = "2027-01-11T08:12:00Z";
@@ -184,6 +190,12 @@ test("those paused in a room are chosen, and moved to the make-up examination at
   expect(host.textContent).toContain(`Paused. ${hasLeft("0:52:10")}`);
   expect(host.textContent).toContain(`${writes}. ${hasLeft("0:31:00")}`);
   expect(host.textContent).toContain(WORDS.purposeOfSeveral);
+  const lost = EXAMINATIONS.invigilation.unsaved.of(1, shownClock(since, "en"));
+  expect(host.textContent).not.toContain(lost);
+  boxes[2]?.click();
+  await expect.poll(() => host.textContent).toContain(lost);
+  boxes[2]?.click();
+  await expect.poll(() => host.textContent).not.toContain(lost);
 
   press(buttonOf(host, WORDS.moveCount(2, undefined)));
   await expect
@@ -316,6 +328,35 @@ test("a press after an answer was lost moves the rest, and nobody twice", async 
   const elsewhere = shown.indexOf(CODES.codeWithOthers("Budi"));
   expect(elsewhere).toBeGreaterThan(-1);
   expect(elsewhere).toBeLessThan(shown.indexOf("AAAA BBBB CCC2"));
+});
+
+/** platform/staff-interface/examinations#Rest who go on elsewhere */
+test("whoever was moved before the rest went elsewhere is named, with the way to their code", async () => {
+  const { host } = showMoves({
+    move: (name, sent) => {
+      if (sent === 2) {
+        throw new TypeError("Failed to fetch");
+      }
+      return { added: absentEntry(name, issued("AAAABBBBCCC2")), left_out: [] };
+    },
+  });
+  await chooseMakeUp(host);
+  press(buttonOf(host, WORDS.chooseAll(3)));
+  press(await shownButton(host, moving(3)));
+  await shownButton(host, moving(2));
+  choose(host, WORDS.to, REPEAT.id);
+  press(await shownButton(host, moving(2, REPEAT)));
+
+  await expect
+    .poll(() => headingOf(host))
+    .toBe(WORDS.movedCount(2, REPEAT.title));
+  const [link, ...others] = host.querySelectorAll(".staff-list a");
+  expect(link?.textContent).toBe(WORDS.moved("Ani", MAKE_UP.title));
+  expect(link?.getAttribute("href")).toBe(
+    `/examinations/${MAKE_UP.id}/access-codes`,
+  );
+  expect(others).toEqual([]);
+  expect(host.querySelectorAll(".staff-slips li")).toHaveLength(2);
 });
 
 test("the button keeps the focus while they are moved, and does nothing until then", async () => {

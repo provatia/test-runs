@@ -162,11 +162,7 @@ impl Answer {
             item: planned.item,
             version: attempt.scored_version(planned),
             opened,
-            maximum_score: if content.is_annulled() {
-                score.value
-            } else {
-                score.maximum
-            },
+            maximum_score: score.attainable(content),
             correct: is_right(content, &session),
             chosen_labels: presented.and_then(|(session, item)| session.chosen_labels(item)),
             correct_labels: presented

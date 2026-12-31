@@ -177,8 +177,8 @@ export type View =
   | {
       readonly page: "entry";
       readonly refusal: EntryRefusal | undefined;
-      /** Whether an access code is being checked. */
-      readonly isEntering: boolean;
+      /** The access code that is being checked, if one is. */
+      readonly entering?: string;
     }
   | {
       readonly page: "waiting";
