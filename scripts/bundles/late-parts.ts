@@ -21,12 +21,16 @@ type Bundle = Readonly<Record<string, Output>>;
  * brought each of its files, of which the part's own is the first. A link that
  * fails leaves nothing behind in WebKit, and the import takes what a link
  * brought without asking the network again, even where the answer said
- * `no-store`. Each link has a fragment of its own, since Chromium and Firefox
- * keep the failure of a link to the same URL. Safari before 17 has no
- * `modulepreload`, and tells nothing of a link of a kind it lacks.
+ * `no-store`. A part that failed asks for its files again at the next try, but
+ * not for those of a part already imported, which the page holds: without the
+ * network it could not show that part again. Each link has a fragment of its
+ * own, since Chromium and Firefox keep the failure of a link to the same URL.
+ * Safari before 17 has no `modulepreload`, and tells nothing of a link of a
+ * kind it lacks.
  */
 const LOADING = `
 const asked = new Map();
+const held = new Set();
 let count = 0;
 const ask = (file) => {
   const link = document.createElement("link");
@@ -42,14 +46,17 @@ const ask = (file) => {
 };
 export const load = async (place) => {
   const files = PARTS[place];
+  const needed = files.filter((file) => !held.has(file));
   try {
-    await Promise.all(files.map((file) => {
+    await Promise.all(needed.map((file) => {
       if (!asked.has(file)) asked.set(file, ask(file));
       return asked.get(file);
     }));
-    return await import(files[0]);
+    const part = await import(files[0]);
+    for (const file of files) held.add(file);
+    return part;
   } catch (error) {
-    for (const file of files) asked.delete(file);
+    for (const file of needed) asked.delete(file);
     throw error;
   }
 };

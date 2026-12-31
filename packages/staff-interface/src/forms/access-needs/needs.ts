@@ -21,6 +21,7 @@ export const FIRST_SUPPORTS: readonly Need[] = [
   "text-appearance",
   "high-contrast",
   "spoken",
+  "screen-reader",
 ];
 
 export const MORE_SUPPORTS: readonly Need[] = [
@@ -37,6 +38,12 @@ export const MORE_SUPPORTS: readonly Need[] = [
   "transcript",
   "sign-language",
 ];
+
+/** The supports of which a PNP document states one, by the other of the two. */
+export const INSTEAD: Readonly<Partial<Record<Need, Need>>> = {
+  spoken: "screen-reader",
+  "screen-reader": "spoken",
+};
 
 export interface EnteredSupport {
   readonly isActive: boolean;

@@ -301,7 +301,9 @@ export function ChangeExamination({
               offered
             )}
           </p>
-          {state === "closed" ? <p>{words.changePurpose}</p> : null}
+          {state === "closed" && value.first_released_at === undefined ? (
+            <p>{words.changePurpose}</p>
+          ) : null}
         </>
       }
     >

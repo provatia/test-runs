@@ -153,9 +153,9 @@ CREATE INDEX assets_object ON assets (tenant_id, digest, object_id);
 -- What each path of a root holds: one content object or one asset, so a
 -- reference by relative path within the root resolves to one thing. A path
 -- holds the versions of a content object stored at it, or the one version of
--- an item or a section placed at it, which another root stores, or the version
--- that an import found its document to be already, which another root stores
--- too, until one is stored at the path.
+-- an item or a section placed at it, which another root stores, or, until one
+-- is stored at the path, the versions stored where another root stores the one
+-- that an import found its document to be already.
 CREATE TABLE root_paths (
     tenant_id      uuid    NOT NULL,
     root_id        uuid    NOT NULL,

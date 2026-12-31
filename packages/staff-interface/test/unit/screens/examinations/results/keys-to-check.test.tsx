@@ -4,11 +4,22 @@ import { expect, test } from "vitest";
 import { ENGLISH } from "../../../../../src/locales/examinations/english.ts";
 import { INDONESIAN } from "../../../../../src/locales/examinations/indonesian.ts";
 import { ExaminationResults } from "../../../../../src/screens/examinations/results/examination-results.tsx";
-import { answerRequests, buttonOf, showScreen } from "../../../../support.tsx";
+import { NO_RESULT } from "../../../../release-counts.ts";
+import {
+  answerRequests,
+  buttonOf,
+  drawn,
+  press,
+  settle,
+  showScreen,
+} from "../../../../support.tsx";
 
 const WORDS = ENGLISH.results;
 
-/** A question with a wrong key, as whoever reads no content is told of it. */
+/**
+ * A question with a wrong key, as whoever reads no content is told of it
+ * before the close.
+ */
 const UNREAD: ReleaseCounts["keys_to_check"][number] = {
   number: 2,
   opened: 812,
@@ -40,17 +51,11 @@ async function resultsWith(
   inDoubt = 0,
 ): Promise<HTMLElement> {
   const release: ReleaseCounts = {
+    ...NO_RESULT,
     releasable: 812,
     releasable_entries: Array.from({ length: 812 }, (_, at) => `ent_${at}`),
-    releasable_with_incidents: [],
-    not_final: 0,
-    released: 0,
     results: 812,
-    not_rescored: 0,
     keys_to_check: keysToCheck,
-    keys_unchecked: [],
-    keys_counted: true,
-    wrong_options_lead: false,
     ...counts,
   };
   answerRequests((path) =>
@@ -115,12 +120,12 @@ test("the questions whose keys are to be checked stand above the results and lea
   expect(rowsOf(host)).toEqual([
     [
       "Question 2: Public policy cycle",
-      "Perhaps the key is wrong 31 chose the right answer, B. 640 chose C.",
+      "Perhaps the key is wrong 31 chose the key, B. 640 chose C.",
       "4% right",
     ],
     [
       "Costs and benefits",
-      "146 chose the right answer, “The greater benefit”. 1,260 chose “3”.",
+      "146 chose the key, “The greater benefit”. 1,260 chose “3”.",
       "18% right",
     ],
     ["Question 88: Local rules", undefined, "22% right"],
@@ -130,8 +135,29 @@ test("the questions whose keys are to be checked stand above the results and lea
   ).toEqual([WORDS.keysToCheck.title, "812 results"]);
   const link = host.querySelector("ul a");
   expect(link?.getAttribute("href")).toMatch(/\/item-bank\/itm_2$/);
-  expect(host.textContent).toContain(WORDS.keysToCheck.check);
 });
+
+/** platform/staff-interface/results#What a wrong key asks of its reader */
+test.each<[string, readonly Scope[], string]>([
+  [
+    "an administrator",
+    ["results:read", "results:write", "content:read"],
+    "If it is wrong, correct the question, then rescore.",
+  ],
+  [
+    "the role Results",
+    ["results:read"],
+    "If it is wrong, ask an administrator to correct the question and rescore.",
+  ],
+])(
+  "%s reads what a key is, and what to do about a wrong one",
+  async (_, scopes, asked) => {
+    const host = await resultsWith([WRONG_KEY], scopes);
+    expect(host.querySelector("h2 + p")?.textContent).toBe(
+      `Before you release the results, check the key of each of these questions: the answer that is scored as right. ${asked} ${WORDS.keysToCheck.everyQuestion}`,
+    );
+  },
+);
 
 /** platform/staff-interface/results#Right option nobody chose */
 test("a right option nobody chose is said so, in either language", async () => {
@@ -154,7 +180,7 @@ test("a right option nobody chose is said so, in either language", async () => {
   expect(rowsOf(host)).toEqual([
     [
       "Question 2: Public policy cycle",
-      "Perhaps the key is wrong Nobody chose the right answer, B. 28 chose C.",
+      "Perhaps the key is wrong Nobody chose the key, B. 28 chose C.",
       "0% right",
     ],
   ]);
@@ -167,12 +193,26 @@ test("a right option nobody chose is said so, in either language", async () => {
 });
 
 /** platform/staff-interface/results#Staff who read no question */
-test("staff who read no content see the number and the share alone", async () => {
-  const host = await resultsWith([UNREAD], ["results:read"]);
-  expect(rowsOf(host)).toEqual([
-    ["Question 2", "Perhaps the key is wrong ", "4% right"],
-  ]);
-  expect(host.querySelector("ul a")).toBeNull();
+test("staff who read no content see what the platform tells them of a question, which leads nowhere", async () => {
+  for (const [told, row] of [
+    [UNREAD, ["Question 2", "Perhaps the key is wrong ", "4% right"]],
+    [
+      WRONG_KEY,
+      [
+        "Question 2: Public policy cycle",
+        "Perhaps the key is wrong 31 chose the key, B. 640 chose C.",
+        "4% right",
+      ],
+    ],
+  ] as const) {
+    const host = await resultsWith([told], ["results:read"], {}, 1);
+    expect(rowsOf(host)).toEqual([row]);
+    expect(host.querySelector("ul a")).toBeNull();
+    expect(host.textContent).not.toContain(WORDS.keysToCheck.untold);
+    expect(host.textContent.includes(WORDS.keysToCheck.askToCheck)).toBe(
+      told === UNREAD,
+    );
+  }
 });
 
 /** platform/staff-interface/results#Key in doubt of a shuffled test */
@@ -205,7 +245,7 @@ test("a question corrected since leads to the rescoring, and its key is not said
     ["results:read", "results:write", "content:read"],
   );
   expect(rowsOf(host)[0]?.[1]).toBe(
-    "Perhaps the key is wrong 31 chose the right answer, B. 640 chose C. This question was corrected.",
+    "Perhaps the key is wrong 31 chose the key, B. 640 chose C. This question was corrected.",
   );
   const { ofExamination } = ENGLISH.examinations;
   const ways = [...host.querySelectorAll("li .provatia-button")];
@@ -230,14 +270,10 @@ test("staff say that a key in doubt is right, and the question goes", async () =
       ? { data: [] }
       : path.endsWith("/release")
         ? {
-            releasable_entries: [],
-            not_final: 0,
+            ...NO_RESULT,
             released: 812,
             results: 812,
             keys_to_check: sent.length === 0 ? [WRONG_KEY] : [],
-            keys_unchecked: [],
-            keys_counted: true,
-            wrong_options_lead: false,
           }
         : {
             id: "exm_1",
@@ -255,13 +291,23 @@ test("staff say that a key in doubt is right, and the question goes", async () =
   );
   await expect
     .poll(() => host.textContent)
-    .toContain(WORDS.keysToCheck.checkReleased);
+    .toContain(
+      `${WORDS.keysToCheck.checkReleased} ${WORDS.keysToCheck.ifWrong}`,
+    );
 
   const label = ENGLISH.examinations.ofExamination(
     WORDS.keysToCheck.isRight,
     "Public policy cycle",
   );
-  buttonOf(host, label).click();
+  press(buttonOf(host, label));
+  await drawn();
+  settle();
+  const dialog = document.querySelector("dialog") ?? host;
+  expect(dialog.textContent).toContain(
+    WORDS.keysToCheck.confirmTitle("Question 2: Public policy cycle"),
+  );
+  expect(sent).toEqual([]);
+  press(buttonOf(dialog, WORDS.keysToCheck.isRight));
 
   await expect
     .poll(() => host.textContent)
@@ -283,7 +329,7 @@ test("the questions that were not checked are counted, with the reason", async (
     keys_unchecked: unchecked,
   });
   expect(beside.querySelector("section")?.textContent).toContain(
-    "Not checked: 1 question with fewer than 30 scored answers, 2 questions scored by a person or another program, 3 questions without a greatest number of points, 45 questions of which every option gives points, and 10 questions scored together, as the gaps of one text are.",
+    "Keys not checked: 1 question with fewer than 30 scored answers, 2 questions scored by a person or another program, 3 questions without a greatest number of points, 45 questions of which every option gives points, and 10 questions scored together, as the gaps of one text are.",
   );
 
   const [few] = unchecked;
@@ -292,7 +338,7 @@ test("the questions that were not checked are counted, with the reason", async (
   });
   expect(alone.querySelectorAll("h2")).toHaveLength(0);
   expect(alone.textContent).toContain(
-    "Not checked: 1 question with fewer than 30 scored answers.",
+    "Keys not checked: 1 question with fewer than 30 scored answers.",
   );
 });
 

@@ -82,5 +82,6 @@ export type {
 } from "./content/response-declaration.js";
 export { ProvatiaSaveIndicator } from "./shell/save-indicator.js";
 export type { SaveIndicatorState } from "./shell/save-indicator.js";
+export { deliveryEndAhead } from "./shell/time-left.js";
 export { ProvatiaTimers } from "./shell/timers.js";
 export { ProvatiaToolbar } from "./shell/toolbar.js";

@@ -7,8 +7,37 @@ import { responseOf } from "../content/response-values.js";
 /** The lexical form of an `xs:double`, QTI's float, trimmed. */
 const DOUBLE = /^([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?|-?INF|NaN)$/;
 
-/** A decimal whose point stands where one that marks thousands would. */
-const ONE_POINT_OF_THOUSANDS = /^[+-]?[1-9]\d{0,2}\.\d{3}$/;
+/** A decimal whose mark stands where one that marks thousands would. */
+const ONE_MARK_OF_THOUSANDS = /^[+-]?[1-9]\d{0,2}([.,])\d{3}$/;
+
+/**
+ * The ways to write a number whose text a question compares, after its sign:
+ * with its decimals after a comma, and after a point, its thousands parted by
+ * the other of the two, by a space, or by the Arabic mark; whole, where a
+ * point or a comma parts thousands if it stands twice; and without a digit
+ * before its decimals.
+ */
+const NUMBERS_AS_TEXT = [
+  /^\d+([.\s\u066c]\s*(\d{3})+)*,\d*$/,
+  /^\d+([,\s\u066c]\s*(\d{3})+)*[.\u066b]\d*$/,
+  /^\d+([\s\u066c]\s*(\d{3})+)*$/,
+  /^\d{1,3}(\.\d{3}){2,}$/,
+  /^\d{1,3}(,\d{3}){2,}$/,
+  /^[.,\u066b]\d+$/,
+];
+
+/**
+ * The forms of full width, the digits of Arabic, and those of Persian and
+ * Urdu, each run with how far it stands behind its characters in ASCII.
+ */
+const BEHIND_ASCII = [
+  [/[\uff01-\uff5e]/g, 0xfee0],
+  [/[\u0660-\u0669]/g, 0x0630],
+  [/[\u06f0-\u06f9]/g, 0x06c0],
+] as const;
+
+/** The sign of a number, which a phone may type as a dash, and a space after it. */
+const MINUS = /^[-\u2010-\u2015\u2212\uff0d]\s*/;
 
 /** The digits of the number bases from 2 to 36, in order of value. */
 const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
@@ -19,6 +48,14 @@ const XHTML_ESCAPES: Readonly<Record<string, string>> = {
   "<": "&lt;",
   ">": "&gt;",
 };
+
+/**
+ * What a candidate typed for a number, `text`, without white space around it,
+ * and with a hyphen alone for its minus sign.
+ */
+function writtenNumber(text: string): string {
+  return text.trim().replace(MINUS, "-");
+}
 
 /**
  * The integer that `text` writes in the number base `base`, from 2 to 36,
@@ -48,7 +85,7 @@ function valueOf(
   declaration: ResponseDeclaration,
   base: number,
 ): string | number | undefined {
-  const written = text.trim();
+  const written = writtenNumber(text);
   switch (declaration.baseType) {
     case "integer":
       return integerOf(written, base);
@@ -65,36 +102,58 @@ function valueOf(
   }
 }
 
-/** Whether text in `language` may mark thousands with a point: "1.500". */
-function marksThousandsByPoint(language: string): boolean {
+/** Whether text in `language` may mark thousands with `mark`, as in "1.500". */
+function marksThousandsBy(mark: string, language: string): boolean {
   const locale = localeOf(language);
   return (
     locale !== undefined &&
-    new Intl.NumberFormat(locale).format(1_000_000).includes(".")
+    new Intl.NumberFormat(locale).format(1_000_000).includes(mark)
   );
+}
+
+/** The text `typed` for a number, its digits and full-width forms in ASCII. */
+function inAscii(typed: string): string {
+  return BEHIND_ASCII.reduce(
+    (text, [characters, distance]) =>
+      text.replaceAll(characters, (character) =>
+        String.fromCharCode(character.charCodeAt(0) - distance),
+      ),
+    writtenNumber(typed),
+  );
+}
+
+/** Whether the text `typed` is a number to a question that compares it. */
+export function isNumberAsText(typed: string): boolean {
+  const unsigned = inAscii(typed).replace(/^[+-]\s*/, "");
+  return NUMBERS_AS_TEXT.some((way) => way.test(unsigned));
 }
 
 /**
  * The two numbers that `typed` may stand for where one of `languages` marks
- * thousands with a point, the whole one and the decimal, each written so that
- * it stands for no other: 1500 and 1.5 for "1.500", 3142 and 3.1420 for
- * "3.142". `undefined` for a text that stands for one number, or for none.
+ * thousands with the one mark that stands in it, a point or, where the field
+ * `takesComma` before decimals, a comma: the whole one and the decimal, each
+ * written so that it stands for no other, as 1500 and 1.5 for "1.500", 3142
+ * and 3.1420 for "3.142". `undefined` for a text that stands for one number,
+ * or for none.
  */
 export function twoNumbers(
   typed: string,
   languages: readonly string[],
+  takesComma = false,
 ): readonly [whole: string, decimal: string] | undefined {
-  const text = typed.trim();
+  const text = inAscii(typed);
+  const mark = ONE_MARK_OF_THOUSANDS.exec(text)?.[1];
   if (
-    !ONE_POINT_OF_THOUSANDS.test(text) ||
-    !languages.some(marksThousandsByPoint)
+    mark === undefined ||
+    (mark === "," && !takesComma) ||
+    !languages.some((language) => marksThousandsBy(mark, language))
   ) {
     return undefined;
   }
-  const decimal = String(Number(text));
+  const decimal = String(Number(text.replace(mark, ".")));
   return [
-    text.replace(".", ""),
-    ONE_POINT_OF_THOUSANDS.test(decimal) ? `${decimal}0` : decimal,
+    text.replace(mark, ""),
+    ONE_MARK_OF_THOUSANDS.test(decimal) ? `${decimal}0` : decimal,
   ];
 }
 

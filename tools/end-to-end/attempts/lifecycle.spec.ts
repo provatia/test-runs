@@ -67,7 +67,7 @@ function typesAbout(
 }
 
 /**
- * kernel/attempts#Candidate save while suspended
+ * kernel/attempts#Submission as the examination is paused
  * kernel/results#Score above the declared maximum
  * kernel/results#Score accepted
  * kernel/results#Wrong answer key corrected
@@ -94,10 +94,9 @@ test("an attempt suspended and resumed, scored, rescored, and erased, each step 
     await suspendAttempt(attempt);
     await expect(page.getByText(SUSPENDED)).toBeVisible();
     const refused = await candidateRefusal(
-      client.save("SUM" as ItemKey, {
-        save: "save-suspended" as SaveId,
+      client.submit("SUM" as ItemKey, {
+        save: "submitted-suspended" as SaveId,
         revision: 0,
-        responses: {},
       }),
     );
     expect(refused.problem.code).toBe("attempt_suspended");

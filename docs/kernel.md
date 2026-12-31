@@ -67,7 +67,7 @@ flowchart LR
 
 ## Object store
 
-The object store holds what is too large for a row. An object is written before the transaction that names it, in a directory as far as the disk, at a key no other write uses, and never changes:
+The object store holds what is too large for a row. An object is written before the transaction that names it, and in a store that is a directory it is on the disk by then, so that a loss of power takes none that a row names. Its key is one that no other write uses, and it never changes:
 
 | Object | Key |
 |---|---|
@@ -273,11 +273,11 @@ flowchart LR
 
 ### Deadlines
 
-A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes; until then, a list of deliveries shows the delivery closed, one of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would take about 9 ms more for each, close to a second a page after an examination, while the worker completed 3,001 in 3.8 seconds ([baseline](../performance/baseline.md)). A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
+A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes: some 25 to 30 attempts of 100 questions a second on an instance ([Capacity](#capacity)), so that two instances take about a minute for 3,000 whose time ends at once. Until then, a list of deliveries shows the delivery closed, one of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would keep its reader waiting 3 to 4 seconds for a page of 100. A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
 
 ### Outages
 
-While no instance serves, candidates go on writing and nobody can give them time, so their time stands still. Every instance notes every 5 seconds in the database that it serves. The first note after more than 15 seconds without one records an outage, from the note before it to itself:
+While no instance serves, candidates go on writing and nobody can give them time, so their time stands still. Every instance notes every 5 seconds in the database that it serves. The first note after more than 15 seconds without one, by the database's clock, records an outage, from the note before it to itself, and so does the first after that clock was [set forward](installing.md#clocks) by more than 10:
 
 | What | Through an outage |
 |---|---|
@@ -287,6 +287,8 @@ While no instance serves, candidates go on writing and nobody can give them time
 | The end of a delivery with an open attempt that falls within the outage, or less than 24 hours after it | Moves by as long as the outage lasted. Every other stays, for a client to move |
 | A scheduled test part, for whoever starts after the outage | Closes later by as long as the outage lasted in it, as for those who were in it |
 | The time for which a call to a [CAT engine](#cat-engines) may fail | Leaves the outage out |
+
+A restart within 15 seconds of the last note is none, and its time is the candidates' loss. Where an instance starts so again and again, each start less than 5 minutes after the last, every one but the first ends an outage from 6 seconds on: an instance that serves leaves no longer between two notes, though one of them failed. So a restart beside another instance is none, and a kernel that crashes in a row costs the candidates the first crash, and those that last less than 6 seconds.
 
 Of an outage tell the trail of each attempt that stood still, the event `outage.ended` of every tenant ([Events](kernel-api/events.md#event-types)), and the kernel's log, by a warning with when it began, when it ended, and how many attempts were in progress. A backup holds the last note before it, so the first after its restoration records the time between.
 
@@ -331,11 +333,11 @@ sequenceDiagram
 |---|---|
 | A call fails, or answers what the section cannot take | Logs a `warning`, and sends it again after 1 second, then twice the last wait, up to 30 seconds; the attempt waits, and its time stands still but for that of a scheduled test part |
 | It still fails 10 minutes after the first failure | Ends the section with the items presented, reports it in the result, and goes on with the test |
-| A [last report](kernel-api/adaptive-tests.md#the-last-report) fails | Sends it again with waits of up to 15 minutes for 7 days, or for 10 minutes where the engine refuses it with 400 or 404; then gives it up, and logs an `error` naming [the attempt](operating.md#logs-and-telemetry) |
+| A [last report](kernel-api/adaptive-tests.md#the-last-report) fails | Sends it again with waits of up to 15 minutes for 7 days, or until the engine has refused it for 10 minutes, with 400 or 404 and no other failure between; then gives it up, and logs an `error` naming [the attempt](operating.md#logs-and-telemetry) |
 | An engine does not answer | Holds at most 8 calls to it, so that no call to another engine waits |
 | More than 8 calls to an engine wait, as when a room ends at once | Sends those that a candidate waits for before last reports and ending calls |
 | An ending call fails for 10 minutes | Sends it no more, and logs an `error` naming [what the engine still holds](operating.md#logs-and-telemetry); nothing else changes |
-| The credentials of a stage's call do not open, since their key [is lost](operating.md#losing-a-key) | Logs the queue's failure; the attempt waits until they are [given anew](kernel-api/adaptive-tests.md#credentials-given-anew). A last report and an ending call fail as those that the engine refuses |
+| The credentials of a stage's call do not open, since their key [is lost](operating.md#losing-a-key) | Logs the queue's failure; the attempt waits until they are [given anew](kernel-api/adaptive-tests.md#credentials-given-anew). A last report is sent for 7 days, and an ending call for 10 minutes, as one that the engine does not answer |
 
 The outcome variables an engine returns join those of the test and of the items its section has presented, and the attempt's result holds them, declared or not. One declared and reported without a value, with a number that is not finite, or with one outside its range awaits a score, while the test's rules read it as reported. The test and an item declare one they read `externalMachine`, by the identifier the engine gives it: `variable-identifier-ref` maps no name. What the kernel reports to an engine is the results of the items the section has presented, the minimum of the CAT 1.0 implementation guide, section 4.3.1, and not the results of the whole test that the guide recommends beside it.
 
@@ -362,6 +364,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Waiting for room for a candidate file | 25 seconds, within the 30 that the player waits beyond the time of its file | The same |
 | A statement | 30 seconds | The same |
 | A request, or work in the background, that holds a connection and hears nothing, the database server gone without closing it | 50 seconds, more than a lock and a statement may take | The request is answered `temporarily_unavailable`; the work fails, and is tried again |
+| Recording what a candidate did at an item before a client suspended the attempt | 90 seconds from the suspension: the 65 within which the player learns of it, 55 that its waiting request asks for and 10 until it gives up one whose answer was lost, and the 21 that a recording of 7 minutes takes at 750 kbit/s | `attempt_suspended`; the player holds it, and sends it once the attempt resumes |
 | Receiving a request's head, the wait of an idle connection included | 30 seconds | The connection is closed; a proxy in front keeps its idle connections for less |
 | Receiving nothing of a body, and receiving a JSON body or a QTI document | 1 minute | `request_timeout`; the request can be repeated |
 | Receiving a package or an asset | 10 minutes | `body_too_slow` |

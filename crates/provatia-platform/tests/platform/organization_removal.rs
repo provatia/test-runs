@@ -11,7 +11,7 @@ use crate::support::{KERNEL, publish};
 
 /// Adds a row of each organisation to every table that [`publish`] leaves
 /// empty, with values that satisfy the database alone.
-const FILLED: &str = "
+pub(crate) const FILLED: &str = "
     INSERT INTO staff_members (organization_id, staff_member_id, email_address, display_name, roles)
         SELECT organization_id, gen_random_uuid(), organization_id || '@example.org', 'Rina Halim', '{administrator}'
         FROM organizations;
@@ -25,8 +25,8 @@ const FILLED: &str = "
         SELECT organization_id, organization_id, 'Registry', '{results:read}', uuid_send(organization_id)
         FROM organizations;
     INSERT INTO unconfirmed_records
-            (organization_id, kernel_key, audit_record_id, recorded_at, actor, actor_id, action, resource)
-        SELECT organization_id, 'key', staff_member_id, now(), 'staff_member', staff_member_id, 'group.create', 'grp_1'
+            (organization_id, kernel_key, audit_record_id, recorded_at, due_at, actor, actor_id, action, resource)
+        SELECT organization_id, 'key', staff_member_id, now(), now(), 'staff_member', staff_member_id, 'group.create', 'grp_1'
         FROM staff_members;
     INSERT INTO kernel_outages (organization_id, ended_at, began_at)
         SELECT organization_id, now(), now() - interval '1 minute' FROM organizations;
@@ -41,8 +41,8 @@ const FILLED: &str = "
         FROM candidate_groups JOIN candidate_records USING (organization_id);
     INSERT INTO erasures (organization_id, erasure_id, candidate_record_id, candidate, accepted_at)
         SELECT organization_id, candidate_record_id, candidate_record_id, candidate, now() FROM candidate_records;
-    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly)
-        SELECT organization_id, 'tst_1', 1, 'T1', '{}' FROM organizations;
+    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly, topic_identifiers)
+        SELECT organization_id, 'tst_1', 1, 'T1', '{}', '{}' FROM organizations;
     INSERT INTO template_tests (organization_id, test_id, template)
         SELECT organization_id, 'tst_1', 'tka' FROM organizations;
     INSERT INTO question_sets (organization_id, section_id, version, qti_identifier, question_set, item_versions, answer_points)
@@ -51,8 +51,8 @@ const FILLED: &str = "
         SELECT organization_id, 'tst_1', 1, '{}' FROM organizations;
     INSERT INTO previews (organization_id, preview_id, started_at)
         SELECT organization_id, organization_id, now() FROM organizations;
-    INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
-        SELECT organization_id, 'itm_1', 'staff_member', staff_member_id, now() FROM staff_members;
+    INSERT INTO content_deletions (organization_id, content_id, qti_identifier, actor, actor_id, asked_at)
+        SELECT organization_id, 'itm_1', 'mars', 'staff_member', staff_member_id, now() FROM staff_members;
     INSERT INTO examination_items (organization_id, examination_id, qti_identifier)
         SELECT organization_id, examination_id, 'I1' FROM examinations;
     INSERT INTO staff_assignments (organization_id, staff_member_id, examination_id, room)
@@ -63,12 +63,16 @@ const FILLED: &str = "
         FROM entries;
     INSERT INTO entry_withdrawals (organization_id, entry_id, event_type, actor, actor_id, occurred_at)
         SELECT organization_id, entry_id, 'entry.withdrawn', 'staff_member', entry_id, now() FROM entries;
+    INSERT INTO entry_scores (organization_id, entry_id, outcome, value, given_by, given_at)
+        SELECT organization_id, entry_id, 'SKD', '{}', 'stf_1', now() FROM entries;
     INSERT INTO entry_attempts (organization_id, attempt_id, entry_id, started_at)
         SELECT organization_id, 'att_1', entry_id, now() FROM entries;
     INSERT INTO rankings (organization_id, examination_id, ranked)
         SELECT organization_id, examination_id, 1 FROM examinations;
     INSERT INTO entry_ranks (organization_id, entry_id, examination_id, attempt_id, rank, basis)
         SELECT organization_id, entry_id, examination_id, 'att_1', 1, '' FROM entries;
+    INSERT INTO final_ranks (organization_id, entry_id, examination_id, rank)
+        SELECT organization_id, entry_id, examination_id, 1 FROM entries;
     INSERT INTO right_answers (organization_id, examination_id)
         SELECT organization_id, examination_id FROM examinations;
     INSERT INTO admission_records (organization_id, entry_id, type, actor)
@@ -114,6 +118,8 @@ const FILLED: &str = "
     INSERT INTO idempotency_keys (organization_id, key, request_hash) SELECT organization_id, 'key', '' FROM organizations;
     INSERT INTO cohort_computations (organization_id, examination_id)
         SELECT organization_id, examination_id FROM examinations;
+    INSERT INTO cohort_scales (organization_id, examination_id, computed_at, scale)
+        SELECT organization_id, examination_id, now(), '[]' FROM examinations;
     INSERT INTO report_keys (organization_id, report_key_id, private_key, public_key, created_at)
         SELECT organization_id, organization_id, '', sha256(''), now() FROM organizations;
     INSERT INTO score_reports
@@ -122,13 +128,13 @@ const FILLED: &str = "
         FROM entries JOIN report_keys USING (organization_id);
     INSERT INTO due_reports (organization_id, entry_id) SELECT organization_id, entry_id FROM entries;
     INSERT INTO rescorings
-            (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id, kernel_key, asked_at)
-        SELECT organization_id, examination_id, examination_id, 'itm_1', 2, 'staff_member', examination_id, 'key', now()
+            (organization_id, rescoring_id, examination_id, content_id, version, reason, actor, actor_id, kernel_key, asked_at)
+        SELECT organization_id, examination_id, examination_id, 'itm_1', 2, 'Wrong key', 'staff_member', examination_id, 'key', now()
         FROM examinations;
     INSERT INTO rescoring_comparisons (organization_id, examination_id, held_for)
         SELECT organization_id, examination_id, '{}' FROM examinations;
-    INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id, entry_id, awaited_mark)
-        SELECT organization_id, examination_id, 'att_1', entry_id, false FROM entries;
+    INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id, entry_id, awaited_score, counted)
+        SELECT organization_id, examination_id, 'att_1', entry_id, false, true FROM entries;
     INSERT INTO rescoring_changes (organization_id, examination_id, position, attempt_id, entry_id)
         SELECT organization_id, examination_id, 1, 'att_1', entry_id FROM entries;";
 

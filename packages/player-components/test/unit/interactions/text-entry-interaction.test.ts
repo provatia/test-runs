@@ -562,6 +562,129 @@ test.each([
   },
 );
 
+const NUMBER_FIELD = ' data-takes="number"';
+
+/** player/rendering#Answer with a unit in a field for a number */
+test("a field for the text of a number takes no other text, and says how a number is written", async () => {
+  const { item, field, reported } = await placeField(
+    numberIn("id", "string", `${NUMBER_FIELD} string-identifier="TYPED"`),
+  );
+  expect(said(item)).toEqual([ANSWER.number]);
+  for (const typed of [
+    "\u00bd",
+    "1/2",
+    "1 1/2",
+    "50%",
+    "2,5 cm",
+    "Rp 2,5",
+    "2,5.",
+    "=2,5",
+    "- - 2,5",
+    "12 34",
+    "13.84,74",
+    "1.384.",
+    "3.000.000.5",
+    "2\u00b2",
+    "\u2461",
+    "\u0e52.\u0e55",
+    "dua",
+    ",",
+  ]) {
+    await userEvent.fill(field, typed);
+    await item.readResponses();
+    expect(reported.get("RESPONSE"), typed).toEqual({ base: null });
+    expect(reported.get("TYPED"), typed).toEqual({ base: null });
+    await expect.poll(() => said(item)).toEqual([ANSWER.notNumber]);
+    expect(item.hasUnsaved).toBe(true);
+  }
+  for (const typed of [
+    "2,5",
+    "2.5",
+    ",5",
+    "5.",
+    "+2,5",
+    "- 2,5",
+    "\u2212\u00a02,5",
+    "1.234,5",
+    "1,234.5",
+    "1234 567,5",
+    "1.234 567,5",
+    "1 234567.5",
+    "1  384,7",
+    "+ 2,5",
+    "3.000.000",
+    "3,000,000",
+    "3.000000",
+    "-3.000,000",
+    "\uff11\uff13\uff18\uff14\uff0e\uff17\uff14",
+    "\u0661\u066c\u0663\u0668\u0664\u066b\u0665",
+    "\u06f2\u066b\u06f5",
+  ]) {
+    await userEvent.fill(field, typed);
+    await item.readResponses();
+    expect(reported.get("RESPONSE")).toEqual({
+      base: { string: typed.replaceAll(/\s+/g, " ") },
+    });
+    await expect.poll(() => said(item)).toEqual([ANSWER.number]);
+    expect(item.hasUnsaved).toBe(false);
+  }
+});
+
+/** player/rendering#Comma that may mark thousands */
+test.each([
+  ["id", ENGLISH, "1.500", "1500", "1.5"],
+  ["en", ENGLISH, "1,500", "1500", "1.5"],
+  ["en", INDONESIAN, "3.142", "3142", "3.1420"],
+  ["ja", ENGLISH, "\uff11\uff0c\uff15\uff10\uff10", "1500", "1.5"],
+] as const)(
+  "in %s, a field for the text of a number asks which of two is meant",
+  async (language, locale, typed, whole, decimal) => {
+    const { item, reported } = await placeField(
+      numberIn(language, "string", NUMBER_FIELD),
+    );
+    item.locale = locale;
+    await item.updateComplete;
+    await userEvent.fill(fieldOf(item), typed);
+    await item.readResponses();
+    expect(reported.get("RESPONSE")).toEqual({ base: null });
+    await expect
+      .poll(() => said(item))
+      .toEqual([locale.strings.answer.twoNumbers(whole, decimal)]);
+    for (const written of [whole, decimal]) {
+      await userEvent.fill(fieldOf(item), written);
+      await item.readResponses();
+      expect(reported.get("RESPONSE")).toEqual({ base: { string: written } });
+    }
+  },
+);
+
+test("a decimal comma that parts no thousands in either language is asked of nobody", async () => {
+  const { item, reported } = await placeField(
+    numberIn("id", "string", NUMBER_FIELD),
+  );
+  item.locale = INDONESIAN;
+  await item.updateComplete;
+  await userEvent.fill(fieldOf(item), "3,142");
+  await item.readResponses();
+  expect(reported.get("RESPONSE")).toEqual({ base: { string: "3,142" } });
+});
+
+test("a field that is not said to take a number keeps any text", async () => {
+  for (const more of ["", ' data-takes="date"']) {
+    const { item, field, reported } = await placeField(
+      numberIn("id", "string", more),
+    );
+    expect(said(item)).toEqual([""]);
+    for (const typed of ["1.500", "2,5 cm"]) {
+      await userEvent.fill(field, typed);
+      await item.readResponses();
+      expect(reported.get("RESPONSE")).toEqual({ base: { string: typed } });
+    }
+    expect(said(item)).toEqual([""]);
+    item.remove();
+  }
+});
+
 test("a number with three decimals is taken where a point marks no thousands", async () => {
   const { item, field, reported } = await placeField(numberIn("en", "float"));
   await userEvent.type(field, "3.142");

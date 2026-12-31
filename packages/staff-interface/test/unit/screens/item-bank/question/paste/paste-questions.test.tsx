@@ -434,9 +434,10 @@ test("the options of a row that keep their letters are named where another has n
   paste(
     field,
     [
+      "Soal\tA\tB\tC\tD\tKunci",
       "Red?\tA. Venus\tB. Mars\tJupiter\tD. Saturn\tB",
-      "Who was it?\tSoekarno\tB. J. Habibie\tMegawati\tB",
-      "Blue?\tA. Neptune\tB. Mars\tA",
+      "Who was it?\tSoekarno\tB. J. Habibie\tMegawati\t\tB",
+      "Blue?\tA. Neptune\tB. Mars\t\t\tA",
     ].join("\n"),
   );
   await expect
@@ -803,6 +804,78 @@ test("no mark of what was left out reaches a saved question, whatever the langua
       expect(sent).not.toContain(mark);
     }
   }
+});
+
+/**
+ * platform/staff-interface/questions#Underlined word of a document
+ * platform/staff-interface/questions#Words in a colour
+ * platform/staff-interface/questions#Right option in bold
+ */
+test("a question is saved with its underlined word, without the bold of its right option, and among those that lost something where a word was red", async () => {
+  const { stored } = bank();
+  const { host, field } = open("id");
+  const { paste: words } = INDONESIAN;
+  paste(
+    field,
+    "1. Arti rapid?\nA. cepat\nB. lambat\n2. Arti slow?\nA. cepat\nB. lambat\nJawaban: B",
+    `<p>1. Arti <u>rapid</u>?</p><p><b>A. cepat</b></p><p>B. <i>lam</i>bat</p>
+<p>2. Arti <span style="color:red">slow</span>?</p><p>A. cepat</p><p>B. lambat</p><p><b>Jawaban: B</b></p>`,
+  );
+  await expect.poll(() => rowsOf(host).length).toBe(2);
+  expect(field.value).toContain("Arti [u]rapid[/u]?\nA. [b]cepat[/b]\n");
+  expect(field.value).toContain("Arti [warna]slow[/warna]?");
+  expect(rowsOf(host)[0]?.[1]).toBe(words.noAnswer);
+  expect(rowsOf(host)[1]?.[1]).toContain(words.leftOut.color);
+  const right = [...host.querySelectorAll("select")].find(
+    ({ labels }) => labels[0]?.textContent === words.right,
+  );
+  expect([...(right?.options ?? [])].map(({ text }) => text)).toEqual([
+    words.choose,
+    "A. cepat",
+    "B. lambat",
+  ]);
+  await userEvent.selectOptions(right ?? field, "A");
+  press(buttonOf(host, words.save(2)));
+  await expect.poll(() => host.textContent).toContain(words.losses);
+  expect([...stored.values()]).toMatchObject([
+    {
+      text: '<p>Arti <span class="qti-underline">rapid</span>?</p>',
+      options: [{ text: "cepat" }, { text: "<em>lam</em>bat" }],
+    },
+    { text: "<p>Arti slow?</p>" },
+  ]);
+});
+
+/** platform/staff-interface/questions#Letters that nothing shows the words of */
+test("a sentence whose letters mark words that nothing shows is named, and saved with the letters as its options", async () => {
+  const { stored } = bank();
+  const { host, field } = open("id");
+  const { paste: words } = INDONESIAN;
+  const sentence = "The boy (A) go to (B) school (C) every day.";
+  paste(field, `1. ${sentence}`);
+  await expect
+    .poll(() => rowsOf(host)[0]?.[1])
+    .toBe(`${words.noAnswer} \u00b7 ${words.leftOut.marked}`);
+  const right = [...host.querySelectorAll("select")].find(
+    ({ labels }) => labels[0]?.textContent === words.right,
+  );
+  expect([...(right?.options ?? [])].map(({ text }) => text)).toEqual([
+    words.choose,
+    "A",
+    "B",
+    "C",
+  ]);
+  await userEvent.selectOptions(right ?? field, "B");
+  press(buttonOf(host, words.save(1)));
+  await expect.poll(() => host.textContent).toContain(words.losses);
+  expect([...stored.values()]).toMatchObject([
+    {
+      text: `<p>${sentence}</p>`,
+      options: [{ text: "A" }, { text: "B" }, { text: "C" }],
+      look: { labels: "none" },
+      right: "B",
+    },
+  ]);
 });
 
 test("a mark an author typed is named as left out, and any other word in brackets is kept", async () => {
@@ -1389,6 +1462,33 @@ test("an answer that no statement is clear of is said as it stands, and two stat
     words.twinRule(7, "Statement 2", "Statement 3"),
   );
 });
+
+/** platform/staff-interface/questions#Sheet without headings */
+test.for(["en", "id"] as const)(
+  "a sheet without headings is named once, with headings to copy that it is read by, in %s",
+  async (language) => {
+    const { paste: said } = language === "en" ? ENGLISH : INDONESIAN;
+    bank();
+    const { host, field } = open(language);
+    const rows = ["1\tWhich is red?", "2\tWhich is near?"].map((asked) =>
+      [asked, "Venus", "Mars", "Io", "B", "Rust."].join("\t"),
+    );
+    paste(field, rows.join("\n"));
+    await expect.poll(() => host.textContent).toContain(said.withoutHeadings);
+    expect(rowsOf(host)).toEqual([]);
+    const shown = host.querySelector("code") ?? host;
+    getSelection()?.selectAllChildren(shown);
+    const headings = String(getSelection());
+    expect(headings).toBe(said.headingsToCopy);
+    expect(host.textContent).toContain(said.copyHeadings);
+    field.select();
+    paste(field, [headings, ...rows].join("\n"));
+    await expect
+      .poll(() => rowsOf(host).map(([name]) => name))
+      .toEqual([said.numbered(1), said.numbered(2)]);
+    expect(host.textContent).not.toContain(said.withoutHeadings);
+  },
+);
 
 /** platform/staff-interface/questions#What was not read, told as it was found */
 test("a screen reader is told how many questions were found, and how many parts were not read", async () => {

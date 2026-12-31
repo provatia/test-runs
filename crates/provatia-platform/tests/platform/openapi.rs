@@ -146,6 +146,89 @@ fn every_operation_that_creates_or_acts_takes_an_idempotency_key_but_those_named
     );
 }
 
+/// The operations that change or delete something that stands and take no
+/// `If-Match`, by why they need none. A person's own, under `/v1/entry`,
+/// `/v1/me`, and `/v1/sign-`, stand in no group, and neither do those that
+/// create something beside what stands, which answer with 201.
+const TAKEN_ON_WHAT_IS_THERE: [(&str, &[&str]); 3] = [
+    (
+        "an act of the moment, which the state of what it meets allows or refuses",
+        &[
+            "activate_staff_member",
+            "admit_entry",
+            "close_examination",
+            "compute_cohort_scores",
+            "deactivate_staff_member",
+            "end_preview",
+            "grant_time",
+            "grant_time_to_examination",
+            "refuse_entry",
+            "reinstate_entry",
+            "release_start_code",
+            "replace_access_code",
+            "reset_staff_member",
+            "resume_attempt",
+            "resume_examination",
+            "return_response",
+            "suspend_attempt",
+            "suspend_examination",
+            "terminate_attempt",
+            "withdraw_entry",
+        ],
+    ),
+    (
+        "the request names all that it changes, whatever a colleague changed of it",
+        &[
+            "add_entries",
+            "add_group_members",
+            "admit_every_waiting_entry",
+            "confirm_key",
+            "delete_group",
+            "erase_candidate_record",
+            "import_staff_members",
+            "move_entry",
+            "release_results",
+            "remove_group_member",
+            "remove_photo",
+            "remove_staff_member_name",
+            "rescore_examination",
+            "revoke_platform_credential",
+            "store_photo",
+        ],
+    ),
+    (
+        "it gives out a file, and changes nothing",
+        &[
+            "download_score_report",
+            "download_score_reports",
+            "export_content",
+        ],
+    ),
+];
+
+/// platform/api-conventions#Operations made on what was read
+#[test]
+fn every_operation_that_changes_what_stands_takes_if_match_but_those_named() {
+    let description = description();
+    let own = ["/v1/entry", "/v1/me", "/v1/sign-"];
+    let paths = description["paths"].as_object().expect("the paths");
+    let without: BTreeSet<&str> = paths
+        .iter()
+        .filter(|(path, _)| !own.iter().any(|own| path.starts_with(own)))
+        .flat_map(|(_, item)| item.as_object().expect("the operations of a path"))
+        .filter(|(method, operation)| {
+            let parameters = operation["parameters"].as_array().into_iter().flatten();
+            *method != "get"
+                && operation["responses"].get("201").is_none()
+                && !parameters.into_iter().any(|one| one["name"] == "If-Match")
+        })
+        .filter_map(|(_, operation)| operation["operationId"].as_str())
+        .collect();
+    let named = TAKEN_ON_WHAT_IS_THERE.iter();
+    let named: BTreeSet<&str> = named.flat_map(|(_, all)| all.iter().copied()).collect();
+    assert_eq!(without, named);
+}
+
 /// A member a response omits is declared optional and not `null`, and one
 /// it gives as `null` is declared required, so that a client compares
 /// with what it receives.

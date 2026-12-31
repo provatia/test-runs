@@ -8,11 +8,23 @@ import { ResponseChangedEvent } from "../events.js";
 import { DelayedReport } from "./delayed-report.js";
 import { FieldInteraction } from "./field-interaction.js";
 import type { Words } from "./interaction-element.js";
-import { textResponse, twoNumbers, typedStrings } from "./text-response.js";
+import {
+  isNumberAsText,
+  textResponse,
+  twoNumbers,
+  typedStrings,
+} from "./text-response.js";
 
 /** The interactions into which the candidate types. */
 const TEXT_INTERACTIONS =
   "qti-text-entry-interaction, qti-extended-text-interaction";
+
+/**
+ * The text entry that takes a number alone where its response is a string,
+ * so that a decimal comma counts as a point does
+ * (`conformance/interpretations.md` INT-161).
+ */
+const NUMBER_FIELD = 'qti-text-entry-interaction[data-takes="number"]';
 
 /** The number base of a text interaction that declares none. */
 const DECIMAL = 10;
@@ -61,10 +73,16 @@ export abstract class TextInteraction extends FieldInteraction {
   /** How a number is written, beside the first field of an item for one. */
   protected override get hint(): Words | undefined {
     const { interaction, context } = this;
-    const isDecimal = (text: Element) =>
-      context.declarations.get(
-        text.getAttribute("response-identifier") as ResponseId,
-      )?.baseType === "float";
+    const isDecimal = (text: Element) => {
+      const { baseType } =
+        context.declarations.get(
+          text.getAttribute("response-identifier") as ResponseId,
+        ) ?? {};
+      return (
+        baseType === "float" ||
+        (baseType === "string" && text.matches(NUMBER_FIELD))
+      );
+    };
     const [first] = [
       ...interaction.ownerDocument.querySelectorAll(TEXT_INTERACTIONS),
     ].filter(isDecimal);
@@ -179,18 +197,29 @@ export abstract class TextInteraction extends FieldInteraction {
    * names, then the response the strings give: a number the interaction
    * is bound to is the one its strings read as, so a recipient that checks
    * it against them, as the kernel does, holds them first. Text that is no
-   * such number gives no response, and none gives either where one of them may
-   * be two numbers, in the language of the content or of the interface, which
-   * the candidate is told.
+   * such number gives no response, nor does it in a field for the text of a
+   * number, and none gives either where one of them may be two numbers, in the
+   * language of the content or of the interface, which the candidate is told.
    */
   #report(): void {
     const typed = this.texts.map((text) => this.recordedText(text));
     const languages = [languageOf(this) ?? "", this.locale.language];
+    const baseType = this.declaration?.baseType;
+    const isNumberField =
+      baseType === "string" && this.interaction.matches(NUMBER_FIELD);
     const two =
-      this.declaration?.baseType === "float"
-        ? typed.map((text) => twoNumbers(text, languages)).find(Boolean)
+      baseType === "float" || isNumberField
+        ? typed
+            .map((text) => twoNumbers(text, languages, isNumberField))
+            .find(Boolean)
         : undefined;
-    const recorded = two === undefined ? typed : [];
+    const isTaken =
+      two === undefined &&
+      !(
+        isNumberField &&
+        typed.some((text) => text !== "" && !isNumberAsText(text))
+      );
+    const recorded = isTaken ? typed : [];
     const stringIdentifier = this.interaction.getAttribute(
       "string-identifier",
     ) as ResponseId | null;

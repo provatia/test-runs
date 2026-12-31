@@ -27,6 +27,10 @@ CREATE TABLE responses (
     item_title      text        NOT NULL,
     item_number     integer     CHECK (item_number > 0),
     outcomes        text[]      NOT NULL CHECK (cardinality(outcomes) > 0),
+    -- Rises, among the responses of an attempt, in the order in which the
+    -- candidate was given their items. The identifiers, which a marker reads,
+    -- are random, and tell no order.
+    place           integer     NOT NULL DEFAULT 1 CHECK (place > 0),
     state           text        NOT NULL DEFAULT 'awaiting_first' CHECK (state IN (
                                     'awaiting_first', 'awaiting_second',
                                     'awaiting_adjudication', 'settling', 'settled')),

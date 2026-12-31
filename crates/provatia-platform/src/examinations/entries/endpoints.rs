@@ -22,7 +22,9 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use utoipa::openapi::schema::{Object, ObjectBuilder, SchemaType, Type};
 
-use super::{Entry, EntryQuery, EntryState, given_scores};
+use super::{
+    ADDITIONAL_SECONDS, Entry, EntryQuery, EntryState, SET_ADDITIONAL_TIME, SET_ROOM, given_scores,
+};
 use crate::access::Scope;
 use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
@@ -48,10 +50,10 @@ use crate::examinations::{
 };
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, GroupId, OrganizationId};
 use crate::records::event_type::EventType;
-use crate::records::{Actor, AuditRecord, Event};
+use crate::records::{Actor, AuditRecord, Event, field_change};
 use crate::staff::assignments::{self, Coverage, Room};
 use crate::state::ApiState;
-use crate::text::deserialize_composed;
+use crate::text::{deserialize_name, deserialize_plain};
 use provatia_api::{EntityTag, IfMatch, Tagged};
 
 /// The timed units an entry gives seconds of their own at most.
@@ -78,8 +80,8 @@ pub(crate) struct EntryView {
     reference: Option<String>,
     /// Its state.
     state: EntryState,
-    /// Its number, drawn at random when its examination is published, by
-    /// which a page that names no candidate shows it; absent in a draft.
+    /// Its number, by which a page that names no candidate shows it, drawn at
+    /// random with its first access code; absent in a draft.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     entry_number: Option<i32>,
@@ -484,7 +486,7 @@ pub(crate) struct AddedEntries {
         (status = 200, description = "The entries added", body = AddedEntries),
         (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`; or what the entries take along, or the test that takes it, was changed meanwhile: `examination_changed`"),
-        (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters, or takes along from what is no other examination of the organisation: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
+        (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters, or takes along from what is no other examination of the organisation, or the item bank lacks the version of the examination's test, named as `/test_version`: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
         KernelProblems,
     ),
     security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
@@ -679,7 +681,7 @@ pub(crate) struct EntryFilter {
     #[param(value_type = Option<EntryState>, nullable = false)]
     state: Option<String>,
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     room: Option<String>,
     /// Only the entries, not withdrawn, that hold no score from elsewhere for
@@ -688,7 +690,7 @@ pub(crate) struct EntryFilter {
     without_outcome: Option<String>,
     /// Only the entry of the candidate with this reference, whose case
     /// counts, for a request with `candidates:read`.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_plain")]
     #[param(nullable = false)]
     reference: Option<String>,
 }
@@ -836,10 +838,12 @@ pub(crate) async fn get(
     description = "Takes a candidate record off a draft, which can enter it again. An entry of a published \
                    examination is withdrawn instead. In an examination with rooms, an invigilator or a coordinator \
                    who is not an administrator deletes an entry their assignments cover, unless it is the last in a \
-                   room and none of them is to the whole examination.",
+                   room and none of them is to the whole examination. With `If-Match`, it is deleted only as its \
+                   client read it.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
+        ("If-Match" = Option<String>, Header, nullable = false, description = "The `ETag` of the entry as the client read it; without it, the entry is deleted as it is"),
     ),
     responses(
         (status = 204, description = "The entry is deleted"),
@@ -852,8 +856,10 @@ pub(crate) async fn delete(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     PathIds(examination, entry): PathIds<ExaminationId, EntryId>,
+    if_match: IfMatch,
 ) -> Result<StatusCode, ApiError> {
     let actor = authenticated.actor();
+    let read = if_match.given();
     change(
         &state.database,
         authenticated.organization(),
@@ -876,6 +882,9 @@ pub(crate) async fn delete(
                 ));
             }
             assignments::require_another_room(transaction, actor, &locked).await?;
+            if let Some(read) = &read {
+                read.check(&entity_tag(&EntryView::new(locked, None)))?;
+            }
             photos::update_due(transaction, examination, Some(&[entry])).await?;
             super::delete(transaction, &[entry]).await?;
             let event = Event {
@@ -892,9 +901,6 @@ pub(crate) async fn delete(
     )
     .await
 }
-
-/// The member of an entry that holds the seconds it adds to timed units.
-const ADDITIONAL_SECONDS: &str = "additional_seconds";
 
 /// A change to an entry, as a JSON merge patch.
 #[derive(Debug, ToSchema)]
@@ -1104,7 +1110,7 @@ async fn ask_kernel(
         )),
         (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`; or the context values or the additional seconds change once an attempt of the entry has started, also where the kernel's answer to its start was lost, or while its start waits for the kernel: `attempt_started`; or the test that the change was checked against was changed meanwhile: `examination_changed`"),
-        (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or the examination's test does not declare a variable, holds no such unit or gives it no time limit, or declares the variable otherwise than the value is, named as `/context_values/COHRT` or `/additional_seconds/P3`: `invalid_request`"),
+        (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or the examination's test does not declare a variable, holds no such unit or gives it no time limit, or declares the variable otherwise than the value is, named as `/context_values/COHRT` or `/additional_seconds/P3`, or the item bank lacks the version of the examination's test, named as `/test_version`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
@@ -1148,7 +1154,7 @@ pub(crate) async fn update(
                 assignments::require_room(transaction, actor, &locked, room.value()).await?;
             }
             if_match.check(&entity_tag(&EntryView::new(locked.clone(), None)))?;
-            let mut changed = false;
+            let mut records = Vec::new();
             let mut faults = Vec::new();
             let values = asked
                 .context_values(&locked)?
@@ -1174,31 +1180,37 @@ pub(crate) async fn update(
                 if let Some((_, described)) = &described {
                     faults.extend(held::undeclared(described, &values, &[]));
                 }
-                changed |= super::update_context_values(transaction, entry, &values).await?;
+                super::update_context_values(transaction, entry, &values).await?;
+                records.push(super::context_set(&locked, &values));
             }
             if let Some(seconds) = seconds {
                 if let Some((_, described)) = &described {
                     faults.extend(held::untimed(described, &seconds, &[]));
                 }
-                changed |= super::update_additional_seconds(transaction, entry, &seconds).await?;
+                super::update_additional_seconds(transaction, entry, &seconds).await?;
+                let changes = field_change::between(
+                    &json!({ ADDITIONAL_SECONDS: locked.additional_seconds }),
+                    &json!({ ADDITIONAL_SECONDS: seconds }),
+                    &|_| true,
+                );
+                records.push(AuditRecord::new(SET_ADDITIONAL_TIME, &entry).naming(changes));
             }
             if !faults.is_empty() {
                 return Err(RequestError::Invalid(faults).into());
             }
             if let Some(room) = &asked.room {
                 let room = room.value();
-                changed |= super::update_room(transaction, entry, room).await?;
+                if super::update_room(transaction, entry, room).await? {
+                    records.push(AuditRecord::new(SET_ROOM, &entry));
+                }
                 let given = [room.map(Room::as_str)];
                 closing::queue_after_rooms_given(transaction, &held, given).await?;
             }
-            if !changed {
+            if records.is_empty() {
                 return Ok(Changed::unchanged(tagged(EntryView::new(locked, None))));
             }
-            Ok(Changed::new(
-                tagged(read_entry(transaction, examination, entry).await?),
-                AuditRecord::new("entry.update", &entry),
-                Vec::new(),
-            ))
+            let changed = tagged(read_entry(transaction, examination, entry).await?);
+            Ok(Changed::of_each(changed, records, Vec::new()))
         },
     )
     .await

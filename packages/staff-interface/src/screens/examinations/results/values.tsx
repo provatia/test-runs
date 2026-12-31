@@ -145,6 +145,12 @@ export function shownText(
       : undefined;
 }
 
+/** The number that `value` holds, or `undefined` for any other value. */
+export function numberIn(value: QtiValue | undefined): number | undefined {
+  const [held] = value === undefined ? [] : singlesOf(value);
+  return typeof held === "number" ? held : undefined;
+}
+
 /** Whether the single value `held` is a file the kernel holds. */
 function isFile(held: unknown): held is HeldFile {
   const { id, name } = members(held);

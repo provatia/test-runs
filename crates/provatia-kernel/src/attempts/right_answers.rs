@@ -32,6 +32,16 @@ impl Score {
             maximum: maximum_score(item),
         }
     }
+
+    /// The most points that an answer to `content` could earn: the greatest
+    /// declared or, once the item is annulled, those that everyone has.
+    pub(super) fn attainable(&self, content: &ItemContent) -> Option<f64> {
+        if content.is_annulled() {
+            self.value
+        } else {
+            self.maximum
+        }
+    }
 }
 
 /// The greatest `SCORE` that `item` declares, where it declares one.

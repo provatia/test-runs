@@ -1,10 +1,12 @@
 import type {
   EndedRescoring,
+  Me,
   RescoredWith,
   RescoringChange,
 } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
 
+import { MeContext } from "../../../../../src/api/staff-session.ts";
 import { ENGLISH } from "../../../../../src/locales/examinations/english.ts";
 import { RescoringChanges } from "../../../../../src/screens/examinations/results/rescoring-changes.tsx";
 import { readWorkbook } from "../../../../../src/spreadsheets/workbook.ts";
@@ -18,6 +20,25 @@ import {
 
 const WORDS = ENGLISH.results;
 
+/** An administrator, who reads the names of those who act. */
+const ANI: Me = {
+  id: "stf_ani",
+  email_address: "ani@example.org",
+  display_name: "Ani Wijaya",
+  roles: ["administrator"],
+  scopes: ["results:read"],
+  locale: null,
+  photos_held: false,
+  assignments: [],
+};
+
+/** Those who act: the name of the last is removed. */
+const MEMBERS = [
+  { id: "stf_citra", display_name: "Citra Dewi" },
+  { id: "stf_rina", display_name: "Rina Halim" },
+  { id: "stf_gone7k3m" },
+];
+
 /** One question corrected, which moved one score and two ranks. */
 const LAST = {
   rescored_with: [
@@ -26,13 +47,15 @@ const LAST = {
       kind: "item",
       title: "Public policy cycle",
       version: 3,
+      reason: "C is right, and not B",
       asked_at: "2027-01-09T07:10:00Z",
-      asked_by: "Citra Dewi",
+      asked_by: "stf_citra",
     },
   ],
   ended_at: "2027-01-09T07:10:04Z",
   scores_changed: 1,
   ranks_changed: 2,
+  no_longer_listed: 0,
 } satisfies EndedRescoring;
 
 /** The score `before`, and `after`. */
@@ -52,6 +75,7 @@ const FITRI: RescoringChange = {
   cancelled: false,
   scores: scores(3, 4),
   rank: { before: 2, after: 1 },
+  changed_since: false,
 };
 
 const RINA: RescoringChange = {
@@ -62,6 +86,7 @@ const RINA: RescoringChange = {
   cancelled: false,
   scores: scores(3, 3),
   rank: { before: 2, after: 3 },
+  changed_since: false,
 };
 
 /**
@@ -74,7 +99,10 @@ async function shown(
   members: object = {},
 ): Promise<HTMLElement> {
   answerRequests((path) => {
-    const { searchParams: asked } = new URL(path, location.href);
+    const { pathname, searchParams: asked } = new URL(path, location.href);
+    if (!pathname.startsWith("/v1/examinations/")) {
+      return { data: pathname === "/v1/staff-members" ? MEMBERS : [] };
+    }
     const to =
       Number(asked.get("cursor") ?? 0) + Number(asked.get("limit") ?? 50);
     expect(Number(asked.get("limit"))).toBeLessThanOrEqual(100);
@@ -92,7 +120,11 @@ async function shown(
           ...members,
         };
   });
-  const { host } = showScreen(<RescoringChanges id="exm_1" />);
+  const { host } = showScreen(
+    <MeContext value={ANI}>
+      <RescoringChanges id="exm_1" />
+    </MeContext>,
+  );
   await expect.poll(() => host.querySelector("h1")).not.toBeNull();
   return host;
 }
@@ -112,9 +144,11 @@ test("each score and rank that changed is listed before and after, under what th
   expect(host.querySelector("h1")?.textContent).toBe(
     "1 score and 2 ranks changed",
   );
-  expect(host.querySelector(".staff-lead")?.textContent).toContain(
-    `The question “Public policy cycle” was rescored with version 3 by Citra Dewi, ${shownMoment(LAST.rescored_with[0]?.asked_at ?? "", "en")}.`,
-  );
+  await expect
+    .poll(() => host.querySelector(".staff-lead")?.textContent)
+    .toContain(
+      `The question “Public policy cycle” was rescored with version 3 by Citra Dewi, ${shownMoment(LAST.rescored_with[0]?.asked_at ?? "", "en")}: “C is right, and not B”.`,
+    );
   await expect
     .poll(() => rowsOf(host))
     .toEqual([
@@ -141,6 +175,7 @@ test("a result that its candidate cancelled says so, with its score before and a
       attempt: "att_3",
       cancelled: true,
       scores: scores(3, 4),
+      changed_since: false,
     },
     RINA,
   ]);
@@ -160,14 +195,16 @@ test("a question whose points everyone was given is named with the reason", asyn
     title: "Public policy cycle",
     reason: "B and C are both right",
     asked_at: "2027-01-09T07:10:00Z",
-    asked_by: "Rina Halim",
+    asked_by: "stf_rina",
   };
   const host = await shown([FITRI], {
     last_rescoring: { ...LAST, rescored_with: [annulled] },
   });
-  expect(host.querySelector(".staff-lead")?.textContent).toContain(
-    `Everyone who got the question “Public policy cycle” was given its points by Rina Halim, ${shownMoment(annulled.asked_at, "en")}: “B and C are both right”.`,
-  );
+  await expect
+    .poll(() => host.querySelector(".staff-lead")?.textContent)
+    .toContain(
+      `Everyone who got the question “Public policy cycle” was given its points by Rina Halim, ${shownMoment(annulled.asked_at, "en")}: “B and C are both right”.`,
+    );
 });
 
 test("a score or a rank held only before or only after is said, and each further score that changed", async () => {
@@ -182,7 +219,7 @@ test("a score or a rank held only before or only after is said, and each further
         ...of("TWK", 3, 4).map((score) => ({ ...score, label: "Civics" })),
         ...of("TIU", 65, 65),
         {
-          identifier: "PASSED",
+          identifier: "PASS",
           before: { base: { boolean: true } },
           after: { base: { boolean: false } },
         },
@@ -196,7 +233,7 @@ test("a score or a rank held only before or only after is said, and each further
     .toEqual([
       [
         "Fitri Handayani",
-        "P008, attempt 2, rank 1,041, none nowCivics: 3 to 4PASSED: Yes to No",
+        "P008, attempt 2, rank 1,041, none nowCivics: 3 to 4Passed: Yes to No",
         "1,310.5, none now",
       ],
       ["Rina Wijaya", "P021, rank 3, none before", "Still 3"],
@@ -215,6 +252,103 @@ test("a score that is not the total is named, also where it is the first of its 
   await expect
     .poll(() => rowsOf(host))
     .toEqual([["Fitri Handayani", "P008, rank 2 to 1TPS: 612 to 640", ""]]);
+});
+
+/** platform/staff-interface/results#Cohort scores computed again after a rescoring */
+test("the total that candidates read by a name is named, and a row that has changed again says so", async () => {
+  const of = (label: string, identifier: string, before: number, after = 0) =>
+    scores(before, after).map((score) => ({ ...score, identifier, label }));
+  const host = await shown([
+    {
+      ...FITRI,
+      scores: [
+        ...of("Points", "SCORE", 8, 9),
+        ...of("Standard score", "STD", 548.51, 569.08),
+      ],
+      changed_since: true,
+    },
+    { ...RINA, scores: of("Points", "SCORE", 3, 3) },
+  ]);
+  await expect
+    .poll(() => rowsOf(host))
+    .toEqual([
+      [
+        "Fitri Handayani",
+        "P008, rank 2 to 1Changed again sinceStandard score: 548.51 to 569.08",
+        "Points: 8 to 9",
+      ],
+      ["Rina Wijaya", "P021, rank 2 to 3", "Points: still 3"],
+    ]);
+});
+
+/** platform/staff-interface/results#Candidate withdrawn after a rescoring */
+test("the page says how many of the results that changed it no longer lists", async () => {
+  const lead = async (gone: number) => {
+    const last = { ...LAST, no_longer_listed: gone };
+    const host = await shown([FITRI], { last_rescoring: last });
+    return host.querySelector(".staff-lead")?.textContent;
+  };
+  expect(await lead(0)).not.toContain("no longer listed");
+  expect(await lead(1)).toContain(
+    "1 of these results is no longer listed: the candidate has been withdrawn or erased since.",
+  );
+});
+
+/** platform/staff-interface/results#Rescoring that a former staff member asked for */
+test("a rescoring is named with who asked for it, though their name is removed since", async () => {
+  const rescored_with = LAST.rescored_with.map((asked) => ({
+    ...asked,
+    asked_by: "stf_gone7k3m",
+  }));
+  const host = await shown([FITRI], {
+    last_rescoring: { ...LAST, rescored_with },
+  });
+  await expect
+    .poll(() => host.querySelector(".staff-lead")?.textContent)
+    .toContain("was rescored with version 3 by Former staff member 7k3m, ");
+});
+
+/** platform/staff-interface/results#Rescored again while the page is open */
+test("while the scores are computed again the page says so, and then lists what has changed", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const members = {
+    first_released_at: "2027-01-08T02:00:00Z",
+    rescoring: {
+      attempts_rescored: 3,
+      attempts_remaining: 37,
+      attempts_skipped: 0,
+    },
+  };
+  const changes = [{ ...FITRI, changed_since: true }];
+  const host = await shown(changes, members);
+  const lead = () => host.querySelector(".staff-lead")?.textContent;
+  const { seen } = WORDS.changed;
+  expect(lead()).toContain(
+    `${WORDS.rescoringProgress(3, 40, 0)} ${WORDS.untilRescored}`,
+  );
+  expect(lead()).not.toContain(seen);
+
+  Object.assign(members, {
+    rescoring: undefined,
+    cohort_scoring: { computing: true },
+    last_rescoring: undefined,
+  });
+  await vi.advanceTimersByTimeAsync(2000);
+  await expect.poll(lead).toBe(WORDS.computingCohortScores);
+
+  Object.assign(members, {
+    cohort_scoring: { computing: false },
+    last_rescoring: { ...LAST, scores_changed: 2 },
+  });
+  changes.splice(0, 1, RINA);
+  await vi.advanceTimersByTimeAsync(2000);
+  await expect.poll(lead).toContain(seen);
+  await expect
+    .poll(() => rowsOf(host).map(([name]) => name))
+    .toEqual(["Rina Wijaya"]);
 });
 
 /** platform/staff-interface/results#Results not released */
@@ -255,13 +389,16 @@ test("two rescorings that ran at once are both named, and compared as one", asyn
           kind: "test",
           title: "SKB",
           version: 2,
+          reason: "The pass mark was 65",
           asked_at: "2027-01-09T07:10:02Z",
+          asked_by: "crd_portal",
         },
       ],
     },
   });
-  const lead = host.querySelector(".staff-lead")?.textContent;
-  expect(lead).toContain("version 3 by Citra Dewi, ");
+  const said = () => host.querySelector(".staff-lead")?.textContent;
+  await expect.poll(said).toContain("version 3 by Citra Dewi, ");
+  const lead = said();
   expect(lead).toContain(
     "The test “SKB” was rescored with the scoring of version 2, ",
   );
@@ -284,6 +421,7 @@ test("the whole list is saved as a workbook, each score and rank before and afte
       reference: `P${String(index).padStart(3, "0")}`,
       attempt: `att_${String(index)}`,
       cancelled: index === 0,
+      changed_since: index === 249,
     })),
   );
   await shownButton(host, WORDS.changed.save);
@@ -295,21 +433,24 @@ test("the whole list is saved as a workbook, each score and rank before and afte
     "Number",
     "Name",
     "Cancelled by the candidate",
+    "Changed again since",
     "Attempt",
     "Total before",
     "Total after",
     "Rank before",
     "Rank after",
   ]);
-  expect(rows[1]?.cells.slice(0, 3)).toEqual([
+  expect(rows[1]?.cells.slice(0, 4)).toEqual([
     "P000",
     "Fitri Handayani",
     "Yes",
+    "No",
   ]);
   expect(rows[250]?.cells).toEqual([
     "P249",
     "Fitri Handayani",
     "No",
+    "Yes",
     "1",
     "3",
     "4",

@@ -179,8 +179,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const downloaded = page.waitForEvent("download");
       await press(strings.more);
       await press(words.export);
-      expect((await downloaded).suggestedFilename()).toBe(
-        `${words.exportFile} ${title}.xlsx`,
+      // Behind the title stands when they were asked for.
+      expect((await downloaded).suggestedFilename()).toContain(
+        `${words.exportFile} ${title} 20`,
       );
       const printed = page.waitForEvent("download");
       await press(strings.more);
@@ -407,7 +408,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
       ]);
       await importPackage(new Uint8Array(corrected.buffer));
       const reason = "Two moons have names, and one has none.";
-      const hands = handsOn(page, strings, [...shown, reason]);
+      const why = "Mars has two moons, and not one.";
+      const hands = handsOn(page, strings, [...shown, reason, why]);
       const { heading, main, press, follow, type, confirm, check, expectSaid } =
         hands;
       const history = main.getByRole("list", { name: words.history });
@@ -422,6 +424,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
       );
       await check();
       await press(words.rescoreWith(moons));
+      await type(words.reason, why);
+      await check();
+      await press(words.rescore);
 
       // The examination names the version, and the score follows.
       await expect(heading).toHaveText(words.title);
@@ -433,7 +438,13 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(row).toContainText(words.scoreOf("5", "12"));
       await check();
       await follow(first?.name ?? "");
-      await expect(history).toContainText(words.revisions.rescored);
+      await expect(history).toContainText(
+        `${words.revisions.rescored}${DISPLAY_NAME}${why}${words.versionInPlace(
+          words.questionTitled(strings.marking.question(1), moons),
+          2,
+          1,
+        )}`,
+      );
 
       // What the results are scored with is offered no more.
       await page.goto(`/examinations/${id}/results/rescoring`);
@@ -561,6 +572,10 @@ test("a key that the answers put in doubt is said to be right beside the results
   await expect(question).toBeVisible({ timeout: 30_000 });
 
   await question.press("Enter");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: words.isRight })
+    .press("Enter");
 
   await expect(toastOf(page)).toContainText(
     words.confirmed(`${mark} Moons of Mars`),

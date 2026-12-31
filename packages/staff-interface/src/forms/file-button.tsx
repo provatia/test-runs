@@ -9,6 +9,7 @@ import { Fetching } from "../api/reads.tsx";
 import { type FieldRules, RefusalNotice } from "../api/refusal.tsx";
 import { Button, type ButtonVariant } from "../components/index.ts";
 import { useStrings } from "../locales/localization.tsx";
+import { currentTime } from "../time/current.ts";
 
 /**
  * Saves `content` under the name `name`, with a hyphen for what the name of a
@@ -48,10 +49,17 @@ export function FileButton({
   readonly beside?: string;
   /** What the file is made of, for one a `POST` asks for. */
   readonly body?: object;
-  /** Makes the file that is saved, where it is not the answer itself. */
-  readonly made?: (answer: Blob, beside?: Blob) => Promise<Blob>;
-  /** The name the file is saved under. */
-  readonly name: string;
+  /**
+   * Makes the file that is saved, where it is not the answer itself, which
+   * was asked for at the instant `asked`.
+   */
+  readonly made?: (
+    answer: Blob,
+    beside: Blob | undefined,
+    asked: string,
+  ) => Promise<Blob>;
+  /** The name the file is saved under, whose answer was asked for at `asked`. */
+  readonly name: string | ((asked: string) => string);
   /** What each member of `body` must be, by its pointer. */
   readonly rules?: FieldRules;
   readonly variant?: ButtonVariant;
@@ -60,6 +68,7 @@ export function FileButton({
   const saving = useOperation();
   const place = useRef<HTMLDivElement>(null);
   const save = async () => {
+    const asked = new Date(currentTime()).toISOString();
     const answer = await (body === undefined
       ? saving.sendForFile("GET", path)
       : saving.sendForFile("POST", path, { body }));
@@ -75,8 +84,10 @@ export function FileButton({
       saving.refuse();
       const file = second?.ok === true ? second.value : undefined;
       saveFile(
-        made === undefined ? answer.value : await made(answer.value, file),
-        name,
+        made === undefined
+          ? answer.value
+          : await made(answer.value, file, asked),
+        typeof name === "string" ? name : name(asked),
       );
     }
     // Whoever has closed the popover it stands in learns of a refusal too.

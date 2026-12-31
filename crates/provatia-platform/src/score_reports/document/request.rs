@@ -1,8 +1,8 @@
-//! What a browser asks of the document of a score report, the language
-//! of the candidate pages and the browser's time zone, read and bounded
-//! where it enters, and what the document then prints: the platform's own
-//! strings of that language, its numbers, and the report's two dates in
-//! that zone, named beside them. A holder chooses no word of the document.
+//! What a browser asks of the document of a score report, the language of the
+//! candidate pages and the browser's time zone, read and bounded where it
+//! enters, and what the document then prints: the platform's own strings of
+//! that language, its numbers, and the report's dates in that zone, named
+//! beside them. A holder chooses no word of the document.
 
 use jiff::Timestamp;
 use jiff::fmt::temporal::DateTimeParser;
@@ -39,7 +39,7 @@ provatia_api::named_values! {
 }
 
 /// What a browser asks of the document of a report: the language of the
-/// candidate pages, and its time zone, in which the two dates are printed.
+/// candidate pages, and its time zone, in which its dates are printed.
 #[derive(Debug, ToSchema)]
 #[schema(as = ReportDocumentRequest)]
 pub(crate) struct DocumentRequest {
@@ -72,12 +72,14 @@ impl DocumentRequest {
         })
     }
 
-    /// What the document of a report completed at `completed_at` and issued
-    /// at `issued_at` prints, as this request asks.
+    /// What the document of a report completed at `completed_at`, issued at
+    /// `issued_at`, and in the place of one withdrawn at `replaced_at`, prints,
+    /// as this request asks.
     pub(crate) fn printed(
         &self,
         completed_at: OffsetDateTime,
         issued_at: OffsetDateTime,
+        replaced_at: Option<OffsetDateTime>,
     ) -> Printed {
         let in_zone = |instant: OffsetDateTime, with_time: bool| {
             let zoned = Timestamp::from_nanosecond(instant.unix_timestamp_nanos())
@@ -94,6 +96,7 @@ impl DocumentRequest {
             strings: super::strings::of(self.language),
             completed_on: in_zone(completed_at, false),
             issued_on: in_zone(issued_at, true),
+            replaced_on: replaced_at.map(|at| in_zone(at, false)),
         }
     }
 }
@@ -151,8 +154,8 @@ pub(super) fn time_zone(value: &Value) -> Result<(String, TimeZone), String> {
 }
 
 /// What the document of a report prints: the strings of its language, with
-/// how its numbers are written, and its two dates in the browser's time
-/// zone, named beside them.
+/// how its numbers are written, and its dates in the browser's time zone, named
+/// beside them.
 #[derive(Debug, Clone)]
 pub(crate) struct Printed {
     /// The language of the strings, as a language tag, which the document
@@ -164,6 +167,9 @@ pub(crate) struct Printed {
     pub(super) completed_on: String,
     /// The time the report was issued, likewise.
     pub(super) issued_on: String,
+    /// The day on which the report it took the place of was withdrawn,
+    /// likewise.
+    pub(super) replaced_on: Option<String>,
 }
 
 impl Printed {
@@ -202,8 +208,8 @@ impl Printed {
         outcome.label.as_deref().unwrap_or(own)
     }
 
-    /// The value of `outcome`, with the range it is declared in and what it
-    /// asks for, as the result pages show it.
+    /// The value of `outcome`, with the range it is declared in, what it asks
+    /// for, and with how many it compares, as the result pages show it.
     pub(super) fn value_of(&self, outcome: &CandidateOutcome) -> String {
         let words = &self.strings;
         let value = outcome
@@ -220,11 +226,21 @@ impl Printed {
         let asked = outcome.pass_score.map_or_else(String::new, |least| {
             words.to_pass.replace("{least}", &self.number(least))
         });
-        format!("{value}{range}{asked}")
+        let among = outcome
+            .compared_with
+            .map_or_else(String::new, |candidates| {
+                let words = if candidates == 1 {
+                    words.among_one
+                } else {
+                    words.among
+                };
+                words.replace("{candidates}", &self.number(f64::from(candidates)))
+            });
+        format!("{value}{range}{asked}{among}")
     }
 
-    /// The text of the single value `value`, in the JSON binding of QTI
-    /// values, holds.
+    /// The text that `value`, a single value in the JSON binding of QTI values,
+    /// holds.
     fn single(&self, value: &Value) -> String {
         let Some(base) = value.get("base").and_then(Value::as_object) else {
             return String::new();

@@ -49,6 +49,21 @@ The tool SHALL implement the LTI 1.3 third-party-initiated OpenID Connect login 
 - **WHEN** an ID token's audience is not the registered client identifier
 - **THEN** the tool refuses the launch
 
+### Requirement: Time of issue of an ID token
+The tool SHALL refuse a launch whose ID token has no `iat` claim that is a number, as 1EdTech Security Framework 1.0 section 5.1.2 requires ("REQUIRED. Time at which the Issuer generated the JWT. Its value is a JSON number"), or one more than 60 seconds ahead, the leeway of "Launch validation". Section 5.1.3 leaves the range to the tool: "The Tool MAY define its own acceptable time range".
+
+#### Scenario: ID token without a time of issue
+- **WHEN** an ID token has no `iat` claim, or one that is a string of digits
+- **THEN** the tool refuses the launch
+
+#### Scenario: ID token issued ahead within the leeway
+- **WHEN** a launch arrives 30 seconds before its ID token's `iat`
+- **THEN** the tool accepts the launch
+
+#### Scenario: ID token issued ahead of its launch
+- **WHEN** a launch arrives 90 seconds before its ID token's `iat`
+- **THEN** the tool refuses the launch
+
 ### Requirement: Challenge of a refused launch
 A launch refused with 401 SHALL carry in `WWW-Authenticate` the challenge `Bearer realm="id_token"` (RFC 9110, section 15.5.2), for which a browser opens no dialog.
 

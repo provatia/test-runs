@@ -139,11 +139,12 @@ async fn a_break_stops_the_time_and_leaves_every_response_attempt_and_the_place(
     .expect("an RFC 3339 time");
     let database = tenant.database();
     assert!((database_now(&database).await - started) < time::Duration::minutes(1));
-    assert_refused(
-        &attempt.item().await,
-        StatusCode::CONFLICT,
-        "attempt_suspended",
-    );
+    for refused in [
+        attempt.item().await,
+        attempt.save("I1", "late", 0, "ChoiceB").await,
+    ] {
+        assert_refused(&refused, StatusCode::CONFLICT, "attempt_suspended");
+    }
 
     pass_time(&database, Duration::from_hours(1)).await;
     let later = attempt.follow(None, 0).await;

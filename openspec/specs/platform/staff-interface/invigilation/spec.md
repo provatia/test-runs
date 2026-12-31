@@ -243,6 +243,17 @@ The record of an entry and the report of its examination SHALL say in minutes ho
 - **WHEN** an invigilator has given a candidate 7.5 minutes more, and staff read the record of the entry and the report of the examination
 - **THEN** each says 7.5 minutes, and neither 8
 
+### Requirement: Scores from elsewhere in the record
+The record of an entry SHALL show each score from elsewhere that the candidate was given, with its outcome, the reason, and who gave it, or that they have none, and the examination from which it was taken along, if from one.
+
+#### Scenario: Objection to a score from elsewhere
+- **WHEN** a candidate was given 350.25 for `SKD`, then that they have no such score with "Mistyped", and staff read the record of the entry
+- **THEN** it names both, with who gave them, the second with its reason
+
+#### Scenario: Score that came from another examination
+- **WHEN** a candidate who was given 398 for `SKD` in the examination "TKA, day 1" is moved to a make-up examination, and staff read the record of the entry there
+- **THEN** it says that the 398 was taken along from "TKA, day 1"
+
 ### Requirement: Time given once though the answer is lost
 More time for everyone that is asked for again since its answer was lost SHALL be given once, and the invigilation screen SHALL say that it was given already.
 

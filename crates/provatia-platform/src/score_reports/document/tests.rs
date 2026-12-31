@@ -32,10 +32,12 @@ const STATEMENT: &str = "eyJhbGciOiJFZERTQSJ9.e30.c2lnbmF0dXJl";
 const KEYS: &str = "https://ujian.example.org/v1/report-keys/org_0190a7e2a1b47c3d8e9f0a1b2c3d4e5f";
 
 /// What a document prints in `language`, in the time zone a browser names
-/// `zone`, of a report issued a minute after its attempt completed.
+/// `zone`, of a report issued a minute after its attempt completed, as another
+/// was withdrawn.
 fn printed_in(language: ReportLanguage, zone: &str) -> Printed {
     let completed_at = held().completed_at;
-    requested_in(language, zone).printed(completed_at, completed_at + time::Duration::MINUTE)
+    let issued_at = completed_at + time::Duration::MINUTE;
+    requested_in(language, zone).printed(completed_at, issued_at, Some(issued_at))
 }
 
 /// The request of a document in `language`, in the time zone a browser names
@@ -79,6 +81,7 @@ fn held() -> Held {
                 minimum: None,
                 maximum: Some(1500.0),
                 pass_score: None,
+                compared_with: None,
             },
             CandidateOutcome {
                 identifier: "PASS".to_owned(),
@@ -87,6 +90,7 @@ fn held() -> Held {
                 minimum: None,
                 maximum: None,
                 pass_score: None,
+                compared_with: None,
             },
         ],
     }
@@ -105,6 +109,7 @@ async fn rendered(held: &Held, statement_in_qr_code: bool) -> Vec<u8> {
     };
     let report = Report {
         number: "7K3M9QX2T4HW8RNC",
+        replaces: Some("4HW8RNC7K3M9QX2T"),
         held,
         page: PAGE,
         keys: KEYS,
@@ -115,6 +120,7 @@ async fn rendered(held: &Held, statement_in_qr_code: bool) -> Vec<u8> {
 }
 
 /// platform/score-reports#Report downloaded
+/// platform/score-reports#Report of an organisation with a retention
 /// platform/score-reports#Report read by a screen reader
 #[tokio::test]
 async fn a_report_in_three_scripts_is_one_tagged_a4_page_whose_text_is_read_in_order() {
@@ -129,6 +135,12 @@ async fn a_report_in_three_scripts_is_one_tagged_a4_page_whose_text_is_read_in_o
     let expected: Vec<(&str, Option<String>, String)> = vec![
         ("H1", None, "Laporan skor".to_owned()),
         ("P", None, "Nomor laporan: 7K3M 9QX2 T4HW 8RNC".to_owned()),
+        (
+            "P",
+            None,
+            "Menggantikan laporan 4HW8 RNC7 K3M9 QX2T, yang ditarik pada 15 Maret 2027 (Asia/Jakarta)."
+                .to_owned(),
+        ),
         ("TH", None, "Diterbitkan oleh".to_owned()),
         ("TD", unknown.clone(), "مدرسة النور الدولية".to_owned()),
         ("TH", None, "Ujian".to_owned()),
@@ -156,6 +168,12 @@ async fn a_report_in_three_scripts_is_one_tagged_a4_page_whose_text_is_read_in_o
             "P",
             None,
             "Kode QR-nya memuat pernyataan bertanda tangan atas isinya, yang dapat diverifikasi tanpa koneksi atau di halamannya."
+                .to_owned(),
+        ),
+        (
+            "P",
+            None,
+            "Halamannya menampilkan laporan ini selama organisasi menyimpan ujian dan data pesertanya. Tanyakan kepada organisasi berapa lama."
                 .to_owned(),
         ),
         ("P", None, format!("Halaman laporan: {PAGE}")),
@@ -243,6 +261,7 @@ async fn a_report_of_the_longest_values_is_set_smaller_to_end_within_its_one_pag
             minimum: Some(-1_234_567.0),
             maximum: Some(1_234_567.0),
             pass_score: None,
+            compared_with: None,
         })
         .collect();
     let fonts = ReportFonts::read(FONTS.as_ref())
@@ -250,6 +269,7 @@ async fn a_report_of_the_longest_values_is_set_smaller_to_end_within_its_one_pag
         .unwrap_or_else(|error| panic!("{error}"));
     let report = Report {
         number: "7K3M9QX2T4HW8RNC",
+        replaces: None,
         held: &held,
         page: PAGE,
         keys: KEYS,
@@ -284,6 +304,7 @@ async fn a_long_label_of_a_score_takes_the_room_that_its_value_leaves() {
         held.outcomes[0].label = Some(label.to_owned());
         let report = Report {
             number: "7K3M9QX2T4HW8RNC",
+            replaces: None,
             held: &held,
             page: PAGE,
             keys: KEYS,
@@ -342,6 +363,7 @@ async fn the_words_of_a_text_that_begins_in_arabic_stand_from_right_to_left() {
 }
 
 /// platform/results-release#Score on a scale from 31 to 68
+/// platform/cohort-scoring#Score among two
 #[test]
 fn values_are_written_with_the_separators_and_the_words_of_the_request() {
     let request = indonesian();
@@ -352,6 +374,7 @@ fn values_are_written_with_the_separators_and_the_words_of_the_request() {
         minimum: None,
         maximum,
         pass_score: None,
+        compared_with: None,
     };
     let on_a_scale = CandidateOutcome {
         minimum: Some(31.0),
@@ -363,6 +386,19 @@ fn values_are_written_with_the_separators_and_the_words_of_the_request() {
         ..outcome(Some(json!({ "base": { "float": 5.0 } })), Some(10.0))
     };
     assert_eq!(request.value_of(&below), "5 dari 10 (batas lulus 6)");
+    let mut among = CandidateOutcome {
+        compared_with: Some(1),
+        ..outcome(Some(json!({ "base": { "float": 500.0 } })), Some(1000.0))
+    };
+    assert_eq!(
+        request.value_of(&among),
+        "500 dari 1.000 di antara 1 peserta"
+    );
+    among.compared_with = Some(1200);
+    assert_eq!(
+        request.value_of(&among),
+        "500 dari 1.000 di antara 1.200 peserta"
+    );
 
     for (value, maximum, shown) in [
         (
@@ -462,6 +498,7 @@ async fn a_report_with_letters_that_no_font_has_is_not_drawn_and_its_candidate_i
     held.name = "\u{1c5a}\u{1c5f} Ani".to_owned();
     let report = Report {
         number: "7K3M9QX2T4HW8RNC",
+        replaces: None,
         held: &held,
         page: PAGE,
         keys: KEYS,
@@ -508,6 +545,7 @@ async fn documents_joined_are_read_page_by_page_as_each_is_read_alone() {
             held.examination_title = odd.to_owned();
             let report = Report {
                 number: "7K3M9QX2T4HW8RNC",
+                replaces: None,
                 held: &held,
                 page: PAGE,
                 keys: KEYS,
