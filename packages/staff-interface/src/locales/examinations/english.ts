@@ -633,6 +633,11 @@ export const ENGLISH = {
     otherRoom: "Another room",
     otherRoomRule: "Enter a room of 1 to 100 characters, or choose one above.",
     slipRoom: (room: string) => `Room ${room}`,
+    /** Limits the access codes to those of one group. */
+    group: "Group",
+    everyGroup: "Every group",
+    /** The groups of a candidate, by their names. */
+    slipGroups: (groups: string) => `Group ${groups}`,
     slipTimes: (from: string, to: string) => `Come at ${from}, start by ${to}`,
     photoPrintedFrom: (moment: string) =>
       `The photo is printed from ${moment}.`,
