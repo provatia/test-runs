@@ -1,0 +1,101 @@
+set -uo pipefail
+code=0
+(while sleep 300; do echo "after $SECONDS s"; done) &
+ticks=$!
+said() { local r=$?; echo "$1: $r"; ((r)) && code=1; return 0; }
+plant() {
+  local name=$1 file=$2; shift 2
+  python3 - "$file" "$1" "$2" <<'P' || { echo "plant $name does not apply"; code=1; return; }
+import sys
+p,a,b=sys.argv[1:]; s=open(p).read(); assert s.count(a)==1,(s.count(a),a); open(p,'w').write(s.replace(a,b))
+P
+  shift 2
+  echo "== $name:"; "$@" 2>&1 | grep '^test result: .*FAILED\|^test result: ok. [1-9]\|^    [a-z_]*::\|^error' | sort -u | cut -c1-200
+  git checkout -q crates
+}
+cargo test --quiet --locked --package provatia-qti --test qti > /tmp/qti.log 2>&1; said qti; grep '^test result: \|panicked\|^error' /tmp/qti.log | head -40
+base64 --decode > /tmp/zz.xz <<'PACKED'
+/Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4DGEDhFdABfggEBhouzP+UL5f/s3agQveIOspL4I1g++
+tRlvqQ0kCw7SzXawXM7wEDRNCYALQxopQbEHkoS7zRqV7AUEfZ5UmN7tuCwiQMObyjquv2A9Fi8n
+jbJPT9gyyDP4IPeWqpPD41BIWxQhvNUn76CzdJHixeT8tJpZHIv2mmQa1P+nyqPkNEoQBKNzpwry
+oZhV8b2BexSCW/xV47rOQ0in+AcG6J5tsB0PvOKZY5mhetKBxgPK9bKQdHinU3ijkahwozZU0dC/
+k15x7DdHr/6AFkMivwd6eI+KHZ7s1LV00bZ4+M5qRQ/1nz10UgF2A4Yy03kliwFBGTWdrE54KAJG
+Q6lUgvyeFfplH+Zs9aVno/hQWkrhn9tBl8CoL5583hmgq9q2XqZpB9HTLBoac9Z42QL/YIVfu6gb
+v27tpxz3ujoZfITwam1XySHR1EPSXkrerpcUsNaYjm6igWGP7XEf0kiiktVmzUcZjT2IYUh0UAZ5
+zMK6HUK2OqnEUr+rfdD//YRLHAU6B2GIlocn91CkwkFQa7gwh4fbljRP3nSy1XOyy8kyPtiafmtp
+rPXU8lICE8heqtgT1kUgQndxqKzcETJGjSF02/KEBeO5RsE2R6vvETZ4+CbQpo8UEgwA4hTPp3fy
+Z4/56Uzszi53cksVSq7+pt7V53YJreuBC8uqSNwMC+2a+AFKJ0qHjJLVgJa8oKazeSmPHSX7/kbT
+Fik6jdkVRO5Ix9wsgijoB8gywtUVC36rB12AfnR2ltGEFhjI05Hq6cZOOJSfTnE/AYMVXgsRA7RX
+I6UHVuVH7Y+n4OfAUJrzJp1d75Dp9ncaxClcbEqz3lj+wBld89bcnH/30KvtsP9ziwVScRKNNlxG
+6RPQ/vGGRGOCxfvL5I7zfH/TxIwFezFZevGLlvTHKIDL+tf9btGFyP1xVG1Ji9PavbArFeczUQzt
+4w0NBoBtzDiEqNdSypK/wapJSC18JFlHlsmDFBT2K7tfCHMkeIVkz/GrrzMhaBMc89XYd8SVZ3dB
+GYl1SYhb8PolOSibw1IaWrX3t7KZMQphIGqqwAMumHJszjDj79DGISGDZTM2MQKLWDUHNeFsQ2SS
+wWBDQWnjR/+pS6rhICktZeIm07dBv73PR4OUcZomrufsPHG+MV0cQLikKWjl9qRTj6E/NSAoX2aP
+XOnI5xZ50ATjN3cW2ZbKIIos9uHBtK3uLzQgQJNfbG/2xHPfVJjcFCJMPUgc9znlVgR/1Ra715TM
+O7uxz4IwEPMOevwQFtwllLfz560m0hxiDgb/cnwl96R6PVABOLu1gxyhrtslq0HlwwYq54k0Ts13
+i5sWU6JuUyhKsrCJZUNHeyKpqKbtHAxaOKQ7NKRByPzQRb9OGQ3bcrcowoAqAsIjhMLoPd0UFeIL
+zHPcjRyKpY48r3eASh+asBdOSTd6mxJ575X9X6q6LMqmdOQhNB2ox4JlbcsFLnMc74l40aZNZI+T
+eXlgueuMVsNH3jOWxkdZ+QaGT3hoDX2lvwTLc7tiPtqHVXV5LqWiBrMB81IGezd1dz2SP8Y+KB3f
+Tet6PC3rUD/P5kugO6VOdnQDKsuh31bBUrLA/BrbjmuTTRDg6FRIEE0mGbba07izgz2z8T3Rz/Q+
++EwXpjyLK77lnIjYd7wYAL8q2SSSj90NZV6yRzUXuCoEZkoBlKFyE6kzsTnOISzlis8NfNI6K+39
+PXSJ6U+HA2ZK8LjYtNRW9smWzG+5Em0WGkM0c97YheJ/dnBFrN6w9JHpD/2VL6HI/CYVYo7Oaojl
+Zwu6tTomlO1GUYbjbnWbNRhxebKJcBvAJJIyzk75Im3V6manji8DsVFKwQ1OCNDeISyp4EdsxMY+
+8A0gIHZA9sRrZQIFlBT1OZQ2IHi9YYziHzu7BNaTDPq5jSPYf8nYwFSf+qQ8Ciigdz/A9IcTYtOf
+wcgslUmDK4ise9TTB57OBoQcjjXzEgYJ1dW0p/7LeN5saMvx76CIZ2lXkINERkgwMiGGPSERSG8j
+EyU3CdbOepj4drnQY5gMyLvRiqcuufzB7ByB1NlrBMATIILMF21mZPzARFAEUXWjaj4PNexVZbCw
+5R3wfAETqaCuGJY0J+n6FAS12vqpHzdSF1YsG9tpP+K/CUDCGfzFQkqvLonsttRPRdTH+nyTKJOp
+DlPXOi/wmJg9sfZ2hzUURnvtYwEWiPvX+FqQ9CBFDRyln8u1HFqmOTo5u5NjGsR0hCmvLSbazoLF
+cEwC0/vPOp82GrYna5rJdij0Mdte03KUstl9UQDaS0YLMSjNz9vufMoi3JRxsxCLMcfdNvZWWsj/
+xhMjyb9k2b1eJ6ai1LQJcbOYOf53p8VF6leBjju2kti7gzw5vRDaM+v7swcfn9ClE+0yFQAQelfc
+6MCB+X7CVYayo+z4wk0RxlIYY8L+iwXlgQW3CKXvnpggcZydNE8cl7IBK4O1F9fUjmYHX08vtEYz
+sQXoSGO8PHhOjs/3ks8LamLx4jwablQDlKQmuLJ17LC+J3FYD2v7a8qcyF1zHU1/g4DuTr/zbUs9
+9oKpHHh9pUVadVqE6dd0y6NJevW0CzHG0q8nM6TAiFvtghsmBIf0JnGCQUOohO26E8wPP4IcuKYp
+fwLnvG/RR/rvol/he0INBeknMO1nIqYZ6gYe2L+Ez2vYtsKA5+99IkDPtlR4oCPecu7m+ZYWoPww
+G7H0TSJaChgvKt+XGxUAu14vuFt0sXEG27ECwG8XoBnaOd5NLVbapk0chWP/G+/xveq/CTvc6Igc
+gqZ2BLQeO3vZIWIrVJlM5/ELgjwBJqcMonzpuejZd3qRUQeTAkb0AUX7Q6ogi2updBM5uIIOLXfF
+gY6hD1+DC6ezlQ3lsZSErkCpJbl7EoIZpixRxwrINMhr7Y3S3nxwZfsjgvvp2GU3tDcz3f2k1bCw
+AJbwYNBk0Lp0bbUyAXNg/EvSwox2Eo0I5KOiJ5UgZljp/kQqON3SlQv3JiIPelZiFG6IxZ5FDRjl
+1Nhos+5hSUZn2kEm/IoHBb9s3XyBOXeMidSuZcK65y8S9PPPSaHM0intexmbdXib6pPg10y3O29R
+U2+oA8ceACdDAwlJBFBSuR8MucWHtDc78qasoFWZdErzlAttzefi5qFWGyptvOPm2ociiGjzmwlA
+mX4To9GAb5S8/dzcE512YTpSnS4wMk7hl+N8GvRATfe11xLFEv9qmQ0UA+KWe6+cHLTe/BfQ+CQx
+9o9/DSXhaI+W4SgP0rsAGgNY7yupt6xBVtEd7KYTIbxYU63p4JGbS/TUd3Vk8CbzSrV+2vbrXPdF
+eioSz3AxPMjZwhNF4cREeuQYyf1pBig34s3ffuE79DbG9nLYzSgpxXOY2iGiMGLGpjmU5Ic04gKd
+cS71UIbvoB49RcfZc2Z+ppcy+b0WEpbPRXZ4nYzsNcOAZsz7jsFK4kTbUi/mrGQFTcmLOB5PX0G2
+CGmzaDS1O3TSJ8z5yDA3hpHqu7mj5R23Ycsj0eAaI+OlU2KP9l61ZmE8nR/Ku5Q7QytvB/yk52yP
+3e2yOP7UrldpARi+kKomnwm1+o2Wb9x5PRJrTcYRM/95WCq1Yxa/FqFxBXTJ7/U8AkvMQHpiTkXC
+2VlMN8dpiwSK7bpgWd2ZRi17d/k471NHouJ0MR0jalQscGDev8b8XTfkAooUe1hlGRQ289tK7fnL
+qO5EamZCbIKJUSb5ymZzQb9cNs0xTC9HvAyAQqCUxupabNFv2P8oRiJvbi0annNhggRS6/VEExUK
+N0NYeYfF3AosjZ9yIOBFU5j3tCmbUleTUc9qHiXRv/vDcrOA5IKBHHUv3EKnMjl4kp8ngbb6atoL
+w8DmKwRCXdbrISOXM3o3euQU9HOF7wjj70f7/6WKwFftYzAiquXP76HqGIRn7ms0SoSsZjXowY3g
+r0IDX0SieWICyQyXqWNCj9GhEgVRVxMA0r0tnorQQu2fbtyTsXTt+EaYcbfBHGoXSROEHgqeO7Vi
+7ps1bMwlVnS6pTnzO0Hzp92wVZm0ROf55+HciApJxSqWJJVOCHSiIaFVuiHPzz3Rjt61X4ah4f/L
+ynmo+eDH8cl/9J+gfIs1yIDwSj7z0yfYiU4QjCs2fwgM7es0i4XHKX5RxbeetHNBF7Kx4oaWPYPO
+0eLoQNgEzaAwb2O1jgzBadf39/V1cLKaJxynq5N+qlzrrAuEEX4rtSC1jdM4kDMcUSUqnXugdaSo
+8cLpjoekq/JLG1v4l+HkA8MLbJCsj95DHEnZEFMjEfMId53gRTmXZbapR5klU9OkZ3TdeD/paNbs
+bO4KteLTzGBbMmcOC/6xi4acNPs0pUht3wF+zo09G8ZqXOdxxZ7c0RdIh0luqVBuzgqmriggKqSY
+HUd+r3SYucfVzartjtfOyn8mcNrz1knCqYrXGUXgGOHXXZnq9pBhXcsu3y9M/mjeRFW/or5y1LhV
+j/baUxz9VHL87EsUF/rXTM+abufVP22j/kmm3esQ/n9f81im6B2RXrpEU+Qj6gW98BqqtQqmSTSF
+4Eo99j5I5ldWiz8BOFB98VbhcMz1cjdOwgaKeSsIACUWpwG1miNp2juFlU3AdxHqpuNQY8NCJ5PP
+ABbwjNMPZfnJ8Pnxtjb15JalPqRpQZIPsdWDWAgkxPM7Vb8YmfLUjeTgWCQmKYhN14FHuWiBTm6P
+luCzTrcnT4E/WctcaunWDsxIlSLLV5CFraBkHxqzaiZw/NOH9OMeT1NkeIdPFsPWhEC6fSpK6vc5
+ceD7nYxE+a7AjmX0MBe2DjdBXB8pjR3XPXTdOP63s6qCD0YhESgUluoAAAAA2cD15OmvFdEAAa0c
+hWMAAB6f0VOxxGf7AgAAAAAEWVo=
+PACKED
+xz --decompress --stdout /tmp/zz.xz > crates/provatia-qti-runtime/tests/qti_runtime/zz_cost.rs; echo 'mod zz_cost;' >> crates/provatia-qti-runtime/tests/qti_runtime/main.rs
+cargo test --quiet --locked --package provatia-qti-runtime --test qti_runtime -- zz_ --nocapture > /tmp/zz.log 2>&1; said "60,000 questions"; grep -v '^  *Compiling' /tmp/zz.log | cut -c1-2600 | tail -120
+git checkout -q crates/provatia-qti-runtime/tests/qti_runtime/main.rs; rm crates/provatia-qti-runtime/tests/qti_runtime/zz_cost.rs
+  A=crates/provatia-qti/src/content_inspection/answer_scores.rs
+  qti=(cargo test --quiet --locked --package provatia-qti --test qti)
+  plant "bounds not counted" $A 'match self.scores_by_response(Answer::Whole) {' 'match self.scores_by_response(Answer::Part) {' "${qti[@]}"
+  plant "blank of a test's own rules" $A 'no_answer: if counts_wrong && takes {' 'no_answer: if false {' "${qti[@]}"
+  plant "wrong ones not counted" $A 'Expression::NumberIncorrect(_) => counts_wrong = true,' 'Expression::NumberIncorrect(_) => {}' "${qti[@]}"
+  plant "blank alone" $A 'Some(score) if score < 0.0 => Cost::Points,' 'Some(score) if score < 0.0 && wrong_answer != Cost::Nothing => Cost::Points,' "${qti[@]}"
+  plant "upper bound of areas" $A 'chain(&bounds.upper_bound)' 'chain(None)' "${qti[@]}"
+  P=crates/provatia-platform/src/admission/penalty.rs
+  platform=(cargo test --quiet --locked --package provatia-platform --lib --test platform -- penalty)
+  plant "rules of the test left out" $P 'test.penalty.iter().chain(of_sections)' 'of_sections' "${platform[@]}"
+  plant "title of two sections" $P 'if held.len() == 1 {' 'if true {' "${platform[@]}"
+  plant "title of two parts" $P '(self.parts.iter().filter(named).count() == 1)' '(self.parts.iter().filter(named).count() > 0)' "${platform[@]}"
+  plant "cost of the version offered" crates/provatia-platform/src/admission/allowance.rs 'described(state, organization, &self.test_of_entry.scored_by).await' 'described(state, organization, &self.test_of_entry.test).await' scripts/test-with-kernel.sh cargo test --locked --package provatia-platform --test against_kernel -- wrong_answers
+kill $ticks
+exit $code
