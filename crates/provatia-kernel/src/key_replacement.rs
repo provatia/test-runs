@@ -7,6 +7,7 @@ use std::time::Duration;
 use provatia_service::key_replacement::{self, BATCH, Pass, Replaced};
 use provatia_service::sealing::{SealingKey, SealingKeys};
 use provatia_service::secret_key::{self, SecretKeyError};
+use provatia_service::transactions::Connection;
 use serde::Serialize;
 use sqlx::AssertSqlSafe;
 use thiserror::Error;
@@ -67,13 +68,13 @@ pub async fn check(
 ) -> Result<(), KeyReplacementError> {
     if let Some(keys) = keys {
         CAT_CREDENTIAL_KEYS
-            .check(&mut *database.pool().acquire().await?, keys)
+            .check(&mut *Connection::take(database.pool()).await?, keys)
             .await?;
         return Ok(());
     }
     // Where no key was ever given, no tenant is asked.
     let recorded: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM sealing_key)")
-        .fetch_one(database.pool())
+        .fetch_one(&mut *Connection::take(database.pool()).await?)
         .await?;
     if recorded && !called_engines(database, None).await?.is_empty() {
         return Err(KeyReplacementError::NoKey);

@@ -113,7 +113,7 @@ impl ApiState {
             configuration.secret_keys.clone(),
         );
         let lags = Lags::default();
-        let descriptions = Arc::new(Descriptions::default());
+        let descriptions = Arc::clone(&kernel.descriptions);
         let numberings = Arc::new(Numberings::default());
         let following = Following {
             database: database.clone(),
