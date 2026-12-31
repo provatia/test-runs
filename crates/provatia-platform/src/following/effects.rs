@@ -16,7 +16,7 @@ use std::pin::pin;
 use futures_util::{StreamExt, stream};
 use provatia_kernel_client::{
     Attempt, AttemptId, AttemptResult, Client, DeliveryId, ErasureId, Event, EventActor, EventType,
-    ProblemCode, RequestError, ReviewPolicy, RevisionReason, ScoredItem,
+    ProblemCode, RequestError, ReviewPolicy, RevisionReason, ScoredItem, Silence,
 };
 use time::OffsetDateTime;
 
@@ -101,6 +101,8 @@ pub(super) struct Completion {
     pub(super) read: Option<ReadOutcomes>,
     /// The breaks its candidate took.
     pub(super) breaks: Vec<Break>,
+    /// The times in which nothing was heard of its candidate.
+    pub(super) silences: Vec<Silence>,
 }
 
 /// A revision of the result of an attempt of an entry.
@@ -407,6 +409,7 @@ async fn completion(
         awaiting: Vec::new(),
         read: None,
         breaks: Vec::new(),
+        silences: event.state.silences.clone(),
     };
     match ask_of_completed(asking, named, at_completion, &mut completion).await {
         // Erased in the kernel since, by another client: nothing of it is

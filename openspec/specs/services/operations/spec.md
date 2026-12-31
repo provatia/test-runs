@@ -192,11 +192,11 @@ One command SHALL write the databases of an installation as of one moment, and t
 - **THEN** the command ends with status 1, and leaves nothing of that backup
 
 ### Requirement: Restoration by one command
-One command SHALL restore a backup on a host that has the file of the secrets of its time, and build there what that file describes. It SHALL refuse where the kernel has a tenant, and change nothing where it cannot find out. Before any service starts it SHALL move on the positions of the events of the kernel and of the platform, put off the deletion of closed examinations, name what has to be ended again, and wait for the operator to confirm.
+One command SHALL restore a backup on a host that has the file of the secrets of its time, and build there what that file describes. It SHALL refuse where the kernel has a tenant, and change nothing where it cannot find out. Before any service starts it SHALL move on the positions of the events of the kernel and of the platform, put off the deletion of closed examinations and of photos, name what has to be ended again, and wait for the operator to confirm.
 
 #### Scenario: Restoration on a new host
 - **WHEN** an operator restores a backup on a host to which the names of the domain lead, with nothing but a copy of the file of the secrets, and the backup holds an organisation that set a retention of 30 days a year ago
-- **THEN** no service runs until the operator confirms, no closed examination is deleted within 7 days, and each event recorded from then on has a higher position than any that a client can have read
+- **THEN** no service runs until the operator confirms, no closed examination and no photo is deleted within 7 days, and each event recorded from then on has a higher position than any that a client can have read
 
 #### Scenario: Restoration for practice
 - **WHEN** an operator restores a backup on a host to which the names do not lead, with a copy of the file of the secrets and of the certificate
@@ -317,6 +317,13 @@ A service SHALL close a connection that has not sent the whole head of a request
 - **WHEN** a client opens a connection, sends part of a request's head, and sends nothing more
 - **THEN** the service closes the connection 30 seconds after it started reading the head, and answers no request on it
 
+### Requirement: Answers sent as they are read
+A service SHALL send each part of an answer as soon as it has it, without waiting for the client to acknowledge the part before.
+
+#### Scenario: Files asked for one after another
+- **WHEN** a client on Linux asks for a file of less than 2 KB 20 times on one connection, and the service reads the file after it has sent the head of the answer
+- **THEN** the files take less than 20 milliseconds each
+
 ### Requirement: HTTPS alone
 Every answer of a service SHALL carry `Strict-Transport-Security: max-age=31536000; includeSubDomains`, so that a browser that has reached it once over HTTPS sends it no request over HTTP for a year, on which a person on the network would read a password typed into the sign-in page (OWASP ASVS 5.0.0, requirement 3.4.1).
 
@@ -399,7 +406,7 @@ The LTI tool and the assessment platform SHALL follow no redirect that the kerne
 - **THEN** nothing is sent to the other address, and the request fails
 
 ### Requirement: Requests through a database failure
-A request whose database server is gone, or lacks disk or memory, SHALL be answered with 503 within 1 minute of the server's last answer, by an API with the code `temporarily_unavailable` and by the LTI tool with a page that tells the user to try again in a moment, and the instance SHALL serve requests again within 1 minute once another server answers in its place. A request that waits for a change SHALL hold no connection meanwhile, and SHALL NOT be ended so for its wait.
+A request whose database server is gone, lacks disk or memory, or has ended its transaction as silent, SHALL be answered with 503 within 1 minute of the server's last answer, by an API with the code `temporarily_unavailable` and by the LTI tool with a page that says to try again in a moment, and the instance SHALL serve requests again within 1 minute once another answers in its place. A request that waits for a change SHALL hold no connection meanwhile, and SHALL NOT be ended so for its wait.
 
 #### Scenario: Database server gone during requests
 - **WHEN** the server is gone while every connection of an instance serves a request, and the database answers on new connections
@@ -408,6 +415,10 @@ A request whose database server is gone, or lacks disk or memory, SHALL be answe
 #### Scenario: Database server stopped during requests
 - **WHEN** the server ends the connection of a request it serves, as it does when it stops, and answers on new connections
 - **THEN** the request is answered with 503, and the instance then serves the next
+
+#### Scenario: Instance that stood still within a transaction
+- **WHEN** an instance stands still within the transaction of a request, as a suspended machine does, until the server ends the transaction for its silence, and then goes on
+- **THEN** the request is answered with 503
 
 #### Scenario: Full disk of the database server
 - **WHEN** a statement of a request needs more room on the disk of the database server than is left, which the server answers with `disk_full`
@@ -428,6 +439,25 @@ A request whose database server is gone, or lacks disk or memory, SHALL be answe
 #### Scenario: Wait longer than a silence
 - **WHEN** a request to the kernel for an attempt's state and one for events wait for 55 seconds, and nothing changes
 - **THEN** each is answered with 200 once its wait has elapsed
+
+### Requirement: More requests than an instance serves
+An instance asked for more than its connections to the database serve SHALL keep each of them at work for one request after another, and SHALL refuse the others with 503 and `Retry-After`, an API with the code `temporarily_unavailable`: each that has waited 10 seconds for a connection and, once requests have waited at every moment of the last 10 seconds, each that has waited a quarter of a second for its first. It SHALL close no connection because the wait of a request for it has ended.
+
+#### Scenario: Twice as many requests as an instance serves
+- **WHEN** an instance of one connection, which each request holds for 20 milliseconds, is sent a request every 10 milliseconds for a minute
+- **THEN** it serves 3,000 of them within the minute, and from the 20th second on none waits for longer than a quarter of a second
+
+#### Scenario: Four hundred requests at once
+- **WHEN** 400 requests come to that instance at once, and 400 more 12 seconds later
+- **THEN** it serves them all, one after another
+
+#### Scenario: Requests refused as their turn comes
+- **WHEN** a hundred clients ask an instance of one connection, each again once it is answered, so that the wait of some ends as the connection becomes free
+- **THEN** these are refused, and the connection that served the first request serves the last
+
+#### Scenario: Request that has begun its work
+- **WHEN** requests have waited for 10 seconds, no connection becomes free, and a request asks for one and then for another
+- **THEN** it waits a quarter of a second for the first, and 10 seconds for the second
 
 ### Requirement: Structured logs
 Each service SHALL write its log to standard output as structured records, one for each request, holding the method, the route it matched, the status, the duration, and the `code` of a refusal. A request dropped before its response, as when its client closes the connection, SHALL be recorded with the error `aborted` in place of the status, in its log record and in its metrics.

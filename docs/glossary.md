@@ -48,6 +48,7 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | start code | The code that a coordinator releases and an invigilator announces, without which a candidate of an examination that asks for one does not start; it changes at the period the examination states | session token, token, session code |
 | break | A suspension of an attempt that its candidate, whose PNP document grants breaks, starts and ends, and that is limited where its delivery says so | pause, recess |
 | outage | A time in which no instance of a service served its database; through one of the kernel, the time of the attempts in it stands still | downtime, interruption |
+| cut off | Of a candidate whose attempt is in progress: the kernel has heard nothing of them for more than 90 seconds, since their page is closed, or their computer is dead or off the network. The staff interface says "no connection" | disconnected, offline |
 | device check | What a candidate does on the start page before Start: hears a sample sound and, where the examination records answers, a recording of their own | equipment test |
 | make-up examination | An examination in which staff enter a candidate who was absent from another, or to which they move, with the reason, an entry whose candidate could not finish | make-up session |
 | report of an examination | The record of a closed examination: its attendance list, the releases of its start code, its suspensions, grants of time, terminations, and incidents, and its staff's signatures | incident report, minutes |
@@ -87,6 +88,7 @@ The Indonesian words of `packages/*/src/locales/` for the terms a candidate meet
 | cut | batas peringkat | — | |
 | Start | Mulai ujian | Mulai Ujian | BKN, "Buku Panduan untuk Panitia Instansi v2", p. 17 |
 | keeping a result | pertahankan hasil | — | |
+| attempt | kesempatan | — | The staff interface writes "percobaan" |
 | cancelling a result | batalkan hasil | — | |
 | break | istirahat | — | "Jeda" names a suspension by a client |
 | highlight | sorot, for the act; sorotan, for the text | — | |

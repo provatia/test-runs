@@ -959,6 +959,42 @@ test.for([
   },
 );
 
+/** platform/staff-interface/examinations#Score chosen and not added to the rank */
+test("a score chosen for the rank and not added holds the settings back and says so, until it is added", async () => {
+  const bodies: unknown[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      bodies.push(JSON.parse(body));
+    }
+    return path.startsWith("/v1/tests/")
+      ? {
+          ...SIMAK,
+          outcomes: ["S1", "S2"].map((identifier) => ({
+            identifier,
+            cardinality: "single",
+            base_type: "float",
+          })),
+        }
+      : DRAFT;
+  });
+  showScreen(<ChangeExamination id="exm_1" scopes={["examinations:write"]} />);
+  const select = page.getByLabelText(WORDS.rankOutcome);
+  await userEvent.selectOptions(select, "S2");
+  const add = page.getByRole("button", { name: WORDS.addToRank });
+  await expect.element(add).toHaveAccessibleDescription(WORDS.rankAwaits("S2"));
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+  await drawn();
+  expect(document.activeElement).toBe(add.element());
+  expect(bodies).toEqual([]);
+
+  await userEvent.keyboard("{Enter}");
+  await expect.element(add).not.toHaveAccessibleDescription();
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+  await expect
+    .poll(() => bodies)
+    .toEqual([{ rank: { outcomes: ["S2"], shown_to_candidates: false } }]);
+});
+
 test("the settings stand in groups in the order in which they act on a candidate", async () => {
   const host = await settingsShown([
     "examinations:write",

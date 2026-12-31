@@ -87,6 +87,15 @@ test("names the columns and the states for people, and keeps a number with its z
   ]);
 });
 
+// platform/staff-interface/results#Grade with a sign
+test("shows an outcome that the platform writes in the binding of QTI as a person reads it", async () => {
+  const [, row] = await rowsOf(
+    "reference,Predikat,Sikap,Bidang",
+    '0042,"{""base"":{""string"":""-""}}","{""base"":{""string"":""+1""}}","{""list"":{""string"":[""A"",""B""]}}"',
+  );
+  expect(row).toEqual(["0042", "-", "+1", "A, B"]);
+});
+
 const ANSWERS = [
   "reference,name,attempt,attempt_id,question,last_question,title,item,version,opened,annulled,answer,right_answer,correct,score,maximum",
   "0042,Budi,1,att_01,1,,Planet merah,itm_1,1,true,false,B,C,false,0,1",

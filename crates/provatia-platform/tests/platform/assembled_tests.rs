@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use provatia_kernel_client::{ItemId, PlacedItem};
 use provatia_platform::access::Role;
 use provatia_platform::content::test_assembly::qti_document::{self, Maxima, TopicScores};
-use provatia_platform::content::test_assembly::{Assembly, PartSection};
+use provatia_platform::content::test_assembly::{Assembly, PartSection, TopicIdentifiers};
 use provatia_qti::{
     AssessmentTest, BaseType, Identifier, OutcomeRule, TestPartSection, TimeLimits, View, Views,
 };
@@ -213,6 +213,8 @@ fn outcomes_by_topic(selects: bool, topics: &[Option<&str>]) -> Option<Vec<Decla
         .map(|topic| topic.map(str::to_owned))
         .collect();
     let scores = TopicScores::of((&assembly, &[]), None, &topics, &maxima)?;
+    let mut identifiers = TopicIdentifiers::default();
+    identifiers.identify(&assembly, &scores, HashSet::new());
     let placed: Vec<PlacedItem> = (1..=4)
         .map(|number| PlacedItem {
             item: ItemId::from(ITEM.to_owned()),
@@ -225,7 +227,7 @@ fn outcomes_by_topic(selects: bool, topics: &[Option<&str>]) -> Option<Vec<Decla
         &assembly,
         (&placed, &[]),
         &Maxima::of(&assembly, &[], &maxima),
-        Some(&scores),
+        Some((&scores, &identifiers)),
     );
     validate_against_schema("imsqti_asiv3p0p1_v1p0.xsd", &document);
     let test = AssessmentTest::read(&document).expect("a test");

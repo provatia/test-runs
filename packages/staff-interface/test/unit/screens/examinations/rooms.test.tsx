@@ -553,6 +553,184 @@ test("a room typed wrongly is given its name on its page, which is then that of 
   expect(host.textContent).toContain(WORDS.candidates(20));
 });
 
+/**
+ * Answers for {@link MARS} and for Dewi, who is assigned to no room of it,
+ * and refuses a change made on what is there no more. A colleague moves the
+ * room "Bandung 1" to the hours given to `move`, and assigns Dewi to it.
+ */
+function answerForTwo() {
+  const dewi: StaffMember = {
+    ...member("Dewi", "invigilator", null),
+    assignments: [],
+  };
+  const held = { examination: MARS, members: [dewi], version: 1, read: 0 };
+  const changes: Changes = [];
+  answerRequests((path, body, headers) => {
+    if (!path.includes("/examinations/")) {
+      return path.endsWith(dewi.id) ? held.members[0] : { data: held.members };
+    }
+    const tag = `"${String(held.version)}"`;
+    if (body !== undefined) {
+      if (headers.get("if-match") !== tag) {
+        return Response.json(...refusal(412, "precondition_failed"));
+      }
+      const { rooms = [] } = JSON.parse(body) as UpdateExamination;
+      changes.push([path, rooms.find(({ name }) => name !== "Bandung 2")]);
+      held.examination = withRooms(held.examination, rooms);
+      held.version += 1;
+    }
+    held.read = body === undefined ? held.version : held.read;
+    return Response.json(held.examination, {
+      headers: { etag: `"${String(held.version)}"` },
+    });
+  });
+  const move = (opens: string, closes: string) => {
+    held.examination = withRooms(
+      held.examination,
+      held.examination.rooms.map((room) =>
+        room.name === "Bandung 2"
+          ? room
+          : { ...room, opens_at: opens, closes_at: closes },
+      ),
+    );
+    held.version += 1;
+    held.members = [
+      { ...dewi, assignments: [{ examination: "exm_1", room: "Bandung 1" }] },
+    ];
+  };
+  /** Whether the screen has asked for the examination as it is now. */
+  const isRead = () => held.read === held.version;
+  return { changes, move, isRead };
+}
+
+/** What the field `label` shows as its hour and its minute. */
+function timeIn(label: string): readonly string[] {
+  const field = page.getByRole("group", { name: label });
+  return [ENGLISH.time.parts.hour, ENGLISH.time.parts.minute].map(
+    (part) => (field.getByLabelText(part).element() as HTMLInputElement).value,
+  );
+}
+
+/** What the field `label` says of a change made meanwhile, if it does. */
+function saidAt(label: string): string | undefined {
+  const said = /This was changed.*in its place\./;
+  const field = page.getByRole("group", { name: label }).element();
+  return said.exec(field.textContent)?.[0];
+}
+
+/** platform/staff-interface/examinations#Room renamed after a colleague moved it */
+test("a new name entered before a colleague moved the room and gave it an invigilator changes neither", async () => {
+  const { changes, move } = answerForTwo();
+  const screen = (
+    <Toasts>
+      <RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />
+    </Toasts>
+  );
+  const { host, show } = showScreen(screen);
+  await userEvent.fill(page.getByLabelText(WORDS.name), "Bandung 1, Hall A");
+  show(<p>The rooms</p>);
+  move(at(14), at(14, 30));
+
+  show(screen);
+
+  await expect
+    .element(page.getByLabelText(WORDS.name))
+    .toHaveValue("Bandung 1, Hall A");
+  expect(host.textContent).toContain(ENGLISH.restored);
+  expect(timeIn(WORDS.opens)).toEqual(["14", "00"]);
+  expect(timeIn(WORDS.closes)).toEqual(["14", "30"]);
+  expect(page.getByRole("checkbox", { name: "Dewi" }).element()).toHaveProperty(
+    "checked",
+    true,
+  );
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+  await expect.poll(() => host.textContent).toContain(ENGLISH.saved);
+  expect(changes).toEqual([
+    [
+      "/v1/examinations/exm_1",
+      {
+        name: "Bandung 1, Hall A",
+        opens_at: at(14),
+        closes_at: at(14, 30),
+        renamed_from: "Bandung 1",
+      },
+    ],
+  ]);
+});
+
+/** platform/staff-interface/examinations#Entered on the page of a room and not saved */
+test("a time entered for a room and not saved is there again and said to be, until it is thrown away or saved", async () => {
+  const { changes } = answerForTwo();
+  const screen = (
+    <Toasts>
+      <RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />
+    </Toasts>
+  );
+  const { host, show } = showScreen(screen);
+  const enterAndReturn = async () => {
+    await expect.element(page.getByLabelText(WORDS.name)).toBeVisible();
+    await enterTime(WORDS.closes, "09", "00");
+    expect(host.textContent).not.toContain(ENGLISH.restored);
+    show(<p>The rooms</p>);
+    show(screen);
+    await expect.poll(() => host.textContent).toContain(ENGLISH.restored);
+    expect(timeIn(WORDS.closes)).toEqual(["09", "00"]);
+  };
+  await enterAndReturn();
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.startOver }));
+  await expect.poll(() => timeIn(WORDS.closes)).toEqual(["08", "30"]);
+
+  await enterAndReturn();
+  await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
+  await expect.poll(() => host.textContent).toContain(ENGLISH.saved);
+  expect(host.textContent).not.toContain(ENGLISH.restored);
+  expect(timeIn(WORDS.closes)).toEqual(["09", "00"]);
+  expect(changes).toHaveLength(1);
+});
+
+/** platform/staff-interface/examinations#Hours of a room changed by two people */
+test("a room whose hours a colleague changed too keeps the time entered, says so there, and shows the rest as it is", async () => {
+  const { changes, move, isRead } = answerForTwo();
+  const { host } = showScreen(
+    <Toasts>
+      <RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />
+    </Toasts>,
+  );
+  await expect.element(page.getByLabelText(WORDS.name)).toBeVisible();
+  await enterTime(WORDS.opens, "08", "15");
+  move(at(8, 10), at(9));
+  const save = page.getByRole("button", { name: ENGLISH.save });
+  await userEvent.click(save);
+
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toContain(ENGLISH.problems.precondition_failed);
+  expect(timeIn(WORDS.opens)).toEqual(["08", "15"]);
+  expect(saidAt(WORDS.opens)).toBe(
+    ENGLISH.changedMeanwhile("16 Jan 2027, 08:10"),
+  );
+  expect(timeIn(WORDS.closes)).toEqual(["09", "00"]);
+  expect(saidAt(WORDS.closes)).toBeUndefined();
+  const dewi = page.getByRole("checkbox", { name: "Dewi" });
+  await expect.element(dewi).toBeChecked();
+  expect(changes).toEqual([]);
+
+  await userEvent.click(save);
+  await expect.poll(() => host.textContent).toContain(ENGLISH.saved);
+  const moved = { name: "Bandung 1", opens_at: at(8, 15), closes_at: at(9) };
+  expect(changes).toEqual([["/v1/examinations/exm_1", moved]]);
+
+  // What is saved is no entry any more, which a later change would meet.
+  await expect.poll(isRead).toBe(true);
+  await drawn();
+  move(at(10), at(10, 30));
+  await userEvent.fill(page.getByLabelText(WORDS.name), "Bandung 1, Hall A");
+  await userEvent.click(save);
+  await expect.poll(() => timeIn(WORDS.opens)).toEqual(["10", "00"]);
+  expect(timeIn(WORDS.closes)).toEqual(["10", "30"]);
+  expect(saidAt(WORDS.opens)).toBeUndefined();
+});
+
 /** platform/staff-interface/examinations#Room renamed as another */
 test("a room given the name of another is refused beside its name, and nothing is sent", async () => {
   const changes = answerFor(MARS, []);

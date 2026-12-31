@@ -429,7 +429,7 @@ Invigilators, coordinators, and administrators. A candidate is registered once, 
 | Store the photos of a class, where photos are held | Name each file after its candidate's number, such as `2027-0042.jpg`. **Candidates** › **Photos** › **Choose photos** takes up to 500 at once. The page shows each face above a name, and names each file it leaves out, with the reason. Compare them, then press **Store … photos**. Back on the first page, **Without a photo** names those in an examination that is not closed yet who still have none |
 | Store one photo, or remove it | Open the candidate. Under **Photo**, press **Choose a photo**, then **Store the photo**, or **Remove the photo** |
 | Give a person a copy of what is held about them, as an administrator | Open the candidate, and press **More** › **Download everything about them**. The ZIP file holds their name, their photo, their needs, what happened in each examination, and their answers, marks, results, and uploaded files. The results of an examination are in it once they are released. Read it before you hand it over: the comments of markers and the reasons of staff are in it too |
-| Erase a candidate, as an administrator | Open the candidate, press **Erase everything about them**, and confirm. Their answers, marks, and results go too |
+| Erase a candidate, as an administrator | Open the candidate, press **More** › **Erase everything about them**, and confirm. Their photo, their access codes, what was written down about them, and their answers, marks, results, and score reports go too, and a test they have open ends without a result |
 
 ### Enter a list of candidates
 
@@ -591,7 +591,7 @@ A candidate who enters their code waits at the top of the screen, the longest fi
 2. Press **Admit**, or **Refuse**. A refused candidate can enter their code again.
 3. **Admit all …** admits everyone shown at once.
 
-The candidate then presses Start on their own screen, and only then does their time begin. A candidate who moves to another computer enters their code there, and stands under **Look at each of these** with "Now on another computer. Their answers move along." Admit them there.
+The candidate then presses Start on their own screen, and only then does their time begin. A candidate who moves to another computer enters their code there, and stands under **Look at each of these** with "Now on another computer. Their answers move along." Admit them there. Where you paused a room and its candidates come back at other computers, **Admit the … who are paused** admits them all at once.
 
 ### Help one candidate
 
@@ -609,6 +609,8 @@ Press their name, from **Look at each of these** or from **Everyone**, which fin
 **Everything that happened** lists each step of the candidate, from entering the code to finishing.
 
 Who stands under **Look at each of these** as "waiting for the CAT engine for …" has no next question, since the service that chooses it fails. There is nothing to press: tell whoever runs this installation. Their time stands still, their screen says so, and they go on by themselves once the service answers. After 10 minutes, their section [ends early](#when-a-section-was-cut-short).
+
+Who stands there with "no connection since …" has sent nothing for more than a minute and a half: their page is closed, or their computer is off or not on the network. Go to them. A page that is still open goes on by itself once the network is back. Otherwise they enter their access code again, there or on another computer, and you admit them. Their time goes on meanwhile: **More time** gives it back. The report says from when to when each had no connection.
 
 ### The whole room
 

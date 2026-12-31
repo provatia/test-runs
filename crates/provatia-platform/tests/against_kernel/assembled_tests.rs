@@ -726,6 +726,45 @@ async fn a_revision_cut_off_is_stored_by_its_repeat_after_a_colleagues() {
     );
 }
 
+/// platform/test-assembly#Creation cut off before a revision
+#[tokio::test]
+async fn a_test_whose_creation_was_cut_off_is_revised_once_the_creation_is_repeated() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let item = import_items(&instance, &session, "first", 1..=1).await;
+    let send = async |path: &str, title: &str| {
+        send_titled(&instance, &session, path, title, &item[0]).await
+    };
+    let tests = async || -> Vec<Value> {
+        let tests = instance.read("/v1/content?kind=test", &session).await;
+        let ids = tests["data"].as_array().expect("the tests").iter();
+        ids.map(|test| test["id"].clone()).collect()
+    };
+    let imported = tests().await;
+    let database = &instance.database;
+    database.fail_commits_writing("audit_records").await;
+    let failed = send("/v1/tests", "first").await;
+    database.allow_commits_writing("audit_records").await;
+    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let mut stored = tests().await;
+    stored.retain(|test| !imported.contains(test));
+    let [test] = &stored[..] else {
+        panic!("the kernel stored one test: {stored:?}");
+    };
+    let versions = format!("/v1/tests/{}/versions", test.as_str().expect("one"));
+
+    let refused: Value = send(&versions, "second")
+        .await
+        .json_with(StatusCode::CONFLICT);
+    assert_eq!(refused["code"], "test_not_assembled");
+    let detail = refused["detail"].as_str().expect("a detail");
+    assert!(detail.contains("repeat that request"), "{detail}");
+
+    let repeated = send("/v1/tests", "first").await;
+    assert_eq!(&repeated.json_with(StatusCode::CREATED)["id"], test);
+    let revised = send(&versions, "second").await;
+    assert_eq!(revised.json_with(StatusCode::CREATED)["version"], 2);
+}
+
 /// platform/item-bank#Colleague's version before the repeat
 #[tokio::test]
 async fn a_repeat_after_a_colleagues_revision_is_answered_with_its_own_version() {

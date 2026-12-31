@@ -379,7 +379,7 @@ pub(crate) async fn create(
     } = AssembleTest::read(members)?;
     let target = Target::New(qti_identifier);
     let asked = (&state, &client);
-    let assembled = assemble(asked, &authenticated, &once, target, assembly).await?;
+    let assembled = Box::pin(assemble(asked, &authenticated, &once, target, assembly)).await?;
     let test = created_version(asked, organization, assembled).await?;
     Ok(created(format!("/v1/tests/{}", test.id), test))
 }
@@ -433,7 +433,7 @@ pub(crate) async fn get_assembly(
     request_body(content = Assembly, content_type = "application/json"),
     responses(
         (status = 201, description = "The test as of the version, or of the one the first request with the idempotency key created", body = Test, headers(("Location" = String, description = "The path of the version created"))),
-        (status = 409, description = "The test was imported or made from a template, not assembled: `test_not_assembled`"),
+        (status = 409, description = "The test was imported or made from a template, or the request that assembled it was cut off before it was recorded: `test_not_assembled`"),
         (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`"),
         KernelProblems,
     ),
@@ -460,9 +460,10 @@ pub(crate) async fn revise(
             [("test", json!(test.to_string()))],
         )
     })?;
-    let target = Target::NextVersion(test, qti_identifier);
+    let target = Target::NextVersion(test, qti_identifier, held.topic_identifiers);
     let asked = (&state, &client);
-    let (test, version) = assemble(asked, &authenticated, &once, target, assembly).await?;
+    let assembled = assemble(asked, &authenticated, &once, target, assembly);
+    let (test, version) = Box::pin(assembled).await?;
     let revised = created_version(asked, organization, (test, version)).await?;
     let location = format!("/v1/content/{test}/versions/{version}");
     Ok(created(location, revised))
@@ -492,7 +493,11 @@ async fn latest(
     Err(match held {
         Ok(_) => ApiError::new(
             Code::TestNotAssembled,
-            format!("the test {test} was imported or made from a template, so it has no assembly"),
+            format!(
+                "the test {test} has no assembly: it was imported or made from a template, or the \
+                 request that assembled it was cut off before it was recorded; repeat that request, \
+                 or assemble the test anew"
+            ),
         ),
         Err(error) => match error.problem() {
             Some(problem) if problem.code == ProblemCode::NotFound => {

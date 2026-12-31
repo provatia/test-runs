@@ -356,7 +356,7 @@ A taken response SHALL say, as `stands_at_once`, whether a mark of it stands as 
 - **THEN** the first two say that their mark stands at once, and the third that it does not
 
 ### Requirement: Scorer identifier
-The assessment platform SHALL supply to the kernel, as the scorer identifier of every score of a response, the identifier of that response to mark, and SHALL return to a request with `marks:read` the marks of a response with their markers, times, values, and comments, one that its marker replaced with the time it was replaced.
+The assessment platform SHALL supply to the kernel, as the scorer identifier of every score of a response, the identifier of that response to mark, and SHALL return to a request with `marks:read` the marks of a response with their markers, times, values, and comments, one that its marker replaced with the time it was replaced. Of a response scored on several outcomes, the result of the attempt SHALL give what its item says each means.
 
 #### Scenario: From a result to its markers
 - **WHEN** an administrator reads a result whose essay score has the scorer identifier `rsp_09` and then reads the marks of `rsp_09`

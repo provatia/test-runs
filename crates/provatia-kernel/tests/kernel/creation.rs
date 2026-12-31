@@ -353,7 +353,7 @@ async fn an_item_with_150_diagnostics_is_refused_listing_100_and_counting_the_re
         problem["detail"]
             .as_str()
             .expect("the problem has a detail")
-            .ends_with("; 50 more problems were found and are not listed"),
+            .ends_with("; 50 more found and not listed"),
         "{problem}"
     );
 }

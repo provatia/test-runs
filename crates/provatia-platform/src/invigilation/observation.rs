@@ -105,6 +105,16 @@ struct ObservedAttempt {
     )]
     #[schema(required = false, nullable = false)]
     cat_engine_failed_at: Option<OffsetDateTime>,
+    /// Since when nothing has been heard of its candidate, while it is in
+    /// progress and that is more than 90 seconds: the page is closed, the
+    /// computer dead, or the network gone. It ends within 22 seconds of
+    /// their next request.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    last_heard_at: Option<OffsetDateTime>,
 }
 
 /// The seconds that `examination` had until its `ends_at` when it was read, if
@@ -152,6 +162,7 @@ impl ObservedAttempt {
                 seconds_left: taken.seconds_left,
             }),
             cat_engine_failed_at: attempt.cat_engine_failed_at,
+            last_heard_at: attempt.last_heard_at,
         }
     }
 }
@@ -317,7 +328,8 @@ async fn list_waiting(
     description = "Each entry of the examination, oldest first, a page at a time, with its state, since when it \
                    waits while it does, and, for an open attempt, where it stands, how many items were presented \
                    and responded to, the time left in each active timed unit, named by its QTI identifier, and \
-                   before the attempt ends, and since when a CAT engine that its candidate waits for fails. It holds no content of the test, and each \
+                   before the attempt ends, since when a CAT engine that its candidate waits for fails, and since \
+                   when nothing was heard of its candidate, once that is more than 90 seconds. It holds no content of the test, and each \
                    candidate's name and reference only when the request also has `candidates:read`, and, only when it \
                    also has `admission:write`, whether the record of who waits holds a photo. The attempts \
                    are those the kernel held open at most 2 seconds before, so one completed since has no attempt. \
@@ -356,6 +368,7 @@ pub(crate) async fn observe(
         Some(
             EntryStanding::Suspended
                 | EntryStanding::OnBreak
+                | EntryStanding::CutOff
                 | EntryStanding::AwaitingEngine
                 | EntryStanding::Writing
         )
@@ -451,6 +464,8 @@ fn holding_up(attempt: &Attempt) -> Option<EntryStanding> {
         } else {
             EntryStanding::Suspended
         })
+    } else if attempt.last_heard_at.is_some() {
+        Some(EntryStanding::CutOff)
     } else {
         (attempt.cat_engine_failed_at).map(|_| EntryStanding::AwaitingEngine)
     }
@@ -478,6 +493,11 @@ pub(crate) struct ObservationCounts {
     /// Those that wait for admission.
     #[schema(minimum = 0)]
     waiting: i64,
+    /// Those of the `waiting` whose attempt is open: candidates who entered
+    /// their access code again, such as at another computer, and go on with it
+    /// once they are admitted.
+    #[schema(minimum = 0)]
+    waiting_to_go_on: i64,
     /// Those admitted whose open attempt is suspended for another reason
     /// than a break.
     #[schema(minimum = 0)]
@@ -485,6 +505,10 @@ pub(crate) struct ObservationCounts {
     /// Those admitted whose candidate is on a break.
     #[schema(minimum = 0)]
     on_break: i64,
+    /// Those admitted of whose candidate nothing was heard for more than 90
+    /// seconds, though their attempt is in progress.
+    #[schema(minimum = 0)]
+    cut_off: i64,
     /// Those admitted whose candidate waits for a CAT engine that fails.
     #[schema(minimum = 0)]
     awaiting_engine: i64,
@@ -660,10 +684,15 @@ fn push_standings(
             .collect()
     };
     let attempt_limit = i64::from(examination.settings.attempt_limit);
-    statement.push("count(*) FILTER (WHERE state = 'waiting') AS waiting,");
+    statement.push(
+        "count(*) FILTER (WHERE state = 'waiting') AS waiting,
+                    count(*) FILTER (WHERE state = 'waiting' AND attempt_id IS NOT NULL)
+                        AS waiting_to_go_on,",
+    );
     for standing in [
         EntryStanding::Suspended,
         EntryStanding::OnBreak,
+        EntryStanding::CutOff,
         EntryStanding::AwaitingEngine,
     ] {
         statement

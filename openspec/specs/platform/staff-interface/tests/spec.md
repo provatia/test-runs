@@ -177,6 +177,10 @@ The screen that assembles a test with a score in points SHALL say from how many 
 - **WHEN** an author takes the first version of a question whose second gives other points, in a section that gives each candidate 1 of 2 questions
 - **THEN** the screen says nothing of what the papers are worth, since it knows the points of the second version alone
 
+#### Scenario: Earlier version of a question set beside a draw
+- **WHEN** an author takes a question set in its first version, whose second gives other points, beside a section that gives each candidate 1 of 2 questions, of 1 and 5 points
+- **THEN** the screen says nothing of what the papers are worth
+
 ### Requirement: Scores shown to candidates in the assembly
 The screen that assembles a test SHALL ask by one choice which scores candidates see: the total, alone, with each section, or with each topic, or, where the test has a pass mark, only whether they passed. It SHALL label the total in the language of the interface, and with the topics SHALL ask for the name of what has none, which it proposes. Of a test it revises, it SHALL keep what candidates see until the author chooses otherwise. An imported test SHALL keep what its outcome declarations state.
 

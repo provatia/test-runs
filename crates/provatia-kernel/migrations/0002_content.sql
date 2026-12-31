@@ -163,6 +163,12 @@ CREATE TABLE root_paths (
     content_id     uuid,
     -- The number of the version placed at the path.
     placed_version integer,
+    -- The directory that the path of a placement begins with, which holds
+    -- nothing but placements. The row-level security keeps an index from
+    -- serving the expression itself, which is not leakproof.
+    placed_directory text GENERATED ALWAYS AS (
+        CASE WHEN placed_version IS NOT NULL THEN split_part(path, '/', 1) END
+    ) STORED,
     -- The number of the version that the document of a package at the path was
     -- when the package was imported, of which the import stored none.
     unchanged_version integer,
@@ -187,6 +193,10 @@ CREATE INDEX root_paths_asset ON root_paths (tenant_id, asset_id) WHERE asset_id
 -- root.
 CREATE UNIQUE INDEX root_paths_placed ON root_paths (tenant_id, root_id, content_id, placed_version)
     WHERE placed_version IS NOT NULL;
+
+-- What is stored in a root looks whether a placement has the directory.
+CREATE INDEX root_paths_directory ON root_paths (tenant_id, root_id, placed_directory)
+    WHERE placed_directory IS NOT NULL;
 
 -- A module that the portable custom interactions of an item version name,
 -- with the paths of the assets of the version's root it is loaded from first

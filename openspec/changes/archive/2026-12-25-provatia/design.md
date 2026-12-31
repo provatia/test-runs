@@ -90,6 +90,14 @@ QTI runs it at each submission, over every item (QTI 3.0.1 information model, se
 
 ### Services
 
+#### An instance asked for too much serves some, and has the rest come later
+
+Whoever wants a connection waits for a turn, of which there is one for each. Once a line has stood for 10 seconds, a request gives up after a quarter of a second, and a candidate's is asked to come again after 30 to 60 seconds (`specs/services/operations` "More requests than an instance serves"). One instance on half a processor answered 378 and 400 of the 400 saves and moves a second of 12,000 candidates, and 403 and 375 of the 533 of 16,000; on a slower machine 174 and 181, and 175 and 157. Given up: whoever is refused waits half a minute, though a place may be free sooner.
+
+*Alternative: have them come again after a second.* The refusals alone then took the processor: of 16,000 candidates' 267 saves a second, the instance answered 13 in the first minutes, and then 2.
+
+*Alternative: have them come again after 20 to 35 seconds.* It did as well but for 16,000 on the slower machine, of whose 533 it answered 96 and 122, and fewer from minute to minute.
+
 #### An installation is PostgreSQL and an object store
 
 The queues of work and the event logs stand beside the data, so a change commits together with its event and with the work it leaves. `LISTEN` and `NOTIFY` wake the requests that wait for one.
@@ -129,6 +137,14 @@ The queue holds what is left to do ([Queued work](../../../../docs/platform.md#q
 *Alternative: a row for each resource.* An organisation's thousands of erasures would be as many rows.
 
 *Alternative: a transaction held open for each run, in the place of a lease.* It would keep a connection, and hold back what a vacuum may remove.
+
+#### An act asked of the kernel is found again by the key of its request
+
+The kernel may carry out an act of which the platform hears nothing more. The client sends the request once more under the same key. Where that fails too, the platform finds the act by the key, which the activity trail and a delivery's rescorings name for as long as they last.
+
+*Alternative: find it by what was done, and when.* Two people who ask for the same, or another client of the kernel, are taken for one another.
+
+*Alternative: ask the kernel what became of a key.* It forgets a key after 24 hours, and with it what a platform switched off for a weekend had left open.
 
 #### Events and audit records are two tables of rows that nothing changes
 
@@ -214,6 +230,14 @@ A suspension, which every client knows, already stops the clocks and keeps the a
 *Alternative: a limit on their number.* It forbids the third short break, and leaves one of an hour.
 
 *Alternative: a fourth state, `on_break`.* Every client that knows three would have to learn it, to treat it as `suspended`.
+
+#### The kernel notices that a page is silent
+
+Whoever contests a score, grants time, or signs a report needs to know how long a candidate was cut off. A connected page asks at least once a minute, so each instance keeps in memory whom it heard, one it refused for want of a connection by their token and for the 30 seconds longer that it asks them to wait at least, and writes it for all together every 20 seconds (`specs/kernel/attempts` "Attempt that is not heard of"). The table is unlogged: some 1,500 rows a second for 30,000 candidates cost no write-ahead log, and a server that crashed learns them again within a minute.
+
+*Alternative: the page reports its own silence.* A closed page and a dead computer report nothing, and the invigilator would learn of it afterwards, on the candidate's word.
+
+*Alternative: a column of the attempt.* Each write would make a version of the whole row, and wait for the lock that a save holds.
 
 #### A PNP document comes with each attempt
 

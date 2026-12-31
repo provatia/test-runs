@@ -128,6 +128,10 @@ Every kind that marks places on a picture SHALL do so in one way: the author dra
 - **WHEN** an author on a phone enters 40, 25, 10, and 10 percent for the left, the top, the width, and the height of a place
 - **THEN** the place stands there on the picture
 
+#### Scenario: Circle on a low picture
+- **WHEN** an author sizes a circle by the keyboard on a picture 600 pixels wide and 140 high, with Shift and the arrow down, and then with Shift and the arrow up
+- **THEN** each press makes the circle larger, and then smaller
+
 ### Requirement: Right answers that are numbers
 The interface SHALL save a right answer that is a number with every digit its author wrote but zeros that say nothing, and SHALL read the minus sign of a word processor as a hyphen. Of a whole number with more than 15 digits, which the assessment platform refuses, it SHALL say to accept it as a text.
 
@@ -494,6 +498,13 @@ Beside each examination that somebody has started, the page of a question SHALL 
 - **WHEN** an administrator wants to give everyone the points of an essay
 - **THEN** the interface says that a marker gives its points, and that each mark is corrected in the results
 
+### Requirement: Points of parts given together
+A saved question in parts whose points are for all of them together SHALL open for a change without points for any option. Once its author has each part give its own, a part SHALL give 1 point until they enter others.
+
+#### Scenario: Parts that are to give points of their own
+- **WHEN** an author opens a question of two parts with 2 points for both together, and has each part give points of its own
+- **THEN** each part gives 1 point, and the question can be saved without points for an option
+
 ### Requirement: Change of what holds a question
 Beside each test and each question set that holds an earlier version of a question, the interface SHALL lead an author to changing it. A test that holds the question through a set whose latest version holds an earlier one SHALL name that set, and SHALL be offered once the set holds the latest, since a test takes from a set what the set holds.
 
@@ -557,15 +568,22 @@ The page of a version that is not the latest SHALL say so and lead to the latest
 - **THEN** the page leads to version 3 and offers the preview of version 1, and neither a change nor an examination of it
 
 ### Requirement: Deleting what is previewed
-While only a preview holds up the deletion of a question or a test, its page SHALL say that a preview is ending and SHALL ask for the deletion again by itself for 15 seconds, before it asks the author to delete it again. The page of a preview that a deletion ended SHALL say so, and SHALL offer no other start.
+While only a preview, or an examination already deleted, holds up the deletion of a question or a test, its page SHALL say that one of these is being removed first and SHALL ask for the deletion again by itself for 15 seconds, before it asks the author to delete it again. The page of a preview that a deletion ended SHALL say so, and SHALL offer no other start.
 
 #### Scenario: Question deleted while a colleague previews it
 - **WHEN** an author confirms the deletion of a question that a colleague previews, and the preview is gone 3 seconds later
-- **THEN** the page says that a preview is ending, the question is deleted without another press, and the colleague's page says that the preview has ended because the question is being deleted
+- **THEN** the page says that a preview or a deleted examination is being removed first, the question is deleted without another press, and the colleague's page says that the preview has ended because the question is being deleted
 
 #### Scenario: Preview that does not end
 - **WHEN** a preview still holds up a deletion after 15 seconds
 - **THEN** the page says that the question is not deleted yet, and asks for no more deletion by itself
+
+### Requirement: Topic of a question
+The editor of a question SHALL file the question, as it is saved, under the topic entered, and under none where the topic it had was emptied.
+
+#### Scenario: Topic taken off a question
+- **WHEN** an author changes a question filed under "Algebra", empties the topic, and saves the question
+- **THEN** the question is stored and filed under no topic
 
 ### Requirement: Another like a question
 The page of a question that can be changed SHALL offer to make another like it, which opens a new question with everything the first holds, its files, its topic, and its passage included, and says which question it starts from. What is saved SHALL be a question of its own, which a change of the first leaves as it is.

@@ -476,6 +476,39 @@ test("a candidate is given time of their own for what has a time limit, which is
     .toEqual([["/Ani", { additional_seconds: { P1: 450 } }]]);
 });
 
+/** platform/staff-interface/accessibility#Seven and a half minutes typed on a telephone */
+test("a field whose value may hold a colon or a minus calls up every key", async () => {
+  const from = (identifier: string, minimum?: number) => ({
+    identifier,
+    number_type: "float" as const,
+    ...(minimum === undefined ? {} : { minimum }),
+  });
+  const { host } = candidateShown(
+    {},
+    {
+      says: {
+        candidate_needs: {
+          scores: [from("SKD", 0), from("ABILITY", -4), from("ANY")],
+          parts: [],
+        },
+      },
+    },
+  );
+  await shownButton(host, ENGLISH.save);
+  await userEvent.click(host.querySelector("summary") ?? host);
+  const keysOf = (label: string) =>
+    (page.getByLabelText(label).element() as HTMLInputElement).inputMode;
+  await expect
+    .element(page.getByLabelText(WORDS.additionalTimeOf("Moons")))
+    .toBeVisible();
+  expect(["SKD", "ABILITY", "ANY"].map(keysOf)).toEqual([
+    "decimal",
+    "text",
+    "text",
+  ]);
+  expect(keysOf(WORDS.additionalTimeOf("Moons"))).toBe("");
+});
+
 test("the time of one part is taken back with null, and that of another left out", async () => {
   const { host, sent } = candidateShown({
     additional_seconds: { P1: 450, P2: 300 },
@@ -522,6 +555,7 @@ test.for([
   },
 );
 
+/** platform/staff-interface/examinations#Candidate refused at the door */
 test("a candidate is withdrawn unless they wait or their attempt is open, and reinstated with what they finished until the examination is closed", async () => {
   const offered = async (
     held: Partial<Entry>,
@@ -538,6 +572,7 @@ test("a candidate is withdrawn unless they wait or their attempt is open, and re
   };
   expect(await offered({})).toEqual([WORDS.leave]);
   expect(await offered({ state: "waiting" })).toEqual([]);
+  expect(await offered({ state: "refused" })).toEqual([WORDS.leave]);
   expect(await offered({ state: "completed", attempt_count: 1 })).toEqual([
     WORDS.leave,
   ]);

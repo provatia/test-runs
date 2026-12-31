@@ -49,6 +49,7 @@ function List({
         isShowingPhotos={false}
         onServed={() => undefined}
         onAdmitAll={onAdmitAll}
+        onAdmitPaused={() => undefined}
       />
     </>
   );

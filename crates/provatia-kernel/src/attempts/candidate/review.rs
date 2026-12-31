@@ -103,18 +103,23 @@ struct ReviewedItem {
     #[schema(value_type = BTreeMap<String, QtiValue>)]
     responses: BTreeMap<Identifier, Value>,
     /// Where the review policy shows solutions and the effective
-    /// `show-solution` is true: the correct response of each response
+    /// `show-solution` is true: whether the item is annulled, so that
+    /// everyone given it has its points, whatever they answered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    annulled: Option<bool>,
+    /// Where `annulled` is false: the correct response of each response
     /// variable, in the JSON binding of QTI values, NULL where it has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, value_type = Option<BTreeMap<String, QtiValue>>)]
     correct_responses: Option<BTreeMap<Identifier, Value>>,
     /// Where `correct_responses` is given: whether the answer is right, as the
     /// result's answers say; absent for an item without a correct response,
-    /// for one annulled, and while its `SCORE` is awaited.
+    /// and while its `SCORE` is awaited.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     correct: Option<bool>,
-    /// Where `correct_responses` is given: the item's outcomes, by outcome
+    /// Where `annulled` is given: the item's outcomes, by outcome
     /// identifier, in the JSON binding of QTI values, without those that
     /// rest on an external score still awaited. The correct responses and
     /// the outcomes are those of the version that scored the item, which a
@@ -151,7 +156,8 @@ struct ReviewedItem {
                    now, its own or else its delivery's, and each \
                    item's session control allow. Under `responses`, an item whose effective `allow-review` is true \
                    is shown with the candidate's responses; under `responses_and_solutions`, also its correct \
-                   responses and outcomes where `show-solution` is true, and its feedback where `show-feedback` is true or the item is adaptive.",
+                   responses and outcomes where `show-solution` is true, and its feedback where `show-feedback` is true or the item is adaptive. \
+                   An annulled item has no correct responses, and no feedback that its answer made visible.",
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for")),
     responses(
         (status = 200, description = "The review", body = AttemptReview),
@@ -346,12 +352,14 @@ impl Reviewed<'_> {
         catalogs: Catalogs<'_>,
     ) -> Result<ReviewedItem, ApiError> {
         let (content, session) = self.attempt.item(&planned.key)?;
-        let correct_responses = (self.solutions && control.show_solution)
+        let solution = (self.solutions && control.show_solution)
             .then(|| recorded::correct_responses(content, &session))
             .flatten();
-        let unsettled = correct_responses
+        let unsettled = solution
             .is_some()
             .then(|| session.unsettled_outcomes(content));
+        let annulled = solution.is_some().then(|| content.is_annulled());
+        let correct_responses = solution.filter(|_| !content.is_annulled());
         Ok(ReviewedItem {
             item: planned.key.to_string(),
             number: *numbers.start(),
@@ -359,6 +367,7 @@ impl Reviewed<'_> {
             markup,
             stimuli,
             responses: recorded::responses(content.item(), &session),
+            annulled,
             correct: correct_responses
                 .as_ref()
                 .and_then(|_| is_right(content, &session)),

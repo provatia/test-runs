@@ -423,7 +423,7 @@ SQL
 
 # Puts what a backup holds into volumes that are new. The positions of the
 # events go on beyond those that clients may have read, and no closed
-# examination is deleted within 7 days.
+# examination and no photo is deleted within 7 days.
 put_back() {
   run_image postgres tar --extract --gzip --directory=/var/lib/postgresql/data <"$1/databases.tar.gz" &&
     run_image postgres pg_verifybackup --quiet /var/lib/postgresql/data </dev/null &&
@@ -434,6 +434,7 @@ SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequen
 \connect provatia_platform
 SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq;
 UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL;
+UPDATE candidate_photos SET due_at = greatest(due_at, now() + interval '7 days');
 SQL
     installation create kernel && installation cp --archive - kernel:/var/lib/provatia <"$1/objects.tar"
 }
@@ -528,9 +529,10 @@ start_earlier() {
     echo "The kernel is of the new release. Beside it the earlier one serves: $(printf '%s\n' "${others[@]}" | listed)." >&2
 }
 
-# Whether a service of the installation is ready, asked at its container.
+# Whether a service of the installation is ready, asked at its container: the
+# name of a stopped one is asked of the machine's DNS, which may not answer.
 is_ready() {
-  installation exec --no-TTY proxy curl --silent --fail --output /dev/null "http://$1/health/ready" </dev/null
+  installation exec --no-TTY proxy curl --silent --fail --max-time 3 --output /dev/null "http://$1/health/ready" </dev/null
 }
 
 # Whether the container of the second argument becomes ready at the address of

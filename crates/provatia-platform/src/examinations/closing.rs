@@ -111,12 +111,13 @@ pub async fn terminate_attempts(
 }
 
 /// Closes the published examination `examination` of `organization`, whose
-/// delivery the kernel has closed, with what was asked of the kernel for it
-/// settled; the entries that wait are refused, one that waited while its
-/// attempt was open is completed with the attempt, and one admitted with no
-/// open attempt is admitted no longer. `None` when it is not published. What
-/// becomes of the entries is recorded, by the assessment platform; the event
-/// of the close itself is the caller's, who knows who asked for it.
+/// delivery the kernel has closed, with its close settled, and a change of its
+/// end left to be recorded for who asked for it. The entries that wait are
+/// refused; one that waited while its attempt was open is completed with the
+/// attempt, and one admitted with no open attempt is admitted no longer. `None`
+/// when it is not published. What becomes of the entries is recorded, by the
+/// assessment platform; the event of the close itself is the caller's, who
+/// knows who asked for it.
 ///
 /// # Errors
 ///
@@ -129,8 +130,7 @@ pub async fn record(
     let Some(closed) = update_closed(transaction, examination).await? else {
         return Ok(None);
     };
-    kernel_requests::delete_by_examination(transaction, examination).await?;
-    cohort_scoring::make_due(transaction, &[examination]).await?;
+    kernel_requests::delete_closes(transaction, examination).await?;
     right_answers::make_due(transaction, examination).await?;
     if closed.settings.results_released == ResultsReleased::AtCompletion
         && closed.settings.candidates_may_cancel
@@ -144,10 +144,11 @@ pub async fn record(
     let actor = Actor::AssessmentPlatform;
     records::write(transaction, organization, actor, &[], &completed).await?;
     end_admission_of(transaction, organization, examination, |_| true).await?;
-    // The close ends the choice of a result, which a rank and a report wait
+    cohort_scoring::make_due(transaction, &[examination]).await?;
+    // The close ends the choice of a result, which a report and a rank wait
     // for.
-    ranks::update(transaction, examination).await?;
     score_reports::queue_kept_at_close(transaction, examination).await?;
+    ranks::update(transaction, examination).await?;
     retention::queue_first(transaction).await?;
     Ok(Some(Closed {
         examination: closed,

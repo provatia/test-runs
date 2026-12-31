@@ -103,10 +103,11 @@ impl TestSession {
     /// Each part that does not restore is returned beside the session, which
     /// has in the place of an item's session one that closed after an attempt
     /// without responses, whose response processing stopped
-    /// ([`ItemSession::stopped_processing`]), and in the place of the
+    /// ([`ItemSession::stopped_processing`]) and whose responses are lost
+    /// ([`ItemSession::responses_lost`]), and in the place of the
     /// test-level part one that gave the candidate every item, whose outcome
-    /// processing stopped ([`TestSession::outcome_processing_stopped`]): a
-    /// version of the item, or of the test, scores it from what is known.
+    /// processing stopped ([`TestSession::outcome_processing_stopped`]) until
+    /// the outcomes are processed again.
     ///
     /// # Errors
     ///
@@ -158,6 +159,7 @@ impl TestSession {
         let clock = test.clock;
         saved.test = saved::to_versioned(&TestRecord {
             phase: Phase::Closed,
+            draws: BTreeMap::new(),
             given: test.given.before(test.plan_length),
             ..test
         });
@@ -300,6 +302,7 @@ impl<P: Plan> TestSession<P> {
             test_part: self.test_part.clone(),
             position: self.position,
             plan_length: self.plan.length(),
+            draws: self.draws.clone(),
             outcomes: saved::to_saved(&self.outcomes),
             random: self.random,
             outcome_random: self.outcome_random,
@@ -465,6 +468,7 @@ impl<P: Plan> TestSession<P> {
             test_part: test.test_part,
             position: test.position,
             plan,
+            draws: test.draws,
             items,
             outcomes: saved::from_saved(test.outcomes),
             random: test.random,
@@ -574,13 +578,15 @@ impl<P: Plan> TestSession<P> {
         }
     }
 
-    /// Rejects a restored session that gave an item outside its plan, or that
-    /// stands at one it did not give.
+    /// Rejects a restored session that gave an item outside its plan, or drew
+    /// a section there, or that stands at an item it did not give.
     fn check_given(&self) -> Result<(), RestoreError> {
         let stands_at_item = self.phase != Phase::Closed
             && self.phase.awaiting().is_none()
             && self.opening.is_none();
+        let last_draw = self.draws.last_key_value().map(|(first, _)| *first);
         if !self.given.fits(self.plan.length())
+            || last_draw.is_some_and(|first| first >= self.plan.length())
             || (stands_at_item && !self.given.holds(self.position))
         {
             return Err(RestoreError::PositionOutsideTest);

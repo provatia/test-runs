@@ -183,6 +183,15 @@ test("a request the kernel cannot take for now is told of while it waits, in pla
   expect(await after(notices, snapshotAt("I1"))).toEqual([]);
 });
 
+/** player/shell#Time up while the kernel is busy */
+test("once the time is up while the kernel takes no request, the candidate is told what counts", async () => {
+  const notices = await placed();
+  const busy = { isUnavailable: true, isHolding: true };
+  expect(
+    await after(notices, snapshotAt("I1", { ...busy, timers: [left(0)] })),
+  ).toEqual([STRINGS.unavailableTimeUp]);
+});
+
 /** player/shell#Tenant suspended while a candidate answers */
 test("that the operator has suspended the tenant is told until it is reinstated, in place of what was asked for taking long", async () => {
   const notices = await placed();
@@ -309,6 +318,16 @@ test("5 minutes left in the test are told once, for a minute", async () => {
   expect(await at(241)).toEqual([STRINGS.timeLeft("5 minutes")]);
   expect(await at(240)).toEqual([]);
   expect(await at(200)).toEqual([]);
+});
+
+/** player/shell#Time granted while a time is told */
+test("a time that staff grant more of is told anew", async () => {
+  const notices = await placed(snapshotAt("I1", { timers: [left(120)] }));
+  const at = (seconds: number) =>
+    after(notices, snapshotAt("I1", { timers: [left(seconds)] }));
+  expect(await at(110)).toEqual([STRINGS.timeLeft("2 minutes")]);
+  expect(await at(230)).toEqual([STRINGS.timeLeft("3 minutes, 50 seconds")]);
+  expect(await at(170)).toEqual([]);
 });
 
 /**

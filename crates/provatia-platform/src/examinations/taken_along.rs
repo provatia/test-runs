@@ -14,7 +14,7 @@ use utoipa::ToSchema;
 
 use super::entries::{self, Entry, EntryQuery};
 use super::offered_test::read_description;
-use super::{Examination, held, needs};
+use super::{Examination, ExaminationState, held, needs};
 use crate::api::problem::{ApiError, Code};
 use crate::id::{ExaminationId, OrganizationId};
 use crate::state::ApiState;
@@ -45,10 +45,13 @@ fn states_anything(entry: &Entry) -> bool {
 }
 
 /// Whether `to` takes whatever an entry of `from` states: their test is one,
-/// and each score that it needs from elsewhere in one it needs in the other.
+/// each score that it needs from elsewhere in one it needs in the other, and
+/// the entries of `from` state nothing else. Those of a draft may, since they
+/// are checked again only as it is published, and its test changes until then.
 fn takes_everything(from: &Examination, to: &Examination) -> bool {
-    let (from, to) = (&from.settings, &to.settings);
-    from.tested() == to.tested() && from.cohort_scores == to.cohort_scores
+    from.state != ExaminationState::Draft
+        && from.settings.tested() == to.settings.tested()
+        && from.settings.cohort_scores == to.settings.cohort_scores
 }
 
 /// The test of `to`, where it may not take what one of the entries of `from`

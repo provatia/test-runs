@@ -32,6 +32,11 @@ pub(crate) const KEY_LIFETIME: Duration = Duration::from_hours(24);
 pub(crate) struct IdempotencyKey(Option<String>);
 
 impl IdempotencyKey {
+    /// The key, if the request carries one.
+    pub(crate) fn as_str(&self) -> Option<&str> {
+        self.0.as_deref()
+    }
+
     /// Claims the key, in the transaction that will create or act on
     /// `resource`, for the request with `fingerprint`. Without a key every
     /// request is new.

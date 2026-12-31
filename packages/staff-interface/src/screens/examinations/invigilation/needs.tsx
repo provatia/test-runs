@@ -1,8 +1,8 @@
 /**
  * Those who need the invigilator, each with the button for it where there is
- * one: who waits for a CAT engine that fails, whose attempt is paused or goes
- * on at another computer, and who waits to start, the longest first, beside
- * their photo where the organisation holds photos
+ * one: of whom nothing is heard, who waits for a CAT engine that fails, whose
+ * attempt is paused or goes on at another computer, and who waits to start,
+ * the longest first, beside their photo where the organisation holds photos
  * (`specs/platform/staff-interface/invigilation` "Photo beside the waiting
  * entry").
  */
@@ -26,8 +26,14 @@ import { useSteady } from "../../../lists/steady.tsx";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
-import { minutesSince, shownMinutes } from "../../../time/shown.ts";
-import { minutesWithoutEngine, nameOf, referenceOf } from "./observation.ts";
+import { minutesSince, shownClock, shownMinutes } from "../../../time/shown.ts";
+import {
+  cutOffSince,
+  isComingBack,
+  minutesWithoutEngine,
+  nameOf,
+  referenceOf,
+} from "./observation.ts";
 import { Photo } from "./photo.tsx";
 import { useQueue } from "./queue.ts";
 
@@ -106,6 +112,7 @@ const Need = memo(function Need({
   const isOpen = !isServed && served?.entry !== entry;
   const isWaiting = entry.state === "waiting";
   const isWithoutEngine = minutesWithoutEngine(entry) !== undefined;
+  const unheardSince = cutOffSince(entry);
 
   const serve = async (service: Service) => {
     const done = await serving.send(
@@ -162,6 +169,7 @@ const Need = memo(function Need({
           )
         ) : (
           !isWithoutEngine &&
+          unheardSince === undefined &&
           isIntervening &&
           button("resumption", words.resume)
         )
@@ -171,20 +179,24 @@ const Need = memo(function Need({
       {entry.room === null ? null : `, ${entry.room}`}
       {!isOpen
         ? null
-        : `, ${
-            isWithoutEngine
-              ? words.awaitsEngine(shownMinutes(minutes, language))
-              : !isWaiting
-                ? words.isPaused
-                : minutes === 0
-                  ? words.justCame
-                  : words.waits(shownMinutes(minutes, language))
+        : `, ${isComingBack(entry) ? `${words.isPaused}, ` : ""}${
+            unheardSince !== undefined
+              ? words.isCutOff(shownClock(unheardSince, language))
+              : isWithoutEngine
+                ? words.awaitsEngine(shownMinutes(minutes, language))
+                : !isWaiting
+                  ? words.isPaused
+                  : minutes === 0
+                    ? words.justCame
+                    : words.waits(shownMinutes(minutes, language))
           }`}
-      {!isOpen ? null : isWaiting && entry.attempt !== undefined ? (
+      {isOpen && isWaiting && entry.attempt !== undefined ? (
         <p>{words.isMoving}</p>
-      ) : reason === undefined ? null : (
+      ) : null}
+      {/* That an attempt is open is said already. */}
+      {isOpen && reason !== undefined && reason.reason !== "attempt_open" ? (
         <Reason refusal={reason} />
-      )}
+      ) : null}
       {/* Who is served needs no other press, though its answer was lost. */}
       {isOpen ? <RefusalNotice refusal={serving.refusal} /> : null}
     </Row>
@@ -211,8 +223,9 @@ function Announced({
 
 /**
  * Those of `entries`, of the examination `id`, that need the invigilator:
- * first those to look at one by one, then those who wait to start, with the
- * button that admits exactly these.
+ * first those to look at one by one, with a button for those of them who come
+ * back to a paused attempt, then those who wait to start, with the button
+ * that admits exactly these.
  */
 export function Needs({
   id,
@@ -220,6 +233,7 @@ export function Needs({
   left,
   onServed,
   onAdmitAll,
+  onAdmitPaused,
   ...abilities
 }: Abilities & {
   readonly id: string;
@@ -229,6 +243,8 @@ export function Needs({
   readonly onServed: () => void;
   /** Admits those who wait to start, as they are shown. */
   readonly onAdmitAll: Act<[shown: readonly ObservedEntry[]]>;
+  /** Admits those who come back to a paused attempt, as they are shown. */
+  readonly onAdmitPaused: Act<[shown: readonly ObservedEntry[]]>;
 }): ReactNode {
   const words = examinationsStrings.useStrings().invigilation;
   const { looked, starting, served: gone, came, onTouch } = useQueue(entries);
@@ -305,6 +321,9 @@ export function Needs({
       <>
         {/* Those who wait to start need no name while they are alone. */}
         {looked.length === 0 ? null : <h2>{label}</h2>}
+        {rows.some((entry) => cutOffSince(entry) !== undefined) ? (
+          <p>{words.cutOffHelp}</p>
+        ) : null}
         {rows.some((entry) => minutesWithoutEngine(entry) !== undefined) ? (
           <p>{words.engineFails}</p>
         ) : null}
@@ -313,7 +332,22 @@ export function Needs({
         </Rows>
       </>
     );
-  const admissible = starting.filter((entry) => !gone.has(entry.id));
+  const admitTogether = (
+    label: (count: number) => string,
+    those: readonly ObservedEntry[],
+    onAdmit: Act<[shown: readonly ObservedEntry[]]>,
+  ) => {
+    const admissible = those.filter((entry) => !gone.has(entry.id));
+    return isAdmitting && admissible.length > 1 ? (
+      <Button
+        onPress={() => {
+          onAdmit(admissible);
+        }}
+      >
+        {label(admissible.length)}
+      </Button>
+    ) : null;
+  };
   return (
     <>
       <Announced number={came.number}>
@@ -341,16 +375,13 @@ export function Needs({
           }}
         >
           {group(words.lookAtEach, looked)}
+          {admitTogether(
+            words.admitPaused,
+            looked.filter(isComingBack),
+            onAdmitPaused,
+          )}
           {group(words.waitingToStart, starting)}
-          {isAdmitting && admissible.length > 1 ? (
-            <Button
-              onPress={() => {
-                onAdmitAll(admissible);
-              }}
-            >
-              {words.admitEveryone(admissible.length)}
-            </Button>
-          ) : null}
+          {admitTogether(words.admitEveryone, starting, onAdmitAll)}
         </div>
       )}
     </>

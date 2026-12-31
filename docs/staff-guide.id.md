@@ -429,7 +429,7 @@ Pengawas, koordinator, dan administrator. Peserta didaftarkan satu kali, lalu bi
 | Menyimpan foto satu kelas, bila foto disimpan | Beri nama setiap berkas dengan nomor pesertanya, misalnya `2027-0042.jpg`. **Peserta** › **Foto** › **Pilih foto** menerima paling banyak 500 sekaligus. Halaman itu menampilkan setiap wajah di atas sebuah nama, dan menyebut setiap berkas yang tidak ikut disimpan, dengan alasannya. Cocokkan, lalu tekan **Simpan … foto**. Di halaman pertama, **Belum punya foto** lalu menyebut peserta yang ujiannya belum ditutup dan belum punya foto |
 | Menyimpan satu foto, atau menghapusnya | Buka halaman pesertanya. Di **Foto**, tekan **Pilih foto**, lalu **Simpan foto**, atau **Hapus foto** |
 | Memberi seseorang salinan data tentang dirinya, sebagai administrator | Buka halaman pesertanya, lalu tekan **Lainnya** › **Unduh semua tentang orang ini**. Berkas ZIP itu memuat nama, foto, kebutuhan, apa yang terjadi di setiap ujian, serta jawaban, nilai, hasil, dan berkas yang diunggahnya. Hasil suatu ujian ikut termuat setelah dirilis. Baca isinya sebelum diserahkan: komentar penilai dan alasan yang ditulis staf ada di dalamnya |
-| Menghapus peserta, sebagai administrator | Buka halaman pesertanya, tekan **Hapus semua tentang orang ini**, lalu pastikan. Jawaban, nilai, dan hasilnya ikut terhapus |
+| Menghapus peserta, sebagai administrator | Buka halaman pesertanya, tekan **Lainnya** › **Hapus semua tentang orang ini**, lalu pastikan. Foto, kode akses, catatan tentang orang itu, jawaban, nilai, hasil, dan laporan skornya ikut terhapus, dan ujian yang sedang dikerjakannya berakhir tanpa hasil |
 
 ### Memasukkan daftar peserta
 
@@ -591,7 +591,7 @@ Peserta yang memasukkan kodenya menunggu di bagian atas layar, yang paling lama 
 2. Tekan **Terima**, atau **Tolak**. Peserta yang ditolak bisa memasukkan kodenya lagi.
 3. **Terima semua … orang** menerima semua yang tampil sekaligus.
 
-Peserta lalu menekan Mulai ujian di layarnya sendiri, dan baru saat itu waktunya berjalan. Peserta yang pindah ke komputer lain memasukkan kodenya di sana, lalu muncul di **Periksa satu per satu** dengan "Sekarang di komputer lain. Jawabannya ikut pindah." Terima ia di sana.
+Peserta lalu menekan Mulai ujian di layarnya sendiri, dan baru saat itu waktunya berjalan. Peserta yang pindah ke komputer lain memasukkan kodenya di sana, lalu muncul di **Periksa satu per satu** dengan "Sekarang di komputer lain. Jawabannya ikut pindah." Terima ia di sana. Bila Anda menjeda satu ruang dan pesertanya kembali di komputer lain, **Terima … orang yang dijeda** menerima mereka semua sekaligus.
 
 ### Membantu satu peserta
 
@@ -609,6 +609,8 @@ Tekan namanya, dari **Periksa satu per satu** atau dari **Semua peserta**, yang 
 **Semua yang terjadi** mencantumkan setiap langkah peserta, dari memasukkan kode sampai selesai.
 
 Peserta yang muncul di **Periksa satu per satu** sebagai "menunggu mesin CAT selama …" belum mendapat soal berikutnya, karena layanan yang memilihnya gagal. Tidak ada yang perlu ditekan: beri tahu pengelola instalasi ini. Waktunya berhenti, layarnya mengatakan begitu, dan ujiannya berlanjut sendiri begitu layanan itu menjawab. Setelah 10 menit, subbagiannya [berakhir lebih awal](#bila-satu-subbagian-terpotong).
+
+Peserta yang muncul di sana dengan "tidak terhubung sejak pukul …" sudah lebih dari satu setengah menit tidak mengirim apa pun: halamannya tertutup, atau komputernya mati atau terputus dari jaringan. Datangi mereka. Halaman yang masih terbuka melanjutkan sendiri begitu jaringannya kembali. Selain itu, mereka memasukkan kode aksesnya lagi, di sana atau di komputer lain, lalu Anda menerimanya. Selama itu waktunya terus berjalan: gantilah dengan **Tambah waktu**. Berita acara menyebutkan dari pukul berapa sampai pukul berapa masing-masing tidak terhubung.
 
 ### Seluruh ruang
 

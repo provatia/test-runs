@@ -33,8 +33,8 @@ use crate::state::ToolState;
 const PUBLICATION_REQUESTS: u32 = 7;
 
 /// How long an instance holds its claim on a pending score: what the
-/// publication's requests take at the request timeout, twice, since one that
-/// finds the kernel busy is sent again for as long.
+/// publication's requests take at the request timeout, twice, since one to
+/// the kernel is sent again for as long.
 const PUBLICATION_LEASE: Duration =
     HttpClient::REQUEST_TIMEOUT.saturating_mul(2 * PUBLICATION_REQUESTS);
 

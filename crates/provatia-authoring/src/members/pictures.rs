@@ -13,7 +13,7 @@ use super::places::{bank, right_word, uses};
 use super::scope::Scope;
 use crate::questions::labels::{LabelledPlace, Labels};
 use crate::questions::limits::{MAX_CORNERS, MAX_PLACES};
-use crate::questions::pictures::{Picture, Place, Shape};
+use crate::questions::pictures::{Picture, Place, Shape, encloses};
 use crate::questions::places::Places;
 
 /// The characters of the name of a place at most.
@@ -181,6 +181,9 @@ fn outline<E: From<RequestError>>(
             _ => Err("must be an array of two numbers of pixels".to_owned()),
         }
     })?;
+    if !encloses(&corners) {
+        members.fault("corners", "must not all lie in one line");
+    }
     Some(Shape::Outline { corners })
 }
 

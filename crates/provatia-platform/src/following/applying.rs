@@ -323,6 +323,11 @@ async fn complete(
         .map(|one| (one.entry.id, &one.attempt, one.breaks.as_slice()))
         .collect();
     breaks::insert(transaction, organization, &breaks).await?;
+    let silences: Vec<_> = completions
+        .iter()
+        .map(|one| (&one.attempt, one.silences.as_slice()))
+        .collect();
+    entries::update_silences(transaction, &silences).await?;
     // Released as each attempt is completed (`specs/platform/results-release`
     // "Release at completion"), that of an entry which the close completed
     // while it waited among them.

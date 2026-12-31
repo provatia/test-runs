@@ -55,7 +55,7 @@ macro_rules! delivery_columns {
             AND scoring.content_id = deliveries.test_id
           ORDER BY rescoring DESC LIMIT 1) AS scored_test_version,
          coalesce((SELECT jsonb_agg(jsonb_build_array(nullif(accepted.content_id, deliveries.test_id),
-                                                      accepted.version, accepted.annulled)
+                                                      accepted.version, accepted.annulled, accepted.request)
                                     ORDER BY accepted.rescoring)
                    FROM delivery_replacements accepted
                    WHERE accepted.tenant_id = deliveries.tenant_id
@@ -192,11 +192,10 @@ pub(crate) struct Delivery {
     pub(crate) scored_test_version: Option<i32>,
     /// What each rescoring accepted for it was asked for with, in the order
     /// they were accepted, those replaced again since included, so that a
-    /// client whose request was not answered finds whether the kernel
-    /// accepted it.
-    #[sqlx(try_from = "sqlx::types::Json<Vec<(Option<Uuid>, i32, bool)>>")]
-    #[schema(value_type = Vec<Rescoring>)]
-    accepted_rescorings: AcceptedRescorings,
+    /// client whose request was not answered finds by its key whether the
+    /// kernel accepted it.
+    #[sqlx(json)]
+    accepted_rescorings: Vec<AcceptedRescoring>,
     /// The progress of its rescoring while one runs.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
@@ -325,6 +324,33 @@ pub(crate) enum Rescoring {
     /// opened or not, and not to one whom a pre-condition or a branch rule led
     /// past it. The item is presented as before.
     Annulment(AnnulledItem),
+}
+
+/// A rescoring that a delivery accepted.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(from = "(Option<Uuid>, i32, bool, Option<String>)")]
+struct AcceptedRescoring {
+    /// What it was asked for with.
+    #[serde(flatten)]
+    rescoring: Rescoring,
+    /// The `Idempotency-Key` of its request, if that had one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    idempotency_key: Option<String>,
+}
+
+impl From<(Option<Uuid>, i32, bool, Option<String>)> for AcceptedRescoring {
+    /// The rescoring that a query reads as an item, or none for the scoring of
+    /// the test, the number of the version, whether the item is annulled, and
+    /// the key.
+    fn from(
+        (item, version, annulled, idempotency_key): (Option<Uuid>, i32, bool, Option<String>),
+    ) -> Self {
+        Self {
+            rescoring: Rescoring::new(Replaced::read(item, annulled), version),
+            idempotency_key,
+        }
+    }
 }
 
 /// An item that a rescoring annuls.
@@ -739,26 +765,6 @@ struct CheckedFilter {
     test: Option<TestId>,
     title: Option<String>,
     order: ListOrder,
-}
-
-/// The rescorings a delivery accepted, as a query reads them: each an item,
-/// or none for the scoring of the test, the number of the version, and
-/// whether the item is annulled.
-#[derive(Debug, Serialize)]
-#[serde(transparent)]
-struct AcceptedRescorings(Vec<Rescoring>);
-
-impl From<sqlx::types::Json<Vec<(Option<Uuid>, i32, bool)>>> for AcceptedRescorings {
-    fn from(read: sqlx::types::Json<Vec<(Option<Uuid>, i32, bool)>>) -> Self {
-        Self(
-            read.0
-                .into_iter()
-                .map(|(item, version, annulled)| {
-                    Rescoring::new(Replaced::read(item, annulled), version)
-                })
-                .collect(),
-        )
-    }
 }
 
 /// The item versions that replace those a delivery's test version pins, as

@@ -25,6 +25,10 @@ Every kernel instance that can change an attempt SHALL note so in the database e
 - **WHEN** the one instance of a kernel is stopped 2 seconds after a note, and notes that it serves 12 seconds after that note
 - **THEN** no outage is recorded, and the candidates' time has run on
 
+#### Scenario: Instance asked for more than it serves
+- **WHEN** the one instance of a kernel is asked for twice as much as it serves for a minute
+- **THEN** it goes on noting that it serves, and no outage is recorded
+
 #### Scenario: First start
 - **WHEN** an instance serves for the first time, an hour after the migration
 - **THEN** no outage is recorded

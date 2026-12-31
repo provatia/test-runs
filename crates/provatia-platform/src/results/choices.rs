@@ -249,9 +249,14 @@ struct Prepared {
 /// Whether the candidate of `attempt`, of `examination`, may keep or cancel its
 /// result now.
 fn is_open(examination: &Examination, attempt: &AdmittedAttempt) -> bool {
+    awaits_choice(examination, attempt) && !examination.held_back.is_some_and(HeldBack::passes)
+}
+
+/// Whether the candidate of `attempt`, of `examination`, has still to keep or
+/// cancel its result, now or once a rescoring has ended.
+pub(super) fn awaits_choice(examination: &Examination, attempt: &AdmittedAttempt) -> bool {
     attempt.completed
         && (is_reopened(examination, attempt) || attempt.chosen.is_none() && examination.choosing())
-        && !examination.held_back.is_some_and(HeldBack::passes)
 }
 
 /// Whether the candidate of `attempt`, of `examination`, cancelled its result

@@ -94,6 +94,19 @@ test.for([
   },
 );
 
+/** platform/candidate-interface#Code left empty */
+test("Start pressed without the start code says that the code is not the one announced", async () => {
+  const { flow, views, endpoints } = await admitted();
+  endpoints.start.mockResolvedValueOnce(refused(422, "invalid_request"));
+  void flow.startAttempt("");
+  await settle();
+  expect(views.at(-1)).toEqual({
+    ...startOf(ADMITTED),
+    refusal: "startCodeWrong",
+    startCode: "",
+  });
+});
+
 /** platform/candidate-interface#Code mistyped */
 test("a start code refused keeps the code typed and says whether it is wrong or not yet released", async () => {
   const { flow, views, endpoints } = await admitted();

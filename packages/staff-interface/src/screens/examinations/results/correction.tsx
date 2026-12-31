@@ -26,8 +26,8 @@ import { useToast } from "../../../toast.tsx";
 import { questionName } from "../question.ts";
 import { SavedForm } from "../saved-form.tsx";
 import { shownScore } from "./attempts.tsx";
-import { markedOutcomes, Marks } from "./marks.tsx";
-import { ValueList } from "./values.tsx";
+import { type MarkedLabels, markedOutcomes, Marks } from "./marks.tsx";
+import { inItsRange, shownValue } from "./values.tsx";
 
 /** The lines a reason starts with. */
 const REASON_LINES = 3;
@@ -50,10 +50,12 @@ const NO_CORRECTION: EnteredCorrection = {
 /** The form that corrects a score of the response `given` holds. */
 function CorrectionForm({
   given,
+  labels,
   read,
   onCorrected,
 }: {
   readonly given: MarksOfResponse;
+  readonly labels: MarkedLabels;
   /** What `given` was read as. */
   readonly read: Read;
   readonly onCorrected: () => void;
@@ -122,7 +124,10 @@ function CorrectionForm({
         <Select<string>
           label={words.correctedOutcome}
           value={outcome}
-          options={outcomes.map((each) => ({ value: each, label: each }))}
+          options={outcomes.map((each) => ({
+            value: each,
+            label: labels[each] ?? each,
+          }))}
           onChange={(chosen) => change({ outcome: chosen })}
           {...errorAt(refusal, rules, "/outcome")}
         />
@@ -175,28 +180,42 @@ function ItemCorrection({
   const names = useActorNames();
   const say = useToast();
   const navigate = useNavigate();
-  const marked = markedOutcomes(given);
+  const marked = answered.outcomes.filter(({ identifier }) =>
+    markedOutcomes(given).includes(identifier),
+  );
+  const labels = Object.fromEntries(
+    marked.flatMap(({ identifier, label }) =>
+      label === undefined ? [] : [[identifier, label]],
+    ),
+  );
   return (
     <>
       <ItemShown answered={answered} files={`/v1/attempts/${attempt}/files`} />
       <section className="staff-section">
-        {marked.join() === "SCORE" ? (
+        {marked.map(({ identifier }) => identifier).join() === "SCORE" ? (
           <p className="staff-said">
             {shownScore(answered.outcomes, language, areaStrings)}
           </p>
         ) : (
-          <ValueList
-            attempt={attempt}
-            values={Object.fromEntries(
-              answered.outcomes.flatMap(({ identifier, value }) =>
-                value === undefined || !marked.includes(identifier)
-                  ? []
-                  : [[identifier, value]],
-              ),
-            )}
-          />
+          <ul className="staff-list">
+            {marked.map((outcome) => {
+              const { identifier, label = identifier, value } = outcome;
+              const shown = shownValue(value, language, words);
+              return shown === undefined ? null : (
+                <li key={identifier}>
+                  {label} {inItsRange(shown, outcome, language, words)}
+                </li>
+              );
+            })}
+          </ul>
         )}
-        <Marks question={question} given={given} names={names} heading="h2" />
+        <Marks
+          question={question}
+          given={given}
+          labels={labels}
+          names={names}
+          heading="h2"
+        />
       </section>
       <section className="staff-section">
         <h2>{words.correct}</h2>
@@ -204,6 +223,7 @@ function ItemCorrection({
         {given.state === "settled" ? (
           <CorrectionForm
             given={given}
+            labels={labels}
             read={read}
             onCorrected={() => {
               say(words.corrected);

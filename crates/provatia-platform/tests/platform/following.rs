@@ -339,7 +339,7 @@ async fn a_close_that_two_instances_find_due_and_the_log_tells_of_is_recorded_on
 async fn an_end_that_the_kernel_moved_is_the_examinations_and_its_outage_is_told_with_it() {
     let end = HeldEnd::default();
     let followed = Followed::new(
-        kernel_holding(&end),
+        kernel_holding(&end, "open"),
         &[("delivery.updated", DELIVERY), ("outage.ended", DELIVERY)],
     )
     .await;
@@ -608,7 +608,8 @@ async fn a_read_that_fails_after_others_is_repeated_at_once() {
 
 /// The events of 51 attempts are deleted, two of each, of which a transaction
 /// applies 100, and the kernel fails for the last attempt until the others are
-/// completed.
+/// completed. Nothing was heard of each candidate for 9 minutes, which its trail
+/// tells.
 ///
 /// platform/operations#Kernel events deleted before they are read
 #[tokio::test]
@@ -635,8 +636,15 @@ async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
         StatusCode::NO_CONTENT.into_response()
     };
     let none = async || Json(json!({ "data": [], "next_cursor": null }));
+    let trail = async || {
+        let again = json!({ "sequence": 2, "kind": "reconnected", "actor": { "kind": "candidate" },
+                            "occurred_at": "2026-07-18T09:21:00Z",
+                            "last_heard_at": "2026-07-18T09:12:00Z" });
+        Json(json!({ "data": [again], "next_cursor": null }))
+    };
     let app = Router::new()
         .route("/v1/events", get(log))
+        .route("/v1/attempts/{attempt}/trail", get(trail))
         .route("/v1/deliveries/{delivery}", get(delivery))
         .route("/v1/deliveries/{delivery}/attempts", get(none))
         .route(
@@ -692,6 +700,13 @@ async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
         .await
         .expect("the entries");
     assert_eq!((open, ended().await), (0, 102));
+    let told: Vec<Value> = sqlx::query_scalar("SELECT DISTINCT silences FROM entry_attempts")
+        .fetch_all(pool)
+        .await
+        .expect("the silences");
+    let silence = json!({ "last_heard_at": "2026-07-18T09:12:00Z",
+                          "ended_at": "2026-07-18T09:21:00Z", "heard_again": true });
+    assert_eq!(told, [json!([silence])]);
     // The event that it is complete may be among those deleted.
     let to_ask_again: i64 =
         sqlx::query_scalar("SELECT count(*) FROM erasures WHERE asked_at IS NULL")

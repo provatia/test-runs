@@ -81,6 +81,10 @@ const DEADLOCK_DETECTED: &str = "40P01";
 /// passes over, and closes the connection; one that takes no connections yet
 /// is asked again by the pool until its acquire timeout.
 const ADMIN_SHUTDOWN: &str = "57P01";
+/// SQLSTATE `idle_in_transaction_session_timeout`, with which the server ends
+/// a connection whose transaction has sent nothing for [`LONGEST_SILENCE`], as
+/// one of an instance that stood still.
+const SILENT_IN_TRANSACTION: &str = "25P03";
 /// The class of SQLSTATE for insufficient resources, such as `disk_full`,
 /// which a statement fails with that needs more room on the server's disk, or
 /// more memory, than is left, while the server answers others.
@@ -107,6 +111,7 @@ pub fn is_database_unavailable(error: &sqlx::Error) -> bool {
                         | QUERY_CANCELED
                         | DEADLOCK_DETECTED
                         | ADMIN_SHUTDOWN
+                        | SILENT_IN_TRANSACTION
                         | NOT_RECORDED
                 )
         }),
@@ -114,9 +119,9 @@ pub fn is_database_unavailable(error: &sqlx::Error) -> bool {
     }
 }
 
-/// The options of a pool that waits at most `DATABASE_CONNECT_TIMEOUT` for a
-/// connection, of which `IDLE_ANSWER` for one it kept, so that time is left
-/// to open another in the place of one whose server is gone.
+/// The options of a pool that takes at most `DATABASE_CONNECT_TIMEOUT` to hand
+/// out a connection, of which `IDLE_ANSWER` for one it kept, so that time is
+/// left to open another in the place of one whose server is gone.
 #[must_use]
 pub fn pool_options() -> PgPoolOptions {
     PgPoolOptions::new()
@@ -292,6 +297,41 @@ mod tests {
         assert_eq!(
             error.as_database_error().and_then(DatabaseError::code),
             Some(ADMIN_SHUTDOWN.into())
+        );
+        assert!(is_database_unavailable(&error));
+    }
+
+    /// services/operations#Instance that stood still within a transaction
+    #[tokio::test]
+    async fn a_transaction_that_the_server_ends_for_its_silence_says_the_database_was_unavailable()
+    {
+        let pool = pool_options().connect_lazy_with(connect_options(&server_url()).expect("a URL"));
+        // The tests share the server's database, so the key is random.
+        let key = Uuid::new_v4().as_u64_pair().0.cast_signed();
+        let mut silent = pool.begin().await.expect("a transaction opens");
+        sqlx::query(
+            "SELECT pg_advisory_xact_lock($1),
+                 set_config('idle_in_transaction_session_timeout', '1ms', true)",
+        )
+        .bind(key)
+        .execute(&mut *silent)
+        .await
+        .expect("the lock is free");
+        let mut other = pool.begin().await.expect("a transaction opens");
+        sqlx::query("SELECT pg_advisory_xact_lock($1)")
+            .bind(key)
+            .execute(&mut *other)
+            .await
+            .expect("the lock is free once the silent transaction has ended");
+
+        let error = sqlx::query("SELECT 1")
+            .execute(&mut *silent)
+            .await
+            .expect_err("the connection has ended");
+
+        assert_eq!(
+            error.as_database_error().and_then(DatabaseError::code),
+            Some(SILENT_IN_TRANSACTION.into())
         );
         assert!(is_database_unavailable(&error));
     }

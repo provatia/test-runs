@@ -388,7 +388,7 @@ Every content document and asset SHALL have a path within a root, and the kernel
 - **THEN** the kernel refuses the request, naming the path, and stores nothing
 
 ### Requirement: One object at a path
-A path of a root SHALL hold the versions of at most one content object, or one asset, and the kernel SHALL refuse with 409 and the code `path_in_use` a document or asset created at a path that holds another.
+A path of a root SHALL hold the versions of at most one content object, or one asset, and the kernel SHALL refuse with 409 and the code `path_in_use` a document or asset created at a path that holds another or lies in the directory of a placement ("Items placed in a root").
 
 #### Scenario: Path held by another item
 - **WHEN** a client creates the item `q2` at `items/q1.xml` in a root where the item `q1` is stored at that path
@@ -766,7 +766,7 @@ The kernel SHALL refuse with 409 and the code `content_in_use` to delete a conte
 - **THEN** the item and all its versions are removed
 
 ### Requirement: Roots without content
-The first "Object store collection" to begin 30 days or more after a root, and the last asset in it, were created SHALL delete the root with its assets and paths when it holds no version of a content object, as once its content was deleted or when none was ever created in it, and SHALL remove the bytes that no asset left names. It SHALL keep every root that holds a version, whether the latest or not, since a version stays readable, deliverable, and exportable.
+The first "Object store collection" to begin 30 days or more after a root, and the last asset in it, were created SHALL delete the root with its assets and paths when it stores no version of a content object, its content deleted or none ever created in it, and SHALL remove the bytes that no asset left names. It SHALL keep every root that stores a version, whether the latest or not, since a version stays readable, deliverable, and exportable. A placed version is stored in another root.
 
 #### Scenario: Root whose content was deleted
 - **WHEN** the content of an imported package is deleted, and 30 days after the import the object store is collected
@@ -780,12 +780,16 @@ The first "Object store collection" to begin 30 days or more after a root, and t
 - **WHEN** a client uploads the bytes of an asset whose root a collection deletes at that moment
 - **THEN** the upload is stored whole, or refused with 503, `temporarily_unavailable`, and `Retry-After: 1`, and stored when the client repeats it
 
+#### Scenario: Root of placed items alone
+- **WHEN** the object store is collected while a root of 31 days holds a placed item, and no document was created in it
+- **THEN** the root is gone, and the item stays in the root that stores it
+
 #### Scenario: Root in use or recent
-- **WHEN** the object store is collected while a root of 31 days holds an item of which a later version is in another root, a root of 31 days without content holds an asset created 29 days ago, and a root of 29 days holds nothing
+- **WHEN** the object store is collected while a root of 31 days stores an item of which a later version is in another root, a root of 31 days without content holds an asset created 29 days ago, and a root of 29 days holds nothing
 - **THEN** all three roots stay
 
 ### Requirement: Items placed in a root
-A client SHALL be able to create a root that holds up to 1,000 items of the tenant, each in the version the request names or, when it names none, the item's latest version at that moment. The kernel SHALL place each version at a path made of a directory and the path the version was stored at, SHALL keep the path for that version alone, and SHALL answer with the version and the path of each item, in the order of the request.
+A client SHALL be able to create a root that holds up to 1,000 items of the tenant, each in the version the request names or, when it names none, the item's latest version at that moment. The kernel SHALL place each version at a path made of a directory and the path the version was stored at, SHALL keep the directory for what is placed in it, where a test finds what a placed version refers to, and SHALL answer with the version and the path of each item, in the order of the request.
 
 #### Scenario: Two versions of one path
 - **WHEN** a client creates a root that holds versions 1 and 2 of one item, both stored at one path
@@ -797,6 +801,10 @@ A client SHALL be able to create a root that holds up to 1,000 items of the tena
 
 #### Scenario: Document at the path of a placed item
 - **WHEN** a client creates a document or an asset at a path that holds a placed item
+- **THEN** the kernel responds with 409 and the code `path_in_use`
+
+#### Scenario: Stimulus beside a placed item
+- **WHEN** a client creates a stimulus of its own at the path, in the directory of a placed item, by which the item refers to one of the root that stored it
 - **THEN** the kernel responds with 409 and the code `path_in_use`
 
 ### Requirement: Paths of placed items

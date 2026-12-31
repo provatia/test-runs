@@ -164,7 +164,7 @@ Once an examination is published, a request SHALL change its title, and turn its
 - **THEN** the assessment platform refuses with 409 and the code `results_released`
 
 ### Requirement: Changing the end
-A change of a published examination's `ends_at` SHALL change that of its delivery in the kernel, and SHALL be refused with the kernel's reasons, leaving the examination's `ends_at` as it was, when the kernel refuses it.
+A change of a published examination's `ends_at` SHALL change that of its delivery in the kernel, and SHALL be refused with the kernel's reasons, leaving the examination's `ends_at` as it was, when the kernel refuses it. A change that the kernel made and that the assessment platform answered with a failure SHALL be recorded for who asked for it, also once the examination has closed.
 
 #### Scenario: End moved later
 - **WHEN** an invigilator changes at 12:20 the `ends_at` of a published examination from 12:30 to 12:45
@@ -173,6 +173,10 @@ A change of a published examination's `ends_at` SHALL change that of its deliver
 #### Scenario: End moved after it has passed
 - **WHEN** an invigilator changes at 12:30:20 the `ends_at` of a published examination from 12:30:00 to 12:45:00
 - **THEN** the assessment platform refuses with the kernel's reason, and the examination's `ends_at` is 12:30:00
+
+#### Scenario: Examination that ended by a change whose answer was lost
+- **WHEN** an invigilator moves the `closes_at` and the `ends_at` of a published examination from 14:50 to 14:01, the kernel takes the end, the assessment platform fails before it records it, and the kernel completes the attempts at 14:01
+- **THEN** by 14:05 the examination is `closed` with the `ends_at` 14:01, and the audit trail names the invigilator
 
 ### Requirement: End of admission
 From `closes_at` the assessment platform SHALL start no attempt of the examination, and within 60 seconds after it SHALL refuse every entry that waits with no open attempt, and SHALL make every entry admitted with no open attempt `absent`, or `completed` when it has completed an attempt, ending its entry token.

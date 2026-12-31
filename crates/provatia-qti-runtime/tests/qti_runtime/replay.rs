@@ -25,13 +25,14 @@ const CHOICES: [&str; 4] = ["A", "B", "C", "D"];
 /// way a session moves on: individual and simultaneous submission, linear
 /// navigation with time limits, branch rules, and pre-conditions, selection
 /// with and without replacement, shuffling, selection with shuffling,
-/// suspension, and an adaptive section.
-const TESTS: [&str; 11] = [
+/// a section drawn again, suspension, and an adaptive section.
+const TESTS: [&str; 12] = [
     "submission/individual",
     "selection/variable-of-instances-simultaneous",
     "time-limits/section-maximum",
     "branch-rule/section",
     "pre-condition/section-skipped",
+    "pre-condition/section-drawn-again",
     "selection/four-of-ten",
     "selection/with-replacement",
     "ordering/shuffle-with-fixed",

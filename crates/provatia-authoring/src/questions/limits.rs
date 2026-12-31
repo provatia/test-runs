@@ -20,6 +20,12 @@ use super::{Answers, Asked, Question};
 /// answers that a typed one accepts.
 pub(crate) const MAX_ANSWERS: usize = 20;
 
+/// The digits of the numbers that a question compares by patterns, together.
+/// The patterns of an item may cost the runtime 4 MiB, and none cost it more
+/// for each digit than that of `-1`, 1,920 bytes, but that of 0, which stands
+/// beside a number with decimals, whose digits cost half as much.
+pub(crate) const MAX_PATTERN_DIGITS: usize = 2_000;
+
 /// The characters of an accepted text.
 pub(crate) const MAX_ACCEPTED_CHARACTERS: usize = 200;
 
@@ -70,6 +76,8 @@ pub(super) fn exceeded(counts: impl IntoIterator<Item = Count>) -> Vec<Obstacle>
 /// How many `question` has of each thing.
 pub(super) fn of_question(question: &Question) -> Vec<Count> {
     let mut counts = of_answers(&question.asked, &question.answers);
+    let digits = pattern_digits(&question.answers);
+    counts.push(("digits of accepted numbers", digits, MAX_PATTERN_DIGITS));
     counts.extend(of_help(&question.common.help));
     counts
 }
@@ -134,6 +142,21 @@ fn of_answers(asked: &Asked, answers: &Answers) -> Vec<Count> {
         }
     }
     counts
+}
+
+/// How many digits the numbers have that `answers` compare by patterns.
+fn pattern_digits(answers: &Answers) -> usize {
+    match answers {
+        Answers::Typed(typed) => typed.accepted.pattern_digits(),
+        Answers::Gaps(Gaps {
+            filled: Filled::Typed { gaps, .. },
+            ..
+        }) => gaps.iter().map(|gap| gap.accepted.pattern_digits()).sum(),
+        Answers::Parts(Parts { parts }) => {
+            parts.iter().map(|part| pattern_digits(&part.answers)).sum()
+        }
+        _ => 0,
+    }
 }
 
 /// How many answers `accepted` has, and how long each is.

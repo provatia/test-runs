@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::support::documents::{
-    ESSAY, ITEM_TYPE, PDF, TEST_TYPE, essays, item, item_ref, package, processed_item_of,
-    templated_item, test,
+    ESSAY, ITEM_TYPE, PDF, TEST_TYPE, essays, item, item_package, item_ref, package,
+    processed_item_of, templated_item, test,
 };
 use crate::support::{
     CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, TenantClient, choice, float,
@@ -90,7 +90,7 @@ async fn completed(
 
 /// A client of the tenant of `attempt` with the scope `results:score`, and
 /// the scopes to read results and events.
-async fn scorer(attempt: &CandidateAttempt) -> TenantClient {
+pub(crate) async fn scorer(attempt: &CandidateAttempt) -> TenantClient {
     attempt
         .tenant
         .client_with(&["results:read", "results:score", "events:read"])
@@ -855,6 +855,36 @@ async fn an_answer_to_a_question_worth_no_points_is_right_only_when_it_matches()
             ["unopened", false, 0.0, false],
         ])
     );
+}
+
+/// kernel/results#Question of two parts that counts for nothing
+#[tokio::test]
+async fn an_answer_to_a_question_worth_no_points_is_right_only_when_each_part_matches() {
+    let parts = ["FIRST", "SECOND"];
+    let declared = parts.map(|part| {
+        format!(
+            r#"<qti-response-declaration identifier="{part}" cardinality="single" base-type="string"><qti-correct-response><qti-value>Mars</qti-value></qti-correct-response></qti-response-declaration>"#
+        )
+    });
+    let asked = parts.map(|part| {
+        format!(r#"<p><qti-text-entry-interaction response-identifier="{part}"/></p>"#)
+    });
+    let files = item_package(&declared.concat(), &asked.concat());
+    let both = CandidateAttempt::start_of_package(&files).await;
+    let one = both.start_for("one").await;
+    for (attempt, second, right) in [(&both, "Mars", true), (&one, "Venus", false)] {
+        attempt.item().await;
+        let responses = json!({
+            "FIRST": { "base": { "string": "Mars" } },
+            "SECOND": { "base": { "string": second } },
+        });
+        attempt.save_responses("I1", "save-1", 0, &responses).await;
+        attempt.end().await;
+
+        let answers = answers(attempt).await;
+
+        assert_eq!(answers[0]["correct"], right, "{answers}");
+    }
 }
 
 /// kernel/results#Answer that a person marks

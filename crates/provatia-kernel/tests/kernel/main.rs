@@ -1,8 +1,5 @@
 //! Tests of the kernel through its binary, its API, and its database.
 
-// The longest are named to begin first (docs/testing.md, "In CI").
-mod a_successor;
-mod a_vanished_server;
 mod accommodations;
 mod adaptive_credentials;
 mod adaptive_delivery;
@@ -83,6 +80,7 @@ mod schema;
 mod scopes;
 mod serve;
 mod shared_refusals;
+mod silences;
 mod submission;
 mod support;
 mod telemetry;
@@ -94,4 +92,6 @@ mod tenants;
 mod timers;
 mod topics;
 mod unchanged;
+mod upgrades;
+mod vanished_server;
 mod work_growth;

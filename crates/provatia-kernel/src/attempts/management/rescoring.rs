@@ -130,8 +130,14 @@ pub(crate) async fn rescore(
         )
         .await?;
     if let Claim::New = claim {
-        let requested = (replaced, version);
-        record(&mut transaction, &cache, (credential.tenant, id), requested).await?;
+        record(
+            &mut transaction,
+            &cache,
+            (credential.tenant, id),
+            (replaced, version),
+            idempotency_key.as_str(),
+        )
+        .await?;
     }
     let delivery = deliveries::load(&mut transaction, id)
         .await?
@@ -179,7 +185,8 @@ fn read_request(body: Result<Members, ApiError>) -> Result<(Replaced, Option<i32
 
 /// Records on the delivery of `tenant` the rescoring that puts version
 /// `version` of what is `replaced` in place, or annuls an item, with the
-/// content of `cache`, and queues its job unless one runs.
+/// content of `cache`, for the request with the idempotency key `request`, and
+/// queues its job unless one runs.
 ///
 /// # Errors
 ///
@@ -190,6 +197,7 @@ async fn record(
     cache: &ContentCache,
     (tenant, id): (TenantId, DeliveryId),
     (replaced, version): (Replaced, Option<i32>),
+    request: Option<&str>,
 ) -> Result<(), ApiError> {
     // Counted before the delivery's row is locked, and what it puts in place
     // read, which may wait for room: the lock keeps every start and completion
@@ -217,7 +225,7 @@ async fn record(
         jobs::insert(transaction, tenant, job, Job::Rescoring).await?;
         job
     };
-    rescorings::record_rescoring(transaction, id, (&items, asked), job, attempts).await?;
+    rescorings::record_rescoring(transaction, id, (&items, asked), request, job, attempts).await?;
     Ok(())
 }
 

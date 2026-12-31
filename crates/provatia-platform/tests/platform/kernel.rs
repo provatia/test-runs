@@ -277,6 +277,70 @@ async fn an_admission_while_the_kernel_accepts_no_connection_is_made_and_its_sta
     assert_eq!(listed["data"][0]["attempt_count"], 0);
 }
 
+/// The kernel is gone at first, then fails at what it is asked, and is gone
+/// again: a repeat that finds no connection leaves open what came of the
+/// request before it.
+#[tokio::test]
+async fn what_never_reaches_the_kernel_is_not_kept_and_what_may_have_is() {
+    let address = free_address();
+    let (instance, organization, examination, entries) =
+        published_entries(&format!("http://{address}"), 1).await;
+    let (entry, access_code) = &entries[0];
+    enter(&instance, access_code).await;
+    let now = OffsetDateTime::now_utc();
+    admit(&instance, organization, *entry, Some(now)).await;
+    let roles = [Role::Author, Role::Invigilator];
+    let session = instance
+        .staff_session(organization, "rina@example.org", &roles)
+        .await;
+    let examination = format!("/v1/examinations/{examination}");
+    let termination = format!("{examination}/entries/{entry}/termination");
+    let package =
+        provatia_service_testing::content::archive(&provatia_service_testing::content::files());
+    // Asks for a termination, an import, and a change of the end, the same each
+    // time, and returns how many of each are kept.
+    let kept = async || -> (i64, i64, i64) {
+        let post = |path: &str| {
+            instance
+                .with_session(Method::POST, path, &session)
+                .header("idempotency-key", "asked-for")
+        };
+        let import = post("/v1/packages")
+            .header(CONTENT_TYPE, "application/zip")
+            .body(package.clone());
+        let end = json!({ "ends_at": "2047-02-08T12:30:00Z" });
+        for refused in [
+            post(&termination)
+                .json(&json!({ "reason": "Spoke to another candidate" }))
+                .send_checked()
+                .await,
+            import.send_checked().await,
+            instance.patch(&examination, &session, &end).await,
+        ] {
+            let refusal = refused.json_with(StatusCode::SERVICE_UNAVAILABLE);
+            assert_eq!(refusal["code"], "kernel_unavailable");
+        }
+        sqlx::query_as(
+            "SELECT (SELECT count(*) FROM interventions),
+                    (SELECT count(*) FROM unconfirmed_records),
+                    (SELECT count(*) FROM kernel_requests)",
+        )
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("what is kept")
+    };
+
+    assert_eq!(kept().await, (0, 0, 0));
+    let failing = Router::new().fallback(async || StatusCode::INTERNAL_SERVER_ERROR);
+    let listener = tokio::net::TcpListener::bind(address).await;
+    let listener = listener.expect("the kernel's address");
+    let kernel = LocalServer::serve(listener, std::future::ready(failing)).await;
+    let kernel = kernel.expect("the kernel is served");
+    assert_eq!(kept().await, (1, 1, 1));
+    drop(kernel);
+    assert_eq!(kept().await, (1, 1, 1));
+}
+
 /// The results of a completed attempt as staff read them, of the
 /// examination and of the attempt, their export, the report of the closed
 /// examination, and the results its candidate reads once they are released,
@@ -780,6 +844,14 @@ async fn work_due_on_one_resource_the_kernel_refuses_or_fails_on_keeps_back_no_o
     }
 }
 
+/// platform/operations#Credential refused while work is due
+#[tokio::test]
+async fn work_due_ends_with_the_first_resource_once_the_kernel_refuses_the_credential() {
+    let (left, has_failed) = left_of_two_deletions(StatusCode::UNAUTHORIZED).await;
+
+    assert_eq!((left.len(), has_failed), (2, true));
+}
+
 /// Whoever asks a kernel that is out of reach for each of many resources in
 /// turn waits for each.
 #[tokio::test]
@@ -789,37 +861,67 @@ async fn work_due_ends_with_the_first_resource_once_the_kernel_is_out_of_reach()
     assert_eq!((left.len(), has_failed), (2, true));
 }
 
-/// A deletion the kernel refuses is asked for no more: one of another
-/// client that followed would be recorded as made by who asked for this.
-#[tokio::test]
-async fn a_deletion_of_content_the_kernel_refuses_is_not_kept() {
-    let item = "itm_00000000000000000000000001";
-    let held = answer(
-        "ContentObject",
-        json!({ "id": item, "kind": "item", "title": "Moons" }),
-    );
-    let content =
-        get(async || Json(held)).delete(async || refusal(StatusCode::FORBIDDEN, "missing_scope"));
-    let app = Router::new()
-        .route(&format!("/v1/content/{item}"), content)
-        .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
-    let kernel = LocalServer::start(std::future::ready(app)).await;
-    let instance = Instance::start(kernel.url().as_str()).await;
+/// Asks an instance of the kernel at `kernel` to delete the item [`ITEM`], and
+/// returns the status of its answer, and how many deletions it keeps. One kept
+/// though the kernel did not carry it out would be recorded as made by who
+/// asked for it, once another client of the kernel deletes the item.
+async fn deleted_at(kernel: &str) -> (StatusCode, i64) {
+    let instance = Instance::start(kernel).await;
     let organization = instance.database.store_organization("Northfield").await;
     let session = instance
         .staff_session(organization, "rina@example.org", &[Role::Author])
         .await;
-
-    let refused = instance
-        .delete(&format!("/v1/content/{item}"), &session)
-        .await;
-
-    assert_eq!(refused.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM content_deletions")
+    let path = format!("/v1/content/{ITEM}");
+    let deleted = instance.delete(&path, &session).await;
+    let kept = sqlx::query_scalar("SELECT count(*) FROM content_deletions")
         .fetch_one(&instance.database.pool)
         .await
         .expect("the deletions");
-    assert_eq!(left, 0);
+    (deleted.status(), kept)
+}
+
+/// The item [`ITEM`] as the kernel holds it.
+fn held_item() -> Value {
+    answer(
+        "ContentObject",
+        json!({ "id": ITEM, "kind": "item", "title": "Moons" }),
+    )
+}
+
+#[tokio::test]
+async fn a_deletion_of_content_the_kernel_refuses_is_not_kept() {
+    let content = get(async || Json(held_item()))
+        .delete(async || refusal(StatusCode::FORBIDDEN, "missing_scope"));
+    let app = Router::new()
+        .route(&format!("/v1/content/{ITEM}"), content)
+        .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+
+    let deleted = deleted_at(kernel.url().as_str()).await;
+
+    assert_eq!(deleted, (StatusCode::INTERNAL_SERVER_ERROR, 0));
+}
+
+/// The kernel tells of the item, and is gone before it is asked to delete it.
+#[tokio::test]
+async fn a_deletion_of_content_that_never_reaches_the_kernel_is_not_kept() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await;
+    let listener = listener.expect("a port");
+    let kernel = format!("http://{}", listener.local_addr().expect("its address"));
+    let answers_once = async {
+        let (mut connection, _) = listener.accept().await.expect("a connection");
+        drop(listener);
+        let read = connection.read(&mut [0; 4096]).await;
+        assert!(read.is_ok_and(|read| read > 0), "a request arrives");
+        let head = "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close";
+        let answer = format!("{head}\r\n\r\n{}", held_item());
+        let sent = connection.write_all(answer.as_bytes()).await;
+        sent.expect("the item is sent");
+    };
+
+    let (deleted, ()) = tokio::join!(deleted_at(&kernel), answers_once);
+
+    assert_eq!(deleted, (StatusCode::SERVICE_UNAVAILABLE, 0));
 }
 
 /// An attempt in progress when the kernel lists those suspended, and

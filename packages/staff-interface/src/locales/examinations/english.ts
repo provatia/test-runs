@@ -121,6 +121,8 @@ export const ENGLISH = {
     anotherDay: "Another day",
     anotherTime: "Another time",
     anotherLength: "Minutes",
+    anotherLengthRule: (most: number) =>
+      `Enter a whole number from 1 to ${shown(most)}.`,
     lasting: (length: string) => `for ${length}`,
     until: (time: string) => `until ${time}`,
     lastDay: "Until the end of",
@@ -163,7 +165,7 @@ export const ENGLISH = {
     breaksLimited: (minutes: string) =>
       minutes === "0"
         ? "Nobody may take a break."
-        : `The test goes on by itself after ${minutes} minutes of breaks in all, whether or not the candidate is back.`,
+        : `The test goes on by itself after ${minutes} ${minutes === "1" ? "minute" : "minutes"} of breaks in all, whether or not the candidate is back.`,
     mayBeCutShort: (count: number, end: string) =>
       count === 1
         ? `1 candidate with more time or breaks may not finish before everyone stops ${end}.`
@@ -329,6 +331,8 @@ export const ENGLISH = {
       "Entries are ranked by these, highest first, each next one telling apart those equal in the ones before.",
     rankOutcome: "Score to rank by",
     addToRank: "Add to the rank",
+    /** Of a score that is chosen, until it is added. */
+    rankAwaits: (score: string) => `“${score}” is not in the rank yet.`,
     rankHasAll: "Every score of the test is in the rank.",
     removeRankOutcome: (outcome: string) => `Remove ${outcome} from the rank`,
     rankOutcomeRemoved: (outcome: string) => `${outcome} no longer ranks.`,
@@ -715,7 +719,10 @@ export const ENGLISH = {
         ? "1 awaits another marker."
         : `${shown(count)} await another marker.`,
     marked: (count: number) => `${shown(count)} marked.`,
-    allMarked: (count: number) => `All ${shown(count)} are marked.`,
+    allMarked: (count: number) =>
+      count === 1
+        ? "The only one is marked."
+        : `All ${shown(count)} are marked.`,
     lastMark: (mark: string, question?: string) =>
       `Your last mark was ${mark}${question === undefined ? "" : `, for ${question}`}.`,
     markBefore: (mark: string, question?: string) =>
@@ -950,6 +957,8 @@ export const ENGLISH = {
       completed: "Finished",
       withdrawn: "Withdrawn",
     },
+    /** Of one who waited until admission ended, whom nobody refused. */
+    unstarted: "Had not started",
     movedTo: (title: string) => `Moved to ${title}`,
     happenings: "What happened",
     actor: "By",
@@ -974,7 +983,8 @@ export const ENGLISH = {
           "attempt.suspended": `${who} ${were} paused.`,
           "attempt.resumed": `${who} went on.`,
           "attempt.time_granted": `${who} ${were} given ${what}.`,
-          "attempt.terminated": `The examination of ${who} was ended, for misconduct.`,
+          "attempt.terminated": `The examination of ${who} was ended, for misconduct: ${what}`,
+          "attempt.cut_off": `${who} had no connection until ${what}.`,
           "incident.recorded": `${who}: ${what}`,
           "entry.moved": `${who} was moved to ${what}`,
           "entry.withdrawn": `${who} was withdrawn${what === "" ? "." : `: ${what}`}`,
@@ -983,6 +993,8 @@ export const ENGLISH = {
         }[kind] ?? kind
       );
     },
+    cutOffUntil: (time: string, isHeardAgain: boolean) =>
+      isHeardAgain ? time : `at least ${time}`,
     breakEnd: {
       byCandidate: (time: string) => `They came back at ${time}.`,
       byItself: (time: string) => `It ended by itself at ${time}.`,
@@ -1063,7 +1075,8 @@ export const ENGLISH = {
       `${counted(count, "candidate")} may take it again, until ${end} at the latest.`,
     roomIsOver:
       "Nobody in this room starts any more. Its report can be signed.",
-    allPaused: (count: number) => `All ${shown(count)} are paused`,
+    allPaused: (count: number) =>
+      count === 1 ? "1 person is paused" : `All ${shown(count)} are paused`,
     /** While the whole examination is paused, though some may have gone on. */
     wholePaused: "The examination is paused",
     nobodyStarts:
@@ -1073,7 +1086,7 @@ export const ENGLISH = {
       "An administrator, or whoever is assigned to every room, can do that.",
     wholeResumed: "The examination goes on, and candidates can start.",
     writingCount: (count: number, all: number) =>
-      `${shown(count)} of ${shown(all)} are writing.`,
+      `${shown(count)} of ${shown(all)} ${count === 1 ? "is" : "are"} writing.`,
     longest: (time: string) => `The last has ${time} left.`,
     commonEnd: (end: string) =>
       `Everyone stops ${end}, paused or given more time or not.`,
@@ -1091,6 +1104,9 @@ export const ENGLISH = {
     breaksLeft: (time: string) => `${time} of breaks left.`,
     endBreak: "End the break",
     isPaused: "paused",
+    isCutOff: (since: string) => `no connection since ${since}`,
+    cutOffHelp:
+      "Provatia hears nothing from whoever has no connection: their page is closed, or their computer is off or not on the network. Go to them. Their time goes on. They can continue on any computer with their access code.",
     awaitsEngine: (time: string) => `waiting for the CAT engine for ${time}`,
     engineFails:
       "The CAT engine, which chooses the next question, does not answer. Tell whoever runs this installation. The time of these candidates stands still, and they go on by themselves once it answers. If it fails for 10 minutes, their section ends early.",
@@ -1104,6 +1120,8 @@ export const ENGLISH = {
       `${action} ${name}, ${reference}`,
     served: { admitted: "Admitted", refused: "Refused", resumed: "Resumed" },
     admitEveryone: (count: number) => `Admit all ${shown(count)}`,
+    /** Those who come back to an attempt that staff paused, all of them. */
+    admitPaused: (count: number) => `Admit the ${shown(count)} who are paused`,
     admittedCount: (count: number) => `${shown(count)} admitted.`,
     isBehind:
       "This page gets no answer, so what stands here may have changed. It keeps trying by itself.",
@@ -1112,6 +1130,7 @@ export const ENGLISH = {
       writing: (count: number) => `Writing ${shown(count)}`,
       paused: (count: number) => `Paused ${shown(count)}`,
       onBreak: (count: number) => `On a break ${shown(count)}`,
+      cutOff: (count: number) => `No connection ${shown(count)}`,
       notStarted: (count: number) => `Not started ${shown(count)}`,
       absent: (count: number) => `Not here yet ${shown(count)}`,
       refused: (count: number) => `Refused ${shown(count)}`,
@@ -1216,6 +1235,7 @@ export const ENGLISH = {
       navigated: "Went to a question",
       suspended: "Paused",
       resumed: "Went on",
+      reconnected: "Connected again",
       time_granted: "Given more time",
       time_limit_elapsed: "Time was over",
       adaptive_stage_received: "Received the next questions",

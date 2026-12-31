@@ -54,6 +54,11 @@ macro_rules! select_attempts {
                          WHERE call.tenant_id = attempt.tenant_id AND call.attempt_id = attempt.attempt_id
                            AND call.awaited)
                     END AS cat_engine_failed_at,
+                    CASE WHEN attempt.state = 'in_progress' THEN
+                        (SELECT provatia_silence(heard_at, (SELECT moment FROM provatia_time()))
+                         FROM heard_attempts heard
+                         WHERE heard.tenant_id = attempt.tenant_id AND heard.attempt_id = attempt.attempt_id)
+                    END AS last_heard_at,
                     (SELECT moment FROM provatia_time())
                     - (SELECT coalesce(sum(ended_at - greatest(began_at, attempt.time_runs_from)), '0')
                        FROM outages WHERE ended_at > attempt.time_runs_from) AS now ",
@@ -123,6 +128,16 @@ pub(crate) struct AttemptSummary {
     )]
     #[schema(nullable = false)]
     cat_engine_failed_at: Option<OffsetDateTime>,
+    /// Since when nothing has been heard of its candidate, while it is in
+    /// progress and that is more than 90 seconds: a page that is connected
+    /// sends a request at least once in 55. It ends within 20 seconds of the
+    /// candidate's next request.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(nullable = false)]
+    last_heard_at: Option<OffsetDateTime>,
     /// When it was started.
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
@@ -294,6 +309,7 @@ struct AttemptRow {
     created_at: OffsetDateTime,
     suspension_reason: Option<SuspensionReason>,
     cat_engine_failed_at: Option<OffsetDateTime>,
+    last_heard_at: Option<OffsetDateTime>,
     #[sqlx(flatten)]
     breaks: Breaks,
 }
@@ -321,6 +337,7 @@ impl AttemptRow {
                 suspension_reason: self.suspension_reason,
                 r#break: self.breaks.observed(self.now),
                 cat_engine_failed_at: self.cat_engine_failed_at,
+                last_heard_at: self.last_heard_at,
                 created_at: self.created_at,
             },
             pnp_document: self.pnp_document,

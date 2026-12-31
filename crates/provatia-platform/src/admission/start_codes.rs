@@ -266,9 +266,9 @@ pub(crate) async fn release(
             let record = AuditRecord::new("examination.release_start_code", &examination);
             Ok(Changed::recorded(Json(released.at(held.read_at)), record))
         },
-        // A repeat answers with the code as it stands.
+        // A repeat answers with the code as it stands, to who may read it.
         async |transaction| {
-            let held = found(transaction, examination).await?;
+            let held = held_for(transaction, actor, examination).await?;
             let minutes = held
                 .settings
                 .start_code_minutes

@@ -27,6 +27,7 @@ async function rowsOf(marks: readonly Mark[]): Promise<readonly string[][]> {
         marks: [...marks],
         corrections: [],
       }}
+      labels={{ LANGUAGE: "Language" }}
       names={new Map()}
       heading="h2"
     />,
@@ -63,4 +64,13 @@ test("a mark that a rescoring has put outside the range and one that its marker 
 
   const [allCount] = await rowsOf([COUNTED]);
   expect(allCount).not.toContain(WORDS.doesNotCount);
+});
+
+/** platform/staff-interface/results#Essay of two criteria */
+test("the marks of an essay of two criteria stand under what each criterion means", async () => {
+  const [columns] = await rowsOf([
+    { ...COUNTED, values: { SCORE: 3, LANGUAGE: 2 } },
+  ]);
+  expect(columns).toContain("Language");
+  expect(columns).not.toContain("LANGUAGE");
 });

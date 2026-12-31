@@ -355,7 +355,7 @@ pub(crate) fn restore_failure(content: &TestContent, saved: &SavedTestSession) -
 }
 
 /// The document at `path` under `conformance/fixtures/runtime/`.
-fn document(path: &str) -> String {
+pub(crate) fn document(path: &str) -> String {
     let path = repository().join("conformance/fixtures/runtime").join(path);
     std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }

@@ -90,6 +90,8 @@ test("a row leads to the screen of its candidate, and says their room, the parts
     `CitraCitra, not here yetNilai SKD: ${WORDS.goesWithout}`,
     `DianDian, withdrawnNilai SKD: ${WORDS.noScoreYet}`,
   ]);
+  /** platform/staff-interface/examinations#One of two withdrawn */
+  expect(host.textContent).toContain(WORDS.enteredCount(3));
   // One who is out of the examination needs nobody.
   expect(rows().map((row) => row.querySelector("mark") !== null)).toEqual([
     false,

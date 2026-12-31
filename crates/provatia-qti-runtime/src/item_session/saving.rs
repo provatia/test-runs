@@ -61,6 +61,8 @@ struct ItemRecord {
         deserialize_with = "saved::deserialize_optional_token"
     )]
     stopped_processing: Option<StoppedProcessing>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    responses_lost: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     templates: BTreeMap<Identifier, SavedValue>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -108,6 +110,7 @@ impl ItemSession {
             externally_scored: self.externally_scored.clone(),
             engine_outcomes: saved::to_saved(&self.engine_outcomes),
             stopped_processing: self.stopped_processing,
+            responses_lost: self.responses_lost,
             templates: saved::to_saved(&self.templates),
             correct_responses: saved::to_saved(&self.correct_responses),
             defaults: saved::to_saved(&self.defaults),
@@ -155,6 +158,7 @@ impl ItemSession {
             externally_scored: record.externally_scored,
             engine_outcomes: saved::from_saved(record.engine_outcomes),
             stopped_processing: record.stopped_processing,
+            responses_lost: record.responses_lost,
             templates: saved::from_saved(record.templates),
             correct_responses: saved::from_saved(record.correct_responses),
             defaults: saved::from_saved(record.defaults),

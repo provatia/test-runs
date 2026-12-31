@@ -213,7 +213,7 @@ async fn make(
         .append_to_trail(
             transaction,
             Action::candidate(TrailKind::ItemSubmitted, Some(item), Some(revision), now)
-                .for_save(&request.save),
+                .for_request(Some(&request.save)),
         )
         .await?;
     Ok(())

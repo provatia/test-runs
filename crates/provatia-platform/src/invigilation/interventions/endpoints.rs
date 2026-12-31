@@ -29,7 +29,7 @@ use crate::examinations::offered_test::described;
 use crate::examinations::{self, Examination, withdrawals};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::kernel::{REQUESTS_AT_ONCE, open_attempts};
-use crate::records::Actor;
+use crate::records::{self, Actor, AuditRecord};
 use crate::staff::assignments::{self, InRoom, Room};
 use crate::state::ApiState;
 
@@ -282,7 +282,7 @@ impl Intervening<'_> {
         if (entries::lock_existing(&mut transaction, &[entry.id]).await?).is_empty() {
             return Err(no_entry(self.examination.id, entry.id));
         }
-        let intervention = super::insert(
+        let (intervention, first) = super::insert(
             &mut transaction,
             self.organization,
             (entry.id, attempt),
@@ -295,9 +295,10 @@ impl Intervening<'_> {
         let changed = match intervention.ask(&self.client).await {
             Ok(changed) => changed,
             Err(error) => {
-                if error.is_refusal() {
+                // An earlier request for it may have been carried out.
+                if first && error.is_not_carried_out() {
                     let mut transaction = organization_transaction(pool, self.organization).await?;
-                    super::delete(&mut transaction, intervention.id).await?;
+                    super::delete(&mut transaction, &intervention).await?;
                     transaction.commit().await?;
                 }
                 return Err(refusal(act, entry.id, &error));
@@ -417,8 +418,16 @@ async fn intervene_in_each(
     // Recorded before the attempts are listed, so that an attempt started
     // after the list is suspended by its start (`admission::candidate`);
     // the suspension of some rooms holds no start.
-    if let (Requested::Act(act @ (Act::Suspend | Act::Resume)), None) = (&requested, &rooms) {
-        examinations::update_suspended(&mut transaction, examination, *act == Act::Suspend).await?;
+    let of_everyone = match (&requested, &rooms) {
+        (Requested::Act(Act::Suspend), None) => Some((true, "examination.suspend")),
+        (Requested::Act(Act::Resume), None) => Some((false, "examination.resume")),
+        _ => None,
+    };
+    if let Some((suspended, action)) = of_everyone
+        && examinations::update_suspended(&mut transaction, examination, suspended).await?
+    {
+        let record = AuditRecord::new(action, &examination);
+        records::write(&mut transaction, organization, actor, &[record], &[]).await?;
     }
     let mut entered = entries::list(
         &mut transaction,

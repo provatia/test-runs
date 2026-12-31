@@ -168,11 +168,26 @@ pub(crate) async fn hold_after_insertion(
     database: &PgPool,
     table: &str,
 ) -> Transaction<'static, Postgres> {
+    hold_statements(database, &format!("AFTER INSERT ON {table}")).await
+}
+
+/// Has each deletion from `table` of `database` wait before it runs, with
+/// what its transaction did before done, until the transaction returned ends.
+pub(crate) async fn hold_before_deletion(
+    database: &PgPool,
+    table: &str,
+) -> Transaction<'static, Postgres> {
+    hold_statements(database, &format!("BEFORE DELETE ON {table}")).await
+}
+
+/// Has each statement of `database` that is `at`, such as `AFTER INSERT ON
+/// topics`, wait there until the transaction returned ends.
+async fn hold_statements(database: &PgPool, at: &str) -> Transaction<'static, Postgres> {
     // The table is one of the kernel's, which the test names.
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$
          BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NULL; END $$;
-         CREATE TRIGGER test_wait AFTER INSERT ON {table}
+         CREATE TRIGGER test_wait {at}
              FOR EACH STATEMENT EXECUTE FUNCTION test_wait();"
     )))
     .execute(database)

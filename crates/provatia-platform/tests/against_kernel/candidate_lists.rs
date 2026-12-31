@@ -9,8 +9,8 @@ use serde_json::{Map, Value, json};
 use crate::context::{invalid_fields, subjects_package};
 use crate::instance::{Answer, Instance};
 use crate::support::{
-    Published, examination_with_entries, open_window, organization_of, second_stage_package,
-    signed_in, with_test,
+    Published, examination_with_entries, open_window, organization_of, overtaken_by,
+    second_stage_package, signed_in, with_test,
 };
 
 /// An instance with the session of an administrator, and a draft without
@@ -240,6 +240,29 @@ async fn a_list_that_misspells_a_subject_names_who_was_given_it_and_enters_nobod
         invalid_fields(&refused),
         ["/candidates/1/context_values/SUBJECTS"]
     );
+    assert_eq!(held(&instance, &administrator, &draft, "").await, json!({}));
+}
+
+/// platform/entries#Another test as a list is taken
+#[tokio::test]
+async fn a_list_checked_against_a_test_that_the_draft_offers_no_more_enters_nobody() {
+    let (instance, administrator, draft) = empty_draft(&subjects_package()).await;
+    let choosing = |reference: &str| {
+        json!({
+            "reference": reference, "name": "Dewi",
+            "context_values": { "SUBJECTS": { "list": { "identifier": ["physics"] } } },
+        })
+    };
+    let list = json!({ "candidates": [choosing("P001"), choosing("P002")] });
+
+    let refused = overtaken_by(
+        &instance,
+        "UPDATE examinations SET test_version = 2",
+        give(&instance, &administrator, &draft, &list),
+    )
+    .await;
+
+    assert_eq!(refused.conflict(), "examination_changed");
     assert_eq!(held(&instance, &administrator, &draft, "").await, json!({}));
 }
 

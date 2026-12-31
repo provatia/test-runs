@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use super::{removal, rescoring};
 use crate::content::cache::ContentCache;
-use crate::database::{Database, tenant_transaction};
+use crate::database::{Database, Transaction, tenant_transaction};
 use crate::deliveries::{self, rescorings};
 use crate::id::{AttemptId, DeliveryId};
 use crate::jobs::{self, Job};
@@ -75,14 +75,17 @@ impl BulkJobs {
             transaction.commit().await?;
         }
         Ok(if slice.len() < SLICE {
-            Worked::Last
+            Worked::Last(tenant_transaction(database, tenant).await?)
         } else {
             Worked::Slice
         })
     }
 
     /// Re-evaluates the next [`SLICE`] attempts of the rescoring whose job
-    /// `lease` holds.
+    /// `lease` holds. The look that finds none left, or that a client asked
+    /// for the delivery's deletion, is in the transaction that ends the job:
+    /// the delivery's row stays locked from one to the other, so that a
+    /// rescoring asked for meanwhile waits, and then queues a job of its own.
     async fn rescore_slice(
         &self,
         database: &Database,
@@ -100,10 +103,10 @@ impl BulkJobs {
                     .map(|attempt| (rescoring, attempt)),
                 None => None,
             };
-            transaction.commit().await?;
             let Some((rescoring, attempt)) = next else {
-                return Ok(Worked::Last);
+                return Ok(Worked::Last(transaction));
             };
+            transaction.commit().await?;
             rescoring::rescore_attempt(database, &self.content, tenant, rescoring, attempt).await?;
         }
         Ok(Worked::Slice)
@@ -140,19 +143,7 @@ impl Queue for BulkJobs {
                     None => return Ok(()),
                 }
             }
-            Job::Rescoring => {
-                if rescorings::load_by_rescoring(&mut transaction, job)
-                    .await?
-                    .is_none()
-                {
-                    // A client asked for the delivery's deletion, which
-                    // leaves nothing to rescore.
-                    lease.delete(&mut transaction).await?;
-                    transaction.commit().await?;
-                    return Ok(());
-                }
-                None
-            }
+            Job::Rescoring => None,
         };
         transaction.commit().await?;
         let worked = match removed {
@@ -161,7 +152,7 @@ impl Queue for BulkJobs {
         };
         match worked {
             Worked::Slice => Ok(jobs::requeue(database, lease).await?),
-            Worked::Last => end(database, lease, stored).await,
+            Worked::Last(transaction) => end(transaction, lease, stored).await,
             Worked::LeaseLost => Ok(()),
         }
     }
@@ -181,37 +172,21 @@ enum Removed {
 enum Worked {
     /// It worked on a slice, after which attempts may be left.
     Slice,
-    /// It left no attempt.
-    Last,
+    /// It left no attempt; the job ends in this transaction.
+    Last(Transaction),
     /// Another claim took the job.
     LeaseLost,
 }
 
 /// Ends `stored`, the job `lease` holds, which no attempt is left for, in
-/// one transaction of its tenant: deletes it and records the end of what it
-/// does, unless another claim holds it since the lease ended. A rescoring
-/// recorded since the last step leaves attempts to re-evaluate, and the job
-/// is queued again.
+/// `transaction`: deletes it and records the end of what it does, unless
+/// another claim holds it since the lease ended.
 async fn end(
-    database: &Database,
+    mut transaction: Transaction,
     lease: &Lease,
     stored: Job<Vec<AttemptId>>,
 ) -> Result<(), ProcessingFailure> {
     let (tenant, job) = (lease.tenant, lease.row);
-    let mut transaction = tenant_transaction(database, tenant).await?;
-    if let Job::Rescoring = stored {
-        // The delivery's row stays locked until the job ends, so that a
-        // rescoring recorded meanwhile waits and then queues a job of its
-        // own.
-        if let Some(rescoring) = rescorings::load_by_rescoring(&mut transaction, job).await?
-            && rescoring::load_next(&mut transaction, rescoring)
-                .await?
-                .is_some()
-        {
-            transaction.commit().await?;
-            return Ok(jobs::requeue(database, lease).await?);
-        }
-    }
     if !lease.delete(&mut transaction).await? {
         return Ok(());
     }

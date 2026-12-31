@@ -49,6 +49,7 @@ pub(crate) async fn delete(
     for statement in [
         "DELETE FROM candidate_files WHERE attempt_id = ANY ($1)",
         "DELETE FROM break_requests WHERE attempt_id = ANY ($1)",
+        "DELETE FROM heard_attempts WHERE attempt_id = ANY ($1)",
         "DELETE FROM item_sessions WHERE attempt_id = ANY ($1)",
         "DELETE FROM attempt_plans WHERE attempt_id = ANY ($1)",
         "DELETE FROM attempt_trail WHERE attempt_id = ANY ($1)",

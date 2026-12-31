@@ -312,6 +312,21 @@ The assessment platform SHALL refuse a list with 422, naming the place of each f
 - **WHEN** a list gives an entry whose attempt has started another value for `CHOSEN_PARTS`
 - **THEN** the assessment platform refuses it, naming `/candidates/0/context_values`
 
+### Requirement: Test changed as an entry is given a value
+A change of an entry, a score from elsewhere, and a list of candidates SHALL be refused with 409 and the code `examination_changed`, changing nothing, where the examination was given another test, or other cohort scores, after their values were checked against it, so that no entry holds a value that its test does not take.
+
+#### Scenario: Another test as an entry is changed
+- **WHEN** a staff member gives an entry of a draft additional seconds for `P1`, and the draft is given another version of its test before they are recorded
+- **THEN** the assessment platform refuses with 409 and the code `examination_changed`, and the entry states none
+
+#### Scenario: Another test as a list is taken
+- **WHEN** a list gives P001 and P002 the subjects they chose, and the draft is given another version of its test before the list is taken
+- **THEN** the assessment platform refuses with 409 and the code `examination_changed`, and enters nobody
+
+#### Scenario: Cohort score stated as a score is given
+- **WHEN** an administrator gives an entry 400 for `SKD`, and another makes `SKD` the target of a cohort score before it is recorded
+- **THEN** the assessment platform refuses with 409 and the code `examination_changed`, and the entry holds no score
+
 ### Requirement: What a list would change
 On request, the assessment platform SHALL answer what a list would do, and change nothing: how many candidates it would enter and register, how many of its rows change nothing, how many name a withdrawn entry, which stays withdrawn, how many released results it changes, and, of each entry it changes, its room, values, and scores as they are now.
 
@@ -489,6 +504,10 @@ A request that enters candidate records MAY name another examination: each entry
 #### Scenario: Told before anybody is entered
 - **WHEN** an entry states additional seconds for `P1` and `P2`, and a staff member asks for a preview of entering its candidate, as in that examination, in one whose test limits no time
 - **THEN** the answer names `/additional_seconds/P1` and `/additional_seconds/P2`, each with 1 entry, and the other examination has no entry
+
+#### Scenario: Earlier examination a draft whose test was changed
+- **WHEN** an entry of a draft states additional seconds for `P1`, the draft is given a version of its test without a time limit, and a staff member enters its candidate, as in the draft, in a published examination of that version
+- **THEN** the entry added states no additional seconds, the answer names `/additional_seconds/P1`, and its candidate starts
 
 #### Scenario: Entry in the room of somebody else
 - **WHEN** an invigilator of the room "Lab 2" enters a candidate there as in an examination in which the candidate sits in "Lab 3"

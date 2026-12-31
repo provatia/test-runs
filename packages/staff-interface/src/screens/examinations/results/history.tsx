@@ -20,7 +20,7 @@ import {
 import { Link } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
 import { questionName } from "../question.ts";
-import { whyUncounted } from "./marks.tsx";
+import { markedOutcomes, markText, whyUncounted } from "./marks.tsx";
 import { shownValue } from "./values.tsx";
 
 /** Something that made the result what it is. */
@@ -117,7 +117,6 @@ function stepsOf(
   language: Language,
 ): readonly Step[] {
   const words = strings.results;
-  const number = new Intl.NumberFormat(language);
   const uncounted = (given: Parameters<typeof whyUncounted>[0]) => {
     const why = whyUncounted(given, words);
     return why === undefined ? [] : [words.doesNotCount, why];
@@ -128,23 +127,29 @@ function stepsOf(
     ),
     ...result.items.flatMap((item) => {
       const question = questionName(item, strings);
+      const { marks, marked_labels: labels = {} } = item;
+      const isOneOfSeveral =
+        marks !== undefined && markedOutcomes(marks).length > 1;
       return [
-        ...(item.marks?.marks ?? []).map((mark) => ({
+        ...(marks?.marks ?? []).map((mark) => ({
           id: mark.id,
           at: mark.marked_at,
           title: words.markedAs(
-            Object.values(mark.values)
-              .map((value) => number.format(value))
-              .join(" + "),
+            markText(mark.values, labels, language),
             question,
           ),
           actor: mark.marked_by,
           changes: uncounted(mark),
         })),
-        ...(item.marks?.corrections ?? []).map((correction) => ({
+        ...(marks?.corrections ?? []).map(({ outcome, ...correction }) => ({
           id: correction.id,
           at: correction.corrected_at,
-          title: words.correctedTo(number.format(correction.value), question),
+          title: words.correctedTo(
+            new Intl.NumberFormat(language).format(correction.value),
+            [question, ...(isOneOfSeveral ? [labels[outcome] ?? outcome] : [])]
+              .filter((name) => name !== "")
+              .join(": "),
+          ),
           actor: correction.corrected_by,
           reason: correction.reason,
           changes: uncounted(correction),

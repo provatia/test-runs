@@ -34,6 +34,13 @@ pub(crate) struct TrailEntry {
     /// Who acted: the candidate, a client with the API credential named, or
     /// the kernel, as when a time limit elapses.
     actor: EventActor,
+    /// The `Idempotency-Key` of the request that suspended, resumed, or
+    /// terminated the attempt or granted it time, by which the client that
+    /// sent it finds it carried out. Absent where the request had none, and
+    /// from every entry that no client made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    idempotency_key: Option<String>,
     /// The key of the item the action concerns, as the item view gives it:
     /// the item viewed, saved, or submitted, the item moved to, or the one
     /// at which a break began.
@@ -60,9 +67,21 @@ pub(crate) struct TrailEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     reason: Option<SuspensionReason>,
+    /// Since when nothing had been heard of the candidate until then, where
+    /// that was more than 90 seconds: of a reconnection, and of a suspension
+    /// or a completion that came before one. It is their last request, or the
+    /// start or the last resumption of the attempt or the end of an outage,
+    /// if that was later.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(nullable = false)]
+    last_heard_at: Option<OffsetDateTime>,
     /// The kernel's time when it occurred. The end of a timed unit, of a break
-    /// at its limit, or of the delivery, and the beginning and the end of an
-    /// outage bear the moment they came, however late the kernel applied them.
+    /// at its limit, or of the delivery, the beginning and the end of an
+    /// outage, and a reconnection bear the moment they came, however late the
+    /// kernel applied them.
     #[serde(with = "time::serde::rfc3339")]
     occurred_at: OffsetDateTime,
 }
@@ -103,7 +122,7 @@ pub(crate) async fn get(
         return Err(not_found(id));
     }
     let rows: Vec<TrailRow> = sqlx::query_as(
-        "SELECT sequence, kind, actor, credential_id, item, revision, unit, seconds, reason, occurred_at
+        "SELECT sequence, kind, actor, credential_id, request, item, revision, unit, seconds, reason, last_heard_at, occurred_at
          FROM attempt_trail
          WHERE attempt_id = $1 AND ($2::bigint IS NULL OR sequence > $2)
          ORDER BY sequence LIMIT $3",
@@ -129,6 +148,7 @@ pub(crate) async fn get(
                 })?,
                 kind: row.kind,
                 actor,
+                idempotency_key: row.request.filter(|_| row.credential_id.is_some()),
                 item: row
                     .item
                     .map(|key| stored_key(&key).map(|key| key.to_string()))
@@ -137,6 +157,7 @@ pub(crate) async fn get(
                 unit: row.unit,
                 seconds: row.seconds,
                 reason: row.reason,
+                last_heard_at: row.last_heard_at,
                 occurred_at: row.occurred_at,
             })
         })
@@ -151,10 +172,12 @@ struct TrailRow {
     kind: TrailKind,
     actor: ActorKind,
     credential_id: Option<Uuid>,
+    request: Option<String>,
     item: Option<String>,
     revision: Option<i32>,
     unit: Option<String>,
     seconds: Option<i32>,
     reason: Option<SuspensionReason>,
+    last_heard_at: Option<OffsetDateTime>,
     occurred_at: OffsetDateTime,
 }

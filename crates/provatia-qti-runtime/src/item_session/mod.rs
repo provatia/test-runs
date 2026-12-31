@@ -139,6 +139,9 @@ pub struct ItemSession {
     engine_outcomes: BTreeMap<Identifier, VariableValue>,
     /// The processing that stopped before its end, if any.
     stopped_processing: Option<StoppedProcessing>,
+    /// Whether nobody knows the responses, as those stored could not be read.
+    /// `responses` then holds none.
+    responses_lost: bool,
     /// The template variables, as template processing left them.
     templates: BTreeMap<Identifier, VariableValue>,
     /// The correct responses template processing set, which replace those
@@ -324,6 +327,7 @@ impl ItemSession {
             externally_scored: BTreeSet::new(),
             engine_outcomes: BTreeMap::new(),
             stopped_processing: None,
+            responses_lost: false,
             templates: BTreeMap::new(),
             correct_responses: BTreeMap::new(),
             defaults,
@@ -519,6 +523,34 @@ impl ItemSession {
     #[must_use]
     pub fn stopped_processing(&self) -> Option<StoppedProcessing> {
         self.stopped_processing
+    }
+
+    /// Whether nobody knows the responses, since those stored could not be
+    /// read ([`TestSession::restore_ended`](crate::TestSession::restore_ended)):
+    /// the session holds none, which says nothing of the candidate, and takes
+    /// no version of the item but an annulled one.
+    #[must_use]
+    pub fn responses_lost(&self) -> bool {
+        self.responses_lost
+    }
+
+    /// Whether the responses are lost and nothing has scored the item without
+    /// them, as its annulment does, or a person whose mark is all it counts.
+    pub(crate) fn lacks_responses(&self) -> bool {
+        self.responses_lost && self.stopped_processing.is_some()
+    }
+
+    /// Whether what an expression of a test reads of `variable` rests on a
+    /// score that nobody has given, as [`ItemSession::unsettled_outcomes`]
+    /// says, or is a response that is lost, or a built-in variable, which was
+    /// lost with it.
+    pub(crate) fn is_unsettled(&self, content: &ItemContent, variable: &Identifier) -> bool {
+        let is_of_the_candidate = || {
+            self.responses.contains_key(variable)
+                || BuiltIn::from_token(variable.as_str()).is_some()
+        };
+        self.lacks_responses() && is_of_the_candidate()
+            || self.unsettled_outcomes(content).contains(variable)
     }
 
     /// The presented order of the choices of each interaction that may

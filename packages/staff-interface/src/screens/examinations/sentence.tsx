@@ -21,6 +21,11 @@ import {
   CheckboxGroup,
   Popover,
 } from "../../components/index.ts";
+import {
+  describedBy,
+  FieldNotes,
+  useFieldIds,
+} from "../../components/field-parts.tsx";
 import { CommittedField } from "../../forms/committed-field.tsx";
 import { byName } from "../../language/by-name.ts";
 import { sentenceCase } from "../../language/sentence-case.ts";
@@ -61,6 +66,9 @@ const DAYS = 7;
  * which then stays as its opening is moved.
  */
 const LONGEST_MINUTES = 480;
+
+/** The most minutes that are taken: those of a year. */
+const MOST_MINUTES = 365 * 24 * 60;
 
 /**
  * The most groups that the sentence and the title of an examination name; of
@@ -159,31 +167,77 @@ function Another(
   );
 }
 
-/** Another number of minutes than those offered. */
+/** Whether an examination may be open for the minutes `entered`. */
+function isOpenFor(entered: string): boolean {
+  return (
+    /^\d+$/.test(entered) &&
+    Number(entered) >= 1 &&
+    Number(entered) <= MOST_MINUTES
+  );
+}
+
+/**
+ * Another number of minutes than those offered, which counts as it is typed.
+ * One that is none stays in the field, which says so once it is left, and a
+ * form that holds it is not sent.
+ */
 function OtherMinutes({
-  label,
   minutes,
+  choice,
   onEnter,
 }: {
-  readonly label: string;
+  /** Those that count. */
   readonly minutes: number;
+  /** Changes as something is chosen in the place of what the field holds. */
+  readonly choice: number;
   readonly onEnter: (minutes: number) => void;
 }): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const ids = useFieldIds();
+  const [held, setHeld] = useState({ minutes, choice });
+  const [entered, setEntered] = useState(String(minutes));
+  const [left, setLeft] = useState<string>();
+  const isOne = isOpenFor(entered);
+  if (held.minutes !== minutes || held.choice !== choice) {
+    setHeld({ minutes, choice });
+    // What does not count waits to be corrected, whatever moved the opening.
+    if (isOne || held.choice !== choice) {
+      setEntered(String(minutes));
+    }
+  }
+  const rule =
+    !isOne && left === entered
+      ? words.anotherLengthRule(MOST_MINUTES)
+      : undefined;
   return (
-    <label className="staff-another">
-      {label}
+    <div className="staff-another" data-uncounted={!isOne || undefined}>
+      <label htmlFor={ids.control}>{words.anotherLength}</label>
       <input
+        id={ids.control}
         className="provatia-field-control"
         type="number"
         min={1}
-        defaultValue={minutes}
-        onChange={(event) => {
-          if (event.target.value !== "" && event.target.validity.valid) {
-            onEnter(Number(event.target.value));
+        max={MOST_MINUTES}
+        value={entered}
+        aria-invalid={rule === undefined ? undefined : true}
+        aria-describedby={describedBy(ids, undefined, rule)}
+        onChange={({ target: { value } }) => {
+          setEntered(value);
+          if (isOpenFor(value)) {
+            onEnter(Number(value));
+          }
+        }}
+        onBlur={() => setLeft(entered)}
+        onKeyDown={(event) => {
+          // The popover is ended by Enter, and stays open to say what is wrong.
+          if (event.key === "Enter" && !isOne) {
+            event.preventDefault();
+            setLeft(entered);
           }
         }}
       />
-    </label>
+      <FieldNotes ids={ids} description={undefined} errorMessage={rule} />
+    </div>
   );
 }
 
@@ -419,7 +473,12 @@ export function Sentence({
   };
   // How often something offered was chosen in each blank with a field, which
   // then holds that, in the place of what was entered in it and refused.
-  const [choices, setChoices] = useState({ day: 0, time: 0, length: 0 });
+  const [choices, setChoices] = useState({
+    day: 0,
+    time: 0,
+    length: 0,
+    minutes: 0,
+  });
   const chosenIn = (blank: keyof typeof choices) => {
     setChoices((before) => ({ ...before, [blank]: before[blank] + 1 }));
   };
@@ -523,12 +582,13 @@ export function Sentence({
           isChosen={(length) => length === minutes}
           onChoose={(length) => {
             chosenIn("length");
+            chosenIn("minutes");
             last(length);
           }}
         />
         <OtherMinutes
-          label={words.anotherLength}
           minutes={minutes}
+          choice={choices.minutes}
           onEnter={(length) => {
             chosenIn("length");
             last(length);
@@ -547,6 +607,7 @@ export function Sentence({
               zone,
             );
             if (closes !== undefined) {
+              chosenIn("minutes");
               onChange({ closesAt: closes });
             }
           }}

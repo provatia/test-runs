@@ -70,6 +70,8 @@ export const ENGLISH_STRINGS = {
     /** The kernel cannot take what was sent for now. */
     unavailable:
       "The test is busy for a moment. Leave the page open: your answers are kept on this device, and everything goes on by itself shortly.",
+    unavailableTimeUp:
+      "The time is up, and the test is busy. Only the answers saved before then count. Leave the page open: it goes on by itself.",
     /**
      * The operator has suspended the tenant, of which the candidate is told
      * no reason, but whom to ask.

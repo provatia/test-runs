@@ -622,6 +622,8 @@ const START_REFUSALS = new Map<string | undefined, StartRefusal>([
   ["examination_settings_refused", "notStarted"],
   ["nothing_presented", "nothingPresented"],
   ["start_code_wrong", "startCodeWrong"],
+  // The code alone may be invalid, as one left empty.
+  ["invalid_request", "startCodeWrong"],
   ["start_code_not_released", "startCodeNotReleased"],
   ["organization_suspended", "serviceSuspended"],
 ]);

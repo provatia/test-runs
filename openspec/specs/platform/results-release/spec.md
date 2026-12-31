@@ -357,6 +357,13 @@ In an examination whose `marker_comments_shown` is true, a released result SHALL
 - **WHEN** the score report of an attempt with a comment its candidate reads is downloaded and looked up
 - **THEN** none of them holds the comment
 
+### Requirement: Comment before a result is kept
+Of a result that its candidate has still to keep or cancel, the assessment platform SHALL give them no comment of a marker.
+
+#### Scenario: Second result still to be kept
+- **WHEN** a candidate keeps the result of their first attempt, an essay of their second is marked with a comment, and they read their results before and after they keep the second
+- **THEN** they read the comment of the first both times, and that of the second only after
+
 ### Requirement: Review policy at the release
 At the first release of an examination whose candidates read `score_and_responses` or `score_responses_and_solutions`, the assessment platform SHALL give its delivery the review policy `responses`, until "Solutions after the close" gives another. It SHALL otherwise leave the delivery's review policy `none`.
 

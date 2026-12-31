@@ -21,8 +21,8 @@ use crate::score_board::{self, board_once, started, with_board};
 use crate::score_reports::{all_checked, issued, listed, look_up};
 use crate::support::{
     LateFollower, Published, Unserved, answer_deleted, end, essay_worth, hold_next_page,
-    import_package, marked_by_one, open_window, package_of, respond, taken_attempt, the_attempt,
-    within,
+    import_package, marked_by_one, open_window, package_of, refuse_the_overtaken, respond,
+    taken_attempt, the_attempt, within,
 };
 
 /// The planets package's item, whose right answer is `ChoiceB`.
@@ -1249,6 +1249,27 @@ async fn a_rescoring_repeated_after_a_failed_commit_rescores_once() {
     assert_eq!(rescored.scores().await, [(1.0, 2), (0.0, 2)]);
 }
 
+/// Stores a rescoring with `version` that somebody asked for 10 seconds ago and
+/// that was lost on its way to the kernel, which no request can stage.
+async fn insert_never_received(rescored: &Rescored, version: &(String, i64)) {
+    sqlx::query(
+        "INSERT INTO rescorings
+           (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
+            kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, $1, $2, 'staff_member',
+                gen_random_uuid(), 'never received', now() - interval '10 seconds'
+         FROM examinations",
+    )
+    .bind(&version.0)
+    .bind(i32::try_from(version.1).expect("a version"))
+    .execute(&rescored.published.instance.database.pool)
+    .await
+    .expect("a rescoring the kernel was not asked for");
+}
+
+/// Somebody else asked for the same before, and the kernel never received it.
+///
+/// platform/rescoring#Rescored by one of two whose answers are lost
 #[tokio::test]
 async fn a_rescoring_whose_answer_is_lost_is_recorded_for_who_asked_when_the_kernel_made_it() {
     let rescored = Rescored::new().await;
@@ -1258,10 +1279,24 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_for_who_asked_when_the_ker
     rescored
         .rescore_failing_to_commit(&by_item(&corrected))
         .await;
+    insert_never_received(&rescored, &corrected).await;
+    let pool = &rescored.published.instance.database.pool;
+    let asked: Uuid =
+        sqlx::query_scalar("SELECT actor_id FROM rescorings ORDER BY asked_at DESC LIMIT 1")
+            .fetch_one(pool)
+            .await
+            .expect("who asked");
 
     rescored.settle().await;
 
     assert_eq!(rescored.recorded().await, (1, 0));
+    let recorded: Uuid = sqlx::query_scalar(
+        "SELECT actor_id FROM audit_records WHERE action = 'examination.rescore'",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("who is recorded");
+    assert_eq!(recorded, asked);
     assert_eq!(
         rescored.examination().await["replacements"][0]["version"],
         corrected.1
@@ -1288,20 +1323,7 @@ async fn a_rescoring_the_kernel_never_received_is_not_recorded_and_gives_the_ran
         rescored.ranks().await == [1, 2]
     })
     .await;
-    // A request lost on its way to the kernel, which no request can stage.
-    sqlx::query(
-        "INSERT INTO rescorings
-           (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
-            kernel_key, asked_at)
-         SELECT organization_id, gen_random_uuid(), examination_id, $1, $2, 'staff_member',
-                gen_random_uuid(), 'never received', now()
-         FROM examinations",
-    )
-    .bind(&corrected.0)
-    .bind(i32::try_from(corrected.1).expect("a version"))
-    .execute(&rescored.published.instance.database.pool)
-    .await
-    .expect("a rescoring the kernel was not asked for");
+    insert_never_received(&rescored, &corrected).await;
     assert_eq!(rescored.ranks().await, [Value::Null, Value::Null]);
 
     rescored.settle().await;
@@ -1344,6 +1366,25 @@ async fn a_rescoring_whose_answer_is_lost_is_recorded_once_another_has_replaced_
     .await
     .expect("the records' actors");
     assert_eq!(administrators, 2);
+}
+
+/// A client gave up waiting for the first request, and repeated it.
+#[tokio::test]
+async fn a_rescoring_is_recorded_though_the_request_it_repeats_is_refused() {
+    let proxy = RecordingProxy::start().await;
+    let files = provatia_service_testing::content::files();
+    let published = Published::through(proxy.url().as_str(), &files, 2).await;
+    let rescored = Rescored::of(published).await;
+    let corrected = rescored
+        .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")
+        .await;
+
+    refuse_the_overtaken(&proxy, "/rescoring", async || {
+        rescored.rescore(&corrected, "red-planet").await
+    })
+    .await;
+
+    assert_eq!(rescored.recorded().await, (1, 0));
 }
 
 /// The follower reads the end of the first, with which `ChoiceA` was right and

@@ -270,7 +270,7 @@ impl Variables for RunningVariables<'_> {
             return duration;
         }
         self.item(identifier, |session, place, variable| {
-            if session.unsettled_outcomes(&place.item).contains(variable) {
+            if session.is_unsettled(&place.item, variable) {
                 self.reads_unsettled.set(true);
             }
             session.submitted(variable)

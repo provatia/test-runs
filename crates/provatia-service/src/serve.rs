@@ -282,6 +282,10 @@ fn connect(
     mut stopping: watch::Receiver<()>,
     open: watch::Receiver<()>,
 ) {
+    // Else the system holds a short part of an answer, as a file read after
+    // its head is sent, until the client acknowledges the part before, some
+    // 40 ms later. A connection that refuses this has ended.
+    let _ = stream.set_nodelay(true);
     tokio::spawn(async move {
         let mut builder = http1::Builder::new();
         builder
@@ -340,6 +344,7 @@ pub(crate) mod tests {
     use tokio::process::Command;
     use tokio::sync::{Mutex, mpsc, oneshot};
     use tokio::task::JoinHandle;
+    use tower_http::services::ServeFile;
 
     /// An address of the loopback interface, on a port the system chooses.
     const ANY_LOCAL_PORT: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
@@ -540,6 +545,32 @@ pub(crate) mod tests {
             assert!(answer.contains("\r\nconnection: close\r\n"), "{answer}");
         }
         soon(serving.ended).await;
+    }
+
+    /// services/operations#Files asked for one after another
+    #[tokio::test]
+    async fn a_file_is_sent_without_waiting_for_its_head_to_be_acknowledged() {
+        const REQUESTS: u32 = 20;
+        const FILE: &str = include_str!("../Cargo.toml");
+        let _alone = TERMINATION.lock().await;
+        let listener = Listener::bind(ANY_LOCAL_PORT).expect("a local port");
+        let address = listener.address();
+        let file = ServeFile::new(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
+        let router = Router::new().route_service("/", file);
+        let _serving = Serving::start(listener, router, SHUTDOWN);
+        let mut connection = soon(TcpStream::connect(address)).await;
+
+        let asked = Instant::now();
+        for _ in 0..REQUESTS {
+            soon(connection.write_all(REQUEST)).await;
+            let mut answer = Vec::new();
+            while !answer.ends_with(FILE.as_bytes()) {
+                assert_ne!(soon(connection.read_buf(&mut answer)).await, 0);
+            }
+        }
+
+        let each = asked.elapsed() / REQUESTS;
+        assert!(each < Duration::from_millis(20), "{each:?} for each file");
     }
 
     /// services/operations#Request as the instance stops accepting

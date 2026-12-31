@@ -37,7 +37,7 @@ fn timed() -> Vec<(String, Vec<u8>)> {
 
 /// An attempt of [`timed`] whose candidate is granted breaks, in a delivery
 /// created with `members` besides its test, by `client`.
-async fn granted_by<'c>(
+pub(crate) async fn granted_by<'c>(
     client: &'c TenantClient,
     members: &Value,
 ) -> CandidateAttempt<&'c TenantClient> {

@@ -177,6 +177,7 @@ export class ProvatiaPartSchedule extends WordedElement<"partSchedule"> {
                   >${words.opensAt(
                     new Intl.DateTimeFormat(language, {
                       timeStyle: "short",
+                      hourCycle: "h23",
                     }).format(new Date(awaited.opens_at)),
                   )}</bdi
                 >

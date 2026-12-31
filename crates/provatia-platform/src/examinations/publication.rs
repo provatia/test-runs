@@ -524,8 +524,8 @@ fn refuse_unpublishable(examination: &Examination) -> Result<(), ApiError> {
 
 /// The delivery the kernel, asked with `client`, creates at `request`,
 /// under the idempotency key `key`, for the examination of `organization`
-/// whose identifier is its title. When the kernel refuses it, `publication`
-/// has left nothing in the kernel.
+/// whose identifier is its title. When the kernel does not carry it out,
+/// `publication` has left nothing there.
 async fn create_delivery(
     state: &ApiState,
     (client, organization, publication): (&Client, OrganizationId, PublicationId),
@@ -537,7 +537,7 @@ async fn create_delivery(
         Ok(delivery) => return Ok(delivery.id),
         Err(error) => error,
     };
-    if error.is_refusal() {
+    if error.is_not_carried_out() {
         let mut transaction = organization_transaction(state.pool(), organization).await?;
         delete(&mut transaction, publication).await?;
         transaction.commit().await?;

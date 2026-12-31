@@ -25,14 +25,15 @@ use crate::support::{KERNEL, publish, published_on};
 /// The end of the delivery that a stand-in kernel holds.
 pub(crate) type HeldEnd = Arc<Mutex<Value>>;
 
-/// A kernel that holds [`DELIVERY`], which ends at `held` until it is changed.
-pub(crate) fn kernel_holding(held: &HeldEnd) -> Router {
-    let delivery = |held: &HeldEnd, change: Option<Value>| {
+/// A kernel that holds [`DELIVERY`] in the state `state`, which ends at `held`
+/// until it is changed.
+pub(crate) fn kernel_holding(held: &HeldEnd, state: &'static str) -> Router {
+    let delivery = move |held: &HeldEnd, change: Option<Value>| {
         let mut ends_at = held.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(change) = change {
             *ends_at = change["ends_at"].clone();
         }
-        let delivery = json!({ "id": DELIVERY, "ends_at": *ends_at });
+        let delivery = json!({ "id": DELIVERY, "state": state, "ends_at": *ends_at });
         ([(ETAG, "\"1\"")], Json(answer("Delivery", delivery))).into_response()
     };
     let (read, changed) = (Arc::clone(held), Arc::clone(held));
@@ -77,7 +78,7 @@ async fn an_examination_that_an_outage_met_ends_later_by_its_length_in_the_kerne
     .await
     .expect("the hours of the rooms are stated");
     let held = HeldEnd::default();
-    let kernel = LocalServer::start(std::future::ready(kernel_holding(&held))).await;
+    let kernel = LocalServer::start(std::future::ready(kernel_holding(&held, "open"))).await;
     let kernel = kernel.url().as_str();
     let instance = Instance::on(database, kernel).await;
     let session = instance
@@ -127,6 +128,74 @@ async fn an_examination_that_an_outage_met_ends_later_by_its_length_in_the_kerne
         recorded,
         [changed].map(|(kind, by)| (kind.to_owned(), by.to_owned()))
     );
+}
+
+/// Reads an examination that ends in the kernel, where its delivery is `state`,
+/// when it did, before and after an outage of the platform of 20 minutes once
+/// every change of its end is settled, one of its staff included that the
+/// kernel never got.
+async fn around_an_outage(state: &'static str) -> [Value; 2] {
+    let database = PlatformDatabase::create_with_clock_off("0 s").await;
+    let (organization, examination, _) = publish(&database, 1).await;
+    state_ends(&database.pool).await;
+    let held = HeldEnd::default();
+    let kernel = LocalServer::start(std::future::ready(kernel_holding(&held, state))).await;
+    let kernel = kernel.url().as_str();
+    let instance = Instance::on(database, kernel).await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{examination}");
+    let first = instance.read(&path, &session).await;
+    *held.lock().expect("the delivery") = first["ends_at"].clone();
+    sqlx::query(
+        "INSERT INTO kernel_requests
+           (organization_id, kernel_request_id, examination_id, asked, actor, actor_id, due_at)
+         SELECT organization_id, '00000000-0000-7000-8000-000000000001', examination_id, 'end',
+                'staff_member', (SELECT staff_member_id FROM staff_members), now()
+         FROM examinations",
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("a change is asked for");
+
+    let database = instance.into_database();
+    pass_time(&database.pool, Duration::from_mins(20)).await;
+    let instance = Instance::on(database, kernel).await;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while sqlx::query("SELECT FROM kernel_requests")
+            .fetch_optional(&instance.database.pool)
+            .await
+            .expect("the requests")
+            .is_some()
+        {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("every request is settled");
+    let after = instance.read(&path, &session).await;
+    assert_eq!(*held.lock().expect("the delivery"), after["ends_at"]);
+    [first, after]
+}
+
+/// platform/outages#Change of the end lost before an outage
+#[tokio::test]
+async fn a_change_of_the_end_that_never_reached_the_kernel_takes_no_hour_of_an_outage_back() {
+    let [first, after] = around_an_outage("open").await;
+
+    let moved = |pointer: &str| time_at(&after, pointer) - time_at(&first, pointer);
+    assert!(moved("/closes_at") >= time::Duration::minutes(20));
+    assert_eq!(moved("/ends_at"), moved("/closes_at"));
+}
+
+/// platform/outages#Examination that ended while the kernel served
+#[tokio::test]
+async fn an_examination_whose_delivery_closed_during_an_outage_takes_the_end_it_had() {
+    let [first, after] = around_an_outage("closed").await;
+
+    assert_eq!(after["ends_at"], first["ends_at"]);
+    assert!(time_at(&after, "/closes_at") <= time_at(&after, "/ends_at"));
 }
 
 /// platform/outages#Server started after the examination opened

@@ -31,9 +31,10 @@ use reqwest::{Method, StatusCode, Url};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
+use tokio::sync::Notify;
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, kernel_at};
+use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, kernel_at, wait_for_locks};
 
 pub(crate) use packages::{
     SUBJECTS_TAKEN, adaptive_package, chosen_subjects, essay_package, essay_worth,
@@ -874,6 +875,63 @@ async fn follower(instance: &Instance, kernel_url: Url) -> Background {
         numberings: Arc::default(),
         lags: Lags::default(),
     }))
+}
+
+/// The answer to `request` of `instance`, whose one examination `change`, a
+/// statement, changes after the request has read it. The statement stands for
+/// another request, which none can be timed to follow a read.
+pub(crate) async fn overtaken_by(
+    instance: &Instance,
+    change: &'static str,
+    request: impl Future<Output = Answer>,
+) -> Answer {
+    let pool = &instance.database.pool;
+    let mut changing = pool.begin().await.expect("a transaction");
+    sqlx::query(change)
+        .execute(&mut *changing)
+        .await
+        .expect("the examination changed");
+    let commit = async {
+        wait_for_locks(pool, 1).await;
+        changing.commit().await.expect("the change commits");
+    };
+    let (answer, ()) = tokio::join!(request, commit);
+    answer
+}
+
+/// Makes a request twice with `send`, so that the second overtakes the first
+/// in the kernel behind `proxy`, where the path of each ends in `path_end`:
+/// the kernel carries out the second, and refuses the first, which is answered
+/// before the kernel's answer to the second arrives.
+pub(crate) async fn refuse_the_overtaken(
+    proxy: &RecordingProxy,
+    path_end: &str,
+    send: impl AsyncFn() -> Answer,
+) {
+    let overtaken = proxy.hold_change(path_end);
+    let answered = Notify::new();
+    let first = async {
+        let refused = send().await;
+        answered.notify_one();
+        refused
+    };
+    let second = async {
+        overtaken.arrived().await;
+        let answer = proxy.hold_answer(path_end);
+        let (carried_out, ()) = tokio::join!(send(), async {
+            answer.arrived().await;
+            overtaken.refuse_once(json!({
+                "type": "about:blank", "title": "Forbidden", "status": 403,
+                "code": "missing_scope", "detail": "the credential lacks the scope",
+            }));
+            answered.notified().await;
+            answer.release();
+        });
+        carried_out
+    };
+    let (refused, carried_out) = tokio::join!(first, second);
+    assert!(!refused.status().is_success(), "{}", refused.text());
+    assert!(carried_out.status().is_success(), "{}", carried_out.text());
 }
 
 /// Returns once `done` holds, which it must within `deadline`.

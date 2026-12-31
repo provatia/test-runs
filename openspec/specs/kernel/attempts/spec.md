@@ -134,6 +134,33 @@ The kernel SHALL return to a client the state of an attempt, its current positio
 - **WHEN** a client lists the attempts in progress of a delivery
 - **THEN** each is returned with its current position and remaining time, and without its PNP document
 
+### Requirement: Attempt that is not heard of
+The kernel SHALL return with an attempt in progress since when it has heard nothing of the candidate, once that is more than 90 seconds: since their last request, or 30 seconds after one that the kernel was too busy to serve, or since the attempt was started or last resumed, or an outage ended that met them connected, if that is later. It SHALL return it no longer within 20 seconds of the candidate's next request. No request of a candidate SHALL write or wait for it.
+
+#### Scenario: Network gone for nine minutes
+- **WHEN** a candidate's last request comes at 09:12:00, a client lists the attempts of the delivery at 09:21:00, the candidate's next request comes then, and the client lists them again 20 seconds later
+- **THEN** the first list says that nothing has been heard of the attempt since 09:12:00, and the second does not
+
+#### Scenario: Page that asks for nothing new
+- **WHEN** a candidate reads one question for 10 minutes, and their page asks each 55 seconds whether anything has changed
+- **THEN** no list says that nothing is heard of the attempt
+
+#### Scenario: Candidate whom a busy instance refuses
+- **WHEN** nothing is heard of a candidate for 9 minutes, and their next request is refused with 503, since the instance has no connection to the database for it
+- **THEN** 20 seconds after the instance has one again, no list says that nothing is heard of the attempt, and its trail records a reconnection at that request
+
+#### Scenario: Page that waits as a busy instance asks
+- **WHEN** a candidate's request is refused so after it has waited for a change, and their page asks again 90 seconds later
+- **THEN** no list says meanwhile that nothing is heard of the attempt
+
+#### Scenario: Outage while a candidate is connected
+- **WHEN** an outage of the kernel lasts from 09:12:00 to 09:22:00, and nothing is heard of a candidate until 09:24:00
+- **THEN** a client that lists the attempts at 09:24:00 reads that nothing has been heard since 09:22:00
+
+#### Scenario: Database server that crashed
+- **WHEN** the kernel's database server crashes and starts again while a candidate's page is closed
+- **THEN** no list says that nothing is heard of the attempt until the candidate has sent another request
+
 ### Requirement: Suspending and resuming
 The kernel SHALL suspend an attempt in progress and resume a suspended attempt at a client's request, an attempt that awaits a stage of an adaptive section included. While suspended, the attempt SHALL accept no candidate request other than reading its state and the repeat of a save it recorded before, which changes nothing (`specs/kernel/candidate-session` "Repeated saves are applied once"); its time stops, as `specs/kernel/candidate-session` "Kernel-enforced time" states.
 
@@ -216,6 +243,13 @@ Where the kernel completes an attempt an item session of which it cannot read, t
 - **WHEN** a candidate has answered two items right, the kernel can read each item's session and not the rest of the test session, and the delivery's `ends_at` passes
 - **THEN** the attempt is completed with a result of the status `pending_external_scoring`, which scores both items and says that outcome processing stopped
 
+### Requirement: Score of an item that could not be read
+An item whose session the kernel could not read as the attempt ended SHALL await its score until it is annulled or, where its processing scores no response, until a scorer has given each of its external scores (`specs/qti/test-processing` "Item whose responses are lost").
+
+#### Scenario: Score given beside an answer that could not be read
+- **WHEN** the `SCORE` of an item adds the points of a choice to the `ESSAY` that a person gives, that of another is the `ESSAY` alone, the kernel can read neither session as their attempts end, and a scorer gives each `ESSAY` 3
+- **THEN** the first result stays `pending_external_scoring`, with the item's response processing as stopped and its `SCORE` not settled, and the second is `final` with a `SCORE` of 3
+
 ### Requirement: Concurrent interventions
 Suspension, resumption, granting time, and termination SHALL take effect whatever the candidate is doing, and SHALL NOT lose a response already acknowledged to the candidate.
 
@@ -224,7 +258,11 @@ Suspension, resumption, granting time, and termination SHALL take effect whateve
 - **THEN** the attempt is suspended, and the response is either recorded or refused with the reason that the attempt is suspended
 
 ### Requirement: Activity trail
-The kernel SHALL record, with the kernel time at which it occurred, every entry of this list, and only these, and SHALL return an attempt's trail in order: item viewed, response saved, item submitted, navigation, suspension, resumption, time granted, time limit elapsed, adaptive stage received, CAT engine failure, termination, the delivery's end, and completion.
+The kernel SHALL record, with the kernel time at which it occurred, every entry of this list, and only these, and SHALL return an attempt's trail in order: item viewed, response saved, item submitted, navigation, suspension, resumption, time granted, time limit elapsed, reconnection, adaptive stage received, CAT engine failure, termination, the delivery's end, and completion. The entry of a client's request SHALL name its `Idempotency-Key`.
+
+#### Scenario: Request found in the trail
+- **WHEN** a client suspends an attempt with the idempotency key `k1`, and resumes it without a key
+- **THEN** the attempt's trail holds the suspension with the key `k1`, and the resumption without one
 
 #### Scenario: Reconstructing an attempt
 - **WHEN** a client retrieves the activity trail of a completed attempt
@@ -245,6 +283,25 @@ The kernel SHALL record, with the kernel time at which it occurred, every entry 
 #### Scenario: Adaptive stage in the trail
 - **WHEN** a CAT engine fails one Submit Results call of an attempt and answers the retry with a stage of three items
 - **THEN** the attempt's trail holds the engine failure followed by the received stage, each with its time
+
+### Requirement: Silences in the activity trail
+Once a candidate of whom nothing was heard (Attempt that is not heard of) is heard again, the kernel SHALL record a reconnection at the time of their request, which gives since when nothing had been. Where a suspension or the completion comes before that is recorded, its entry SHALL give it instead. The `attempt.completed` event SHALL list these times, the 100 longest where there are more, each with whether the candidate's own request ended it.
+
+#### Scenario: Connected again after nine minutes
+- **WHEN** nothing is heard of a candidate from 09:12:00 until their next request at 09:21:00
+- **THEN** the attempt's trail records within 20 seconds a reconnection of the candidate at 09:21:00, with nothing heard since 09:12:00
+
+#### Scenario: Silence that an outage follows
+- **WHEN** nothing is heard of a candidate from 09:12:00 on, an outage lasts from 09:20:00 to 09:22:00, and their next request comes at 09:23:00
+- **THEN** the trail records a reconnection at 09:23:00, with nothing heard since 09:12:00
+
+#### Scenario: Suspended and ended while cut off
+- **WHEN** nothing is heard of a candidate from 09:12 on, a client suspends the attempt at 09:17, resumes it at 09:27, and terminates it at 09:29
+- **THEN** the trail gives with the suspension that nothing had been heard since 09:12, with the completion since 09:27, and records no reconnection, and the `attempt.completed` event lists both times
+
+#### Scenario: Break longer than a silence
+- **WHEN** a candidate starts a break, their page is closed, and a client suspends the attempt 10 minutes later and terminates it
+- **THEN** no entry of the trail says that nothing had been heard
 
 ### Requirement: Erasing a candidate
 The kernel SHALL erase, on request, every attempt of a candidate identifier within the tenant, open or completed, with its responses, candidate files, activity trail, PNP document, and results. The attempts SHALL cease to be retrievable when the request is accepted, and from then on the kernel SHALL begin no call to a CAT engine for them but those that end their sessions. The removal of their data SHALL complete in the background.

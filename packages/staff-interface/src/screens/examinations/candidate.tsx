@@ -29,6 +29,7 @@ import {
   useEntered,
   useEnteredTexts,
 } from "../../forms/form.tsx";
+import { numberKeys } from "../../forms/number-keys.ts";
 import {
   enteredSeconds,
   writtenSeconds,
@@ -275,7 +276,10 @@ function CandidateForm({
             label={calledOf(needed)}
             description={ruleOf(needed)}
             name={identifier}
-            inputMode="decimal"
+            inputMode={numberKeys(
+              needed.number_type === "integer",
+              needed.minimum,
+            )}
             autoComplete="off"
             value={scores[identifier] ?? ""}
             onChange={(score) => {
@@ -382,7 +386,6 @@ function CandidateForm({
                 <TextField
                   key={unit.identifier}
                   label={words.additionalTimeOf(calledOf(unit))}
-                  inputMode="numeric"
                   autoComplete="off"
                   value={times[unit.identifier] ?? ""}
                   onChange={(time) =>
@@ -528,6 +531,7 @@ export function CandidateOfExamination({
     state === "draft" ||
     entry.state === "absent" ||
     entry.state === "completed" ||
+    entry.state === "refused" ||
     (entry.state === "admitted" && !entry.attempt_open);
   return (
     <Page

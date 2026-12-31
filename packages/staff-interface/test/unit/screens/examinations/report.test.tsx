@@ -207,7 +207,9 @@ test("the report tells what was done to several at once in one line, by whom, an
             ...done("attempt.time_granted", "12", "stf_ratna", ["Citra"], {
               seconds: 600,
             }),
-            ...done("attempt.terminated", "13", "stf_ratna", ["Ani"]),
+            ...done("attempt.terminated", "13", "stf_ratna", ["Ani"], {
+              stated_reason: "A second telephone on the desk",
+            }),
             ...done("examination.closed", "14", "stf_dewi", ["Budi"]),
             ...done("examination.closed", "15", "stf_dewi", ["Citra"]),
             {
@@ -238,7 +240,7 @@ test("the report tells what was done to several at once in one line, by whom, an
     [at("12"), "Citra was given 10 minutes.", "Ratna Sari"],
     [
       at("13"),
-      "The examination of Ani was ended, for misconduct.",
+      "The examination of Ani was ended, for misconduct: A second telephone on the desk",
       "Ratna Sari",
     ],
     [
@@ -251,6 +253,125 @@ test("the report tells what was done to several at once in one line, by whom, an
   expect(names?.open).toBe(false);
   dispatchEvent(new Event("beforeprint"));
   expect(names?.open).toBe(true);
+});
+
+/** platform/staff-interface/invigilation#Network gone in the report and in a record */
+test("the report tells in one line who had no connection from one minute to another, and the record since when", async () => {
+  const cutOff = (entry: string, from: string, until: string, by?: string) => ({
+    type: "attempt.cut_off",
+    actor: "candidate",
+    entry,
+    occurred_at: `2027-01-11T09:${from}Z`,
+    ended_at: `2027-01-11T09:${until}Z`,
+    ...(by === undefined ? {} : { ended_by: by }),
+  });
+  answerRequests((path) =>
+    path.endsWith("/report")
+      ? {
+          ...REPORT,
+          attendance: ["Ani", "Budi", "Citra"].map((name, place) => ({
+            entry: `ent_${String(place)}`,
+            name,
+            state: "completed",
+            room: null,
+            attempts: [],
+          })),
+          happenings: [
+            cutOff("ent_0", "12:05", "21:10", "candidate"),
+            cutOff("ent_1", "12:40", "21:50", "candidate"),
+            cutOff("ent_2", "12:50", "21:20"),
+          ],
+        }
+      : CLOSED,
+  );
+  const { host, show } = showScreen(
+    <ReportScreen id="exm_1" maySign={false} />,
+  );
+  await expect.poll(() => linesIn(host).length).toBe(2);
+  const said = linesIn(host).map((line) => line.textContent);
+  const at = (time: string) => shownClock(`2027-01-11T09:${time}:00Z`, "en");
+  expect(said[0]).toContain(`2 people had no connection until ${at("21")}.`);
+  expect(said[0]).toContain("Ani, Budi");
+  expect(said[1]).toContain(
+    `Citra had no connection until at least ${at("21")}.`,
+  );
+
+  const record: EntryRecord = {
+    entry: "ent_0",
+    happenings: [
+      {
+        type: "reconnected",
+        actor: "candidate",
+        occurred_at: "2027-01-11T09:21:10Z",
+        last_heard_at: "2027-01-11T09:12:05Z",
+      },
+    ],
+  };
+  answerRequests(() => record);
+  function Shown() {
+    return (
+      <EntryRecordSection
+        loaded={useLoaded<EntryRecord>("/record")}
+        unitName={(unit) => unit}
+      />
+    );
+  }
+  show(<Shown />);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(EXAMINATIONS.incidents.types.reconnected);
+  expect(host.textContent).toContain(
+    EXAMINATIONS.invigilation.isCutOff(at("12")),
+  );
+});
+
+/** platform/staff-interface/invigilation#Done again within a minute */
+test("the report gives what was done to one candidate again a line of its own, in the order it was done", async () => {
+  const [ani, budi] = ["Ani", "Budi"];
+  /** What was done to those named, each time a second after the last. */
+  const DONE = [
+    ["attempt.time_granted", ani],
+    ["attempt.time_granted", ani],
+    ["attempt.suspended", ani],
+    ["attempt.resumed", ani],
+    ["attempt.suspended", ani],
+    ["attempt.suspended", budi],
+  ] as const;
+  answerRequests((path) =>
+    path.endsWith("/report")
+      ? {
+          ...REPORT,
+          attendance: [ani, budi].map((name) => ({
+            entry: `ent_${name}`,
+            name,
+            state: "completed",
+            room: null,
+            attempts: [],
+          })),
+          happenings: DONE.map(([type, name], second) => ({
+            type,
+            actor: "stf_ratna",
+            entry: `ent_${name}`,
+            occurred_at: `2027-01-11T08:05:0${String(second)}Z`,
+            ...(type === "attempt.time_granted" ? { seconds: 300 } : {}),
+          })),
+        }
+      : CLOSED,
+  );
+  const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
+  await expect.poll(() => linesIn(host)).not.toHaveLength(0);
+
+  expect(
+    linesIn(host).map((line) =>
+      line.children[1]?.textContent.replace(EXAMINATIONS.absences.who, " "),
+    ),
+  ).toEqual([
+    "Ani was given 5 minutes.",
+    "Ani was given 5 minutes.",
+    "Ani was paused.",
+    "Ani went on.",
+    "2 people were paused. Ani, Budi",
+  ]);
 });
 
 /** platform/staff-interface/invigilation#Closed while nobody writes */
@@ -461,35 +582,54 @@ test("the record of an entry moved and the report name the examination it went t
   expect(report).toContain("Ani was moved to Mars, make-up: Taken ill, 09:20");
 });
 
+/** platform/staff-interface/invigilation#Nobody there to admit */
 test("the report says who was refused, apart from who had not started in time", async () => {
-  const refused = {
+  const refusal = (entry: string, actor: string, minute: number) => ({
     type: "entry.refused",
-    occurred_at: "2027-01-11T08:10:00Z",
-    entry: "ent_1",
-  };
+    occurred_at: `2027-01-11T08:${String(minute)}:00Z`,
+    entry,
+    actor,
+  });
   answerRequests((path) =>
     path.endsWith("/report")
       ? {
           ...REPORT,
-          attendance: [
-            { entry: "ent_1", name: "Ani", state: "refused", attempts: [] },
-          ],
+          attendance: ["Ani", "Budi", "Citra"].map((name) => ({
+            entry: name,
+            name,
+            state: "refused",
+            attempts: [],
+          })),
           happenings: [
-            { ...refused, actor: "stf_1" },
-            { ...refused, actor: "assessment_platform" },
+            refusal("Ani", "stf_1", 10),
+            refusal("Citra", "stf_1", 20),
+            refusal("Budi", "assessment_platform", 30),
+            refusal("Citra", "assessment_platform", 40),
           ],
         }
       : CLOSED,
   );
   const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
-  await expect.poll(() => linesIn(host).length).toBe(2);
+  await expect
+    .poll(() => linesIn(host).map((item) => item.textContent))
+    .toEqual([
+      expect.stringContaining("Ani was refused."),
+      expect.stringContaining("Citra was refused."),
+      expect.stringContaining("Budi had not started when admission ended."),
+      expect.stringContaining("Citra had not started when admission ended."),
+    ]);
 
-  const said = linesIn(host).map((item) => item.textContent);
-  expect(said[0]).toContain("Ani was refused.");
-  expect(said[1]).toContain("Ani had not started when admission ended.");
-  expect(host.querySelector("tbody tr")?.textContent).toContain(
-    WORDS.states.refused,
-  );
+  const states = [
+    `Ani${WORDS.states.refused}`,
+    `Budi${WORDS.unstarted}`,
+    `Citra${WORDS.unstarted}`,
+  ];
+  const attendance = host.querySelector("section") ?? host;
+  for (const rows of ["li", "tbody tr"]) {
+    expect(
+      [...attendance.querySelectorAll(rows)].map((row) => row.textContent),
+    ).toEqual(states);
+  }
 });
 
 test("the record of an entry withdrawn and reinstated and the report say why, where a reason was given", async () => {

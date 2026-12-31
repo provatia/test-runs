@@ -205,6 +205,33 @@ async fn a_change_of_the_end_that_is_not_repeated_is_recorded_by_the_queue() {
     assert_eq!(recorded(&published).await, (1, 1, 0));
 }
 
+/// platform/examinations#Examination that ended by a change whose answer was lost
+#[tokio::test]
+async fn an_examination_that_ended_by_a_change_whose_answer_was_lost_names_who_asked() {
+    let published = Published::with_entries(1).await;
+    published.started(published.entry()).await;
+    let end = from_now(time::Duration::seconds(4));
+    let database = &published.instance.database;
+    database.fail_commits_writing("examinations").await;
+    let failed = published
+        .change(&json!({ "closes_at": end, "ends_at": end }))
+        .await;
+    database.allow_commits_writing("examinations").await;
+    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    within(Duration::from_secs(30), || async {
+        published.read().await["state"] == "closed"
+    })
+    .await;
+    assert_eq!(recorded(&published).await, (0, 0, 1));
+
+    settle(&published).await;
+
+    let closed = published.read().await;
+    assert_eq!(closed["state"], "closed");
+    assert_eq!([&closed["closes_at"], &closed["ends_at"]], [&end, &end]);
+    assert_eq!(recorded(&published).await, (1, 1, 0));
+}
+
 /// The end of a change whose answer was lost may precede an end of
 /// admission moved since; the delivery then takes the examination's again.
 #[tokio::test]

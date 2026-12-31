@@ -144,6 +144,22 @@ The library SHALL enforce item session control (`max-attempts`, `show-feedback`,
 - **WHEN** the last attempt at an item ends and its effective `allow-review` is false
 - **THEN** the library presents nothing of the item
 
+#### Scenario: Feedback of an adaptive item
+- **WHEN** response processing completes an adaptive item whose effective `show-feedback` is false and `allow-review` is true
+- **THEN** the item is presented with its feedback, since "the setting of show-feedback should be ignored for adaptive items when allow-review is 'true'" (QTI 3.0.1 information model, section 7.19.3)
+
+#### Scenario: Attempts exhausted
+- **WHEN** a candidate submits an item for the second time and the effective `max-attempts` is 1
+- **THEN** the library rejects the submission
+
+#### Scenario: Candidate comment
+- **WHEN** a candidate attaches a comment to an item whose effective `allow-comment` is true
+- **THEN** the comment is held with the item session and does not affect its outcomes
+
+#### Scenario: Inherited setting
+- **WHEN** a test part declares `show-solution="true"` and an item reference inside it declares nothing
+- **THEN** the effective `show-solution` of that item is true, though the default is false
+
 ### Requirement: Whether a submission shows something
 The library SHALL say of an item whether its next submission, or its last where the item is closed, can show the candidate something: the item is adaptive; the test or its test part declares test feedback with access `during`; or its candidate view holds feedback or a printed outcome, and the submission leaves a further attempt or the effective `show-feedback` and `allow-review` are true.
 
@@ -162,22 +178,6 @@ The library SHALL say of an item whether its next submission, or its last where 
 #### Scenario: Submission that shows test feedback
 - **WHEN** an item without feedback stands in a test part that declares test feedback with access `during`
 - **THEN** its submission shows something, which it does not where the access is `atEnd`
-
-#### Scenario: Feedback of an adaptive item
-- **WHEN** response processing completes an adaptive item whose effective `show-feedback` is false and `allow-review` is true
-- **THEN** the item is presented with its feedback, since "the setting of show-feedback should be ignored for adaptive items when allow-review is 'true'" (QTI 3.0.1 information model, section 7.19.3)
-
-#### Scenario: Attempts exhausted
-- **WHEN** a candidate submits an item for the second time and the effective `max-attempts` is 1
-- **THEN** the library rejects the submission
-
-#### Scenario: Candidate comment
-- **WHEN** a candidate attaches a comment to an item whose effective `allow-comment` is true
-- **THEN** the comment is held with the item session and does not affect its outcomes
-
-#### Scenario: Inherited setting
-- **WHEN** a test part declares `show-solution="true"` and an item reference inside it declares nothing
-- **THEN** the effective `show-solution` of that item is true, though the default is false
 
 ### Requirement: Template defaults
 The library SHALL evaluate an item reference's template defaults, which may read the test's outcomes and its items' variables, on entering the item in a linear test part and on entering a nonlinear test part, as the QTI 3.0.1 information model, section 5.152, times them, and SHALL give the values to the item's session. A value that is NULL, or not of its variable's cardinality and base type, SHALL leave the declared default (interpretation INT-082).
@@ -246,6 +246,21 @@ In a linear test part, the library SHALL evaluate the branch rules of an item re
 #### Scenario: Exit from the test part
 - **WHEN** a branch rule targeting `EXIT_TESTPART` is true
 - **THEN** the current test part ends and the next begins
+
+### Requirement: Rules of a section drawn more than once
+In a linear test part, the library SHALL take each draw of a section by a selection with replacement for a section of its own: it SHALL evaluate the pre-conditions before each and the branch rules after each, also where one draw follows the other, and `EXIT_SECTION` SHALL lead from an item of one draw to the next (interpretation INT-158). The time of the section SHALL run on in all its draws (interpretation INT-036).
+
+#### Scenario: Section repeated until an answer is right
+- **WHEN** a section selects four times, with replacement, the one section it holds, whose pre-condition is true while no answer is right, and the candidate answers the item of the second draw correctly
+- **THEN** the session moves to what follows the section around it, and the other two draws are not presented
+
+#### Scenario: Branch rule of a section drawn again
+- **WHEN** the section drawn four times carries a branch rule that targets `EXIT_SECTION` and is true once an answer is right, and the candidate answers the item of the second draw correctly
+- **THEN** the session moves to what follows the section around it
+
+#### Scenario: Exit from one draw of a section
+- **WHEN** a section of two items is drawn twice in a row, and the branch rule of the first item targets `EXIT_SECTION` and is true
+- **THEN** the session moves from the first item of the first draw to that of the second
 
 ### Requirement: Branch rules to what is not presented
 The library SHALL pass over a branch rule whose target the session does not present ahead.
@@ -442,11 +457,15 @@ The library SHALL take the outcomes that a CAT engine answers to a last report a
 - **THEN** `THETA` is 0.9 and awaits no score
 
 ### Requirement: Score in the place of a CAT engine's estimate
-Once a scorer has given a score to an outcome of the test that a CAT engine has set, the library SHALL hold no other outcome of the test that the engine reported for the same section, since it tells of the estimate replaced: one that the test declares SHALL await a score too.
+Once a scorer has given a score to an outcome of the test that a CAT engine has set, the library SHALL hold no other outcome of the test that the engine reported for the same section, since it tells of the estimate replaced: one that the test declares SHALL await a score too. A score that a scorer gives an outcome of an item SHALL take the place of the value that an engine set, and no later report of the engine SHALL change it.
 
 #### Scenario: Standard error of an estimate that a scorer replaces
 - **WHEN** a CAT engine has reported `THETA` and `SE`, which the test declares `externalMachine`, and `VERSION`, which it does not declare, and a scorer gives `THETA` a score
 - **THEN** `SE` awaits a score, and the session holds neither the value the engine gave it nor `VERSION`, also once the engine has answered a last report
+
+#### Scenario: Score in the place of an item's outcome
+- **WHEN** a CAT engine has reported 2.5 for `WEIGHT`, which an item declares `externalMachine`, a scorer gives it 1.5, and the engine then answers a last report with 0.7
+- **THEN** the test's outcome processing reads 1.5 from it
 
 ### Requirement: Outcomes of a CAT engine that a re-evaluation outdates
 Where a re-evaluation changes an outcome of an item of an adaptive section that the candidate has begun, the library SHALL keep the outcomes of the test that its CAT engine set, or a scorer gave in the place of one of them, and SHALL name each as outdated. It SHALL do so until the engine answers a report of the item, a scorer gives one of those outcomes a score, the same value included, or the item has again the outcomes that were counted. One that awaits a score is not outdated.
@@ -962,11 +981,26 @@ Asked to restore a session as ended, the library SHALL put another in the place 
 
 #### Scenario: Session of an item that does not restore
 - **WHEN** a candidate has answered both items of a test right, and the saved session of the first is of a version no library writes
-- **THEN** the session restored as ended scores the second item alone, names the first item's response processing as stopped, and settles its outcomes once the first item is re-evaluated against a version
+- **THEN** the session restored as ended scores the second item alone, names the first item's response processing as stopped, and refuses to re-evaluate that item against a version
 
 #### Scenario: Test-level part that does not restore
 - **WHEN** a candidate has answered both items of a test right, and the test-level part of the saved session names a section the test lacks
 - **THEN** the session restored as ended scores both items, and says that outcome processing stopped until the outcomes are processed again
+
+### Requirement: Item whose responses are lost
+The library SHALL run no response processing that scores a response of an item whose session does not restore, and SHALL reject a version of that item that is not annulled: either would score that nothing was answered. Until the item is annulled or, where no response counts, has its external scores, each test outcome read from its responses or its built-in variables, or from a count of items that may hold it, SHALL rest on an awaited score.
+
+#### Scenario: Counts of an item whose responses are lost
+- **WHEN** a candidate has answered right both items of a test that sums their scores and has an outcome for each `qti-number-*` count, the session restored as ended lacks that of the first, and that item is then annulled
+- **THEN** the sum and each count but `qti-number-selected` rest on an awaited score before the annulment and none does after it, and both items count as right
+
+#### Scenario: Mark beside a lost answer
+- **WHEN** the `SCORE` of that first item adds the mapped points of its choice to the `ESSAY` that a person gives, and `ESSAY` is given 3
+- **THEN** the item's response processing stays named as stopped, and its `SCORE` and the test's sum rest on an awaited score
+
+#### Scenario: Lost essay that a person marks
+- **WHEN** the `SCORE` of that first item is `ESSAY` alone, and `ESSAY` is given 3
+- **THEN** its `SCORE` is 3, and no outcome of the test rests on an awaited score
 
 ### Requirement: Deterministic execution
 Test processing SHALL be a pure function of the test and its items, the sequence of inputs, and the supplied timestamps, context, additional testing time, and random seed: the same inputs SHALL produce the same session state and outcomes.

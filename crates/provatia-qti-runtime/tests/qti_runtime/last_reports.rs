@@ -10,7 +10,7 @@ use provatia_qti_runtime::{
 use serde_json::{Value as Json, json};
 
 use crate::support::{
-    adaptive_section, at, choice, identifiers, item_ref, item_with, key, section, standing,
+    adaptive_section, at, choice, identifiers, item_ref, item_with, key, section, standing, test,
     test_part, test_with, unsettled,
 };
 
@@ -357,6 +357,54 @@ fn a_score_given_for_an_outcome_of_a_cat_engine_takes_the_place_of_all_it_report
     }
     give(&mut session, &error);
     assert_eq!(session.awaiting_external_test_scores(&content), [&error; 0]);
+}
+
+/// The engine reports `WEIGHT`, an outcome of `Q1`, which the test's outcome
+/// processing reads.
+///
+/// qti/test-processing#Score in the place of an item's outcome
+#[test]
+fn a_score_given_for_an_outcome_of_an_item_takes_the_place_of_what_a_cat_engine_reported() {
+    let content = test("adaptive-section/item-outcomes");
+    let [section, weight, read] = ["A", "WEIGHT", "WEIGHT_OF_Q1"].map(Identifier::from_static);
+    let q1 = key("Q1");
+    let float = |value| VariableValue::Single(Single::Float(value));
+    let reported = |value| StageOutcomes {
+        items: BTreeMap::from([(
+            q1.reference.clone(),
+            BTreeMap::from([(weight.clone(), float(value))]),
+        )]),
+        ..StageOutcomes::default()
+    };
+    let mut session = TestSession::new(&content, at(0), 1);
+    session
+        .stage(
+            &content,
+            at(0),
+            &section,
+            &identifiers(&["Q1"]),
+            reported(2.5),
+        )
+        .expect("Q1 is in the pool");
+    session.begin(&content, at(0)).expect("Q1 begins");
+    session
+        .terminate(&content, at(1_000))
+        .expect("the delivery system ends the test");
+    assert_eq!(session.outcome(&read), Some(&float(2.5)));
+
+    let given = ExternalScore {
+        key: Some(q1.clone()),
+        outcome: weight.clone(),
+        value: float(1.5),
+    };
+    session
+        .score_externally(&content, at(2_000), [given])
+        .expect("the outcome takes a score");
+    assert_eq!(session.outcome(&read), Some(&float(1.5)));
+    session
+        .last_outcomes(&content, at(3_000), &section, reported(0.7))
+        .expect("the report is owed still");
+    assert_eq!(session.outcome(&read), Some(&float(1.5)));
 }
 
 /// Re-evaluates the item of `reference` in `session` against a version with

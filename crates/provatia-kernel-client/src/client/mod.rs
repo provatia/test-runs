@@ -35,12 +35,13 @@ pub use self::attempts::{AttemptQuery, EarlierTokens};
 pub use self::content::{ContentQuery, TestQuery};
 pub use self::deliveries::DeliveryQuery;
 pub use self::events::{
-    AttemptEnd, Event, EventPage, EventQuery, EventResource, EventState, EventWait,
+    AttemptEnd, Event, EventPage, EventQuery, EventResource, EventState, EventWait, Silence,
 };
 use self::repeats::Repeats;
 pub use self::results::{Choice, ChosenItem, HeldFile, QtiValue, ResultQuery};
 use crate::connection::{ApiCredential, KernelUrl};
 use crate::error::{Problem, RequestError};
+use crate::messages::ProblemCode;
 
 /// Maximum response body the client reads, in bytes, for an answer no
 /// other bound below covers: a page of 100 events of under a kibibyte each
@@ -100,8 +101,7 @@ pub struct HttpClient {
     downloads: reqwest::Client,
     /// What is left of [`MAX_HELD_BYTES`].
     room: Arc<Semaphore>,
-    /// Whether a request answered with 503 is sent again, as
-    /// [`HttpClient::repeating`] says.
+    /// Whether a request is sent again, as [`HttpClient::repeating`] says.
     repeats: bool,
 }
 
@@ -135,16 +135,20 @@ impl HttpClient {
         }
     }
 
-    /// This HTTP client, with which a [`Client`] sends a request again that
-    /// the kernel, or a proxy before it, answered with 503 Service
-    /// Unavailable, as when it is overloaded: one whose repeat has the effect
-    /// of one request, that is a read, a request with an `Idempotency-Key`,
-    /// the start of an attempt, or the issue of a candidate session token
-    /// that revokes the earlier ones. It waits the seconds of the answer's
-    /// `Retry-After`, and then a pause drawn from above half a ceiling up to
-    /// it, from 1 s doubling to 8 s, so that clients told the same time send
-    /// apart; and it sends the request again only while that begins within
-    /// [`HttpClient::REQUEST_TIMEOUT`] of the first send.
+    /// This HTTP client, with which a [`Client`] sends a request again whose
+    /// repeat has the effect of one request: a read, a deletion, a change of
+    /// a delivery or an attempt's review policy, a request with an
+    /// `Idempotency-Key`, the start of an attempt, or the issue of a
+    /// candidate session token that revokes the earlier ones. It does so when
+    /// the kernel, or a proxy before it, answers with 503 Service
+    /// Unavailable, as when it is overloaded; and once when the answer is
+    /// lost: the connection breaks before it has come whole, or a proxy
+    /// answers with 502 or 504 in its place. It waits the seconds of the
+    /// answer's `Retry-After`, and then a pause drawn from above half a
+    /// ceiling up to it, from 1 s doubling to 8 s, so that clients told the
+    /// same time send apart; and it sends the request again only while that
+    /// begins within [`HttpClient::REQUEST_TIMEOUT`] of the first send. A
+    /// request for which no connection comes about is not sent again.
     #[must_use]
     pub fn repeating(mut self) -> Self {
         self.repeats = true;
@@ -330,8 +334,7 @@ impl Client {
         request: RequestBuilder,
         limit: usize,
     ) -> Result<(T, StatusCode, Option<String>), RequestError> {
-        Self::counted(async {
-            let mut response = self.respond(request, false).await?;
+        self.respond(request, false, async move |mut response| {
             let status = response.status();
             let tag = entity_tag(&response);
             if length(&response).is_some_and(|length| length > limit) {
@@ -368,13 +371,15 @@ impl Client {
     /// Sends `request`, one of [`HttpClient`]'s downloads, authenticated, and
     /// returns a successful answer, whose body follows.
     async fn download(&self, request: RequestBuilder) -> Result<Download, RequestError> {
-        let response = Self::counted(self.respond(self.authorized(request), false)).await?;
-        Ok(Download {
-            media_type: media_type(&response)
-                .unwrap_or("application/octet-stream")
-                .to_owned(),
-            body: response.into(),
+        self.respond(self.authorized(request), false, async |response| {
+            Ok(Download {
+                media_type: media_type(&response)
+                    .unwrap_or("application/octet-stream")
+                    .to_owned(),
+                body: response.into(),
+            })
         })
+        .await
     }
 
     /// Sends `request` and returns a successful answer with a body of at
@@ -385,9 +390,9 @@ impl Client {
         limit: usize,
         repeatable: bool,
     ) -> Result<Answer, RequestError> {
-        Self::counted(async {
-            let mut response = self.respond(request, repeatable).await?;
-            let room = self.http.room_for(length(&response).unwrap_or(limit)).await;
+        let http = self.http.clone();
+        self.respond(request, repeatable, async move |mut response| {
+            let room = http.room_for(length(&response).unwrap_or(limit)).await;
             Ok(Answer {
                 status: response.status(),
                 tag: entity_tag(&response),
@@ -416,39 +421,74 @@ impl Client {
     }
 
     /// Sends `request`, with the current trace context, as the global
-    /// propagator of the OpenTelemetry API writes it, and returns a successful
-    /// answer, its body not read. Where [`HttpClient::repeating`]
-    /// says, a request answered with 503 is sent again when it is
-    /// idempotent, or `repeatable`: a `POST` the kernel's description says
-    /// has the effect of one request when it is sent again.
-    async fn respond(
+    /// propagator of the OpenTelemetry API writes it, and returns what `read`
+    /// makes of a successful answer, whose body it reads. As
+    /// [`HttpClient::repeating`] says, the request is sent again when it is
+    /// idempotent, or `repeatable`: one that has the effect of one request
+    /// when it is sent again, though neither its method nor a header says so.
+    /// `read` holds no reference: with one, the compiler would not see that the
+    /// future is [`Send`] (rust-lang/rust, issue 110338).
+    async fn respond<T>(
         &self,
         request: RequestBuilder,
         repeatable: bool,
-    ) -> Result<Response, RequestError> {
+        read: impl AsyncFn(Response) -> Result<T, RequestError>,
+    ) -> Result<T, RequestError> {
         let mut trace = HeaderMap::new();
         global::get_text_map_propagator(|propagator| {
             propagator.inject(&mut HeaderInjector(&mut trace));
         });
         let (client, request) = request.headers(trace).build_split();
-        let mut request = request.map_err(transport)?;
-        let repeats = self.http.repeats && (repeatable || repeats::is_idempotent(&request));
-        let mut repeated = Repeats::new();
-        let mut response = loop {
-            // `None` for a body that is sent as it is read, which is not repeated.
-            let again = repeats.then(|| request.try_clone()).flatten();
-            let response = client.execute(request).await.map_err(transport)?;
-            match again.zip(repeated.pause(&response)) {
-                Some((again, pause)) => {
-                    tokio::time::sleep(pause).await;
-                    request = again;
-                }
-                None => break response,
+        // Boxed, or every future that waits for the kernel would hold its state.
+        Self::counted(Box::pin(async {
+            let mut request = request.map_err(transport)?;
+            let repeats = self.http.repeats && (repeatable || repeats::is_idempotent(&request));
+            let mut repeated = Repeats::new();
+            let mut earlier: Option<RequestError> = None;
+            loop {
+                // `None` for a body that is sent as it is read, which is not repeated.
+                let again = repeats.then(|| request.try_clone()).flatten();
+                let (answered, busy) = match client.execute(request).await {
+                    Ok(response) => {
+                        let busy = repeated.after_busy(&response);
+                        (Self::receive(response, &read).await, busy)
+                    }
+                    Err(error) => (Err(transport(error)), None),
+                };
+                let error = match answered {
+                    Ok(answer) => return Ok(answer),
+                    Err(error) => error,
+                };
+                let pause = busy.or_else(|| repeated.after_loss(&error));
+                let Some((again, pause)) = again.zip(pause) else {
+                    // What was sent before may have been carried out. A repeat
+                    // that finds no connection does not say so, nor does one
+                    // refused by a kernel that does not know it for a repeat:
+                    // what the first did may be the reason. After a failed
+                    // precondition the caller reads again, and sees.
+                    let changed = error.is_refused_with(&ProblemCode::PreconditionFailed);
+                    let stands = |earlier: &RequestError| {
+                        error.is_unsent() || (repeatable && earlier.is_lost() && !changed)
+                    };
+                    return Err(earlier.filter(stands).unwrap_or(error));
+                };
+                tokio::time::sleep(pause).await;
+                earlier = earlier.filter(RequestError::is_lost).or(Some(error));
+                request = again;
             }
-        };
+        }))
+        .await
+    }
+
+    /// What `read` makes of `response` when it is a success, or the failure
+    /// that it states.
+    async fn receive<T>(
+        mut response: Response,
+        read: &impl AsyncFn(Response) -> Result<T, RequestError>,
+    ) -> Result<T, RequestError> {
         let status = response.status();
         if status.is_success() {
-            return Ok(response);
+            return read(response).await;
         }
         if !media_type(&response).is_some_and(|value| is_media_type(value, PROBLEM_MEDIA_TYPE)) {
             let (excerpt, cut) = read_body(&mut response, EXCERPT_BYTES).await?;

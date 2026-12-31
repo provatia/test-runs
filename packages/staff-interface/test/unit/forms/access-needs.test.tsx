@@ -101,6 +101,19 @@ test("needs entered nowhere are stated as they were read, whatever they are", ()
   }
 });
 
+test("each choice of more time asks for as much as it says", () => {
+  expect(
+    (["quarter", "half", "double"] as const).map((time) => [
+      ENGLISH.times[time],
+      statedNeeds({ ...enteredNeeds(NONE), time }),
+    ]),
+  ).toMatchObject([
+    ["A quarter as much again", { more_time: { multiplier: 1.25 } }],
+    ["Half as much again", { more_time: { multiplier: 1.5 } }],
+    ["Twice the time", { more_time: { multiplier: 2 } }],
+  ]);
+});
+
 test("a share of time is entered with a point or a comma, and one that is no number is left to the API to refuse", () => {
   const entered = { ...enteredNeeds(NONE), time: "share" as const };
   expect(statedNeeds({ ...entered, percent: "12,5" })).toMatchObject({

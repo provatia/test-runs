@@ -8,8 +8,9 @@ use std::collections::BTreeMap;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
-    AttemptId, AttemptState, DeliveryId, DeliveryState, Event, EventPosition, EventResource,
-    EventState, EventType, RequestError, ResultQuery, ResultStatus,
+    AttemptId, AttemptState, DeliveryId, DeliveryState, Event, EventActor, EventPosition,
+    EventResource, EventState, EventType, RequestError, ResultQuery, ResultStatus, Silence,
+    TrailEntry,
 };
 use provatia_service::log;
 use serde_json::json;
@@ -20,6 +21,7 @@ use super::{Following, update};
 use crate::candidates::erasures;
 use crate::database::read_time;
 use crate::examinations::{self, entries};
+use crate::invigilation::interventions;
 use crate::kernel::{
     ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, Tenant, TenantError, every_page, if_held, open_attempts,
 };
@@ -67,10 +69,16 @@ pub(super) async fn read_again(
                 // It is open, or erased in the kernel.
                 return Ok::<_, RequestError>(Vec::new());
             };
+            let silences = if completed {
+                Vec::new()
+            } else {
+                silences(&interventions::trail(client, &attempt).await?)
+            };
             let state = EventState {
                 delivery: Some(result.delivery),
                 completed_at: Some(result.completed_at),
                 attempt: Some(attempt.clone()),
+                silences,
                 ..EventState::default()
             };
             let completion = (!completed).then(|| {
@@ -118,6 +126,19 @@ pub(super) async fn read_again(
         transaction.commit().await?;
     }
     Ok(())
+}
+
+/// The times in which nothing was heard of the candidate of an attempt, as its
+/// `trail` holds them.
+fn silences(trail: &[TrailEntry]) -> Vec<Silence> {
+    let told = trail.iter().filter_map(|entry| {
+        Some(Silence {
+            last_heard_at: entry.last_heard_at?,
+            ended_at: entry.occurred_at,
+            heard_again: matches!(entry.actor, EventActor::Candidate),
+        })
+    });
+    told.collect()
 }
 
 /// The deliveries of the published examinations of `tenant`: those open in the

@@ -30,7 +30,7 @@ The staff interface SHALL say that something was done only once the assessment p
 - **THEN** the three are entered
 
 ### Requirement: What was entered is kept
-What a staff member entered and has not sent of a test, of an examination or its settings, of a mark and its comment, of an incident, and of a correction SHALL be there when they return to its screen, for as long as the page is open. The browser SHALL ask before a page that alone holds any is closed, and the staff interface before its staff member signs out.
+What a staff member entered and has not sent of a test, of an examination, its settings, or a room of it, of a mark and its comment, of an incident, and of a correction SHALL be there when they return to its screen, for as long as the page is open. The browser SHALL ask before a page that alone holds any is closed, and the staff interface before its staff member signs out.
 
 #### Scenario: Comment half written
 - **WHEN** a marker leaves a response with a comment half written, by the browser's back button, and returns to it
@@ -336,6 +336,10 @@ The staff interface SHALL refuse a list with a fault whole, and SHALL show each 
 - **WHEN** an invigilator enters a list of 200 candidates, of which row 15 has a number that starts with `=`, row 88 no name, and row 204 the number of row 187
 - **THEN** the interface says that 3 rows are to be corrected and nothing is entered yet, and shows for row 88 the heading "Name", nothing, and "1 to 200 characters", and for row 204 its number, and that it stands in row 187 too
 
+#### Scenario: Two faults in one row
+- **WHEN** an administrator enters a list of candidates, one row of which has a number and a name that are refused
+- **THEN** the interface shows both faults, and says on the screen and to a screen reader that 1 line is to be corrected
+
 #### Scenario: Two without a number
 - **WHEN** an invigilator chooses a list in which nothing stands under "Number" in the rows 15 and 16
 - **THEN** the interface says of both what may stand there, and of neither that its number stands in another row
@@ -354,9 +358,13 @@ Before it terminates an attempt, closes an examination, releases results, erases
 - **WHEN** an administrator chooses to release the results of an examination with 29 final results and 1 awaiting marking
 - **THEN** the interface states that 29 results will be released, that 1 will not, and that they cannot be taken back, and releases only when the administrator confirms
 
+#### Scenario: Erasing a candidate
+- **WHEN** an administrator chooses to erase everything about a candidate who has a photo, two score reports, and a test open
+- **THEN** the interface names the photo, the access codes, what was written down, the answers, the marks, the results, and the score reports among what goes, says that an open test ends without a result, and that nothing brings it back
+
 #### Scenario: Closing while candidates write
-- **WHEN** an administrator chooses to close an examination in which 38 candidates write, 1 is on a break, 1 is paused, and the 3 of "Lab 3" may start from 13:00, and again once nobody has the test open, 4 are still to come, and 2 may take it again
-- **THEN** the interface says first that 40 are taking it, and that it ends for them at once with their saved answers, and that 3 may still start it, who cannot once it is closed, and then that nobody is taking it, and that 9 may still start it
+- **WHEN** an administrator chooses to close an examination in which 36 candidates write, 1 is on a break, 1 is paused, 1 waits for a CAT engine that fails, 1, whose attempt is open, waits to be admitted at another computer, 2 wait to begin, and the 3 of "Lab 3" may start from 13:00, and again once nobody has the test open, 4 are still to come, and 2 may take it again
+- **THEN** the interface says first that 40 are taking it, and that it ends for them at once with their saved answers, and that 5 may still start it, who cannot once it is closed, and then that nobody is taking it, and that 9 may still start it
 
 #### Scenario: Deleting an examination with score reports
 - **WHEN** an administrator chooses to delete a closed examination of whose results 28 are issued as score reports

@@ -28,7 +28,8 @@ const PROBLEM_MEDIA_TYPE: &str = "application/problem+json";
 pub struct Description {
     document: Value,
     /// The validators of each schema, as written and with its objects
-    /// closed, by the response they check.
+    /// closed, by its text: every operation refuses with the same one, and to
+    /// compile it takes a test without optimisation a part of a second.
     validators: Mutex<HashMap<String, [Validator; 2]>>,
 }
 
@@ -182,7 +183,7 @@ impl Description {
             .validators
             .lock()
             .expect("the validators are not poisoned");
-        let validators = held.entry(key.to_owned()).or_insert_with(|| {
+        let validators = held.entry(schema.to_string()).or_insert_with(|| {
             let mut root = schema.clone();
             root["components"] = self.document["components"].clone();
             let compile = |schema: &Value| {
@@ -319,14 +320,8 @@ fn merge_compositions(schema: &mut Value, components: &Value) {
                 // The one schema composed so far, or each alternative of it,
                 // where a part is a `oneOf`.
                 let mut composed = vec![(Vec::new(), Map::new())];
-                for part in parts {
-                    let named = part["$ref"]
-                        .as_str()
-                        .and_then(|reference| reference.strip_prefix("#/components/schemas/"));
-                    let mut part =
-                        named.map_or(part.clone(), |name| components["schemas"][name].clone());
-                    merge_compositions(&mut part, components);
-                    let alternatives = alternatives(&part);
+                for part in &parts {
+                    let alternatives = alternatives(part, components);
                     composed = composed
                         .iter()
                         .flat_map(|before| {
@@ -360,13 +355,22 @@ fn merge_compositions(schema: &mut Value, components: &Value) {
     }
 }
 
-/// The object schemas of which `schema` is one: those of its `oneOf`, and
+/// The object schemas of which `schema`, written in place or named among
+/// `components`, is one, their compositions merged: those of its `oneOf`, and
 /// of an alternative that is a `oneOf` itself, or it alone.
-fn alternatives(schema: &Value) -> Vec<Value> {
-    schema["oneOf"].as_array().map_or_else(
-        || vec![schema.clone()],
-        |alternatives| alternatives.iter().flat_map(self::alternatives).collect(),
-    )
+fn alternatives(schema: &Value, components: &Value) -> Vec<Value> {
+    let named = (schema["$ref"].as_str())
+        .and_then(|reference| reference.strip_prefix("#/components/schemas/"));
+    let mut schema = named
+        .map_or(schema, |name| &components["schemas"][name])
+        .clone();
+    merge_compositions(&mut schema, components);
+    match schema["oneOf"].as_array() {
+        Some(parts) => (parts.iter())
+            .flat_map(|part| alternatives(part, components))
+            .collect(),
+        None => vec![schema],
+    }
 }
 
 /// The required members and the properties `before`, with those of `part`, an

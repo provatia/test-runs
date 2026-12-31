@@ -167,11 +167,15 @@ Work that no request triggers, queued or of following the kernel, SHALL be tried
 - **THEN** the instance processes the work and follows the log within 2 minutes
 
 ### Requirement: Work due on one resource
-Where queued work is due on several resources of an organisation, one that the kernel refuses, or fails on, SHALL hold up none of the others. It SHALL be logged by its identifier, be counted as a failure of its kind of work, and be tried again.
+Where queued work is due on several resources of an organisation, one that the kernel refuses, or fails on, SHALL hold up none of the others. It SHALL be logged by its identifier, be counted as a failure of its kind of work, and be tried again. Where the kernel refuses the organisation's API credential, or does not serve, the work SHALL end with the first resource as one failure, and be tried again whole.
 
 #### Scenario: One resource the kernel fails on
 - **WHEN** work is due on two resources of an organisation, and the kernel answers what it is asked of the first with 500
 - **THEN** the work on the second is done, that on the first is tried again, and the collector receives one failure of its kind
+
+#### Scenario: Credential refused while work is due
+- **WHEN** work is due on two resources of an organisation, and the kernel refuses its API credential with 401 when it is asked of the first
+- **THEN** the kernel is asked nothing of the second, and the work on both stays due
 
 ### Requirement: Log contents
 The assessment platform's log SHALL NOT contain a password, an invitation or reset link, a one-time password or its secret, a staff session, a device cookie, a platform credential, an API credential, an access code, an entry token, a candidate session token, or a candidate's name or reference.

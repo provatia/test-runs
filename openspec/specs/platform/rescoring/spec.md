@@ -33,6 +33,10 @@ A request with `results:write` SHALL rescore a published or closed examination, 
 - **WHEN** the kernel accepts a rescoring with version 2 of the examination's test, the assessment platform fails before it records it, and a second administrator rescores the examination with version 2 of the item `q7` within 2 minutes
 - **THEN** the audit trail holds a record of each rescoring, each naming the administrator who asked for it
 
+#### Scenario: Rescored by one of two whose answers are lost
+- **WHEN** two administrators ask to rescore an examination with the same version of `q7`, both read a failure, and the kernel received the second alone
+- **THEN** the audit trail holds one record of the rescoring, which names the second administrator
+
 #### Scenario: Rescoring the kernel never received
 - **WHEN** a request to rescore an examination with the version of `q7` that an earlier rescoring put in place is lost before the kernel receives it
 - **THEN** the audit trail holds the record of the earlier rescoring alone

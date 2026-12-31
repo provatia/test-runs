@@ -29,6 +29,7 @@ const ENTRY_STANDINGS = [
   "waiting",
   "suspended",
   "on_break",
+  "cut_off",
   "awaiting_engine",
   "writing",
   "not_started",
@@ -66,13 +67,24 @@ export function isOnBreak(entry: ObservedEntry): boolean {
 }
 
 /**
+ * Since when nothing has been heard of the candidate of `entry`, or
+ * `undefined` while they are connected.
+ */
+export function cutOffSince(entry: ObservedEntry): string | undefined {
+  return entry.state === "admitted" && entry.attempt?.state === "in_progress"
+    ? entry.attempt.last_heard_at
+    : undefined;
+}
+
+/**
  * For how many minutes the CAT engine that `entry` waits for fails, or
- * `undefined` where it waits for none.
+ * `undefined` where it waits for none, or is cut off.
  */
 export function minutesWithoutEngine(entry: ObservedEntry): number | undefined {
   const since = entry.attempt?.cat_engine_failed_at;
   return entry.state !== "admitted" ||
     entry.attempt?.state !== "in_progress" ||
+    cutOffSince(entry) !== undefined ||
     since === undefined
     ? undefined
     : minutesSince(since);
@@ -107,13 +119,28 @@ export interface ObservedRoom {
    * they are resumed together.
    */
   readonly suspended: readonly ObservedEntry[];
+  /** Those of whom nothing is heard. */
+  readonly cutOff: readonly ObservedEntry[];
   /** Those who wait for a CAT engine that fails. */
   readonly withoutEngine: readonly ObservedEntry[];
 }
 
+/**
+ * Whether `entry` waits to go on with an attempt that staff paused, so that
+ * nobody writes at the computer it leaves.
+ */
+export function isComingBack({ state, attempt }: ObservedEntry): boolean {
+  return (
+    state === "waiting" &&
+    attempt?.state === "suspended" &&
+    attempt.suspension_reason !== "break"
+  );
+}
+
 /** Whether every attempt of `counts`, of two at least, is suspended. */
 export function areAllPaused(counts: ObservationCounts): boolean {
-  return counts.suspended > 1 && counts.writing + counts.awaiting_engine === 0;
+  const going = counts.writing + counts.cut_off + counts.awaiting_engine;
+  return counts.suspended > 1 && going === 0;
 }
 
 /** Those of the examination `id`, in `room` if given, that stand so. */
@@ -153,9 +180,10 @@ function roomReader(
         : readEvery<ObservedEntry>(standingPath(id, standing, room), {
             signal,
           });
-    const [waiting, suspended, withoutEngine] = await Promise.all([
+    const [waiting, suspended, cutOff, withoutEngine] = await Promise.all([
       those("waiting", counts.waiting),
       those("suspended", areAllPaused(counts) ? 0 : counts.suspended),
+      those("cut_off", counts.cut_off),
       those("awaiting_engine", counts.awaiting_engine),
     ]);
     if (!waiting.ok) {
@@ -163,6 +191,9 @@ function roomReader(
     }
     if (!suspended.ok) {
       return suspended;
+    }
+    if (!cutOff.ok) {
+      return cutOff;
     }
     if (!withoutEngine.ok) {
       return withoutEngine;
@@ -172,6 +203,7 @@ function roomReader(
       counts,
       waiting: kept(earlier?.waiting, waiting.value),
       suspended: kept(earlier?.suspended, suspended.value),
+      cutOff: kept(earlier?.cutOff, cutOff.value),
       withoutEngine: kept(earlier?.withoutEngine, withoutEngine.value),
     };
     return { ok: true, value: earlier };

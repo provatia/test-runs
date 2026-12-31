@@ -268,6 +268,32 @@ test("the review shows no correct answer of a question that has none, and shows 
   ).toContain("Score: 4");
 });
 
+/** player/shell#Annulled question reviewed */
+test("the review says of an annulled question that everyone has its points, and nothing of right or wrong", async () => {
+  const element = await placeReview(
+    reviewOf([
+      {
+        ...reviewed("I1", 1),
+        responses: { [RESPONSE]: { base: { identifier: "ChoiceA" } } },
+        annulled: true,
+        outcomes: { SCORE: { base: { float: 1 } } },
+      },
+    ]),
+  );
+  const [answered] = itemsOf(element);
+  const said = element.shadowRoot?.querySelector("header")?.children ?? [];
+  expect([...said].map(({ textContent }) => textContent.trim())).toEqual([
+    "Question 1",
+    "This question was annulled: everyone has its points.",
+    "Score: 1",
+  ]);
+  expect(choicesOf(answered).map(({ checked }) => checked)).toEqual([
+    true,
+    false,
+  ]);
+  expect(textOf(answered)).not.toContain("Your answer");
+});
+
 /**
  * What the review `shown` says of awaited scores, in reading order: its
  * notice, and beside each question what stands in the place of its score.

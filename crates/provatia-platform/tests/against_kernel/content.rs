@@ -24,7 +24,8 @@ use crate::questions::created;
 use crate::support::questions_of_each_kind::marked_kinds;
 use crate::support::{
     Published, Unserved, examination_members, import_package, kernel, numbered_package,
-    open_window, package_of, signed_in, signed_in_to, with_test_parts, within, work_due,
+    open_window, package_of, refuse_the_overtaken, signed_in, signed_in_to, with_test_parts,
+    within, work_due,
 };
 
 /// The answer to an import of the planets package with `session`.
@@ -1217,6 +1218,26 @@ async fn a_deletion_the_kernel_did_not_answer_is_recorded_when_it_took_effect_an
     let mut deleted = [tests[0].clone(), items[0].clone()];
     deleted.sort();
     assert_eq!(recorded, deleted.map(|content| (content, Some(author))));
+}
+
+#[tokio::test]
+async fn a_deletion_is_recorded_though_one_it_overtakes_is_refused() {
+    let proxy = RecordingProxy::start().await;
+    let instance = Unserved::new(proxy.url().as_str()).await;
+    let (instance, session, _) = signed_in_to(instance, &[Role::Author]).await;
+    let imported = import_planets(&instance, &session).await;
+    assert_eq!(imported.status(), StatusCode::CREATED);
+    let test = listed(&instance, &session, "test").await.remove(0);
+
+    refuse_the_overtaken(&proxy, &test, async || {
+        delete(&instance, &session, &test).await
+    })
+    .await;
+
+    assert_eq!(
+        recorded(&instance, "content.delete", "content.deleted").await,
+        (1, 1)
+    );
 }
 
 /// The client leaves once the platform waits for the kernel's answer: a
