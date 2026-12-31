@@ -51,7 +51,7 @@ test("a tab with an entry token shows the page of its entry", async () => {
     endpoints.follow.mock.calls.map(([token, seen]) => [token, seen]),
   ).toEqual([
     ["ent_secret", undefined],
-    ["ent_secret", "waiting"],
+    ["ent_secret", WAITING],
   ]);
 });
 
@@ -337,7 +337,28 @@ test("a code entered after the end of admission says so, and leaves no token", a
   }
 });
 
-test("an access code entered twice waits once, with the later entry token", async () => {
+/** platform/candidate-interface#Enter pressed behind the last symbol */
+test("an access code entered again before its answer is sent once, and again once it was refused", async () => {
+  const { flow, page, endpoints, token, views } = tab();
+  const first = later<Entered>();
+  endpoints.enter
+    .mockReturnValueOnce(first.answer)
+    .mockResolvedValueOnce(entered(WAITING));
+  void flow.start("7K3M9QX2T4HW");
+  void flow.enter("7K3M-9QX2-T4HW");
+  await settle();
+  expect(endpoints.enter).toHaveBeenCalledTimes(1);
+  expect(views).toEqual([CHECKING]);
+  first.give(refused(0));
+  await settle();
+  expect(page()).toBe("entry");
+  void flow.enter("7K3M-9QX2-T4HW");
+  await settle();
+  expect(page()).toBe("waiting");
+  expect(token()).toBe("ent_secret");
+});
+
+test("an access code corrected before the answer to the one before is the one that waits", async () => {
   const { flow, page, endpoints, token } = tab();
   const first = later<Entered>();
   endpoints.enter
@@ -345,7 +366,7 @@ test("an access code entered twice waits once, with the later entry token", asyn
     .mockResolvedValueOnce(
       ok({ entry_token: "ent_later", candidate_entry: WAITING }),
     );
-  void flow.enter("7K3M-9QX2-T4HW");
+  void flow.enter("7K3M-9QX2-T4HV");
   void flow.enter("7K3M-9QX2-T4HW");
   await settle();
   first.give(entered(WAITING));
