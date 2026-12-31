@@ -95,10 +95,15 @@ impl PlatformDatabase {
                     .iter()
                     .any(|sql| BESIDE.iter().any(|beside| sql.contains(beside)));
                 if !beside && !reads_the_credential_alone(&sent) {
+                    eprintln!("COUNTED {} {:?}", sent.len(), sent.iter().map(|sql| sql.chars().take(90).collect::<String>()).collect::<Vec<_>>());
                     count += sent.len();
                 }
             }
         }
+        for sent in open.values() {
+            eprintln!("LEFT OPEN {} {:?}", sent.len(), sent.iter().map(|sql| sql.chars().take(90).collect::<String>()).collect::<Vec<_>>());
+        }
+        eprintln!("TOTAL {count}");
         (returned, count)
     }
 

@@ -122,7 +122,7 @@ impl SupplyScores {
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
-        ("If-Match" = Option<String>, Header, nullable = false, description = "The `ETag` of the result as the client read it, from its `GET` or the answer to its last scores; without it, the scores are taken on any revision"),
+        ("If-Match" = Option<String>, Header, nullable = false, description = "The `etag` of the result as the client read it, alone, in a list, or in the answer to its last scores; without it, the scores are taken on any revision"),
     ),
     request_body(content = SupplyScores, content_type = "application/json"),
     responses(

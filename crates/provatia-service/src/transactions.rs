@@ -246,6 +246,7 @@ impl Drop for Transaction {
             if lost {
                 return leave(pooled);
             }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
             let rollback = sqlx::raw_sql("ROLLBACK").execute(&mut *pooled.0);
             if within(DATABASE_CONNECT_TIMEOUT, rollback).await.is_ok() {
                 give_back(pooled).await;

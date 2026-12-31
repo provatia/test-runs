@@ -170,7 +170,7 @@ export function AttemptResult({
         scopes={scopes}
         onGiven={reload}
       />
-      <ScoresAtWork examination={reading} onEnded={reload} />
+      <ScoresAtWork examination={reading} onChanged={reload} />
       <Scores areRead {...scores} />
       <History result={result} scopes={scopes} names={names} />
       <Questions result={result} scopes={scopes} names={names} />

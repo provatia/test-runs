@@ -53,6 +53,11 @@ const SUBTESTS: readonly {
   { first: 144, last: 163, points: [0, 1, 2] },
 ];
 
+/** How a result and its report show `score`, which rests on all three. */
+function amongThree(score: string): string {
+  return `${score} among 3 candidates`;
+}
+
 /**
  * The candidate of `page`, whose points stand at `place` of each subtest's,
  * ends the practice and each subtest, before its time.
@@ -115,7 +120,7 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
   await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOnceScored(administrator, id, 3);
   await runs.run("result after release", async () => {
-    await expectResult(ani, codeOf(ANI), "641.42");
+    await expectResult(ani, codeOf(ANI), amongThree("641.42"));
   });
   // A score of each subtest, and none of the whole test: where Ani alone has
   // a point it is 1.41 deviations above the mean of 1/3 of the three, where
@@ -125,13 +130,13 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
     "subtest scores read",
     { page: ani, code: codeOf(ANI) },
     [
-      [estimate("Penalaran Umum"), "641.42"],
-      [estimate("Pengetahuan dan Pemahaman Umum"), "500"],
-      [estimate("Pemahaman Bacaan dan Menulis"), "570.71"],
-      [estimate("Pengetahuan Kuantitatif"), "429.29"],
-      [estimate("Literasi Ilmu Pengetahuan"), "622.47"],
-      [estimate("Literasi Bahasa Inggris"), "358.58"],
-      [estimate("Penalaran Matematika"), "377.53"],
+      [estimate("Penalaran Umum"), amongThree("641.42")],
+      [estimate("Pengetahuan dan Pemahaman Umum"), amongThree("500")],
+      [estimate("Pemahaman Bacaan dan Menulis"), amongThree("570.71")],
+      [estimate("Pengetahuan Kuantitatif"), amongThree("429.29")],
+      [estimate("Literasi Ilmu Pengetahuan"), amongThree("622.47")],
+      [estimate("Literasi Bahasa Inggris"), amongThree("358.58")],
+      [estimate("Penalaran Matematika"), amongThree("377.53")],
     ],
   );
   await reportRuns(

@@ -10,7 +10,7 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{Page, PageQuery};
 use provatia_kernel_client::{
-    self as kernel_client, Client, Cursor, DeliveryId, ItemId, ListQuery, RequestError,
+    self as kernel_client, Client, Cursor, DeliveryId, ItemId, ListQuery,
 };
 use serde::Serialize;
 use sqlx::PgConnection;
@@ -302,10 +302,14 @@ pub(crate) async fn list(
         limit: Some(page.limit()),
         cursor: cursor.as_ref(),
     };
-    let corrected = client
-        .list_corrected_content(&delivery, &query)
-        .await
-        .map_err(|error| kernel::failure(&error))?;
+    let corrected = client.list_corrected_content(&delivery, &query).await;
+    // A delivery deleted since is scored by nothing.
+    let Some(corrected) = kernel::if_held(corrected)? else {
+        return Ok(Json(Page {
+            data: Vec::new(),
+            next_cursor: None,
+        }));
+    };
     let stored_as = |content: &kernel_client::CorrectedContent| {
         let version = format!("{}/versions/{}", content.id, content.version);
         [version, content.root.to_string()]
@@ -423,19 +427,23 @@ pub(super) async fn list_not_taken_over(
 }
 
 /// Whether a later version of `item` than the one that scores it in `delivery`
-/// is stored, with another document, as `client` reads it.
+/// is stored, with another document, as `client` reads it: none where the
+/// delivery was deleted since.
 pub(super) async fn is_corrected(
     client: &Client,
     delivery: &DeliveryId,
     item: &ItemId,
-) -> Result<bool, RequestError> {
+) -> Result<bool, ApiError> {
     let mut cursor = None;
     loop {
         let query = ListQuery {
             limit: None,
             cursor: cursor.as_ref(),
         };
-        let page = client.list_corrected_content(delivery, &query).await?;
+        let page = client.list_corrected_content(delivery, &query).await;
+        let Some(page) = kernel::if_held(page)? else {
+            return Ok(false);
+        };
         if (page.data.iter()).any(|content| content.id.to_string() == item.as_str()) {
             return Ok(true);
         }

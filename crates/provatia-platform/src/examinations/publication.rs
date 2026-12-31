@@ -36,6 +36,7 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems, ROOMS_NOT_ASSIGNED};
+use crate::cohort_scoring::ability_items::list_unfit;
 use crate::cohort_scoring::settings as cohort_settings;
 use crate::content::cat_engines::EngineCredentials;
 use crate::database::organization_transaction;
@@ -458,6 +459,10 @@ async fn refuse_unfit(
         &draft.settings.cohort_scores,
     ));
     faults.extend(held::unfit(&described, &draft.settings));
+    let unfit = list_unfit(client, &draft.settings.cohort_scores, (&test, version), &[]).await;
+    faults.extend(cohort_settings::faults(
+        unfit.map_err(|error| kernel::failure(&error))?,
+    ));
     for settings in settings {
         let at = ["entries", &settings.entry.to_string()];
         faults.extend(held::untimed(&described, &settings.additional_seconds, &at));

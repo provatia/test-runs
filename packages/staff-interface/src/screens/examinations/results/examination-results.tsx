@@ -1,9 +1,10 @@
 /**
  * The results of an examination: how many are final and what holds the
  * others, their release once the examination is closed, before it the
- * questions whose keys are to be checked, each result with its score, and, seldom used, the release of some alone, the
- * export, and the rescoring with a corrected item, with the progress of the one
- * that runs, how much the last one changed, and the results it left a score of.
+ * questions whose keys are to be checked, each result with its score, and,
+ * seldom used, the release of some alone, the export, and the rescoring with a
+ * corrected item, with the progress of the one that runs, how much the last one
+ * changed, and the results it left a score of.
  */
 import {
   type ExaminationInFull,
@@ -38,32 +39,32 @@ import { ReportsDownload } from "./reports-download.tsx";
 import {
   CohortScoresAwaited,
   useScoresAtWork,
-  useUntilEnded,
+  useWorkOnScores,
 } from "./scores-at-work.tsx";
 import { resultsWorkbook, takesAnswers } from "./workbook.ts";
 
 /**
- * What is at work on the results of `examination`: on its scores, or the count
- * of its right answers, when `onEnded` is called once it has ended. Once the
- * scores stand, it says how much the last rescoring changed, which leads to
- * the changes.
+ * What is at work on the results of `examination`, on its scores or the count
+ * of its right answers, with `onChanged` called as it begins and as it ends.
+ * Once the scores stand, it says how much the last rescoring changed, which
+ * leads to the changes.
  */
 function Progress({
   examination,
-  onEnded,
+  onChanged,
 }: {
   readonly examination: Loaded<ExaminationInFull>;
-  readonly onEnded: () => void;
+  readonly onChanged: () => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().results;
   const { value } = examination;
   const last = value?.last_rescoring;
   const isCounting = value?.counting_right_answers === true;
   const said = useScoresAtWork(value);
-  useUntilEnded(
+  useWorkOnScores(
     said === undefined ? (isCounting ? "answers" : undefined) : "scores",
     examination,
-    onEnded,
+    onChanged,
   );
   return (
     <p role="status">
@@ -368,7 +369,7 @@ export function ExaminationResults({
           />
         </div>
       ) : null}
-      <Progress examination={examination} onEnded={reload} />
+      <Progress examination={examination} onChanged={reload} />
       <CohortScoresAwaited examination={examination.value} />
       {notRescored === 0 ? null : (
         <div className="staff-section">

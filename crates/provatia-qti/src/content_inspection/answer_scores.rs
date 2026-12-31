@@ -14,7 +14,7 @@ use crate::processing::{Condition, ResponseRule, StandardTemplate, TemplateRule,
 use crate::simple_types::{Identifier, Lexical};
 use crate::variable_value::Single;
 use crate::variables::{
-    BaseType, Cardinality, ExternalScored, MappingAttributes, ResponseDeclaration,
+    BaseType, Cardinality, ExternalScored, LookupTable, MappingAttributes, ResponseDeclaration,
 };
 
 /// The outcome variable that holds the score of an item.
@@ -311,6 +311,77 @@ impl AssessmentItem {
         distinct
     }
 
+    /// Whether an answer can give the item's outcome variable `SCORE` a part of
+    /// the greatest score it declares, a number between 0 and its
+    /// `normal-maximum`, so that right and wrong do not say all of an answer.
+    ///
+    /// The numbers are those that a standard response processing template
+    /// gives, and those that a rule sets the score to or adds to it: one it
+    /// writes, or one of a mapping or of a lookup table. A score from outside
+    /// may be any number. Where a rule sets the score anew after another
+    /// scored, the document does not show what remains, and this is false.
+    ///
+    /// ```
+    /// use provatia_qti::AssessmentItem;
+    ///
+    /// let item = |greatest: u32| {
+    ///     AssessmentItem::read(&format!(
+    ///         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="moon" title="The moon" time-dependent="false">
+    ///   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string">
+    ///     <qti-correct-response><qti-value>Phobos</qti-value></qti-correct-response>
+    ///   </qti-response-declaration>
+    ///   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="{greatest}"/>
+    ///   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+    /// </qti-assessment-item>"#
+    ///     ))
+    /// };
+    /// assert!(!item(1)?.scores_in_part());
+    /// // The template gives the right answer 1 point of the 2.
+    /// assert!(item(2)?.scores_in_part());
+    /// # Ok::<(), provatia_qti::DocumentError>(())
+    /// ```
+    #[must_use]
+    pub fn scores_in_part(&self) -> bool {
+        let Some(score) = self.outcome_declaration(&Identifier::from_static(SCORE)) else {
+            return false;
+        };
+        let Some(greatest) = score.normal_maximum.as_ref().map(number) else {
+            return false;
+        };
+        if score.external_scored.is_some() {
+            return greatest > 0.0;
+        }
+        let mut given = self.numbers_given().into_iter();
+        given.any(|number| number > 0.0 && number < greatest)
+    }
+
+    /// The numbers that response processing gives an answer, as far as the
+    /// item shows them.
+    fn numbers_given(&self) -> Vec<f64> {
+        let Some(processing) = &self.response_processing else {
+            return Vec::new();
+        };
+        let reading = Reading {
+            item: self,
+            offers: Offer::of_each(self),
+        };
+        let response = Identifier::from_static("RESPONSE");
+        let from_start = self.number_at_start(SCORE);
+        match processing.standard_template() {
+            Some(StandardTemplate::MatchCorrect) => vec![1.0],
+            Some(StandardTemplate::MatchBasic) => {
+                let right = self.number_at_start(MAXSCORE);
+                right.into_iter().chain(from_start).collect()
+            }
+            Some(StandardTemplate::MapResponse | StandardTemplate::MapResponseFeedback) => {
+                reading.mapped_numbers(&response)
+            }
+            Some(StandardTemplate::MapResponsePoint) => reading.point_numbers(&response),
+            None if from_start == Some(0.0) => reading.numbers(&processing.rules),
+            None => Vec::new(),
+        }
+    }
+
     /// What an answer to each response gives, if the item shows it.
     fn scores_by_response(&self) -> Option<Vec<AnswerScores>> {
         let score = self.outcome_declaration(&Identifier::from_static(SCORE))?;
@@ -379,30 +450,8 @@ impl AnswerScores {
         declaration: &ResponseDeclaration,
         offer: Option<&Offer<'_>>,
     ) -> Option<Self> {
-        let mapping = declaration.mapping.as_ref()?;
-        let is_whole = declaration.cardinality == Cardinality::Single
-            || offer.is_some_and(|offer| offer.most == 1);
-        let entries = mapping.entries.iter();
-        let mapped = entries.clone().map(|entry| &entry.map_key[..]).collect();
-        let is_each_mapped = is_whole && offer.is_some_and(|offer| offer.is_within(&mapped));
-        let default = mapping
-            .attributes
-            .default_value
-            .as_ref()
-            .map_or(0.0, number);
-        entries
-            .filter(|entry| can_be_given(offer, &entry.map_key))
-            .map(|entry| number(&entry.mapped_value))
-            .chain((!is_each_mapped).then_some(default))
-            .map(|given| {
-                if is_whole {
-                    bounded(declaration, given)
-                } else {
-                    given
-                }
-            })
-            .map(Self::only)
-            .reduce(Self::or)
+        let given = mapped_numbers(declaration, offer)?.into_iter();
+        given.map(Self::only).reduce(Self::or)
     }
 
     /// The least and the greatest of these and `other`.
@@ -566,6 +615,122 @@ impl<'i> Reading<'i> {
         let declaration = self.item.response_declaration(response)?;
         AnswerScores::mapped(declaration, self.offers.get(response))
     }
+
+    /// The numbers that `rules` set the score to or add to it, none where one
+    /// sets it anew after another.
+    fn numbers(&self, rules: &'i [ResponseRule]) -> Vec<f64> {
+        let mut numbers = Vec::new();
+        let mut is_scored = false;
+        for rule in rules {
+            let (mut scores, mut sets_anew) = (false, false);
+            each_rule([rule], &mut |rule| match rule {
+                ResponseRule::SetOutcomeValue(set) if set.identifier.as_str() == SCORE => {
+                    scores = true;
+                    sets_anew |= !self.add_numbers(&set.expression, &mut numbers);
+                }
+                ResponseRule::LookupOutcomeValue(set) if set.identifier.as_str() == SCORE => {
+                    (scores, sets_anew) = (true, true);
+                    numbers.extend(self.table_numbers());
+                }
+                _ => {}
+            });
+            if is_scored && sets_anew {
+                return Vec::new();
+            }
+            is_scored |= scores;
+        }
+        numbers
+    }
+
+    /// Adds what the expression `value` gives the score to `numbers`, and
+    /// returns whether it adds that to the score so far.
+    fn add_numbers(&self, value: &Expression, numbers: &mut Vec<f64>) -> bool {
+        match value {
+            Expression::Variable(so_far) => return so_far.identifier.as_str() == SCORE,
+            Expression::Sum(terms) => {
+                let mut adds = false;
+                for term in terms {
+                    adds |= self.add_numbers(term, numbers);
+                }
+                return adds;
+            }
+            Expression::BaseValue(value) => numbers.extend(numeric(value.value())),
+            Expression::MapResponse(of) => numbers.extend(self.mapped_numbers(&of.identifier)),
+            Expression::MapResponsePoint(of) => numbers.extend(self.point_numbers(&of.identifier)),
+            _ => {}
+        }
+        false
+    }
+
+    fn mapped_numbers(&self, response: &Identifier) -> Vec<f64> {
+        let declaration = self.item.response_declaration(response);
+        let numbers = declaration.and_then(|of| mapped_numbers(of, self.offers.get(response)));
+        numbers.unwrap_or_default()
+    }
+
+    /// What the areas of the mapping of `response` give a point in each.
+    fn point_numbers(&self, response: &Identifier) -> Vec<f64> {
+        let declaration = self.item.response_declaration(response);
+        let mapping = declaration.and_then(|of| of.area_mapping.as_ref());
+        let entries = mapping.into_iter().flat_map(|mapping| &mapping.entries);
+        entries.map(|entry| number(&entry.mapped_value)).collect()
+    }
+
+    /// The numbers of the lookup table of the score.
+    fn table_numbers(&self) -> Vec<f64> {
+        let score = self
+            .item
+            .outcome_declaration(&Identifier::from_static(SCORE));
+        let targets: Vec<&String> = match score.and_then(|score| score.lookup_table.as_ref()) {
+            Some(LookupTable::MatchTable(table)) => table
+                .entries
+                .iter()
+                .map(|entry| &entry.target_value)
+                .collect(),
+            Some(LookupTable::InterpolationTable(table)) => table
+                .entries
+                .iter()
+                .map(|entry| &entry.target_value)
+                .collect(),
+            None => Vec::new(),
+        };
+        let numbers = targets
+            .into_iter()
+            .filter_map(|target| target.trim().parse().ok());
+        numbers.collect()
+    }
+}
+
+/// What the mapping of `declaration` gives each value that a candidate can
+/// give the interaction of `offer`, and any other. Where an answer is one of
+/// options that are all mapped, the default is out of reach.
+fn mapped_numbers(
+    declaration: &ResponseDeclaration,
+    offer: Option<&Offer<'_>>,
+) -> Option<Vec<f64>> {
+    let mapping = declaration.mapping.as_ref()?;
+    let is_whole = declaration.cardinality == Cardinality::Single
+        || offer.is_some_and(|offer| offer.most == 1);
+    let entries = mapping.entries.iter();
+    let mapped = entries.clone().map(|entry| &entry.map_key[..]).collect();
+    let is_each_mapped = is_whole && offer.is_some_and(|offer| offer.is_within(&mapped));
+    let default = mapping
+        .attributes
+        .default_value
+        .as_ref()
+        .map_or(0.0, number);
+    let given = entries.filter(|entry| can_be_given(offer, &entry.map_key));
+    let numbers = given
+        .map(|entry| number(&entry.mapped_value))
+        .chain((!is_each_mapped).then_some(default));
+    let counted = numbers.map(|number| {
+        if is_whole {
+            bounded(declaration, number)
+        } else {
+            number
+        }
+    });
+    Some(counted.collect())
 }
 
 /// What `test` asks for alone, whether it is NULL, and whether it is true

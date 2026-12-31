@@ -264,6 +264,10 @@ pub(crate) struct AttemptResult {
     /// The number of the revision, counted from 1.
     #[schema(minimum = 1)]
     revision: i32,
+    /// The entity tag of the revision, as the `ETag` of the result: scores
+    /// are supplied on it with `If-Match`.
+    #[schema(value_type = String)]
+    etag: EntityTag,
     /// Why the revision was made.
     reason: RevisionReason,
     /// What the revision changed, null for the first.
@@ -342,7 +346,7 @@ pub(crate) struct AttemptResult {
 impl AttemptResult {
     /// The result with the entity tag of its revision.
     pub(super) fn tagged(self) -> Tagged<Self> {
-        Tagged::new(entity_tag(self.attempt, self.revision), self)
+        Tagged::new(self.etag.clone(), self)
     }
 }
 
