@@ -76,6 +76,19 @@ pub(crate) fn score_identifiers(described: &ContentDescription) -> Vec<String> {
         .collect()
 }
 
+/// The numeric outcomes that the kernel holds of the result of `attempt`, a row
+/// of `entry_attempts`, by the mark it has while another is on its way, as they
+/// are compared: while a cohort score of its `entry` is due, all but the cohort
+/// scores of the `examination`, which the kernel holds as they were.
+macro_rules! held_outcomes {
+    () => {
+        "CASE WHEN entry.cohort_scores_due_at IS NULL THEN attempt.numeric_outcomes
+              ELSE attempt.numeric_outcomes - ARRAY(
+                  SELECT score ->> 'target'
+                  FROM jsonb_array_elements(examination.cohort_scores) AS score) END"
+    };
+}
+
 /// Copies what the results of `examination`, of the organisation
 /// `transaction` acts for, hold, for `rescoring`, which it is about to store
 /// and the kernel is not asked for yet. What was copied for another stays while
@@ -110,27 +123,35 @@ pub(super) async fn begin(
     }
     ranks::update_due(transaction, examination).await?;
     delete_held(transaction, examination).await?;
-    // Neither a result that awaits a mark nor one whose processing stopped
-    // holds a score that rests on it. The rescoring may give the second the
-    // others; what the first gets of them comes from a mark.
+    // What a result does not hold here it gets by the rescoring where its
+    // processing stopped, or its cohort score is being computed, and by
+    // somebody's score where it awaits one. One that is cancelled gets no
+    // cohort score, and one that does not count has no rank, whatever the
+    // rescoring does.
     sqlx::query(concat!(
         "INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id,
-                                               entry_id, numeric_outcomes, awaited_mark, rank)
+                                               entry_id, numeric_outcomes, awaited_score,
+                                               counted, rank)
          SELECT attempt.organization_id, entry.examination_id, attempt.attempt_id,
-                attempt.entry_id,
-                CASE WHEN ",
+                attempt.entry_id, ",
+        held_outcomes!(),
+        ",
+                NOT attempt.processing_stopped
+                AND (attempt.finalized_at IS NULL
+                     OR entry.cohort_scores_due_at IS NOT NULL
+                        AND (entry.cohort_scores_due_at = 'infinity'
+                             OR attempt.chosen IS NOT DISTINCT FROM 'cancelled')),
+                ",
         counts!("attempt"),
-        " THEN attempt.numeric_outcomes END,
-                attempt.finalized_at IS NULL AND NOT attempt.processing_stopped, ranked.rank
-         FROM entries AS entry
+        ", ranked.rank
+         FROM examinations AS examination
+         JOIN entries AS entry USING (organization_id, examination_id)
          JOIN entry_attempts AS attempt USING (organization_id, entry_id)
          LEFT JOIN entry_ranks AS ranked
                 ON ranked.organization_id = attempt.organization_id
                AND ranked.entry_id = attempt.entry_id
                AND ranked.attempt_id = attempt.attempt_id
-         WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn' AND (",
-        counts!("attempt"),
-        " OR attempt.processing_stopped)"
+         WHERE examination.examination_id = $1 AND entry.state <> 'withdrawn'"
     ))
     .bind(examination)
     .execute(transaction)
@@ -227,26 +248,41 @@ async fn compare(
         .await?;
     // A float that stands for the same decimal is the same score, as
     // `decimals::settled` has it. The difference with a missing rank or score
-    // is NULL, which stands first in a descending order. Of an entry ranked by
-    // another attempt since, no rank is said to have gone.
+    // is NULL, which stands first in a descending order. Where a result that
+    // the kernel holds as final does not count, as while its mark is being
+    // changed, that is not the rescoring's doing: neither its rank nor a cohort
+    // score that is due is said to have gone. No more is the rank of an entry
+    // that is ranked by another attempt since, or by a result that did not
+    // count before.
     let (scores, ranks): (i64, i64) = sqlx::query_as(concat!(
         "WITH compared AS (
              SELECT held.attempt_id, held.entry_id,
                     (SELECT jsonb_object_agg(key, round(value::numeric, 8))
-                     FROM jsonb_each(held.numeric_outcomes) WHERE key = ANY($2)) AS scores_before,
-                    (SELECT jsonb_object_agg(key, round(value::numeric, 8))
-                     FROM jsonb_each(attempt.numeric_outcomes)
+                     FROM jsonb_each(held.numeric_outcomes)
                      WHERE key = ANY($2)
-                       AND (NOT held.awaited_mark OR held.numeric_outcomes ? key) AND ",
-        counts!("attempt"),
-        ") AS scores_after,
-                    CASE WHEN coalesce(ranked.attempt_id, held.attempt_id) = held.attempt_id
+                       AND (attempt.finalized_at IS NOT NULL AND attempt.numeric_outcomes ? key
+                            AND NOT coalesce(stands.numeric_outcomes ? key, false)) IS NOT TRUE
+                    ) AS scores_before,
+                    (SELECT jsonb_object_agg(key, round(value::numeric, 8))
+                     FROM jsonb_each(stands.numeric_outcomes)
+                     WHERE key = ANY($2)
+                       AND (NOT held.awaited_score OR held.numeric_outcomes ? key)) AS scores_after,
+                    CASE WHEN stands.is_ranked
+                              AND coalesce(ranked.attempt_id, held.attempt_id) = held.attempt_id
                          THEN held.rank END AS rank_before,
-                    CASE WHEN ranked.attempt_id = held.attempt_id AND NOT held.awaited_mark
+                    CASE WHEN stands.is_ranked AND ranked.attempt_id = held.attempt_id
                          THEN ranked.rank END AS rank_after
              FROM results_before_rescoring AS held
              JOIN entry_attempts AS attempt USING (organization_id, entry_id, attempt_id)
+             JOIN entries AS entry USING (organization_id, examination_id, entry_id)
+             JOIN examinations AS examination USING (organization_id, examination_id)
              LEFT JOIN entry_ranks AS ranked USING (organization_id, entry_id)
+             CROSS JOIN LATERAL (
+                 SELECT ",
+        held_outcomes!(),
+        ", held.counted AND NOT held.awaited_score AND (attempt.finalized_at IS NULL OR ",
+        counts!("attempt"),
+        ")) AS stands (numeric_outcomes, is_ranked)
              WHERE held.examination_id = $1),
          changed AS (
              INSERT INTO rescoring_changes (organization_id, examination_id, position, attempt_id,
@@ -355,7 +391,7 @@ pub(crate) struct EndedRescoring {
     /// for: the value of `SCORE`, or of an outcome candidates read.
     #[schema(minimum = 0)]
     scores_changed: i32,
-    /// How many entries had another rank, or one more or no more.
+    /// How many entries had another rank, or got or lost one.
     #[schema(minimum = 0)]
     ranks_changed: i32,
 }
@@ -616,14 +652,15 @@ fn in_binding(value: f64, base_type: Option<BaseType>) -> Value {
     summary = "List what the last rescoring changed",
     description = "Each result of a published or closed examination whose score, or by which the rank of its entry, \
                    was not at the end of the rescoring that ended last what it was when it was asked for, a page at a \
-                   time, from the rank that rose most to the one that fell most, first of all those that got or lost \
-                   a score or a rank. Each has its scores and its rank before and after. A mark corrected while \
-                   the rescoring ran is among the changes. Rescorings of which one was asked for before another had \
-                   ended, or before the cohort scores were computed after it, are compared as one. The list is \
-                   empty before a rescoring has ended, and once a program that is not the assessment platform has \
-                   the kernel rescore the delivery; while the results await their cohort scores after one, it is \
-                   that of the rescoring before. An entry withdrawn since, and one whose candidate is erased, are \
-                   left out.",
+                   time, first those without a rank before or after, of which those without a `SCORE` before or after \
+                   lead, and then from the greatest rise in rank to the greatest fall. Each has its scores and its \
+                   rank before and after. A mark corrected while the rescoring ran is among the changes, and a result \
+                   whose corrected mark was not settled at the end is compared by the mark it had. Rescorings of which \
+                   one was asked for before another had ended, or before the cohort scores were computed after it, are \
+                   compared as one. The list is empty before a rescoring has ended, and once a program that is not the \
+                   assessment platform has the kernel rescore the delivery; while the results await their cohort \
+                   scores after one, it is that of the rescoring before. An entry withdrawn since, and one whose \
+                   candidate is erased, are left out.",
     params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
     responses(
         (status = 200, description = "A page of the changes", body = Page<RescoringChange>),

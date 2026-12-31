@@ -234,13 +234,13 @@ impl ApiError {
         )
     }
 
-    /// The `service`, the database or the object store, did not answer in
-    /// time, as when its server is gone.
+    /// The `service`, the database or the object store, gave no answer in
+    /// time, or refused what was asked of it, as on a full disk.
     #[must_use]
     pub(crate) fn unavailable(service: &str) -> Self {
         Self::new(
             Code::TemporarilyUnavailable,
-            format!("the {service} did not answer in time; the request may be repeated"),
+            format!("the {service} was unavailable; the request may be repeated"),
         )
     }
 
@@ -531,8 +531,8 @@ provatia_api::named_values! {
         /// accept a call; the request may be repeated.
         CatEngineFailed = "cat_engine_failed",
         /// The instance is at work on what other requests sent, did not record in
-        /// time what the request stored, had no answer in time from the database or
-        /// the object store, or has yet to record the outage after which it serves
+        /// time what the request stored, found the database or the object store
+        /// unavailable, or has yet to record the outage after which it serves
         /// again; the request may be repeated, to this instance or to another,
         /// after the seconds of its `Retry-After`.
         TemporarilyUnavailable = "temporarily_unavailable",

@@ -1,6 +1,6 @@
 /** The pages that show the player: the attempt, and the review of one. */
 import type { AttemptAccess } from "@provatia/platform-client";
-import type { PositionChange } from "@provatia/player";
+import type { PositionChange, ProvatiaPlayer } from "@provatia/player";
 import { css, html, type nothing, type TemplateResult } from "lit";
 
 import type { Strings } from "../../locales/locale.ts";
@@ -69,10 +69,26 @@ export function playerOf(
   access: AttemptAccess,
   { onCompleted, onRefused, onUnopened }: PlayerActions,
 ): TemplateResult {
+  // The heading of the page has the focus until the first question comes.
+  const giveFocus = ({ currentTarget }: Event) => {
+    const shown = currentTarget as ProvatiaPlayer;
+    if (shown.parentElement?.querySelector("h1")?.matches(":focus") === true) {
+      shown.focusQuestion();
+    }
+  };
   return html`<provatia-player
     base-url=${access.kernel_url}
     token=${access.candidate_session_token}
     .locale=${locale}
+    @provatia-attempt-loaded=${(event: Event) => {
+      if (
+        event instanceof player.AttemptLoadedEvent &&
+        event.position !== undefined
+      ) {
+        giveFocus(event);
+      }
+    }}
+    @provatia-position-changed=${giveFocus}
     @provatia-attempt-completed=${(event: Event) => {
       if (event instanceof player.AttemptCompletedEvent) {
         onCompleted(event.change, event.allSaved);

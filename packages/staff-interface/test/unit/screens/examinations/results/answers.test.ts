@@ -46,7 +46,7 @@ test("a question is named for its key where the platform has it in doubt, else f
   });
   const keysToCheck = [
     { ...counted, number: 1, key_doubted: true, question: about(1) },
-    // Whoever reads no content is told the number alone.
+    // Before the close, whoever reads no content is told the number alone.
     { ...counted, number: 4, key_doubted: true },
     { ...counted, number: 2, key_doubted: false, question: about(2) },
   ];
@@ -54,6 +54,32 @@ test("a question is named for its key where the platform has it in doubt, else f
     judged(rowsOf(count), keysToCheck).questions.map(({ doubt }) => doubt);
   expect(doubts(30)).toEqual(["key", "hard", "easy", "key", undefined]);
   expect(doubts(28).filter(Boolean)).toEqual([]);
+});
+
+// platform/staff-interface/results#Wrong key of a shuffled test
+test("a question without a number is named for its key by its item", () => {
+  // Every other candidate saw the second question first.
+  const rows = Array.from({ length: 40 }, (_, who) =>
+    [1, 2].map((item) =>
+      answered(who, item, item === 1 || who < 4).replace(
+        `,att_${String(who)},${String(item)},`,
+        `,att_${String(who)},${String(who % 2 === 0 ? item : 3 - item)},`,
+      ),
+    ),
+  ).flat();
+  const { questions } = judged(rows, [
+    {
+      opened: 40,
+      right: 4,
+      key_doubted: true,
+      corrected: false,
+      question: { item: "itm_2", version: 1, title: "Tides" },
+    },
+  ]);
+  expect(questions.map(({ question, doubt }) => [question, doubt])).toEqual([
+    [undefined, "easy"],
+    [undefined, "key"],
+  ]);
 });
 
 // platform/staff-interface/results#Questions of a candidate with two attempts

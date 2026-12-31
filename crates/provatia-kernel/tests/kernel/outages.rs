@@ -24,9 +24,9 @@ use crate::delivery_ends::written;
 use crate::support::documents::timed_planets;
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Installation, Tenant, TenantClient, attempt_uuid, choice,
-    intervene, kernel_time, pass_time, poll, poll_within, seconds_left, server_process, time_left,
-    waiting_for,
+    CANDIDATE, CandidateAttempt, Installation, KernelProcess, Tenant, TenantClient, attempt_uuid,
+    choice, intervene, kernel_time, pass_time, poll, poll_within, seconds_left, server_process,
+    time_left, waiting_for,
 };
 
 /// By how many seconds the time left may differ from what a scenario says: an
@@ -90,6 +90,18 @@ pub(crate) async fn outage(database: &PgPool, by: Duration) -> Outage {
     let before = outages(database).await.len();
     pass_unserved(database, by).await;
     recorded_after(before, database).await
+}
+
+/// The one warning of an outage in the log of `kernel`, which it stops.
+async fn logged(kernel: &mut KernelProcess) -> Value {
+    let lines = kernel.stop().await;
+    let mut warnings = lines
+        .iter()
+        .map(|line| serde_json::from_str::<Value>(line).expect("a log record is JSON"))
+        .filter(|record| record["level"] == "warning" && record.get("began_at").is_some());
+    let warning = warnings.next().expect("the log tells of the outage");
+    assert_eq!(warnings.next(), None, "it tells of it once");
+    warning
 }
 
 /// Returns once an instance has noted again that it serves `database`.
@@ -635,15 +647,32 @@ async fn a_kernel_that_was_killed_tells_of_the_outage_once_it_serves_again() {
             [(json!("outage.ended"), json!({ "type": "outage" }), expected)]
         );
     }
-    let warnings: Vec<Value> = kernel
-        .stop()
-        .await
-        .iter()
-        .map(|line| serde_json::from_str::<Value>(line).expect("a log record is JSON"))
-        .filter(|record| record["level"] == "warning" && record.get("began_at").is_some())
-        .collect();
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert_eq!(warnings[0]["attempts_in_progress"], 2);
+    assert_eq!(logged(&mut kernel).await["attempts_in_progress"], 2);
+}
+
+/// kernel/outages#Database's clock set forward
+#[tokio::test]
+async fn a_clock_set_forward_while_an_instance_serves_is_an_outage_whose_log_names_it() {
+    let installation = Installation::with_clock_off("0 s").await;
+    let database = installation.pool();
+    let mut kernel = installation.spawn(&[]).await;
+    let client = TenantClient::new(&kernel.url, installation.credential(&EVERY_SCOPE)).await;
+    let ends_at = kernel_time(&database).await.truncate_to_microsecond() + 30 * MINUTE;
+    let members = json!({ "ends_at": written(ends_at) });
+    let (_, delivery) = client.deliver_with(&limited(1_200, 1_200), &members).await;
+    let attempt = CandidateAttempt::start_through(&client, &delivery, CANDIDATE).await;
+
+    let (began_at, ended_at) = outage(&database, 60 * MINUTE).await;
+
+    assert_left(&attempt.follow(None, 0).await, "planets", 1_200.0);
+    let moved = client.get(&format!("/v1/deliveries/{delivery}")).await;
+    assert_eq!(
+        time_of(&moved.json()["ends_at"]),
+        ends_at + (ended_at - began_at)
+    );
+    let warning = logged(&mut kernel).await;
+    let message = warning["message"].as_str().expect("a message");
+    assert!(message.contains("clock was set forward"), "{message}");
 }
 
 /// kernel/outages#Restart within 15 seconds

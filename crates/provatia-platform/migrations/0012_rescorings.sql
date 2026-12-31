@@ -69,16 +69,19 @@ GRANT SELECT, INSERT, DELETE,
     TO provatia_platform_organization;
 
 -- What a result held before the rescorings that have not ended: its numeric
--- outcomes, as entry_attempts keeps them, whether it awaited a mark, and the
--- rank of its entry, where the entry was ranked by it. No key leads from here,
--- or from rescoring_changes, to an entry, as none does from entry_ranks.
+-- outcomes, as entry_attempts keeps them, without a cohort score that was due;
+-- awaited_score, whether it awaited one that a rescoring does not give, as by a
+-- mark; counted, whether what the kernel held of it counted; and the rank of
+-- its entry, where the entry was ranked by it. No key leads from here, or from
+-- rescoring_changes, to an entry, as none does from entry_ranks.
 CREATE TABLE results_before_rescoring (
     organization_id  uuid    NOT NULL,
     examination_id   uuid    NOT NULL,
     attempt_id       text    NOT NULL,
     entry_id         uuid    NOT NULL,
     numeric_outcomes jsonb   CHECK (jsonb_typeof(numeric_outcomes) = 'object'),
-    awaited_mark     boolean NOT NULL,
+    awaited_score    boolean NOT NULL,
+    counted          boolean NOT NULL,
     rank             integer CHECK (rank >= 1),
     PRIMARY KEY (organization_id, examination_id, attempt_id),
     FOREIGN KEY (organization_id, examination_id) REFERENCES rescoring_comparisons ON DELETE CASCADE
@@ -91,9 +94,9 @@ CALL provatia_isolate('results_before_rescoring');
 GRANT SELECT, INSERT, DELETE ON results_before_rescoring TO provatia_platform_organization;
 
 -- Each result whose score, or by which the rank of its entry, the last
--- rescoring that ended changed, from the greatest gain of a rank to the
--- greatest loss: the numeric outcomes compared, and the rank, before and
--- after, NULL where it had none.
+-- rescoring that ended changed, first those without a rank before or after, and
+-- then from the greatest rise in rank to the greatest fall: the numeric
+-- outcomes compared, and the rank, before and after, NULL where it had none.
 CREATE TABLE rescoring_changes (
     organization_id uuid    NOT NULL,
     examination_id  uuid    NOT NULL,

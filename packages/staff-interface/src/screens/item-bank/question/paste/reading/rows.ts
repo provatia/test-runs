@@ -4,9 +4,9 @@
  * the options, what the line of an answer states, and the explanation.
  */
 import { ANSWER_COLUMN, EXPLANATION, STATED } from "./answers.ts";
-import { type Block, blockOf, letterOf, unreadOf } from "./blocks.ts";
+import { type Block, blockOf, unreadOf } from "./blocks.ts";
 import { lineOf } from "./lines.ts";
-import { ASKED } from "./options.ts";
+import { ASKED, letterOf } from "./options.ts";
 
 /** The cells of a row, of which some may have several lines. */
 type Cells = readonly string[];

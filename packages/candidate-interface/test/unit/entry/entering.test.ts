@@ -51,7 +51,7 @@ test("a tab with an entry token shows the page of its entry", async () => {
     endpoints.follow.mock.calls.map(([token, seen]) => [token, seen]),
   ).toEqual([
     ["ent_secret", undefined],
-    ["ent_secret", "waiting"],
+    ["ent_secret", WAITING],
   ]);
 });
 

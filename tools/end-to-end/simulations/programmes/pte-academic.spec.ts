@@ -49,6 +49,16 @@ const WITHOUT_CONTENT = "REPEAT_SENTENCE-03";
 const MISSING_WORDS = ["borrow", "lively", "built", "while"];
 
 /**
+ * What stands above a question that takes a point back for each `wrong` choice,
+ * which Pearson's own screens do not say.
+ */
+const takesBack = (wrong: string) =>
+  `In the real test and here, each ${wrong} takes one point back from this question. The question never gives less than 0.`;
+
+/** Such a choice among several options. */
+const WRONG_OPTION = "wrong option you choose";
+
+/**
  * Answers the spoken question shown, whose recording plays first: the
  * microphone then opens for its 15 seconds, which the screen counts, and
  * closes at their end.
@@ -180,6 +190,8 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
       await expectSaved(ani);
     }
     await through(ani, question(ani, 41));
+    // programmes/coverage#Points taken back within a question
+    await expect(ani.getByText(takesBack(WRONG_OPTION))).toBeVisible();
     for (const statement of ["Pernyataan B", "Pernyataan D"]) {
       await ani.getByRole("checkbox", { name: statement }).click();
     }
@@ -221,6 +233,7 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
   await silenceRun(runs, ani, 7);
   await playsOnceRun(runs, ani);
   await runs.run("kinds of question heard", async () => {
+    await expect(ani.getByText(takesBack(WRONG_OPTION))).toBeVisible();
     await ani.getByRole("checkbox", { name: "Pernyataan A" }).click();
     await expectSaved(ani);
     await through(ani, question(ani, 54));
@@ -232,6 +245,11 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
       await expectSaved(ani);
     }
     await through(ani, question(ani, 61));
+    await expect(
+      ani.getByText(
+        takesBack("word you mark that is the same in the recording"),
+      ),
+    ).toBeVisible();
     await ani.getByRole("checkbox", { name: "night" }).click();
     await expectSaved(ani);
     await through(ani, question(ani, 63));

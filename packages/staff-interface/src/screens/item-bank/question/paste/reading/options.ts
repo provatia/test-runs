@@ -3,6 +3,10 @@
  * beside one another, or in columns that are read downwards.
  */
 
+import { lettersOf } from "../plain-question.ts";
+import type { PartsOf } from "./parts.ts";
+import { withoutPlaces } from "./places.ts";
+
 /** A line of a text, as far as options are concerned. */
 export interface Row {
   /** What it says, without a space before it or behind it. */
@@ -29,6 +33,10 @@ export interface Options {
   readonly end: number;
   /** Their lines as they are written, with each option on one of its own. */
   readonly written: readonly string[];
+  /** The sentence that asks for one of its words, where they mark those. */
+  readonly sentence?: string;
+  /** Whether nothing shows which words they mark. */
+  readonly areUnseen?: boolean;
 }
 
 /** A letter with which an option may begin. */
@@ -62,16 +70,26 @@ export const LETTERED = /^\(?([A-Za-z])[.)](?:\s+|(?![A-Za-z][.)])|$)/;
 /**
  * Such a letter wherever an option may begin: at the beginning of a line, or
  * behind a space or a sign that ends a sentence. An initial, which another
- * follows at once, is none, nor is one of a series, as in `(a), (b), dan (c)`.
+ * follows at once, is none, nor is one of a series, as in `(a), (b), dan (c)`;
+ * but a line may be a letter and the comma or semicolon that is its option.
  */
 const LETTER =
-  /(?<=^|\s|[\u2026?!:]|\.\.)(\(?)([A-Za-z])([.)])(?![A-Za-z][.)]|\s*[,;])\s*/g;
+  /(?<=^|\s|[\u2026?!:]|\.\.)(\(?)([A-Za-z])([.)])(?![A-Za-z][.)]|(?:(?<!^\(?[A-Za-z][.)])|(?=\s*[,;]\s*\S))\s*[,;])\s*/g;
 
 /** What the words end with that ask for one of the options behind them. */
-export const ASKED = /(?:[\u2026?!]|\.\.)\s*$/;
+export const ASKED = /(?:[\u2026?!]|[\u2026.]\.)\s*$/;
 
 /** What the words end with that options may follow, or a list. */
-const NAMED = /(?:[\u2026?!:]|\.\.)\s*$/;
+export const NAMED = /(?:[\u2026?!:]|[\u2026.]\.)\s*$/;
+
+/** How many words of a sentence letters mark at least. */
+export const LEAST_PARTS = 3;
+
+/** What begins with no capital, or with a letter that has none. */
+const UNCAPPED = /^["'(\u2018\u201c]*[\p{Ll}\p{Lo}]/u;
+
+/** What ends as a sentence does. */
+const ENDED = /[.!?]["')\u2019\u201d]*$/;
 
 /** The letter of a first option, which begins a line or stands behind those. */
 export const FIRST_OPTION =
@@ -120,7 +138,7 @@ const FULL = 0.8;
  */
 function isBroken(words: string, next: string, width: number): boolean {
   const [first = ""] = next.split(" ", 1);
-  return words.length + 1 + first.length > width * FULL;
+  return withoutPlaces(`${words} ${first}`).length > width * FULL;
 }
 
 /**
@@ -330,7 +348,7 @@ function endOf(rows: readonly Row[], from: number, width: number): number {
  */
 export function widthOf(rows: readonly Row[]): number {
   const width = rows.reduce(
-    (most, { words }) => Math.max(most, words.length),
+    (most, { words }) => Math.max(most, withoutPlaces(words).length),
     0,
   );
   const areBroken = rows.some(({ words }, index) => {
@@ -440,7 +458,7 @@ function placedAt(rows: readonly Row[], from: number): readonly Mark[] {
     !ASKED.test(asking) &&
     (areFollowed ||
       LETTERED.test(asking) ||
-      (placed.length === 2 && !last.isApart && !NAMED.test(asking)));
+      (placed.length < LEAST_PARTS && !last.isApart && !NAMED.test(asking)));
   return isOfSentence || areOpen(letters, placed) ? [] : placed;
 }
 
@@ -455,15 +473,64 @@ function without(
     : texts;
 }
 
+/** The letter of the option at `index`, from 0. */
+export function letterOf(index: number, isSmall = false): string {
+  return String.fromCharCode((isSmall ? 97 : 65) + index);
+}
+
+/**
+ * How many words of the sentence that they stand in the letters `placed` may
+ * mark, as in "The boy go (A) to school (B) every day (C).", or 0: behind the
+ * words `asking`, and before one of `texts` each. They do where nothing but
+ * the end of the sentence stands behind the last. They may unless they stand
+ * apart, or behind what asks for one of them, or before capitals or numbers
+ * alone; and letters with a full stop only in what ends as a sentence does.
+ */
+function markedBy(
+  placed: readonly Mark[],
+  texts: readonly string[],
+  asking: string,
+): number {
+  const [first, ...others] = placed;
+  const { length } = placed;
+  if (first === undefined || others.every(({ isApart }) => isApart)) {
+    return 0;
+  }
+  const last = texts.at(-1) ?? "";
+  if (/^\p{P}+$/u.test(last) && texts.some((text) => /\p{L}/u.test(text))) {
+    return length < LEAST_PARTS ? 0 : length;
+  }
+  if (NAMED.test(asking)) {
+    return 0;
+  }
+  // A letter with nothing behind it begins no option.
+  const next = letterOf(length, first.isSmall);
+  if (last.endsWith(first.form.replace(/a/i, next))) {
+    return length + 1 < LEAST_PARTS ? 0 : length + 1;
+  }
+  const mayGoOn =
+    texts.some((text) => UNCAPPED.test(text)) &&
+    (first.form.endsWith(")") || ENDED.test(last));
+  return mayGoOn && length >= LEAST_PARTS ? length : 0;
+}
+
 /**
  * The options that begin in the line `from` of `rows`, if some do there, in a
- * text whose lines are broken off at `width`.
+ * text whose lines are broken off at `width`, with the marked words `parts` of
+ * its sentences.
  */
 export function optionsAt(
   rows: readonly Row[],
   from: number,
   width: number,
+  parts: PartsOf,
 ): Options | undefined {
+  const sentence = withoutPlaces(rows[from]?.words ?? "");
+  const marked = parts.get(lettersOf(sentence));
+  if (marked !== undefined) {
+    const { words = "" } = rows[from] ?? {};
+    return { ...marked, at: 0, end: from + 1, written: [], sentence: words };
+  }
   const placed = placedAt(rows, from);
   const [first] = placed;
   const [before, last] = placed.slice(-2);
@@ -498,6 +565,24 @@ export function optionsAt(
     }))
     .toSorted((one, another) => one.place - another.place)
     .map(({ text }) => text);
+  const count = markedBy(placed, texts, wordsIn(from).slice(0, first.at));
+  if (count > 0) {
+    const { isSmall } = first;
+    return {
+      texts: Array.from({ length: count }, (_none, index) =>
+        letterOf(index, isSmall),
+      ),
+      isSmall,
+      at: 0,
+      end,
+      written: [],
+      sentence: rows
+        .slice(from, end)
+        .map(({ words }) => words)
+        .join(" "),
+      areUnseen: true,
+    };
+  }
   const areBeside = placed.some(({ row }, at) => row === placed[at + 1]?.row);
   return {
     texts: without(areBeside ? without(texts, COMMA, -1) : texts, BOX),

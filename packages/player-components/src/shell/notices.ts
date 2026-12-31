@@ -12,7 +12,9 @@ import { heldFor } from "../content/response-values.js";
 import { numbersOf, questionsOf } from "./questions.js";
 import { TEXT_STYLES } from "./text-styles.js";
 import {
+  deliveryEndAhead,
   duration,
+  isDeliveryEndNear,
   isWithinWarning,
   type Limit,
   limitsShown,
@@ -69,9 +71,6 @@ interface Notice {
  */
 const CHANGED_SECONDS = 30;
 
-/** A day, from which on a pause says nothing of the delivery's end. */
-const DAY_MINUTES = 1440;
-
 /**
  * The minutes until the delivery's end, `seconds` away, that a pause says:
  * above an hour in whole hours, above 10 minutes by five, and then each, since
@@ -99,7 +98,10 @@ function clocks(): readonly number[] {
   return [performance.now(), Date.now()];
 }
 
-/** The times left of `snapshot` once `seconds` have passed. */
+/**
+ * The times left of `snapshot` once `seconds` have passed, the time until the
+ * delivery's end among them whether or not it is shown.
+ */
 function limitsAfter(
   { timers, untilDeliveryEnd }: Snapshot,
   seconds: number,
@@ -418,10 +420,13 @@ export class ProvatiaNotices extends LocalizedElement {
       of?.item === undefined ? undefined : this.#places.get(of.item.item);
     const limits = limitsShown(
       snapshot.timers,
-      snapshot.untilDeliveryEnd,
+      deliveryEndAhead(snapshot),
       placeOf(snapshot),
     );
-    const earlier = before === undefined ? [] : limitsAfter(before, 0);
+    const earlier =
+      before === undefined
+        ? []
+        : limitsShown(before.timers, deliveryEndAhead(before));
     const now = clocks();
     // What the times came to by passing, as each clock has it.
     const passed =
@@ -437,14 +442,24 @@ export class ProvatiaNotices extends LocalizedElement {
       .filter(({ seconds }) => seconds > 0)
       .flatMap((limit): readonly ToldLimit[] => {
         const { identifier, seconds } = limit;
-        const isOfPart = (other: Limit) => other.identifier === identifier;
-        // The whole test may have had no limit until now.
-        const unseen =
-          identifier === undefined && before?.item !== undefined
-            ? Infinity
-            : seconds;
+        const isOfPart = (other: { readonly identifier: string | undefined }) =>
+          other.identifier === identifier;
+        // A time that was not among those left: the whole test may have had no
+        // limit until now, and a part one that the delivery's end cut short.
+        const unseen = (left: readonly Limit[]) =>
+          identifier === undefined
+            ? before?.item === undefined
+              ? undefined
+              : Infinity
+            : limit === limits.at(-1) && before?.timers.some(isOfPart)
+              ? left.at(-1)?.seconds
+              : undefined;
         const [change = 0] = passed
-          .map((left) => seconds - (left.find(isOfPart)?.seconds ?? unseen))
+          .map(
+            (left) =>
+              seconds -
+              (left.find(isOfPart)?.seconds ?? unseen(left) ?? seconds),
+          )
           .sort((one, other) => Math.abs(one) - Math.abs(other));
         if (Math.abs(change) >= CHANGED_SECONDS) {
           return [{ ...limit, change }];
@@ -645,7 +660,8 @@ export class ProvatiaNotices extends LocalizedElement {
   #notices(snapshot: Snapshot): Notice[] {
     const { language } = this.locale;
     const { notices } = this.locale.strings;
-    const closing = minutesToClose(snapshot.untilDeliveryEnd ?? 0);
+    const { untilDeliveryEnd = 0 } = snapshot;
+    const closing = minutesToClose(untilDeliveryEnd);
     return [
       ...(this.oneWay ? [{ key: "one-way", text: notices.noReturn }] : []),
       ...(this.#elapsed.length === 0
@@ -767,7 +783,7 @@ export class ProvatiaNotices extends LocalizedElement {
               notices.suspended,
               notices.suspendedUnstored,
             ),
-            ...(closing > 0 && closing < DAY_MINUTES
+            ...(closing > 0 && isDeliveryEndNear(untilDeliveryEnd)
               ? [
                   {
                     key: "closes",

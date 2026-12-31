@@ -36,6 +36,8 @@ export interface Recording {
   readonly preparation?: number;
   readonly response?: number;
   readonly pnp?: string;
+  /** The supports turned on, by their names. */
+  readonly names?: readonly string[];
   /** The content before the interaction, as a media interaction. */
   readonly heard?: string;
   /** The further attributes of the interaction, as ` data-playback="true"`. */
@@ -56,6 +58,7 @@ export async function placeRecording({
   preparation = 1,
   response = 2,
   pnp,
+  names = [],
   heard,
   attributes,
   responses = {},
@@ -80,7 +83,7 @@ export async function placeRecording({
   item.responses = responses;
   item.states = states;
   item.secondsLeft = secondsLeft;
-  item.supports = turnedOn([], pnp);
+  item.supports = turnedOn(names, pnp);
   const reported: ResponseChangedEvent[] = [];
   item.addEventListener(ResponseChangedEvent.type, (event) => {
     reported.push(event);

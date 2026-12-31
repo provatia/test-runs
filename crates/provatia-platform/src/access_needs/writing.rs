@@ -39,17 +39,18 @@ impl AccessNeeds {
         if before.interface_languages != self.interface_languages {
             write_languages(&mut document, &self.interface_languages);
         }
-        for need in Need::ALL {
-            let given = self.given(need);
-            if before.given(need) == given {
-                continue;
-            }
-            if let Some((kind, stated)) = given {
-                write_support(&mut document, stated);
-                name(&mut document, kind, need.support_name());
-            } else {
-                forget(&mut document, need);
-            }
+        let changed = || {
+            Need::ALL
+                .into_iter()
+                .filter(|need| before.given(*need) != self.given(*need))
+        };
+        // First, since another need may be stated by the same support.
+        for need in changed().filter(|need| self.given(*need).is_none()) {
+            forget(&mut document, need);
+        }
+        for (kind, stated) in changed().filter_map(|need| self.given(need)) {
+            write_support(&mut document, stated);
+            name(&mut document, kind, stated.support.support_name());
         }
         document
             .content
@@ -198,9 +199,14 @@ fn write_support(document: &mut PnpDocument, stated: &SupportNeed) {
             });
         }
         Support::Spoken(spoken) => {
+            let read_by = if stated.support == Need::ScreenReader {
+                ReadingType::ScreenReader
+            } else {
+                ReadingType::ComputerReadAloud
+            };
             for setting in &mut spoken.settings {
                 if let SpokenSetting::ReadingType(reading) = setting {
-                    *reading = Some(ReadingType::ComputerReadAloud);
+                    *reading = Some(read_by);
                 }
             }
         }

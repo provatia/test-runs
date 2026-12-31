@@ -43,14 +43,11 @@
     content: "";
   }
 
-  .provatia-check:is(:disabled, [aria-disabled="true"]) {
+  .provatia-check:is(:disabled, [data-refused]) {
     border-color: var(--provatia-semantic-color-text-disabled);
   }
 
-  .provatia-check[type="checkbox"]:checked:is(
-      :disabled,
-      [aria-disabled="true"]
-    ) {
+  .provatia-check[type="checkbox"]:checked:is(:disabled, [data-refused]) {
     background: var(--provatia-semantic-color-text-disabled);
   }
 }
@@ -64,6 +61,6 @@
   cursor: pointer;
 }
 
-.provatia-check:is(:disabled, [aria-disabled="true"]) {
+.provatia-check:is(:disabled, [data-refused]) {
   cursor: not-allowed;
 }

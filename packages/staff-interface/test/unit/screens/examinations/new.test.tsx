@@ -287,6 +287,62 @@ test("the creation says that the test chosen shows no solutions, once candidates
     .toContain(`${WORDS.noSolutions} ${WORDS.toShowSolutions}`);
 });
 
+/** platform/staff-interface/examinations#Test changed since the examination */
+test.for([
+  ["like", 2],
+  ["absent", 2],
+  ["like", 1],
+] as const)(
+  "an examination made by ?%s= of one whose test was changed since is created with version %i",
+  async ([way, version]) => {
+    const sent: unknown[] = [];
+    answerRequests((path, body) => {
+      if (body !== undefined) {
+        sent.push(JSON.parse(body));
+      }
+      return path.startsWith("/v1/tests/")
+        ? titledTest(DRAFT.test, "Mars", {
+            version: path.endsWith("?version=1") ? 1 : 2,
+          })
+        : path.startsWith("/v1/examinations")
+          ? { ...DRAFT, test_version: 1 }
+          : { data: [] };
+    });
+    const before = window.location.href;
+    onTestFinished(() => {
+      history.replaceState(null, "", before);
+    });
+    history.replaceState(null, "", `/examinations/new?${way}=${DRAFT.id}`);
+    const { host } = showScreen(
+      <NewExamination
+        onMeChanged={() => undefined}
+        scopes={["examinations:read", "examinations:write"]}
+      />,
+    );
+    const former = await shownButton(host, WORDS.useTestVersion(1));
+    expect(host.textContent).toContain(WORDS.likeLatest(2));
+    if (version === 1) {
+      press(former);
+      await shownButton(host, WORDS.useTestVersion(2));
+      expect(host.textContent).toContain(WORDS.earlierVersion(1, 2));
+    }
+    if (way === "like") {
+      press(blankOf(host, 1));
+      press(await shownButton(host, WORDS.later));
+      await drawn();
+    }
+
+    press(await shownButton(host, WORDS.submitCreate));
+
+    await expect
+      .poll(() => window.location.pathname)
+      .toBe(`/examinations/${DRAFT.id}${way === "absent" ? "/absent" : ""}`);
+    expect(sent).toEqual([
+      expect.objectContaining({ test: DRAFT.test, test_version: version }),
+    ]);
+  },
+);
+
 /** platform/staff-interface/examinations#Make-up examination created for the absent */
 test("an examination created for the absent of another leads back to them", async () => {
   const closed = { ...DRAFT, state: "closed", entries_not_taken: 3 };

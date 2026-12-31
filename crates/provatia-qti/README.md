@@ -103,6 +103,8 @@ Where the XSD of the PNP profile, its information model, and the Best Practices 
 
 Inspection reads a checked model and runs none of it. `view` gives an item as one QTI role is to see it: the rubric blocks whose `view` names the role, and for the candidate no correct response, mapping, processing, outcome, template, or context declaration, or feedback. Of a view, `catalog_cards` gives the cards whose support a PNP document activates or offers and does not prohibit (INT-023, INT-025).
 
+What a wrong answer costs is said too often rather than too seldom. `penalty`, and the description of a test, say that one may take points where a lookup table gives the score, whatever the table holds, and where a question takes some that its test does not count. Two rules of a test it does not tell: one that sets the whole score to 0 for a wrong answer, and one that multiplies the score by an outcome that a wrong answer lowers to a share. Nor does it tell of an item that gives no answer points and whose rules for the others it cannot read.
+
 ```rust
 use provatia_qti::pnp::PnpDocument;
 use provatia_qti::{AssessmentItem, DocumentError, View};
@@ -158,7 +160,7 @@ The library resolves no file. `describe`, and reading a test with its documents,
 | `test`, `stimulus`, `content`, `interaction`, `catalog`, `companion`, `include` | Reading and the round trip of each construct, in documents written for one check |
 | `catalog_cards` | The catalog cards a PNP document selects, and the catalogs of an item, a rubric block, and the feedback of a test they are found in |
 | `vendor_extensions` | The custom interactions and custom operators of items, tests, and section documents, and the selections and orderings a vendor extends, each with its position |
-| `answer_scores` | What one answer gives the score of an item, from the worst to the best |
+| `answer_scores` | What one answer gives the score of an item, from the worst to the best, whether an item scores in part, and whether a wrong answer or none costs points |
 | `value_types` | The rejection of a rule whose expression gives no value its variable holds and of a comparison of values of two types, each with what to write, and the type of each expression |
 | `unmatched_keys` | The keys that no candidate can give and those of more answers than a candidate can give, the items that score nobody, and which items of `qti-examples`, the conformance fixtures, and `content/` are reported: nine examples, each a gap match whose key has more pairs than its interaction takes |
 | `out_of_place` | That an element out of place is reported once, and nothing on its account |

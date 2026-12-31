@@ -243,7 +243,7 @@ test("the kernel's 503 carries the seconds its Retry-After asks to wait", async 
       new Response(
         JSON.stringify({
           code: "temporarily_unavailable",
-          detail: "the database did not answer in time",
+          detail: "the database was unavailable",
         }),
         {
           status: 503,

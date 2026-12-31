@@ -33,12 +33,14 @@ GRANT SELECT, INSERT ON audit_records TO provatia_platform_organization;
 -- The audit record of what is asked of the kernel under kernel_key and cannot
 -- be found there again, from before the kernel is asked until what came of it
 -- is recorded or it is known not to be carried out. One whose answer was lost
--- enters the trail, with the time and the identifier it has here.
+-- enters the trail, with the time and the identifier it has here, at due_at,
+-- when no request for it is at work any more.
 CREATE TABLE unconfirmed_records (
     organization_id uuid        NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     kernel_key      text        NOT NULL,
     audit_record_id uuid        NOT NULL,
     recorded_at     timestamptz NOT NULL,
+    due_at          timestamptz NOT NULL,
     actor           text        NOT NULL CHECK (actor IN ('staff_member', 'platform_credential')),
     actor_id        uuid        NOT NULL,
     action          text        NOT NULL,

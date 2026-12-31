@@ -36,6 +36,7 @@ use object_store::{
     BackoffConfig, ClientOptions, GetOptions, GetResult, ObjectMeta, ObjectStore as Store,
     ObjectStoreExt, PutPayload, RetryConfig, WriteMultipart,
 };
+use provatia_service::transactions::Connection;
 use sqlx::PgPool;
 use thiserror::Error;
 use time::OffsetDateTime;
@@ -724,8 +725,10 @@ const INSTALLATION: &str = "SELECT id FROM installation";
 /// The key of the object named after the installation, once `store` is found to
 /// hold it.
 async fn check_installation(store: &dyn Store, database: &PgPool) -> Result<Path, StorageFault> {
-    let recorded = sqlx::query_scalar(INSTALLATION).fetch_optional(database);
-    let id = match recorded.await? {
+    let recorded = sqlx::query_scalar(INSTALLATION)
+        .fetch_optional(&mut *Connection::take(database).await?)
+        .await?;
+    let id = match recorded {
         Some(id) => id,
         None => name_installation(store, database).await?,
     };
@@ -745,11 +748,15 @@ async fn name_installation(store: &dyn Store, database: &PgPool) -> Result<Uuid,
     let own = Uuid::now_v7();
     let path = installation_path(own);
     within(ANSWER_TIMEOUT, store.put(&path, PutPayload::new())).await?;
+    let mut connection = Connection::take(database).await?;
     sqlx::query("INSERT INTO installation (id) VALUES ($1) ON CONFLICT DO NOTHING")
         .bind(own)
-        .execute(database)
+        .execute(&mut *connection)
         .await?;
-    let first = sqlx::query_scalar(INSTALLATION).fetch_one(database).await?;
+    let first = sqlx::query_scalar(INSTALLATION)
+        .fetch_one(&mut *connection)
+        .await?;
+    drop(connection);
     if first != own {
         within(ANSWER_TIMEOUT, store.delete(&path)).await?;
     }

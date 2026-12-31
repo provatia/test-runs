@@ -21,6 +21,7 @@ export const ENGLISH_SUPPORTS: SupportStrings = {
   tactile: "Tactile guidance",
   transcript: "Transcripts",
   spoken: "Read-aloud",
+  "screen-reader": "Start recordings myself",
   "spell-checker-on-screen": "Spell checking",
   "note-taking-on-screen": "Notes",
 };

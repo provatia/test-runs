@@ -264,7 +264,7 @@ Wherever media that plays once stands still before its end, as where the browser
 - **THEN** the player offers a control named "Play", which plays the audio on from 0:40
 
 ### Requirement: Media autostart
-The player SHALL start a media interaction's media on its own, as `autostart` asks, only where the interaction offers the candidate a control that pauses it; otherwise the media SHALL wait for the candidate to play it, as WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of audio and of moving information that start automatically.
+The player SHALL start a media interaction's media on its own, as `autostart` asks, only where the interaction offers the candidate a control that pauses it, and none of the supports has it wait; otherwise the media SHALL wait for the candidate to play it, as WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of audio and of moving information that start automatically.
 
 #### Scenario: Autostart with a pause control
 - **WHEN** a media interaction with `autostart="true"` offers the control that plays and pauses its media
@@ -289,6 +289,29 @@ Where the media of an interaction with `autostart` waits for the candidate, as "
 - **WHEN** a call pauses the media of a media interaction with `autostart="true"` and `max-plays="1"` that names `none` in `data-qti-media-player-controls`, at 0:40
 - **THEN** the player offers the control again, by which the media goes on from 0:40, and its response counts 1 play
 
+### Requirement: Recordings that wait for a screen reader
+While `spoken` is on with the `reading-type` `screen-reader`, whose voice says where the candidate is as a question or feedback is shown, media that would start by itself SHALL wait, at first and after a break, until they press the control that plays it, as "Media autostart that waits" and "Recording that stands still" have it. What `loop` adds SHALL follow without a press. The player SHALL NOT say that the media did not start by itself.
+
+#### Scenario: Recording that waits for a screen reader
+- **WHEN** a candidate for whom `spoken` is on with no `reading-type` reaches a question whose media interaction has `autostart="true"` and `max-plays="1"`, or whose stimulus or body holds an audio with `autoplay` and without `controls`
+- **THEN** nothing plays, and the player offers a control named "Play" and says nothing of a start that failed; once the candidate presses it, the recording plays from its beginning, and the media interaction counts 1 play
+
+#### Scenario: Recording without a screen reader
+- **WHEN** a candidate without that support reaches the same question, in a browser that lets the page start media
+- **THEN** the recording starts by itself
+
+#### Scenario: Recording that waits, heard twice
+- **WHEN** the media interaction has `loop` and a `max-plays` of 2, and the candidate presses "Play" once
+- **THEN** both plays are heard, and the response counts 2
+
+#### Scenario: Recording that waits after a break
+- **WHEN** the candidate takes a break at 0:40 of the recording, and returns
+- **THEN** it stands at 0:40 until they press "Play", and no further play is counted
+
+#### Scenario: Recording that waits, page loaded anew
+- **WHEN** the page is loaded anew at 0:40 of the only play of a media interaction, as "Media at a break" has it for every candidate
+- **THEN** the count of plays is 1, nothing plays, and no other play is offered
+
 ### Requirement: Media autostart refused
 Where the browser refuses to start the media of an interaction with `autostart`, the player SHALL say, until the media plays, that it did not start by itself and which control starts it, and announce it.
 
@@ -297,7 +320,7 @@ Where the browser refuses to start the media of an interaction with `autostart`,
 - **THEN** the media waits, the player says that it did not start by itself and to press "Play", and once the candidate presses that control it plays, the words go, and its response counts 1 play
 
 ### Requirement: Media at a break
-Media that plays when a break starts SHALL stop, and SHALL go on from the same position once the candidate returns, by the control of its interaction or, where it offers none, on its own. The break SHALL count as no further play. A page loaded anew does not know the position, during a break as at any other time: the media is at its start, and the play it stopped stays counted.
+Media that plays when a break starts SHALL stop, and SHALL go on from the same position once the candidate returns, by the control of its interaction or, where it offers none and no support has it wait, on its own. The break SHALL count as no further play. A page loaded anew does not know the position, during a break as at any other time: the media is at its start, and the play it stopped stays counted.
 
 #### Scenario: Recording played once
 - **WHEN** a candidate takes a break at 0:40 of a recording whose `max-plays` is 1, and returns
@@ -1142,6 +1165,13 @@ Where a media interaction of the same item starts by itself, the recording inter
 #### Scenario: Item left while the question is heard
 - **WHEN** a candidate leaves the item while its media plays, before the preparation
 - **THEN** the recording interaction frees the microphone, and records nothing
+
+### Requirement: Preparation after a recording that waits
+Where the media of the item waits as "Recordings that wait for a screen reader" states, the recording interaction SHALL ask the candidate to press the control that plays it, and SHALL NOT count the time until they do towards the 20 seconds of "Preparation after what is heard". Its words SHALL NOT change as the media starts, so that nothing is announced over it.
+
+#### Scenario: Question that waits for a screen reader
+- **WHEN** a candidate for whom the media waits reaches the item, and presses "Play" after 30 seconds
+- **THEN** the recording interaction says until then, and while the media plays, to press "Play" and that the preparation starts after the recording, and starts the preparation once the media has played to its end
 
 ### Requirement: Counts stretched by additional time
 The recording interaction SHALL multiply both its counts by the time multiplier of the additional testing time the attempt's PNP document declares, and SHALL leave them as stated where it declares additional minutes, which give no ratio.

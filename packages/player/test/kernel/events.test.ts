@@ -1,6 +1,9 @@
 import { UnreadableSavesError } from "@provatia/attempt-controller";
 import { nextEvent } from "@provatia/browser-testing/events";
-import { whenShown } from "@provatia/browser-testing/shadow-roots";
+import {
+  focusedElement,
+  whenShown,
+} from "@provatia/browser-testing/shadow-roots";
 import { ProblemError } from "@provatia/kernel-client";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
@@ -91,6 +94,14 @@ test("the player tells the host why when the kernel refuses the candidate sessio
     status: 401,
     problem: { code: "unauthenticated" },
   });
+});
+
+test("a host that asks for the focus as the player tells of the attempt has it go to the first question", async () => {
+  const element = await openPlayer(PLANETS);
+  element.addEventListener(AttemptLoadedEvent.type, () => {
+    element.focusQuestion();
+  });
+  await expect.poll(() => focusedElement()?.getAttribute("part")).toBe("item");
 });
 
 test("the player tells the host of a refused candidate session token after the failure the attempt opened with", async () => {

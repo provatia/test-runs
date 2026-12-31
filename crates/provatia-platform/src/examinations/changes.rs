@@ -34,6 +34,7 @@ use super::context::{self, ContextError, values_patch_schema};
 use super::endpoints::{ExaminationView, closed, found, unknown, viewed};
 use super::held;
 use super::kernel_requests::{self, Asked, KernelRequest};
+use super::offered_test::scored_by;
 use super::part_schedule::{self, ScheduledPart};
 use super::practice::ReleaseNeeds;
 use super::rank::{self, UpdateRank};
@@ -54,6 +55,7 @@ use crate::api::change::{Access, Changed, authorize, change};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::cohort_scoring::ability_items::list_unfit;
 use crate::cohort_scoring::{self, settings as cohort_settings};
 use crate::content::deletion;
 use crate::content::test_templates::made_tests;
@@ -201,7 +203,8 @@ pub(crate) struct ExaminationChange {
     #[schema(schema_with = context_values_schema)]
     pub(crate) context_values: Option<Value>,
     /// The cohort scores it states, each of a test outcome of its own, in the
-    /// place of those it stated, until the first release. The score from
+    /// place of those it stated, until the first release. Once an attempt of
+    /// it has started, they leave out no `target` of those. The score from
     /// elsewhere that an entry holds of a `target` they add is removed.
     #[schema(nullable = false)]
     pub(crate) cohort_scores: Option<Vec<CohortScore>>,
@@ -336,9 +339,9 @@ impl ExaminationSettings {
     ///
     /// # Errors
     ///
-    /// Refuses times that do not make a window, marking settings that do
-    /// not go together, values of context variables that are none, and a
-    /// rank at fault.
+    /// Refuses times that do not make a window, marking settings that do not go
+    /// together, values of context variables that are none, a rank at fault,
+    /// and access needs that make no document of offered supports.
     fn changed_by(&self, change: &ExaminationChange) -> Result<Self, ChangeError> {
         let (mut given, change) = (self.clone(), change.clone());
         set(&mut given.title, change.title);
@@ -573,8 +576,8 @@ fn end(ends_at: Option<OffsetDateTime>) -> member::Change<OffsetDateTime> {
             ("ETag" = String, description = "The entity tag of what a change of the examination changes"),
         )),
         (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores, `content:read`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`"),
-        (status = 409, description = "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`"),
-        (status = 422, description = "A member is unknown or invalid, the times changed make no window, or one that does not hold the hours of a room, named as `/rooms/0/closes_at`, a room renamed is none of the examination, named as `/rooms/0/renamed_from`, or takes the name of another, named as `/rooms/0/name`, a Browser Exam Key of a draft was listed before another configuration was downloaded, named as `/browser_exam_keys/0`, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`"),
+        (status = 409, description = "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, or cohort scores without the target of one it states, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`"),
+        (status = 422, description = "A member is unknown or invalid, the times changed make no window, or one that does not hold the hours of a room, named as `/rooms/0/closes_at`, a room renamed is none of the examination, named as `/rooms/0/renamed_from`, or takes the name of another, named as `/rooms/0/name`, a Browser Exam Key of a draft was listed before another configuration was downloaded, named as `/browser_exam_keys/0`, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, the item bank lacks the version of it that a setting is checked against, named as `/test_version`, or the kernel refuses the end, as one not in the future: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -888,6 +891,21 @@ async fn check_with_test(
     if states_scores || test_changed && !given.cohort_scores.is_empty() {
         cohort_settings::check(state, organization, &given, states_scores).await?;
     }
+    // The publication checks the questions of a draft.
+    if states_scores && let Some(delivery) = &read.delivery {
+        let client = kernel::client(state, organization).await?;
+        let delivery = client.get_delivery(delivery).await;
+        let replaced = delivery
+            .map_err(|error| kernel::failure(&error))?
+            .replacements;
+        let (test, version) = scored_by(&read);
+        let unfit = list_unfit(&client, &given.cohort_scores, (&test, version), &replaced).await;
+        let unfit = unfit.map_err(|error| kernel::failure(&error))?;
+        if !unfit.is_empty() {
+            let faults = cohort_settings::faults(unfit).collect();
+            return Err(RequestError::Invalid(faults).into());
+        }
+    }
     held::check(state, organization, &given).await
 }
 
@@ -1161,5 +1179,34 @@ async fn permitted(
             ),
         ));
     }
+    refuse_taken_out(transaction, examination, &given.cohort_scores).await?;
     Ok(given)
+}
+
+/// Refuses `given` where they leave out the target of a cohort score that
+/// `examination` states and an attempt of it has started: a result may hold
+/// that score, and would await no other.
+async fn refuse_taken_out(
+    transaction: &mut PgConnection,
+    examination: &Examination,
+    given: &[CohortScore],
+) -> Result<(), ApiError> {
+    let taken_out = examination
+        .settings
+        .cohort_scores
+        .iter()
+        .find(|held| given.iter().all(|given| given.target != held.target));
+    if let Some(score) = taken_out
+        && entries::load_any_started(transaction, examination.id).await?
+    {
+        return Err(ApiError::new(
+            Code::AttemptStarted,
+            format!(
+                "an attempt of the examination {} has started, so the cohort score of {} is not \
+                 taken out",
+                examination.id, score.target
+            ),
+        ));
+    }
+    Ok(())
 }

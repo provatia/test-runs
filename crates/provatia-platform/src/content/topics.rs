@@ -20,6 +20,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
 use crate::api::problem::{ApiError, KernelProblems};
+use crate::kernel::SETTLING_TIME;
 use crate::records::{AuditRecord, unconfirmed};
 use crate::state::ApiState;
 
@@ -110,6 +111,7 @@ pub(crate) async fn update(
         authenticated.staff_actor(),
         &key,
         &AuditRecord::new("content.classify_unconfirmed", &content),
+        SETTLING_TIME,
         client.change_topic(&content, topic.as_deref(), &held.tag),
     )
     .await?

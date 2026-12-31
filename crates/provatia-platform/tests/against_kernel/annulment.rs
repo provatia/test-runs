@@ -17,7 +17,7 @@ use crate::support::{
 
 /// The planets package whose question `I2`, `faulty`, is worth 5 points, for
 /// the choice `key` alone.
-fn faulty(key: &str) -> Vec<(String, Vec<u8>)> {
+pub(crate) fn faulty(key: &str) -> Vec<(String, Vec<u8>)> {
     let question = format!(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="faulty" title="Oxide" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
@@ -48,7 +48,7 @@ fn faulty(key: &str) -> Vec<(String, Vec<u8>)> {
 /// An examination of [`faulty`] with the key `B` and `entries` entries, the
 /// first of whose candidates have ended their attempts, each having answered the
 /// question with that of `choices`, `None` for one who never opened it.
-async fn sat(entries: usize, choices: &[Option<&str>]) -> Rescored {
+pub(crate) async fn sat(entries: usize, choices: &[Option<&str>]) -> Rescored {
     let mut members = open_window();
     members["candidates_read"] = json!("score");
     members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": false });
@@ -80,7 +80,7 @@ async fn started(published: &Published, entry: provatia_platform::id::EntryId) -
 }
 
 /// The identifier of the item with the QTI identifier `qti_identifier`.
-async fn item_of(rescored: &Rescored, qti_identifier: &str) -> String {
+pub(crate) async fn item_of(rescored: &Rescored, qti_identifier: &str) -> String {
     let content = rescored
         .published
         .instance
@@ -95,7 +95,7 @@ async fn item_of(rescored: &Rescored, qti_identifier: &str) -> String {
 }
 
 /// What annuls `item`.
-fn annulment(item: &str) -> Value {
+pub(crate) fn annulment(item: &str) -> Value {
     json!({ "item": item, "annulled": true, "reason": "B and C are both right" })
 }
 
@@ -108,7 +108,7 @@ async fn reach(rescored: &Rescored, item: &str) -> Value {
 }
 
 /// Waits until `count` rescorings have ended.
-async fn ended(rescored: &Rescored, count: usize) {
+pub(crate) async fn ended(rescored: &Rescored, count: usize) {
     within(Duration::from_secs(30), async || {
         rescored_events(&rescored.published).await.len() == count
     })
@@ -328,11 +328,39 @@ async fn a_question_that_a_person_marks_is_not_annulled() {
     assert_eq!(rescored.recorded().await, (0, 0));
 }
 
+/// A session of the results role, and the secret of a program that reads
+/// results.
+async fn readers_of_results(published: &Published, administrator: &str) -> [String; 2] {
+    let role = published
+        .staff_session("fitri@example.org", &[Role::Results])
+        .await;
+    let program: Value = published
+        .instance
+        .platform_credential(administrator, &["results:read"])
+        .await;
+    [
+        role,
+        program["secret"].as_str().expect("a secret").to_owned(),
+    ]
+}
+
+/// The title of what was corrected last since `published`, as counting its
+/// release tells each of `readers`.
+async fn titles_told(published: &Published, readers: &[String; 2]) -> [Option<Value>; 2] {
+    let [role, program] = readers;
+    let path = format!("/v1/examinations/{}/release", published.examination);
+    let of_role = published.instance.read(&path, role).await;
+    let request = published.instance.request(Method::GET, &path);
+    let of_program: Value = request.bearer_auth(program).send_checked().await.json();
+    [of_role, of_program].map(|counted| counted["corrected_content"][0].get("title").cloned())
+}
+
 /// platform/rescoring#Question annulled in session A
 /// platform/rescoring#Question annulled in both
 /// platform/rescoring#Question corrected after it was annulled elsewhere
 /// platform/results-release#Key corrected before the release
 /// platform/results-release#Question annulled in the other session
+/// platform/results-release#Titles that the results role is told
 /// platform/examinations#Question annulled in the morning
 /// platform/examinations#Annulled question read by an invigilator
 #[tokio::test]
@@ -376,12 +404,7 @@ async fn a_question_annulled_in_one_session_is_named_in_the_others_until_it_is_t
 
     let path = format!("/v1/examinations/{session_a}/rescoring");
     let accepted = instance.post(&path, administrator, &annulment(&item)).await;
-    assert_eq!(
-        accepted.status(),
-        StatusCode::ACCEPTED,
-        "{}",
-        accepted.text()
-    );
+    assert_eq!(accepted.status(), StatusCode::ACCEPTED);
     ended(&session_b, 1).await;
 
     let mut listed = annulled_there(&published.examination).await;
@@ -400,6 +423,11 @@ async fn a_question_annulled_in_one_session_is_named_in_the_others_until_it_is_t
     let named = |annulled: bool| json!([{ "id": item, "kind": "item", "title": "Oxide", "annulled": annulled }]);
     let count = async || read(&published.examination, "/release").await["corrected_content"].take();
     assert_eq!(count().await, named(true));
+    let readers = readers_of_results(published, administrator).await;
+    assert_eq!(
+        titles_told(published, &readers).await,
+        [Some(json!("Oxide")), None]
+    );
     assert_eq!(
         in_session_a(read(&draft, "").await).await,
         json!([session_a, 3, 1, ["Oxide"]])
@@ -432,6 +460,7 @@ async fn a_question_annulled_in_one_session_is_named_in_the_others_until_it_is_t
         Vec::<Value>::new()
     );
     assert_eq!(count().await, named(false));
+    assert_eq!(titles_told(published, &readers).await, [None, None]);
 
     let version = session_b.version_in(&faulty("C"), "faulty").await;
     let rescored = session_b.rescore(&version, "corrected").await;

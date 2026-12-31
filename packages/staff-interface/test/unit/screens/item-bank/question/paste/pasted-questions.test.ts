@@ -358,6 +358,52 @@ test("keys are of the questions between them and the keys before", () => {
   ]);
 });
 
+/** platform/staff-interface/questions#Keys beneath the headings of the parts */
+test("keys beneath the heading of a part are of its questions, however many the lines of another part are", () => {
+  const essays = ["B. URAIAN", "1. Jelaskan hujan!", "2. Sebutkan 3 awan!"];
+  const guides = ["B. Uraian:", "1. Air menguap.", "2. Sirus."];
+  const [first, second] = [WITHOUT_KEYS.slice(0, 6), WITHOUT_KEYS.slice(3, 6)];
+  const asked = [
+    "unread: A. PILIHAN GANDA",
+    ...withKeys("B", "A", "").slice(0, 2),
+    "unread: B. URAIAN 1. Jelaskan hujan! 2. Sebutkan 3 \u2026",
+  ];
+  for (const heading of [["A. Pilihan Ganda"], []]) {
+    expect(
+      read(
+        ...["A. PILIHAN GANDA", ...first, ...essays],
+        ...["KUNCI JAWABAN", ...heading, "1. B", "2. A", ...guides],
+      ),
+    ).toEqual([...asked, "unread: B. Uraian: 1. Air menguap. 2. Sirus."]);
+  }
+  expect(
+    read(
+      ...["BAGIAN 1", ...first, "BAGIAN 2", ...first, "BAGIAN 3", ...second],
+      ...["KUNCI JAWABAN", "BAGIAN 1", "1. B 2. A", "BAGIAN 2", "1. A", "2. B"],
+      ...["BAGIAN 3", "1. A 2. B"],
+    ),
+  ).toEqual([
+    "unread: BAGIAN 1",
+    ...withKeys("B", "A", "").slice(0, 2),
+    "unread: BAGIAN 2",
+    ...withKeys("A", "B", "").slice(0, 2),
+    "unread: BAGIAN 3",
+    "Blue? | A Neptune, B Mars | B",
+    "unread: BAGIAN 3 1. A",
+  ]);
+  expect(
+    read(
+      ...["BAGIAN 1", ...first, "BAGIAN 2", "Jodohkan!", "1. Io", "2. Mars"],
+      ...["KUNCI JAWABAN", "BAGIAN 2", "1. B 2. A"],
+    ),
+  ).toEqual([
+    "unread: BAGIAN 1",
+    ...withKeys("?", "?", "").slice(0, 2),
+    "unread: BAGIAN 2 Jodohkan! 1. Io 2. Mars",
+    "unread: KUNCI JAWABAN 1. B 2. A",
+  ]);
+});
+
 /** platform/staff-interface/questions#Statements that look like keys */
 test("numbered letters in the text of a question, or in an explanation, are no keys", () => {
   expect(

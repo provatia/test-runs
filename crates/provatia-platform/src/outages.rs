@@ -59,7 +59,8 @@ async fn note(pool: &PgPool) -> Result<(), sqlx::Error> {
     transaction.commit().await?;
     let told = json!(outage);
     log::warning(
-        "no instance served; what an examination had left of its hours, it has after the outage",
+        "no instance served, or the database's clock was set forward; what an examination had left of its hours, it \
+         has after that: after a clock set forward, staff set them back in its settings",
         [
             ("began_at", told["began_at"].clone()),
             ("ended_at", told["ended_at"].clone()),

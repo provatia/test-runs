@@ -68,7 +68,7 @@ administratorTest(
       page.getByRole("combobox", { name: strings.account.language }),
     ).toBeVisible();
 
-    await page.locator("input[name=code]").fill("123 456");
+    await page.locator("input[name=code]").fill("\u{202A}123 456\u{202C}");
     await expect(page.locator("input[name=code]")).toHaveValue("123456");
   },
 );
