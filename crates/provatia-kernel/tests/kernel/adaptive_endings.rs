@@ -7,7 +7,7 @@ use provatia_service_testing::wait_for_locks;
 use provatia_test_cat_engine::{Injection, Operation, Received, SectionSettings, TestCatEngine};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
-use sqlx::{PgPool, Postgres, Transaction};
+use sqlx::PgPool;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -16,7 +16,7 @@ use crate::support::adaptive::{
     answer_and_move, delivery_request, due_now, engine_credentials, imported_test, presented,
     queued_end_sessions, two_stages,
 };
-use crate::support::{CANDIDATE, CandidateAttempt, end_now, intervene, poll};
+use crate::support::{CANDIDATE, CandidateAttempt, end_now, hold_commits, intervene, poll};
 
 /// The ending call of `database`, once it has failed `failures` times in a
 /// row: how many times it has, and how long after its first failure it is due.
@@ -191,29 +191,6 @@ async fn a_closed_delivery_ends_its_sections_once_its_last_open_attempt_complete
     );
 }
 
-/// Has each completion of an attempt on `database` wait, as it commits,
-/// until the transaction returned ends.
-async fn hold_completions(database: &PgPool) -> Transaction<'static, Postgres> {
-    // A deferred constraint trigger runs at the commit, after every
-    // statement of the transaction.
-    sqlx::raw_sql(
-        "CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$
-         BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NULL; END $$;
-         CREATE CONSTRAINT TRIGGER test_wait AFTER INSERT ON results
-             DEFERRABLE INITIALLY DEFERRED
-             FOR EACH ROW EXECUTE FUNCTION test_wait();",
-    )
-    .execute(database)
-    .await
-    .expect("the trigger is created");
-    let mut transaction = database.begin().await.expect("the transaction opens");
-    sqlx::query("SELECT pg_advisory_xact_lock(1)")
-        .execute(&mut *transaction)
-        .await
-        .expect("the lock is taken");
-    transaction
-}
-
 /// kernel/adaptive-delivery#Last attempts completed at once
 #[tokio::test]
 async fn the_last_open_attempts_completed_at_once_end_the_sections_once() {
@@ -227,7 +204,7 @@ async fn the_last_open_attempts_completed_at_once_end_the_sections_once() {
     assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
 
     let database = first.tenant.database();
-    let held = hold_completions(&database).await;
+    let held = hold_commits(&database, "INSERT ON results").await;
     let (one, other, ()) = tokio::join!(
         intervene(client, &first.id, "termination", None),
         intervene(client, &second.id, "termination", None),

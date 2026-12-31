@@ -10,8 +10,15 @@ import type { FirstStrings, Language, Locale } from "../../locales/locale.ts";
 import type { ToldTurn } from "../pages.ts";
 import { platformNow } from "../platform-clock.ts";
 import type { TurnRefusal } from "../views.ts";
+import { askTime } from "./ask-time.ts";
 
 const MINUTE_MILLISECONDS = 60_000;
+
+/**
+ * How far the device's clock may be from where a timer has it before it is
+ * taken to have been set, or the device to have slept. Chosen, not measured.
+ */
+const SLACK_MILLISECONDS = 5_000;
 
 /**
  * `instant` on the clock of the browser, as `language` writes it, and today
@@ -69,7 +76,9 @@ export function shownWait(minutes: number, language: Language): string {
  * A line that says how long it is until the turn that begins at `instant`,
  * which holds on a computer whose time zone is not that of the room. It is
  * written anew each minute while it is in the page, and stands in no status,
- * which would have a screen reader say it each time.
+ * which would have a screen reader say it each time. Once the clock of the
+ * device was set meanwhile, or the device slept, it stays as it is until the
+ * platform has told its time.
  */
 function turnAhead(
   instant: string,
@@ -77,20 +86,30 @@ function turnAhead(
 ): HTMLElement {
   const line = document.createElement("p");
   line.id = "ahead";
-  const write = () => {
+  const write = (isTimeKnown: boolean) => {
     const left = Math.max(0, Date.parse(instant) - platformNow());
-    line.textContent = entry.begins(
-      shownWait(Math.ceil(left / MINUTE_MILLISECONDS), language),
-    );
-    if (left > 0) {
-      whenShownAfter(left % MINUTE_MILLISECONDS || MINUTE_MILLISECONDS, () => {
-        if (line.isConnected) {
-          write();
-        }
-      });
+    if (isTimeKnown) {
+      line.textContent = entry.begins(
+        shownWait(Math.ceil(left / MINUTE_MILLISECONDS), language),
+      );
+      if (left === 0) {
+        return;
+      }
     }
+    const wait = left % MINUTE_MILLISECONDS || MINUTE_MILLISECONDS;
+    const dueAt = Date.now() + wait;
+    whenShownAfter(wait, () => {
+      if (!line.isConnected) {
+        return;
+      }
+      if (isTimeKnown && Math.abs(Date.now() - dueAt) < SLACK_MILLISECONDS) {
+        write(true);
+      } else {
+        void askTime().then(write);
+      }
+    });
   };
-  write();
+  write(true);
   return line;
 }
 

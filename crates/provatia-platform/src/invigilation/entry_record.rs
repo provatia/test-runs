@@ -28,7 +28,7 @@ use crate::examinations::moves::{self, Move};
 use crate::examinations::offered_test::numbering_of;
 use crate::examinations::withdrawals::{self, Withdrawal};
 use crate::id::{EntryId, ExaminationId};
-use crate::kernel::REQUESTS_AT_ONCE;
+use crate::kernel::{REQUESTS_AT_ONCE, if_held};
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, RecordedAdmission};
 use crate::staff::assignments;
@@ -307,7 +307,8 @@ pub(crate) async fn get(
     if let Some(client) = client {
         let trails: Vec<Vec<Happening>> = stream::iter(attempts)
             .map(async |attempt| {
-                let trail = interventions::trail(&client, &attempt).await?;
+                let trail = if_held(interventions::trail(&client, &attempt).await)?;
+                let trail = trail.unwrap_or_default();
                 let told = of_attempt(&attempt, trail, &asked, closed_by);
                 Ok::<_, provatia_kernel_client::RequestError>(told)
             })

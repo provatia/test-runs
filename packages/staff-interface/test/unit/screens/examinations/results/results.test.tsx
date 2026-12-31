@@ -1408,6 +1408,69 @@ test("the result of an attempt says how far a rescoring is, and shows what it ch
   expect(host.textContent).not.toContain(WORDS.rescoringProgress(1, 2, 0));
 });
 
+/** platform/staff-interface/results#Rescoring begun while a result is open */
+test("the open result of an attempt gives up its score once a colleague's rescoring has begun, also one that ends between two readings", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  let score: number | undefined = 3;
+  let of: object = {};
+  answerRequests((path) =>
+    path.startsWith("/v1/attempts/")
+      ? {
+          ...CORRECTED.attempts[0],
+          ...RESULT,
+          ...(score === undefined ? { status: "awaiting_rescoring" } : {}),
+          candidate_outcomes: [
+            {
+              identifier: "SCORE",
+              ...(score === undefined
+                ? {}
+                : { value: { base: { float: score } } }),
+            },
+          ],
+        }
+      : { ...CLOSED, ...of },
+  );
+  const { host } = showScreen(
+    <AttemptResult
+      examination="exm_1"
+      id="att_1"
+      scopes={["results:read", "examinations:read"]}
+    />,
+  );
+  const shows = async (total: string) => {
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain(`${WORDS.total}${total}`);
+    });
+  };
+  await shows("3");
+
+  score = undefined;
+  of = {
+    rescoring: {
+      attempts_rescored: 0,
+      attempts_remaining: 2,
+      attempts_skipped: 0,
+    },
+  };
+  await vi.advanceTimersByTimeAsync(15_000);
+  await shows(WORDS.awaited);
+  expect(host.textContent).toContain(WORDS.rescoringProgress(0, 2, 0));
+
+  const ended = { scores_changed: 1, ranks_changed: 0 };
+  score = 2;
+  of = { last_rescoring: { ...ended, ended_at: "2027-02-03T10:00:00Z" } };
+  await vi.advanceTimersByTimeAsync(2000);
+  await shows("2");
+
+  score = 1;
+  of = { last_rescoring: { ...ended, ended_at: "2027-02-03T11:00:00Z" } };
+  await vi.advanceTimersByTimeAsync(15_000);
+  await shows("1");
+});
+
 /**
  * platform/rescoring#End the assessment platform has not read
  * platform/staff-interface/results#Results that kept a score

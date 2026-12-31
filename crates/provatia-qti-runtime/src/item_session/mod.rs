@@ -552,13 +552,20 @@ impl ItemSession {
     /// Whether what an expression of a test reads of `variable` rests on a
     /// score that nobody has given, as [`ItemSession::unsettled_outcomes`]
     /// says, or is a response that is lost, or a built-in variable, which was
-    /// lost with it.
-    pub(crate) fn is_unsettled(&self, content: &ItemContent, variable: &Identifier) -> bool {
-        let is_of_the_candidate = || {
+    /// lost with it, or, where the item is `in_adaptive`, a section whose CAT
+    /// engine may have set it, a variable that nothing declares.
+    pub(crate) fn is_unsettled(
+        &self,
+        content: &ItemContent,
+        in_adaptive: bool,
+        variable: &Identifier,
+    ) -> bool {
+        let is_lost = || {
             self.responses.contains_key(variable)
                 || BuiltIn::from_token(variable.as_str()).is_some()
+                || in_adaptive && self.variable_type(content, variable).is_none()
         };
-        self.lacks_responses(content) && is_of_the_candidate()
+        self.lacks_responses(content) && is_lost()
             || self.unsettled_outcomes(content).contains(variable)
     }
 

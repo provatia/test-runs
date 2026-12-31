@@ -64,7 +64,8 @@ GRANT SELECT, INSERT, DELETE,
     TO provatia_platform_organization;
 
 -- What a result held before the rescorings that have not ended: its numeric
--- outcomes, as entry_attempts keeps them, whether it awaited a mark, and the
+-- outcomes, as entry_attempts keeps them, NULL where they did not count, as
+-- while its cohort score was being computed, whether it awaited a mark, and the
 -- rank of its entry, where the entry was ranked by it. No key leads from here,
 -- or from rescoring_changes, to an entry, as none does from entry_ranks.
 CREATE TABLE results_before_rescoring (

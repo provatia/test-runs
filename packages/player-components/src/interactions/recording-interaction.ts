@@ -269,7 +269,7 @@ class ProvatiaRecordingInteraction
   #stream: MediaStream | undefined;
   /** How loud the microphone is, where the browser measures it. */
   #loudness: Loudness | undefined;
-  /** Whether nobody has been heard since the recording began. */
+  /** Whether nobody has been heard for {@link UNHEARD_SECONDS} of the recording. */
   #isUnheard = false;
   /** The recording under way. */
   #recording: Recording | undefined;

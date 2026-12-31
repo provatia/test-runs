@@ -11,10 +11,19 @@ const HEARD = 0.001;
 const SAMPLES = 32_768;
 
 /**
- * How long the browser may take to begin measuring, in milliseconds. Whoever
- * speaks is heard after that too.
+ * How much it may miss, in seconds, as while the browser begins to measure.
+ * Whoever speaks is heard after that too.
  */
-const STARTING_MILLISECONDS = 1000;
+const MISSED_SECONDS = 1;
+
+/**
+ * Has the context play nothing, so that its clock waits for no sound output,
+ * in a browser that knows the option, as Chromium does. TypeScript's DOM does
+ * not know it.
+ */
+const PLAYS_NOTHING: AudioContextOptions & { sinkId: { type: "none" } } = {
+  sinkId: { type: "none" },
+};
 
 /**
  * How loud what the microphone gives is, of which nothing is kept or sent. It
@@ -26,17 +35,16 @@ export class Loudness {
   readonly #context: AudioContext;
   readonly #analyser: AnalyserNode;
   readonly #samples = new Float32Array(SAMPLES);
-  #begunAt = 0;
   /** The time of the context up to which it has listened, once it has. */
   #listenedTo: number | undefined;
-  /** Whether it has listened to all that came, once it had started. */
+  /** Whether it has missed no more than {@link MISSED_SECONDS} allows. */
   #isWhole = true;
-  /** The time of the context since which it has missed nothing. */
-  #wholeSince = 0;
+  /** Since when it has missed no more than that, in seconds by either clock. */
+  #wholeSince = { page: 0, context: 0 };
   #loudest = 0;
 
   private constructor(stream: MediaStream) {
-    this.#context = new AudioContext();
+    this.#context = new AudioContext(PLAYS_NOTHING);
     this.#analyser = this.#context.createAnalyser();
     this.#analyser.fftSize = SAMPLES;
     this.#context.createMediaStreamSource(stream).connect(this.#analyser);
@@ -54,28 +62,25 @@ export class Loudness {
   /** Forgets what it heard, as a recording begins. */
   begin(): void {
     const { currentTime, state } = this.#context;
-    this.#begunAt = performance.now();
     this.#listenedTo = state === "running" ? currentTime : undefined;
     this.#isWhole = true;
-    this.#wholeSince = currentTime;
+    this.#wholeSince = this.#now;
     this.#loudest = 0;
   }
 
   /** Hears what came since the last time, which is to be soon after it. */
   listen(): void {
     const { currentTime, sampleRate, state } = this.#context;
-    if (state !== "running") {
-      this.#isWhole &&=
-        this.#listenedTo === undefined &&
-        performance.now() - this.#begunAt < STARTING_MILLISECONDS;
-      return;
-    }
     if (
-      currentTime - (this.#listenedTo ?? currentTime) >
-      SAMPLES / sampleRate
+      this.#missedSeconds > MISSED_SECONDS ||
+      currentTime - (this.#listenedTo ?? currentTime) > SAMPLES / sampleRate
     ) {
       this.#isWhole = false;
-      this.#wholeSince = currentTime;
+      this.#wholeSince = this.#now;
+    }
+    if (state !== "running") {
+      this.#isWhole &&= this.#listenedTo === undefined;
+      return;
     }
     this.#listenedTo = currentTime;
     this.#analyser.getFloatTimeDomainData(this.#samples);
@@ -85,22 +90,23 @@ export class Loudness {
   }
 
   /**
-   * The seconds to now of which it has missed nothing, where nothing louder
-   * than an empty room has come since the recording began, and 0 otherwise.
+   * The seconds that it has heard without a gap, where nothing louder than an
+   * empty room has come since the recording began, and 0 otherwise.
    */
   get unheardSeconds(): number {
-    return this.#listenedTo === undefined || this.#loudest >= HEARD
-      ? 0
-      : this.#listenedTo - this.#wholeSince;
+    return this.#loudest >= HEARD ? 0 : this.#heardSeconds;
   }
 
   /**
    * Whether nothing at all has come since the recording began, as from a
-   * microphone that is switched off: an empty room gives more.
+   * microphone that is switched off: an empty room gives more. Of a recording
+   * so short that it missed as much as it heard, it does not know.
    */
   get isEmpty(): boolean {
     return (
-      this.#isWhole && this.#listenedTo !== undefined && this.#loudest === 0
+      this.#isWhole &&
+      this.#loudest === 0 &&
+      this.#heardSeconds > this.#missedSeconds
     );
   }
 
@@ -108,5 +114,29 @@ export class Loudness {
   close(): void {
     // One that is closed already is left as it is.
     this.#context.close().catch(() => undefined);
+  }
+
+  /** The time by the clock of the page and by that of the context. */
+  get #now() {
+    return {
+      page: performance.now() / 1000,
+      context: this.#context.currentTime,
+    };
+  }
+
+  /** The seconds that it has heard since. */
+  get #heardSeconds(): number {
+    const { context } = this.#wholeSince;
+    return (this.#listenedTo ?? context) - context;
+  }
+
+  /**
+   * The seconds that it has missed since, by which the clock of the context
+   * fell behind that of the page: it stands still while the browser opens the
+   * sound output, though the context says that it runs.
+   */
+  get #missedSeconds(): number {
+    const { page, context } = this.#now;
+    return page - this.#wholeSince.page - (context - this.#wholeSince.context);
   }
 }

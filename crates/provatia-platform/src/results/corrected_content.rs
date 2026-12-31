@@ -207,10 +207,14 @@ pub(crate) async fn list(
         limit: Some(page.limit()),
         cursor: cursor.as_ref(),
     };
-    let corrected = client
-        .list_corrected_content(&delivery, &query)
-        .await
-        .map_err(|error| kernel::failure(&error))?;
+    let corrected = client.list_corrected_content(&delivery, &query).await;
+    // A delivery deleted since is scored by nothing.
+    let Some(corrected) = kernel::if_held(corrected)? else {
+        return Ok(Json(Page {
+            data: Vec::new(),
+            next_cursor: None,
+        }));
+    };
     let stored_as = |content: &kernel_client::CorrectedContent| {
         let version = format!("{}/versions/{}", content.id, content.version);
         [version, content.root.to_string()]

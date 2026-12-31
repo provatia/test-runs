@@ -82,6 +82,9 @@ export const ENGLISH = {
    */
   changedMeanwhile: (now?: string) =>
     `This was ${now === undefined ? "changed" : now === "" ? "emptied" : `changed to “${now}”`} after you opened it. Saving puts yours in its place.`,
+  /** The way to the result of `name`, or of whoever a refusal concerns. */
+  resultOf: (name?: string) =>
+    name === undefined ? "The result it concerns" : `The result of ${name}`,
   /** What each problem of the API means to who meets it. */
   problems: {
     administrator_required:
@@ -170,6 +173,8 @@ export const ENGLISH = {
       "This response is not marked yet, or its score is still being stored, so its score cannot be changed yet.",
     results_released:
       "Results were released, so what candidates see stays as it is.",
+    source_missing:
+      "Someone whose result is released lacks a score that cohort scores are computed from, so computing them again would change those of everyone else. First give them that score, or withdraw them.",
     temporarily_unavailable: "It is too busy to answer now. Try again.",
     test_not_assembled:
       "This test was not assembled here. Only its questions can be exchanged.",

@@ -35,6 +35,7 @@ use crate::api::kernel::{self, ShownStimulus};
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::candidates;
+use crate::cohort_scoring;
 use crate::content::outcome_labels::label_of;
 use crate::content::readings;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryState};
@@ -428,6 +429,7 @@ pub(crate) async fn get(
     };
     let withdrawals = withdrawals::list(&mut transaction, &[entry.id]).await?;
     let annulments = annulments::list(&mut transaction, examination.id).await?;
+    let compared = cohort_scoring::list_compared(&mut transaction, &examination).await?;
     let marked = marking::list_by_attempt(&mut transaction, &attempt).await?;
     let marks = if held.contains(&Scope::MarksRead) {
         MarksOfResponse::load_of_each(&mut transaction, &marked).await?
@@ -444,7 +446,7 @@ pub(crate) async fn get(
     let (offered, description, earlier) = tokio::try_join!(
         described(&state, &client, organization, &examination),
         state.descriptions.of_test(&client, organization, scored_by),
-        revisions::read_earlier(&client, &attempt, &result),
+        revisions::read_before(&client, &attempt, result.revision),
     )
     .map_err(|error| kernel::failure(&error))?;
     let with_answers = reads_answers(&held, &examination);
@@ -475,7 +477,7 @@ pub(crate) async fn get(
         withdrawals,
         status,
         cancellable,
-        candidate_outcomes: outcomes_read(&description, &result.test_outcomes, awaited),
+        candidate_outcomes: outcomes_read(&description, &result.test_outcomes, awaited, &compared),
         rank,
         report_number: reports.remove(&attempt),
         outcomes: outcomes(&result.test_outcomes, awaited, &description),

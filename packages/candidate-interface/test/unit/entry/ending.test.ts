@@ -79,6 +79,26 @@ test("the end of an attempt has the hour of the platform's clock, on a device wh
   expect(held.views.at(-1)).toMatchObject({ page: "end", endedAt: ended });
 });
 
+/** platform/candidate-interface#Clock set right during an attempt */
+test("the hour of the end is told by the platform's answer after it, where the device's clock was set during the attempt", async () => {
+  const now = vi.mocked(platformNow);
+  onTestFinished(() => {
+    now.mockReset();
+  });
+  // As the platform's last answer has it, a day behind.
+  now.mockImplementation(() => Date.now() - 86_400_000);
+  const held = await taking();
+  const answered = later<CandidateEntry>();
+  held.endpoints.follow.mockReturnValueOnce(answered.answer);
+  const ended = new Date().toISOString();
+  const completed = held.flow.complete("ended", true);
+  await vi.advanceTimersByTimeAsync(90_000);
+  now.mockImplementation(() => Date.now());
+  answered.give(ok(COMPLETED));
+  await completed;
+  expect(held.views.at(-1)).toMatchObject({ page: "end", endedAt: ended });
+});
+
 /** platform/candidate-interface#Attempt terminated by the close */
 test("a terminated attempt is said to be over once the assessment platform says that the close completed it", async () => {
   const held = await taking();

@@ -7,7 +7,7 @@ Defines how an examination is scored again with a corrected question, the correc
 ## Requirements
 
 ### Requirement: Rescoring an examination
-A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, and SHALL return the kernel's refusal.
+A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, and SHALL return the kernel's refusal. It SHALL refuse one as `specs/platform/cohort-scoring` "New scale while a released result lacks a score" says.
 
 #### Scenario: Wrong answer key
 - **WHEN** an administrator rescores a closed examination of 30 completed attempts with version 2 of the item `q7`, whose correct response differs from version 1's, and the rescoring ends
@@ -24,6 +24,10 @@ A request with `results:write` SHALL rescore a published or closed examination, 
 #### Scenario: Replacement the kernel refuses
 - **WHEN** an administrator rescores an examination with a version of `q7` that declares another response
 - **THEN** the assessment platform refuses with the kernel's reason, and no result changes
+
+#### Scenario: Rescored while a released result lacks a score
+- **WHEN** an administrator rescores an examination in which a released candidate's interview, which the cohort score counts, was set to none
+- **THEN** the assessment platform refuses with 409 and the code `source_missing`, naming the attempt, and no result changes
 
 #### Scenario: Answer of the kernel lost
 - **WHEN** the kernel accepts a rescoring with version 2 of the item `q7`, the assessment platform fails before it records it, and a second administrator rescores the examination with version 3 within 2 minutes
@@ -183,6 +187,10 @@ A request with `results:read` SHALL list each result whose score, or by which th
 #### Scenario: Score taken by a rescoring
 - **WHEN** the response processing of the version that the four are rescored with stops for Citra
 - **THEN** the list starts with Citra, with 3 and the rank 2 before and neither after
+
+#### Scenario: Cohort score at work as a rescoring is asked for
+- **WHEN** a released candidate is given another score for the interview, and an administrator asks for a rescoring that takes a point from them before their cohort score is computed from it
+- **THEN** the list holds them without a score before the rescoring, and with the one after it
 
 #### Scenario: Mark given while a rescoring runs
 - **WHEN** the result of an entry awaits a mark as the rescoring is asked for, and is final at its end

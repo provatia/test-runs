@@ -6101,7 +6101,7 @@
             }
           },
           "409": {
-            "description": "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`",
+            "description": "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, or cohort scores without the target of one it states, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6969,7 +6969,7 @@
             }
           },
           "409": {
-            "description": "The examination is not closed: `examination_not_closed`; an attempt awaits a mark, which `attempts` names: `result_not_final`; a computation of its cohort scores is at work: `cohort_scoring_in_progress`; or it states no cohort scores: `no_cohort_scores`",
+            "description": "The examination is not closed: `examination_not_closed`; an attempt awaits a mark, which `attempts` names: `result_not_final`; a released entry lacks the outcome that a score standardises, so that a new scale would move the scores of all others, and `attempts` names its attempt, to be given the score, or its entry withdrawn, first: `source_missing`; a computation of its cohort scores is at work: `cohort_scoring_in_progress`; or it states no cohort scores: `no_cohort_scores`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13641,7 +13641,7 @@
             }
           },
           "409": {
-            "description": "The examination is a draft: `examination_not_published`",
+            "description": "The examination is a draft: `examination_not_published`; or a released entry lacks the outcome that a cohort score standardises, so that the new scale would move the scores of all others, and `attempts` names its attempt, to be given the score, or its entry withdrawn, first: `source_missing`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21489,7 +21489,7 @@
           "candidate"
         ],
         "summary": "Look up a score report",
-        "description": "The score report of a number, read without a sign-in or a token, the number read without regard to case, spaces, or hyphens: while it is issued, the organisation's name, the examination's title, the candidate's name, the entry number, when the attempt completed, the outcomes with their labels, values, and ranges, when it was issued, and when it was signed again after a revocation; once it is withdrawn, when, and nothing else. It holds no reference. A number of no report, or of one erased, is the same 404.",
+        "description": "The score report of a number, read without a sign-in or a token, the number read without regard to case, spaces, or hyphens: while it is issued, the organisation's name, the examination's title, the candidate's name, the entry number, when the attempt completed, the outcomes with their labels, values, and ranges, when it was issued, when it was signed again after a revocation, and the number of the report it took the place of; once it is withdrawn, when, and whether a newer one of the same result is issued. It holds no reference. A number of no report, or of one erased, is the same 404.",
         "operationId": "look_up_score_report",
         "parameters": [
           {
@@ -28441,6 +28441,12 @@
           "identifier"
         ],
         "properties": {
+          "compared_with": {
+            "type": "integer",
+            "format": "int32",
+            "description": "With how many candidates of the examination the value compares, where it\nis a standardised cohort score.",
+            "minimum": 0
+          },
           "identifier": {
             "type": "string",
             "description": "The outcome's identifier, such as `SCORE`."
@@ -28582,6 +28588,11 @@
             "format": "date-time",
             "description": "When the attempt completed."
           },
+          "corrected_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When an outcome its candidate reads last changed from one value to\nanother after the release; absent where none did, and while the result\nis not final."
+          },
           "cut_short": {
             "type": "boolean",
             "description": "Whether a failure of the CAT engine that chose its items ended a part\nof it early."
@@ -28650,7 +28661,7 @@
           },
           "rank_to_come": {
             "type": "boolean",
-            "description": "Whether the entry's rank is still to come, in an examination whose\ncandidates read theirs: its result is not final, or not yet compared\nwith the others. `false` where the attempt that decides the rank was\nterminated, or its final result lacks the score that the rank compares\nfirst, which leaves the entry without one."
+            "description": "Whether the entry's rank is still to come, in an examination whose\ncandidates read theirs: its result is not final, or not yet compared\nwith the others. `false` where the attempt that decides the rank was\nterminated, its result is deleted, or its final result lacks the score\nthat the rank compares first, which leaves the entry without one."
           },
           "ranked_attempt": {
             "$ref": "#/components/schemas/DecidingAttempt",
@@ -28965,7 +28976,7 @@
           },
           "refused_since": {
             "$ref": "#/components/schemas/CohortScoringRefusal",
-            "description": "Why the scores of an attempt that changed since were refused, whose\nresult alone awaits them."
+            "description": "Why the scores of an attempt that it left out, or that changed since,\nwere refused, whose result alone awaits them."
           }
         }
       },
@@ -28978,15 +28989,11 @@
         "properties": {
           "attempt": {
             "$ref": "#/components/schemas/AttemptId",
-            "description": "With `source_missing` and `score_out_of_range`, and in\n`refused_since`: the attempt."
+            "description": "With `source_missing`: the attempt."
           },
           "code": {
             "$ref": "#/components/schemas/Refusal",
             "description": "The code."
-          },
-          "item": {
-            "type": "string",
-            "description": "With `item_parameters_missing`: the item, by its identifier in the\ntest."
           }
         }
       },
@@ -29091,6 +29098,26 @@
           "digital_material",
           "physical_material"
         ]
+      },
+      "ComparedScore": {
+        "type": "object",
+        "description": "With how many candidates a standardised score compares.",
+        "required": [
+          "target",
+          "candidates"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many candidates its scale was computed over, each by the last\nattempt that it covers.",
+            "minimum": 0
+          },
+          "target": {
+            "type": "string",
+            "description": "The test outcome that holds the score."
+          }
+        }
       },
       "Confirm": {
         "type": "object",
@@ -30418,7 +30445,7 @@
           },
           "state": {
             "type": "object",
-            "description": "The resource's state after the change."
+            "description": "The resource's state after the change; of an intervention in an\nattempt, with when it was asked for, `asked_at`. One whose answer from\nthe kernel was lost is recorded minutes later, perhaps after others\nthat were asked for after it."
           },
           "type": {
             "$ref": "#/components/schemas/EventType",
@@ -32073,9 +32100,23 @@
         "type": "object",
         "description": "The last computation of an examination's cohort scores.",
         "required": [
-          "ended_at"
+          "ended_at",
+          "bounded",
+          "compared"
         ],
         "properties": {
+          "bounded": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many candidates, none withdrawn, have a score that lay below the\nleast or above the greatest that its outcome declares, and that was\nwritten as that, those computed since by the same scale included."
+          },
+          "compared": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparedScore"
+            },
+            "description": "With how many candidates each standardised score compares, in the order\nof `cohort_scores`: none of a computation that was refused."
+          },
           "ended_at": {
             "type": "string",
             "format": "date-time",
@@ -32551,6 +32592,10 @@
                 },
                 "description": "The outcomes the candidate reads of the result."
               },
+              "replaces": {
+                "$ref": "#/components/schemas/ReplacedReport",
+                "description": "The report of the same result it took the place of, if any."
+              },
               "signed_again_at": {
                 "type": "string",
                 "format": "date-time",
@@ -32566,16 +32611,21 @@
           },
           {
             "type": "object",
-            "description": "It is withdrawn, and shows nothing else.",
+            "description": "It is withdrawn, and shows nothing of what it held.",
             "required": [
               "number",
               "withdrawn_at",
+              "replaced",
               "state"
             ],
             "properties": {
               "number": {
                 "type": "string",
                 "description": "Its number."
+              },
+              "replaced": {
+                "type": "boolean",
+                "description": "Whether a newer report of the same result is issued, whose number\nis not given here."
               },
               "state": {
                 "type": "string",
@@ -32914,7 +32964,7 @@
       },
       "Method": {
         "type": "string",
-        "description": "How a cohort score is computed.\n\n- `standardised`: The source outcome standardised over the cohort.\n- `irt_2pl`: The ability a two-parameter logistic model estimates from the\n  attempt's own answers and the items' parameters. An item left\n  without an answer counts as answered wrong, and one the attempt\n  was not given for nothing.",
+        "description": "How a cohort score is computed.\n\n- `standardised`: The source outcome standardised over the cohort.\n- `irt_2pl`: The ability from -4 to 4 that a two-parameter logistic model finds\n  likeliest, before which abilities are normally distributed around 0\n  with the standard deviation 1: the mode of the posterior. The model\n  has no constant 1.702 beside the discrimination, so that one\n  calibrated with it is stated times 1.702. An item is right at its\n  greatest score, and wrong below it and without an answer. One that\n  the attempt was not given, or that is annulled, counts for nothing.",
         "enum": [
           "standardised",
           "irt_2pl"
@@ -35043,7 +35093,7 @@
             "items": {
               "type": "string"
             },
-            "description": "With `result_not_final` of a computation of cohort scores: the\nattempts that await a mark."
+            "description": "With `result_not_final` of a computation of cohort scores: the\nattempts that await a mark; with `source_missing`: those that lack the\noutcome that one standardises."
           },
           "code": {
             "$ref": "#/components/schemas/ProblemCode",
@@ -35104,7 +35154,7 @@
       },
       "ProblemCode": {
         "type": "string",
-        "description": "The stable, machine-readable condition of a problem. Each code has one status, and the codes are ordered by status.\n\n- `malformed_request`: The path or the query cannot be decoded, or the body cannot be received\n  whole, is not JSON within its bounds, or, as a list to import, is not\n  UTF-8.\n- `unauthenticated`: No secret of the kind the endpoint takes, or one that is unknown,\n  expired, or used.\n- `sign_in_failed`: A sign-in is not accepted, whatever was wrong.\n- `missing_scope`: The staff session, or the platform credential, lacks the scope the\n  operation needs, which `detail` names.\n- `reauthentication_failed`: The password or the one-time password a staff member confirms who they\n  are with, or changes their password with, is wrong, whichever it is.\n- `confirmation_required`: The operation needs the staff member to have confirmed who they are, by\n  `POST /v1/me/confirmation`, within the last 10 minutes; nothing is\n  changed, and the request may be repeated after that with the same\n  `Idempotency-Key`.\n- `administrator_required`: The operation is an administrator's, and the staff session's staff\n  member holds no administrator role.\n- `not_assigned`: No assignment of the staff member covers what the request acts on, in an\n  examination with rooms, or an administrator chose others to mark the\n  examination.\n- `staff_member_required`: The operation is a staff member's own, as a signature, and the\n  request is a platform credential's.\n- `cross_origin_request`: A changing request with a staff session comes from another origin\n  than the assessment platform's.\n- `safe_exam_browser_required`: The examination is taken in Safe Exam Browser, and the request does not\n  carry the hashes of its keys; for an access code, `configuration` gives\n  where the browser reads the examination's configuration, unless it is\n  open with that already.\n- `organization_suspended`: The operator has suspended the organisation in the kernel, or is deleting\n  its tenant, so nothing that needs the kernel is served; once it is\n  reinstated, the request may be repeated.\n- `not_found`: No endpoint or resource at the path, or an identifier of another type.\n- `method_not_allowed`: No endpoint at the path takes the request's method; `Allow` names\n  those that one takes.\n- `request_timeout`: The body stopped arriving, or a short one did not arrive in time; the\n  request may be sent again.\n- `password_not_set`: No password was set through the sign-in link, so no enrolment in\n  two-step verification starts.\n- `enrollment_not_started`: No enrolment in two-step verification was started through the\n  sign-in link, so no code confirms one.\n- `email_address_in_use`: Another staff member of the installation has the email address,\n  compared without regard to case.\n- `last_administrator`: The change would leave the organisation without an active\n  administrator who has enrolled.\n- `staff_member_active`: The staff member is active, and the operation removes the name of one\n  who is deactivated.\n- `former_staff_member`: The staff member's name is removed, after which they are not changed,\n  reset, or activated.\n- `reference_in_use`: Another candidate record of the organisation has the reference.\n- `group_name_in_use`: Another group of the organisation has the name.\n- `photos_off`: The organisation holds no photos of its candidates, and the\n  operation stores one.\n- `photo_not_shown`: The photo of an entry's candidate is shown only from 24 hours before\n  the opening of its examination until the close.\n- `examination_closed`: The examination is closed, or its end has passed, and the operation\n  needs it a draft or published.\n- `examination_published`: The examination is published, and the operation needs it a draft.\n- `admission_closed`: The examination's `closes_at` has passed, or it is being closed, so\n  it admits no candidate to a new attempt.\n- `examination_changed`: The draft was changed while the kernel was asked for its delivery, or\n  what the candidates read while it was asked for a first release; or the\n  examination was closed as the withdrawal or the reinstatement of an\n  entry was asked for, which then needs something else; or what an entry\n  takes along to another examination, or the test that takes it, or the\n  test or the cohort scores that a change was checked against, were\n  changed meanwhile.\n- `examination_not_published`: The examination is a draft, and the operation needs it published.\n- `examination_not_closed`: The examination is not closed, and the operation needs it closed.\n- `room_not_finished`: A candidate in the room may still start an attempt, or has not\n  finished one, and the operation needs the room to be over.\n- `too_few_entries`: Fewer entries can be given another room than the request names.\n- `result_not_final`: An attempt of the entry has a result that awaits a mark or a cohort\n  score, or is in progress, so its results are not released; or, of a\n  computation of cohort scores, an attempt awaits a mark.\n- `rescoring_in_progress`: The examination is being rescored, or the kernel is not known to have\n  accepted or refused a rescoring of it: no result of it counts, of which\n  a file is asked for or a choice made.\n- `cohort_scoring_in_progress`: A computation of the examination's cohort scores is at work: no result\n  of it counts, of which a file is asked for, and no other is begun.\n- `no_cohort_scores`: The examination states no cohort scores to compute.\n- `results_not_released`: The candidate may read no result of the entry: none is released, or\n  the examination lets its candidates read none.\n- `reports_off`: The examination issues no score reports.\n- `report_not_printable`: The report holds letters that none of the fonts of the documents has.\n- `attempt_not_reviewable`: The examination lets its candidates read their score alone, so none\n  reviews an attempt.\n- `result_chosen`: The candidate kept or cancelled the result already, and the choice\n  does not change.\n- `choice_closed`: No result of the entry awaits its candidate's choice: the examination\n  offers none, or it is closed.\n- `results_released`: Results of the examination are released, so what its candidates read\n  does not change.\n- `examination_not_open`: The examination opens later, at the problem's `opens_at`, and the\n  entry has no open attempt.\n- `configuration_not_served`: The configuration of Safe Exam Browser is served to staff from 30\n  minutes before the examination opens until it closes.\n- `no_quit_password`: The examination is not taken in Safe Exam Browser, or is published\n  and its quit password was sealed under a key that is lost.\n- `attempt_limit_reached`: The entry has no open attempt, and has made as many attempts as the\n  examination allows.\n- `attempt_terminated`: Staff terminated the entry's last attempt, so it makes no other.\n- `entry_not_waiting`: The entry is not waiting for admission.\n- `entry_waiting`: The entry is waiting for admission, and the operation needs it not\n  to.\n- `attempt_open`: An attempt of the entry is open, and the operation needs none to be.\n- `attempt_started`: An attempt of the entry has started, and the operation needs none to\n  have.\n- `attempt_changed`: The candidate has begun or ended an attempt of the entry since the\n  client read it.\n- `no_open_attempt`: The entry has no open attempt to intervene in.\n- `attempt_suspended`: The attempt is suspended already.\n- `attempt_not_suspended`: The attempt is not suspended.\n- `no_time_limit`: The grant names no timed unit of the test with a time limit.\n- `timed_unit_ended`: The grant names a timed unit whose time is over for the attempt.\n- `entry_not_admitted`: The entry is not admitted, so it has no attempt to start or take.\n- `attempt_not_started`: The entry is admitted and its candidate has not started its attempt,\n  so it has none to take.\n- `examination_suspended`: Every attempt of the examination is suspended, so no candidate\n  starts one until they are resumed.\n- `examination_settings_refused`: The kernel refuses to start an attempt with the settings of the\n  examination or of the entry, which `errors` names, such as a value of\n  a context variable; staff correct them.\n- `nothing_presented`: The test would present the attempt no question with the context values\n  of the examination and of the entry, or of the preview, so it does not\n  start: its candidate has chosen none of its parts, or those they chose\n  have closed.\n- `entry_moved`: The entry was moved to another examination, which `examination_title`\n  and `opens_at` name.\n- `entry_withdrawn`: The entry is withdrawn, and its access code refused until it is\n  reinstated.\n- `entry_exists`: The candidate record has an entry in the examination already.\n- `start_code_closed`: The examination states no start code, is not published, or is\n  outside the time its start code is released in.\n- `start_code_not_released`: No coordinator has released the examination's start code.\n- `no_response_to_mark`: No response of the item awaits a mark from the marker.\n- `response_not_reserved`: The response is not reserved to the marker.\n- `response_not_settled`: The response awaits a mark, or the kernel its scores, and the\n  operation corrects one of them, or changes a mark.\n- `mark_stands`: The marker's mark is one that only a correction changes: it stood as it\n  was recorded, or its result is released, a score of the response is\n  corrected, or a third marker has taken it for adjudication.\n- `qti_identifier_in_use`: Another test of the item bank has the QTI identifier.\n- `test_not_assembled`: The test was imported, so it has no assembly to return or revise.\n- `test_assembled`: The assessment platform assembled the test, so its assembly is revised\n  where its questions change.\n- `questions_not_exchangeable`: The test uses a file of its package that a version with other\n  questions would lack, or it is too large.\n- `test_changed`: The test has a later version than the one whose questions are\n  exchanged.\n- `not_a_question_set`: The section was imported, so it is no question set to return or\n  change.\n- `question_not_editable`: The version of the item holds what a question does not, which a\n  change of it as a question would lose.\n- `content_in_use`: What `referenced_by` names uses the content, or, where it names\n  nothing, a preview, which is now ended, or a deleted examination does,\n  for some seconds more.\n- `position_expired`: Events after the position are deleted; the problem's `position` is the\n  one to read after once the resources are read again.\n- `precondition_failed`: The resource was changed since the client read it: its entity tag\n  is none the request's `If-Match` names.\n- `body_too_large`: The body is longer than the endpoint takes.\n- `body_too_slow`: A package or a file did not arrive in the time the endpoint gives it,\n  so it is too long for the client's connection.\n- `unsupported_media_type`: The body is not in the media type the endpoint takes.\n- `invalid_request`: Request fields are missing or invalid; `errors` names each.\n- `too_many_rows`: A file to import holds more than 10,000 rows.\n- `idempotency_key_reused`: The idempotency key was used for another request.\n- `password_too_common`: The password is commonly used, or made of names known of the staff\n  member, compared without regard to case.\n- `invalid_content`: The kernel refused a content package or an assembled test; the problem\n  says why.\n- `content_not_deliverable`: The test version uses a feature the kernel does not deliver, which\n  the problem names.\n- `cat_engine_refused`: A CAT engine or its token endpoint is at an address the kernel does\n  not call.\n- `item_pool_mismatch`: The item pool a CAT engine reports for an adaptive section differs\n  from the items the section references, which `errors` names.\n- `too_many_entries`: The examination would have more than 999,999 entries.\n- `too_many_reports`: The examination, or its room, has more than the 10,000 score reports that\n  one document holds.\n- `unknown_access_code`: No entry of a published or closed examination has the access code,\n  or its entry is withdrawn.\n- `start_code_wrong`: The start code given is neither the current one nor the one before.\n- `precondition_required`: The change carries no `If-Match`, which every change by merge patch\n  needs.\n- `internal_error`: The assessment platform failed; the request may be repeated.\n- `cat_engine_failed`: A CAT engine or its token endpoint could not be reached, or did not\n  accept a call; the request may be repeated.\n- `temporarily_unavailable`: The assessment platform cannot serve the request now; it may be repeated\n  after the seconds of its `Retry-After`.\n- `kernel_unavailable`: The kernel did not answer, failed, or stayed busy, also when it was asked\n  again for up to 30 seconds; the request may be repeated.",
+        "description": "The stable, machine-readable condition of a problem. Each code has one status, and the codes are ordered by status.\n\n- `malformed_request`: The path or the query cannot be decoded, or the body cannot be received\n  whole, is not JSON within its bounds, or, as a list to import, is not\n  UTF-8.\n- `unauthenticated`: No secret of the kind the endpoint takes, or one that is unknown,\n  expired, or used.\n- `sign_in_failed`: A sign-in is not accepted, whatever was wrong.\n- `missing_scope`: The staff session, or the platform credential, lacks the scope the\n  operation needs, which `detail` names.\n- `reauthentication_failed`: The password or the one-time password a staff member confirms who they\n  are with, or changes their password with, is wrong, whichever it is.\n- `confirmation_required`: The operation needs the staff member to have confirmed who they are, by\n  `POST /v1/me/confirmation`, within the last 10 minutes; nothing is\n  changed, and the request may be repeated after that with the same\n  `Idempotency-Key`.\n- `administrator_required`: The operation is an administrator's, and the staff session's staff\n  member holds no administrator role.\n- `not_assigned`: No assignment of the staff member covers what the request acts on, in an\n  examination with rooms, or an administrator chose others to mark the\n  examination.\n- `staff_member_required`: The operation is a staff member's own, as a signature, and the\n  request is a platform credential's.\n- `cross_origin_request`: A changing request with a staff session comes from another origin\n  than the assessment platform's.\n- `safe_exam_browser_required`: The examination is taken in Safe Exam Browser, and the request does not\n  carry the hashes of its keys; for an access code, `configuration` gives\n  where the browser reads the examination's configuration, unless it is\n  open with that already.\n- `organization_suspended`: The operator has suspended the organisation in the kernel, or is deleting\n  its tenant, so nothing that needs the kernel is served; once it is\n  reinstated, the request may be repeated.\n- `not_found`: No endpoint or resource at the path, or an identifier of another type.\n- `method_not_allowed`: No endpoint at the path takes the request's method; `Allow` names\n  those that one takes.\n- `request_timeout`: The body stopped arriving, or a short one did not arrive in time; the\n  request may be sent again.\n- `password_not_set`: No password was set through the sign-in link, so no enrolment in\n  two-step verification starts.\n- `enrollment_not_started`: No enrolment in two-step verification was started through the\n  sign-in link, so no code confirms one.\n- `email_address_in_use`: Another staff member of the installation has the email address,\n  compared without regard to case.\n- `last_administrator`: The change would leave the organisation without an active\n  administrator who has enrolled.\n- `staff_member_active`: The staff member is active, and the operation removes the name of one\n  who is deactivated.\n- `former_staff_member`: The staff member's name is removed, after which they are not changed,\n  reset, or activated.\n- `reference_in_use`: Another candidate record of the organisation has the reference.\n- `group_name_in_use`: Another group of the organisation has the name.\n- `photos_off`: The organisation holds no photos of its candidates, and the\n  operation stores one.\n- `photo_not_shown`: The photo of an entry's candidate is shown only from 24 hours before\n  the opening of its examination until the close.\n- `examination_closed`: The examination is closed, or its end has passed, and the operation\n  needs it a draft or published.\n- `examination_published`: The examination is published, and the operation needs it a draft.\n- `admission_closed`: The examination's `closes_at` has passed, or it is being closed, so\n  it admits no candidate to a new attempt.\n- `examination_changed`: The draft was changed while the kernel was asked for its delivery, or\n  what the candidates read while it was asked for a first release; or the\n  examination was closed as the withdrawal or the reinstatement of an\n  entry was asked for, which then needs something else; or what an entry\n  takes along to another examination, or the test that takes it, or the\n  test or the cohort scores that a change was checked against, were\n  changed meanwhile.\n- `examination_not_published`: The examination is a draft, and the operation needs it published.\n- `examination_not_closed`: The examination is not closed, and the operation needs it closed.\n- `room_not_finished`: A candidate in the room may still start an attempt, or has not\n  finished one, and the operation needs the room to be over.\n- `too_few_entries`: Fewer entries can be given another room than the request names.\n- `result_not_final`: An attempt of the entry has a result that awaits a mark or a cohort\n  score, or is in progress, so its results are not released; or, of a\n  computation of cohort scores, an attempt awaits a mark.\n- `rescoring_in_progress`: The examination is being rescored, or the kernel is not known to have\n  accepted or refused a rescoring of it: no result of it counts, of which\n  a file is asked for or a choice made.\n- `cohort_scoring_in_progress`: A computation of the examination's cohort scores is at work: no result\n  of it counts, of which a file is asked for, and no other is begun.\n- `source_missing`: A released entry lacks the outcome that a cohort score standardises,\n  as once its score from elsewhere was taken back, so a new scale,\n  also that of a rescoring, would leave it out, and move the scores of\n  all others: it is given its score, or withdrawn, first.\n- `no_cohort_scores`: The examination states no cohort scores to compute.\n- `results_not_released`: The candidate may read no result of the entry: none is released, or\n  the examination lets its candidates read none.\n- `reports_off`: The examination issues no score reports.\n- `report_not_printable`: The report holds letters that none of the fonts of the documents has.\n- `attempt_not_reviewable`: The examination lets its candidates read their score alone, so none\n  reviews an attempt.\n- `result_chosen`: The candidate kept or cancelled the result already, and the choice\n  does not change.\n- `choice_closed`: No result of the entry awaits its candidate's choice: the examination\n  offers none, or it is closed.\n- `results_released`: Results of the examination are released, so what its candidates read\n  does not change.\n- `examination_not_open`: The examination opens later, at the problem's `opens_at`, and the\n  entry has no open attempt.\n- `configuration_not_served`: The configuration of Safe Exam Browser is served to staff from 30\n  minutes before the examination opens until it closes.\n- `no_quit_password`: The examination is not taken in Safe Exam Browser, or is published\n  and its quit password was sealed under a key that is lost.\n- `attempt_limit_reached`: The entry has no open attempt, and has made as many attempts as the\n  examination allows.\n- `attempt_terminated`: Staff terminated the entry's last attempt, so it makes no other.\n- `entry_not_waiting`: The entry is not waiting for admission.\n- `entry_waiting`: The entry is waiting for admission, and the operation needs it not\n  to.\n- `attempt_open`: An attempt of the entry is open, and the operation needs none to be.\n- `attempt_started`: An attempt of the entry, or of the examination, has started, and the\n  operation needs none to have.\n- `attempt_changed`: The candidate has begun or ended an attempt of the entry since the\n  client read it.\n- `no_open_attempt`: The entry has no open attempt to intervene in.\n- `attempt_suspended`: The attempt is suspended already.\n- `attempt_not_suspended`: The attempt is not suspended.\n- `no_time_limit`: The grant names no timed unit of the test with a time limit.\n- `timed_unit_ended`: The grant names a timed unit whose time is over for the attempt.\n- `entry_not_admitted`: The entry is not admitted, so it has no attempt to start or take.\n- `attempt_not_started`: The entry is admitted and its candidate has not started its attempt,\n  so it has none to take.\n- `examination_suspended`: Every attempt of the examination is suspended, so no candidate\n  starts one until they are resumed.\n- `examination_settings_refused`: The kernel refuses to start an attempt with the settings of the\n  examination or of the entry, which `errors` names, such as a value of\n  a context variable; staff correct them.\n- `nothing_presented`: The test would present the attempt no question with the context values\n  of the examination and of the entry, or of the preview, so it does not\n  start: its candidate has chosen none of its parts, or those they chose\n  have closed.\n- `entry_moved`: The entry was moved to another examination, which `examination_title`\n  and `opens_at` name.\n- `entry_withdrawn`: The entry is withdrawn, and its access code refused until it is\n  reinstated.\n- `entry_exists`: The candidate record has an entry in the examination already.\n- `start_code_closed`: The examination states no start code, is not published, or is\n  outside the time its start code is released in.\n- `start_code_not_released`: No coordinator has released the examination's start code.\n- `no_response_to_mark`: No response of the item awaits a mark from the marker.\n- `response_not_reserved`: The response is not reserved to the marker.\n- `response_not_settled`: The response awaits a mark, or the kernel its scores, and the\n  operation corrects one of them, or changes a mark.\n- `mark_stands`: The marker's mark is one that only a correction changes: it stood as it\n  was recorded, or its result is released, a score of the response is\n  corrected, or a third marker has taken it for adjudication.\n- `qti_identifier_in_use`: Another test of the item bank has the QTI identifier.\n- `test_not_assembled`: The test was imported, so it has no assembly to return or revise.\n- `test_assembled`: The assessment platform assembled the test, so its assembly is revised\n  where its questions change.\n- `questions_not_exchangeable`: The test uses a file of its package that a version with other\n  questions would lack, or it is too large.\n- `test_changed`: The test has a later version than the one whose questions are\n  exchanged.\n- `not_a_question_set`: The section was imported, so it is no question set to return or\n  change.\n- `question_not_editable`: The version of the item holds what a question does not, which a\n  change of it as a question would lose.\n- `content_in_use`: What `referenced_by` names uses the content, or, where it names\n  nothing, a preview, which is now ended, or a deleted examination does,\n  for some seconds more.\n- `position_expired`: Events after the position are deleted; the problem's `position` is the\n  one to read after once the resources are read again.\n- `precondition_failed`: The resource was changed since the client read it: its entity tag\n  is none the request's `If-Match` names.\n- `body_too_large`: The body is longer than the endpoint takes.\n- `body_too_slow`: A package or a file did not arrive in the time the endpoint gives it,\n  so it is too long for the client's connection.\n- `unsupported_media_type`: The body is not in the media type the endpoint takes.\n- `invalid_request`: Request fields are missing or invalid; `errors` names each.\n- `too_many_rows`: A file to import holds more than 10,000 rows.\n- `idempotency_key_reused`: The idempotency key was used for another request.\n- `password_too_common`: The password is commonly used, or made of names known of the staff\n  member, compared without regard to case.\n- `invalid_content`: The kernel refused a content package or an assembled test; the problem\n  says why.\n- `content_not_deliverable`: The test version uses a feature the kernel does not deliver, which\n  the problem names.\n- `cat_engine_refused`: A CAT engine or its token endpoint is at an address the kernel does\n  not call.\n- `item_pool_mismatch`: The item pool a CAT engine reports for an adaptive section differs\n  from the items the section references, which `errors` names.\n- `too_many_entries`: The examination would have more than 999,999 entries.\n- `too_many_reports`: The examination, or its room, has more than the 10,000 score reports that\n  one document holds.\n- `unknown_access_code`: No entry of a published or closed examination has the access code,\n  or its entry is withdrawn.\n- `start_code_wrong`: The start code given is neither the current one nor the one before.\n- `precondition_required`: The change carries no `If-Match`, which every change by merge patch\n  needs.\n- `internal_error`: The assessment platform failed; the request may be repeated.\n- `cat_engine_failed`: A CAT engine or its token endpoint could not be reached, or did not\n  accept a call; the request may be repeated.\n- `temporarily_unavailable`: The assessment platform cannot serve the request now; it may be repeated\n  after the seconds of its `Retry-After`.\n- `kernel_unavailable`: The kernel did not answer, failed, or stayed busy, also when it was asked\n  again for up to 30 seconds; the request may be repeated.",
         "enum": [
           "malformed_request",
           "unauthenticated",
@@ -35142,6 +35192,7 @@
           "result_not_final",
           "rescoring_in_progress",
           "cohort_scoring_in_progress",
+          "source_missing",
           "no_cohort_scores",
           "results_not_released",
           "reports_off",
@@ -36018,12 +36069,10 @@
       },
       "Refusal": {
         "type": "string",
-        "description": "Why a computation of an examination's cohort scores wrote no score.\n\n- `no_completed_attempts`: A score of the whole test covers no completed attempt.\n- `item_parameters_missing`: An item of an ability lacks a value for a parameter, which the\n  refusal names.\n- `source_missing`: The source of a standardised score is NULL in the attempt the\n  refusal names, or rests on a score that it still awaits.\n- `score_out_of_range`: A value lies outside the bounds its outcome declares, in the\n  attempt the refusal names.",
+        "description": "Why a computation of an examination's cohort scores wrote no score.\n\n- `no_completed_attempts`: A score of the whole test covers no completed attempt.\n- `source_missing`: The source of a standardised score is NULL in the attempt the\n  refusal names, or rests on a score that it still awaits.",
         "enum": [
           "no_completed_attempts",
-          "item_parameters_missing",
-          "source_missing",
-          "score_out_of_range"
+          "source_missing"
         ]
       },
       "ReleaseCounts": {
@@ -36261,6 +36310,25 @@
             "format": "int32",
             "description": "The number of the version.",
             "minimum": 1
+          }
+        }
+      },
+      "ReplacedReport": {
+        "type": "object",
+        "description": "The report that an issued one took the place of: the last that was withdrawn\nof the same attempt.",
+        "required": [
+          "number",
+          "withdrawn_at"
+        ],
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Its number."
+          },
+          "withdrawn_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was withdrawn."
           }
         }
       },
@@ -39231,7 +39299,7 @@
             "items": {
               "$ref": "#/components/schemas/CohortScore"
             },
-            "description": "The cohort scores it states, each of a test outcome of its own, in the\nplace of those it stated, until the first release. The score from\nelsewhere that an entry holds of a `target` they add is removed."
+            "description": "The cohort scores it states, each of a test outcome of its own, in the\nplace of those it stated, until the first release. Once an attempt of\nit has started, they leave out no `target` of those. The score from\nelsewhere that an entry holds of a `target` they add is removed."
           },
           "context_values": {
             "type": [

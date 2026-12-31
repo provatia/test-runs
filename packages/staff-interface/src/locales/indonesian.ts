@@ -70,6 +70,8 @@ export const INDONESIAN: Strings = {
   underWay: "Masih diproses.",
   changedMeanwhile: (now) =>
     `Ini ${now === undefined ? "diubah" : now === "" ? "dikosongkan" : `diubah menjadi “${now}”`} setelah Anda membukanya. Menyimpan akan menggantinya dengan isian Anda.`,
+  resultOf: (name) =>
+    name === undefined ? "Hasil yang dimaksud" : `Hasil ${name}`,
   problems: {
     administrator_required:
       "Hanya administrator yang boleh. Mungkin peran Anda berubah: muat ulang halaman ini.",
@@ -155,6 +157,8 @@ export const INDONESIAN: Strings = {
       "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa diubah.",
     results_released:
       "Hasil sudah dirilis, jadi yang dilihat peserta tetap seperti sekarang.",
+    source_missing:
+      "Ada peserta yang hasilnya sudah dirilis, tetapi skor yang menjadi dasar skor kohortnya tidak ada. Bila dihitung ulang sekarang, skor kohort semua peserta lain ikut berubah. Isi dulu skor itu, atau keluarkan peserta itu.",
     temporarily_unavailable: "Sedang terlalu sibuk. Coba lagi.",
     test_not_assembled:
       "Tes ini tidak disusun di sini. Hanya soalnya yang bisa ditukar.",

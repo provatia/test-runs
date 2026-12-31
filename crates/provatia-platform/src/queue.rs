@@ -118,6 +118,10 @@ pub struct Claim {
     /// When the claim ends, as stored.
     #[sqlx(rename = "claimed_until")]
     held: OffsetDateTime,
+    /// When it may end besides, by each renewal since whose commit was not
+    /// answered.
+    #[sqlx(skip)]
+    asked: Vec<OffsetDateTime>,
 }
 
 impl Claim {
@@ -125,6 +129,11 @@ impl Claim {
     /// the claim was last renewed.
     pub(crate) fn began_at(&self) -> OffsetDateTime {
         self.held - LEASE
+    }
+
+    /// Every time that the row may hold as the end of this claim.
+    fn ends(&self) -> Vec<OffsetDateTime> {
+        [&[self.held], self.asked.as_slice()].concat()
     }
 }
 
@@ -234,7 +243,8 @@ pub async fn update_claim(
 }
 
 /// Has `claim` hold its row for `LEASE` from now. Returns whether it still held
-/// it: once it has not, another worker may process the row.
+/// it: once it has not, another worker may process the row. A renewal that
+/// fails may have been stored all the same, and the next goes on from either.
 ///
 /// # Errors
 ///
@@ -243,16 +253,20 @@ pub async fn renew(pool: &PgPool, claim: &mut Claim) -> Result<bool, sqlx::Error
     let mut transaction = organization_transaction(pool, claim.organization).await?;
     let held: Option<OffsetDateTime> = sqlx::query_scalar(
         "UPDATE queued_work SET claimed_until = now() + make_interval(secs => $3)
-         WHERE kind = $1 AND claimed_until = $2 AND claimed_until > now()
+         WHERE kind = $1 AND claimed_until = ANY($2) AND claimed_until > now()
          RETURNING claimed_until",
     )
     .bind(claim.kind)
-    .bind(claim.held)
+    .bind(claim.ends())
     .bind(LEASE.as_secs_f64())
     .fetch_optional(&mut *transaction)
     .await?;
+    claim.asked.extend(held);
     transaction.commit().await?;
-    claim.held = held.unwrap_or(claim.held);
+    if let Some(held) = held {
+        claim.held = held;
+        claim.asked.clear();
+    }
     Ok(held.is_some())
 }
 
@@ -274,10 +288,10 @@ pub async fn update_finished(
     // Waits for the transactions that have found the row queued, whose work
     // the next statement then finds.
     let held: Option<i32> = sqlx::query_scalar(
-        "SELECT 1 FROM queued_work WHERE kind = $1 AND claimed_until = $2 FOR UPDATE",
+        "SELECT 1 FROM queued_work WHERE kind = $1 AND claimed_until = ANY($2) FOR UPDATE",
     )
     .bind(claim.kind)
-    .bind(claim.held)
+    .bind(claim.ends())
     .fetch_optional(&mut *transaction)
     .await?;
     if held.is_none() {
@@ -321,10 +335,10 @@ pub async fn update_failure(pool: &PgPool, claim: &Claim) -> Result<(), sqlx::Er
              due_at = now() + least(
                  make_interval(secs => $3) * power(2, least(failures, 30)),
                  make_interval(secs => $4))
-         WHERE kind = $1 AND claimed_until = $2",
+         WHERE kind = $1 AND claimed_until = ANY($2)",
     )
     .bind(claim.kind)
-    .bind(claim.held)
+    .bind(claim.ends())
     .bind(FIRST_WAIT.as_seconds_f64())
     .bind(LONGEST_RETRY_WAIT.as_seconds_f64())
     .execute(&mut *transaction)
