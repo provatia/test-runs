@@ -109,7 +109,7 @@ test("a terminated attempt is said to be over once the assessment platform says 
   expect(endOf(held)).toEqual(["terminated", true]);
   expect(held.endpoints.follow).toHaveBeenLastCalledWith(
     "ent_secret",
-    "admitted",
+    expect.objectContaining({ state: "admitted" }),
     expect.any(AbortSignal),
   );
   close.give(ok({ ...CLOSED, attempt_end: "delivery_ended" }));
@@ -306,7 +306,7 @@ test("an attempt whose result is released as it ends shows the result on the end
   ]);
   expect(held.endpoints.follow).toHaveBeenLastCalledWith(
     "ent_secret",
-    "admitted",
+    expect.objectContaining({ state: "admitted" }),
     expect.anything(),
   );
   expect(held.token()).toBeUndefined();
@@ -501,6 +501,23 @@ test("a choice refused while the scores are given again leads to the result as i
   expect(held.endpoints.choice).toHaveBeenCalledTimes(4);
   expect(held.views.at(-1)).toMatchObject({ unsaved: "scoredAgain" });
   expect(held.token()).toBe("ent_secret");
+});
+
+/** platform/candidate-interface#Cancelled result kept while cohort scores are computed */
+test("a choice refused while the cohort scores are computed says that it was not saved, and offers the result again", async () => {
+  const held = await offered("by_staff");
+  held.endpoints.choose.mockResolvedValueOnce(
+    refused(409, "cohort_scoring_in_progress"),
+  );
+  held.endpoints.choice.mockResolvedValueOnce(tagged(RESULT, '"now"'));
+
+  await held.flow.choose("kept");
+
+  expect(held.views.at(-1)).toEqual({
+    ...OFFERED,
+    tag: '"now"',
+    unsaved: "scoredAgain",
+  });
 });
 
 /** platform/candidate-interface#Score corrected while the page is open */

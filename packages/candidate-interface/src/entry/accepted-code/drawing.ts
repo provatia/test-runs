@@ -130,6 +130,9 @@ export class EnteredPages {
     adoptStyles(page.renderRoot as ShadowRoot, [...elementStyles, ...STYLES]);
     way.leaveAttempt = async () =>
       page.renderRoot.querySelector("provatia-player")?.leaveEnded();
+    for (const press of ["click", "keydown"]) {
+      page.addEventListener(press, () => (way.hasActed = true), true);
+    }
     // A browser has no locks for a page that is served without TLS.
     if ("locks" in navigator) {
       void navigator.locks.request(

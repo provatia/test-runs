@@ -14,6 +14,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
+import { roomWith } from "../examinations/support.ts";
 
 const WORDS = SETTINGS.staffMembers;
 
@@ -70,4 +71,49 @@ test("an activation that asks who the administrator is says whom it activates", 
   await expect
     .poll(() => document.querySelector("dialog:modal")?.textContent)
     .toContain(WORDS.activateTitle("Siti Aminah"));
+});
+
+/** platform/staff-interface/examinations#Room of an assignment */
+test("a room of an assignment is chosen among those of the examination, and another left empty is refused, since it would assign every room", async () => {
+  const mars = {
+    id: "exm_1",
+    title: "Mars",
+    opens_at: "2027-01-11T02:00:00Z",
+    rooms: [roomWith("Lab 2", 20), roomWith("Lab 3", 20)],
+  };
+  const sent: unknown[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      sent.push(JSON.parse(body));
+    }
+    return path.endsWith("/examinations/exm_1")
+      ? mars
+      : path.includes("/examinations")
+        ? { data: path.includes("draft") ? [mars] : [] }
+        : { ...SITI, active: true };
+  });
+  const { host } = showScreen(
+    <main>
+      <StaffMemberScreen id={SITI.id} me={ANI} onMeChanged={() => undefined} />
+    </main>,
+  );
+  const select = (label: string) => page.getByRole("combobox", { name: label });
+  const optionsOf = (label: string) =>
+    [...(select(label).element() as HTMLSelectElement).options].map(
+      ({ text }) => text,
+    );
+  await expect.poll(() => optionsOf(WORDS.examination)).toHaveLength(2);
+  await select(WORDS.examination).selectOptions("exm_1");
+  await expect
+    .poll(() => optionsOf(WORDS.room))
+    .toEqual([WORDS.wholeExamination, "Lab 2", "Lab 3", WORDS.otherRoom]);
+  await select(WORDS.room).selectOptions(WORDS.otherRoom);
+  press(await shownButton(host, WORDS.assign));
+  await expect.poll(() => host.textContent).toContain(WORDS.otherRoomRule);
+  expect(sent).toEqual([]);
+  await select(WORDS.room).selectOptions("Lab 3");
+  press(await shownButton(host, WORDS.assign));
+  await expect
+    .poll(() => sent)
+    .toEqual([{ assignments: [{ examination: "exm_1", room: "Lab 3" }] }]);
 });

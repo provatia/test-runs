@@ -35,6 +35,7 @@ use crate::api::idempotency::{IdempotencyKey, reused};
 use crate::api::kernel;
 use crate::api::problem::{ApiError, Code, KernelProblems, ProblemEntry};
 use crate::id::{ItemId, TestId};
+use crate::kernel::IMPORT_SETTLING_TIME;
 use crate::records::event_type::EventType;
 use crate::records::{AuditRecord, Event, unconfirmed};
 use crate::state::ApiState;
@@ -225,6 +226,7 @@ pub(crate) async fn import(
         authenticated.staff_actor(),
         &kernel_key,
         &AuditRecord::new("content.import_unconfirmed", &organization),
+        IMPORT_SETTLING_TIME,
         client.import_package(archive, &kernel_key),
     )
     .await?

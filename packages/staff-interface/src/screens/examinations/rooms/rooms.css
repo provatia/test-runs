@@ -20,8 +20,8 @@
   flex: 1 1 calc(var(--provatia-semantic-size-column) * 3 / 4);
 }
 
-/* What a division comes to, and its button. */
-.staff-division-foot {
+/* What a form of several rooms comes to, and its button. */
+.staff-rooms-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

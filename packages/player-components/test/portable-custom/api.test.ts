@@ -20,6 +20,7 @@ import {
   ResponseDelayedEvent,
   SubmitItemEvent,
 } from "../../src/index.ts";
+import { PAUSE_MILLISECONDS } from "../../src/interactions/delayed-report.ts";
 import { ENGLISH } from "../../src/locales/index.ts";
 import { bodyRoot, directionOf } from "../placed-item.ts";
 import { turnedOn } from "../supports.ts";
@@ -480,6 +481,32 @@ test("an interaction that closes as the candidate types in it takes no more of i
   await userEvent.click(field);
   await type("3");
   expect(given).toEqual({ base: { string: "13" } });
+});
+
+/** player/portable-custom-interactions#Pause right after the last key */
+test("an interaction that closes right after a key reports it and tells of it at once", async () => {
+  const item = await placeReady();
+  const reported: unknown[] = [];
+  item.addEventListener(ResponseChangedEvent.type, ({ value }) => {
+    reported.push(value);
+    item.responses = { ["RESPONSE" as ResponseId]: value ?? { base: null } };
+  });
+  const delayed = new Promise((resolve) => {
+    item.addEventListener(ResponseDelayedEvent.type, resolve);
+  });
+  await userEvent.click(frameContent(item).getByLabelText("Answer"));
+  await userEvent.keyboard("1");
+  await delayed;
+  expect(reported).toEqual([]);
+
+  item.status = "closed";
+  await item.updateComplete;
+  const said = componentOf(item).shadowRoot?.querySelector('[role="status"]');
+  expect(said?.textContent.trim()).toBe("Your answer: 1");
+  await new Promise((resolve) => setTimeout(resolve, PAUSE_MILLISECONDS));
+  expect(said?.isConnected).toBe(true);
+  expect(said?.textContent.trim()).toBe("Your answer: 1");
+  expect(reported).toEqual([{ base: { string: "1" } }]);
 });
 
 /** player/portable-custom-interactions#Closed interaction wider than a phone */

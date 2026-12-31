@@ -5,9 +5,9 @@ use bytes::Bytes;
 use reqwest::RequestBuilder;
 use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use serde::Serialize;
-use serde::de::IgnoredAny;
+use serde::de::{Error as _, IgnoredAny};
 
-use super::{Client, Download, MERGE_PATCH_MEDIA_TYPE, Tagged, joined};
+use super::{Client, Download, HttpClient, MERGE_PATCH_MEDIA_TYPE, Tagged, joined};
 use crate::error::RequestError;
 use crate::identifiers::{ContentIdentifier, Cursor};
 use crate::lists::{ListOrder, ListQuery, Page};
@@ -33,6 +33,11 @@ const MAX_DOCUMENT_BYTES: usize = 2 * 1024 * 1024;
 /// limits"), each named by a path of up to 1,024 bytes, which JSON writes
 /// in at most 2,048, and 256 bytes beside.
 const MAX_IMPORT_BYTES: usize = 65_535 * 2_304;
+
+/// Maximum root the client reads, in bytes: 4.6 MB, for the 1,000 items and
+/// the 1,000 sections the kernel places in one, each at a path as long as one
+/// of [`MAX_IMPORT_BYTES`], and 256 bytes beside.
+const MAX_ROOT_BYTES: usize = 2 * 1_000 * 2_304;
 
 /// Maximum description of a content version the client reads, in bytes:
 /// chosen, more than twice the memory of 128 MiB that a test may take with
@@ -249,27 +254,26 @@ impl Client {
         self.download(self.http.downloads.get(url)).await
     }
 
-    /// The document of version `version` of `content`, or `None` when it is
-    /// longer than 2 MiB, the longest the kernel takes. Needs the scope
-    /// `content:read`.
+    /// The document of version `version` of `content`, read whole: the kernel
+    /// stores none of more than 2 MiB. Needs the scope `content:read`.
     pub async fn read_content_version<I: ContentIdentifier>(
         &self,
         content: &I,
         version: u32,
-    ) -> Result<Option<Vec<u8>>, RequestError> {
+    ) -> Result<String, RequestError> {
         let version = version.to_string();
         let request = self.get(&["content", content.borrow(), "versions", &version]);
-        match self.exchange(request, MAX_DOCUMENT_BYTES, false).await {
-            Ok(answer) => Ok(Some(answer.body)),
-            Err(RequestError::OversizedBody { .. }) => Ok(None),
-            Err(error) => Err(error),
-        }
+        let answer = self.exchange(request, MAX_DOCUMENT_BYTES, false).await?;
+        String::from_utf8(answer.body).map_err(|error| RequestError::MalformedBody {
+            status: answer.status,
+            error: serde_json::Error::custom(error),
+        })
     }
 
     /// Imports the content package `archive`, a ZIP archive, into a root of
     /// its own. A request repeated with the same `idempotency_key` within
-    /// 24 hours imports nothing and returns what the first imported. Needs
-    /// the scope `content:write`.
+    /// 24 hours imports nothing and returns what the first imported. Each has
+    /// [`HttpClient::UPLOAD_TIMEOUT`]. Needs the scope `content:write`.
     ///
     /// # Errors
     ///
@@ -283,7 +287,8 @@ impl Client {
         let request = self
             .post_once(&["packages"], idempotency_key)
             .header(CONTENT_TYPE, ZIP_MEDIA_TYPE)
-            .body(archive.into());
+            .body(archive.into())
+            .timeout(HttpClient::UPLOAD_TIMEOUT);
         // Each item and each asset takes some 250 bytes of the answer, which
         // for a package of 2,000 of both passes a mebibyte.
         self.send_passing_over_within(request, MAX_IMPORT_BYTES)
@@ -335,7 +340,7 @@ impl Client {
                 items: Some(items.to_vec()),
                 sections: Some(sections.to_vec()),
             });
-        self.send(request).await
+        self.send_within(request, MAX_ROOT_BYTES).await
     }
 
     /// Creates the content object, of an identifier of the type `I`, that the
@@ -383,8 +388,8 @@ impl Client {
 
     /// Stores `file`, of `media_type`, as an asset at `path` of `root`, which
     /// the root's documents then refer to. A request repeated with the same
-    /// `idempotency_key` within 24 hours stores nothing. Needs the scope
-    /// `content:write`.
+    /// `idempotency_key` within 24 hours stores nothing. Each has
+    /// [`HttpClient::UPLOAD_TIMEOUT`]. Needs the scope `content:write`.
     ///
     /// # Errors
     ///
@@ -402,7 +407,8 @@ impl Client {
             .post_once(&["assets"], idempotency_key)
             .query(&[("root", root.as_str()), ("path", path)])
             .header(CONTENT_TYPE, media_type)
-            .body(file.into());
+            .body(file.into())
+            .timeout(HttpClient::UPLOAD_TIMEOUT);
         self.send::<IgnoredAny>(request).await.map(drop)
     }
 

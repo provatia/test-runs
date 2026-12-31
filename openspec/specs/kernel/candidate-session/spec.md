@@ -766,6 +766,25 @@ Every JSON response to the candidate of an open attempt whose delivery states `e
 - **WHEN** a delivery's `ends_at` passes while an attempt of it awaits a stage of an adaptive section, and its candidate then reads its state
 - **THEN** the response reports the attempt as completed, with the reason `delivery_ended`
 
+### Requirement: Delivery's end that comes first
+With the seconds until `ends_at` a response SHALL say whether that end comes first: before the maximum time of the test, or that of the current test part and of every later one after it, would end the attempt if it ran on without a stop. A scheduled test part begins no earlier than it opens, and ends as it closes. Where neither the test nor each of those parts has a limit that ends it, `ends_at` SHALL be said to come first.
+
+#### Scenario: End weeks after the time limits of the test parts
+- **WHEN** a candidate reads the state of an attempt in the first of two test parts of 30 minutes each, 31 days before the delivery's `ends_at`
+- **THEN** the response says that the end does not come first
+
+#### Scenario: End before the last test part can end
+- **WHEN** a candidate reads the state of such an attempt as it begins, 65 minutes before the delivery's `ends_at`, and again once a client has granted 10 minutes to the second test part
+- **THEN** the first response says that the end does not come first, and the second that it does
+
+#### Scenario: End after a test part without a time limit
+- **WHEN** the second of three test parts states no time limit, and nor does the test
+- **THEN** the responses say that the end comes first until the candidate is in the third part, whose limit ends before it
+
+#### Scenario: End of the last scheduled test part
+- **WHEN** a delivery schedules `math` from 01:30 to 02:25 and `english` from 02:25 to 02:55, and a candidate reads the state of an attempt in `math` whose delivery's `ends_at` is 03:30
+- **THEN** the response says that the end does not come first
+
 ### Requirement: Length of an attempt's responses
 The kernel SHALL refuse with 422 and the code `invalid_response` a change by which a candidate makes the responses of an attempt take more than 4 MiB together in the JSON binding, each value of a list or a record counted as 150 bytes more, beyond what the content gives them, and SHALL keep the responses recorded before. It SHALL accept a change that makes them shorter, whatever they take.
 

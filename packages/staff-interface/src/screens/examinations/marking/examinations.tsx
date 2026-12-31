@@ -1,10 +1,14 @@
 /**
- * The examinations that have responses the marker can mark, the first screen
- * of one who does nothing else, which follows the responses candidates hand
- * in while it is shown (`specs/platform/staff-interface/examinations` "What
- * needs someone now stands first").
+ * The examinations that have responses the marker can mark, and below them
+ * those that have none left and marks of theirs that they may still change:
+ * the first screen of one who does nothing else, which follows the responses
+ * candidates hand in while it is shown (`specs/platform/staff-interface/examinations`
+ * "What needs someone now stands first").
  */
-import type { ExaminationToMark } from "@provatia/platform-client";
+import type {
+  ExaminationMarked,
+  ExaminationToMark,
+} from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { usePages } from "../../../api/lists.ts";
@@ -49,6 +53,36 @@ function ToMark({
   );
 }
 
+/** The examinations that have nothing left but marks to change, if any. */
+function Marked(): ReactNode {
+  const words = examinationsStrings.useStrings().marking.marksGiven;
+  const pages = usePages<ExaminationMarked>("/v1/examinations-marked", {
+    isAside: true,
+    followedAfter: FOLLOWED_AFTER_MILLISECONDS,
+  });
+  if (pages.refusal === undefined && !pages.hasOthers && !pages.rows?.length) {
+    return null;
+  }
+  return (
+    <section className="staff-section">
+      <h2>{words.title}</h2>
+      <p>{words.explanation}</p>
+      <Listing<ExaminationMarked>
+        label={words.title}
+        pages={pages}
+        rowKey={({ id }) => id}
+        emptyText=""
+      >
+        {({ id, title }) => (
+          <Row
+            title={<Link to={`/examinations/${id}/marking`}>{title}</Link>}
+          />
+        )}
+      </Listing>
+    </section>
+  );
+}
+
 export function ExaminationsToMarkScreen(): ReactNode {
   const words = examinationsStrings.useStrings().marking;
   const pages = usePages<ExaminationToMark>("/v1/examinations-to-mark", {
@@ -64,6 +98,7 @@ export function ExaminationsToMarkScreen(): ReactNode {
       >
         {(examination) => <ToMark examination={examination} />}
       </Listing>
+      <Marked />
     </Page>
   );
 }

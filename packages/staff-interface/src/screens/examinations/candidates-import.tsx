@@ -29,6 +29,7 @@ import {
   ListEntry,
   type PreviewedList,
 } from "../../forms/list-entry.tsx";
+import { plain } from "../../language/entered-text.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   candidatesStrings,
@@ -148,6 +149,27 @@ function partsNamed(
     : undefined;
 }
 
+/**
+ * The rooms among `brought` and `held` that differ in capitals, spaces, or
+ * joiners alone, one of `brought` among them, those alike beside each other.
+ */
+function alikeAmong(
+  brought: readonly string[],
+  held: readonly string[],
+): readonly string[] {
+  const spellings = new Map<string, readonly string[]>();
+  for (const room of [...held, ...brought]) {
+    const name = plain(compared(room)).replaceAll(" ", "");
+    spellings.set(name, [...(spellings.get(name) ?? []), room]);
+  }
+  return [...spellings.values()]
+    .filter(
+      (alike) =>
+        alike.length > 1 && alike.some((room) => brought.includes(room)),
+    )
+    .flat();
+}
+
 /** What `answers` did together. */
 function together(answers: readonly TakenList[]): TakenList {
   const all = (count: keyof Omit<TakenList, "changes">) =>
@@ -188,6 +210,7 @@ function ofWhole(
 function ToTake({
   list: read,
   newRooms,
+  alikeRooms,
   usualRoom,
   nameOf,
   differencesOf,
@@ -199,6 +222,8 @@ function ToTake({
   readonly list: PreviewedList<TakenList>;
   /** The rooms in it that the examination does not have, where it has others. */
   readonly newRooms: readonly string[];
+  /** The rooms that it brings, and those they differ from in capitals or spaces alone. */
+  readonly alikeRooms: readonly string[];
   /** The room of those whom it gives none, if they go to one. */
   readonly usualRoom: string | undefined;
   /** The name of the candidate with `reference`. */
@@ -307,6 +332,15 @@ function ToTake({
             </Highlight>
           </p>
         )}
+        {alikeRooms.length === 0 ? null : (
+          <p>
+            <Highlight>
+              {list.alikeRooms(
+                names.format(alikeRooms.map((room) => `“${room}”`)),
+              )}
+            </Highlight>
+          </p>
+        )}
         {usualRoom === undefined ? null : <p>{list.usualRoom(usualRoom)}</p>}
         {changed.length === 0 ? null : (
           <>
@@ -406,8 +440,14 @@ export function CandidatesImport({
       headings: [headings.reference],
       rule: rules.reference,
       isRequired: true,
+      isOfPerson: true,
     },
-    { id: "name", headings: [headings.name], rule: words.list.nameRule },
+    {
+      id: "name",
+      headings: [headings.name],
+      rule: words.list.nameRule,
+      isOfPerson: true,
+    },
     { id: "room", headings: [headings.room], rule: rules.room },
     ...scores.map((needed) => ({
       id: scoreColumn(needed.identifier),
@@ -550,11 +590,9 @@ export function CandidatesImport({
   };
   const rooms = roomsOf(examination, [], language).map(({ name }) => name);
   const newRoomsOf = (rows: readonly ListRow[]) =>
-    rooms.length === 0
-      ? []
-      : [...new Set(rows.map(({ cells }) => cells["room"] ?? ""))].filter(
-          (room) => room !== "" && !rooms.includes(room),
-        );
+    [...new Set(rows.map(({ cells }) => cells["room"] ?? ""))].filter(
+      (room) => room !== "" && !rooms.includes(room),
+    );
   const parent = {
     to: `/examinations/${examination.id}/candidates`,
     title: words.entries,
@@ -568,7 +606,8 @@ export function CandidatesImport({
       confirm={(list, leave, answered) => (
         <ToTake
           list={list}
-          newRooms={newRoomsOf(list.rows)}
+          newRooms={rooms.length === 0 ? [] : newRoomsOf(list.rows)}
+          alikeRooms={alikeAmong(newRoomsOf(list.rows), rooms)}
           usualRoom={
             own !== "" && list.rows.some(({ cells }) => lacksRoom(cells))
               ? own
