@@ -88,7 +88,7 @@ Where a final score combines scores of the test with those of other stages, whic
 - **THEN** their final score is 57.68, of 40, 30, 24, and 6 percent, and that of the other 44, of 40 and 60 percent
 
 ### Requirement: Scale of an ability
-Where a format sheet states the least and the greatest score of the scale that an ability is placed on, a candidate of the reference simulation SHALL read the ability with the greatest. The check SHALL fail where a candidate with every answer right, or with none, would get a score outside that scale, naming the score and the scale, since the kernel takes no such score and the results could not be released.
+Where a format sheet states the least and the greatest score of the scale that an ability is placed on, a candidate of the reference simulation SHALL read the ability with the greatest. The check SHALL fail where a candidate with every answer right, or with none, would get a score outside that scale, naming the score and the scale, since the assessment platform writes the end of the scale in its place, and the reference simulation would show what no answers give.
 
 #### Scenario: Placement that leaves its scale
 - **WHEN** the format sheet of TKA states a scale of 200 to 800 and 30 questions of Bahasa Indonesia, and places an ability at a mean of 500 and a standard deviation of 110, which gives 821.99 to 30 right answers

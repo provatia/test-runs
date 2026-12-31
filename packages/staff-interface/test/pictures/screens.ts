@@ -10,6 +10,7 @@ import type {
   ImportedContent,
   ImportedPackage,
   ObservationCounts,
+  ReleaseCounts,
   ResultOfOneAttempt,
   TakenList,
 } from "@provatia/platform-client";
@@ -376,6 +377,12 @@ export function screens(
       covers_every_entry: false,
       rooms: [{ name: "Lab 2", entries: 5, without_attempt: 4 }],
       without_room: { entries: 0, without_attempt: 0 },
+      // Who does not read the item bank is told of no question by its title.
+      shared_items: examination.shared_items?.map((shared) => ({
+        ...shared,
+        titles: undefined,
+        annulled_titles: undefined,
+      })),
     },
   });
   /**
@@ -829,7 +836,7 @@ export function screens(
             keys_unchecked: [],
             keys_counted: true,
             wrong_options_lead: false,
-          },
+          } satisfies ReleaseCounts,
         },
       },
       "results, keys to check": {

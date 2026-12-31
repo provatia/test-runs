@@ -25,7 +25,7 @@ use super::document::{
     ReportsRequest,
 };
 use super::endpoints::{load_stored, no_report};
-use super::{Held, NUMBER_SYMBOLS};
+use super::{Held, NUMBER_SYMBOLS, Replaced, replaced};
 use crate::access::Scope;
 use crate::admission::bearer::{Bearer, Presented};
 use crate::api::authenticated::Authenticated;
@@ -386,7 +386,8 @@ impl Printing {
                          WHEN EXISTS (SELECT FROM due_reports AS due
                                       WHERE due.entry_id = entry.entry_id) THEN 'not_issued'
                          ELSE 'no_score' END AS reason,
-                    report.report_number, report.held, report.statement, report.issued_at
+                    report.report_number, report.held, report.statement, report.issued_at,
+                    replaced.number AS replaced_number, replaced.withdrawn_at AS replaced_at
              FROM (SELECT * FROM entries AS entry WHERE "
         ));
         push_entries_of(&mut statement, self.examination, self.asked.room.as_ref());
@@ -395,7 +396,7 @@ impl Printing {
             .push_bind(number)
             .push(" ORDER BY entry.number LIMIT ")
             .push_bind(i64::try_from(ENTRIES_AT_ONCE).expect("a small number"))
-            .push(
+            .push(concat!(
                 ") AS entry
              JOIN examinations AS examination USING (organization_id, examination_id)
              JOIN candidate_records AS record USING (organization_id, candidate_record_id)
@@ -403,9 +404,10 @@ impl Printing {
                  SELECT * FROM entry_attempts AS attempt WHERE attempt.entry_id = entry.entry_id
                  ORDER BY attempt.started_at DESC, attempt.attempt_id DESC LIMIT 1) AS last ON true
              LEFT JOIN score_reports AS report
-                  ON report.entry_id = entry.entry_id AND report.withdrawn_at IS NULL
-             ORDER BY entry.number, report.issued_at, report.report_number",
-            );
+                  ON report.entry_id = entry.entry_id AND report.withdrawn_at IS NULL",
+                replaced!(),
+                "ORDER BY entry.number, report.issued_at, report.report_number"
+            ));
         let mut transaction =
             organization_transaction(self.state.pool(), self.organization).await?;
         let read: Vec<PrintedEntry> = statement
@@ -423,7 +425,10 @@ impl Printing {
             if let Some(((number, issued_at), issued)) = named.zip(issued) {
                 let public = &self.state.public_url.0;
                 let report = Printable::new(public, self.organization, number, issued, issued_at);
-                self.reports.push_back(report);
+                self.reports.push_back(Printable {
+                    replaces: Replaced::of(entry.replaced_number, entry.replaced_at),
+                    ..report
+                });
             } else if entry.has_attempt || self.coverage.covers(entry.room.as_deref()) {
                 self.missing.push(Missing {
                     number: entry.number,
@@ -452,6 +457,8 @@ struct PrintedEntry {
     held: Option<Json<Held>>,
     statement: Option<String>,
     issued_at: Option<OffsetDateTime>,
+    replaced_number: Option<String>,
+    replaced_at: Option<OffsetDateTime>,
 }
 
 /// An issued report, with what its document prints besides what it holds.
@@ -459,6 +466,8 @@ struct Printable {
     number: String,
     held: Held,
     issued_at: OffsetDateTime,
+    /// The report it took the place of, if any.
+    replaces: Option<Replaced>,
     page: String,
     qr_code: String,
     statement_in_qr_code: bool,
@@ -478,7 +487,8 @@ impl Printable {
         let number = access_codes::read_symbols(typed, NUMBER_SYMBOLS).ok_or_else(no_report)?;
         let stored = load_stored(&mut transaction, &number).await?;
         transaction.commit().await?;
-        let stored = stored.ok_or_else(no_report)?;
+        let mut stored = stored.ok_or_else(no_report)?;
+        let replaces = stored.replaces();
         let issued = (stored.held.zip(stored.statement)).ok_or_else(no_report)?;
         let report = Self::new(
             &state.public_url.0,
@@ -487,7 +497,7 @@ impl Printable {
             issued,
             stored.issued_at,
         );
-        Ok((stored.entry, report))
+        Ok((stored.entry, Self { replaces, ..report }))
     }
 
     /// The report `number` of `organization`, issued at `issued_at`, of what
@@ -512,6 +522,7 @@ impl Printable {
             number,
             held,
             issued_at,
+            replaces: None,
             page,
             qr_code,
             statement_in_qr_code,
@@ -529,13 +540,18 @@ impl Printable {
     ) -> Result<Vec<u8>, NotDrawn> {
         let report = document::Report {
             number: &self.number,
+            replaces: self
+                .replaces
+                .as_ref()
+                .map(|replaced| replaced.number.as_str()),
             held: &self.held,
             page: &self.page,
             keys: &self.keys,
             qr_code: &self.qr_code,
             statement_in_qr_code: self.statement_in_qr_code,
         };
-        let printed = request.printed(self.held.completed_at, self.issued_at);
+        let replaced_at = self.replaces.as_ref().map(|replaced| replaced.withdrawn_at);
+        let printed = request.printed(self.held.completed_at, self.issued_at, replaced_at);
         document::render(fonts, &report, &printed, whole)
     }
 

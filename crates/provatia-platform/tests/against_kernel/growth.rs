@@ -1660,7 +1660,7 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("export", 12, 1),
             ("preview", 14, 2),
             ("end of a preview", 17, 4),
-            ("examination", 19, 0),
+            ("examination", 20, 0),
             ("entry record", 18, 1),
             ("annulment", 8, 1),
             ("close", 37, 4),

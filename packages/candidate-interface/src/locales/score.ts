@@ -29,3 +29,15 @@ export const SCORE_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
     no: "Tidak",
   },
 };
+
+/**
+ * After these, of a score that compares the `count` candidates written as
+ * `shown`, by language: apart from the others, which the score board loads.
+ */
+export const AMONG: Readonly<
+  Record<Language, (count: number, shown: string) => string>
+> = {
+  en: (count, shown) =>
+    `among ${shown} ${count === 1 ? "candidate" : "candidates"}`,
+  id: (_, shown) => `di antara ${shown} peserta`,
+};

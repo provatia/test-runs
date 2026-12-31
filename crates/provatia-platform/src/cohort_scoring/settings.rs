@@ -14,10 +14,11 @@ use provatia_kernel_client::{
 };
 use provatia_qti::{AssessmentSection, AssessmentTest, Identifier, SectionMember, TestPartSection};
 
+use super::ability_items::Unfit;
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::decimals::of_hundredths;
-use crate::examinations::offered_test::read_description;
+use crate::examinations::offered_test::{read_description, unread_version};
 use crate::examinations::{ExaminationSettings, needs};
 use crate::id::OrganizationId;
 use crate::state::ApiState;
@@ -174,14 +175,13 @@ impl Structure {
 }
 
 /// The structure of the version `version` of `test`, read with `client`;
-/// `None` when its document is longer than the client reads alone, or holds
-/// no test.
+/// `None` when its document holds no test.
 pub(crate) async fn structure_of(
     client: &Client,
     (test, version): (&TestId, u32),
 ) -> Result<Option<Structure>, KernelError> {
     let document = client.read_content_version(test, version).await?;
-    Ok(document.and_then(|document| Structure::of(&String::from_utf8_lossy(&document))))
+    Ok(Structure::of(&document))
 }
 
 /// Checks the cohort scores of `settings`, of an examination of
@@ -197,8 +197,8 @@ pub(crate) async fn structure_of(
 /// # Errors
 ///
 /// Refuses each fault with `invalid_request`, naming the member, as
-/// `/cohort_scores/0/target`, or the outcome no score targets; returns the
-/// kernel's refusal, or the failure of a request to it.
+/// `/cohort_scores/0/target`, or the outcome no score targets; answers as
+/// [`unread_version`] when the kernel does not serve the test.
 pub(crate) async fn check(
     state: &ApiState,
     organization: OrganizationId,
@@ -210,10 +210,9 @@ pub(crate) async fn check(
     let described = read_description(state, organization, settings).await?;
     let structure = if scores.iter().any(|score| score.items_of.is_some()) {
         let client = kernel::client(state, organization).await?;
-        let failed = |error: KernelError| kernel::failure(&error);
         structure_of(&client, (&test, version))
             .await
-            .map_err(failed)?
+            .map_err(|error| unread_version((&test, version), &error))?
             .unwrap_or_default()
     } else {
         Structure::default()
@@ -277,6 +276,14 @@ pub(crate) async fn check(
     } else {
         Err(RequestError::Invalid(faults).into())
     }
+}
+
+/// The fault of each of `unfit` at the cohort score it is of.
+pub(crate) fn faults(unfit: Vec<Unfit>) -> impl Iterator<Item = InvalidField> {
+    let unfit = unfit.into_iter();
+    unfit.map(|(place, why)| {
+        InvalidField::new(json_pointer(&[COHORT_SCORES, &place.to_string()]), why)
+    })
 }
 
 /// The fault of each test outcome the test `described` declares `human` or
