@@ -329,10 +329,10 @@ mod tests {
 
     use super::*;
 
-    /// The timers of a test titled "The planets", running 20 minutes from
-    /// `at`, of its second part, untitled, running 15 minutes, of its invisible section `hidden`, running 10 minutes, and of
-    /// the reference `I1` to an item titled "Red planet", stopped with 90.5
-    /// seconds left.
+    /// The timers of a test titled "The planets", running 20 minutes from `at`,
+    /// of its second part, untitled, running 15 minutes, of its invisible
+    /// section `hidden`, running 10 minutes, and of the reference `I1` to an
+    /// item titled "Red planet", stopped with 90.5 seconds left.
     fn planets(at: OffsetDateTime) -> Timers {
         Timers(vec![
             UnitTimer {

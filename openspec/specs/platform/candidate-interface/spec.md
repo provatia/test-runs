@@ -207,6 +207,13 @@ What the pages of the candidate interface tell by the present time SHALL go by t
 - **WHEN** a computer whose clock was a day ahead as an attempt began is set right during it, and the candidate ends the attempt at 08:00
 - **THEN** the page says that the attempt ended at 08:00, without a date
 
+### Requirement: What a wrong answer costs is said before it
+Where an entry reads that a wrong answer can take points away (`specs/platform/admission` "What a wrong answer costs"), the start page, and the waiting page of a new attempt, SHALL say so, in which places where the entry names some, and that a question left unanswered takes none where the entry reads that.
+
+#### Scenario: Wrong answers that cost points in one part
+- **WHEN** a candidate is admitted to a test in whose part "Verbal" a wrong answer takes a point and no answer takes none
+- **THEN** the start page says that wrong answers can take points away in "Verbal", and that a question left unanswered takes none
+
 ### Requirement: Details that are not the candidate's
 The start page SHALL say that a candidate whose details these are not presses nothing and tells the invigilator, or, where entries are admitted automatically, whoever gave them the access code.
 
@@ -332,6 +339,10 @@ The candidate interface SHALL load the player once an access code is accepted wh
 #### Scenario: Page that takes long to load
 - **WHEN** a candidate reloads the page during an attempt, and the assessment platform does not answer within a second
 - **THEN** the page says that it is loading and what to check if that lasts
+
+#### Scenario: Page that takes long to load where less motion is asked for
+- **WHEN** a candidate whose system requests reduced motion loads a page
+- **THEN** the page says that it is loading once a second has passed, and not before
 
 #### Scenario: Entry page without the player
 - **WHEN** a candidate opens the entry page, and then enters an access code and waits

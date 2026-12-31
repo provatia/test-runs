@@ -142,14 +142,15 @@ h5 {
 }
 
 /*
- * Rows of what was asked for before, with which nothing is done. They fade,
- * so that a quick answer does not make them blink.
+ * Rows of what was asked for before, with which nothing is done. They fade
+ * after a moment, so that a quick answer does not make them blink.
  */
 .provatia-rows[inert],
 .staff-options[aria-busy="true"] {
   opacity: 0.4;
   transition: opacity var(--provatia-semantic-motion-duration-arrival)
-    var(--provatia-semantic-motion-easing-standard);
+    var(--provatia-semantic-motion-easing-standard)
+    var(--provatia-semantic-motion-duration-wait);
 }
 
 /*

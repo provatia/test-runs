@@ -48,8 +48,9 @@ provatia_api::named_values! {
         /// shows as it was scores the item.
         OtherValues = "other_values",
         /// The kernel could not read the candidate's answer when the attempt
-        /// ended, and every version would score it as none. The item awaits
-        /// its score until it is annulled.
+        /// ended, and every version would score it as none. The item's
+        /// annulment scores it, or its external scores where no response
+        /// counts.
         UnreadableAnswer = "unreadable_answer",
     }
 }

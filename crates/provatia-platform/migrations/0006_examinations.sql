@@ -596,20 +596,30 @@ CALL provatia_isolate('entry_ranks');
 GRANT SELECT, INSERT, DELETE, UPDATE (attempt_id, rank, within_cut, basis) ON entry_ranks
     TO provatia_platform_organization;
 
--- How often the questions of a closed examination whose results staff release
--- were answered right (`results/right_answers.rs`): in least_right the three
--- answered right least often, with how many opened each and how many chose
--- what, and nothing of any candidate. The close and the end of a rescoring
--- set due_at. The queue then counts the results the kernel holds, in the order
--- of their entries, and keeps in counted what it has counted up to the entry
--- counted_to; the end of the count clears due_at and both.
+-- How often the questions of an examination were answered right
+-- (`results/right_answers.rs`): in to_check those whose keys are in doubt and a
+-- few others, with how many opened each and how many chose what, in unchecked
+-- how many say nothing of theirs, and nothing of any candidate; in confirmed the
+-- keys that staff said are right, and in doubted how many in doubt are left; and
+-- whether a wrong option was chosen more often than the right one in most. The
+-- close, the end of a rescoring, and, a day ahead, an attempt that ends while
+-- results are released at completion set due_at. The queue then counts the
+-- results the kernel holds, in the order of their entries, and keeps in counted
+-- what it has counted up to the entry counted_to. An attempt that ends
+-- meanwhile, which the count may have passed, sets next_due_at. The end of the
+-- count moves that to due_at, and clears what it counted.
 CREATE TABLE right_answers (
     organization_id uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
     due_at          timestamptz,
+    next_due_at     timestamptz,
     counted_to      uuid,
     counted         jsonb       NOT NULL DEFAULT '[]',
-    least_right     jsonb       NOT NULL DEFAULT '[]',
+    to_check        jsonb       NOT NULL DEFAULT '[]',
+    unchecked       jsonb       NOT NULL DEFAULT '[]',
+    confirmed       jsonb       NOT NULL DEFAULT '[]',
+    doubted         integer     NOT NULL DEFAULT 0,
+    wrong_options_lead boolean  NOT NULL DEFAULT false,
     PRIMARY KEY (organization_id, examination_id),
     FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE
 );
@@ -617,10 +627,16 @@ CREATE TABLE right_answers (
 -- The queue looks for the counts due.
 CREATE INDEX right_answers_due ON right_answers (organization_id, due_at) WHERE due_at IS NOT NULL;
 
+-- The list of what awaits staff looks for the keys in doubt.
+CREATE INDEX right_answers_doubted ON right_answers (organization_id, examination_id)
+    WHERE doubted > 0;
+
 CALL provatia_isolate('right_answers');
 
-GRANT SELECT, INSERT, DELETE, UPDATE (due_at, counted_to, counted, least_right) ON right_answers
-    TO provatia_platform_organization;
+GRANT SELECT, INSERT, DELETE,
+    UPDATE (due_at, next_due_at, counted_to, counted, to_check, unchecked, confirmed,
+            doubted, wrong_options_lead)
+    ON right_answers TO provatia_platform_organization;
 
 -- The event that an access code made an entry wait, that it was admitted, or
 -- that it was refused, kept with the entry, whose record lists it after the

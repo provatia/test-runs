@@ -1,8 +1,9 @@
 /**
  * The questions of a result: each it was given as a row under the number the
  * candidate saw, one never opened too, with the answer, the right one, and
- * the points before the test weighs them. A row opens to the question as the
- * candidate saw it, and to what traces a score that is in doubt.
+ * the points before the test weighs them. The row of a question the candidate
+ * opened unfolds to it as they saw it, and to what traces a score that is in
+ * doubt.
  */
 import { numberOf } from "@provatia/kernel-client";
 import type {
@@ -327,7 +328,6 @@ function Question(shown: {
   );
 }
 
-/** The questions of `result`, for a staff member whose scopes are `scopes`. */
 export function Questions({
   result,
   scopes,

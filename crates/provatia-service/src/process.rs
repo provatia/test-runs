@@ -18,6 +18,7 @@ use tokio::time::Instant;
 use crate::database::report_pool_use;
 use crate::serve::{EXIT_MARGIN, ListenError, Listener, SHUTDOWN, Signals, TERMINATION_PERIOD};
 use crate::telemetry::{self, Telemetry, TelemetryStartError};
+use crate::transactions::unless_server_gone;
 use crate::{VERSION, headers, health, log, unread_body};
 
 /// An instance of a service, as its process serves and stops it. Clones
@@ -126,8 +127,8 @@ impl Process {
     ///
     /// # Errors
     ///
-    /// Returns why the service does not start, or the address cannot be
-    /// listened on.
+    /// Returns why the service does not start, as when its database's server
+    /// is gone meanwhile, or the address cannot be listened on.
     pub async fn serve<S, F, E>(
         mut self,
         starting: impl Future<Output = Result<(S, F), E>>,
@@ -136,10 +137,10 @@ impl Process {
     where
         S: Service,
         F: IntoIterator<Item = (&'static str, Value)>,
-        E: From<ListenError>,
+        E: From<ListenError> + From<sqlx::Error>,
     {
         let (service, fields) = tokio::select! {
-            started = starting => started?,
+            started = unless_server_gone(starting) => started?,
             () = self.signals.arrived() => {
                 log::info("stopped", []);
                 return Ok(());
@@ -245,7 +246,11 @@ pub(crate) mod tests {
     use tower::ServiceExt as _;
 
     use crate::serve::tests::{TERMINATION, terminate};
+    use crate::transactions::Held;
     use crate::{connect_options, pool_options};
+
+    /// Why a service of these tests does not start.
+    type Failure = Box<dyn std::error::Error + Send + Sync>;
 
     /// A service with the endpoint `/work`, which keeps what it is told.
     #[derive(Clone)]
@@ -348,7 +353,7 @@ pub(crate) mod tests {
         let database = TestDatabase::create().await;
         let service = Stand::on(database.url(), true);
         let process = Process::start("provatia-service", None).expect("no collector");
-        let starting = ready(Ok::<_, ListenError>((service.clone(), [])));
+        let starting = ready(Ok::<_, Failure>((service.clone(), [])));
         let served = tokio::spawn(process.serve(starting, address));
         while ask("health/ready").await.is_err() {
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -380,7 +385,7 @@ pub(crate) mod tests {
         let _alone = TERMINATION.lock().await;
         let process = Process::start("provatia-service", None).expect("no collector");
         terminate().await;
-        let starting = pending::<Result<(Stand, [(&str, Value); 0]), ListenError>>();
+        let starting = pending::<Result<(Stand, [(&str, Value); 0]), Failure>>();
         timeout(
             Duration::from_secs(5),
             process.serve(starting, free_address()),
@@ -388,6 +393,28 @@ pub(crate) mod tests {
         .await
         .expect("it waits for the service no longer")
         .expect("it ends as after any other stop");
+    }
+
+    /// services/operations#Database server gone as an instance starts
+    #[tokio::test(start_paused = true)]
+    async fn a_process_whose_database_server_goes_as_it_starts_ends_within_a_minute() {
+        let _alone = TERMINATION.lock().await;
+        let process = Process::start("provatia-service", None).expect("no collector");
+        let starting = async {
+            let _held = Held::count();
+            pending::<Result<(Stand, [(&str, Value); 0]), Failure>>().await
+        };
+        let ended = timeout(
+            Duration::from_mins(1),
+            process.serve(starting, free_address()),
+        )
+        .await
+        .expect("it waits for the server no longer");
+        let failure = ended.expect_err("the server is gone").to_string();
+        assert!(
+            failure.contains("the database server does not answer"),
+            "{failure}"
+        );
     }
 
     /// services/operations#Instance that hangs

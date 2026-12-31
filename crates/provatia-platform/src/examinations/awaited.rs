@@ -1,7 +1,7 @@
 //! What an examination awaits of the staff: the admission of the entries that
-//! wait, the marks of its responses, the release of its results, and the
-//! cohort scores whose last computation was refused
-//! (`specs/platform/examinations` "What an examination awaits" and
+//! wait, the marks of its responses, the release of its results, a look at the
+//! keys its answers put in doubt, and the cohort scores whose last computation
+//! was refused (`specs/platform/examinations` "What an examination awaits" and
 //! `specs/platform/cohort-scoring` "Refused cohort scores in the list").
 
 use std::collections::HashMap;
@@ -51,6 +51,11 @@ pub(crate) struct Awaited {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     entries_not_final: Option<i64>,
+    /// Its questions whose keys the answers put in doubt and staff have not
+    /// said are right, for a request with `results:read`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    keys_in_doubt: Option<i64>,
     /// Why the last computation of its cohort scores wrote no score, for a
     /// request with `results:read`, when it was refused.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -84,6 +89,11 @@ pub(crate) async fn count(
     } else {
         HashMap::new()
     };
+    let keys = if reads {
+        count_keys_in_doubt(transaction, examinations).await?
+    } else {
+        HashMap::new()
+    };
     let computations = if reads {
         cohort_scoring::list(transaction, examinations).await?
     } else {
@@ -100,15 +110,16 @@ pub(crate) async fn count(
             responses_to_mark: marks.then(|| responses.get(&examination).copied().unwrap_or(0)),
             entries_unreleased: reads.then_some(counted.unreleased),
             entries_not_final: reads.then_some(counted.not_final),
+            keys_in_doubt: reads.then(|| keys.get(&examination).copied().unwrap_or(0)),
             cohort_scores_refused: refused.map(|refused| refused.refusal),
         }
     })
 }
 
 /// What a list of examinations is limited to by what they await of the
-/// staff: an entry that waits, a response to mark, or, of a closed one whose
-/// candidates read something of their results, a release, or cohort scores
-/// whose computation was refused.
+/// staff: an entry that waits, a response to mark, a key in doubt, cohort
+/// scores whose computation was refused, or, of a closed one whose candidates
+/// read something of their results, a release.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Awaiting {
     /// Whether those that await something are listed, or those that await
@@ -118,7 +129,7 @@ pub(crate) struct Awaiting {
     pub(crate) marks: bool,
     /// The marker who may mark it, if only such a one counts.
     pub(crate) marker: Option<StaffActor>,
-    /// Whether a release and refused cohort scores count.
+    /// Whether a release, keys in doubt, and refused cohort scores count.
     pub(crate) results: bool,
     /// The staff member of whose assignments an entry that waits is, where
     /// these bind them.
@@ -137,6 +148,27 @@ macro_rules! awaits_release {
             ")"
         )
     };
+}
+
+/// The condition that it has a key in doubt.
+const KEYS_IN_DOUBT: &str = "EXISTS (SELECT FROM right_answers AS doubtful
+                                     WHERE doubtful.examination_id = examination.examination_id
+                                       AND doubtful.doubted > 0)";
+
+/// How many keys of each of `examinations`, of the organisation `transaction`
+/// acts for, are in doubt, without those with none.
+async fn count_keys_in_doubt(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+) -> Result<HashMap<ExaminationId, i64>, sqlx::Error> {
+    let counted: Vec<(ExaminationId, i64)> = sqlx::query_as(
+        "SELECT examination_id, doubted::bigint FROM right_answers
+         WHERE doubted > 0 AND examination_id = ANY($1)",
+    )
+    .bind(examinations)
+    .fetch_all(transaction)
+    .await?;
+    Ok(counted.into_iter().collect())
 }
 
 /// The condition that the last computation of its cohort scores was refused.
@@ -233,6 +265,7 @@ impl Awaiting {
             for (counts, condition) in [
                 (self.results, awaits_release!()),
                 (self.results, REFUSED),
+                (self.results, KEYS_IN_DOUBT),
                 (self.marks, to_mark),
             ] {
                 if counts {
@@ -252,6 +285,11 @@ impl Awaiting {
                 self.results,
                 "awaiting",
                 "cohort_computations AS awaiting WHERE awaiting.refusal IS NOT NULL",
+            ),
+            (
+                self.results,
+                "doubtful",
+                "right_answers AS doubtful WHERE doubtful.doubted > 0",
             ),
             (
                 self.results,

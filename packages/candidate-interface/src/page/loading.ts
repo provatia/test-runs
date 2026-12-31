@@ -10,8 +10,8 @@ export const LOADING_STYLES = css`
   }
   /* Told once it has lasted, as most answers are there before. */
   .late {
-    animation: arrival var(--provatia-semantic-motion-duration-arrival)
-      calc(5 * var(--provatia-semantic-motion-duration-arrival)) both;
+    animation: var(--provatia-semantic-motion-duration-arrival)
+      calc(5 * var(--provatia-semantic-motion-duration-wait)) both arrival;
   }
 `;
 

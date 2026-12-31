@@ -5,7 +5,7 @@ use bytes::Bytes;
 use reqwest::RequestBuilder;
 use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use serde::Serialize;
-use serde::de::IgnoredAny;
+use serde::de::{Error as _, IgnoredAny};
 
 use super::{Client, Download, MERGE_PATCH_MEDIA_TYPE, Tagged, joined};
 use crate::error::RequestError;
@@ -249,21 +249,20 @@ impl Client {
         self.download(self.http.downloads.get(url)).await
     }
 
-    /// The document of version `version` of `content`, or `None` when it is
-    /// longer than 2 MiB, the longest the kernel takes. Needs the scope
-    /// `content:read`.
+    /// The document of version `version` of `content`, read whole: the kernel
+    /// stores none of more than 2 MiB. Needs the scope `content:read`.
     pub async fn read_content_version<I: ContentIdentifier>(
         &self,
         content: &I,
         version: u32,
-    ) -> Result<Option<Vec<u8>>, RequestError> {
+    ) -> Result<String, RequestError> {
         let version = version.to_string();
         let request = self.get(&["content", content.borrow(), "versions", &version]);
-        match self.exchange(request, MAX_DOCUMENT_BYTES, false).await {
-            Ok(answer) => Ok(Some(answer.body)),
-            Err(RequestError::OversizedBody { .. }) => Ok(None),
-            Err(error) => Err(error),
-        }
+        let answer = self.exchange(request, MAX_DOCUMENT_BYTES, false).await?;
+        String::from_utf8(answer.body).map_err(|error| RequestError::MalformedBody {
+            status: answer.status,
+            error: serde_json::Error::custom(error),
+        })
     }
 
     /// Imports the content package `archive`, a ZIP archive, into a root of

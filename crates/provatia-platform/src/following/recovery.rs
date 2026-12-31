@@ -4,6 +4,7 @@
 //! on from the log's end. Several rescorings of an examination that ended
 //! meanwhile are taken in as one.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
@@ -29,6 +30,10 @@ use crate::kernel::{
 /// The events applied in one transaction, as many as a page of the log
 /// holds.
 const EVENTS_AT_ONCE: usize = 100;
+
+/// The longest silences of an attempt that the event of its completion lists
+/// (`specs/kernel/attempts` "Silences in the activity trail").
+const SILENCES_TOLD: usize = 100;
 
 /// Brings `tenant` up to date with the kernel, and moves its position from the
 /// first of `positions`, after which events are deleted, to the second. The
@@ -128,17 +133,21 @@ pub(super) async fn read_again(
     Ok(())
 }
 
-/// The times in which nothing was heard of the candidate of an attempt, as its
-/// `trail` holds them.
+/// The times in which nothing was heard of the candidate of an attempt that its
+/// `trail` holds, as many as the event of its completion lists.
 fn silences(trail: &[TrailEntry]) -> Vec<Silence> {
-    let told = trail.iter().filter_map(|entry| {
+    let held = trail.iter().filter_map(|entry| {
         Some(Silence {
             last_heard_at: entry.last_heard_at?,
             ended_at: entry.occurred_at,
             heard_again: matches!(entry.actor, EventActor::Candidate),
         })
     });
-    told.collect()
+    let mut told: Vec<Silence> = held.collect();
+    told.sort_by_key(|silence| Reverse(silence.ended_at - silence.last_heard_at));
+    told.truncate(SILENCES_TOLD);
+    told.sort_by_key(|silence| silence.last_heard_at);
+    told
 }
 
 /// The deliveries of the published examinations of `tenant`: those open in the

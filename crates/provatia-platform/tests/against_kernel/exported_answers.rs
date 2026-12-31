@@ -106,6 +106,31 @@ async fn what_a_candidate_typed_is_told_from_a_value() {
     assert_eq!(written.collect::<Vec<_>>(), answers);
 }
 
+/// platform/results#Option that holds a table
+#[tokio::test]
+async fn an_option_is_named_by_its_label_whatever_it_holds() {
+    let table = "<table><tbody><tr><td>Mars</td><td>687 days</td></tr></tbody></table>";
+    let options = planets(r#"class="qti-labels-upper-alpha" max-choices="1""#);
+    let options = options.replace(">Mars<", &format!(">{table}<"));
+    let right = "<qti-value>X2</qti-value>";
+    let items = [item("orbits", ("single", "identifier", right), &options)];
+    let published =
+        Published::by_administrator((&package_of("orbits", &items), 1), &open_window()).await;
+    let entry_token = published.started(published.codes[0].0).await;
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    provatia_kernel_testing::move_to_item(&token, &attempt, "I1").await;
+    let response = json!({ "base": { "identifier": "X1" } });
+    respond(&token, &attempt, "I1", &response).await;
+    end(&token, &attempt).await;
+    published.final_results(1).await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+
+    let path = format!("/v1/examinations/{}/results/answers", published.examination);
+    let exported = published.instance.get(&path, &published.session).await;
+
+    assert_eq!(exported.columns(["answer", "right_answer"]), [["A", "B"]]);
+}
+
 /// platform/results#Answers of a candidate
 /// platform/results#Answers before the close, and after it
 /// platform/results#Answers of a withdrawn entry

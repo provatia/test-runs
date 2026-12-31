@@ -500,6 +500,30 @@ async fn a_body_over_a_mebibyte_is_not_read() {
     );
 }
 
+/// The kernel stores no document longer than 2 MiB, and none that is not UTF-8.
+#[tokio::test]
+async fn a_document_as_long_as_any_that_the_kernel_stores_is_read() {
+    let read = async |body: Vec<u8>| {
+        let kernel = StandIn::start(StatusCode::OK, "application/xml", body).await;
+        let client = client_of(&kernel, "");
+        client.read_content_version(&item(), 1).await
+    };
+    let longest = 2 * 1024 * 1024;
+
+    let document = read(vec![b' '; longest]).await.expect("the document");
+    assert_eq!(document.len(), longest);
+    let longer = read(vec![b' '; longest + 1]).await.map(drop);
+    assert!(
+        matches!(longer, Err(RequestError::OversizedBody { .. })),
+        "{longer:?}"
+    );
+    let of_other_bytes = read(vec![0xff]).await;
+    assert!(
+        matches!(of_other_bytes, Err(RequestError::MalformedBody { .. })),
+        "{of_other_bytes:?}"
+    );
+}
+
 /// A client of a kernel that answers every request with the head of an
 /// answer whose body it declares to be of `length` bytes, and sends none.
 async fn declaring(length: usize) -> Client {

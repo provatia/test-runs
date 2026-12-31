@@ -69,7 +69,7 @@ class ProvatiaScoreBoard extends LitElement {
         width: fit-content;
         min-width: min(
           100%,
-          var(--provatia-semantic-size-page) * 2 + 2 *
+          2 * var(--provatia-semantic-size-page) + 2 *
             var(--provatia-semantic-space-inset-region)
         );
         max-width: 100%;

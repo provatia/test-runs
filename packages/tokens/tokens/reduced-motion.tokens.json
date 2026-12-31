@@ -3,7 +3,7 @@
     "motion": {
       "duration": {
         "$type": "duration",
-        "$description": "Every duration is zero when the candidate's system asks for reduced motion, as docs/interface-design.md decides.",
+        "$description": "Every movement takes no time when the candidate's system asks for reduced motion, as docs/interface-design.md decides. The time to wait stays as it is.",
         "short": {
           "$value": "{primitive.duration.0}"
         },

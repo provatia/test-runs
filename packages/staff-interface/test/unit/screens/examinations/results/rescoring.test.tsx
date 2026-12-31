@@ -124,6 +124,32 @@ test("the scoring of a corrected test is asked for by the version of the test", 
     .toEqual([["/v1/examinations/exm_1/rescoring", { test_version: 2 }]]);
 });
 
+/** platform/staff-interface/results#Question annulled in session A */
+test("a question annulled in another examination names it and why, and leads to its page", async () => {
+  const annulled: CorrectedContent = {
+    ...QUESTION,
+    version: 1,
+    annulled_in: {
+      examination: "exm_0",
+      title: "Session A",
+      reason: "B and C are both right",
+    },
+  };
+  const { host, notes, buttons } = await shown([annulled, QUESTION]);
+  expect(notes).toEqual([
+    [
+      `${WORDS.correctedQuestion} \u00b7 ${shownMoment(QUESTION.corrected_at, "en")} \u00b7 Rina Halim`,
+      WORDS.annulledIn("Session A", "B and C are both right"),
+    ],
+    [expect.any(String)],
+  ]);
+  expect(buttons).toEqual([undefined, WORDS.rescoreWith(QUESTION.title)]);
+  const link = host.querySelector(
+    `a[aria-label="${WORDS.openQuestionOf(QUESTION.title)}"]`,
+  );
+  expect(link?.getAttribute("href")).toBe("/item-bank/itm_1");
+});
+
 /** platform/staff-interface/results#Two administrators rescore at once */
 test("what a colleague has just rescored with is said to be used, and leaves the list", async () => {
   let isUsed = false;

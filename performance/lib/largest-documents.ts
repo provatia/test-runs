@@ -1,8 +1,10 @@
 /**
  * A content package of items near the 100,000 elements and attributes that a
- * document may hold (`specs/qti/content-model` "Size of a document"), each of
- * which names the elements it holds. A reader that searches them all for each
- * name takes the longest for these.
+ * document may hold (`specs/qti/content-model` "Size of a document"), and
+ * within the 2 MiB that one of a package may take
+ * (`specs/kernel/content-repository` "Length of a document in a package"),
+ * each of which names the elements it holds. A reader that searches them all
+ * for each name takes the longest for these.
  */
 import {
   itemResources,
@@ -28,7 +30,7 @@ ${body}
 `;
 }
 
-/** A table of `cells` header cells, and one cell that names each of them five times. */
+/** A table of `cells` header cells, and one cell that names each of them four times. */
 function tableItem(cells: number): string {
   const names = lines(cells, (number) => `h${String(number)}`);
   return item(
@@ -36,7 +38,7 @@ function tableItem(cells: number): string {
     "",
     `<table><tbody><tr>
 ${lines(cells, (number) => `<th id="h${String(number)}"/>`)}
-</tr><tr><td headers="${`${names} `.repeat(5)}"/></tr></tbody></table>`,
+</tr><tr><td headers="${`${names} `.repeat(4)}"/></tr></tbody></table>`,
   );
 }
 
@@ -90,17 +92,21 @@ ${set("B")}
 }
 
 /**
- * The package of a table of 45,000 header cells, a choice interaction of
- * 15,000 choices, and a match interaction of 9,000 pairs, each a hundredth of
- * that when `short`, as an archive.
+ * A table of 45,000 header cells, a choice interaction of 15,000 choices, and
+ * a match interaction of 9,000 pairs, each a hundredth of that when `short`.
  */
-export function largestDocuments(short: boolean): ReturnType<typeof packageOf> {
+export function largestItems(short: boolean): string[] {
   const count = (full: number) => (short ? full / 100 : full);
-  const items = [
+  return [
     tableItem(count(45_000)),
     choiceItem(count(15_000)),
     matchItem(count(9000)),
   ];
+}
+
+/** The package of the `largestItems`, as an archive. */
+export function largestDocuments(short: boolean): ReturnType<typeof packageOf> {
+  const items = largestItems(short);
   return packageOf([
     ["imsmanifest.xml", manifestDocument(itemResources(items.length))],
     ...items.map(

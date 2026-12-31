@@ -3,8 +3,11 @@
  * what they say of its questions: how many answered each rightly, what they
  * answered, how those who were right did in the rest of the test, and whether
  * the question or its key is to be looked at. The guide for staff states the
- * rules (`docs/staff-guide.md` "Judge the questions").
+ * rules (`docs/staff-guide.md` "Judge the questions"); whether a key is in
+ * doubt, the assessment platform says.
  */
+import type { ReleaseCounts } from "@provatia/platform-client";
+
 import { separatedRows } from "../../../spreadsheets/separated-values.ts";
 
 /** An answer: a question that an attempt was given. */
@@ -58,20 +61,16 @@ export interface JudgedQuestion {
    */
   readonly restOfRight?: number;
   readonly restOfOthers?: number;
-  /** Each answer and how many gave it, the most frequent first. */
+  /**
+   * Each answer that is known to be right or wrong, and how many gave it, the
+   * most frequent first.
+   */
   readonly answers: readonly (readonly [string, number])[];
   readonly doubt?: Doubt;
 }
 
-/** The candidates who opened a question at least for a doubt about it. */
-const MIN_OPENED = 30;
-
-/**
- * Those who were right, and the others, at least for a doubt about the key. In
- * simulated tests of 40 questions with two wrong keys, 60 candidates were
- * enough to find more than 8 of 10 of these, beside 1 to 5 of 100 right ones.
- */
-const MIN_COMPARED = 5;
+/** The answers known to be right or wrong at least for a doubt about a question. */
+const MIN_JUDGED = 30;
 
 /** The shares of right answers beyond which a question is hard or easy. */
 const HARD = 0.3;
@@ -126,7 +125,6 @@ export function* readAnswers(exported: string): Generator<GivenAnswer> {
   }
 }
 
-/** Shares, of which the average is asked. */
 class Average {
   count = 0;
   #sum = 0;
@@ -148,6 +146,8 @@ class Tally {
   isNumbered = true;
   hasOneKey = true;
   isAnnulled = false;
+  /** Whether the assessment platform has its key in doubt. */
+  isKeyDoubted = false;
   opened = 0;
   judged = 0;
   right = 0;
@@ -189,14 +189,10 @@ class Tally {
 
   /** What is to be looked at, the gravest first. */
   get doubt(): Doubt | undefined {
-    if (this.judged < MIN_OPENED || this.isAnnulled) {
+    if (this.judged < MIN_JUDGED || this.isAnnulled) {
       return undefined;
     }
-    const [right, others] = [this.restOfRight, this.restOfOthers];
-    if (
-      Math.min(right.count, others.count) >= MIN_COMPARED &&
-      (right.value ?? 0) < (others.value ?? 0)
-    ) {
+    if (this.isKeyDoubted) {
       return "key";
     }
     const share = this.right / this.judged;
@@ -233,7 +229,7 @@ class Tally {
   }
 }
 
-/** Counts `answers`, those of the last attempt of a candidate. */
+/** Counts `answers`, those of the first attempt of a candidate. */
 function count(
   answers: readonly GivenAnswer[],
   tallies: Map<string, Tally>,
@@ -263,28 +259,41 @@ function count(
 }
 
 /**
- * Judges the questions of `answers`, by the last attempt of each candidate,
- * whose answers stand together, and says how many answers there are.
+ * Judges the questions of `answers`, by the first attempt of each candidate,
+ * whose answers stand together, and says how many answers there are. The keys
+ * in doubt are among `keysToCheck`, each by its item or, for whoever reads no
+ * content, by its number.
  */
-export function judge(answers: Iterable<GivenAnswer>): {
+export function judge(
+  answers: Iterable<GivenAnswer>,
+  keysToCheck: ReleaseCounts["keys_to_check"],
+): {
   readonly count: number;
   readonly questions: readonly JudgedQuestion[];
 } {
   const tallies = new Map<string, Tally>();
   let all = 0;
-  let last: GivenAnswer[] = [];
+  let first: GivenAnswer[] = [];
   for (const given of answers) {
     all += 1;
-    const [{ reference, attempt } = given] = last;
+    const [{ reference, attempt } = given] = first;
     if (given.reference !== reference) {
-      count(last, tallies);
-      last = [];
-    } else if (given.attempt !== attempt) {
-      last = [];
+      count(first, tallies);
+      first = [given];
+    } else if (given.attempt === attempt) {
+      first.push(given);
     }
-    last.push(given);
   }
-  count(last, tallies);
+  count(first, tallies);
+  for (const { key_doubted: isDoubted, number, question } of keysToCheck) {
+    const tally =
+      question === undefined
+        ? [...tallies.values()].find(({ first }) => first.question === number)
+        : tallies.get(question.item);
+    if (isDoubted && tally !== undefined) {
+      tally.isKeyDoubted = true;
+    }
+  }
   const questions = [...tallies.values()].map((tally) => tally.question);
   return {
     count: all,

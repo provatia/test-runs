@@ -570,7 +570,11 @@ One result can move every rank, so a computation reads every attempt of the exam
 
 #### A wrong key is found by who answered right
 
-A sheet names a question whose right answers came from those with the lower share of the other points. In simulated tests of 40 questions with two wrong keys, it named 54 % of them with 30 candidates, 86 % with 60, and 97 % with 100, beside 4 %, 1.5 %, and 0.5 % of the right ones. The browser counts it from the table of the answers, so no server holds a cohort.
+A key is in doubt where a wrong option leads, and those who were right have the smaller share of the other points, or are fewer than 5. The queue counts it from the results, a page at a time, and keeps no candidate's answers. Each candidate counts by their first attempt: whoever has read the solutions chooses what a wrong key names.
+
+In simulated tests of 40 questions with four options, two of which the key gets wrong by an option drawn at random, with abilities and difficulties drawn from one normal distribution and guesses right 1 time in 5, it names 91 % of the wrong keys with 30 candidates and 92 % with 100, beside 2 % and 0.5 % of the right ones. With difficulties one standard deviation higher it names 78 % and 77 % beside 8 % and 3 %, and one lower 98 % and 97 % beside 0.3 % and 0.1 %.
+
+*Limits.* A CAT engine gives whoever is right harder questions, and so a smaller share: 55 % of the right keys of questions without options were in doubt by it with 200 candidates, for which nobody being right alone counts there. A test of two stages, 1.8 standard deviations easier and harder than the first, does so as well: 11 % of such keys of its first stage are in doubt with 100 candidates, and 3 % with 1,000. Where every key is wrong, those who are right are the weaker ones in each question, and few keys are in doubt with many candidates. A wrong option then leads in more than three quarters of the questions, as in none of the simulated hard tests with right keys, and the results say so.
 
 *Alternative: a coefficient of discrimination, with a bound.* A teacher would read a number whose error at 30 candidates is as large as itself.
 

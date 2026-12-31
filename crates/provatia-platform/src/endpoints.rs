@@ -360,6 +360,7 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(results::rescorings::rescore))
         .routes(routes!(results::rescoring_changes::list))
         .routes(routes!(results::annulments::get))
+        .routes(routes!(results::key_confirmations::confirm))
         .routes(routes!(cohort_scoring::endpoints::compute))
         .routes(routes!(results::endpoints::list_of_candidate_record))
         .routes(routes!(results::of_attempt::get))

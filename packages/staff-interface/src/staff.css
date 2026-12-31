@@ -345,7 +345,8 @@ body,
 :is(.staff-form, .staff-section)[inert] {
   opacity: 0.4;
   transition: opacity var(--provatia-semantic-motion-duration-arrival)
-    var(--provatia-semantic-motion-easing-standard);
+    var(--provatia-semantic-motion-easing-standard)
+    var(--provatia-semantic-motion-duration-wait);
 }
 
 :is(.staff-main, .staff-narrow, .staff-form, .staff-section)

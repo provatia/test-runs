@@ -72,6 +72,20 @@ test("a closed examination was open until its close, where that came before the 
   expect(closedAt(at(7, 59))).toBe(EXAMINATIONS.examinations.neverOpened);
 });
 
+test("the keys in doubt of a closed examination come after its release", () => {
+  const closed = {
+    state: "closed",
+    opens_at: PAST,
+    candidates_read: "score",
+    keys_in_doubt: 1,
+  } as const;
+  expect(stageOf({ ...closed, entries_unreleased: 3 })).toBe("releasing");
+  expect(
+    stageOf({ ...closed, entries_unreleased: 3, entries_not_final: 3 }),
+  ).toBe("checking");
+  expect(stageOf(closed)).toBe("checking");
+});
+
 // platform/staff-interface/examinations#Cohort scores refused
 test("a closed examination whose cohort scores were refused stands before its release", () => {
   const closed = {

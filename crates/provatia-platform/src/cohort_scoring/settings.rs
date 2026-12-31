@@ -174,14 +174,13 @@ impl Structure {
 }
 
 /// The structure of the version `version` of `test`, read with `client`;
-/// `None` when its document is longer than the client reads alone, or holds
-/// no test.
+/// `None` when its document holds no test.
 pub(crate) async fn structure_of(
     client: &Client,
     (test, version): (&TestId, u32),
 ) -> Result<Option<Structure>, KernelError> {
     let document = client.read_content_version(test, version).await?;
-    Ok(document.and_then(|document| Structure::of(&String::from_utf8_lossy(&document))))
+    Ok(Structure::of(&document))
 }
 
 /// Checks the cohort scores of `settings`, of an examination of

@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use std::slice;
 
 use provatia_qti::{
-    AssessmentItem, BaseType, Cardinality, Identifier, ResponseDeclaration, Single, VariableValue,
+    AssessmentItem, BaseType, Cardinality, Identifier, Penalty, ResponseDeclaration, Single,
+    VariableValue,
 };
 use provatia_qti_runtime::{ItemContent, ItemInputError, ItemSession, Timestamp};
 
@@ -67,6 +68,15 @@ pub fn assert_scores_are_read_as_run(document: &str) {
         score(&content, responses.collect()).ok()
     };
     assert_eq!(run(&[]), Some(0.0), "no answer scores nothing: {document}");
+    let takes_points = read.iter().any(|scores| scores.minimum < 0.0);
+    assert_eq!(
+        item.penalty(),
+        takes_points.then_some(Penalty {
+            is_shown: true,
+            spares_blanks: true
+        }),
+        "{read:?}: {document}"
+    );
 
     let responses = item.response_declarations.iter();
     let whole: Vec<_> = responses

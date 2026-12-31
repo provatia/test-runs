@@ -321,6 +321,7 @@ export const ENGLISH = {
       "examination.export_results": "Downloaded the results",
       "examination.rescore": "Rescored an examination",
       "examination.annul_item": "Gave everyone the points of a question",
+      "examination.confirm_key": "Said that the key of a question is right",
       "examination.compute_cohort_scores": "Asked for the cohort scores again",
       "organization.create": "Created the organisation",
       "organization.rename": "Renamed the organisation",

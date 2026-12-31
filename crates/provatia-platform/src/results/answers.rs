@@ -16,7 +16,8 @@ use provatia_authoring::questions::look::OptionLabels;
 use provatia_authoring::questions::parts::Part;
 use provatia_authoring::questions::{Answers, Asked, Question};
 use provatia_kernel_client::{self as kernel_client, Client};
-use provatia_qti::{AssessmentItem, Identifier};
+use provatia_qti::content::BodyPart;
+use provatia_qti::{AssessmentItem, Identifier, ItemBody};
 use serde_json::{Map, Value, json};
 
 use super::endpoints::published_or_closed;
@@ -146,7 +147,8 @@ struct Names {
     /// Each response the item asks for, in the order of its text, with its
     /// options; none of an item whose document is too long to be read.
     responses: Vec<(String, Options)>,
-    /// Whether every candidate saw the options in one order.
+    /// Whether every candidate saw the same options in one order, so that a
+    /// label names one of them.
     in_one_order: bool,
 }
 
@@ -248,11 +250,7 @@ async fn read_names(
     let read: Vec<_> = stream::iter(unread)
         .map(async |(item, version)| {
             let document = client.read_content_version(&item, version).await?;
-            let document = document.unwrap_or_default();
-            Ok((
-                (item, version),
-                names_in(&String::from_utf8_lossy(&document)),
-            ))
+            Ok(((item, version), names_in(&document)))
         })
         .buffer_unordered(REQUESTS_AT_ONCE)
         .try_collect()
@@ -302,10 +300,11 @@ fn text(text: &str) -> String {
 /// The names in the item `document`.
 fn names_in(document: &str) -> Names {
     let question = Question::read_only(document);
-    let in_one_order = (question.as_ref()).is_some_and(|(_, is_shuffled)| !is_shuffled);
-    let mut responses = Vec::new();
     let item = AssessmentItem::read(document).ok();
-    if let Some(body) = item.as_ref().and_then(|item| item.item_body.as_ref()) {
+    let body = item.as_ref().and_then(|item| item.item_body.as_ref());
+    let in_one_order = body.is_some_and(is_in_one_order);
+    let mut responses = Vec::new();
+    if let Some(body) = body {
         body.visit(|part| {
             // How often a sound was played is no answer.
             if let Some(response) = part.response_asked_for() {
@@ -321,6 +320,20 @@ fn names_in(document: &str) -> Names {
         responses,
         in_one_order,
     }
+}
+
+/// Whether no choice of `body` shuffles its options, nor a template variable
+/// hides one from some candidates.
+fn is_in_one_order(body: &ItemBody) -> bool {
+    let mut varies = false;
+    body.visit(|part| {
+        varies |= match part {
+            BodyPart::ChoiceInteraction(choice) => choice.shuffles(),
+            BodyPart::SimpleChoice(option) => option.choice.template_identifier.is_some(),
+            _ => false,
+        };
+    });
+    !varies
 }
 
 /// The options of the response `response` to a question or a part of one, by
@@ -621,6 +634,33 @@ mod tests {
             gaps([typed("=1+1"), typed("2")]),
             r#"{"base":{"string":"=1+1; 2"}}"#
         );
+    }
+
+    #[test]
+    fn a_label_names_an_option_where_every_candidate_saw_the_same() {
+        let choice = |attributes: &str, option: &str| {
+            let names = names(
+                "",
+                &format!(
+                    r#"<qti-choice-interaction response-identifier="RESPONSE" class="qti-labels-upper-alpha" max-choices="1" {attributes}><qti-prompt>Which?</qti-prompt>{option}<qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-choice-interaction>"#
+                ),
+            );
+            names.in_one_order
+        };
+        let table = "<table><tbody><tr><td>Mars</td></tr></tbody></table>";
+        let holding = |content: &str| {
+            format!(r#"<qti-simple-choice identifier="A">{content}</qti-simple-choice>"#)
+        };
+        let hidden = r#"<qti-simple-choice identifier="A" template-identifier="SHOWN" show-hide="show">Mars</qti-simple-choice>"#;
+        for (attributes, option, is_one) in [
+            ("", holding("Mars"), true),
+            // No question states an option that holds a table.
+            ("", holding(table), true),
+            (r#"shuffle="true""#, holding(table), false),
+            ("", hidden.to_owned(), false),
+        ] {
+            assert_eq!(choice(attributes, &option), is_one, "{attributes} {option}");
+        }
     }
 
     #[test]

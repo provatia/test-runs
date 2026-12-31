@@ -145,6 +145,36 @@ The entry SHALL also read, for its candidate, its room, until when it may start 
 - **WHEN** a candidate enters an access code while the kernel does not answer
 - **THEN** the entry waits, and reads until when it may start, and neither a time nor a number of questions
 
+### Requirement: What a wrong answer costs
+Where a wrong answer to a question of its attempt takes points away, or may (`specs/qti/content-inspection` "Wrong answers that cost points"), by the version whose scoring gives the results, and the kernel describes the test within 1 second, an entry SHALL read so, for its candidate, and whether each such question shows that no answer takes none.
+
+#### Scenario: Points taken everywhere
+- **WHEN** each question of a test takes a point for a wrong answer
+- **THEN** the entry reads that a wrong answer takes points away, and names no part
+
+#### Scenario: Points that may be taken in another section
+- **WHEN** a part has the sections "Words", whose question takes a point for a wrong answer, and "Passages", whose question subtracts one by a rule that is not read
+- **THEN** the entry reads that a wrong answer takes points away, and names no section
+
+### Requirement: Where a wrong answer costs points
+Where every such question shows its cost, and others of the attempt take no points, that entry SHALL name each test part whose questions all take them, and the sections of others with such a question: each by the outermost section around it that candidates see, or the part where they see none, and by the title that this has. Where candidates see no title of one, it SHALL name none.
+
+#### Scenario: Points taken in two of three parts
+- **WHEN** a test of the parts "Verbal" and "Logic", whose questions take a point for a wrong answer and none for no answer, and "English", whose questions take none, is entered
+- **THEN** the entry reads "Verbal" and "Logic", and that a question without an answer takes no points
+
+#### Scenario: Points taken in one section of a part
+- **WHEN** a part has the sections "Words", whose questions take a point for a wrong answer, and "Passages", whose questions take none
+- **THEN** the entry reads "Words"
+
+#### Scenario: Points taken in a question set
+- **WHEN** the section "Drawn" of a part, beside one whose questions take no points, draws from the question set "Set of 2024", whose questions take a point for a wrong answer
+- **THEN** the entry reads "Drawn"
+
+#### Scenario: Points taken in a section that candidates are not to see
+- **WHEN** a part "Verbal" has the section "Words", whose question takes no points, and "On trial", which is not visible and whose question takes one for a wrong answer
+- **THEN** the entry reads "Verbal"
+
 ### Requirement: Test parts that a candidate takes
 The time and the times of test parts that an entry reads SHALL be those of the parts its attempt is presented: of the parts that a context variable chooses (`specs/qti/content-inspection` "Parts a candidate chooses"), those that the value in force for the entry names (`specs/platform/entries` "Context of an entry"), or, where it names none, those that the kernel presents to an attempt without a choice.
 

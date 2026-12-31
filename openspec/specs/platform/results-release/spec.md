@@ -94,8 +94,23 @@ The assessment platform SHALL return to a request with `results:read` how many e
 - **WHEN** a request counts the release of an examination whose results are released `at_completion`, and whose one completed entry, released, awaits a mark
 - **THEN** the counts are 0 to release, 0 left out, and 1 released
 
+### Requirement: Corrections not taken over
+While a closed examination has a result to release, the count of its release SHALL name what was corrected since the examination, or annulled in another one, and is not in force in it (`specs/platform/rescoring` "What was corrected since an examination"): each question annulled, and the 100 other versions stored last, with their titles only for a request that also has `content:read`. Where the kernel does not say so within 1 second, the count SHALL be answered without them.
+
+#### Scenario: Key corrected before the release
+- **WHEN** an administrator corrects the key of a question after the close, and counts the release of the examination
+- **THEN** the count names the question, and once the examination is rescored with it names nothing
+
+#### Scenario: Question annulled in the other session
+- **WHEN** a question is annulled in session A, and an administrator counts the release of session B, which presents it
+- **THEN** the count names the question as annulled, and after the release of every result names nothing
+
+#### Scenario: Counted while the kernel does not answer
+- **WHEN** a request counts the release of a closed examination while the kernel does not answer
+- **THEN** it is answered with the counts, and without what was corrected
+
 ### Requirement: Counting right answers
-Once an examination whose results staff release is closed and none of its attempts is open, and again after each rescoring, the assessment platform SHALL count of each question how many candidates opened it and how many answered it right, which is with the greatest score that the version which scored it declares. It SHALL count each candidate once, by their last completed attempt whose result is not cancelled, and none who is withdrawn.
+The assessment platform SHALL count of each question how many candidates opened it and how many answered it right, with the greatest score declared by the version that scored it: once the examination is closed and no attempt is open, after each rescoring, and, while it is open and releases results at completion, a day after an attempt ended, once for all within it. It SHALL count each candidate once, by their first completed attempt whose result is not cancelled, and none who is withdrawn.
 
 #### Scenario: Counted at the close
 - **WHEN** an examination closes in which 40 candidates opened a question whose right option is B, of whom 2 chose B, 30 chose C, and 8 chose A
@@ -106,46 +121,84 @@ Once an examination whose results staff release is closed and none of its attemp
 - **THEN** the question is counted as answered right by 30
 
 #### Scenario: Candidate with two attempts
-- **WHEN** a candidate answered a question right in their first attempt and wrong in their second
+- **WHEN** a candidate chose in their first attempt another option than the key names, read the solutions, and chose that of the key in their second
 - **THEN** the question is counted as opened by them once, and not as answered right
 
 #### Scenario: Attempt that the close ended
 - **WHEN** staff close an examination while one candidate is still answering
 - **THEN** nothing is counted until the assessment platform has learnt that their attempt is completed, and their answers are then among those counted
 
-### Requirement: Questions without a right answer
-The assessment platform SHALL leave out of the count of right answers a question that is annulled, one of which a person or another program gives the score or a part of it, one that declares no greatest score above 0, one whose options each have points of their own, none of which is wrong, and an item that stands for several questions, each of which has a right answer of its own. An answer whose processing stopped SHALL count for none.
+#### Scenario: Wrong key of a tryout that stays open
+- **WHEN** an examination that is open for 6 months releases results at completion, 40 candidates end on its first day, of whom 2 chose B, which the key of a question names, and 30 chose C, and a day has passed since the first of them ended
+- **THEN** counting its release states that question, and the examination is among those that await something, with 1 key in doubt
+
+#### Scenario: Attempt that ends during a count
+- **WHEN** an examination that is open releases results at completion, a candidate's attempt ends while the answers of the others are being counted, and no attempt ends after it
+- **THEN** the answers are counted again a day after it ended, and theirs are among them
+
+### Requirement: Keys that are not checked
+The assessment platform SHALL leave an annulled question out of the check of the keys, and SHALL count by reason each other of which the answers say nothing: one with fewer than 30 scored answers, one of which a person or another program gives the score or a part of it, one that declares no greatest score above 0, one each of whose options gives points, so that none is wrong, and the questions that one item stands for together. An answer whose processing stopped SHALL not count.
 
 #### Scenario: Questions of a personality test
 - **WHEN** an examination holds a question whose options give 1 to 5 points, and 100 of its 812 candidates chose the one that gives 5
-- **THEN** the question is not among those least often answered right
+- **THEN** the question is not among those to check, and is counted as not checked, since every option gives points
+
+#### Scenario: Options with points of which one is right
+- **WHEN** a question gives 0, 1, 0, and 0 points for its options, and one of 32 candidates chose the second
+- **THEN** its key is in doubt, and it is among those to check
 
 #### Scenario: Trial question that counts for nothing
 - **WHEN** an examination holds a question worth 0 points, of which 10 of 40 candidates chose the right option
-- **THEN** the question is not among them, and is not said to be answered right by all 40
+- **THEN** the question is not among those to check, and is counted as not checked, since it has no greatest score above 0
 
 #### Scenario: Text of ten gaps
 - **WHEN** an item stands for the ten questions of a text with ten gaps, all of which 3 of 40 candidates filled right
-- **THEN** it is not among them
+- **THEN** it is not among those to check, and ten questions are counted as not checked
 
 #### Scenario: Question annulled before the release
 - **WHEN** the question of an examination that 2 of 40 candidates answered right is annulled, and the answers are counted again
-- **THEN** the question is not among them, although everyone has its points
+- **THEN** the question is not among those to check, although everyone has its points, nor counted as not checked
 
 #### Scenario: Essay not marked yet
 - **WHEN** an examination closes whose essay nobody has marked
-- **THEN** the essay is not among them, and the questions with options are
+- **THEN** the essay is counted as not checked, and the questions with options are checked
 
 #### Scenario: Essay marked by criteria
 - **WHEN** a marker has given each of 40 essays 3 of 5 points, added up from what they gave for its content and its language
-- **THEN** the essay is not among them
+- **THEN** the essay is counted as not checked
 
-### Requirement: Questions least often answered right
-Counting a release SHALL state, until every result is released, the three questions with the lowest share right among those that at least 30 candidates opened, each with both counts, and with its number where every candidate saw it under the same. While they are counted, the examination SHALL say so.
+### Requirement: Key in doubt
+The key of a question with one right option SHALL be in doubt where a wrong one was chosen more often, and those who were right have on average a smaller share of all other points than the others, or are fewer than 5. That of any other SHALL be where nobody was right, or, unless an adaptive section chose it, those who were right have such a smaller share, with at least 5 of each. A question without a greatest score SHALL count in no share.
+
+#### Scenario: Wrong key among harder questions
+- **WHEN** the key of a question of an examination of 60 candidates names C where B is right, 36 chose B, among them the 20 best, and 18 chose C, and 9, 11, and 12 of the best alone answered three harder questions right
+- **THEN** the key of that question is in doubt and none of the other three, and it stands before them among those to check
+
+#### Scenario: Harder questions for whoever is right
+- **WHEN** an adaptive section gives whoever answered a typed question right harder questions next, so that they have the smaller share of the other points, and nobody answered another typed question right
+- **THEN** the key of the second is in doubt, and that of the first is not
+
+### Requirement: Key of another paper
+Counting a release SHALL state whether, of at least 10 questions with one right option whose keys were checked, a wrong option was chosen more often than the right one in more than three quarters.
+
+#### Scenario: Key of another paper
+- **WHEN** in each of 12 questions the same 10 of 40 candidates chose the option that the key names, and the 30 others one other option
+- **THEN** counting the release states it, although no key of them is in doubt
+
+#### Scenario: Hard test
+- **WHEN** a wrong option was chosen more often than the right one in 9 of 12 questions
+- **THEN** counting the release does not state it
+
+### Requirement: Keys to check
+Counting a release SHALL state the questions whose keys are to be checked, with both counts, and the number every candidate saw, if one: first each whose key is in doubt, then those whose wrong option chosen most lies furthest above the right one, as a share of those who opened it, then those with the lowest share right. While staff have a result to release, three, or as many as are in doubt; else those in doubt. Until the answers are counted, it SHALL say so, as SHALL a closed examination.
+
+#### Scenario: Shifted key
+- **WHEN** the key of five questions names B, and all but one of 40 candidates chose C in each
+- **THEN** counting the release states all five
 
 #### Scenario: Class of 25
 - **WHEN** 25 candidates sat an examination
-- **THEN** counting its release states no question, and the examination does not say that any are counted
+- **THEN** counting its release states no question to check, and counts each as not checked, and the examination does not say that any are counted
 
 #### Scenario: Questions that not everyone opened
 - **WHEN** 100 candidates opened one question, which 5 of them answered right, and 31 opened three others, each of which 14 answered right
@@ -156,11 +209,30 @@ Counting a release SHALL state, until every result is released, the three questi
 - **THEN** no question is stated, and the examination says that its right answers are being counted
 
 #### Scenario: Every result released
-- **WHEN** the last result of the examination is released, and the examination is then rescored
-- **THEN** counting its release states no question, and the examination does not say that any are counted
+- **WHEN** staff release the last result of the examination without a look at the one key in doubt, and it is then rescored for another question
+- **THEN** counting its release states that question alone, before the rescoring and after it, the examination awaits it, and says in between that its right answers are being counted
+
+### Requirement: Key found right
+Whoever may rescore an examination SHALL be able to say that a key in doubt is right, which the audit trail records. Counting a release SHALL then state that question no longer, nor SHALL the examination await it, whatever later answers say, until a later version of its item is in doubt. Once a later version with another document is stored, it SHALL refuse this until a rescoring takes that version over, and counting a release SHALL say so of the question.
+
+#### Scenario: Key found right
+- **WHEN** an administrator says that the one key in doubt of an open examination is right, and 60 more candidates choose the wrong option
+- **THEN** counting its release states no question, and the examination is not among those that await something
+
+#### Scenario: Next question in the place of one found right
+- **WHEN** an administrator says that the first of the three questions to check is right, whose key was in doubt, before the release
+- **THEN** counting the release states the two others, and the next after them
+
+#### Scenario: Corrected version in doubt
+- **WHEN** staff said that the key of version 1 of a question is right, and most candidates choose a wrong option of version 2
+- **THEN** the key of the question is in doubt again
+
+#### Scenario: Key corrected before the rescoring
+- **WHEN** an author has corrected the key of the question in doubt, nobody has rescored the examination, and an administrator says that the key is right
+- **THEN** the assessment platform refuses with 422, naming `/item`, and the key stays in doubt
 
 ### Requirement: Right option beside the one chosen most
-For a request with `content:read` as well, counting a release SHALL state the title of each question least often answered right and, of one with one right option, that option and the wrong one chosen most, with how many chose each. An option SHALL be named by the label that stood before it, or by its text, cut after a word at 100 characters, where the options had none or were shuffled.
+For a request with `content:read` as well, counting a release SHALL state the title of each question to check and, of one with one right option, that option and the wrong one chosen most, with how many chose each. An option SHALL be named by the label that stood before it, or by its text, cut after a word at 100 characters, where the options had none or were shuffled.
 
 #### Scenario: Key that names the wrong option
 - **WHEN** an administrator counts the release of an examination of 40 results whose second question, with the options A to C, 2 candidates answered with its right option B, and 30 with C
@@ -294,11 +366,15 @@ Where an outcome declares a least value other than 0, the results of the candida
 - **THEN** the candidate reads "31 on a scale from 31 to 68", as do staff and whoever reads the report
 
 ### Requirement: What a score asks for
-Where an outcome declares a `mastery-value`, the results of the candidate and of staff, the score board, and the score report SHALL give it beside the value, as the least score that passes. The entry SHALL give each such outcome that its candidates will read, unless they read `nothing` or the kernel does not describe the test within 1 second, and the start page SHALL say what each asks for.
+Where an outcome declares a `mastery-value`, the results of the candidate and of staff, the score board, and the score report SHALL give it beside the value, as the least score that passes. The entry SHALL give each such outcome that its candidates will read, by the version whose scoring gives the results, unless they read `nothing` or the kernel does not describe the test within 1 second, and the start page SHALL say what each asks for.
 
 #### Scenario: Told what a score asks for
 - **WHEN** a candidate enters an examination whose test asks for a total of 60 of 100 and for 6 of the 10 points of "Mathematics", and whose candidates read `score`
 - **THEN** the start page says, before the attempt begins, "To pass, at least" 60 of 100 and 6 of 10 in "Mathematics"
+
+#### Scenario: Pass mark corrected before another candidate enters
+- **WHEN** a test asks for 25 points, a version of it for 28 is stored and the examination rescored by it, and another candidate enters
+- **THEN** their entry gives 28 as the least score that passes
 
 ### Requirement: Scores without a value
 A result SHALL give the outcomes its candidates read that hold a value or rest on a score still awaited (`specs/kernel/results` "Outcomes not yet settled"), the first 20 of them, so that a candidate reads no score of a part they did not take, and SHALL give no value of one that rests on such a score. A result in which none of these outcomes does either SHALL give each with the value NULL.

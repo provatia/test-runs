@@ -10,6 +10,8 @@ use sqlx::PgPool;
 use sqlx::migrate::{MigrateError, Migrator};
 use thiserror::Error;
 
+use crate::transactions::Connection;
+
 /// PostgreSQL's name of the one encoding that holds every character.
 const ENCODING: &str = "UTF8";
 
@@ -94,7 +96,7 @@ async fn applied(pool: &PgPool) -> Result<Vec<(i64, Vec<u8>)>, sqlx::Error> {
     let applied = sqlx::query_as(
         "SELECT version, checksum FROM _sqlx_migrations WHERE success ORDER BY version",
     );
-    match applied.fetch_all(pool).await {
+    match applied.fetch_all(&mut *Connection::take(pool).await?).await {
         Err(sqlx::Error::Database(error)) if error.code().as_deref() == Some(UNDEFINED_TABLE) => {
             Ok(Vec::new())
         }
@@ -128,6 +130,7 @@ pub async fn check(
         }
     }
     let last = migrator.iter().map(|migration| migration.version).max();
+    let mut connection = Connection::take(pool).await.map_err(SchemaError::Read)?;
     let incompatible: Option<i64> = sqlx::query_scalar(
         "SELECT min(applied.version) FROM _sqlx_migrations AS applied
          LEFT JOIN schema_compatibility AS declared USING (version)
@@ -136,7 +139,7 @@ pub async fn check(
                 OR declared.oldest_compatible_version > $1)",
     )
     .bind(last)
-    .fetch_one(pool)
+    .fetch_one(&mut *connection)
     .await
     .map_err(SchemaError::Read)?;
     match incompatible {
