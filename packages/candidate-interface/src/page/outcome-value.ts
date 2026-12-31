@@ -7,7 +7,7 @@ import type { CandidateOutcome, QtiValue } from "@provatia/platform-client";
 import { html, type TemplateResult } from "lit";
 
 import type { Language } from "../locales/locale.ts";
-import { SCORE_STRINGS } from "../locales/score.ts";
+import { AMONG, SCORE_STRINGS } from "../locales/score.ts";
 
 /**
  * The label the test gives an outcome, in no stated language, or else the
@@ -58,6 +58,25 @@ export function measureOf(outcome: Range, language: Language): string {
           new Intl.NumberFormat(language).format(least),
         );
   return [rangeOf(outcome, language), asked].join(" ").trim();
+}
+
+/**
+ * As {@link measureOf}, with how many candidates a standardised score
+ * compares, which the score board does not hold.
+ */
+export function measureAmong(
+  outcome: Pick<CandidateOutcome, "compared_with"> & Range,
+  language: Language,
+): string {
+  const { compared_with: compared } = outcome;
+  const among =
+    compared === undefined
+      ? undefined
+      : AMONG[language](
+          compared,
+          new Intl.NumberFormat(language).format(compared),
+        );
+  return [measureOf(outcome, language), among].join(" ").trim();
 }
 
 /** Whether `value` is NULL, that of a score which never came. */

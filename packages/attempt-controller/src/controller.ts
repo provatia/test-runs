@@ -197,6 +197,7 @@ export class AttemptController {
   readonly #listeners = new Set<SnapshotListener>();
   /** Aborted by {@link AttemptController.close}. */
   readonly #closing = new AbortController();
+  readonly #countdown = new Countdown(() => this.#update());
   readonly #requests = new RepeatedRequests(
     this.#closing.signal,
     (outcome) => {
@@ -206,9 +207,8 @@ export class AttemptController {
         isTenantSuspended: outcome === "tenant_suspended",
       });
     },
-    () => this.#countdown.untilNextZero,
+    this.#countdown,
   );
-  readonly #countdown = new Countdown(() => this.#update());
   /** What the kernel has recorded of each item it has told of. */
   readonly #recorded = new Map<ItemKey, Recorded>();
   /** The files asked for, but for those refused. */

@@ -10,6 +10,7 @@ import type {
   ImportedContent,
   ImportedPackage,
   ObservationCounts,
+  ReleaseCounts,
   ResultOfOneAttempt,
   TakenList,
 } from "@provatia/platform-client";
@@ -376,6 +377,12 @@ export function screens(
       covers_every_entry: false,
       rooms: [{ name: "Lab 2", entries: 5, without_attempt: 4 }],
       without_room: { entries: 0, without_attempt: 0 },
+      // Who does not read the item bank is told of no question by its title.
+      shared_items: examination.shared_items?.map((shared) => ({
+        ...shared,
+        titles: undefined,
+        annulled_titles: undefined,
+      })),
     },
   });
   /**
@@ -655,6 +662,29 @@ export function screens(
     "/examinations/:examination/rooms/:room": {
       room: { at: `${AT.open}/rooms/Lab%203` },
     },
+    "/examinations/:examination/room-times": {
+      "times of several rooms": {
+        at: `${AT.draft}/room-times`,
+        answers: {
+          [`GET /v1/examinations/${DRAFT.id}`]: {
+            ...DRAFT,
+            entries: 60,
+            rooms: ["Lab 1", "Lab 2", "Lab 3"].map((name, place) => ({
+              name,
+              ...(place === 0
+                ? { opens_at: DRAFT.opens_at, closes_at: DRAFT.closes_at }
+                : {}),
+              entries: 20,
+              without_attempt: 20,
+            })),
+            without_room: { entries: 0, without_attempt: 0 },
+          } satisfies ExaminationInFull,
+        },
+        then: async (page) => {
+          await page.getByRole("checkbox", { name: "Lab 3" }).check();
+        },
+      },
+    },
     "/examinations/:examination/room-division": {
       "candidates divided among rooms": {
         at: `${AT.draft}/room-division`,
@@ -829,7 +859,7 @@ export function screens(
             keys_unchecked: [],
             keys_counted: true,
             wrong_options_lead: false,
-          },
+          } satisfies ReleaseCounts,
         },
       },
       "results, keys to check": {

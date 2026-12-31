@@ -125,7 +125,10 @@ test.for([
   },
 );
 
-/** platform/staff-interface/examinations#Examination of multiple choice alone */
+/**
+ * platform/staff-interface/examinations#Examination of multiple choice alone
+ * platform/staff-interface/examinations#Markers compared before the release
+ */
 test("an examination leads to its marking and its cohort scores where it has any", async () => {
   const me: Reach = {
     assignments: [],
@@ -139,13 +142,13 @@ test("an examination leads to its marking and its cohort scores where it has any
       "results:read",
     ],
   };
-  const rowsOf = async (has: Partial<ExaminationInFull>) => {
+  const rowsOf = async (has: Partial<ExaminationInFull>, reader = me) => {
     answerRequests((path) =>
       path === "/v1/examinations/exm_1"
         ? { ...IN_ROOMS, rooms: [], state: "published", ...has }
         : { data: [] },
     );
-    const { host } = showScreen(<ExaminationScreen id="exm_1" me={me} />);
+    const { host } = showScreen(<ExaminationScreen id="exm_1" me={reader} />);
     await expect.poll(() => host.querySelector("li")).not.toBeNull();
     return [...host.querySelectorAll("li")].map(
       ({ textContent }) => textContent,
@@ -153,7 +156,11 @@ test("an examination leads to its marking and its cohort scores where it has any
   };
   const marking = `${EXAMINATIONS.marking.title}4`;
 
-  const without = await rowsOf({ responses_to_mark: 0, cohort_scores: [] });
+  const without = await rowsOf({
+    responses_to_mark: 0,
+    marked: false,
+    cohort_scores: [],
+  });
   expect(without).toEqual([
     EXAMINATIONS.rooms.title,
     WORDS.accessCodes,
@@ -181,6 +188,17 @@ test("an examination leads to its marking and its cohort scores where it has any
     WORDS.cohortScores,
     WORDS.settings,
   ]);
+
+  const marked = {
+    state: "closed",
+    responses_to_mark: 0,
+    marked: true,
+  } as const;
+  expect(await rowsOf(marked)).toContain(EXAMINATIONS.marking.title);
+  const marker: Reach = { ...me, roles: ["marker", "results"] };
+  expect(await rowsOf(marked, marker)).not.toContain(
+    EXAMINATIONS.marking.title,
+  );
 });
 
 /** platform/staff-interface/navigation#Examination of one's own with its first room */

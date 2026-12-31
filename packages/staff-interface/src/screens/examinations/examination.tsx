@@ -338,12 +338,13 @@ export function ExaminationScreen({
     entries,
     entries_not_taken: absent,
     responses_to_mark: toMark = 0,
+    marked: isMarked = false,
     cohort_scores: scores = [],
   } = value;
   const stage = stageOf(value);
   const rooms = value.rooms.length;
   const path = `/examinations/${id}`;
-  const { scopes } = me;
+  const { roles, scopes } = me;
   const changes = changesWhole(me, value);
   const isHeld = state !== "draft";
   const places: readonly Place[] = [
@@ -387,9 +388,12 @@ export function ExaminationScreen({
         : state === "closed"
           ? [{ to: reportOf(), title: areaStrings.report.title }]
           : []),
-    ...(toMark === 0
-      ? []
-      : [{ to: "/marking", title: areaStrings.marking.title, value: toMark }]),
+    ...(toMark > 0
+      ? [{ to: "/marking", title: areaStrings.marking.title, value: toMark }]
+      : // An administrator sees the markers beside each other there.
+        isMarked && roles.includes("administrator")
+        ? [{ to: "/marking", title: areaStrings.marking.title }]
+        : []),
     ...(scopes.includes("results:read") && isHeld
       ? [{ to: "/results", title: areaStrings.results.title }]
       : []),

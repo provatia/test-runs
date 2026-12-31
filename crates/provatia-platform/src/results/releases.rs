@@ -22,6 +22,7 @@ use utoipa::ToSchema;
 
 use super::corrected_content::{NotTakenOver, list_not_taken_over};
 use super::endpoints::published_or_closed;
+use super::of_attempt::reads_answers;
 use super::right_answers::{self, Checked, RightAnswers, UncheckedKeys};
 use super::{Standing, ranks};
 use crate::access::Scope;
@@ -562,8 +563,9 @@ pub(crate) struct ReleaseCounts {
                    rescoring left the score of an item as it was; the questions whose keys are to be checked; and, \
                    before a release, \
                    what was corrected since the examination, or annulled in another, and is not in force in it. The answer to a request with `content:read` as well names \
-                   each of these and, where it has one right option, that one and the wrong one chosen most, and \
-                   is then recorded as `content.read` of the version of the test.",
+                   each of these, and that to one with `results:release` the questions to check and those \
+                   annulled once the examination is closed. A question with one right option is named with that one and the wrong one chosen most, \
+                   which is then recorded as `content.read` of the version of the test.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The counts", body = ReleaseCounts),
@@ -622,13 +624,16 @@ pub(crate) async fn count(
         }
     }
     corrected_content = corrected_content.filter(|_| awaits_release);
+    let reads_answers = reads_answers(&held, &found);
     if !held.contains(&Scope::ContentRead) {
         corrected_content = corrected_content.map(|listed| {
             listed
                 .into_iter()
-                .map(NotTakenOver::without_title)
+                .map(|content| content.without_content(reads_answers))
                 .collect()
         });
+    }
+    if !reads_answers {
         keys_to_check = keys_to_check
             .into_iter()
             .filter_map(RightAnswers::without_question)

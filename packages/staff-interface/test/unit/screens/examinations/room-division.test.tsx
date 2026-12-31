@@ -370,6 +370,7 @@ test("each candidate is given one room, however many rooms and candidates there 
   const rooms = (count: number): readonly Room[] =>
     Array.from({ length: count }, (_, place) => ({
       name: place === 0 ? "constructor" : `Lab ${String(place)}`,
+      isTimed: false,
       opens_at: MARS.opens_at,
       closes_at: MARS.closes_at,
       candidates: 0,
