@@ -17,7 +17,8 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use futures_util::{StreamExt, TryStreamExt, stream};
-use provatia_api::{Members, ResourceIdError, member};
+use provatia_api::{InvalidField, Members, ResourceIdError, member};
+use provatia_authoring::Method;
 use provatia_kernel_client::{
     AcceptedRescoring, AnnulledItem, Client, DeliveryId, ItemVersion, LeftOut, LeftOutReason,
     RequestError, Rescoring, RescoringProgress, ScoringVersion,
@@ -36,9 +37,12 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
+use crate::cohort_scoring::ability_items::list_unfit;
+use crate::cohort_scoring::endpoints::refuse_leaving_out;
 use crate::database::organization_transaction;
 use crate::examinations::endpoints::{RescoredExamination, found};
-use crate::examinations::{self, withdrawals};
+use crate::examinations::offered_test::scored_by;
+use crate::examinations::{self, Examination, withdrawals};
 use crate::id::{ExaminationId, ItemId, OrganizationId, RescoringId, TestId};
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::{REQUESTS_AT_ONCE, SETTLING_TIME, Tenant, TenantError, if_held};
@@ -257,22 +261,22 @@ pub struct HeldRescoring {
     /// The idempotency key of its requests to the kernel.
     kernel_key: String,
     /// When it was last asked for.
-    asked_at: OffsetDateTime,
+    last_asked_at: OffsetDateTime,
 }
 
 /// The columns of a [`HeldRescoring`].
 macro_rules! columns {
     () => {
-        "rescoring_id, examination_id, actor, actor_id, kernel_key, asked_at"
+        "rescoring_id, examination_id, actor, actor_id, kernel_key, last_asked_at"
     };
 }
 
 /// Stores that `actor` asks the kernel, now and under `kernel_key`, to
 /// rescore `examination`, of the organisation `organization`, which
-/// `transaction` acts for, with `replacement`, an annulment for `reason`; and
-/// returns the rescoring, and whether this request is the first for it. A
-/// repeat under the same key, as after an answer that was lost, is the same
-/// rescoring.
+/// `transaction` acts for, with `replacement`, for `reason`; and returns the
+/// rescoring, and whether this request is the first for it. A repeat under the
+/// same key, as after an answer that was lost, is the same rescoring, asked for
+/// when it first was.
 ///
 /// # Errors
 ///
@@ -281,7 +285,7 @@ pub async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     examination: ExaminationId,
-    (replacement, reason): (Replacement, Option<&str>),
+    (replacement, reason): (Replacement, &str),
     actor: Actor,
     kernel_key: &str,
 ) -> Result<(HeldRescoring, bool), sqlx::Error> {
@@ -304,7 +308,8 @@ pub async fn insert(
            (organization_id, rescoring_id, examination_id, content_id, version, reason, actor,
             actor_id, kernel_key, asked_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp())
-         ON CONFLICT (organization_id, kernel_key) DO UPDATE SET asked_at = EXCLUDED.asked_at
+         ON CONFLICT (organization_id, kernel_key)
+             DO UPDATE SET last_asked_at = EXCLUDED.last_asked_at
          RETURNING ",
         columns!()
     ))
@@ -319,7 +324,7 @@ pub async fn insert(
     .bind(kernel_key)
     .fetch_one(&mut *transaction)
     .await?;
-    let due_at = stored.asked_at + SETTLING_TIME;
+    let due_at = stored.last_asked_at + SETTLING_TIME;
     queue::insert(transaction, Kind::Rescorings, due_at).await?;
     let first = stored.id == new;
     Ok((stored, first))
@@ -331,7 +336,7 @@ pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT min(asked_at) + make_interval(secs => $1) FROM rescorings WHERE number IS NULL",
+        "SELECT min(last_asked_at) + make_interval(secs => $1) FROM rescorings WHERE number IS NULL",
     )
     .bind(SETTLING_TIME.as_seconds_f64())
     .fetch_one(transaction)
@@ -347,24 +352,32 @@ async fn delete(
     rescoring: &HeldRescoring,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "DELETE FROM rescorings WHERE rescoring_id = $1 AND asked_at = $2 AND number IS NULL",
+        "DELETE FROM rescorings WHERE rescoring_id = $1 AND last_asked_at = $2 AND number IS NULL",
     )
     .bind(rescoring.id)
-    .bind(rescoring.asked_at)
+    .bind(rescoring.last_asked_at)
     .execute(&mut *transaction)
     .await?;
     resume(transaction, examination).await
 }
 
-/// Records that the kernel accepted `rescoring`, of `examination`, and by then
-/// `accepted` of its rescorings, and returns the audit records of that, none
-/// when it was recorded before: one of the examination and, where an item is
-/// annulled, one of the item.
+/// The place of the rescoring that was asked for under `key` among `accepted`,
+/// those of a delivery, counted from 1; `None` where the kernel accepted none
+/// under it.
+fn number_of(accepted: &[AcceptedRescoring], key: &str) -> Option<i32> {
+    let mut keys = (1..).zip(accepted.iter().map(|accepted| &accepted.idempotency_key));
+    keys.find_map(|(number, held)| (held.as_deref() == Some(key)).then_some(number))
+}
+
+/// Records that the kernel accepted `rescoring`, of `examination`, as the one
+/// of `number`, and returns the audit records of that, none when it was
+/// recorded before: one of the examination and, where an item is annulled, one
+/// of the item.
 pub(crate) async fn record(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     rescoring: RescoringId,
-    accepted: usize,
+    number: i32,
 ) -> Result<Vec<AuditRecord>, sqlx::Error> {
     examinations::update_rescored(transaction, examination, None, None).await?;
     let updated: Option<HeldReplacement> = sqlx::query_as(
@@ -372,7 +385,7 @@ pub(crate) async fn record(
          WHERE rescoring_id = $1 AND number IS NULL RETURNING content_id, version",
     )
     .bind(rescoring)
-    .bind(i32::try_from(accepted).unwrap_or(i32::MAX))
+    .bind(number)
     .fetch_optional(&mut *transaction)
     .await?;
     let Some(recorded) = updated else {
@@ -438,7 +451,7 @@ async fn list_lost(transaction: &mut PgConnection) -> Result<Vec<HeldRescoring>,
         "SELECT ",
         columns!(),
         " FROM rescorings
-         WHERE number IS NULL AND asked_at <= now() - make_interval(secs => $1)
+         WHERE number IS NULL AND last_asked_at <= now() - make_interval(secs => $1)
          ORDER BY asked_at, rescoring_id"
     ))
     .bind(SETTLING_TIME.as_seconds_f64())
@@ -470,15 +483,11 @@ async fn settle(
         return Ok(());
     };
     for rescoring in asked {
-        let is_its = |key: &String| *key == rescoring.kernel_key;
-        let place = accepted
-            .iter()
-            .position(|accepted| accepted.idempotency_key.as_ref().is_some_and(is_its));
-        let Some(place) = place else {
+        let Some(number) = number_of(&accepted, &rescoring.kernel_key) else {
             delete(&mut transaction, *examination, rescoring).await?;
             continue;
         };
-        let audited = record(&mut transaction, *examination, rescoring.id, place + 1).await?;
+        let audited = record(&mut transaction, *examination, rescoring.id, number).await?;
         let actor = rescoring.actor;
         records::write(&mut transaction, tenant.organization, actor, &audited, &[]).await?;
     }
@@ -498,6 +507,10 @@ enum RescoreExamination {
         /// The version to put in the place of the one the test presents.
         #[schema(minimum = 1)]
         version: i32,
+        /// Why, in 1 to 500 characters, none a control character but tabs and
+        /// line breaks.
+        #[schema(min_length = 1, max_length = 500)]
+        reason: String,
     },
     /// With a version of its test.
     Test {
@@ -505,6 +518,9 @@ enum RescoreExamination {
         /// put in the place of those of the one the examination offers.
         #[schema(minimum = 1)]
         test_version: i32,
+        /// Why, as for an item.
+        #[schema(min_length = 1, max_length = 500)]
+        reason: String,
     },
     /// By annulling an item: everyone given it has its points.
     Annulment {
@@ -516,8 +532,7 @@ enum RescoreExamination {
             reason = "the schema of the member, which tells the request apart"
         )]
         annulled: bool,
-        /// Why, in 1 to 500 characters, none a control character but tabs and
-        /// line breaks.
+        /// Why, as for a version.
         #[schema(min_length = 1, max_length = 500)]
         reason: String,
     },
@@ -528,7 +543,12 @@ impl RescoreExamination {
     fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
         let test_version = members.optional("test_version", member::positive_integer);
         if test_version.is_some() || members.has_faults() {
-            return members.finish(test_version.map(|test_version| Self::Test { test_version }));
+            let reason = members.required("reason", withdrawals::reason);
+            let test = test_version.zip(reason);
+            return members.finish(test.map(|(test_version, reason)| Self::Test {
+                test_version,
+                reason,
+            }));
         }
         let item = members.required("item", member::identifier::<ItemId>);
         let annulled = members.optional("annulled", |value| match value.as_bool() {
@@ -544,26 +564,86 @@ impl RescoreExamination {
             }));
         }
         let version = members.required("version", member::positive_integer);
-        members.finish(
-            item.zip(version)
-                .map(|(item, version)| Self::Item { item, version }),
-        )
+        let reason = members.required("reason", withdrawals::reason);
+        let replaced = item.zip(version).zip(reason);
+        members.finish(replaced.map(|((item, version), reason)| Self::Item {
+            item,
+            version,
+            reason,
+        }))
     }
 
     /// What it puts in the place of what an examination that offers `test` is
-    /// scored by, and why, where it annuls an item.
-    fn replacement(&self, test: TestId) -> (Replacement, Option<&str>) {
-        match *self {
-            Self::Item { item, version } => (Replacement::Item { item, version }, None),
-            Self::Test { test_version } => {
-                let version = test_version;
-                (Replacement::Test { test, version }, None)
+    /// scored by, and why.
+    fn replacement(&self, test: TestId) -> (Replacement, &str) {
+        match self {
+            Self::Item {
+                item,
+                version,
+                reason,
+            } => {
+                let (item, version) = (*item, *version);
+                (Replacement::Item { item, version }, reason)
             }
-            Self::Annulment {
-                item, ref reason, ..
-            } => (Replacement::Annulment { item }, Some(reason)),
+            Self::Test {
+                test_version,
+                reason,
+            } => {
+                let version = *test_version;
+                (Replacement::Test { test, version }, reason)
+            }
+            Self::Annulment { item, reason, .. } => {
+                (Replacement::Annulment { item: *item }, reason)
+            }
         }
     }
+}
+
+/// Refuses `replacement`, of `examination`, of `organization`, whose delivery is
+/// `delivery`, where it would score a question that an ability rests on by a
+/// version that does not fit it (`specs/platform/cohort-scoring` "Questions that
+/// fit an ability"). An annulled question leaves the ability.
+async fn refuse_unfit(
+    state: &ApiState,
+    organization: OrganizationId,
+    examination: &Examination,
+    (delivery, replacement): (&DeliveryId, Replacement),
+) -> Result<(), ApiError> {
+    let scores = &examination.settings.cohort_scores;
+    if scores.iter().all(|score| score.method != Method::Irt2pl) {
+        return Ok(());
+    }
+    let client = kernel::client(state, organization).await?;
+    let (test, version) = scored_by(examination);
+    let (member, version, replaced) = match replacement.to_kernel() {
+        Rescoring::ItemVersion(corrected) => {
+            let delivery = client.get_delivery(delivery).await;
+            let mut replaced = delivery
+                .map_err(|error| kernel::failure(&error))?
+                .replacements;
+            replaced.push(corrected);
+            ("/version", version, replaced)
+        }
+        Rescoring::ScoringVersion(scoring) => ("/test_version", scoring.test_version, Vec::new()),
+        Rescoring::AnnulledItem(_) => return Ok(()),
+    };
+    let unfit = match list_unfit(&client, scores, (&test, version), &replaced).await {
+        Ok(unfit) => unfit,
+        // It holds no such version, and refuses the rescoring for that.
+        Err(error) if error.is_refusal() => return Ok(()),
+        Err(error) => return Err(kernel::failure(&error)),
+    };
+    if unfit.is_empty() {
+        return Ok(());
+    }
+    let faults = unfit.into_iter().map(|(place, why)| {
+        let why = format!(
+            "does not fit the cohort score {}, which {why}",
+            scores[place].target
+        );
+        InvalidField::new(member, why)
+    });
+    Err(provatia_api::RequestError::Invalid(faults.collect()).into())
 }
 
 #[utoipa::path(
@@ -574,27 +654,26 @@ impl RescoreExamination {
     summary = "Rescore an examination",
     description = "Has the kernel put a version of an item in the place of the one the examination's test presents, \
                    such as one whose answer key is corrected, or the scoring of a version of the test in the place of \
-                   that of the one it offers, such as one whose conversion table is corrected, with the later \
-                   versions of its items that this one holds, and score every completed attempt again, in the \
-                   background. An item whose version gives other points at most goes with a version of the test that \
-                   holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: \
-                   every candidate given it has its points, whatever they answered, until a later rescoring \
-                   that names the item takes the place of that. A version that gives 0 for any answer takes its points \
-                   from everyone instead. Each result that other versions then score \
-                   gains a revision, and a released one is read as changed. A mark stands, unless its score lies \
-                   outside the range that the version gives the outcome: the response then awaits a mark again. An \
-                   item that the version cannot score \
-                   keeps its score, and the result of the attempt says why with `not_rescored`. A score that a CAT \
-                   engine computed stays too, and its `engine_outcomes` say that it is `outdated`. The \
-                   examination reports the progress and what it was rescored with, and the event \
-                   `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents \
-                   the version of the item; of a test it takes the scoring alone.",
+                   that of the one it offers, such as one whose conversion table is corrected, with the later versions \
+                   of its items that this one holds, and score every completed attempt again, in the background. An \
+                   item whose version gives other points at most goes with a version of the test that holds it, where \
+                   the test declares a highest score. Or it annuls an item found faulty: every candidate given it \
+                   has its points, whatever they answered, until a later rescoring that names the item takes \
+                   the place of that. A version that gives 0 for any answer takes its points from everyone instead. \
+                   Each result that other versions then score gains a revision, which names them, who asked for \
+                   them, and the `reason`, and a released one is read as changed. A mark stands, unless its score \
+                   lies outside the range that the version gives the outcome: the response then awaits a mark \
+                   again. An item that the version cannot score keeps its score, and the \
+                   result of the attempt says why with `not_rescored`. A score that a CAT engine computed stays too, \
+                   and its `engine_outcomes` say that it is `outdated`. The examination reports the progress and what \
+                   it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An \
+                   attempt started afterwards presents the version of the item; of a test it takes the scoring alone.",
     params(("examination" = ExaminationId, Path, description = "The examination, published or closed"), IdempotencyKey),
     request_body(content = RescoreExamination, content_type = "application/json"),
     responses(
         (status = 202, description = "The rescoring is accepted: the examination, with its progress", body = RescoredExamination),
-        (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one of an item that declares another response, one worth other points than the test counts, or one of the test that changes more than its scoring, or the item cannot be annulled, which `GET /v1/examinations/{examination}/annulments/{item}` says before: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`; or an entry that is released or holds a cohort score lacks the outcome that one standardises, so that the new scale would move the scores of all others, and `attempts` names its attempt, to be given the score, or its entry withdrawn, first: `source_missing`"),
+        (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one that the item bank lacks, one of an item that declares another response, one worth other points than the test counts, or one of the test that changes more than its scoring, an item that the version scores does not fit an ability the examination states, or the item cannot be annulled, which `GET /v1/examinations/{examination}/annulments/{item}` says before: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
@@ -624,6 +703,7 @@ pub(crate) async fn rescore(
     let pool = state.pool();
     let mut asked_for = None;
     if once.earlier(pool, organization).await?.is_none() {
+        refuse_unfit(&state, organization, &offered, (&delivery, asked.0)).await?;
         let kernel_key = once.kernel_key(organization, "rescore a delivery");
         let mut transaction = organization_transaction(pool, organization).await?;
         let (rescoring, first) = insert(
@@ -635,6 +715,9 @@ pub(crate) async fn rescore(
             &kernel_key,
         )
         .await?;
+        if first {
+            refuse_leaving_out(&mut transaction, examination).await?;
+        }
         let client = kernel::client_in(&state, &mut transaction, organization).await?;
         transaction.commit().await?;
         let rescored = client
@@ -642,7 +725,9 @@ pub(crate) async fn rescore(
             .await;
         match rescored {
             Ok(delivery) => {
-                asked_for = Some((rescoring.id, delivery.accepted_rescorings.len()));
+                // Were it not listed, the queue would settle it.
+                let number = number_of(&delivery.accepted_rescorings, &kernel_key);
+                asked_for = number.map(|number| (rescoring.id, number));
             }
             Err(error) => {
                 // An earlier request for it may have been carried out.
@@ -667,8 +752,8 @@ pub(crate) async fn rescore(
             // Recorded already when an earlier request with the key lost
             // the kernel's answer, and the queue's worker settled it.
             let audited = match asked_for {
-                Some((rescoring, accepted)) => {
-                    record(transaction, examination, rescoring, accepted).await?
+                Some((rescoring, number)) => {
+                    record(transaction, examination, rescoring, number).await?
                 }
                 None => Vec::new(),
             };

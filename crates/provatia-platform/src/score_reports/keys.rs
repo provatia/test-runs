@@ -26,6 +26,7 @@ use uuid::Uuid;
 use crate::database::{organization_transaction, read_time};
 use crate::id::OrganizationId;
 use crate::kernel::TenantError;
+use crate::organizations;
 use crate::records::{self, Actor, AuditRecord};
 
 /// How long after a rotation every instance signs with the new key, which
@@ -35,16 +36,6 @@ const ACTIVATION_DELAY: time::Duration = time::Duration::minutes(1);
 
 /// The reports one transaction of a revocation signs again.
 const SIGNED_AGAIN_AT_ONCE: i64 = 100;
-
-/// The order in which the keys that are not revoked are chosen to sign, the
-/// first first: the newest created by `$1`, or, while none was, the oldest.
-macro_rules! signing_order {
-    () => {
-        "ORDER BY created_at <= $1 DESC,
-                  CASE WHEN created_at <= $1 THEN created_at END DESC NULLS LAST,
-                  created_at, report_key_id"
-    };
-}
 
 /// A key that signs an organisation's reports.
 #[derive(Debug)]
@@ -99,9 +90,11 @@ struct PublishedKey {
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(as = ReportKeySet)]
 pub(crate) struct KeySet {
-    /// Its current key, a key a rotation made that will sign, and each
-    /// earlier key, not revoked, that signed a report still issued, newest
-    /// first.
+    /// The organisation's name, whose keys they are.
+    organization_name: String,
+    /// Each of its keys that is not revoked, newest first: its current key,
+    /// one a rotation made that will sign, and every earlier one, since a
+    /// report outlives the examination it is of.
     keys: Vec<PublishedKey>,
 }
 
@@ -191,14 +184,16 @@ pub async fn load_signing(
     // Locked until the transaction ends, so that a revocation of the key
     // waits for the reports signed here, and signs them again, and in order
     // of identifier, as a revocation locks them.
-    let mut stored: Vec<(Uuid, Vec<u8>, OffsetDateTime)> = sqlx::query_as(concat!(
+    let mut stored: Vec<(Uuid, Vec<u8>, OffsetDateTime)> = sqlx::query_as(
         "WITH held AS (
              SELECT report_key_id, private_key, created_at FROM report_keys
              WHERE revoked_at IS NULL ORDER BY report_key_id FOR SHARE
          )
-         SELECT report_key_id, private_key, created_at FROM held ",
-        signing_order!(),
-    ))
+         SELECT report_key_id, private_key, created_at FROM held
+         ORDER BY created_at <= $1 DESC,
+                  CASE WHEN created_at <= $1 THEN created_at END DESC NULLS LAST,
+                  created_at, report_key_id",
+    )
     .bind(now - ACTIVATION_DELAY)
     .fetch_all(&mut *transaction)
     .await?;
@@ -221,27 +216,16 @@ pub async fn load_signing(
     Err(ReportKeyError::Sealed(failure.expect("a key was stored")))
 }
 
-/// The key set of the organisation `transaction` acts for at `now`.
-pub(crate) async fn list(
-    transaction: &mut PgConnection,
-    now: OffsetDateTime,
-) -> Result<KeySet, sqlx::Error> {
-    let published: Vec<(Uuid, Vec<u8>)> = sqlx::query_as(concat!(
-        "WITH signing AS (
-             SELECT created_at FROM report_keys WHERE revoked_at IS NULL ",
-        signing_order!(),
-        " LIMIT 1)
-         SELECT report_key_id, public_key FROM report_keys AS key
-         WHERE revoked_at IS NULL
-           AND (created_at >= (SELECT created_at FROM signing)
-                OR EXISTS (SELECT FROM score_reports AS report
-                           WHERE report.report_key_id = key.report_key_id))
-         ORDER BY created_at DESC, report_key_id"
-    ))
-    .bind(now - ACTIVATION_DELAY)
-    .fetch_all(transaction)
+/// The key set of the organisation `transaction` acts for.
+pub(crate) async fn list(transaction: &mut PgConnection) -> Result<KeySet, sqlx::Error> {
+    let published: Vec<(Uuid, Vec<u8>)> = sqlx::query_as(
+        "SELECT report_key_id, public_key FROM report_keys
+         WHERE revoked_at IS NULL ORDER BY created_at DESC, report_key_id",
+    )
+    .fetch_all(&mut *transaction)
     .await?;
     Ok(KeySet {
+        organization_name: organizations::load_name(transaction).await?,
         keys: published
             .into_iter()
             .map(|(id, public)| PublishedKey {
