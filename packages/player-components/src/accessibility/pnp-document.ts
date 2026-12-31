@@ -16,7 +16,8 @@ export interface PnpDocument {
   /**
    * The languages of the interface the document asks for, as BCP 47
    * language tags: the `xml:lang` of each `language-of-interface`, in the
-   * document's order.
+   * document's order; none where the document prohibits that support
+   * (INT-023).
    */
   readonly interfaceLanguages: readonly string[];
   /**
@@ -73,16 +74,20 @@ export function readPnpDocument(text: string | undefined): PnpDocument {
             .documentElement.children,
         ].filter((child) => child.namespaceURI === PNP_NAMESPACE);
   const elements = new Map(children.map((child) => [child.localName, child]));
+  const prohibited = new Set(
+    [...(elements.get("prohibit-set")?.children ?? [])].map(
+      (support) => support.localName,
+    ),
+  );
   return {
     interfaceLanguages: children
-      .filter((child) => child.localName === "language-of-interface")
+      .filter(
+        ({ localName }) =>
+          localName === "language-of-interface" && !prohibited.has(localName),
+      )
       .map((child) => declaredLanguage(child) ?? "")
       .filter((language) => language !== ""),
     elements,
-    prohibited: new Set(
-      [...(elements.get("prohibit-set")?.children ?? [])].map(
-        (support) => support.localName,
-      ),
-    ),
+    prohibited,
   };
 }

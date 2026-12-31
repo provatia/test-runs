@@ -3,8 +3,9 @@
 //! that completes their enrolment through a sign-in link. It ends 1 hour
 //! after its last request, counted to the minute; 12 hours after it started;
 //! at sign-out; when another starts in the browser that holds it; when its
-//! staff member ends it from another; at their reset or deactivation; and at
-//! a change of the password made in another.
+//! staff member ends it from another; at their reset, their deactivation, or
+//! a change of their email address; and at a change of the password made in
+//! another.
 //!
 //! A change of who signs in needs the password and a one-time password within
 //! [`CONFIRMATION_VALIDITY`]: those of the start, or of a confirmation since,

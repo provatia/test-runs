@@ -1,7 +1,7 @@
 /**
- * A component was given QTI markup it cannot show: XML that is not well
- * formed; a document other than the item, stimulus, rubric block, or test
- * feedback it shows; or a response declaration without a cardinality, or
+ * A component was given QTI markup it cannot show: XML that is not well formed;
+ * a document other than the item, stimulus, rubric block, test feedback, or
+ * catalog card it shows; or a response declaration without a cardinality, or
  * with a cardinality or base type QTI does not define. A `RenderingFailedEvent`
  * reports it.
  */
@@ -29,11 +29,11 @@ export class UnreadableResponseError extends Error {
 }
 
 /**
- * A portable custom interaction cannot be constructed: the item view gives
- * it no module, or its first at a URL that is not the kernel's of a module; no
- * location of a module delivered it; its modules register no interaction
- * of its type; or the interaction's getInstance throws. A
- * `RenderingFailedEvent` reports it.
+ * A portable custom interaction cannot be constructed, or does not say that it
+ * is: the item view gives it no module, or its first at a URL that is not the
+ * kernel's of a module; no location of a module delivered it; its modules
+ * register no interaction of its type; the interaction's getInstance throws; or
+ * it has not called onready in time. A `RenderingFailedEvent` reports it.
  */
 export class InteractionConstructionError extends Error {
   override readonly name = "InteractionConstructionError";

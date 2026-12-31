@@ -1,9 +1,10 @@
 //! Cursor pagination of list endpoints.
 //!
-//! A list is ordered by identifier or by sequence number, an order that
-//! never changes. A page holds the resources after the cursor, and the
-//! cursor of the next page names the last resource of this one, so no
-//! resource that existed when iteration began is skipped or returned twice.
+//! A page holds the resources after the cursor in the order of its list, and
+//! the cursor of the next page is the place of the last resource of this one
+//! in that order, such as its identifier or its sequence number. Of the
+//! resources whose place stays as it was when iteration began, none is
+//! skipped or returned twice.
 
 use serde::{Deserialize, Serialize};
 use utoipa::openapi::Ref;
@@ -33,7 +34,7 @@ impl PageQuery {
     /// # Errors
     ///
     /// Refuses a limit outside 1 to [`parameter::MAX_LIMIT`] and a cursor
-    /// this API did not issue, naming each.
+    /// that is not written as those of this API, naming each.
     pub fn validate(self) -> Result<PageRequest, RequestError> {
         self.check().map_err(RequestError::Invalid)
     }
@@ -83,7 +84,8 @@ pub struct PageRequest {
 }
 
 impl PageRequest {
-    /// The identifier the page starts after, `None` for the first page.
+    /// The identifier the page starts after, or what else of 128 bits the
+    /// list is ordered by, `None` for the first page.
     #[must_use]
     pub fn after(self) -> Option<Uuid> {
         self.after.map(Uuid::from_u128)
@@ -128,8 +130,8 @@ impl PageRequest {
     }
 
     /// The page of `rows`, fetched in order with [`Self::rows_to_fetch`] as
-    /// the limit; `key` gives a row's place in the order, its identifier or
-    /// its sequence number.
+    /// the limit; `key` gives a row's place in the order, such as its
+    /// identifier or its sequence number.
     pub fn page<T, K: Into<u128>>(self, mut rows: Vec<T>, key: impl Fn(&T) -> K) -> Page<T> {
         let more = rows.len() > usize::from(self.limit);
         rows.truncate(usize::from(self.limit));

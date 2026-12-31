@@ -185,8 +185,8 @@ const SHOWN = [
   "Why is Mars red?",
   "How many moons does Mars have?",
   /^(One|Two|Three)$/,
-  "Give 5 for iron oxide in the dust and rocks of its surface, 3 for rust alone, and 0 otherwise.",
-  "Upload a drawing of the orbits of Phobos and Deimos as a PDF document or a PNG image.",
+  "Give 5 for rust, or iron oxide, on the surface of Mars, 3 for iron or rust without where it lies, and 0 otherwise.",
+  "Upload a drawing of the orbits of Phobos and Deimos, each with its name, that shows which moon is closer to Mars, as a PDF document or a PNG image.",
   "Moons",
   // The points of a new question.
   /^1$/,

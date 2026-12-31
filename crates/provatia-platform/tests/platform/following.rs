@@ -4,11 +4,12 @@
 //! the kernel refuses.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use axum::extract::{Path, Query};
+use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get};
 use axum::{Json, Router};
@@ -26,6 +27,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::AssertSqlSafe;
 use time::OffsetDateTime;
+use tokio::sync::watch;
 
 use crate::instance::exports::{EXPORT_DEADLINE, collector, latest};
 use crate::instance::results::{description, final_results};
@@ -604,6 +606,46 @@ async fn a_read_that_fails_after_others_is_repeated_at_once() {
     })
     .await
     .expect("the log is read again");
+}
+
+/// The organisation whose log is read first gets half a page each time, and
+/// the other its page once that read has failed.
+///
+/// platform/operations#Page of events that cannot be read
+#[tokio::test]
+async fn a_page_that_cannot_be_read_is_asked_for_again_and_holds_back_no_other_organisation() {
+    let first = Arc::new(OnceLock::new());
+    let (failures, mut failed) = watch::channel(0);
+    let log = {
+        let failed = failed.clone();
+        async move |headers: HeaderMap, Query(query): Query<HashMap<String, String>>| {
+            let credential = headers[AUTHORIZATION].clone();
+            if *first.get_or_init(|| credential.clone()) == credential {
+                failures.send_modify(|count| *count += 1);
+                return ([(CONTENT_TYPE, "application/json")], r#"{ "data": ["#).into_response();
+            }
+            if query.contains_key("after") {
+                // No event follows, and the read waits for one.
+                std::future::pending::<()>().await;
+            }
+            let once = failed.clone().wait_for(|count| *count > 0).await.is_ok();
+            assert!(once, "the stand-in counts the failures");
+            Json(json!({ "data": [], "position": "1" })).into_response()
+        }
+    };
+    let app = Router::new().route("/v1/events", get(log));
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let database = PlatformDatabase::create().await;
+    for name in ["Northfield", "Southfield"] {
+        database.store_organization(name).await;
+    }
+    let instance = Instance::on(database, kernel.url().as_str()).await;
+
+    applied(&instance, "1").await;
+    tokio::time::timeout(Duration::from_secs(30), failed.wait_for(|count| *count > 1))
+        .await
+        .expect("the page is asked for again")
+        .expect("the stand-in serves");
 }
 
 /// The events of 51 attempts are deleted, two of each, of which a transaction

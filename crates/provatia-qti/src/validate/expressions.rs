@@ -153,6 +153,13 @@ pub(super) trait Scope {
         section: &Identifier,
         location: &Location,
     );
+
+    /// The base type, integer or float, of which every item that `read` may
+    /// collect a number of declares its variable, if the document tells it:
+    /// it does in a test alone.
+    fn collected(&self, _read: &TestVariables) -> Option<BaseType> {
+        None
+    }
 }
 
 /// Reports `identifier`, which `element` at `location` names, unless it
@@ -286,6 +293,7 @@ pub(super) fn expression(scope: &impl Scope, report: &mut Report<'_>, expression
         Expression::PatternMatch(pattern_match) => {
             self::pattern_match(scope, report, pattern_match);
         }
+        Expression::TestVariables(read) => test_variables(scope, report, read),
         _ => {}
     }
     for operand in expression.operands() {
@@ -445,6 +453,29 @@ fn percentage_area_mapping(
             ),
         );
     }
+}
+
+/// Reports `read` where it collects integers and every item declares its
+/// variable a float, or floats and every item declares it an integer, so that
+/// it never has a value: a `base-type` "matches only variables declared with
+/// this base-type" (QTI 3.0.1 information model, Table 7.39.6).
+fn test_variables(scope: &impl Scope, report: &mut Report<'_>, read: &TestVariables) {
+    let Some(wanted @ (BaseType::Integer | BaseType::Float)) = read.base_type else {
+        return;
+    };
+    let Some(declared) = scope.collected(read).filter(|declared| *declared != wanted) else {
+        return;
+    };
+    report.at(
+        &read.items.location,
+        format!(
+            "qti-test-variables collects {variable} of base type {}, and the items declare \
+             {variable} of base type {}; leave out its base-type",
+            wanted.token(),
+            declared.token(),
+            variable = read.variable_identifier,
+        ),
+    );
 }
 
 /// The section `expression` names, an expression of outcome processing that
@@ -650,7 +681,9 @@ pub(super) fn value_given(
 
 /// The type of what `expression` gives, as far as `scope` tells it.
 pub(super) fn type_of(scope: &impl Scope, expression: &Expression) -> ValueType {
-    value_type(expression, &|read| declared_type(scope, read))
+    value_type(expression, &|read| declared_type(scope, read), &|read| {
+        scope.collected(read)
+    })
 }
 
 /// The type of the variable that `identifier` names in `scope`, if it names

@@ -89,7 +89,7 @@ impl TestSession {
                     self.await_stage(at, position, &test_part, section);
                 } else if self.test_part_at(content, position) == Some(&test_part)
                     && (!content.linear(&test_part)
-                        || self.allows(content, position, &[], &mut evaluated))
+                        || self.allows(content, position, 0, &mut evaluated))
                 {
                     self.position = position;
                     self.test_part = test_part;

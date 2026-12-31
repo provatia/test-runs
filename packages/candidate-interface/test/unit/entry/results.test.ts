@@ -37,11 +37,22 @@ const PRINTED = { language: "id", time_zone: "Asia/Jakarta" } as const;
 
 useFlowTimers();
 
+/** platform/candidate-interface#Closed without an attempt */
 test("a closed examination shows released results, and that it is closed otherwise", async () => {
   const unreadable = tab();
   unreadable.endpoints.enter.mockResolvedValueOnce(entered(CLOSED));
   await unreadable.flow.enter("7K3M-9QX2-T4HW");
-  expect(unreadable.page()).toBe("closed");
+  expect(unreadable.views.at(-1)).toMatchObject({
+    page: "closed",
+    isTaken: false,
+  });
+
+  const taken = tab();
+  taken.endpoints.enter.mockResolvedValueOnce(
+    entered({ ...CLOSED, attempts: 1 }),
+  );
+  await taken.flow.enter("7K3M-9QX2-T4HW");
+  expect(taken.views.at(-1)).toMatchObject({ page: "closed", isTaken: true });
 
   const readable: CandidateEntry = { ...CLOSED, results_readable: true };
   const withdrawn = tab();
@@ -236,6 +247,36 @@ test("a candidate who waits for another attempt opens the review of an earlier o
   expect(page()).toBe("start");
   expect(views.at(-1)).toMatchObject({ earlier: { unopened: undefined } });
 });
+
+/** platform/candidate-interface#Answers of the first attempt while the kernel does not answer */
+test.each([
+  [refused(503, "kernel_unavailable"), undefined],
+  [refused(403, "organization_suspended"), true],
+])(
+  "the results of earlier attempts stay beside Start where neither their answers nor they themselves are given",
+  async (refusal, isSuspended) => {
+    const { flow, endpoints, views } = tab();
+    const start = {
+      ...AT_COMPLETION,
+      state: "admitted",
+      attempt_open: false,
+      results_readable: true,
+    } as const;
+    endpoints.enter.mockResolvedValueOnce(entered(start));
+    endpoints.results.mockResolvedValueOnce(ok(RESULTS));
+    void flow.enter("7K3M-9QX2-T4HW");
+    await settle();
+    endpoints.reviewAccess.mockResolvedValueOnce(refusal);
+    endpoints.results.mockResolvedValueOnce(refusal);
+    endpoints.follow.mockResolvedValueOnce(ok(start));
+    void flow.review("att_1");
+    await settle();
+    expect(views.at(-1)).toMatchObject({
+      page: "start",
+      earlier: { ...RELEASED, unopened: "att_1", isSuspended },
+    });
+  },
+);
 
 test("a review opens with the entry token the tab no longer keeps, and leads back to the results", async () => {
   const { flow, views, endpoints, page } = await reading();

@@ -2,7 +2,14 @@
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="rendering-graphic-order" title="Sizes of planets" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>H2</qti-value>
+      <qti-value>H3</qti-value>
+      <qti-value>H1</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>
   <qti-item-body>
     <qti-graphic-order-interaction response-identifier="RESPONSE">
       <qti-prompt>Order the planets from the largest to the smallest.</qti-prompt>
@@ -12,4 +19,5 @@
       <qti-hotspot-choice identifier="H3" shape="circle" coords="340,100,30" hotspot-label="Mars"/>
     </qti-graphic-order-interaction>
   </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>

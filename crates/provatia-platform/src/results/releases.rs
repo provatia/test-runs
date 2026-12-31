@@ -60,17 +60,19 @@ struct Attempted {
 }
 
 /// The entries of the closed examination `examination`, of the organisation
-/// `transaction` acts for, that have made an attempt, but those whose every
-/// completed attempt has its result cancelled, which no release takes, by
-/// whether each of their results is final or cancelled ([`Standing::kept`]). A
-/// withdrawn entry, as one moved to a make-up examination, is neither released
-/// nor named (`specs/platform/results-release` "Release").
+/// `transaction` acts for, or those of them that `named` holds, that have made
+/// an attempt, but those whose every completed attempt has its result
+/// cancelled, which no release takes, by whether each of their results is
+/// final or cancelled ([`Standing::kept`]). A withdrawn entry, as one moved to
+/// a make-up examination, is neither released nor named
+/// (`specs/platform/results-release` "Release").
 ///
 /// The examination is read here, after its lock where the transaction takes
 /// one, by which what holds its results back is as it stands under the lock.
 async fn attempted(
     transaction: &mut PgConnection,
     examination: ExaminationId,
+    named: Option<&[EntryId]>,
 ) -> Result<Attempted, sqlx::Error> {
     let mut attempted = Attempted::default();
     let Some(examination) = examinations::load(transaction, examination).await? else {
@@ -78,6 +80,7 @@ async fn attempted(
     };
     let query = EntryQuery {
         admitted_once: true,
+        entries: named,
         ..EntryQuery::of(examination.id)
     };
     let entries = entries::list(transaction, &query).await?;
@@ -346,8 +349,9 @@ impl ReleaseResults {
         transaction: &mut PgConnection,
         examination: ExaminationId,
     ) -> Result<Attempted, ApiError> {
-        let attempted = attempted(transaction, examination).await?;
-        let Some(named) = &self.entries else {
+        let named = self.entries.as_deref();
+        let attempted = attempted(transaction, examination, named).await?;
+        let Some(named) = named else {
             return Ok(attempted);
         };
         refuse_unknown(transaction, examination, named).await?;
@@ -386,19 +390,29 @@ impl ReleaseResults {
         examination: ExaminationId,
     ) -> Result<Released, ApiError> {
         let Some(named) = &self.entries else {
-            let attempted = attempted(transaction, examination).await?;
+            let attempted = attempted(transaction, examination, None).await?;
             let (released, not_released): (Vec<_>, Vec<_>) = (attempted.releasable.iter())
                 .chain(&attempted.not_final)
                 .partition(|entry| entry.released_at.is_some());
             return Ok(Released::new(released, not_released));
         };
-        let named: HashSet<&EntryId> = named.iter().collect();
-        let entries = entries::list(transaction, &EntryQuery::of(examination)).await?;
-        let released = entries
-            .iter()
-            .filter(|entry| entry.released_at.is_some() && named.contains(&entry.id));
+        let entries = list_named(transaction, examination, named).await?;
+        let released = entries.iter().filter(|entry| entry.released_at.is_some());
         Ok(Released::new(released, []))
     }
+}
+
+/// Those of the entries `named` that `examination` has.
+async fn list_named(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    named: &[EntryId],
+) -> Result<Vec<Entry>, sqlx::Error> {
+    let query = EntryQuery {
+        entries: Some(named),
+        ..EntryQuery::of(examination)
+    };
+    entries::list(transaction, &query).await
 }
 
 /// Refuses `named` unless `examination` has each of the entries.
@@ -407,7 +421,7 @@ async fn refuse_unknown(
     examination: ExaminationId,
     named: &[EntryId],
 ) -> Result<(), ApiError> {
-    let held: HashSet<EntryId> = entries::list(transaction, &EntryQuery::of(examination))
+    let held: HashSet<EntryId> = list_named(transaction, examination, named)
         .await?
         .into_iter()
         .map(|entry| entry.id)
@@ -542,7 +556,7 @@ pub(crate) async fn count(
     )
     .await?;
     let found = found(&mut transaction, examination).await?;
-    let attempted = attempted(&mut transaction, examination).await?;
+    let attempted = attempted(&mut transaction, examination, None).await?;
     let unreleased = |entries: &[Entry]| {
         entries
             .iter()
@@ -653,11 +667,13 @@ pub(crate) async fn release(
         let released = entries::load_first_release(&mut transaction, examination).await?;
         released.is_none()
     };
-    let attempts = entries::list_unfollowed_attempts(&mut transaction, examination).await?;
     let tenant = state.tenant(organization);
-    if first {
+    let attempts = if first {
         tenant.client_in(&mut transaction).await?;
-    }
+        entries::list_unfollowed_attempts(&mut transaction, examination).await?
+    } else {
+        Vec::new()
+    };
     transaction.commit().await?;
     let of = (examination, &delivery);
     let opened = if first {

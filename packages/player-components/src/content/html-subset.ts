@@ -1,3 +1,4 @@
+import { declaredLanguage } from "../accessibility/languages.js";
 import { QTI_NAMESPACE } from "./content-document.js";
 import { directionOf } from "./direction.js";
 
@@ -210,18 +211,16 @@ function booleanValue(value: string): string | undefined {
 }
 
 /**
- * Gives `element` the language that the QTI element `source` states, in
- * `xml:lang` or, without one, in `lang`, and its direction: the `dir` it
- * states, or else, and for `auto`, that of the language, where it is not
- * empty (INT-139).
+ * Gives `element` the language that the QTI element `source` states, and its
+ * direction: the `dir` it states, or else, and for `auto`, that of the
+ * language, where it is not empty (INT-139).
  */
 export function copyLanguage(source: Element, element: Element): void {
-  const language =
-    source.getAttribute("xml:lang") ?? source.getAttribute("lang");
+  const language = declaredLanguage(source);
   const stated = source.getAttribute("dir");
   const direction =
     language && (stated ?? "auto") === "auto" ? directionOf(language) : stated;
-  if (language !== null) {
+  if (language !== undefined) {
     element.setAttribute("lang", language);
   }
   if (direction !== null) {

@@ -8,7 +8,6 @@
 import "./portrait.css";
 import { type ReactNode, useState } from "react";
 
-/** The properties of a portrait. */
 interface PortraitProps {
   /** The address of the photo, where it is known. */
   readonly src: string | undefined;
@@ -22,7 +21,6 @@ interface PortraitProps {
   readonly retry?: ReactNode;
 }
 
-/** Where a portrait stands. */
 type Standing = "loading" | "shown" | "missing";
 
 /** A portrait of the photo at `src`. */

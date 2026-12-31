@@ -595,7 +595,8 @@ export function FoundRow({
   readonly fault: object | undefined;
   readonly onChange: (changed: Partial<Entered>) => void;
 }): ReactNode {
-  const { paste: words, guide, explanation } = questionStrings.useStrings();
+  const { guideForMarkers } = useStrings();
+  const { paste: words, explanation } = questionStrings.useStrings();
   const { number, block, question, item } = found;
   const { root = "", pictures } = entered;
   const isOpen = isFirst || isUnfinished(found);
@@ -624,7 +625,7 @@ export function FoundRow({
             right={rightIn({ ...block.question, right: question.right })}
           />
           {[
-            { name: guide, text: question.guide },
+            { name: guideForMarkers, text: question.guide },
             { name: explanation, text: question.explanation },
           ].map(({ name, text }) =>
             text === undefined ? null : (

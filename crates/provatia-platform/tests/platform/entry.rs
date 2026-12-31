@@ -66,6 +66,7 @@ async fn an_access_code_accepted_makes_the_entry_wait_and_gives_an_entry_token()
             "state": "waiting",
             "attempt_open": false,
             "examination_state": "published",
+            "examination_suspended": false,
             "admission_closed": false,
             "results_readable": false,
             "candidates_read": "score",

@@ -307,11 +307,11 @@ export class ProvatiaProgress extends LocalizedElement {
 
   /**
    * Opens the list, whose code a player has loaded after its first question.
-   * Where it is not there yet, that it loads is told, and it opens once it
-   * has. Where no answer comes, the candidate is told to reload the page. Where
-   * it does not load, that is told once, and it is asked for again until it
-   * opens or the candidate is at another question: that the browser is online
-   * does not say that a request arrives.
+   * Where it is not there yet, that it loads is told, and it opens once it has.
+   * Where no answer comes, the candidate is told to reload the page. Where it
+   * does not load, that is told once, and it is asked for again until it opens,
+   * or the candidate takes that back or is at another question: that the
+   * browser is online does not say that a request arrives.
    */
   async #open(isAgain = false): Promise<void> {
     const asking = Symbol();

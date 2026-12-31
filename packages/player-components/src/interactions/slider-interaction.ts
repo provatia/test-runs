@@ -7,6 +7,7 @@ import { booleanAttribute } from "./boolean-attribute.js";
 import { FIELD_STATES, FieldInteraction } from "./field-interaction.js";
 import { INTERACTION_STYLES } from "./interaction-element.js";
 import { onRender } from "./on-render.js";
+import { Room } from "./room.js";
 
 /** The keys that move a range, which commit the value it shows. */
 const RANGE_KEYS = new Set([
@@ -35,16 +36,15 @@ const MAX_SCALE_CHARACTERS = 36;
  * `orientation` is `vertical`, from the lower bound in the direction of the
  * text, or from the upper bound where `reverse` is true. A scale names its
  * two ends, and each step where `step-label` asks for it and the labels have
- * room on the narrowest screen, as QTI 3.0.1, section 5.134.4, takes it for a
- * request. The value chosen is shown over a horizontal range and beside a
- * vertical one, in a place that no value moves; until there is one, the
- * locale's `answer.none` is shown there and announced, while the range shows
- * the lower bound, and a press of a key that moves the range, or of the
- * pointer on it, chooses the value it shows, for which the browser fires no
- * `change` at the lower bound. The range is named by the
- * prompt, or else by the locale's `answer.label`, and carries the ARIA
- * attributes the interaction declares, but its role, each ID reference as
- * the element it names.
+ * room on the narrowest screen, and as they are shown, as QTI 3.0.1, section
+ * 5.134.4, takes it for a request. The value chosen is shown over a horizontal
+ * range and beside a vertical one, in a place that no value moves; until there
+ * is one, the locale's `answer.none` is shown there and announced, while the
+ * range shows the lower bound, and a press of a key that moves the range, or of
+ * the pointer on it, chooses the value it shows, for which the browser fires no
+ * `change` at the lower bound. The range is named by the prompt, or else by the
+ * locale's `answer.label`, and carries the ARIA attributes the interaction
+ * declares, but its role, each ID reference as the element it names.
  */
 class ProvatiaSliderInteraction extends FieldInteraction {
   static override styles = [
@@ -167,6 +167,8 @@ class ProvatiaSliderInteraction extends FieldInteraction {
     `,
   ];
 
+  /** The room of the labels of the scale. */
+  readonly #room = new Room(this, () => this.#areLabelsApart());
   /** The value the thumb passes, while the candidate moves it. */
   #passed: number | undefined;
   /** The pointer that went down on the range, until it comes up. */
@@ -215,7 +217,11 @@ class ProvatiaSliderInteraction extends FieldInteraction {
   #marks(lower: number, upper: number, numbers: Intl.NumberFormat): number[] {
     const step = this.#step;
     let marks = [lower, upper];
-    if (booleanAttribute(this.interaction, "step-label") && step) {
+    if (
+      booleanAttribute(this.interaction, "step-label") &&
+      step &&
+      this.#room.isEnough
+    ) {
       const steps = (upper - lower) / step;
       const nearest = Math.round(steps);
       // The quotient of 0.3 and 0.1 falls just short of the 3 steps it is.
@@ -244,6 +250,24 @@ class ProvatiaSliderInteraction extends FieldInteraction {
     return this.#isVertical && !booleanAttribute(this.interaction, "reverse")
       ? marks.toReversed()
       : marks;
+  }
+
+  /**
+   * Whether each label of the scale stands under the one before it or, on the
+   * same line, a space from it at least, some fifth of the line's height.
+   */
+  #areLabelsApart(): boolean {
+    const labels = [...this.renderRoot.querySelectorAll(".scale bdi")].map(
+      (label) => label.getBoundingClientRect(),
+    );
+    return labels.slice(1).every((label, index) => {
+      const before = labels[index] ?? label;
+      return (
+        label.top >= before.bottom ||
+        Math.max(label.left - before.right, before.left - label.right) >=
+          label.height / 5
+      );
+    });
   }
 
   /**

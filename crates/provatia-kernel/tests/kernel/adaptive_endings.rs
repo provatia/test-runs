@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use provatia_service_testing::wait_for_locks;
 use provatia_test_cat_engine::{Injection, Operation, Received, SectionSettings, TestCatEngine};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -231,20 +232,9 @@ async fn the_last_open_attempts_completed_at_once_end_the_sections_once() {
         intervene(client, &first.id, "termination", None),
         intervene(client, &second.id, "termination", None),
         async {
-            let waiting = poll(
-                async || {
-                    sqlx::query_scalar::<_, i64>(
-                        "SELECT count(*) FROM pg_stat_activity
-                         WHERE datname = current_database() AND wait_event_type = 'Lock'",
-                    )
-                    .fetch_one(&database)
-                    .await
-                    .expect("the sessions that wait are counted")
-                },
-                |waiting| *waiting == 2,
-            )
-            .await;
-            assert_eq!(waiting, 2, "neither completion has committed");
+            // Neither has committed: one waits for the lock held here, and the
+            // other for the sections that the first ends.
+            wait_for_locks(&database, 2).await;
             held.commit().await.expect("the completions go on");
         }
     );
@@ -442,6 +432,39 @@ async fn a_creation_repeated_while_the_first_waits_for_the_engine_ends_the_secti
     let attempt =
         CandidateAttempt::start_through(&tenant.client, &first.created_id(), CANDIDATE).await;
     assert_eq!(presented(&attempt, None).await["position"], "Q1");
+}
+
+/// kernel/adaptive-delivery#Client that leaves while an engine is at work
+#[tokio::test]
+async fn a_delivery_whose_client_leaves_while_its_engine_works_is_created() {
+    let engine = TestCatEngine::start().await;
+    let tenant = adaptive_tenant().await;
+    let reference = engine.url().as_str();
+    let section = adaptive_section("S1", reference, &["Q1", "Q2"]);
+    let test = imported_test(&tenant.client, &[section]).await;
+    let request = delivery_request(&test, &[engine_credentials(reference, &engine)]);
+    let create = || {
+        tenant
+            .client
+            .post_json("/v1/deliveries", &request, Some("create-1"))
+    };
+    engine.hold(Operation::GetSection);
+    tokio::select! {
+        answer = create() => panic!("answered before the engine: {}", answer.text()),
+        _ = engine.received_until(Operation::GetSection, 1) => {}
+    }
+
+    engine.release(Operation::GetSection);
+
+    let stored = poll(
+        async || tenant.client.get("/v1/deliveries").await.json()["data"].take(),
+        |listed| listed.as_array().is_some_and(|listed| !listed.is_empty()),
+    )
+    .await;
+    let repeated = create().await;
+    assert_eq!(repeated.status, StatusCode::CREATED, "{}", repeated.text());
+    assert_eq!(repeated.json()["id"], stored[0]["id"]);
+    assert_eq!(engine.received_for(Operation::CreateSection).len(), 1);
 }
 
 /// kernel/adaptive-delivery#Engine that refuses End Section

@@ -25,13 +25,14 @@ import {
   LANGUAGE_STYLES,
   languageChoice,
 } from "../page/language.ts";
+import { loading, LOADING_STYLES } from "../page/loading.ts";
 import { tabStorage } from "../page/tab-storage.ts";
 import { nameDocument } from "../page/title.ts";
 import { UNSEEN } from "../page/unseen.ts";
 import type { EnteredPages } from "./accepted-code/drawing.ts";
 import * as endpoints from "./api.ts";
 import { enter, ENTRY_TOKEN_KEY, retry, start, wayOf } from "./flow.ts";
-import { entryPage, loading, messagePage } from "./pages.ts";
+import { entryPage, messagePage } from "./pages.ts";
 import type { EnteredView, View } from "./views.ts";
 
 /** The pages of a candidate whose code is accepted, and their locale. */
@@ -75,6 +76,7 @@ class ProvatiaCandidate extends LitElement {
     SELECT,
     NOTICE,
     COLUMN,
+    LOADING_STYLES,
     UNSEEN,
     LANGUAGE_STYLES,
     css`
@@ -92,16 +94,6 @@ class ProvatiaCandidate extends LitElement {
         padding-block: var(--provatia-semantic-space-gap-section);
         animation: arrival var(--provatia-semantic-motion-duration-arrival)
           var(--provatia-semantic-motion-easing-standard);
-      }
-      @keyframes arrival {
-        from {
-          opacity: 0;
-        }
-      }
-      /* Told once it has lasted, as most answers are there before. */
-      .late {
-        animation: arrival var(--provatia-semantic-motion-duration-arrival)
-          calc(5 * var(--provatia-semantic-motion-duration-arrival)) both;
       }
       .wordmark {
         height: var(--provatia-semantic-size-icon);
@@ -161,6 +153,9 @@ class ProvatiaCandidate extends LitElement {
 
   /** The pages of a candidate whose code is accepted, once asked for. */
   #enteredPages: Promise<EnteredPages> | undefined;
+
+  /** Those pages, once loaded. */
+  #loadedPages: EnteredPages | undefined;
 
   /** The locale of every page in each language, once asked for. */
   readonly #enteredLocales = new Map<Language, Promise<Locale>>();
@@ -352,7 +347,9 @@ class ProvatiaCandidate extends LitElement {
    */
   readonly #onAddress = (): void => {
     const accessCode = this.#takeCode();
-    if (accessCode !== "" && this.#storage.getItem(ENTRY_TOKEN_KEY) === null) {
+    if (this.#way.isOtherCodeOpened) {
+      this.requestUpdate();
+    } else if (accessCode !== "") {
       void enter(this.#way, accessCode);
     }
   };
@@ -366,6 +363,9 @@ class ProvatiaCandidate extends LitElement {
     if (this.#openedWith !== "") {
       history.replaceState(null, "", location.pathname);
     }
+    this.#way.isOtherCodeOpened =
+      this.#openedWith !== "" &&
+      this.#storage.getItem(ENTRY_TOKEN_KEY) !== null;
     return this.#openedWith;
   }
 
@@ -375,7 +375,8 @@ class ProvatiaCandidate extends LitElement {
    */
   async #loadEntered(language: Language): Promise<Entered> {
     this.#enteredPages ??= import("./accepted-code/drawing.ts").then(
-      ({ EnteredPages }) => new EnteredPages(this, this.#way),
+      ({ EnteredPages }) =>
+        (this.#loadedPages = new EnteredPages(this, this.#way)),
     );
     let locale = this.#enteredLocales.get(language);
     if (locale === undefined) {
@@ -459,9 +460,15 @@ class ProvatiaCandidate extends LitElement {
         return html`<main>${loading(strings)}</main>`;
       case "entry":
         return html`<main>
-          ${entryPage(this.#locale, view, this.#openedWith, (typed) => {
-            void enter(this.#way, typed);
-          })}
+          ${entryPage(
+            this.#locale,
+            view,
+            this.#openedWith,
+            (typed) => {
+              void enter(this.#way, typed);
+            },
+            this.#loadedPages?.tellTurn,
+          )}
         </main>`;
       case "unanswered":
         return html`<main>

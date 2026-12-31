@@ -269,7 +269,8 @@ export const ENGLISH = {
     marker: "Marker",
     results: "Results",
   },
-  markingGuide: "Marking guide",
+  /** What the author of a question writes for its markers, who read it. */
+  guideForMarkers: "Guide for markers",
   /** The player of a recording. */
   recording: {
     play: "Play",

@@ -91,9 +91,11 @@ const COMPUTED: &str = r#"
                             cohort_scores = '[{ "method": "standardised", "source": "SCORE",
                                                 "target": "SCALED", "mean": 500,
                                                 "standard_deviation": 100 }]';
-    INSERT INTO cohort_computations (organization_id, examination_id, due_at, running_until)
-        SELECT organization_id, examination_id, now(), now() + interval '1 minute'
-        FROM examinations;"#;
+    INSERT INTO cohort_computations (organization_id, examination_id, due_at, started_at)
+        SELECT organization_id, examination_id, now(), now() FROM examinations;
+    INSERT INTO queued_work (organization_id, kind, due_at, claimed_until)
+        SELECT organization_id, 'cohort_scores', now(), now() + interval '1 minute'
+        FROM organizations;"#;
 
 /// Another examination offers another version of the test, and holds an entry
 /// of a candidate of its own: every entry states additional time.

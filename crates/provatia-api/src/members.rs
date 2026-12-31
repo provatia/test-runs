@@ -52,7 +52,8 @@ impl<E: From<RequestError>> Members<E> {
     }
 
     /// The member `name`, read by `read`; `None`, with the fault recorded,
-    /// when it is missing or `read` refuses it.
+    /// when it is missing or `read` refuses it. One missing from a merge patch
+    /// is no fault.
     pub fn required<T>(
         &mut self,
         name: &'static str,

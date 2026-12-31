@@ -76,7 +76,9 @@ impl Standing {
 /// What a launch of a link of `binding` shows `candidate`: the open attempt,
 /// or their first; and after a completed one another, once they have chosen
 /// it, or else how they stand, or, where they may start no other, the latest
-/// for review, if the delivery shows it.
+/// for review, if the delivery shows it. They chose it by a choice offered
+/// after the attempt `chosen_after`: where they have a later one, the choice
+/// is used, and shows that one.
 ///
 /// # Errors
 ///
@@ -85,7 +87,7 @@ pub(super) async fn admit(
     kernel: &Client,
     binding: &Binding,
     candidate: &CandidateId,
-    has_chosen: bool,
+    chosen_after: Option<&AttemptId>,
 ) -> Result<Admitted, RequestError> {
     let attempts = attempts_of(kernel, &binding.delivery, candidate).await?;
     let taken = u32::try_from(attempts.len()).unwrap_or(u32::MAX);
@@ -96,6 +98,9 @@ pub(super) async fn admit(
         return show(kernel, open).await;
     }
     if let Some(latest) = attempts.iter().max_by_key(|attempt| attempt.created_at) {
+        if chosen_after.is_some_and(|attempt| *attempt != latest.id) {
+            return show(kernel, latest).await;
+        }
         let limit = binding.attempt_limit;
         let standing = Standing {
             delivery: kernel.get_delivery(&binding.delivery).await?,
@@ -105,7 +110,7 @@ pub(super) async fn admit(
         if !standing.may_take_again() && standing.shows_answers() {
             return show(kernel, latest).await;
         }
-        if !(standing.may_take_again() && has_chosen) {
+        if !(standing.may_take_again() && chosen_after.is_some()) {
             return Ok(Admitted {
                 attempt: AdmittedAttempt::held(latest),
                 shown: Shown::Standing(Box::new(standing)),
@@ -174,14 +179,14 @@ mod tests {
     /// What a launch of a link of the attempt limit `limit` shows a learner
     /// whose attempts in its delivery are in `states`, the first started
     /// first, where the delivery is in `state` with the review policy
-    /// `policy`, and whether the learner has chosen a further attempt; and
-    /// the paths of the requests sent to the kernel, below the delivery or
-    /// the attempts.
+    /// `policy`, and the learner has chosen a further attempt after
+    /// `chosen_after`, if they have; and the paths of the requests sent to
+    /// the kernel, below the delivery or the attempts.
     async fn admitted(
         states: &[&str],
         (state, policy): (&str, &str),
         limit: Option<u32>,
-        has_chosen: bool,
+        chosen_after: Option<&str>,
     ) -> (Admitted, Vec<String>) {
         let attempts: Vec<Value> = states
             .iter()
@@ -227,7 +232,8 @@ mod tests {
             attempt_limit: limit.and_then(NonZeroU32::new),
         };
         let candidate = CandidateId::from("learner".to_owned());
-        let admitted = admit(&client, &binding, &candidate, has_chosen)
+        let chosen_after = chosen_after.map(|attempt| AttemptId::from(attempt.to_owned()));
+        let admitted = admit(&client, &binding, &candidate, chosen_after.as_ref())
             .await
             .expect("the kernel answers");
         let requests = kernel.requests();
@@ -250,9 +256,10 @@ mod tests {
     /// lti/launches#Relaunch mid-attempt
     #[tokio::test]
     async fn an_attempt_listed_as_open_is_shown_without_a_start() {
-        for (limit, has_chosen) in [(Some(1), false), (None, true)] {
+        for (limit, chosen_after) in [(Some(1), None), (None, Some("att_1"))] {
             let states = ["completed", "in_progress"];
-            let (admitted, requests) = admitted(&states, ("open", "none"), limit, has_chosen).await;
+            let (admitted, requests) =
+                admitted(&states, ("open", "none"), limit, chosen_after).await;
             assert_eq!(admitted.attempt.id.as_str(), "att_2");
             assert!(matches!(admitted.shown, Shown::Player(_)));
             assert_eq!(requests, [ATTEMPTS, SHOW_SECOND]);
@@ -264,10 +271,10 @@ mod tests {
     #[tokio::test]
     async fn the_latest_attempt_is_shown_where_no_other_may_be_taken_and_its_answers_are() {
         for (state, limit) in [("open", Some(2)), ("open", Some(1)), ("closed", None)] {
-            for has_chosen in [false, true] {
+            for chosen_after in [None, Some("att_2")] {
                 let delivery = (state, "responses");
                 let (admitted, requests) =
-                    admitted(&["completed"; 2], delivery, limit, has_chosen).await;
+                    admitted(&["completed"; 2], delivery, limit, chosen_after).await;
                 assert_eq!(admitted.attempt.id.as_str(), "att_2");
                 assert!(matches!(admitted.shown, Shown::Player(_)));
                 assert_eq!(requests, [ATTEMPTS, DELIVERY, SHOW_SECOND], "{state}");
@@ -275,22 +282,19 @@ mod tests {
         }
     }
 
-    /// Whoever chose a further attempt may have completed the last one in
-    /// another tab meanwhile.
-    ///
     /// lti/launches#Finished quiz opened again
     /// lti/launches#Nothing left and nothing to see
     /// lti/launches#Assessment closed after an attempt
     #[tokio::test]
     async fn a_learner_who_completed_an_attempt_is_told_how_they_stand_and_none_is_started() {
-        for (delivery, limit, has_chosen, expected) in [
-            (("open", "responses"), None, false, (true, None)),
-            (("open", "none"), Some(3), false, (true, Some(1))),
-            (("open", "none"), Some(2), true, (false, Some(0))),
-            (("closed", "none"), None, true, (false, None)),
+        for (delivery, limit, chosen_after, expected) in [
+            (("open", "responses"), None, None, (true, None)),
+            (("open", "none"), Some(3), None, (true, Some(1))),
+            (("open", "none"), Some(2), Some("att_2"), (false, Some(0))),
+            (("closed", "none"), None, Some("att_2"), (false, None)),
         ] {
             let (admitted, requests) =
-                admitted(&["completed"; 2], delivery, limit, has_chosen).await;
+                admitted(&["completed"; 2], delivery, limit, chosen_after).await;
             assert_eq!(admitted.attempt.id.as_str(), "att_2");
             let Shown::Standing(standing) = admitted.shown else {
                 panic!("{delivery:?} shows an attempt");

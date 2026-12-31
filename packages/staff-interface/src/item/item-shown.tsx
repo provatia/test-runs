@@ -123,7 +123,7 @@ export function ItemShown({
 }): ReactNode {
   const host = useRef<HTMLDivElement>(null);
   const locale = useElementLocale();
-  const { markingGuide: guide } = useStrings();
+  const { guideForMarkers: guide } = useStrings();
   // The page is drawn no sooner than the item is in it.
   useLayoutEffect(() => {
     const leaving = new AbortController();

@@ -2,9 +2,9 @@
 //! six roles of staff members with the scopes each gives.
 
 provatia_api::named_values! {
-    /// A permission of a staff session or a platform credential, which every
-    /// operation on an organisation's data but a staff member's own requires
-    /// one of.
+    /// A permission of a staff session or a platform credential. Every
+    /// operation on an organisation's data requires one, but a staff member's
+    /// own and the administration of staff and platform credentials.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum Scope("a scope", "A scope of a staff session or a platform credential.") {
         /// Reading, listing, exporting, and previewing content.
@@ -13,20 +13,21 @@ provatia_api::named_values! {
         ContentWrite = "content:write",
         /// Reading and listing candidate records and groups.
         CandidatesRead = "candidates:read",
-        /// Creating, changing, and importing candidate records, and changing
-        /// and deleting groups.
+        /// Creating, changing, and importing candidate records, and creating,
+        /// changing, and deleting groups.
         CandidatesWrite = "candidates:write",
         /// Reading and listing examinations and their entries.
         ExaminationsRead = "examinations:read",
         /// Creating, changing, publishing, and closing examinations, deleting
         /// draft ones, and listing tests.
         ExaminationsWrite = "examinations:write",
-        /// Creating, changing, moving, withdrawing, and deleting entries, and
-        /// disclosing and replacing access codes.
+        /// Creating, changing, moving, withdrawing, reinstating, and deleting
+        /// entries, and disclosing and replacing access codes.
         EntriesWrite = "entries:write",
         /// Admitting and refusing waiting entries, and seeing their photos.
         AdmissionWrite = "admission:write",
-        /// Observing attempts, and reading incidents and records of entries.
+        /// Observing attempts, and reading the start code, incidents, records
+        /// of entries, and reports.
         InvigilationRead = "invigilation:read",
         /// Suspending, resuming, granting time, terminating, recording
         /// incidents, reading the quit password of Safe Exam Browser, and
@@ -44,7 +45,8 @@ provatia_api::named_values! {
         /// Releasing results, turning score boards on or off, setting
         /// `candidates_may_cancel` or `score_reports` to true, or, beyond a
         /// practice examination, `results_released` or `solutions_shown` to
-        /// `at_completion`.
+        /// `at_completion`, and withdrawing and reinstating entries of a closed
+        /// examination.
         ResultsRelease = "results:release",
         /// Correcting a score, giving an outcome, rescoring, and computing
         /// cohort scores again.

@@ -146,6 +146,57 @@ test.each(["/v1/tests/tst_1/versions", "/v1/examinations/exm_1"])(
   },
 );
 
+/** platform/staff-interface/examinations#Draft given another test meanwhile */
+test("a draft that a colleague has given another test meanwhile is offered the next version of that one", async () => {
+  const sent: [string, unknown][] = [];
+  const isRefused = () =>
+    sent.some(([path]) => path === "/v1/examinations/exm_1");
+  answerRequests((asked, body) => {
+    const test = isRefused() ? "tst_2" : "tst_1";
+    if (body !== undefined) {
+      const wasRefused = isRefused();
+      sent.push([asked, JSON.parse(body)]);
+      if (asked === "/v1/examinations/exm_1" && !wasRefused) {
+        return refused(412, "precondition_failed");
+      }
+    }
+    return asked.endsWith("/assembly")
+      ? { id: test, version: 1, assembly: { ...ASSEMBLY, title: test } }
+      : asked.endsWith("/versions")
+        ? { id: test, version: test === "tst_1" ? 3 : 2 }
+        : { ...UNEQUAL, test };
+  });
+  const { host } = showScreen(
+    <ExaminationScreen
+      id="exm_1"
+      me={{
+        assignments: [],
+        roles: ["administrator"],
+        scopes: ["examinations:write", "content:read", "content:write"],
+      }}
+    />,
+  );
+  await expect.poll(() => host.textContent).toContain(WORDS.even);
+  press(buttonOf(host, WORDS.even));
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBeTruthy();
+  await drawn();
+  settle();
+
+  press(buttonOf(host, WORDS.even));
+
+  await expect
+    .poll(() => sent.slice(2))
+    .toEqual([
+      [
+        "/v1/tests/tst_2/versions",
+        { ...ASSEMBLY, title: "tst_2", score_scale: "out_of_100" },
+      ],
+      ["/v1/examinations/exm_1", { test_version: 2 }],
+    ]);
+});
+
 /** platform/staff-interface/actions#Draft published before its papers are made even */
 test("the page of a draft that a colleague has published meanwhile says why its papers were not made even", async () => {
   const { host } = shown({ meanwhile: true });

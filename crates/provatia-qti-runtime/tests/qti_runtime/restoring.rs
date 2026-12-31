@@ -387,6 +387,12 @@ fn a_form_of_another_version_or_a_misplaced_part_is_rejected() {
             "{what}: {failure}"
         );
     }
+    let mut drawn = saved.clone();
+    drawn.test["state"]["draws"] = json!({ "2": 1 });
+    assert!(matches!(
+        walk_failure(&content, &drawn),
+        RestoreError::PositionOutsideTest
+    ));
     let mut outside = saved.clone();
     outside.test["state"]["position"] = 2.into();
     assert!(matches!(

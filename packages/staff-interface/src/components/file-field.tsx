@@ -10,7 +10,6 @@ import type { Act } from "./act.ts";
 import type { ButtonVariant } from "./button.tsx";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
-/** The properties of a file field. */
 interface FileFieldProps {
   /** What the button shows, its accessible name. */
   readonly label: string;
@@ -37,7 +36,6 @@ interface FileFieldProps {
   readonly isDisabled?: boolean;
 }
 
-/** A file field. */
 export function FileField({
   label,
   fileName,

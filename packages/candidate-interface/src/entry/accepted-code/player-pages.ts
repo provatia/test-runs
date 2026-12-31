@@ -8,7 +8,6 @@ import type { Strings } from "../../locales/locale.ts";
 /** The module of the player, which the entry page does without. */
 export type PlayerModule = typeof import("@provatia/player");
 
-/** The strings of the player. */
 export type PlayerLocale = Awaited<ReturnType<PlayerModule["loadLocale"]>>;
 
 /**

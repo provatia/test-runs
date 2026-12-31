@@ -8,7 +8,6 @@ import { namingAfter } from "./identifiers.ts";
 import type { AnswersProps } from "./props.ts";
 import { RightLines } from "./right-lines.tsx";
 
-/** The options of `draft`. */
 export function Options({
   draft,
   place,

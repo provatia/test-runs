@@ -293,7 +293,6 @@ pub(crate) async fn import(
 enum ExportRequest {
     /// The test, and the number of its version.
     TestVersion(provatia_kernel_client::TestId, u32),
-    /// The item versions.
     ItemVersions(Vec<ExportedItem>),
 }
 

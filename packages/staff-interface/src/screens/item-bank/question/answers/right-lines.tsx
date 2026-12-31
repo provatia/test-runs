@@ -10,7 +10,6 @@ import { Choice } from "../../../../components/index.ts";
 import type { DraftOption } from "./asked.ts";
 import { Lines, type LinesProps } from "./lines.tsx";
 
-/** The properties of lines of which some are right. */
 interface RightLinesProps<Line extends DraftOption> extends Omit<
   LinesProps<Line>,
   "before"

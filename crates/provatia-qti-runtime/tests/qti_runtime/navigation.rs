@@ -58,6 +58,105 @@ fn path(mut session: TestSession, content: &TestContent) -> String {
     stood.join(" ")
 }
 
+/// The section `S`, which draws `draws` times with replacement of its members
+/// `held`.
+fn drill(draws: usize, held: &str) -> String {
+    let selection = format!(r#"<qti-selection select="{draws}" with-replacement="true"/>"#);
+    section("S", &(selection + held))
+}
+
+/// qti/test-processing#Exit from one draw of a section
+#[test]
+fn a_section_drawn_again_is_entered_and_left_at_each_draw() {
+    let unanswered = pre_condition(&total("lt", "1"));
+    let leave = |target: &str, expression: &str| {
+        let target = format!(r#"target="{target}""#);
+        rule("qti-branch-rule", &target, expression)
+    };
+    let done = leave("EXIT_SECTION", &total("gte", "1"));
+    let always = leave("EXIT_SECTION", &constant("boolean", "true"));
+    let never_false = pre_condition(&constant("boolean", "true"));
+    let one = |held: &str| section("N", &format!("{held}{}", item_ref("I1", "")));
+    for (name, drill, expected) in [
+        ("no rule", drill(2, &one("")), "I1[1] I1[2] I3"),
+        ("a pre-condition", drill(3, &one(&unanswered)), "I1[1] I3"),
+        ("a branch rule", drill(3, &one(&done)), "I1[1] I3"),
+        (
+            "a branch rule to an item",
+            drill(3, &one(&leave("I3", &total("gte", "1")))),
+            "I1[1] I3",
+        ),
+        (
+            "a rule of a section inside the one drawn",
+            drill(3, &section("O", &one(&unanswered))),
+            "I1[1] I3",
+        ),
+        (
+            "a rule of the one drawn and of a section inside it",
+            drill(3, &section("O", &(unanswered.clone() + &one(&never_false)))),
+            "I1[1] I3",
+        ),
+        (
+            "an item that leaves the section",
+            drill(
+                2,
+                &section("N", &(item_ref("I1", &always) + &item_ref("I2", ""))),
+            ),
+            "I1[1] I1[2] I3",
+        ),
+        (
+            "an item that leaves a section inside the one drawn",
+            drill(
+                2,
+                &section(
+                    "O",
+                    &section("N", &(item_ref("I1", &always) + &item_ref("I2", ""))),
+                ),
+            ),
+            "I1[1] I1[2] I3",
+        ),
+    ] {
+        let closing = section("C", &item_ref("I3", ""));
+        let content = points(&[test_part("P1", LINEAR, &(drill + &closing))]);
+        let session = TestSession::new(&content, at(0), 1);
+        let certain = (name == "no rule").then_some(3);
+        assert_eq!(session.last_question_number(&content), certain, "{name}");
+        assert_eq!(path(session, &content), expected, "{name}");
+    }
+}
+
+/// Another member of the section around it may stand between two draws, and a
+/// pre-condition may draw a random number.
+#[test]
+fn a_draw_of_a_section_is_another_wherever_it_stands_and_whatever_the_one_before_was() {
+    let shuffled = r#"<qti-ordering shuffle="true"/>"#;
+    let one = |held: &str| section("N", &format!("{held}{}", item_ref("I1", "")));
+    let passes = |held: &str, draws: usize| {
+        let selection = format!(r#"<qti-selection select="{draws}" with-replacement="true"/>"#);
+        let drill = section("S", &format!("{selection}{shuffled}{held}"));
+        let content = points(&[test_part("P1", LINEAR, &drill)]);
+        (0..60).map(move |seed| {
+            let session = TestSession::new(&content, at(0), seed);
+            let presented = session.presented_items(&content);
+            let plan: Vec<String> = presented.map(|(key, _)| key.to_string()).collect();
+            (plan.join(" "), path(session, &content))
+        })
+    };
+    let unanswered = pre_condition(&total("lt", "1"));
+    let between: BTreeSet<String> = passes(&(one(&unanswered) + &item_ref("I2", "")), 3)
+        .filter(|(plan, _)| plan == "I1[1] I2[1] I1[2]")
+        .map(|(_, path)| path)
+        .collect();
+    assert_eq!(between, ["I1[1] I2[1]".to_owned()].into());
+    let chance = pre_condition(&format!(
+        r#"<qti-lt><qti-random-float max="1"/>{}</qti-lt>"#,
+        constant("float", "0.5")
+    ));
+    let paths: BTreeSet<String> = passes(&one(&chance), 2).map(|(_, path)| path).collect();
+    let every = ["", "I1[1]", "I1[1] I1[2]", "I1[2]"];
+    assert_eq!(paths, every.map(str::to_owned).into());
+}
+
 #[test]
 fn a_pre_condition_is_evaluated_once_where_the_session_enters_what_declares_it() {
     let first = |held: &str| section("S1", &item_ref("I1", held));

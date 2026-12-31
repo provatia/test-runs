@@ -53,7 +53,6 @@ import {
 import "./new-test.css";
 import { useRenewal } from "./renewal.ts";
 
-/** A test part of a template. */
 type Part = TestTemplate["parts"][number];
 
 /** The part of an estimated score's label that says that it is one. */
@@ -236,7 +235,6 @@ function Sections({
   });
 }
 
-/** How the test of `template` is saved. */
 function savingOf(template: TestTemplate) {
   return {
     requestOf: (filled: Filled) => ({
@@ -256,7 +254,10 @@ function savingOf(template: TestTemplate) {
   };
 }
 
-/** How many of the sections that lack something are named. */
+/**
+ * How many of the sections that lack something are named, and the others
+ * counted; one that would be counted alone is named too.
+ */
 const NAMED = 3;
 
 /** `label`, and the first of `names` after it. */
@@ -355,7 +356,6 @@ function useRefused(
   return refused;
 }
 
-/** The test of `template`. */
 function TestOfTemplate({
   template,
 }: {

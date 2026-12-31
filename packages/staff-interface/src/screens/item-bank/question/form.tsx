@@ -168,7 +168,6 @@ function CountsAs({
   );
 }
 
-/** The fields of `draft`. */
 export function QuestionFields({
   draft,
   missing,

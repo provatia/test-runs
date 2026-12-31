@@ -1,12 +1,12 @@
 //! The audit records of what is asked of the kernel and leaves nothing by
 //! which the assessment platform could find it there again: the import of a
-//! package, the assembly of a test, a version of a question, and an outcome
-//! given where a CAT engine left it out. Each is stored before the kernel is
-//! asked, and goes when the request records what came of it, or the kernel
-//! did not carry it out. One whose answer was lost enters the audit trail, as
-//! work of the kind [`Kind::UnconfirmedRecords`], so that the trail says who
-//! may have made a change, and when. The module owns the table
-//! `unconfirmed_records`.
+//! package, a version of a question, a passage, a question set, or a test, the
+//! topic of an item, and an outcome given to the result of a CAT engine. Each
+//! is stored before the kernel is asked, and goes when the request records
+//! what came of it, or the kernel did not carry it out. One whose answer was
+//! lost enters the audit trail, as work of the kind
+//! [`Kind::UnconfirmedRecords`], so that the trail says who may have made a
+//! change, and when. The module owns the table `unconfirmed_records`.
 
 use provatia_kernel_client::RequestError;
 use sqlx::{PgConnection, PgPool};

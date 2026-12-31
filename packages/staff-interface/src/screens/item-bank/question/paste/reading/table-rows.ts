@@ -20,7 +20,6 @@ import {
  */
 export const MAX_CELLS = 4 + MAX_COLUMNS;
 
-/** The cells of a row. */
 type Cells = readonly string[];
 
 /** A table of statements, and where it stands. */

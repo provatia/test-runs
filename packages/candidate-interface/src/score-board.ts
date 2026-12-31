@@ -28,31 +28,24 @@ import { BOARD_STRINGS } from "./locales/board.ts";
 import type { Language } from "./locales/locale.ts";
 import { SCORE_STRINGS } from "./locales/score.ts";
 import { LANGUAGE_STYLES } from "./page/language.ts";
+import { loading, LOADING_STYLES } from "./page/loading.ts";
 import { measureOf, outcomeLabel, shownValue } from "./page/outcome-value.ts";
 import { PageLanguage } from "./page/page-language.ts";
 
 /** How often the board is read while the page is shown. */
 const REFRESH_MILLISECONDS = 10_000;
 
-/** What the page shows. */
-type Shown =
-  | { readonly kind: "reading" }
-  /** The board, and whether the last reading of it failed. */
-  | {
-      readonly kind: "board";
-      readonly board: ScoreBoard;
-      readonly isUnavailable: boolean;
-    }
-  /** The board is off, or the address names none. */
-  | { readonly kind: "gone" }
-  /** No reading has succeeded yet. */
-  | { readonly kind: "unavailable" };
+/**
+ * How the last reading of the board went, unless it was read: it is awaited
+ * for the first time, it failed, or the board is off or the address names none.
+ */
+type Unread = "gone" | "reading" | "unavailable";
 
 /** The score board. */
 class ProvatiaScoreBoard extends LitElement {
   static override properties = {
-    shown: { state: true },
-    page: { state: true },
+    board: { state: true },
+    unread: { state: true },
   };
 
   static override styles = [
@@ -64,6 +57,7 @@ class ProvatiaScoreBoard extends LitElement {
     FIELD,
     SELECT,
     LANGUAGE_STYLES,
+    LOADING_STYLES,
     css`
       :host {
         display: block;
@@ -95,8 +89,7 @@ class ProvatiaScoreBoard extends LitElement {
       h1 {
         overflow-wrap: anywhere;
       }
-      .beside,
-      .of {
+      .beside {
         color: var(--provatia-semantic-color-text-muted);
       }
       .provatia-table-region {
@@ -111,13 +104,14 @@ class ProvatiaScoreBoard extends LitElement {
         gap: var(--provatia-semantic-space-gap-small);
         margin: 0;
         padding: 0;
-        list-style-type: none;
+        list-style: none;
       }
     `,
   ];
 
-  declare shown: Shown;
-  declare page: number;
+  /** The board as it was read last. */
+  declare board: ScoreBoard | undefined;
+  declare unread: Unread | undefined;
 
   /** The language of the page. */
   readonly #language = new PageLanguage(
@@ -125,14 +119,15 @@ class ProvatiaScoreBoard extends LitElement {
     () => this.requestUpdate(),
   );
 
+  /** The page of the board that is read. */
+  #page = 1;
+
   /** Calls off the next reading, or the one under way. */
-  #callOff: () => void;
+  #callOff: (() => void) | undefined;
 
   constructor() {
     super();
-    this.shown = { kind: "reading" };
-    this.page = 1;
-    this.#callOff = () => undefined;
+    this.unread = "reading";
   }
 
   override connectedCallback(): void {
@@ -144,56 +139,48 @@ class ProvatiaScoreBoard extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     removeEventListener("hashchange", this.#onAddress);
-    this.#callOff();
+    this.#callOff?.();
   }
 
   override render(): TemplateResult {
-    const { shown } = this;
-    if (shown.kind === "reading") {
-      // What stands in the element, for a page that does not open.
-      return html`<slot></slot>`;
-    }
     return html`<div class="page">
       ${this.#language.choice()}
-      <main>${this.#content(shown, this.#language.shown)}</main>
+      <main>${this.#content(this.#language.shown)}</main>
     </div>`;
   }
 
-  /** What the page says of `shown`. */
-  #content(
-    shown: Exclude<Shown, { readonly kind: "reading" }>,
-    language: Language,
-  ): TemplateResult {
+  /** What the page says, in `language`. */
+  #content(language: Language): TemplateResult {
+    const { board, unread } = this;
     const words = BOARD_STRINGS[language];
-    if (shown.kind === "gone") {
+    if (unread === "reading") {
+      return loading(words);
+    }
+    if (unread === "gone") {
       return html`<h1>${words.gone.title}</h1>
         <p>${words.gone.explanation}</p>`;
     }
-    if (shown.kind === "unavailable") {
+    const unavailable =
+      unread &&
+      html`<p class="provatia-notice" data-tone="error">
+        ${words.unavailable}
+      </p>`;
+    if (board === undefined) {
       return html`<h1>${words.title}</h1>
-        <p class="provatia-notice" data-tone="error">${words.unavailable}</p>`;
+        ${unavailable}`;
     }
-    const { board, isUnavailable } = shown;
     return html`<header>
         <p class="beside">${words.title}</p>
         <h1 id="title" lang="">${board.title}</h1>
         <p>${words.explanation}</p>
       </header>
       ${board.closed ? html`<p class="provatia-notice">${words.closed}</p>` : nothing}
-      ${
-        isUnavailable
-          ? html`<p class="provatia-notice" data-tone="error">
-              ${words.unavailable}
-            </p>`
-          : nothing
-      }
+      ${unavailable}
       ${
         board.awaiting_score === 0
           ? nothing
           : html`<p>
-              ${words.awaitingScores(
-                new Intl.NumberFormat(language).format(board.awaiting_score),
-              )}
+              ${words.awaitingScores(new Intl.NumberFormat(language).format(board.awaiting_score))}
             </p>`
       }
       ${
@@ -206,17 +193,15 @@ class ProvatiaScoreBoard extends LitElement {
 
   /** Reads the page of the board shown, and again while the page is shown. */
   #read(): void {
-    this.#callOff();
+    this.#callOff?.();
     const reading = new AbortController();
-    let next = (): void => undefined;
     this.#callOff = () => {
       reading.abort();
-      next();
     };
     const examination = encodeURIComponent(location.hash.slice(1));
     void request<ScoreBoard>(
       "GET",
-      `/v1/score-boards/${examination}?page=${String(this.page)}`,
+      `/v1/score-boards/${examination}?page=${String(this.#page)}`,
       {
         signal: reading.signal,
         timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
@@ -225,24 +210,22 @@ class ProvatiaScoreBoard extends LitElement {
       if (reading.signal.aborted) {
         return;
       }
-      if (read.ok && read.value.page > read.value.pages) {
-        // The board lost its last page while that was shown.
-        this.#turnTo(read.value.pages);
-        return;
-      }
       if (read.ok) {
-        this.shown = { kind: "board", board: read.value, isUnavailable: false };
+        if (read.value.page > read.value.pages) {
+          // The board lost its last page while that was shown.
+          this.#turnTo(read.value.pages);
+          return;
+        }
+        this.board = read.value;
+        this.unread = undefined;
       } else if (read.status === 404 || read.status === 400) {
         // A board turned off shows no value it showed.
-        this.shown = { kind: "gone" };
+        this.unread = "gone";
         return;
       } else {
-        this.shown =
-          this.shown.kind === "board"
-            ? { ...this.shown, isUnavailable: true }
-            : { kind: "unavailable" };
+        this.unread = "unavailable";
       }
-      next = whenShownAfter(REFRESH_MILLISECONDS, () => this.#read());
+      this.#callOff = whenShownAfter(REFRESH_MILLISECONDS, () => this.#read());
     });
   }
 
@@ -251,13 +234,14 @@ class ProvatiaScoreBoard extends LitElement {
    * for which the browser does not load the page again.
    */
   readonly #onAddress = (): void => {
-    this.shown = { kind: "reading" };
+    this.board = undefined;
+    this.unread = "reading";
     this.#turnTo(1);
   };
 
   /** Shows the page `page` of the board. */
   #turnTo(page: number): void {
-    this.page = page;
+    this.#page = page;
     this.#read();
   }
 
@@ -278,7 +262,7 @@ class ProvatiaScoreBoard extends LitElement {
               (outcome) =>
                 html`<th scope="col">
                   ${outcomeLabel(outcome, words)}
-                  <span class="of">${measureOf(outcome, language)}</span>
+                  <span class="beside">${measureOf(outcome, language)}</span>
                 </th>`,
             )}
           </tr>

@@ -127,8 +127,8 @@ pub async fn read_document(body: Body) -> Result<Bytes, RequestError> {
 /// # Errors
 ///
 /// Refuses a body longer than `max_bytes` as [`RequestError::TooLarge`], one
-/// not received in time as [`RequestError::Late`], and one that cannot be
-/// read.
+/// not received in time as [`RequestError::Late`], and what [`next_chunk`]
+/// refuses.
 pub async fn read_short(mut body: Body, max_bytes: usize) -> Result<Bytes, RequestError> {
     timeout(MAX_DOCUMENT_READ_TIME, collect(&mut body, max_bytes))
         .await
@@ -141,8 +141,8 @@ pub async fn read_short(mut body: Body, max_bytes: usize) -> Result<Bytes, Reque
 /// # Errors
 ///
 /// Refuses a body longer than `max_bytes` as [`RequestError::TooLarge`], one
-/// not received in time as [`RequestError::Slow`], and one that cannot be
-/// read.
+/// not received in time as [`RequestError::Slow`], and what [`next_chunk`]
+/// refuses.
 pub async fn read_limited(
     mut body: Body,
     max_bytes: usize,

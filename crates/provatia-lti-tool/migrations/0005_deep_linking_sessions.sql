@@ -1,5 +1,5 @@
--- Deep linking sessions: the deep linking requests waiting for their user
--- to choose what to link.
+-- Deep linking sessions: the deep linking requests whose users choose in the
+-- picker what to link.
 
 -- A deep linking request the tool accepted, under the random identifier of
 -- its picker's URL, with where its response goes, the data it returns, and

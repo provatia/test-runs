@@ -1,14 +1,14 @@
-//! Sign-in links: an invitation, issued with a staff member and usable for
-//! 72 hours, or a reset, issued later and usable for 24 hours, with which
-//! the staff member sets a password and enrols in two-step verification,
-//! which uses the link up. Issuing a reset removes the staff member's
-//! password and secret and ends their staff sessions and device cookies,
-//! so that they sign in again only through the link. A staff member has
-//! one link at most, the last issued. A link is a URL of the staff
-//! interface whose fragment holds a secret of the staff member's
-//! organisation, so that the secret reaches no server in the URL and the
-//! request that uses it names its organisation before any row is read; the
-//! database keeps only the secret's digest.
+//! Sign-in links: an invitation, issued with a staff member, or again by an
+//! import to one who has not enrolled, and usable for 72 hours, or a reset,
+//! issued later and usable for 24 hours, with which the staff member sets a
+//! password and enrols in two-step verification, which uses the link up.
+//! Issuing a reset removes the staff member's password and secret and ends
+//! their staff sessions and device cookies, so that they sign in again only
+//! through the link. A staff member has one link at most, the last issued. A
+//! link is a URL of the staff interface whose fragment holds a secret of the
+//! staff member's organisation, so that the secret reaches no server in the URL
+//! and the request that uses it names its organisation before any row is read;
+//! the database keeps only the secret's digest.
 
 use std::time::Duration;
 
@@ -44,7 +44,8 @@ provatia_api::named_values! {
     /// The kind of a sign-in link.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum LinkKind("a kind of sign-in link", "The kind of a sign-in link.") {
-        /// An invitation, issued with the staff member.
+        /// An invitation, issued with the staff member, or again by an import
+        /// to one who has not enrolled.
         Invitation = "invitation",
         /// A reset, issued later.
         Reset = "reset",

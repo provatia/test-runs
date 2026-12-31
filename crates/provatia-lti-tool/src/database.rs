@@ -1,7 +1,8 @@
 //! The tool's PostgreSQL database, and the two roles through which every
 //! transaction reaches it: one acting for a registration, which row-level
-//! security limits to its rows, and the directory, which looks up what
-//! comes before a registration is known (`migrations/0001_registrations.sql`).
+//! security limits to its rows, and the directory, which reads and writes
+//! what is looked up before a registration is known, and none of a
+//! registration's secrets (`migrations/0001_registrations.sql`).
 
 use provatia_service::ServiceDatabase;
 use provatia_service::transactions::Transaction;
@@ -75,9 +76,8 @@ fn acting_for(registration: RegistrationId) -> String {
     )
 }
 
-/// Opens a transaction as the role `provatia_lti_directory`, which looks up
-/// what comes before a registration is known and reads no registration's
-/// data, in one round trip.
+/// Opens a transaction as the role `provatia_lti_directory`, in one round
+/// trip.
 ///
 /// # Errors
 ///

@@ -54,6 +54,10 @@
       "types": "./dist/accessibility/supports.d.ts",
       "default": "./dist/accessibility/supports.js"
     },
+    "./time-zone": {
+      "types": "./dist/locales/time-zone.d.ts",
+      "default": "./dist/locales/time-zone.js"
+    },
     "./volume-control": {
       "types": "./dist/content/volume-control.d.ts",
       "default": "./dist/content/volume-control.js"

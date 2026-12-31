@@ -66,8 +66,8 @@ pub enum Shape {
     },
     /// An outline.
     Outline {
-        /// Its corners, 3 to 100, each by its distance from the left and
-        /// from the top.
+        /// Its corners, 3 to 100 that do not all lie in one line, each by its
+        /// distance from the left and from the top.
         corners: Vec<[u32; 2]>,
     },
 }
@@ -172,13 +172,28 @@ impl Shape {
             ("circle", &[x, y, radius]) => Some(Self::Circle { x, y, radius }),
             ("poly", corners) if corners.len() >= 6 && corners.len().is_multiple_of(2) => {
                 let (corners, _) = corners.as_chunks();
-                Some(Self::Outline {
+                encloses(corners).then(|| Self::Outline {
                     corners: corners.to_vec(),
                 })
             }
             _ => None,
         }
     }
+}
+
+/// Whether an outline of `corners` encloses anything a candidate can point at:
+/// whether they do not all lie in one line.
+pub(crate) fn encloses(corners: &[[u32; 2]]) -> bool {
+    let Some((first, others)) = corners.split_first() else {
+        return false;
+    };
+    let mut ways = others
+        .iter()
+        .map(|corner| [0, 1].map(|axis| i128::from(corner[axis]) - i128::from(first[axis])));
+    let Some([along, down]) = ways.find(|way| *way != [0, 0]) else {
+        return false;
+    };
+    ways.any(|[x, y]| x * down != y * along)
 }
 
 /// `interaction` with `picture`, after what asks and before its places.

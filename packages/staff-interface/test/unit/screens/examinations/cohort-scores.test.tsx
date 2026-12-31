@@ -2,6 +2,8 @@ import type { CohortScore } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { INDONESIAN } from "../../../../src/locales/indonesian.ts";
+import { LocaleContext } from "../../../../src/locales/localization.tsx";
 import { CohortScores } from "../../../../src/screens/examinations/cohort-scores.tsx";
 import {
   answerRequests,
@@ -179,6 +181,24 @@ test("an ability is shown with the parameters it reads, and the section it is of
     )
     .toEqual(["BIN_COHORT", WORDS.ability("A", "B"), "BIN", "50", "12.5"]);
   expect(host.querySelector("input")).toBeNull();
+});
+
+/** platform/staff-interface/examinations#Scale with a decimal */
+test("the scale of a cohort score has the decimal mark of the language", async () => {
+  const cohort = [{ ...standardised("PU_STD", 50), standard_deviation: 12.5 }];
+  answerRequests(() => ({ ...DRAFT, cohort_scores: cohort }));
+  const { host } = showScreen(
+    <LocaleContext value={{ language: "id", strings: INDONESIAN }}>
+      <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />
+    </LocaleContext>,
+  );
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll("tbody td")]
+        .slice(-2)
+        .map(({ textContent }) => textContent),
+    )
+    .toEqual(["50", "12,5"]);
 });
 
 /** platform/staff-interface/results#Cohort scores after a withdrawal */

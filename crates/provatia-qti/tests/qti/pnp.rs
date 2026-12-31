@@ -494,6 +494,24 @@ fn a_document_in_the_namespace_of_the_guides_examples_is_rejected() {
     );
 }
 
+/// qti/content-inspection#Interface language prohibited
+#[test]
+fn a_prohibited_interface_language_is_not_given() {
+    let languages = |set: &str| {
+        let named =
+            r#"<language-of-interface xml:lang="jv"/><language-of-interface xml:lang="id"/>"#;
+        let pnp = PnpDocument::read(&support::pnp_document(&format!("{named}{set}")))
+            .expect("the document reads");
+        let given = pnp.interface_languages().map(str::to_owned);
+        given.collect::<Vec<_>>()
+    };
+    assert_eq!(languages(""), ["jv", "id"]);
+    assert_eq!(
+        languages("<prohibit-set><language-of-interface/></prohibit-set>"),
+        [""; 0]
+    );
+}
+
 /// qti/content-model#Additional testing time
 #[test]
 fn additional_testing_time_holds_its_time_multiplier() {

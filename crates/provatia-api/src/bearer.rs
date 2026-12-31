@@ -1,5 +1,4 @@
-//! The bearer token a request carries in its `Authorization` header, the
-//! one place either API reads a secret from.
+//! The bearer token a request carries in its `Authorization` header.
 
 use axum::http::HeaderMap;
 use axum::http::header::AUTHORIZATION;

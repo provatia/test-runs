@@ -787,16 +787,8 @@ export class ProvatiaItem extends LocalizedElement {
 
   /**
    * Applies to `rendering` the presentation the supports ask for, where it
-   * shows another rendering or part, or the supports changed: once the code of
-   * each support turned on has loaded, the host names the variant of the theme
-   * they ask for, the item renderer's own root and the root of
-   * the body, the modal feedback, each stimulus, and each rubric block
-   * take the presentation, with the captions of their videos, each portable
-   * custom interaction is given the supports, whose frame takes the
-   * presentation from the page around it, the line reader follows the
-   * pointer and the focus while `line-reader` is on, and a control reads the
-   * content aloud while `spoken` has the player do so. Code that fails to load
-   * is reported with a `RenderingFailedEvent`.
+   * shows another rendering or part, or the supports changed. Code that fails
+   * to load is reported with a `RenderingFailedEvent`.
    */
   #present(rendering: ItemRendering): void {
     const { supports } = this;

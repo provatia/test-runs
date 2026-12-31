@@ -152,11 +152,12 @@ pub(crate) async fn download(
                    the order of the entry numbers. Before them stand pages that list each entry that has none, by its \
                    number and its candidate's name and reference, with the reason: withdrawn, no attempt, still \
                    writing, ended for misconduct, cancelled by the candidate, not final yet, not released, not issued \
-                   yet, or with letters that none of the fonts has. Those without an attempt in a room that no assignment of the staff member covers are \
-                   left out. One document holds at most 10,000 reports: those of a larger examination are downloaded a room \
-                   at a time. The export is recorded in the audit trail. It is sent as it is drawn, a page at a time: a \
-                   failure of the database after the first page, or a rescoring or a computation of the cohort scores \
-                   that began or ended since, ends the answer before its last chunk.",
+                   yet, without a score, or with letters that none of the fonts has. Those without an attempt \
+                   in a room that no assignment of the staff member covers are left out. One document holds at most \
+                   10,000 reports: those of a larger examination are downloaded a room at a time. The \
+                   export is recorded in the audit trail. It is sent as it is drawn, a page at a time: a failure of \
+                   the database after the first page, or a rescoring or a computation of the cohort scores that began \
+                   or ended since, ends the answer before its last chunk.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     request_body(content = ReportsRequest, content_type = "application/json"),
     responses(

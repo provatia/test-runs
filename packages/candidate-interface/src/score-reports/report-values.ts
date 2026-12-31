@@ -45,8 +45,7 @@ export function zonedTime(instant: string, language: Language): string {
 function valueOf(outcome: CandidateOutcome, language: Language): string {
   const { value } = outcome;
   const shown = value === undefined ? "–" : shownValue(value, language);
-  const measure = measureOf(outcome, language);
-  return measure === undefined ? shown : `${shown} ${measure}`;
+  return `${shown} ${measureOf(outcome, language)}`.trim();
 }
 
 /**

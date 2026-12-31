@@ -334,6 +334,33 @@ async fn a_package_whose_documents_take_too_much_memory_is_refused() {
     assert_eq!(tenant.client.content().await, json!({ "data": [] }));
 }
 
+/// kernel/content-repository#Package with a document longer than one sent alone
+#[tokio::test]
+async fn a_package_with_a_document_past_2_mib_is_refused_and_names_it() {
+    let tenant = content_tenant().await;
+    let long = |length: usize| {
+        let document = item("long", "Red planet", None);
+        let left = length - document.len() - "<!---->".len();
+        format!("{document}<!--{}-->", "a".repeat(left))
+    };
+    let import = async |length| {
+        let resources = [(ITEM_TYPE, "items/long.xml".to_owned(), long(length))];
+        let archive = provatia_service_testing::content::archive(&package(&resources));
+        tenant.client.import_archive(archive).await
+    };
+    let limit = 2 * 1024 * 1024;
+
+    let refused = import(limit + 1).await;
+
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let problem = refused.json();
+    assert_eq!(problem["code"], "invalid_content", "{problem}");
+    assert_eq!(problem["errors"][0]["file"], "items/long.xml", "{problem}");
+    assert_eq!(tenant.client.content().await, json!({ "data": [] }));
+    let taken = import(limit).await;
+    assert_eq!(taken.status, StatusCode::CREATED, "{}", taken.text());
+}
+
 /// kernel/content-repository#Package with one invalid item
 #[tokio::test]
 async fn a_package_with_one_invalid_item_of_ten_stores_nothing_and_names_the_item() {

@@ -258,7 +258,10 @@ export const LINE_SCHEMA = new Schema({
 /** The attributes that state a language and its direction. */
 const STATING = ["xml:lang", "dir"];
 
-/** The elements the editor writes, each with the attributes it may have. */
+/**
+ * The elements the editor writes, each with the attributes it may have; `b` and
+ * `i` it reads, and writes as `strong` and `em`.
+ */
 const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   p: STATING,
   span: STATING,

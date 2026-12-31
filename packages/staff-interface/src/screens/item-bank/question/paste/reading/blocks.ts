@@ -60,7 +60,6 @@ const BESIDE_TICK = new RegExp(
   "isu",
 );
 
-/** A block as it is written. */
 export interface Written {
   /** The number before it, if it has one. */
   readonly number?: number | undefined;

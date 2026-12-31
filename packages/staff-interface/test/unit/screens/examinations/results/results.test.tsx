@@ -12,7 +12,7 @@ import { LocaleContext } from "../../../../../src/locales/localization.tsx";
 import { AttemptResult } from "../../../../../src/screens/examinations/results/attempt-result.tsx";
 import { ExaminationResults } from "../../../../../src/screens/examinations/results/examination-results.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
-import { localTimeZone } from "../../../../../src/time/time-zone.ts";
+import { localTimeZone } from "@provatia/player-components/time-zone";
 import {
   answerRequests,
   buttonOf,

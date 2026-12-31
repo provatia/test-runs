@@ -275,13 +275,18 @@ async function earlierOf(
   if (signal.aborted) {
     return undefined;
   }
+  const last =
+    way.released?.entryToken === entryToken ? way.released.view : undefined;
+  if (results?.ok === false && last !== undefined) {
+    return { earlier: last };
+  }
   if (results?.ok !== true || results.value.results.length === 0) {
     return {};
   }
-  const unopened = way.released?.view.unopened;
   const view = resultView(entry, results.value);
   way.released = { entryToken, view };
-  return { earlier: { ...view, unopened } };
+  const { unopened, isSuspended } = last ?? {};
+  return { earlier: { ...view, unopened, isSuspended } };
 }
 
 /**
@@ -574,7 +579,11 @@ export async function showEntry(
   if (isClosed) {
     leave(
       way,
-      ended ?? { page: "closed", candidatesRead: entry.candidates_read },
+      ended ?? {
+        page: "closed",
+        candidatesRead: entry.candidates_read,
+        isTaken: entry.attempts > 0,
+      },
     );
     return;
   }
@@ -590,12 +599,16 @@ export async function showEntry(
       if (entry.attempt_open) {
         await take(way, entryToken, signal);
       } else {
+        // The start code typed stays as the entry changes.
+        const { startCode } =
+          way.view.page === "start" ? way.view : { startCode: undefined };
         await awaitEntry(way, entryToken, entry, signal, (isOffline) => ({
           page: "start",
           entry,
           isOffline,
           isStarting: false,
           refusal: undefined,
+          ...(startCode === undefined ? {} : { startCode }),
         }));
       }
       return;
@@ -618,7 +631,6 @@ export async function showEntry(
 
 /** Why a press of Start did not start the attempt, by the problem's code. */
 const START_REFUSALS = new Map<string | undefined, StartRefusal>([
-  ["examination_suspended", "suspended"],
   ["examination_settings_refused", "notStarted"],
   ["nothing_presented", "nothingPresented"],
   ["start_code_wrong", "startCodeWrong"],
@@ -664,6 +676,15 @@ export async function startAttempt(
     askAnew(way, refusalOf(started));
   } else if (started.status === 401 || code === "entry_not_admitted") {
     await read(way, entryToken, signal);
+  } else if (code === "examination_suspended") {
+    // As the entry reads by now, and until it is resumed.
+    const entry = { ...view.entry, examination_suspended: true };
+    await awaitEntry(way, entryToken, entry, signal, (isOffline) => ({
+      ...typed,
+      entry,
+      isOffline,
+      refusal: undefined,
+    }));
   } else {
     const refusal = START_REFUSALS.get(code) ?? "unavailable";
     await awaitEntry(
@@ -831,7 +852,7 @@ export async function showResults(
   const view = {
     ...released.view,
     unopened,
-    ...(isSuspended ? { isSuspended } : {}),
+    isSuspended: isSuspended ? true : undefined,
   };
   if (entryTokenOf(way) === null) {
     await showRanked(way, released.entryToken, view, signal);

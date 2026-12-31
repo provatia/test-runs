@@ -53,7 +53,6 @@ export function Rows<Value>({
   );
 }
 
-/** The properties of a row. */
 interface RowProps {
   /** What stands before the rest, such as a portrait. */
   readonly figure?: ReactNode;
@@ -67,7 +66,6 @@ interface RowProps {
   readonly actions?: ReactNode;
 }
 
-/** A row. */
 export function Row({
   figure,
   title,

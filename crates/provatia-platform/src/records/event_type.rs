@@ -37,7 +37,7 @@ provatia_api::named_values! {
         EntryDeleted = "entry.deleted",
         /// An access code was accepted, and its entry waits.
         EntryWaiting = "entry.waiting",
-        /// A waiting entry was admitted to an attempt.
+        /// A waiting entry was admitted.
         EntryAdmitted = "entry.admitted",
         /// A waiting entry was refused, by a request or by the end of admission.
         EntryRefused = "entry.refused",

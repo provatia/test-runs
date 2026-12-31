@@ -112,7 +112,7 @@ const INTERFACES: readonly Interface[] = [
       "src/locales/first/english.ts",
       "src/locales/first/indonesian.ts",
     ],
-    budgetBytes: 14_800,
+    budgetBytes: 14_600,
   },
   {
     name: "score board",
@@ -122,7 +122,7 @@ const INTERFACES: readonly Interface[] = [
     ),
     manifest: ".vite/board-manifest.json",
     firstParts: [],
-    budgetBytes: 11_300,
+    budgetBytes: 11_100,
   },
   {
     name: "lookup page of score reports",

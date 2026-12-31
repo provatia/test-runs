@@ -13,11 +13,12 @@ use crate::error::RequestError;
 pub const MAX_NESTING_LEVELS: usize = 32;
 
 /// The maximum number of values in a JSON body, each array, each object, and
-/// each entry and member of them being one: more than the 27,962 entries of
-/// the longest list that the responses of an attempt may hold
-/// (`docs/kernel.md`, "Limits"). An object of one member takes 690 bytes of
-/// memory for 7 of the body, so that without this bound a body of 2 MiB
-/// takes 196 MiB, as the allocator of `tests/memory.rs` counts them.
+/// each entry and member of them being one: room for the longest list that the
+/// responses of an attempt may hold, of fewer than 27,962 entries, since each
+/// counts as 150 bytes beside its JSON, of 4 MiB (`docs/kernel.md`, "Limits").
+/// An object of one member takes 690 bytes of memory for 7 of the body, so that
+/// without this bound a body of 2 MiB takes 196 MiB, as the allocator of
+/// `tests/memory.rs` counts them.
 pub const MAX_VALUES: usize = 30_000;
 
 /// Whether `json` is JSON that nests no deeper than [`MAX_NESTING_LEVELS`]

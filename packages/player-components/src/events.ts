@@ -103,11 +103,11 @@ export class ResponseKeptEvent extends Event {
 }
 
 /**
- * The candidate began a play of the media of a media interaction: dispatched by the interaction's component in place of a
- * `ResponseChangedEvent`, since the kernel counts the plays itself, it
- * bubbles out of the item renderer to the host, which has the play
- * counted. The item renderer names in `item` the item that showed the
- * interaction, as it does for a `ResponseChangedEvent`.
+ * The candidate began a play of the media of a media interaction: dispatched by
+ * the interaction's component in place of a `ResponseChangedEvent`, since the
+ * kernel counts the plays itself, it bubbles out of the item renderer to the
+ * host, which has the play counted. The item renderer names in `item` the item
+ * that showed the interaction, as it does for a `ResponseChangedEvent`.
  */
 export class MediaPlayedEvent extends Event {
   static readonly type = "provatia-media-played";
@@ -156,7 +156,6 @@ export class MediaPlayedEvent extends Event {
 export class RetrieveFileEvent extends Event {
   static readonly type = "provatia-retrieve-file";
 
-  /** The identifier of the file. */
   readonly file: FileId;
 
   /** The bytes of the file, which the host sets as the event reaches it. */
@@ -206,7 +205,6 @@ export class CheckAnswersEvent extends Event {
 export class FlagItemEvent extends Event {
   static readonly type = "provatia-flag-item";
 
-  /** The key of the item. */
   readonly item: ItemKey;
 
   /** Whether the candidate flags it, or else takes the flag off. */
@@ -292,14 +290,16 @@ export class ToggleSupportEvent extends Event {
 }
 
 /**
- * A component cannot show the content it was given, or part of it: the
- * markup is not one it can show, an {@link InvalidItemMarkupError}; a
- * module a renderer waits for, such as that of an interaction's component,
- * failed to load; an image a component draws cannot be loaded, an
- * {@link UnloadableImageError}; or the file of a catalog card cannot be
- * downloaded. Dispatched by the item renderer, the modal feedback, the
- * test feedback, an interaction's component, and the download control of
- * a catalog card, it bubbles to the host.
+ * A component cannot show the content it was given, or part of it: the markup
+ * is not one it can show, an {@link InvalidItemMarkupError}; a portable custom
+ * interaction cannot be constructed, an {@link InteractionConstructionError},
+ * or gives a response that cannot be read, an {@link UnreadableResponseError};
+ * an image a component draws cannot be loaded, an {@link UnloadableImageError};
+ * code that the content, a support, or the highlights wait for, such as that of
+ * an interaction's component, failed to load; or the file of a catalog card
+ * cannot be downloaded. Dispatched by the item renderer, the modal feedback,
+ * the test feedback, an interaction's component, and the download control of a
+ * catalog card, it bubbles to the host.
  *
  * @example
  * ```ts

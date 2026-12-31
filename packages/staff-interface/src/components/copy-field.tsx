@@ -10,11 +10,9 @@ import { copyText } from "../clipboard.ts";
 import { Button } from "./button.tsx";
 import { FieldNotes, useFieldIds } from "./field-parts.tsx";
 
-/** The properties of a copy field. */
 interface CopyFieldProps {
   /** The label, the accessible name of the value with its button. */
   readonly label: string;
-  /** The value. */
   readonly value: string;
   /** What the button that copies the value shows. */
   readonly copyLabel: string;
@@ -29,7 +27,6 @@ interface CopyFieldProps {
   readonly description?: string;
 }
 
-/** A copy field. */
 export function CopyField({
   label,
   value,

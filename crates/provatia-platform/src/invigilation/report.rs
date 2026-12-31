@@ -2,9 +2,10 @@
 //! can write any more: its attendance list, what happened in it in the order
 //! of time, and the signatures of its staff, each with whether the report
 //! still holds what was signed. A signature records the SHA-256 digest of the
-//! report its signer read, without its signatures and the entries that moves
-//! added to other examinations, so that nothing outside a room touches what
-//! was signed of it. The module owns the table `report_signatures`.
+//! report its signer read, without its signatures, the names of its staff, and
+//! the entries that moves added to other examinations, so that neither another
+//! name of a staff member nor anything outside a room touches what was signed
+//! of it. The module owns the table `report_signatures`.
 
 use std::collections::{HashMap, HashSet};
 

@@ -44,7 +44,7 @@ In an examination whose `score_reports` is true, the assessment platform SHALL i
 - **THEN** no report of the second attempt exists before 12:00, and one is issued by 12:01
 
 ### Requirement: What a report holds
-A report SHALL hold its number, the organisation's name, the examination's title, the candidate's name and reference, the entry number, the date the attempt was completed, the outcomes a candidate reads of the result (`specs/platform/results-release` "Scores without a value") with their values, and with the labels and maxima of the version of the test that scored it, and the time it was issued, and nothing else of the result.
+A report SHALL hold its number, the organisation's name, the examination's title, the candidate's name and reference, the entry number, the date the attempt was completed, the outcomes a candidate reads of the result (`specs/platform/results-release` "Scores without a value") with their values, and with the labels, ranges, and least scores that pass of the version of the test that scored it, and the time it was issued, and nothing else of the result.
 
 #### Scenario: Report of SKD CPNS
 - **WHEN** the entry numbered 4817 of Budi Santoso, reference `2027-0042`, is released with `SCORE` 412 of 550, `TWK` 95 of 150, `TIU` 115 of 175, and `TKP` 202 of 225, all final
@@ -88,7 +88,7 @@ A report number SHALL be 16 symbols of the alphabet of access codes (`specs/plat
 - **THEN** the lookup returns that report
 
 ### Requirement: Signed statement of a report
-Each report SHALL carry a JSON Web Signature in its compact serialisation (RFC 7515, section 7.1), with the algorithm `Ed25519` (RFC 9864, section 2.2), under the organisation's current report key, whose `kid` header names that key and whose payload holds the report's number, the examination's identifier and title, the candidate's name, the entry number, the completion date, the time of issue, and the identifier, label, value, and range of each outcome the report shows.
+Each report SHALL carry a JSON Web Signature in its compact serialisation (RFC 7515, section 7.1), with the algorithm `Ed25519` (RFC 9864, section 2.2), under the organisation's current report key, whose `kid` header names that key and whose payload holds the report's number, the examination's identifier and title, the candidate's name, the entry number, the completion date, the time of issue, and the identifier, label, value, range, and least score that passes of each outcome the report shows.
 
 #### Scenario: Value changed in the statement
 - **WHEN** a person changes, each in its own copy of a report's signature, `SCORE` from 412 to 482, its maximum from 550 to 450, and the examination's title from "Tryout SKD 3" to "SKD CPNS 2027"
@@ -99,7 +99,7 @@ A report's QR code SHALL hold, at the error correction level M, the address of i
 
 #### Scenario: Report verified offline
 - **WHEN** a reader decodes the QR code of a report and verifies the signature in its fragment against the key its `kid` names in the organisation's published keys
-- **THEN** the signature is valid, and its payload holds the number, the examination's title, the name, the entry number, the date, and the labels, values, and ranges the printed report shows
+- **THEN** the signature is valid, and its payload holds the number, the examination's title, the name, the entry number, the date, and the labels, values, ranges, and least scores that pass the printed report shows
 
 ### Requirement: Report whose statement a QR code cannot hold
 Where the address of "QR code of a report" is longer than 2,331 bytes, the most a QR code holds in byte mode at level M (DENSO WAVE, "Information capacity and versions of QR Code", version 40, read on 2026-12-19), the QR code SHALL hold the address without the fragment, and the report SHALL say that it is verified on its lookup page.
@@ -141,7 +141,7 @@ An operator SHALL revoke an organisation's earlier report key by the command of 
 - **THEN** the key set no longer holds the earlier key, the 300 reports keep their numbers and verify under the current key, and a statement forged under the earlier key verifies under no published key
 
 ### Requirement: Report withdrawn when its values change
-When a value, a label, or a range that an issued report holds changes, by a mark, a correction of `specs/platform/marking` "Correcting a score", a rescoring, a change of its candidate record's name or reference, or a change of the examination's title, the assessment platform SHALL withdraw that report and issue another with a new number within 60 seconds. A withdrawn report SHALL keep its number and the times of its issue and of its withdrawal, and nothing else.
+When a value, label, range, or least score that passes, as an issued report holds it, changes, by a mark, a correction of `specs/platform/marking` "Correcting a score", a rescoring, a change of its candidate record's name or reference, or a change of the examination's title, the assessment platform SHALL withdraw that report and issue another with a new number within 60 seconds. A withdrawn report SHALL keep its number and the times of its issue and of its withdrawal, and nothing else.
 
 #### Scenario: Score corrected after the report
 - **WHEN** an administrator corrects a score of a released result whose report shows `SCORE` 32, so that it becomes 33
@@ -182,14 +182,14 @@ The assessment platform SHALL return, to a request that names a report's number 
 
 #### Scenario: Report looked up by its number
 - **WHEN** an employer opens the address in the QR code of a report that is still issued
-- **THEN** the page shows the organisation's name, the examination's title, the candidate's name, the entry number, the completion date, the outcomes with their labels and maxima, the time of issue, and that the report is issued
+- **THEN** the page shows the organisation's name, the examination's title, the candidate's name, the entry number, the completion date, the outcomes with their labels, maxima, and least scores that pass, the time of issue, and that the report is issued
 
 #### Scenario: What the lookup never holds
 - **WHEN** a person reads the answer the lookup page of a report is drawn from
 - **THEN** it holds no reference, access code, candidate identifier, attempt identifier, photo, response, rank, or outcome the report does not show
 
 #### Scenario: Lookup page without a number
-- **WHEN** a person opens `/reports/`, types a report's number with the keyboard alone, and confirms it
+- **WHEN** a person opens `/reports/`, or the page by the address of its file, finds the field empty, types a report's number with the keyboard alone, and confirms it
 - **THEN** the page shows the report of that number, as the address in its QR code does
 
 #### Scenario: Number of no report
@@ -333,7 +333,11 @@ The lookup page SHALL conform to WCAG 2.2 level AA, SHALL be operable with a key
 - **THEN** the screen reader announces whether the report is issued, then each outcome with its label, value, and maximum
 
 ### Requirement: Language of the lookup page
-The lookup page SHALL take its strings from the locale chosen in its tab (`specs/platform/candidate-interface` "Language chosen by the candidate"), otherwise from the first the browser prefers, otherwise from English, and SHALL stand the text that staff write and the candidate's name in elements whose language is stated as unknown, by an empty `lang` attribute.
+The lookup page SHALL take its strings from the locale chosen in its tab (`specs/platform/candidate-interface` "Language chosen by the candidate"), otherwise from the first the browser prefers, otherwise from English, and SHALL stand the text that staff write and the candidate's name in elements whose language is stated as unknown, by an empty `lang` attribute. It SHALL ask the browser to offer no translation, after which a result might not show.
+
+#### Scenario: Lookup in a browser set to French
+- **WHEN** a person whose browser prefers French alone opens the lookup page
+- **THEN** the page is English, and the browser offers no translation of it
 
 #### Scenario: Lookup in Indonesian
 - **WHEN** a person whose browser prefers Indonesian looks up a report of the examination titled "Tryout SKD 3"

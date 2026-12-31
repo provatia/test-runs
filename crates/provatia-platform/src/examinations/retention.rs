@@ -127,8 +127,8 @@ pub(crate) async fn load_passing(
 }
 
 /// The first `limit` closed examinations of the organisation `transaction`
-/// acts for whose retention has passed and whose deletion is not under way,
-/// each with the administrator who set it.
+/// acts for whose retention has passed and whose deletion for that is not asked
+/// of the kernel yet, each with the administrator who set it.
 ///
 /// # Errors
 ///

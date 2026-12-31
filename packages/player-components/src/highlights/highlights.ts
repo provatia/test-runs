@@ -21,6 +21,7 @@ import { moveFocus } from "@provatia/tokens/presses";
 import { css, type CSSResult, html, nothing, render } from "lit";
 
 import { localeOf } from "../accessibility/languages.js";
+import { typedDirection } from "../content/typed-direction.js";
 import type { ProvatiaItem } from "../item/item.js";
 import type { ItemRendering } from "../item/item-rendering.js";
 import type { HighlightStrings, Locale } from "../locales/locale.js";
@@ -1035,6 +1036,7 @@ export class Highlights {
                           id="highlight-note"
                           class="provatia-field-control"
                           rows="4"
+                          dir=${typedDirection(open.note)}
                           maxlength=${MAX_NOTE_LENGTH}
                           aria-describedby="highlight-device highlight-full"
                           .value=${open.note}

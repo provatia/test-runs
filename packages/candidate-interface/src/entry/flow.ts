@@ -23,7 +23,7 @@ import type { AttemptLeft } from "@provatia/player";
 
 import { isInSafeExamBrowser } from "../page/safe-exam-browser.ts";
 import { CODE_SYMBOLS, symbolsOf } from "../page/symbols.ts";
-import type { EntryRefusal, ResultView, View } from "./views.ts";
+import type { EntryRefusal, ResultView, TurnRefusal, View } from "./views.ts";
 
 /** The key of the entry token in the storage. */
 export const ENTRY_TOKEN_KEY = "provatia-entry-token";
@@ -78,6 +78,11 @@ export interface Way {
    */
   released:
     { readonly entryToken: string; readonly view: ResultView } | undefined;
+  /**
+   * Whether another access code was opened in the tab while it holds the entry,
+   * which its candidate has not read yet.
+   */
+  isOtherCodeOpened?: boolean;
   /**
    * Has the player of the attempt shown leave it, which is over, and answers
    * what of its answers may not have been saved; `undefined` without a player.
@@ -172,6 +177,7 @@ export function leave(way: Way, view: View): void {
 export function ask(way: Way, refusal?: EntryRefusal): void {
   way.entry = undefined;
   way.released = undefined;
+  way.isOtherCodeOpened = false;
   show(way, { page: "entry", refusal, isEntering: false });
 }
 
@@ -239,6 +245,24 @@ export async function read(
 }
 
 /**
+ * Says on the entry page when the turn of `accessCode` begins that `refusal`
+ * names, which is told by what loads with the steps of an entry, and follows
+ * it.
+ */
+async function tellTurn(
+  way: Way,
+  accessCode: string,
+  refusal: TurnRefusal,
+  signal: AbortSignal,
+): Promise<void> {
+  const steps = await way.options.loadEntered();
+  if (!signal.aborted) {
+    ask(way, steps === undefined ? { reason: "unavailable" } : refusal);
+    void steps?.followOpening(way, accessCode, refusal.opensAt, signal);
+  }
+}
+
+/**
  * Shows what the assessment platform answered to `accessCode`, and goes on
  * with the entry where it accepted it.
  */
@@ -253,10 +277,10 @@ export async function goOnWith(
   }
   if (!entered.ok) {
     const refusal = refusalOf(entered);
-    ask(way, refusal);
     if ("opensAt" in refusal) {
-      const steps = await way.options.loadEntered();
-      void steps?.followOpening(way, accessCode, refusal.opensAt, signal);
+      await tellTurn(way, accessCode, refusal, signal);
+    } else {
+      ask(way, refusal);
     }
     return;
   }

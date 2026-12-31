@@ -1,6 +1,6 @@
-//! The identifiers of the assessment platform's resources, and of the
-//! kernel's test an examination offers, each written as `provatia_api::Id`
-//! writes it with the prefix of its resource.
+//! The identifiers of the assessment platform's resources, and of those of the
+//! kernel that its API names, each written as `provatia_api::Id` writes it with
+//! the prefix of its resource.
 
 use provatia_api::Id;
 

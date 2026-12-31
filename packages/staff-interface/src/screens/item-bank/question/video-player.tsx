@@ -10,7 +10,6 @@ import { ReadInPlace } from "../../../api/reads.tsx";
 import { Button } from "../../../components/index.ts";
 import { questionStrings } from "../../../locales/part-strings.ts";
 
-/** The properties of a video. */
 interface VideoPlayerProps {
   /** Its file, of the API. */
   readonly path: string;

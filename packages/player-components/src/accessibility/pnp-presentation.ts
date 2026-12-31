@@ -36,6 +36,10 @@ const FONT_SIZES: readonly (readonly [string, string])[] = [
     "--provatia-semantic-font-size-question",
     "--provatia-primitive-font-size-24",
   ],
+  [
+    "--provatia-semantic-font-size-heading",
+    "--provatia-primitive-font-size-28",
+  ],
 ];
 
 /** The semantic line heights, each with the primitive token it refers to. */

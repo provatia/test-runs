@@ -78,13 +78,15 @@ class ProvatiaWideContent extends LocalizedElement {
         /* A swipe past its end would leave the page. */
         overscroll-behavior-x: contain;
       }
-      /* Within, where the region cannot cut it off. */
+      /* Within, with its band, where the region cuts neither off. */
       #region:focus-visible {
         outline-offset: calc(-1 * var(--provatia-semantic-size-focus-width));
-        box-shadow: none;
+        box-shadow: inset 0 0 0 var(--provatia-semantic-size-halo-default)
+          var(--provatia-semantic-color-surface-default);
       }
       #more {
         display: block;
+        background: var(--provatia-semantic-color-surface-default);
         color: var(--provatia-semantic-color-text-muted);
         font-family: var(--provatia-semantic-font-family-body);
         font-size: var(--provatia-semantic-font-size-small);

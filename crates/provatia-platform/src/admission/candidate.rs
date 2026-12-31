@@ -529,7 +529,6 @@ enum Starting {
 
 /// An open attempt a candidate takes.
 struct OpenAttempt {
-    /// The attempt.
     attempt: AttemptId,
     /// What the assessment platform asked the kernel for in it, which has not
     /// answered: it is asked again before the candidate takes the attempt.

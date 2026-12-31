@@ -2,8 +2,8 @@
 //! staff member holds the administrator role creates, lists, retrieves,
 //! changes, resets, deactivates, and activates, and whose name it removes:
 //! creating one discloses their invitation link, and resetting one a reset
-//! link. No change leaves the organisation without an active administrator
-//! who has enrolled.
+//! link. No change of roles and no deactivation leaves the organisation
+//! without an active administrator who has enrolled.
 
 use axum::Json;
 use axum::extract::rejection::QueryRejection;

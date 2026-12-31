@@ -1,5 +1,5 @@
-//! The deep linking requests waiting for their user to choose, each kept
-//! under a random identifier that the picker's URL carries.
+//! The deep linking sessions, each of a request whose user chooses in the
+//! picker, kept under a random identifier that the picker's URL carries.
 
 use std::time::Duration;
 
@@ -17,7 +17,8 @@ use crate::pages::strings::Locale;
 /// minutes, and a session older than this is refused and deleted.
 pub(super) const LIFETIME: Duration = Duration::from_hours(1);
 
-/// A deep linking request the tool accepted, kept until its user chooses.
+/// A deep linking request the tool accepted, kept for [`LIFETIME`], its
+/// user's choice too, so that a choice posted again finds it.
 #[derive(Debug)]
 pub(super) struct Session {
     /// The registration of the learning platform that sent it.

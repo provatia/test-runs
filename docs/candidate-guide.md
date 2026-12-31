@@ -38,17 +38,17 @@ Your slip holds your name and number, the examination and its time, your room, y
 ## Enter
 
 1. Open the address on your slip, or scan its QR code, which fills in the code.
-2. Type the code in **Code on your slip**: 12 letters and digits. As soon as it is complete, you go in. **Enter** goes in too.
+2. Type the code in **Code on your slip**: 12 letters and digits. As soon as it is complete, you go in.
 
 A reload keeps your place. A new tab or a new browser asks for the code again.
 
 ## Start
 
-1. "You are in, …." shows your name, your number, the examination, and who holds it. Check them. If they are not yours, press nothing, and tell your invigilator.
+1. "Wait to be let in, …." shows your name, your number, the examination, and who holds it. Check them. If they are not yours, press nothing, and tell your invigilator.
 2. Wait. Your time has not begun. When the invigilator lets you in, the page changes by itself: "You may start, …."
 3. Where the page asks for a **Start code**, type the one your invigilator announces in the room.
 4. Where it asks, [check your device](#device-check).
-5. Read what the page says of your attempt: your time, the number of questions, what each score needs to pass, until when you may start, and, where it does, when everyone stops.
+5. Read what the page says of your attempt: your time, the number of questions, what each score needs to pass, until when you may start, and, where it does, when everyone stops. Each time names its time zone, such as WIB, which is that of your device.
 6. Press **Start**. The time that the page gives you begins now, unless it says that the parts follow the clock.
 
 Where the examination lets you in with your code alone, you go straight to step 3, and tell whoever gave you the code when something is wrong.
@@ -173,12 +173,14 @@ For anyone shown a score report, such as a school or an employer.
 | "It is more than 12 hours since your code was entered here. Enter it again to go on." | Enter the code again. An examination you left goes on where you were, while its time runs |
 | **You were not let in** | Ask whoever gave you the code. **Enter a code again** tries once more |
 | **You are no longer waiting here** | Your code was replaced, or entered elsewhere. With a new code, press **Enter a code again**. If it was not you who entered it, tell whoever gave you the code |
+| **… is using this page** | You opened a code in a tab that another entry is using. If you are the one it names, press **Go on as …**. If not, close the tab, and open your code again |
 | **Your examination goes on elsewhere** | Your code was replaced, or entered elsewhere. With a new code, press **Enter a code again**. If it was not you who entered it, tell whoever gave you the code now |
 | "The start code is not released yet. Wait until your invigilator announces it." | Wait for the announcement |
 | "This start code is not the one announced. Check it, or ask your invigilator." | Type the code again: it may have changed |
-| "The examination is paused. Press Start once it goes on." | Wait, then press **Start** |
+| **Please wait, ….** | The examination is paused. Leave the page open: once it goes on, it says **You may start, ….** Then press **Start** |
 | "It could not start. …" | Tell your invigilator, or whoever gave you the code, and press **Start** again |
 | **The service is suspended** | Ask whoever gave you the code what to do. Every answer already saved is kept |
+| "Nobody took it with this code, so there is no result. …" | Ask whoever gave you the code what you can do now |
 | **This examination is no longer open** | If you took it, your answers are saved. If not, speak to whoever gave you the code |
 | **Your examination was ended for you.** | Ask whoever gave you the code why |
 | "If this page does not open, load it again. …" | Load it again. If it says so once more, update your browser, or use another device |

@@ -39,7 +39,6 @@ export interface Several {
   readonly isOfRooms: boolean;
 }
 
-/** An incident as it is entered. */
 interface EnteredIncident {
   readonly text: string;
   /** When it occurred, as a date and time field gives it; empty for now. */

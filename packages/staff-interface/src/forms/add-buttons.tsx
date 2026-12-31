@@ -2,7 +2,8 @@
  * The buttons that add to a list which takes only so many. Of a list that is
  * full they stay focusable and add nothing, and what stands beside them says
  * how many there may be: a disabled button would lose the focus at the press
- * that adds the last, and say nothing.
+ * that adds the last, and say nothing. Of any other list it says what is
+ * chosen and not added yet.
  */
 import "./add-buttons.css";
 import { type ReactNode, useId } from "react";

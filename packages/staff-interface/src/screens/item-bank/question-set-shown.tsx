@@ -12,7 +12,6 @@ import { Link } from "../../navigation/routing.tsx";
 import { useListed } from "./listed.ts";
 import { nameOf } from "./question/words.ts";
 
-/** The question set `stored`. */
 export function QuestionSetShown({
   stored: { id, question_set: set },
 }: {

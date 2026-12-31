@@ -111,7 +111,7 @@ macro_rules! texts {
 }
 
 texts! {
-    // Titles and headings.
+    // Titles, and what the page of a completed attempt says.
     NotOpened: "The assessment cannot be opened", "Asesmen tidak dapat dibuka";
     AssessmentCannotBeLinked: "The assessment cannot be linked", "Asesmen tidak dapat ditautkan";
     Assessment: "Assessment", "Asesmen";
@@ -130,7 +130,7 @@ texts! {
     Returning: "Returning to the learning platform", "Kembali ke platform pembelajaran";
     ChooseAssessment: "Choose an assessment", "Pilih asesmen";
 
-    // The refusals of a login or a launch.
+    // The refusals of a login, a launch, or a deep linking request.
     Failed: "The tool failed. Try again in a moment.", "Alat ini gagal. Coba lagi sebentar lagi.";
     PlatformNotRegistered:
         "The learning platform is not registered with this tool. Ask its administrator to register it.",
@@ -192,8 +192,8 @@ texts! {
     SeesNothing: "Nothing", "Tidak ada";
     SeesResponses: "The questions and their responses", "Soal dan jawabannya";
     SeesSolutions:
-        "The questions, their responses, and the correct responses",
-        "Soal, jawabannya, dan jawaban yang benar";
+        "The questions, their responses, and the correct responses if the test allows them",
+        "Soal, jawabannya, dan jawaban yang benar jika diizinkan tesnya";
     AttemptLimit: "Attempts a learner may complete", "Berapa kali pelajar boleh mengerjakan";
     AttemptLimitOrNone:
         "Attempts a learner may complete; empty for no limit",

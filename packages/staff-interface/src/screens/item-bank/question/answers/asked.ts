@@ -71,7 +71,6 @@ export interface DraftOption {
   readonly points?: string;
 }
 
-/** A statement of a question. */
 export interface DraftStatement extends DraftOption {
   /** The `id` of its right column, if one is chosen. */
   readonly right?: string | undefined;
@@ -89,7 +88,6 @@ export interface DraftPair extends DraftOption {
   readonly rights: readonly string[];
 }
 
-/** Pairs to match. */
 export interface DraftPairs {
   readonly entries: readonly DraftPair[];
   /** The matches of the entries, and those that belong to none. */
@@ -127,7 +125,6 @@ export interface DraftGap {
     { readonly count: number; readonly for: string } | undefined;
 }
 
-/** The gaps of a text. */
 export interface DraftGaps {
   /** How candidates fill them. */
   readonly filled: "from_list" | "from_bank" | "typed";
@@ -265,7 +262,6 @@ export interface Asked {
   readonly wrongCosts: string;
 }
 
-/** A part of a question. */
 export type DraftPart = Asked & PartOnly;
 
 /** What keeps a question from being whole, and where it is entered. */
@@ -332,7 +328,6 @@ export interface Fault {
 /** The identifier of the element that holds the field `name`. */
 export type Place = (name: string) => string;
 
-/** The place of the field `name` of a question. */
 export function placeOf(name: string): string {
   return `question-${name}`;
 }
@@ -362,7 +357,6 @@ export function emptyOptions(
   return options;
 }
 
-/** Those of `options` that are written. */
 export function written<Option extends DraftOption>(
   options: readonly Option[],
 ): readonly Option[] {
