@@ -32,7 +32,7 @@ use crate::database::Database;
 use crate::id::{ExaminationId, OrganizationId, StaffMemberId};
 use crate::records::AuditRecord;
 use crate::state::PublicUrl;
-use crate::text::deserialize_composed;
+use crate::text::deserialize_name;
 
 /// A staff member just created, with their invitation link.
 #[derive(Serialize, ToSchema)]
@@ -233,7 +233,7 @@ pub(crate) async fn create(
 pub(crate) struct StaffMemberFilter {
     /// Only the staff members whose display name or email address starts
     /// with this text, compared without regard to case.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     starts_with: Option<String>,
 }

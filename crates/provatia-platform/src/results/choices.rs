@@ -138,7 +138,9 @@ async fn offered(
         identifiers.contains(outcome)
             && (result.unsettled.iter()).all(|unsettled| unsettled.as_str() != outcome)
     });
-    let read = candidate_results(examination, (&versions, results), (vec![attempt], None)).pop();
+    // The scale of the cohort scores was computed without it.
+    let of = (vec![attempt], None);
+    let read = candidate_results(examination, (&versions, results), of, &[]).pop();
     Ok((read.ok_or_else(gone)?, scores))
 }
 
@@ -162,7 +164,7 @@ async fn offered(
     responses(
         (status = 200, description = "The choice made", body = ChosenResult),
         (status = 404, description = "No completed attempt of the entry has the identifier: `not_found`"),
-        (status = 409, description = "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; or no result of it counts while it is rescored: `rescoring_in_progress`"),
+        (status = 409, description = "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`"),
         (status = 422, description = "`choice` is missing or invalid: `invalid_request`"),
         KernelProblems,
     ),
@@ -253,7 +255,8 @@ pub(super) fn is_open(examination: &Examination, attempt: &AdmittedAttempt) -> b
 }
 
 /// Whether the candidate of `attempt`, of `examination`, has still to keep or
-/// cancel its result, now or once a rescoring has ended.
+/// cancel its result, now or once a rescoring or a computation of cohort scores
+/// has ended.
 pub(super) fn awaits_choice(examination: &Examination, attempt: &AdmittedAttempt) -> bool {
     attempt.completed
         && (is_reopened(examination, attempt) || attempt.chosen.is_none() && examination.choosing())
@@ -295,7 +298,7 @@ async fn record_choice(
     if !is_reopened && !examination.choosing() {
         return Err(choice_closed(&examination));
     }
-    refuse_passing(examination.id, examination.held_back)?;
+    refuse_passing(examination.id, examination.held_back.filter(|held| *held == HeldBack::Rescoring))?;
     let prepared = prepared.filter(|prepared| {
         prepared.rescorings_ended == examination.rescorings_ended
             && prepared

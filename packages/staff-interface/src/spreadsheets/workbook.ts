@@ -20,6 +20,8 @@ export interface SheetRow {
   /** The number beside the row, from 1. */
   readonly number: number;
   readonly cells: readonly string[];
+  /** The places, from 0, of the cells whose formula gives an error. */
+  readonly errors?: readonly number[];
   /** Whether the spreadsheet hides it, as a filter does. */
   readonly isHidden?: boolean;
 }
@@ -228,6 +230,20 @@ function textOf(holder: Element): string {
     .join("");
 }
 
+/** The least whole number of more than the 15 digits that a spreadsheet keeps. */
+const SHORTENED = 1e15;
+
+/**
+ * `value`, of a cell whose format shows at least `least` digits of a whole
+ * number, or as a spreadsheet shows one of more digits than it keeps, such as
+ * `3.27301E+15`.
+ */
+function shownNumber(value: number, least: number): string {
+  return value < SHORTENED
+    ? String(value).replace(/^\d+$/, (whole) => whole.padStart(least, "0"))
+    : value.toExponential(5).toUpperCase();
+}
+
 /** The place of the column that `reference`, such as `AB12`, names, from 0. */
 function columnOf(reference: string): number {
   let place = 0;
@@ -307,6 +323,7 @@ export async function readWorkbook(file: Blob): Promise<Workbook> {
   for (const row of await elements(first.path, "row")) {
     number = Number(row.getAttribute("r") ?? number + 1);
     const cells: string[] = [];
+    const errors: number[] = [];
     let place = -1;
     for (const cell of row.children) {
       const reference = cell.getAttribute("r");
@@ -314,15 +331,16 @@ export async function readWorkbook(file: Blob): Promise<Workbook> {
       const value = cell.getElementsByTagNameNS("*", "v")[0]?.textContent ?? "";
       const type = cell.getAttribute("t") ?? "n";
       const least = digits[Number(cell.getAttribute("s"))] ?? 1;
+      if (type === "e") {
+        errors.push(place);
+      }
       cells[place] =
         type === "s"
           ? (shared[Number(value)] ?? "")
           : type === "inlineStr"
             ? textOf(cell)
             : type === "n" && value !== ""
-              ? String(Number(value)).replace(/^\d+$/, (whole) =>
-                  whole.padStart(least, "0"),
-                )
+              ? shownNumber(Number(value), least)
               : value;
     }
     if (cells.some((cell) => cell !== "")) {
@@ -330,6 +348,7 @@ export async function readWorkbook(file: Blob): Promise<Workbook> {
       rows.push({
         number,
         cells: Array.from(cells, (cell: string | undefined) => cell ?? ""),
+        ...(errors.length === 0 ? {} : { errors }),
         ...(/^(?:1|true)$/.test(row.getAttribute("hidden") ?? "")
           ? { isHidden: true }
           : {}),

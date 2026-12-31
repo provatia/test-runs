@@ -13,10 +13,20 @@ const ENGLISH = {
   toPass: "To pass, at least",
   /** A test part whose title is not known, by its place in the test. */
   part: (number: number) => `Part ${String(number)}`,
+  /** Before Start while the test is not described. */
+  markingAwaited:
+    "How this test is marked is still being read. This page shows it as soon as it is known.",
   wrongAnswers: "Wrong answers",
-  /** What they cost, in the parts `where` if not in each. */
-  takePoints: (where: string | undefined, sparesBlanks: boolean) =>
-    `Can take points away${where === undefined ? "" : ` in ${where}`}.${sparesBlanks ? " A question left unanswered takes none." : ""}`,
+  /** Before what they cost where a wrong answer costs nothing. */
+  unanswered: "Unanswered questions",
+  /** What these cost, in the parts `where` if not in each. */
+  takePoints: (where?: string) =>
+    `Can take points away${where === undefined ? "" : ` in ${where}`}.`,
+  /** What a question left unanswered costs beside a wrong answer. */
+  unansweredToo: {
+    nothing: "A question left unanswered takes none.",
+    points: "A question left unanswered can take points away too.",
+  },
   startBy: "Start by",
   attempt: "Attempt",
   attemptOf: (number: number, limit: number) =>
@@ -52,9 +62,16 @@ export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
     questions: "Soal",
     toPass: "Batas lulus",
     part: (number) => `Bagian ${String(number)}`,
+    markingAwaited:
+      "Cara penilaian tes ini masih dibaca. Halaman ini menampilkannya segera setelah diketahui.",
     wrongAnswers: "Jawaban salah",
-    takePoints: (where, sparesBlanks) =>
-      `Bisa mengurangi poin${where === undefined ? "" : ` di ${where}`}.${sparesBlanks ? " Soal yang tidak dijawab tidak mengurangi poin." : ""}`,
+    unanswered: "Soal tidak dijawab",
+    takePoints: (where) =>
+      `Bisa mengurangi poin${where === undefined ? "" : ` di ${where}`}.`,
+    unansweredToo: {
+      nothing: "Soal yang tidak dijawab tidak mengurangi poin.",
+      points: "Soal yang tidak dijawab juga bisa mengurangi poin.",
+    },
     startBy: "Mulai paling lambat",
     attempt: "Kesempatan",
     attemptOf: (number, limit) => `${String(number)} dari ${String(limit)}`,

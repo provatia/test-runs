@@ -147,6 +147,24 @@ async fn list(
     .await
 }
 
+/// Whether a mark counts in `examination`, of the organisation `transaction`
+/// acts for, as one that the comparison may name. `None` where the scopes
+/// `held` do not read marks.
+pub(crate) async fn load_marked(
+    transaction: &mut PgConnection,
+    held: &[Scope],
+    examination: ExaminationId,
+) -> Result<Option<bool>, sqlx::Error> {
+    if !held.contains(&Scope::MarksRead) {
+        return Ok(None);
+    }
+    sqlx::query_scalar("SELECT EXISTS (SELECT FROM marks WHERE examination_id = $1 AND counts)")
+        .bind(examination)
+        .fetch_one(transaction)
+        .await
+        .map(Some)
+}
+
 impl ItemCompared {
     /// The item that `given`, each marker's marks of it beside each other,
     /// tells of, but for one of a single marker.

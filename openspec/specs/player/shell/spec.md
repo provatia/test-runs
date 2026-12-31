@@ -72,7 +72,7 @@ Where the kernel moves the attempt on because an item's time ran out, the player
 - **THEN** the player shows the question after it, and passes over no other
 
 ### Requirement: Presses as the question changes
-When another question takes the place of the one on screen, the player SHALL ignore presses on it for the next 500 milliseconds, as they were meant for what stood there before, unless the candidate asked for it within the 500 milliseconds before.
+When another question takes the place of the one on screen, the player SHALL ignore presses on it and on the moves, such as Next and what stands in its place at the last question, for the next 500 milliseconds, as they were meant for what stood there before, unless the candidate asked for it within the 500 milliseconds before.
 
 #### Scenario: Press as the question changes
 - **WHEN** the time of a question runs out as a candidate is about to press "Go on without an answer", and the press falls on an option of the next question, which stands there now
@@ -81,6 +81,14 @@ When another question takes the place of the one on screen, the player SHALL ign
 #### Scenario: Press as a move is answered late
 - **WHEN** a candidate presses Next, the kernel answers a second later, and they press an option as the next question comes, meaning to change their answer to the one before
 - **THEN** no option of the next question is chosen, and the same press a second later chooses it
+
+#### Scenario: Next pressed again as a move is answered late
+- **WHEN** a candidate presses Next, the kernel answers a second later, and they press Next again as the next question comes
+- **THEN** that question stays, and the same press a second later goes on from it
+
+#### Scenario: Next pressed again as the last question comes
+- **WHEN** a candidate presses Next, the kernel answers a second later with the last question, and they press again where Next stood and "Review" stands now
+- **THEN** the last question stays on screen, and the same press a second later opens the review
 
 ### Requirement: Suspended and waiting states
 The player SHALL show a suspended state, accepting no input, while the kernel reports the attempt as suspended, and a waiting state while the kernel reports that the next item is not yet available, and SHALL continue from the same position when the state ends. While the next item is awaited, it SHALL say that the time stands still, where a time limit does, and after a minute whom to tell.
@@ -98,7 +106,7 @@ The player SHALL show a suspended state, accepting no input, while the kernel re
 - **THEN** the player shows the 600 seconds throughout, says that the time stands still, and after the minute that the candidate leaves the page open and tells whoever gave them the test
 
 ### Requirement: Time that a pause does not stop
-While the attempt is suspended and its delivery ends in less than 24 hours, the player SHALL say beside the pause, visibly and to assistive technology, in what time the test closes for everyone: rounded down to whole hours above an hour and to 5 minutes above 10, and then by the minute.
+While the attempt is suspended and its delivery ends in less than 24 hours, the player SHALL say beside the pause, visibly and to assistive technology, in what time the test closes for everyone, counting the minute under way as the clock does: in whole hours above an hour and by 5 minutes above 10, both rounded down, and then by the minute.
 
 #### Scenario: Pause in a test that closes for everyone
 - **WHEN** an invigilator pauses a candidate 12 minutes before the delivery's end
@@ -746,18 +754,18 @@ When a move or the end gets no answer, the player SHALL tell the candidate that 
 - **THEN** the player tells the candidate to leave the page open, and shows the attempt completed once the kernel has ended it
 
 ### Requirement: Time up without a connection
-Once a time that the candidate sees run stands at zero while the connection is lost, the player SHALL tell them, in place of keeping on with the question, that the time is up, that only the answers saved before then count, and to find a network or another device, since the test may be going on without the page.
+Once a time that the candidate sees run stands at zero while the connection is lost, the player SHALL tell them, in place of keeping on with the question, that the time is up by the page's clock, that answers not saved by then count only if they get time back, as after an outage of the kernel, and not to leave yet but to find a network or another device, since the test may be going on without the page.
 
 #### Scenario: Part of the test that ends while offline
 - **WHEN** the time of the first of two parts runs out while a candidate has no connection
-- **THEN** the player says that the time is up and that the test may be going on without the page, and no longer to keep answering the question
+- **THEN** the player says that the time is up by its clock, what counts, and that the test may be going on without the page, and no longer to keep answering the question
 
 ### Requirement: Test busy for a moment
-While the kernel, or an intermediary in its place, takes no request for now, answering 429 or 503, the player SHALL tell the candidate, as a status and in place of saying that it takes longer than usual, that the test is busy for a moment, that their answers are kept, and that it goes on by itself. Once a time that the candidate sees run stands at zero, it SHALL tell instead that the time is up and that only the answers saved before then count.
+While the kernel, or an intermediary in its place, takes no request for now, answering 429 or 503, the player SHALL tell the candidate, as a status and in place of saying that it takes longer than usual, that the test is busy for a moment, that their answers are kept, and that it goes on by itself. Once a time that the candidate sees run stands at zero, it SHALL tell instead that the time is up by the page's clock, and that answers not saved by then count only if they get time back.
 
 #### Scenario: Time up while the kernel is busy
 - **WHEN** the time of the test runs out while the kernel answers each request with 503
-- **THEN** the player says that the time is up and that only the answers saved before then count, and no longer that the answers are kept
+- **THEN** the player says that the time is up by its clock and which answers count, and no longer that the answers are kept
 
 #### Scenario: Proxy busy for a moment
 - **WHEN** the proxy in front of the kernel answers a candidate's save with 429 and no problem document
