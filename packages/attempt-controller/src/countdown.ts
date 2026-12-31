@@ -20,17 +20,22 @@ function toMillisecond(seconds: number): number {
 
 /**
  * The seconds until a moment of the delivery, of which an answer reports
- * `reported` and `counted` are left by an earlier one. An answer that took
- * long to arrive reports more than there are; one that reports more than the
- * longest request takes tells that a client has put the moment off.
+ * `reported` and an earlier one, `elapsed` seconds ago, `earlier`. An answer
+ * that took long to arrive reports more than there are; one that reports more
+ * than the longest request takes tells that the moment was put off. Once it
+ * has passed the seconds are fewer than none, by which one put off by an
+ * outage is told from an answer that comes late.
  */
 function untilMoment(
   reported: number | undefined,
-  counted: number | undefined,
+  earlier: number | undefined,
+  elapsed: number,
 ): number | undefined {
-  return reported !== undefined &&
-    counted !== undefined &&
-    reported - counted <= REQUEST_TIMEOUT_MILLISECONDS / 1000
+  if (reported === undefined || earlier === undefined) {
+    return reported;
+  }
+  const counted = earlier - elapsed;
+  return reported - counted <= REQUEST_TIMEOUT_MILLISECONDS / 1000
     ? Math.min(reported, counted)
     : reported;
 }
@@ -144,7 +149,8 @@ export class Countdown {
    * greater is of an answer that took longer to arrive.
    */
   report(times: ReportedTimes, isKnown: boolean): void {
-    const { timers, untilDeliveryEnd, untilOpening, leftForBreaks } = this;
+    const { timers, leftForBreaks } = this;
+    const elapsed = this.#elapsed();
     const left = (reported: number, counted: number | undefined) =>
       Math.min(reported, (isKnown ? counted : undefined) ?? Infinity);
     this.#reported = times.remaining_times.map((unit, index) => ({
@@ -153,9 +159,14 @@ export class Countdown {
     }));
     this.#untilEnd = untilMoment(
       times.seconds_until_delivery_end,
-      untilDeliveryEnd,
+      this.#untilEnd,
+      elapsed,
     );
-    this.#untilOpening = untilMoment(times.seconds_until_opening, untilOpening);
+    this.#untilOpening = untilMoment(
+      times.seconds_until_opening,
+      this.#untilOpening,
+      elapsed,
+    );
     const forBreaks = times.breaks?.seconds_left;
     this.#leftForBreaks =
       forBreaks === undefined ? undefined : left(forBreaks, leftForBreaks);

@@ -355,11 +355,12 @@ test("UTBK SNBT is written in the editor, put into its template, taken, and scor
   }
 
   // Of two candidates, the one with points stands a deviation above the mean.
-  await expectResult(candidate, code, "600");
+  const score = "600 among 2 candidates";
+  await expectResult(candidate, code, score);
   const [first, ...others] = parts.map((part) => estimate(part.title));
   await expect(candidate.locator(".total .label")).toHaveText(first ?? "");
   await expect(candidate.locator(".values dt")).toHaveText(others);
   await expect(candidate.locator(".values dd")).toHaveText(
-    others.map(() => "600"),
+    others.map(() => score),
   );
 });

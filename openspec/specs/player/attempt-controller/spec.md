@@ -345,6 +345,13 @@ While a time limit or the delivery's end is ahead, the attempt controller SHALL 
 - **WHEN** a candidate answers without a connection, which returns 12 seconds before the item's time ends, and the device says nothing of it
 - **THEN** the attempt controller sends the answer before the time ends
 
+### Requirement: Pauses after the time ran out
+Once a time limit or the delivery's end has passed by the device's clock, and no response of the kernel has told of it, the attempt controller SHALL draw each pause from a ceiling of at most 16 seconds after the time of a `Retry-After`, since the kernel gives the time of an outage back from its end on.
+
+#### Scenario: Outage across the end of the time
+- **WHEN** the kernel is lost 31 seconds before the delivery's end, the candidate answers then, and the kernel is back 68 seconds later, with the end put off by as long
+- **THEN** the attempt controller sends the answer at most 16 seconds after the kernel is back, and exposes the 15 seconds or more left then
+
 ### Requirement: Tenant suspended during an attempt
 While the operator suspends the tenant, for which the kernel refuses every request with `tenant_suspended`, the attempt controller SHALL hold the responses given, SHALL send each request again as "Pauses between retries" states, and SHALL expose that the tenant is suspended, and no refusal.
 
@@ -537,7 +544,7 @@ While the attempt is open, the attempt controller SHALL keep a waiting request f
 - **THEN** the attempt controller exposes the attempt as in progress at most 32 seconds after the client resumed it
 
 ### Requirement: Timers between responses
-The attempt controller SHALL count each active timer that runs, and the time until the delivery's end, down by the device's clock from what a response of the kernel reports. A later response under the same version of the attempt SHALL only lower a timer: one that reports more took longer to arrive, and time that is granted raises the version. The time until the delivery's end, which no version tells of, SHALL go up only by more than the 30 seconds after which a request is given up.
+The attempt controller SHALL count each active timer that runs, and the time until the delivery's end, down by the device's clock from what a response of the kernel reports. A later response under the same version of the attempt SHALL only lower a timer: one that reports more took longer to arrive, and granted time raises the version. The time until the delivery's end, which no version tells of, SHALL go up only once the end moves by more than the 30 seconds after which a request is given up.
 
 #### Scenario: Countdown corrected by the kernel
 - **WHEN** the kernel reports 120 seconds remaining, 30 seconds pass with no response from the kernel, and the kernel's next response reports 85 seconds remaining

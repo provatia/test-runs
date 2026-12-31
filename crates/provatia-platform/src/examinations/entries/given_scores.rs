@@ -333,7 +333,7 @@ pub(crate) async fn supply(
         };
         let revision = result.revision.to_be_bytes();
         let by = (&*given.given_by, given.reason.as_deref());
-        match supply_scores(client, attempt, &revision, by, &[score]).await? {
+        match supply_scores(client, attempt, &revision, by, &[score], None).await? {
             Some(with_score) => result = with_score,
             None => return Ok(None),
         }
@@ -388,7 +388,7 @@ pub(crate) fn no_reason() -> InvalidField {
         (status = 200, description = "The entry with its scores", body = EntryView),
         (status = 404, description = "The examination has no such entry, or its test needs no such score from elsewhere: `not_found`"),
         (status = 409, description = "The test or the cohort scores that the score was checked against were changed meanwhile: `examination_changed`"),
-        (status = 422, description = "The value is neither a number of the outcome's type within its range nor `null`, or it replaces a score of an entry whose results are released, and no reason is given: `invalid_request`"),
+        (status = 422, description = "The value is neither a number of the outcome's type within its range nor `null`, or it replaces a score of an entry whose results are released, and no reason is given, or the item bank lacks the version of the examination's test, named as `/test_version`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),

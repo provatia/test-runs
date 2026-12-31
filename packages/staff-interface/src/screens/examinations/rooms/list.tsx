@@ -35,7 +35,7 @@ import { sentenceCase } from "../../../language/sentence-case.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
-import { Link } from "../../../navigation/routing.tsx";
+import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import type { Reach } from "../reach.ts";
@@ -44,6 +44,7 @@ import { RoomTime } from "./room-time.tsx";
 import {
   assignedToWhole,
   given,
+  haveHours,
   isDivisible,
   type Room,
   roomsOf,
@@ -97,6 +98,7 @@ export function RoomsScreen({
     language,
   );
   const rooms = roomsOf(examination, staff, language);
+  const areTimed = haveHours(examination);
   const everywhere = assignedToWhole(staff, id);
   const namesOf = (some: readonly StaffMember[]) =>
     names.format(some.map((each) => staffMemberName(each, strings)));
@@ -204,6 +206,11 @@ export function RoomsScreen({
             </h2>
             <span>{words.mayStart}</span>
           </div>
+          {isOpen && rooms.length > 1 ? (
+            <div className="staff-actions">
+              <ActionLink to={`${path}/room-times`}>{words.several}</ActionLink>
+            </div>
+          ) : null}
           <Rows label={words.title} rows={rooms} rowKey={(room) => room.name}>
             {(room) => (
               <Row
@@ -229,6 +236,7 @@ export function RoomsScreen({
                 }
               >
                 {words.candidates(room.candidates)}
+                {areTimed && !room.isTimed ? `, ${words.untimed}` : null}
                 {!seesStaff ? null : room.staff.length > 0 ? (
                   `, ${words.watchedBy(namesOf(room.staff))}`
                 ) : room.candidates === 0 ? (

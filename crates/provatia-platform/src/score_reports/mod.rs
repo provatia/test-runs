@@ -25,9 +25,11 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use time::OffsetDateTime;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use self::keys::ReportKey;
+use crate::cohort_scoring::{self, Compared};
 use crate::database::read_time;
 use crate::examinations::access_codes;
 use crate::examinations::entries::{self, AdmittedAttempt};
@@ -74,6 +76,44 @@ impl Held {
             }
     }
 }
+
+/// The report that an issued one took the place of: the last that was withdrawn
+/// of the same attempt.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[schema(as = ReplacedReport)]
+pub(crate) struct Replaced {
+    /// Its number.
+    pub(crate) number: String,
+    /// When it was withdrawn.
+    #[serde(with = "time::serde::rfc3339")]
+    pub(crate) withdrawn_at: OffsetDateTime,
+}
+
+impl Replaced {
+    /// It of `number` and `withdrawn_at`, columns that [`replaced`] names,
+    /// NULL where a report replaces none.
+    fn of(number: Option<String>, withdrawn_at: Option<OffsetDateTime>) -> Option<Self> {
+        (number.zip(withdrawn_at)).map(|(number, withdrawn_at)| Self {
+            number,
+            withdrawn_at,
+        })
+    }
+}
+
+/// Joins to `report`, a row of `score_reports`, the one it took the place of
+/// ([`Replaced`]), as `replaced.number` and `replaced.withdrawn_at`.
+macro_rules! replaced {
+    () => {
+        " LEFT JOIN LATERAL (
+              SELECT earlier.report_number AS number, earlier.withdrawn_at
+              FROM score_reports AS earlier
+              WHERE earlier.entry_id = report.entry_id AND earlier.attempt_id = report.attempt_id
+                AND earlier.withdrawn_at <= report.issued_at
+              ORDER BY earlier.withdrawn_at DESC, earlier.issued_at DESC LIMIT 1
+          ) AS replaced ON true "
+    };
+}
+use replaced;
 
 /// The payload of a report's signed statement (`specs/platform/score-reports`
 /// "Signed statement of a report"): what it holds but the organisation's
@@ -308,6 +348,8 @@ async fn take(
 /// what the database holds of them, read before the kernel is asked.
 struct Due {
     examination: Examination,
+    /// With how many candidates its standardised scores compare.
+    compared: Vec<Compared>,
     organization_name: String,
     entries: Vec<Queued>,
     attempts: HashMap<EntryId, Vec<AdmittedAttempt>>,
@@ -376,6 +418,7 @@ impl Due {
         .fetch_all(&mut *transaction)
         .await?;
         Ok(Some(Self {
+            compared: cohort_scoring::list_compared(transaction, &examination).await?,
             examination,
             organization_name: organizations::load_name(transaction).await?,
             entries: queued,
@@ -430,7 +473,12 @@ impl Due {
             if let hash_map::Entry::Vacant(vacant) = described.entry(version) {
                 vacant.insert(client.describe_content_version(&test, version).await?);
             }
-            let outcomes = outcomes_read(&described[&version], &result.outcomes, &result.unsettled);
+            let outcomes = outcomes_read(
+                &described[&version],
+                &result.outcomes,
+                &result.unsettled,
+                &self.compared,
+            );
             if !outcomes.iter().any(CandidateOutcome::has_value) {
                 continue;
             }

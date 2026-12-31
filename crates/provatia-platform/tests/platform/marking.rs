@@ -373,6 +373,41 @@ async fn the_markers_of_an_item_are_compared_by_their_means_and_what_they_return
     );
 }
 
+/// platform/examinations#Examination whose responses are all marked
+#[tokio::test]
+async fn an_examination_says_that_it_is_marked_to_who_compares_its_markers() {
+    let (instance, organization, examination, entered) = published_entries(KERNEL, 1).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let coordinator = instance
+        .staff_session(organization, "eka@example.org", &[Role::Coordinator])
+        .await;
+    let marker = staff_member_id(&instance, "dewi@example.org").await;
+    let responses = essays(&instance, entered[0].0, 2, &["settled"; 2]).await;
+    let path = format!("/v1/examinations/{examination}");
+    let told = async || {
+        let read = instance.read(&path, &administrator).await;
+        [&read["responses_to_mark"], &read["marked"]].map(Clone::clone)
+    };
+
+    let before = told().await;
+    give_marks(&instance, &marker, &responses).await;
+    let after = told().await;
+    let of_coordinator = instance.read(&path, &coordinator).await;
+    let listed = instance.read("/v1/examinations", &administrator).await;
+    sqlx::query("UPDATE marks SET replaced_at = now()")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the marks let go");
+
+    assert_eq!(before, [json!(0), json!(false)]);
+    assert_eq!(after, [json!(0), json!(true)]);
+    assert_eq!(told().await, before);
+    assert_eq!(of_coordinator.get("marked"), None);
+    assert_eq!(listed["data"][0].get("marked"), None);
+}
+
 /// platform/marking#Marks that decided between two
 #[tokio::test]
 async fn a_mark_that_decided_between_two_is_counted_apart_and_in_no_mean() {

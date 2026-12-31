@@ -268,6 +268,8 @@ export const INDONESIAN: typeof ENGLISH = {
         : `${shown(count)} skor kohort dihitung dari semua pesertanya setelah ujian ditutup.`,
     standardisedCompare:
       "Skor terstandar hanya membandingkan peserta ujian ini. Sesi yang akan dibandingkan harus berada dalam satu ujian, masing-masing di ruang dengan jamnya sendiri.",
+    comparedElsewhere:
+      "Skor terstandar di sana hanya membandingkannya dengan peserta ujian itu. Ruang di ujian ini dengan jam yang lebih akhir membuat skornya tetap bisa dibandingkan dengan peserta di sini.",
     changeCohortScores: "Ubah skor kohort",
     cohortLost: (count) =>
       `Dengan tes ini, ${shown(count)} skor kohort yang diatur untuk tes sebelumnya dihapus dari ujian ini. Ujian ini memakai skor kohort dari templat tes ini, jika ada.`,
@@ -625,6 +627,14 @@ export const INDONESIAN: typeof ENGLISH = {
     takesLonger: (end) => `Ada yang boleh lebih lama, sampai ${end}.`,
     takesAnyTime: "Ada yang waktunya tidak dibatasi.",
     asExamination: "Kosongkan keduanya bila jamnya sama dengan ujiannya.",
+    untimed: "tanpa jam sendiri",
+    several: "Atur jam beberapa ruang",
+    severalPurpose:
+      "Isi jamnya sekali, lalu pilih semua ruang yang memakainya, misalnya ruang satu sesi. Jam ruang lain tidak berubah.",
+    find: "Cari ruang menurut nama",
+    noneFound: "Tidak ada ruang dengan nama itu.",
+    chooseAll: (count) => `Pilih semua ${shown(count)} ruang`,
+    setTimes: (count) => `Atur jam ${shown(count)} ruang`,
     staff: "Pengawas",
     watchEverywhere: (names) => `${names}: ditugaskan ke seluruh ujian.`,
     printedBefore: (said) => `Kartu yang sudah dicetak masih menulis ${said}.`,
@@ -820,6 +830,8 @@ export const INDONESIAN: typeof ENGLISH = {
     to: "Ujian",
     choose: "Pilih ujian susulan",
     noneToMoveTo: "Buat ujian susulan lebih dulu.",
+    toBeAssigned: (title) =>
+      `Anda tidak ditugaskan di ${title}. Minta administrator menugaskan Anda di ujian itu, atau di salah satu ruangnya, sebelum melanjutkan.`,
     reason: "Alasan",
     reasonDescription: "Disimpan di kedua ujian, misalnya: Sakit, 09.20.",
     headingOfSeveral: (room) =>
@@ -1470,21 +1482,24 @@ export const INDONESIAN: typeof ENGLISH = {
       onceClosed:
         "Skor dihitung setelah ujian ditutup dan semua jawaban dinilai.",
       awaited: "Semua hasil menunggu skor kohort.",
-      mend: "Perbaiki tes atau soalnya, lalu hitung ulang ujian ini. Sebelum rilis pertama, Anda juga bisa memakai skor lain.",
       give: "Isi skor yang masih ditunggu hasilnya. Bila tidak ada yang ditunggu, perbaiki tesnya, lalu hitung ulang ujian ini.",
       itsResult: "Hasil percobaan itu",
       written: (time) => `Ditulis ke setiap hasil ${time}.`,
+      bounded: (count) =>
+        `Skor ${shown(count)} peserta berada di luar skor terendah atau tertinggi yang diizinkan tesnya, dan ditulis sebesar batas itu.`,
+      compares: (least, most) =>
+        least === most
+          ? `Skor terstandar membandingkan ${shown(most)} peserta.`
+          : `Skor terstandar membandingkan ${shown(least)} sampai ${shown(most)} peserta, yaitu yang mendapat bagian tesnya masing-masing.`,
+      comparesFew: (few) =>
+        `Di antara kurang dari ${shown(few)} peserta, skor ini tidak banyak berarti: satu jawaban benar lagi bisa mengubahnya jauh.`,
       refusedAt: (time, reason) => `${time} tidak ada yang ditulis: ${reason}`,
       refusedSince: (reason) =>
-        `Satu hasil yang berubah masih menunggu skor kohortnya: ${reason} Skor yang lain tetap berlaku.`,
+        `Setidaknya satu hasil masih menunggu skor kohortnya: ${reason} Skor yang lain tetap berlaku.`,
       refusals: {
         no_completed_attempts: "tidak ada yang menyelesaikan percobaan.",
-        item_parameters_missing:
-          "ada soal yang tidak punya daya beda atau tingkat kesulitan.",
         source_missing:
           "satu percobaan tidak punya skor pada luaran yang distandarkan, atau masih menunggu skor yang menentukannya.",
-        score_out_of_range:
-          "skor satu percobaan melebihi batas maksimum luarannya.",
       },
       withoutWithdrawn:
         "Peserta yang dikeluarkan tidak diikutkan mulai perhitungan berikutnya.",

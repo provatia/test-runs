@@ -32,11 +32,14 @@ import type {
 type Phase =
   /** It asks the browser for the microphone, and says what for. */
   | "asking"
-  /** The page gives it no microphone, or the content no time to speak. */
+  /**
+   * The page gives it no microphone, the browser records none, or the content
+   * gives no time to speak.
+   */
   | "impossible"
   /** The candidate or the browser refused the microphone. */
   | "refused"
-  /** The browser finds no microphone. */
+  /** The browser finds no microphone, or it went before the recording. */
   | "missing"
   /** It waits for the media of its item that starts by itself. */
   | "listening"
@@ -259,7 +262,7 @@ class ProvatiaRecordingInteraction
       (await import("../locales/recording-indonesian.js")).INDONESIAN_RECORDING,
   });
   #phase: Phase = "asking";
-  /** Whether an earlier recording was lost, with its page or as it began. */
+  /** Whether an earlier recording was lost with its page, or held nothing. */
   #isLost = false;
   /** The seconds of the phase counted down, as it began and as are left. */
   #counted = 0;
@@ -328,7 +331,7 @@ class ProvatiaRecordingInteraction
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // As after a break, which kept the component and took its frame.
+    // As after a break, which took the component out of the page and kept it.
     this.requestUpdate();
   }
 
@@ -486,8 +489,8 @@ class ProvatiaRecordingInteraction
   }
 
   /**
-   * Where the media of the item that is still to be heard of itself stands,
-   * or `undefined` where none is.
+   * Where the media of the item stands that starts by itself and has not been
+   * heard yet, or `undefined` where none is left.
    */
   get #awaited(): string | undefined {
     const root = this.getRootNode() as Document | ShadowRoot;
@@ -503,7 +506,7 @@ class ProvatiaRecordingInteraction
 
   /**
    * Starts the preparation, for a recording of `stream`, once the media of the
-   * item has been heard.
+   * item has been heard, or has stood still for {@link MAX_STILL_SECONDS}.
    */
   #listen(stream: MediaStream): void {
     let heardTo = this.#awaited;

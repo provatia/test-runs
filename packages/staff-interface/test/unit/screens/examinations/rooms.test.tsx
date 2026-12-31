@@ -11,6 +11,7 @@ import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/en
 import type { Reach } from "../../../../src/screens/examinations/reach.ts";
 import { RoomsScreen } from "../../../../src/screens/examinations/rooms/list.tsx";
 import { RoomScreen } from "../../../../src/screens/examinations/rooms/room.tsx";
+import { TimesOfRooms } from "../../../../src/screens/examinations/rooms/several.tsx";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -908,4 +909,93 @@ test("the page of a room that the examination has no more says so", async () => 
   );
   await expect.poll(() => host.textContent).toContain(WORDS.isGone);
   expect(host.querySelector("form")).toBeNull();
+});
+
+/** An examination of the rooms "Lab 1, Jumat" to "Lab 6, Sabtu", of 3 each. */
+const SESSIONS: ExaminationInFull = {
+  ...MARS,
+  entries: 36,
+  rooms: ["Jumat", "Sabtu"].flatMap((day) =>
+    [1, 2, 3, 4, 5, 6].map((lab) => roomWith(`Lab ${String(lab)}, ${day}`, 3)),
+  ),
+  without_room: { entries: 0, without_attempt: 0 },
+};
+
+/** The names of the rooms offered, those ticked marked so. */
+function offered(host: HTMLElement): readonly string[] {
+  return [...host.querySelectorAll<HTMLInputElement>("[type=checkbox]")].map(
+    (box) =>
+      `${box.labels?.[0]?.textContent ?? ""}${box.checked ? " (ticked)" : ""}`,
+  );
+}
+
+/** platform/staff-interface/examinations#Rooms of one session of many */
+test("the rooms found by their name are given their times by one change, and the list tells which have none of their own", async () => {
+  const changes = answerFor(SESSIONS, []);
+  const { host, show } = showScreen(<TimesOfRooms id="exm_1" />);
+  await expect.poll(() => offered(host)).toHaveLength(12);
+  await userEvent.fill(page.getByLabelText(WORDS.find), "sabtu");
+  await expect.poll(() => offered(host)).toHaveLength(6);
+  await userEvent.click(page.getByRole("button", { name: WORDS.chooseAll(6) }));
+  await enterTime(WORDS.opens, "14", "00");
+  await enterTime(WORDS.closes, "14", "30");
+  await userEvent.click(page.getByRole("button", { name: WORDS.setTimes(6) }));
+
+  await expect.poll(() => changes).toHaveLength(1);
+  expect(changes).toEqual([
+    [
+      "/v1/examinations/exm_1",
+      {
+        rooms: SESSIONS.rooms.map(({ name }) => ({
+          name,
+          opens_at: name.endsWith("Sabtu") ? at(14) : null,
+          closes_at: name.endsWith("Sabtu") ? at(14, 30) : null,
+        })),
+      },
+    ],
+  ]);
+  await expect
+    .poll(() => window.location.pathname + window.location.search)
+    .toBe(
+      `/examinations/exm_1/rooms?${new URLSearchParams({ printed: WORDS.formerTimes }).toString()}`,
+    );
+  show(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
+  await expect.poll(() => rows(host)).toHaveLength(12);
+  expect(rows(host).filter((row) => row?.includes(WORDS.untimed))).toEqual(
+    [1, 2, 3, 4, 5, 6].map(
+      (lab) => expect.stringContaining(`Lab ${String(lab)}, Jumat`) as unknown,
+    ),
+  );
+});
+
+/** platform/staff-interface/examinations#Room ticked before others are found */
+test("a room ticked stays in view, and is counted, while others are found", async () => {
+  answerFor(SESSIONS, []);
+  const { host } = showScreen(<TimesOfRooms id="exm_1" />);
+  await userEvent.click(page.getByLabelText("Lab 4, Jumat"));
+  await userEvent.fill(page.getByLabelText(WORDS.find), "lab 2");
+  await expect
+    .poll(() => offered(host))
+    .toEqual(["Lab 2, Jumat", "Lab 2, Sabtu", "Lab 4, Jumat (ticked)"]);
+  await userEvent.click(page.getByRole("button", { name: WORDS.chooseAll(2) }));
+  await expect
+    .poll(() => page.getByRole("button", { name: WORDS.setTimes(3) }).query())
+    .not.toBeNull();
+});
+
+/** platform/staff-interface/examinations#One time for several rooms */
+test("several rooms with one of their times alone are refused beside the other, and nothing is sent", async () => {
+  const changes = answerFor(SESSIONS, []);
+  showScreen(<TimesOfRooms id="exm_1" />);
+  await userEvent.click(page.getByLabelText("Lab 4, Jumat"));
+  await userEvent.click(page.getByLabelText("Lab 5, Jumat"));
+  await enterTime(WORDS.opens, "14", "00");
+  await userEvent.click(page.getByRole("button", { name: WORDS.setTimes(2) }));
+  const refused = (name: string) =>
+    page.getByRole("group", { name }).element().textContent;
+  await expect
+    .poll(() => refused(WORDS.closes))
+    .toContain("within the examination's own");
+  expect(refused(WORDS.opens)).not.toContain("within");
+  expect(changes).toEqual([]);
 });
