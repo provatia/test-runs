@@ -265,6 +265,7 @@ export function MoveCandidatesScreen({
           )}
           <MoveForm
             id={id}
+            me={me}
             records={chosen.map((entry) => entry.candidate_record)}
             moving={moving}
             isDisabled={chosen.length === 0}

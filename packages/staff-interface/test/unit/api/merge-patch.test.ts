@@ -52,8 +52,11 @@ test.each([
   expect(isMerged(HELD, patch)).toBe(true);
 });
 
-test("a name is known however its accents are written", () => {
-  expect(isMerged({ name: "Ren\u{e9}e" }, { name: "Rene\u{301}e" })).toBe(true);
+test.each([
+  ["however its accents are written", "Ren\u{e9}e", "Rene\u{301}e"],
+  ["without what is not seen of it", "Year 12", " Ye\u{200B}ar\u{A0}12"],
+])("a name is known %s", (_, held, given) => {
+  expect(isMerged({ name: held }, { name: given })).toBe(true);
 });
 
 test.each([

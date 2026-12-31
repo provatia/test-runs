@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::slice;
 
 use provatia_qti::{
-    AssessmentItem, BaseType, Cardinality, Identifier, Penalty, ResponseDeclaration, Single,
+    AssessmentItem, BaseType, Cardinality, Cost, Identifier, Penalty, ResponseDeclaration, Single,
     VariableValue,
 };
 use provatia_qti_runtime::{ItemContent, ItemInputError, ItemSession, Timestamp};
@@ -72,8 +72,8 @@ pub fn assert_scores_are_read_as_run(document: &str) {
     assert_eq!(
         item.penalty(),
         takes_points.then_some(Penalty {
-            is_shown: true,
-            spares_blanks: true
+            wrong_answer: Cost::Points,
+            no_answer: Cost::Nothing,
         }),
         "{read:?}: {document}"
     );

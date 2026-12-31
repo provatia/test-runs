@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::keys::{self, KeySet};
-use super::{Held, NUMBER_SYMBOLS};
+use super::{Held, NUMBER_SYMBOLS, Replaced, replaced};
 use crate::api::problem::ApiError;
 use crate::database::{directory_transaction, organization_transaction, read_time};
 use crate::examinations::access_codes;
@@ -29,9 +29,9 @@ provatia_api::named_values! {
     enum ReportState("a state of a score report", "Whether a score report is issued, or withdrawn since.") {
         /// It holds the values of a final released result.
         Issued = "issued",
-        /// It is withdrawn: its entry was withdrawn, its candidate cancelled
-        /// the result, or a value it held changed, for which another is issued
-        /// under a number of its own.
+        /// It is withdrawn: its entry was withdrawn, its result is final no
+        /// more, or a value it held changed, for which another is issued under
+        /// a number of its own while the examination issues reports.
         Withdrawn = "withdrawn",
     }
 }
@@ -42,7 +42,7 @@ provatia_api::named_values! {
     pub(crate) enum ReportAbsence("a reason a result has no score report", "Why a released result has no score report.") {
         /// A report is issued within a minute of the result being final.
         Pending = "pending",
-        /// An invigilator terminated the attempt, which has no report.
+        /// The attempt was terminated, and has no report.
         Terminated = "terminated",
         /// The result has none of the scores its candidate reads.
         NoScore = "no_score",
@@ -152,14 +152,21 @@ pub(crate) enum LookedUp {
         )]
         #[schema(required = false, nullable = false)]
         signed_again_at: Option<OffsetDateTime>,
+        /// The report of the same result it took the place of, if any.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[schema(required = false, nullable = false)]
+        replaces: Option<Replaced>,
     },
-    /// It is withdrawn, and shows nothing else.
+    /// It is withdrawn, and shows nothing of what it held.
     Withdrawn {
         /// Its number.
         number: String,
         /// When it was withdrawn.
         #[serde(with = "time::serde::rfc3339")]
         withdrawn_at: OffsetDateTime,
+        /// Whether a newer report of the same result is issued, whose number
+        /// is not given here.
+        replaced: bool,
     },
 }
 
@@ -181,6 +188,17 @@ pub(super) struct StoredReport {
     pub(super) issued_at: OffsetDateTime,
     signed_again_at: Option<OffsetDateTime>,
     withdrawn_at: Option<OffsetDateTime>,
+    replaced_number: Option<String>,
+    replaced_at: Option<OffsetDateTime>,
+    /// Whether a report of the same attempt is issued.
+    has_issued: bool,
+}
+
+impl StoredReport {
+    /// The report it took the place of, if any.
+    pub(super) fn replaces(&mut self) -> Option<Replaced> {
+        Replaced::of(self.replaced_number.take(), self.replaced_at)
+    }
 }
 
 /// The report numbered `typed`, read as an access code is, of whichever
@@ -207,13 +225,19 @@ pub(super) async fn load_stored(
     transaction: &mut PgConnection,
     number: &str,
 ) -> Result<Option<StoredReport>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT entry_id, held, statement, issued_at, signed_again_at, withdrawn_at
-         FROM score_reports
+    sqlx::query_as(concat!(
+        "SELECT report.entry_id, report.held, report.statement, report.issued_at,
+                report.signed_again_at, report.withdrawn_at,
+                replaced.number AS replaced_number, replaced.withdrawn_at AS replaced_at,
+                EXISTS (SELECT FROM score_reports AS issued
+                        WHERE issued.attempt_id = report.attempt_id
+                          AND issued.withdrawn_at IS NULL) AS has_issued
+         FROM score_reports AS report
          JOIN entries USING (organization_id, entry_id)
-         JOIN examinations USING (organization_id, examination_id)
-         WHERE report_number = $1",
-    )
+         JOIN examinations USING (organization_id, examination_id)",
+        replaced!(),
+        "WHERE report.report_number = $1"
+    ))
     .bind(number)
     .fetch_optional(transaction)
     .await
@@ -228,8 +252,9 @@ pub(super) async fn load_stored(
     description = "The score report of a number, read without a sign-in or a token, the number read without \
                    regard to case, spaces, or hyphens: while it is issued, the organisation's name, the \
                    examination's title, the candidate's name, the entry number, when the attempt completed, the \
-                   outcomes with their labels, values, and ranges, when it was issued, and when it was signed again \
-                   after a revocation; once it is withdrawn, when, and nothing else. It holds no reference. A number \
+                   outcomes with their labels, values, and ranges, when it was issued, when it was signed again \
+                   after a revocation, and the number of the report it took the place of; once it is withdrawn, \
+                   when, and whether a newer one of the same result is issued. It holds no reference. A number \
                    of no report, or of one erased, is the same 404.",
     params(("report_number" = String, Path, description = "The report's number, of 16 symbols")),
     responses(
@@ -241,7 +266,8 @@ pub(crate) async fn look_up(
     State(state): State<ApiState>,
     number: Result<Path<String>, PathRejection>,
 ) -> Result<Json<LookedUp>, ApiError> {
-    let (number, report) = load(&state, &number?.0).await?;
+    let (number, mut report) = load(&state, &number?.0).await?;
+    let replaces = report.replaces();
     Ok(Json(match report.held {
         Some(held) => LookedUp::Issued {
             number,
@@ -253,12 +279,14 @@ pub(crate) async fn look_up(
             outcomes: held.outcomes,
             issued_at: report.issued_at,
             signed_again_at: report.signed_again_at,
+            replaces,
         },
         None => LookedUp::Withdrawn {
             number,
             withdrawn_at: report
                 .withdrawn_at
                 .expect("a report that holds nothing is withdrawn"),
+            replaced: report.has_issued,
         },
     }))
 }

@@ -1,11 +1,11 @@
-//! The publication of an examination, which has the kernel create its
-//! delivery and gives each entry an access code. Each request for a delivery
-//! is stored from before it is made until the examination names the delivery.
-//! One whose answer was lost, or whose draft was changed meanwhile, leaves a
-//! delivery no examination names, which has no attempt; it bears the
-//! examination's identifier as its title, by which the queue's worker, as
-//! work of the kind [`Kind::Publications`], finds and deletes it. The module
-//! owns the table `publications`.
+//! The publication of an examination, which has the kernel create its delivery
+//! and gives each entry an access code and a number. Each request for a
+//! delivery is stored from before it is made until the examination names the
+//! delivery. One whose answer was lost, or whose draft was changed meanwhile,
+//! leaves a delivery no examination names, which has no attempt; it bears the
+//! examination's identifier as its title, by which the queue's worker, as work
+//! of the kind [`Kind::Publications`], finds and deletes it. The module owns
+//! the table `publications`.
 
 use std::collections::HashMap;
 
@@ -25,6 +25,7 @@ use super::endpoints::{
     ExaminationView, current, current_in, found, refuse_closed, unknown, viewed,
 };
 use super::entries::{self, EntryQuery, EntrySettings};
+use super::offered_test::unread_version;
 use super::part_schedule::ScheduledPart;
 use super::{
     Examination, ExaminationState, access_codes, entry_numbers, held, needs, shared_items,
@@ -36,6 +37,7 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems, ROOMS_NOT_ASSIGNED};
+use crate::cohort_scoring::ability_items::list_unfit;
 use crate::cohort_scoring::settings as cohort_settings;
 use crate::content::cat_engines::EngineCredentials;
 use crate::database::organization_transaction;
@@ -322,7 +324,7 @@ fn changed_meanwhile(examination: ExaminationId) -> ApiError {
         (status = 200, description = "The examination, published", body = ExaminationView),
         (status = 403, description = ROOMS_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`; its `closes_at` has passed: `admission_closed`; or it was changed while the kernel was asked for its delivery: `examination_changed`"),
-        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, or lists those of another configuration than its own, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, an item of it declares an outcome that no mark can score, named as `/test`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`"),
+        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, or lists those of another configuration than its own, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, named as `/test_version`, an item of it declares an outcome that no mark can score, named as `/test`, an outcome of the test is scored outside it and by no cohort score, named as `/cohort_scores`, a question does not fit an ability the examination states, named as `/cohort_scores/0`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`"),
         (status = 502, description = "A CAT engine could not be reached, or did not accept a call; the request may be repeated: `cat_engine_failed`"),
         KernelProblems,
     ),
@@ -432,14 +434,16 @@ pub(crate) async fn publish(
     .await
 }
 
-/// Refuses to publish `draft`, whose organisation's tenant `client` asks,
-/// while an outcome of its test, or of an item of it, is scored outside the
-/// kernel and nothing would score it; or while its settings, or the
-/// additional seconds, context values, or scores `settings` of one of its
-/// entries, name what its test does not hold, as when its test changed after
-/// they were given, each named as `/entries/{entry}/context_values/X`. A
-/// change of the settings or of the test meanwhile is checked as it is made.
-/// Returns the description of the test version.
+/// Refuses to publish `draft`, whose organisation's tenant `client` asks, while
+/// the item bank lacks the version of its test, as [`unread_version`] says;
+/// while an outcome of the test, or of an item of it, is scored outside the
+/// kernel and nothing would score it; while an item does not fit an ability
+/// among its cohort scores; or while its settings, or the additional seconds,
+/// context values, or scores `settings` of one of its entries, name what its
+/// test does not hold, as when its test changed after they were given, each
+/// named as `/entries/{entry}/context_values/X`. A change of the settings or of
+/// the test meanwhile is checked as it is made. Returns the description of the
+/// test version.
 async fn refuse_unfit(
     client: &Client,
     draft: &Examination,
@@ -451,13 +455,17 @@ async fn refuse_unfit(
     let described = client
         .describe_content_version(&test, version)
         .await
-        .map_err(|error| kernel::failure(&error))?;
+        .map_err(|error| unread_version((&test, version), &error))?;
     let mut faults: Vec<InvalidField> = described.items.iter().flat_map(unmarkable).collect();
     faults.extend(cohort_settings::untargeted(
         &described,
         &draft.settings.cohort_scores,
     ));
     faults.extend(held::unfit(&described, &draft.settings));
+    let unfit = list_unfit(client, &draft.settings.cohort_scores, (&test, version), &[]).await;
+    faults.extend(cohort_settings::faults(
+        unfit.map_err(|error| unread_version((&test, version), &error))?,
+    ));
     for settings in settings {
         let at = ["entries", &settings.entry.to_string()];
         faults.extend(held::untimed(&described, &settings.additional_seconds, &at));

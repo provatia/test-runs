@@ -63,20 +63,22 @@ export function enter(
 }
 
 /**
- * The entry of `entryToken`, once its state differs from `seen`, or after
- * the longest wait the assessment platform holds a request; or how the
- * entry token ended.
+ * The entry of `entryToken`, once its state differs from that of the entry
+ * `seen`, its test is described where that of `seen` was not, or after the
+ * longest wait the assessment platform holds a request; or how the entry token
+ * ended.
  */
 export function follow(
   entryToken: string,
-  seen: CandidateEntry["state"] | undefined,
+  seen: CandidateEntry | undefined,
   signal: AbortSignal,
 ): Promise<Answer<CandidateEntry | EndedEntryToken>> {
   if (seen === undefined) {
     return request("GET", "/v1/entry", { bearer: entryToken, signal });
   }
-  const wait = String(WAIT_SECONDS);
-  return request("GET", `/v1/entry?seen=${seen}&wait=${wait}`, {
+  const { state, test_described: isDescribed } = seen;
+  const asked = `seen=${state}&described=${isDescribed}&wait=${WAIT_SECONDS}`;
+  return request("GET", `/v1/entry?${asked}`, {
     bearer: entryToken,
     signal,
     timeoutMilliseconds: WAIT_SECONDS * 1000 + WAIT_MARGIN_MILLISECONDS,

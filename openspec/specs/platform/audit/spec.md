@@ -131,8 +131,8 @@ Before it answers with a version of a question and its key, or of a passage, the
 - **THEN** the audit trail holds two `content.read` records of them, one naming version 1 of the test and one the version of the question
 
 #### Scenario: Right options read before a release
-- **WHEN** an administrator reads twice within an hour the questions of an examination whose keys are to be checked, which name the right option of one, and a staff member holding only the results role reads them
-- **THEN** the audit trail holds one `content.read` record of them, naming the administrator and the version of the test the examination offers
+- **WHEN** an administrator reads twice within an hour the questions of an examination whose keys are to be checked, which name the right option of one, and a staff member holding only the results role reads them before the close and after it
+- **THEN** the audit trail holds two `content.read` records of them, one naming the administrator and one, of the reading after the close, the staff member, each with the version of the test the examination offers
 
 #### Scenario: Responses taken to mark
 - **WHEN** a marker takes three responses to one question within an hour, and reads the last again

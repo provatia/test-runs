@@ -145,7 +145,7 @@ pub(crate) async fn export(
 /// How the answers to an item are written.
 struct Names {
     /// Each response the item asks for, in the order of its text, with its
-    /// options; none of an item whose document is too long to be read.
+    /// options.
     responses: Vec<(String, Options)>,
     /// Whether every candidate saw the same options in one order, so that a
     /// label names one of them.
@@ -250,11 +250,7 @@ async fn read_names(
     let read: Vec<_> = stream::iter(unread)
         .map(async |(item, version)| {
             let document = client.read_content_version(&item, version).await?;
-            let document = document.unwrap_or_default();
-            Ok((
-                (item, version),
-                names_in(&String::from_utf8_lossy(&document)),
-            ))
+            Ok(((item, version), names_in(&document)))
         })
         .buffer_unordered(REQUESTS_AT_ONCE)
         .try_collect()
