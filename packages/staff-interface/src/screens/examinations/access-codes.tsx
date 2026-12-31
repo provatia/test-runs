@@ -1,9 +1,10 @@
 /**
  * The access codes of an examination, each with the candidate it is for: to
  * be handed out as slips that are printed and cut, with the candidate's room
- * and, where the organisation holds photos, their photo, read out, sent as a
- * link, or saved as a file, and each replaced when another candidate has
- * seen it. The audit trail records that they, and each photo, were shown.
+ * and groups and, where the organisation holds photos, their photo, read out,
+ * sent as a link, or saved as a file, of one group alone where one is chosen,
+ * and each replaced when another candidate has seen it. The audit trail
+ * records that they, and each photo, were shown.
  */
 import type {
   DisclosedAccessCode,
@@ -17,17 +18,20 @@ import { useEvery, usePagedRows } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
-import { Button, Row } from "../../components/index.ts";
+import { Button, Row, Select } from "../../components/index.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { saveFile } from "../../forms/file-button.tsx";
+import { byName } from "../../language/by-name.ts";
 import { grouped } from "../../language/grouped.ts";
 import { Listing } from "../../lists/listing.tsx";
 import { SearchField } from "../../lists/search-field.tsx";
+import type { Language } from "../../locales/locale.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   examinationsStrings,
   listEntryStrings,
 } from "../../locales/part-strings.ts";
+import { useKept } from "../../navigation/kept.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { useQuery } from "../../navigation/routing.tsx";
 import { writeWorkbook } from "../../spreadsheets/workbook.ts";
@@ -55,13 +59,30 @@ function textOf({
     .join(" ");
 }
 
+/**
+ * The groups by which `codes` are handed out, by name: none where the one
+ * group of any holds them all.
+ */
+function groupsOf(
+  codes: readonly DisclosedAccessCode[],
+  language: Language,
+): readonly string[] {
+  const names = new Set(codes.flatMap(({ groups = [] }) => groups));
+  const isDivided =
+    names.size > 1 || codes.some(({ groups = [] }) => groups.length === 0);
+  return isDivided ? byName([...names], (name) => name, language) : [];
+}
+
 function Codes({
   examination,
   codes,
+  groupChoice,
   onChanged,
 }: {
   readonly examination: ExaminationInFull;
   readonly codes: readonly DisclosedAccessCode[];
+  /** The field that limits the codes to a group, where there are several. */
+  readonly groupChoice: ReactNode;
   readonly onChanged: () => void;
 }): ReactNode {
   const strings = useStrings();
@@ -119,7 +140,7 @@ function Codes({
           </>
         }
       >
-        {code.reference}
+        {[code.reference, ...(code.groups ?? [])].join(", ")}
       </Row>
     ),
     [strings, words, isOpen, copyLink, replace, holder],
@@ -127,12 +148,14 @@ function Codes({
   return (
     <>
       <RefusalNotice refusal={replacing.refusal} isOfRows />
-      {codes.length < 10 && sought === "" ? null : (
+      {codes.length < 10 && sought === "" && groupChoice === null ? null : (
         <SearchField
           label={words.findPerson}
           sought={sought}
           onSearch={onSearch}
-        />
+        >
+          {groupChoice}
+        </SearchField>
       )}
       <Listing
         label={words.accessCodes}
@@ -166,6 +189,7 @@ export function AccessCodeScreen({
   const examination = useLoaded<ExaminationInFull>(path);
   const disclosed = useEvery<DisclosedAccessCode>(`${path}/access-codes`);
   const room = useQuery().get("room");
+  const [group, setGroup] = useKept("group", "");
   const photo = useSlipPhoto(examination.value, me);
   const [isPrinting, setPrinting] = useState(false);
   const parent = {
@@ -186,8 +210,16 @@ export function AccessCodeScreen({
     );
   }
   const { value: read } = examination;
+  const every = disclosed.entries.filter(
+    (code) => room === null || code.room === room,
+  );
+  const groups = groupsOf(every, language);
+  // The one chosen may have been renamed meanwhile.
+  const chosen = groups.includes(group) ? group : "";
   const codes = handedOut(
-    disclosed.entries.filter((code) => room === null || code.room === room),
+    chosen === ""
+      ? every
+      : every.filter((code) => code.groups?.includes(chosen)),
     language,
   );
   const save = async () => {
@@ -196,6 +228,7 @@ export function AccessCodeScreen({
         headings.reference,
         headings.name,
         headings.room,
+        headings.groups,
         words.entryNumber,
         words.accessCode,
         words.entryLink,
@@ -204,12 +237,14 @@ export function AccessCodeScreen({
         code.reference,
         code.name,
         code.room ?? undefined,
+        code.groups?.join(";"),
         code.entry_number,
         grouped(code.access_code),
         code.entry_url,
       ]),
     );
-    saveFile(workbook, `${words.accessCodesFile} ${parent.title}.xlsx`);
+    const name = [words.accessCodesFile, parent.title, chosen];
+    saveFile(workbook, `${name.join(" ").trimEnd()}.xlsx`);
   };
   return (
     <>
@@ -226,7 +261,7 @@ export function AccessCodeScreen({
           <>
             <Button onPress={save}>{words.saveAccessCodes}</Button>
             <Button variant="primary" onPress={() => setPrinting(true)}>
-              {words.print}
+              {chosen === "" ? words.print : words.printSlips(codes.length)}
             </Button>
           </>
         }
@@ -234,6 +269,19 @@ export function AccessCodeScreen({
         <Codes
           examination={examination.value}
           codes={codes}
+          groupChoice={
+            groups.length === 0 ? null : (
+              <Select
+                label={words.group}
+                options={[
+                  { value: "", label: words.everyGroup },
+                  ...groups.map((name) => ({ value: name, label: name })),
+                ]}
+                value={chosen}
+                onChange={setGroup}
+              />
+            )
+          }
           onChanged={disclosed.reload}
         />
       </Page>

@@ -54,6 +54,8 @@ export interface Answer {
   state: SaveState;
   /** Whether the kernel refused the response last given. */
   isRefused?: boolean;
+  /** Whether a response was given, and not a state alone. */
+  hasResponse?: boolean;
   /** The versions not settled, in the order they were given. */
   versions: readonly Version[];
 }
@@ -169,10 +171,15 @@ export class SaveQueue {
     }
   }
 
-  /** What a snapshot with `item` on screen shows of the saves. */
+  /**
+   * What a snapshot with `item` on screen shows of the saves: of a state given
+   * alone, which is no answer of the candidate's, only that it was refused.
+   */
   shown(item: ItemKey | undefined) {
     const { answers } = this;
-    const waiting = answers.flatMap(({ versions }) => versions);
+    const waiting = answers
+      .flatMap(({ versions }) => versions)
+      .filter(({ save }) => !isStateAlone(save));
     const unsent = answers.filter(({ order, versions }) =>
       versions.some(({ save, isUnsent }) => isUnsent && save.order === order),
     );
@@ -180,7 +187,7 @@ export class SaveQueue {
     return {
       saves: Object.fromEntries(
         answers
-          .filter((answer) => answer.item === item)
+          .filter((answer) => answer.item === item && answer.hasResponse)
           .map(({ response, state }) => [response, state]),
       ),
       isHolding: waiting.length > 0,
@@ -464,6 +471,7 @@ export class SaveQueue {
       (one, other) => one.save.order - other.save.order,
     );
     answer.order = Math.max(answer.order, version.save.order);
+    answer.hasResponse ||= !isStateAlone(version.save);
     this.#mark(answer, version.save, state);
     return answer;
   }

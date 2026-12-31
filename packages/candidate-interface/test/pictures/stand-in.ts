@@ -136,13 +136,15 @@ export const COMMENTED: CandidateResult = {
   marker_comments: [
     {
       number: 3,
-      comment: "Use <b>more</b> detail\nSee line 2.",
+      comments: ["Use <b>more</b> detail\nSee line 2."],
       score_corrected: false,
     },
     {
       number: 4,
-      comment:
+      comments: [
         "You answer the question in the first paragraph and give two reasons for it. The second reason repeats the first in other words, so the essay ends where it began. Name one thing that would change your mind.",
+        "Clear and well ordered. A third reason would carry it further.",
+      ],
       score_corrected: true,
     },
   ],

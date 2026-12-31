@@ -94,6 +94,7 @@ test("the time of a break and the time until a part opens go on in a page that t
     isConnected: true,
     timers: [],
     untilDeliveryEnd: undefined,
+    deliveryEndComesFirst: false,
   });
   pause.snapshot = during(300);
   expect(

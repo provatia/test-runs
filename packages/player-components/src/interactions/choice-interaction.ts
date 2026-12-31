@@ -143,7 +143,8 @@ function choiceContent(
  * The choice interaction: the candidate selects one of its choices, or up to
  * `max-choices`, as a {@link ChoiceSelection} selects them. Once that many are
  * selected, each other stays in the order of focus, marked `aria-disabled`, so
- * that the candidate reaches it and learns that it is unavailable. Each
+ * that the candidate reaches it and learns that it is unavailable, and so does
+ * every choice while the interaction is read-only, with its look kept. Each
  * control carries the ARIA attributes its choice declares, but the role and
  * states it reports. A checkbox is also described by its choice's place in the
  * set, after the descriptions its choice declares: WAI-ARIA 1.2 gives a
@@ -233,7 +234,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
           0 0 0 var(--provatia-semantic-size-halo-default)
             var(--provatia-semantic-color-surface-default);
       }
-      .choice:has(input[aria-disabled="true"]) {
+      .choice:has(input[data-refused]) {
         background: var(--provatia-semantic-color-surface-disabled);
         color: var(--provatia-semantic-color-text-disabled);
         cursor: not-allowed;
@@ -243,7 +244,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
          colour is forced, Chromium paints the page's, and unforced the text
          could have a colour of the author's. */
       @media (forced-colors: active) {
-        .choice:has(input[aria-disabled="true"]) {
+        .choice:has(input[data-refused]) {
           color: GrayText;
         }
         .choice:has(input:checked) {
@@ -381,6 +382,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
               type=${isOneOf ? "radio" : "checkbox"}
               name="choice"
               data-choice-identifier=${choice.identifier}
+              data-refused
               aria-disabled="true"
               aria-label=${this.locale.strings.masking.masked(place)}
               lang=${this.locale.language}
@@ -401,6 +403,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
       }
       const label = labelOf(this.interaction, place);
       const name = choice.element.ariaLabel ?? this.nameOf?.(choice.element);
+      const isRefused = isFull && !checked;
       return html`<label class=${frame} part="choice">
         <input
           class="provatia-check"
@@ -409,7 +412,8 @@ class ProvatiaChoiceInteraction extends InteractionElement {
           data-choice-identifier=${choice.identifier}
           aria-label=${name ? [label, name].join(" ").trim() : nothing}
           .checked=${checked}
-          aria-disabled=${isFull && !checked ? "true" : nothing}
+          ?data-refused=${isRefused}
+          aria-disabled=${this.readOnly || isRefused ? "true" : nothing}
           aria-readonly=${this.readOnly && !isOneOf ? "true" : nothing}
           ${onRender((input) => {
             exposeAria(choice.element, input, this, states);
@@ -420,7 +424,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
             // gave it.
             if (this.readOnly) {
               event.preventDefault();
-            } else if (isFull && !checked) {
+            } else if (isRefused) {
               event.preventDefault();
               this.refuse("max_choices");
             } else if (checked && isOneOf) {

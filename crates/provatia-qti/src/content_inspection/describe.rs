@@ -1,7 +1,7 @@
 //! Descriptions of documents: what a document declares and uses, read
 //! without executing it.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::{self, Display, Formatter};
 use std::hash::Hash;
 use std::slice::Iter;
@@ -25,9 +25,8 @@ use crate::variables::{
 #[derive(Debug, Clone, PartialEq)]
 pub enum DocumentKind {
     /// A `qti-assessment-item`, described by [`AssessmentItem::describe`],
-    /// with how many questions it stands for ([`AssessmentItem::questions`]),
-    /// and what a wrong answer to it costs ([`AssessmentItem::penalty`]).
-    Item(usize, Option<Penalty>),
+    /// with what a test that refers to it tells of it.
+    Item(ItemInTest),
     /// A `qti-assessment-stimulus`, described by
     /// [`AssessmentStimulus::describe`]: it declares no outcome and its
     /// body admits no interaction.
@@ -38,6 +37,18 @@ pub enum DocumentKind {
     /// A `qti-assessment-test`, described by [`AssessmentTest::describe`],
     /// with its test parts and sections.
     Test(SectionsDescription, TestStructure),
+}
+
+/// What the description of a test takes from that of an item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemInTest {
+    /// How many questions it stands for ([`AssessmentItem::questions`]).
+    pub questions: usize,
+    /// What a wrong answer to it costs ([`AssessmentItem::penalty`]).
+    pub penalty: Option<Penalty>,
+    /// The outcomes beside `SCORE` that its response processing may leave below
+    /// 0, which cost points where the test counts them.
+    pub below_0: Vec<Identifier>,
 }
 
 /// The time limits of a test, a test part, or a section, in seconds, as its
@@ -68,6 +79,9 @@ pub struct TestStructure {
     /// Whether the [`ItemControl`] in force for any of its item references
     /// allows a review and shows the solution.
     pub shows_solutions: bool,
+    /// What its own outcome processing may take for a wrong answer, beside what
+    /// its items do.
+    pub penalty: Option<Penalty>,
     /// Its test parts.
     pub parts: Vec<PartStructure>,
 }
@@ -131,8 +145,7 @@ pub struct SectionStructure {
     /// How many of its members its `qti-selection` presents, when it has
     /// one.
     pub presented: Option<i32>,
-    /// That a wrong answer to an item it holds itself takes points away, or
-    /// may, and spares blanks where each such item does.
+    /// What a wrong answer to an item it holds itself takes, and no answer.
     pub penalty: Option<Penalty>,
 }
 
@@ -323,7 +336,11 @@ impl AssessmentItem {
         let mut context_variables = Listed::default();
         context_variables.add(self.context_declarations.iter().map(variable));
         Description {
-            kind: DocumentKind::Item(self.questions(), self.penalty()),
+            kind: DocumentKind::Item(ItemInTest {
+                questions: self.questions(),
+                penalty: self.penalty(),
+                below_0: self.others_below_0(),
+            }),
             identifier: self.identifier.clone(),
             title: self.title.clone(),
             outcomes: outcomes(&self.outcome_declarations),
@@ -528,6 +545,7 @@ impl AssessmentTest {
         let structure = TestStructure {
             time_limits: TimeLimitsDescription::of(self.time_limits.as_ref()),
             shows_solutions: walk.shows_solutions,
+            penalty: self.penalty(walk.weighs_below_0, &walk.below_0),
             parts,
         };
         let plays_itself = plays_sound(&self.rubric_blocks)
@@ -608,6 +626,11 @@ struct SectionWalk<'s, I, S> {
     plays_sound: bool,
     /// Whether a review shows the solution at an item reference met.
     shows_solutions: bool,
+    /// Whether a weight of an item reference met is below 0.
+    weighs_below_0: bool,
+    /// The names by which outcome processing knows the outcomes beside `SCORE`
+    /// that an item met may leave below 0.
+    below_0: BTreeSet<String>,
     described: SectionsDescription,
 }
 
@@ -654,6 +677,8 @@ where
             context_variables: Listed::default(),
             plays_sound: false,
             shows_solutions: false,
+            weighs_below_0: false,
+            below_0: BTreeSet::new(),
             described: SectionsDescription {
                 adaptive_sections: Vec::new(),
                 unresolved_items: Vec::new(),
@@ -696,6 +721,8 @@ where
                 Some(SectionMember::ItemRef(item_ref)) => {
                     let control = control.within(&item_ref.controls);
                     self.shows_solutions |= control.allow_review && control.show_solution;
+                    let mut weights = item_ref.weights.iter();
+                    self.weighs_below_0 |= weights.any(|weight| *weight.value.value() < 0.0);
                     let penalty = self.item_ref(document, item_ref);
                     let section = &mut structure[place];
                     section.penalty = Penalty::of_either(section.penalty, penalty);
@@ -749,11 +776,17 @@ where
         let href = item_ref.href.as_str();
         let item = (self.items)(document, href);
         let mut penalty = Some(Penalty::UNREAD);
-        if let Some(DocumentKind::Item(questions, costs)) = item.map(|item| &item.kind) {
-            penalty = *costs;
-            if *questions != 1 {
+        if let Some(DocumentKind::Item(of)) = item.map(|item| &item.kind) {
+            penalty = of.penalty;
+            for outcome in &of.below_0 {
+                let mut mappings = item_ref.variable_mappings.iter();
+                let mapping = mappings.find(|mapping| mapping.source_identifier == *outcome);
+                let known_by = mapping.map_or(outcome, |mapping| &mapping.target_identifier);
+                self.below_0.insert(known_by.as_str().to_owned());
+            }
+            if of.questions != 1 {
                 let questions_of = &mut self.described.questions;
-                questions_of.insert(item_ref.identifier.clone(), *questions);
+                questions_of.insert(item_ref.identifier.clone(), of.questions);
             }
         }
         if !self.met_items.insert((document, href.to_owned())) {

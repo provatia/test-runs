@@ -171,6 +171,21 @@ test("the status says that the answer is checked with the feedback in the questi
   expect(said(submission)).toBe("");
 });
 
+/** player/shell#Hint that closes a question */
+test("the status says that the answer is final once a hint closes the question, and not of a question closed before it shows", async () => {
+  const submission = await placeSubmission({ shows: false });
+  expect(said(submission)).toBe("");
+  Object.assign(submission, {
+    markup: showing("<p>It is red.</p>"),
+    submissions: 1,
+    isClosed: true,
+  });
+  await expect.poll(() => said(submission)).toBe(`It is red. ${WORDS.final}`);
+
+  const closed = await placeSubmission({ isClosed: true });
+  expect(said(closed)).toBe("");
+});
+
 /** player/shell#Second wrong answer */
 test("a check that brings the feedback of the check before it tells it again", async () => {
   const submission = await placeSubmission({

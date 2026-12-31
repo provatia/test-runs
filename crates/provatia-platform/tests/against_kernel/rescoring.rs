@@ -13,16 +13,18 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::cancelled_results::{as_candidate, cancelling, choose, release_at_close};
+use crate::cancelled_results::{as_candidate, cancelling, choose, events_of, release_at_close};
 use crate::following::attempt_of_no_entry;
 use crate::instance::{Answer, SendChecked, wait_for_locks};
+use crate::marking::essay_scored_for;
 use crate::release_at_completion::{self, answer};
 use crate::score_board::{self, board_once, started, with_board};
 use crate::score_reports::{all_checked, issued, listed, look_up};
 use crate::support::{
     LateFollower, Published, Unserved, answer_deleted, end, essay_package, essay_worth,
-    essays_written, hold_next_page, import_package, marked_by_one, open_window, package_of,
-    refuse_the_overtaken, respond, taken_attempt, the_attempt, with_test, within,
+    essays_written, essays_written_through, hold_next_page, import_package, marked_by_one,
+    open_window, package_of, refuse_the_overtaken, respond, taken_attempt, the_attempt,
+    with_document, with_test, within,
 };
 use crate::two_markers::take_and_mark;
 
@@ -425,6 +427,17 @@ pub(crate) async fn rescore_with(
     files: &[(String, Vec<u8>)],
     identifier: &str,
 ) {
+    let request = replacement(published, files, identifier).await;
+    rescore(published, administrator, &request).await;
+}
+
+/// The request that rescores with the content that `files` hold under the
+/// QTI identifier `identifier`, once it is imported.
+pub(crate) async fn replacement(
+    published: &Published,
+    files: &[(String, Vec<u8>)],
+    identifier: &str,
+) -> Value {
     let imported: Value = import_package(&published.instance, &published.session, files)
         .await
         .json();
@@ -435,12 +448,11 @@ pub(crate) async fn rescore_with(
         .find(|content| content["qti_identifier"] == identifier)
         .expect("the content");
     let version = &content["version"];
-    let request = if content["kind"] == "test" {
+    if content["kind"] == "test" {
         json!({ "test_version": version })
     } else {
         json!({ "item": content["id"], "version": version })
-    };
-    rescore(published, administrator, &request).await;
+    }
 }
 
 /// Rescores the examination of `published` as `request` says, and waits until
@@ -838,6 +850,118 @@ async fn a_score_that_rests_on_no_mark_let_go_is_not_said_to_be_gone() {
     );
 }
 
+/// platform/rescoring#Mark on its way as a rescoring is asked for
+/// platform/rescoring#Adjudication that lasts through a rescoring
+#[tokio::test]
+async fn a_result_whose_mark_awaits_an_adjudication_is_compared_by_the_mark_it_has() {
+    let proxy = RecordingProxy::start().await;
+    let package = with_moons(&essay_package(), MOONS_OF_ITEM);
+    let marking = json!({ "markers": 2, "tolerance": 1, "resolution": "higher" });
+    let published = essays_written_through(proxy.url().as_str(), (&package, 2), &marking).await;
+    let ani = published
+        .staff_session("ani@example.org", &[Role::Marker])
+        .await;
+    let budi = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let mut responses = Vec::new();
+    for marker in [&ani, &ani, &budi, &budi] {
+        let given: Value = take_and_mark(&published, marker, &json!(4)).await.json();
+        responses.push(given["response"].as_str().expect("a response").to_owned());
+    }
+    published.final_results(2).await;
+    let given = r#"<qti-base-value base-type="float">1</qti-base-value>"#;
+    let given = with_moons(&essay_package(), given);
+    let request = replacement(&published, &given, "examination-mars").await;
+    let reopen = async |response: &str| {
+        let mark = json!({ "SCORE": 1 });
+        let changed = published.change_mark(&ani, response, &mark).await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    };
+
+    let path = format!("/v1/examinations/{}", published.examination);
+    reopen(&responses[0]).await;
+    let end = hold_next_page(&proxy).await;
+    tokio::join!(rescore(&published, &administrator, &request), async {
+        within(Duration::from_secs(30), || async {
+            let examination = published.instance.read(&path, &administrator).await;
+            examination.get("rescoring").is_some()
+        })
+        .await;
+        reopen(&responses[1]).await;
+        end.release();
+    });
+
+    let awaiting: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM responses WHERE scored AND state = 'awaiting_adjudication'",
+    )
+    .fetch_one(&published.instance.database.pool)
+    .await
+    .expect("the responses");
+    assert_eq!(awaiting, 2);
+    let changes = published
+        .instance
+        .read(&format!("{path}/rescoring/changes"), &administrator)
+        .await;
+    let points = |points: f64| json!({ "base": { "float": points } });
+    let scores = json!([
+        { "identifier": "SCORE", "before": points(4.0), "after": points(4.0) },
+        {
+            "identifier": "MOONS_SCORE",
+            "label": "MOONS_SCORE",
+            "before": points(0.0),
+            "after": points(1.0),
+        },
+    ]);
+    let listed = changes["data"].as_array().expect("the changes");
+    let listed: Vec<&Value> = listed.iter().map(|change| &change["scores"]).collect();
+    assert_eq!(listed, [&scores, &scores], "{changes}");
+}
+
+/// platform/rescoring#One of two marks let go
+#[tokio::test]
+async fn a_score_that_rests_on_the_mark_left_of_two_is_not_said_to_be_gone() {
+    let package = essay_scored_for(&["STYLE".to_owned()]);
+    let published = essays_written(1, &package, &json!({ "markers": 1 })).await;
+    let marker = published
+        .staff_session("ani@example.org", &[Role::Marker])
+        .await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let taken: Value = published.take(&marker).await.json();
+    let response = taken["id"].as_str().expect("a response");
+    let marks = json!({ "SCORE": 4, "STYLE": 5 });
+    let given = published.mark(&marker, response, &marks).await;
+    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+    published.final_results(1).await;
+
+    let given = r#"<qti-base-value base-type="float">1</qti-base-value>"#;
+    let narrower = with_document(&package, "items/essay.xml", |essay| {
+        essay.replacen(r#"normal-maximum="5""#, r#"normal-maximum="4""#, 1)
+    });
+    let narrower = with_moons(&narrower, given);
+    rescore_with(&published, &administrator, &narrower, "examination-mars").await;
+
+    let path = format!(
+        "/v1/examinations/{}/rescoring/changes",
+        published.examination
+    );
+    let changes = published.instance.read(&path, &administrator).await;
+    let points = |points: f64| json!({ "base": { "float": points } });
+    assert_eq!(
+        changes["data"][0]["scores"],
+        json!([
+            { "identifier": "SCORE", "before": points(4.0), "after": points(4.0) },
+            { "identifier": "MOONS_SCORE", "label": "MOONS_SCORE", "after": points(1.0) },
+        ]),
+        "{changes}"
+    );
+}
+
 /// platform/rescoring#Final result that awaits its score again
 #[tokio::test]
 async fn a_result_whose_rescoring_stops_has_no_rank_and_no_release_until_a_later_one_scores_it() {
@@ -1158,6 +1282,7 @@ async fn a_result_is_cancelled_on_the_score_its_candidate_read_and_on_no_earlier
 ///
 /// platform/results-release#Cancelled on a score that a wrong key gave
 /// platform/results-release#Cancelled again
+/// platform/events#Result cancelled by its candidate
 /// platform/events#Cancelled result kept after all
 #[tokio::test]
 async fn a_result_cancelled_on_a_score_that_is_corrected_after_the_close_is_kept_after_all() {
@@ -1200,6 +1325,8 @@ async fn a_result_cancelled_on_a_score_that_is_corrected_after_the_close_is_kept
     let (status, again) = choose(published, &token, &attempt, "cancelled").await;
     assert_eq!(status, StatusCode::OK, "{again}");
     assert_eq!(offered().await.0, "cancelled");
+    let told = events_of(published, &rescored.administrator, "result.cancelled").await;
+    assert_eq!(told.len(), 1, "{told:?}");
     let (status, refused) = choose(published, &token, &attempt, "kept").await;
     assert_eq!(
         (status, &refused["code"]),

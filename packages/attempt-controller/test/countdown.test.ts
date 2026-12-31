@@ -139,6 +139,21 @@ test("the times until the delivery's end and until a part opens go up only by mo
   expect(countdown.untilOpening).toBe(890);
 });
 
+test("of an end that has passed, a late answer brings back nothing, and one that an outage put off is taken, however little is left", () => {
+  vi.useFakeTimers();
+  const countdown = new Countdown(() => undefined);
+  const end = (seconds: number) => ({
+    remaining_times: [],
+    seconds_until_delivery_end: seconds,
+  });
+  countdown.report(end(10), false);
+  vi.advanceTimersByTime(35_000);
+  countdown.report(end(5), false);
+  expect(countdown.untilDeliveryEnd).toBe(0);
+  countdown.report(end(6), false);
+  expect(countdown.untilDeliveryEnd).toBe(6);
+});
+
 test("a countdown without a delivery's end exposes none", () => {
   const countdown = new Countdown(() => undefined);
   countdown.report({ remaining_times: timers(60) }, false);
