@@ -9,6 +9,7 @@ use reqwest::Url;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{AssertSqlSafe, ConnectOptions, PgConnection, PgExecutor, PgPool};
 use time::OffsetDateTime;
+use tokio::sync::OnceCell;
 use tokio::time::timeout;
 
 use crate::test_run::TestRun;
@@ -70,6 +71,26 @@ impl TestDatabase {
     /// database cannot be created within the timeouts.
     pub async fn create() -> Self {
         Self::create_owned(false, "").await
+    }
+
+    /// Creates a database with the migrations of the service that this process
+    /// tests, which `migrate` applies to the database at a URL: a copy of one
+    /// that the first test migrates, made in 50 ms where the migrations of the
+    /// assessment platform take 270. That one serves the process to its end,
+    /// and the next run removes it.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`create`](Self::create) does.
+    pub async fn create_migrated(migrate: impl AsyncFnOnce(&str)) -> Self {
+        static MIGRATED: OnceCell<TestDatabase> = OnceCell::const_new();
+        let migrated = MIGRATED.get_or_init(async || {
+            let database = Self::create().await;
+            migrate(&database.url).await;
+            database
+        });
+        let options = format!(" TEMPLATE {}", migrated.await.name);
+        Self::create_owned(false, &options).await
     }
 
     /// Creates an empty database of `encoding`, PostgreSQL's name of it, and

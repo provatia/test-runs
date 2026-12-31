@@ -60,14 +60,14 @@ The screenshots of a visual test are taken in the container alone, since each sy
 
 | Variable | Value |
 |---|---|
-| `PROVATIA_TEST_DATABASE_URL` | A PostgreSQL server for the tests, with a superuser. Each test creates a database of its own there and removes it. One test of each service migrates and uses it as an owner who is no superuser |
+| `PROVATIA_TEST_DATABASE_URL` | A PostgreSQL server for the tests, with a superuser. Each test creates a database of its own there and removes it; most are copies of one that the run migrates first, and that the next run removes. One test of each service migrates and uses it as an owner who is no superuser |
 | `PROVATIA_TEST_S3_ENDPOINT` | An S3-compatible service without authentication |
 | `PROPTEST_CASES` | How many cases each property test runs, in place of its own number: 256 where it states none, and as few as 2 where a case takes seconds. A longer search names one test, as in `PROPTEST_CASES=40 cargo test --package provatia-kernel --test kernel adaptive_sequences`, which takes some minutes |
 | `PROVATIA_TEST_SEQUENCES` | How many sequences of steps the [attempt controller's test over an unreliable network](../packages/attempt-controller/test/unreliable-network.test.ts) draws: 500 when not set |
 
 `pnpm test-with-kernel` needs none of these, and sets the variables its suites read, which `scripts/test-with-kernel.sh` holds. It tells the kernel alone where the kernel's database is, which lets no other role in, and where its objects are: a service that would read them itself fails its suite.
 
-Runs against a kernel go on at once, each with a kernel, databases whose owners are no superusers, as in an installation, and a [test CAT engine](../tools/provatia-test-cat-engine/README.md) of its own, on ports the system assigns. The adaptive content names the engine at its default address, and the suites import it with the base URL of their run's engine, `PROVATIA_TEST_CAT_ENGINE_URL`, in its place. The kernel's log is in a temporary directory of the run, removed when the run ends; a run that fails prints the log's last 50 lines first. A run that is killed leaves its databases and their owners, whose names begin with `provatia_test_` or `provatia_run_`, and the next run of the same kind removes them: each run holds an advisory lock on its name while it goes on, so a run whose lock is free has ended. The local services let the server take 1,000 connections: a kernel test holds 45 at most, and as many tests run at once as the computer has processors.
+Runs against a kernel go on at once, each with a kernel, databases whose owners are no superusers, as in an installation, and a [test CAT engine](../tools/provatia-test-cat-engine/README.md) of its own, on ports the system assigns. The adaptive content names the engine at its default address, and the suites import it with the base URL of their run's engine, `PROVATIA_TEST_CAT_ENGINE_URL`, in its place. The kernel's log is in a temporary directory of the run, removed when the run ends; a run that fails prints the log's last 50 lines first. A run that is killed leaves its databases and their owners, whose names begin with `provatia_test_` or `provatia_run_`, and the next run of the same kind removes them: each run holds an advisory lock on its name while it goes on, so a run whose lock is free has ended. The local services let the server take 1,000 connections: a kernel test holds 45 at most, and as many tests run at once as the computer has processors, or 16 in CI.
 
 ## In CI
 
@@ -81,6 +81,8 @@ CI runs the same commands (`.github/workflows/ci.yml`), and `scripts/changed-par
 | Anything else | Everything |
 
 A machine runs one line of the suites in `scripts/test-with-kernel.sh`: keep the lines about as long as one another when a suite grows, and move a testing programme of the suite `simulations` from one to another.
+
+The tests of a Rust suite begin in the order of their names. A module whose tests last a minute and more has a name that begins with `a_`, such as `a_successor`: as the last of the alphabet, that test of the kernel's ran alone for 140 s once the others had ended.
 
 The advisories and the licences of the dependencies, and the layers of the crates, are read when a manifest changes, and once a day besides (`.github/workflows/dependencies.yml`); GitHub ends the daily runs of a public repository in which nothing has happened for 60 days, and tells whoever last changed their time when one fails ([Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
 

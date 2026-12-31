@@ -93,7 +93,12 @@ impl Installation {
 
     /// An installation storing on `backend`.
     pub(crate) async fn on_backend(backend: Backend) -> Self {
-        Self::migrated(TestDatabase::create().await, backend).await
+        let migrate = async |url: &str| {
+            let environment = vec![(configuration::DATABASE_URL.to_owned(), url.to_owned())];
+            Self::run_with(Path::new(KERNEL_BINARY), &["migrate"], environment);
+        };
+        let database = TestDatabase::create_migrated(migrate).await;
+        Self::on(database, backend).await
     }
 
     /// An installation whose database has a clock that is `shift`,
@@ -101,7 +106,7 @@ impl Installation {
     /// kernel's computer.
     pub(crate) async fn with_clock_off(shift: &str) -> Self {
         let database = TestDatabase::create_with_clock_off(shift).await;
-        Self::migrated(database, Backend::Filesystem).await
+        Self::migrated(database).await
     }
 
     /// An installation whose database's user is no superuser, as `docs/installing.md#on-one-machine` has it.
@@ -109,7 +114,7 @@ impl Installation {
         // The server has the kernel's roles from here on.
         drop(Self::new().await);
         let database = TestDatabase::create_as_installed().await;
-        Self::migrated(database, Backend::Filesystem).await
+        Self::migrated(database).await
     }
 
     /// The installation as its backup restores it on another database and
@@ -390,21 +395,26 @@ impl Installation {
         Self::run_with(binary, arguments, self.variables())
     }
 
-    /// An installation with `database`, which it migrates, storing on
-    /// `backend`.
-    async fn migrated(database: TestDatabase, backend: Backend) -> Self {
+    /// An installation with `database`, which it migrates, storing in a
+    /// directory.
+    async fn migrated(database: TestDatabase) -> Self {
+        let installation = Self::on(database, Backend::Filesystem).await;
+        installation.run(&["migrate"]);
+        installation
+    }
+
+    /// An installation with `database`, storing on `backend`.
+    async fn on(database: TestDatabase, backend: Backend) -> Self {
         let object_store = match backend {
             Backend::Filesystem => InstalledObjectStore::Directory(ObjectStoreDirectory::new()),
             Backend::S3 => InstalledObjectStore::Bucket(TestBucket::create().await),
         };
-        let installation = Self {
+        Self {
             pool: database.pool(),
             database,
             object_store,
             sensitive: Sensitive::default(),
-        };
-        installation.run(&["migrate"]);
-        installation
+        }
     }
 
     /// Starts `serve` of `binary`, a build of the kernel, on a free local

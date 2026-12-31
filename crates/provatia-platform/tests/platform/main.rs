@@ -1,5 +1,7 @@
 //! The assessment platform on a database of its own.
 
+// The longest are named to begin first (docs/testing.md, "In CI").
+mod a_vanished_server;
 mod access_codes;
 mod api;
 mod assembled_tests;
@@ -83,5 +85,4 @@ mod support;
 mod test_templates;
 mod text;
 mod told_results;
-mod vanished_server;
 mod withdrawals;

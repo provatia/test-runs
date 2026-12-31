@@ -24,14 +24,19 @@ pub struct ToolDatabase {
     database: TestDatabase,
 }
 
+/// Applies the tool's migrations to the database at `url`.
+async fn migrate(url: &str) {
+    DATABASE.migrate(url).await.expect("the migrations apply");
+}
+
 impl ToolDatabase {
-    /// Creates a database and applies the tool's migrations.
+    /// Creates a database with the tool's migrations.
     ///
     /// # Panics
     ///
     /// Panics if the database cannot be created or migrated.
     pub async fn create() -> Self {
-        Self::on(TestDatabase::create().await).await
+        Self::open(TestDatabase::create_migrated(migrate).await).await
     }
 
     /// [`create`](Self::create), with a clock that is `shift`, as
@@ -41,15 +46,13 @@ impl ToolDatabase {
     ///
     /// Panics if the database cannot be created or migrated.
     pub async fn create_with_clock_off(shift: &str) -> Self {
-        Self::on(TestDatabase::create_with_clock_off(shift).await).await
+        let database = TestDatabase::create_with_clock_off(shift).await;
+        migrate(database.url()).await;
+        Self::open(database).await
     }
 
-    /// `database` with the migrations applied.
-    async fn on(database: TestDatabase) -> Self {
-        DATABASE
-            .migrate(database.url())
-            .await
-            .expect("the migrations apply");
+    /// `database`, which has the migrations.
+    async fn open(database: TestDatabase) -> Self {
         let pool = DATABASE
             .open(database.url())
             .await

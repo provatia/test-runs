@@ -121,6 +121,8 @@ async function answerAll(
   return marked;
 }
 
+test.describe.configure({ mode: "parallel" });
+
 for (const subject of SUBJECTS) {
   const { language } = subject;
 
