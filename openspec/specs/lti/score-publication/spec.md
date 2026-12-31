@@ -135,7 +135,7 @@ The tool SHALL publish the score of an attempt the kernel started for a launch, 
 - **THEN** it asks the kernel nothing about the attempt
 
 ### Requirement: Launches cut off
-The tool SHALL settle a launch that has not ended an hour after it began, longer than any launch can run: it SHALL ask the kernel for the learner's attempts in the delivery, record those the launch would have, and delete the launch. It SHALL look for such launches when it starts and before each read of the event log.
+The tool SHALL settle a launch that has not ended an hour after it began, longer than any launch can run: it SHALL ask the kernel for the learner's attempts in the delivery, record those the launch would have, add the scores of their results that were not added, and delete the launch. It SHALL look for such launches when it starts and before each read of the event log.
 
 #### Scenario: Launch cut off an hour ago
 - **WHEN** a launch was cut off 61 minutes ago, after the kernel started its attempt
@@ -184,7 +184,7 @@ The client assertion for an access token SHALL name the deployment of the attemp
 - **THEN** the tool requests one new token, and the three scores are recorded
 
 ### Requirement: Publication of several scores
-The tool SHALL publish at most 8 scores of one learning platform at once on an instance, a number that is chosen, and the first alone, so that one that does not answer is asked once. It SHALL read the delivery and the test of the scores it publishes together once for each delivery. Publishing SHALL NOT delay the reading of the event log.
+The tool SHALL publish at most 8 scores of one learning platform at once on an instance, a number that is chosen, and one at a time until it answers one, so that one that does not answer is asked once. It SHALL read the delivery and the test of the scores it publishes together once for each delivery. Publishing SHALL NOT delay the reading of the event log.
 
 #### Scenario: Several scores at once
 - **WHEN** 17 scores of one delivery wait for a learning platform that answers the first, and then answers only once 8 scores wait for its answer
@@ -195,11 +195,15 @@ The tool SHALL publish at most 8 scores of one learning platform at once on an i
 - **THEN** the tool deletes the attempt erased while the score is still being sent
 
 ### Requirement: Scores held together
-A failure that scores share SHALL hold them for one wait on the schedule of "Retrying a score": those of a deployment, when the token endpoint refuses it with a 4xx status other than 408 and 429; all of the learning platform, when that or the kernel does not answer, no access token comes otherwise, or the kernel answers 401 or 403. The tool SHALL then try one, not the last one tried while others wait, and all once it is answered. The failure SHALL count as the first of each held that had none.
+A failure that scores share SHALL hold them for one wait on the schedule of "Retrying a score": those of a deployment, when the token endpoint refuses it with a 4xx status but 408 and 429; all of the learning platform, when that or the kernel does not answer, no access token comes otherwise, or the kernel answers 401 or 403. The tool SHALL then try one, not the last tried while others wait, and all once the platform answers one. The failure SHALL count as the first of each held that had none.
 
 #### Scenario: Learning platform that does not answer
 - **WHEN** 20 scores wait for a learning platform at whose address nothing accepts a connection
 - **THEN** the tool tries one of them, and one again 1, 2, 4, and 8 minutes after each failure, and logs each failure once
+
+#### Scenario: Score not sent before others
+- **WHEN** a learning platform has not answered five times, and 20 scores wait for it, of which the first is of a test without a maximum and clears none
+- **THEN** the tool deletes the first, tries one of the others, and one again 32 minutes after that fails
 
 #### Scenario: Access token refused to one deployment
 - **WHEN** 20 scores of a deployment wait and then one of another, and the token endpoint refuses an access token to the first deployment alone
@@ -229,7 +233,7 @@ The tool SHALL retry a score whose publication failed for any cause other than t
 - **THEN** the score stays waiting and is retried on the schedule, and the tool logs a warning naming the learning platform
 
 ### Requirement: Discarding a waiting score
-The tool SHALL delete a waiting score only: once it is published or a later score replaces it, as "Score order" states; once the score service answers it with a 4xx status other than 401, 403, 408, and 429, or the kernel answers 404 for its result or attempt, logging a `warning`; 7 days after its first failure, logging a `warning` that it was not published; and with its attempt, as "Attempts erased or deleted" in `specs/lti/personal-data` states.
+The tool SHALL delete a waiting score only: once it is published, found to be none that "Score publication" sends, or replaced by a later one, as "Score order" states; once the score service answers it with a 4xx status other than 401, 403, 408, and 429, or the kernel answers 404 for its result or attempt, logging a `warning`; 7 days after its first failure, logging a `warning` that it was not published; and with its attempt, as "Attempts erased or deleted" in `specs/lti/personal-data` states.
 
 #### Scenario: Score refused by the learning platform
 - **WHEN** the learning platform's score service answers 400 to a score

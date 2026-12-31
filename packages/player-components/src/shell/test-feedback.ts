@@ -9,17 +9,14 @@ import { FeedbackElement } from "./feedback-element.js";
 import { TEXT_STYLES } from "./text-styles.js";
 
 /**
- * The test feedback the kernel returns, during the test or at the end of a
- * test part or of the test: each `qti-test-feedback` in a section of its
- * own, with its title, when it has one, as a heading, in a region labelled
- * with the locale's `later.feedback.label`. The catalog cards of the feedback
- * that the candidate's PNP document selects are presented at the elements
- * that refer to their catalogs while the supports turn their supports on,
- * and the feedback takes the presentation they ask for; while they turn
- * read-aloud on, a button, the part `read-aloud`, reads it. The stylesheets a
- * feedback declares style it alone.
- * Markup it cannot show is reported with a `RenderingFailedEvent`, and nothing
- * is shown.
+ * The test feedback the kernel returns, during the test or at the end of a test
+ * part or of the test: each `qti-test-feedback` in a section of its own, with
+ * its title, when it has one, as a heading, in a region labelled with the
+ * locale's `later.feedback.label`. It holds the catalog cards and takes the
+ * presentation that the supports ask for; while they turn read-aloud on, a
+ * button, the part `read-aloud`, reads it. The stylesheets a feedback declares
+ * style it alone. Markup it cannot show is reported with a
+ * `RenderingFailedEvent`, and nothing is shown.
  *
  * @example
  * ```ts

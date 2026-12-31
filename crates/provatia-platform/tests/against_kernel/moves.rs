@@ -85,6 +85,7 @@ async fn record_of(published: &Published, examination: &str, entry: &str) -> Vec
 /// platform/entries#Entry moved to a make-up examination
 /// platform/entries#Entry moved twice
 /// platform/admission#Code of a moved entry
+/// platform/admission#Moved during the attempt
 #[tokio::test]
 async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_completed_with_no_termination()
  {
@@ -103,12 +104,15 @@ async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_complete
     .await;
 
     assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
-    let told: Value = published
-        .as_candidate(Method::GET, "/v1/entry", &token)
-        .await
-        .json();
-    assert_eq!(told["ended"], "completed");
-    assert_eq!(told["attempt_end"], "delivery_ended");
+    let told = async || -> Value {
+        published
+            .as_candidate(Method::GET, "/v1/entry", &token)
+            .await
+            .json()
+    };
+    let ended = told().await;
+    assert_eq!(ended["ended"], "completed");
+    assert_eq!(ended["attempt_end"], "delivery_ended");
     let moved: Value = moved.json();
     assert_eq!(moved["withdrawn"]["state"], "withdrawn");
     assert_eq!(moved["added"]["attempt_count"], 0);
@@ -173,6 +177,8 @@ async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_complete
     assert_eq!(refused["examination_title"], "TKA susulan");
     assert_eq!(refused["opens_at"], opens_at);
     assert!(!entered.text().contains(code.as_str()));
+    let there = json!({ "title": "TKA susulan", "opens_at": opens_at });
+    assert_eq!(told().await["moved_to"], there);
     let reinstated = published
         .act(&format!("entries/{entry}/reinstatement"))
         .await;

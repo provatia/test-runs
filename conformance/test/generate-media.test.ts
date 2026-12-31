@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { decodedPng, scanlines } from "@provatia/media-testing/png";
 import { expect, test } from "vitest";
@@ -27,3 +27,13 @@ test.each(TONE_FILES)(
     expect(committed(file).equals(tone())).toBe(true);
   },
 );
+
+test("the generator writes every PNG image and WAVE file of the fixtures", () => {
+  const drawn = [...IMAGE_FILES.map(({ file }) => file), ...TONE_FILES];
+  const fixtures = new URL("../fixtures", import.meta.url);
+  const held = readdirSync(fixtures, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.(png|wav)$/.test(file))
+    .map((file) => `fixtures/${file}`);
+  expect(held).not.toHaveLength(0);
+  expect(held.filter((file) => !drawn.includes(file))).toEqual([]);
+});

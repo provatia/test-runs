@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::body::Bytes;
-use provatia_api::fingerprint;
+use provatia_api::{MAX_DOCUMENT_BYTES, fingerprint};
 use provatia_qti::{AssessmentItem, Identifier, ResponseProcessing, excerpt, xml};
 use provatia_qti_package::{
     Limits, MANIFEST, Package, PackageError, PackageFailure, PackagePath, PackagedFile,
@@ -156,6 +156,14 @@ impl StoredText {
         Ok(Self { file, rules })
     }
 
+    /// The bytes of the text at most: those of the file, and of the rules
+    /// written into it.
+    pub(super) fn length(&self) -> usize {
+        let file = usize::try_from(self.file.size()).unwrap_or(usize::MAX);
+        let rules = self.rules.as_ref();
+        file.saturating_add(rules.map_or(0, |rules| rules.to_element().len()))
+    }
+
     /// The text, expanded from the package.
     pub(super) fn read(&self) -> Result<String, ApiError> {
         let text = String::from_utf8(self.file.bytes().into())
@@ -175,8 +183,9 @@ impl StoredText {
 /// Reads the package `body`, refusing one that does not parse, holds two
 /// documents of one kind with one QTI identifier, an item that is invalid
 /// scored by the template of the package it names, items that hold too much
-/// once the rules of their templates are written into them, or a test that
-/// takes more memory than one may, and hashes its assets.
+/// once the rules of their templates are written into them, a document longer
+/// than one sent alone may be, or a test that takes more memory than one may,
+/// and hashes its assets.
 pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
     let package = Package::read(body, limits(body.len())).map_err(|error| {
         file_problems(
@@ -186,6 +195,7 @@ pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
     })?;
     let documents = package_documents(&package)?;
     refuse_repeated_identifiers(&documents)?;
+    refuse_long_documents(&documents)?;
     refuse_large_tests(&package, &documents)?;
     let assets = package_assets(&package, &documents)?;
     Ok(ReadPackage {
@@ -427,6 +437,31 @@ fn refuse_repeated_identifiers(documents: &[PackagedDocument]) -> Result<(), Api
         )
         .with_errors(errors))
     }
+}
+
+/// Refuses those of `documents` that would be stored longer than the
+/// [`MAX_DOCUMENT_BYTES`] of one sent alone, naming each: a client that reads
+/// one is sent it whole.
+fn refuse_long_documents(documents: &[PackagedDocument]) -> Result<(), ApiError> {
+    let errors: Vec<Invalid> = documents
+        .iter()
+        .filter_map(|document| {
+            let path = document.path.as_str();
+            let length = document.text.length();
+            (length > MAX_DOCUMENT_BYTES).then(|| {
+                let detail = format!(
+                    "the document takes {length} bytes, more than the limit of \
+                     {MAX_DOCUMENT_BYTES}; keep images and sounds in files of their own"
+                );
+                Invalid::file(path, None, detail)
+            })
+        })
+        .collect();
+    if errors.is_empty() {
+        return Ok(());
+    }
+    let detail = "documents of the package are too long; errors lists each";
+    Err(ApiError::new(Code::InvalidContent, detail).with_errors(errors))
 }
 
 /// What the references of a test or a section document of a package lead

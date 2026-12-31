@@ -123,6 +123,12 @@ function Scores({
   readonly scores: readonly CohortScore[];
 }): ReactNode {
   const words = examinationsStrings.useStrings().results.cohort;
+  const number = new Intl.NumberFormat(useLanguage(), {
+    maximumFractionDigits: 20,
+  });
+  // A file may leave one out, or hold a text in its place.
+  const shown = (held: number | string | undefined) =>
+    typeof held === "number" ? number.format(held) : held;
   if (scores.length === 0) {
     return <p>{words.none}</p>;
   }
@@ -150,11 +156,15 @@ function Scores({
           cell: ({ items_of: part }) =>
             part === undefined ? words.wholeTest : <code>{part}</code>,
         },
-        { id: "mean", name: words.mean, cell: ({ mean }) => mean },
+        {
+          id: "mean",
+          name: words.mean,
+          cell: ({ mean }) => shown(mean),
+        },
         {
           id: "deviation",
           name: words.deviation,
-          cell: ({ standard_deviation: deviation }) => deviation,
+          cell: ({ standard_deviation: deviation }) => shown(deviation),
         },
       ]}
       rows={scores}

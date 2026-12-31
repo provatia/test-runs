@@ -18,12 +18,12 @@ The package exports no module: its build is the bundle of `index.html`, and then
 
 | Path | Holds |
 |---|---|
-| `src/entry/` | The pages of a candidate's entry, from the access code to the result: `app.ts`, `<provatia-candidate>`, which shows the page the flow leads to, in the candidate's language, with the player for an attempt and its review; `flow.ts`, the flow up to an accepted access code: the entry token in the tab's session storage, the requests that follow it, `api.ts`, and the page each answer leads to, one of `views.ts`, without an element or a text; and `pages.ts`, the entry and message pages, each a template of native elements that wear the [parts of `@provatia/tokens`](../tokens/README.md#parts) |
-| `src/entry/accepted-code/` | What loads once an access code is accepted: `flow.ts`, the flow from the waiting page to the result; the pages, `before-start.ts`, `player-pages.ts`, `end-page.ts`, and `results.ts`, each with its styles; `told.ts`, what the pages before and after an attempt tell of it, as text; and `drawing.ts`, which draws them, loads what each needs, the player and the device check, and downloads a score report |
+| `src/entry/` | The pages of a candidate's entry, from the access code to the result: `app.ts`, `<provatia-candidate>`, which shows the page the flow leads to, in the candidate's language, with the player for an attempt and its review; `flow.ts`, the flow up to an accepted access code: the entry token in the tab's session storage, the requests that follow it, `api.ts`, and the page each answer leads to, one of `views.ts`, without an element or a text; `platform-clock.ts`, the time that the platform's answers state, by which the pages go; and `pages.ts`, the entry and message pages, each a template of native elements that wear the [parts of `@provatia/tokens`](../tokens/README.md#parts) |
+| `src/entry/accepted-code/` | What loads once an access code is entered: `flow.ts`, the flow from the waiting page to the result; the pages, `before-start.ts`, `player-pages.ts`, `end-page.ts`, and `results.ts`, each with its styles; `other-code.ts`, the dialog over a page in whose tab another code is opened; `told.ts`, what the pages before and after an attempt tell of it, as text; `turn.ts`, what the entry page says of a turn still to come; and `drawing.ts`, which draws them, loads what each needs, the player and the device check, and downloads a score report |
 | `src/entry/device-check/` | `<provatia-device-check>`, the check of the candidate's sound, and microphone, before Start |
 | `src/score-board.ts` | `<provatia-score-board>`, the score board, read every 10 seconds while it is shown |
 | `src/score-reports/` | `lookup.ts`, `<provatia-report-lookup>`, the lookup page: a number typed or taken from the address, and what its report shows; and `report-values.ts`, those values |
-| `src/page/` | What the pages of all three share: their column, the choice of their language, where the tab keeps it beside the entry token, the symbols of a code that is typed, why a control was refused, and the value of an outcome |
+| `src/page/` | What the pages of all three share: their column, the choice of their language, where the tab keeps it beside the entry token, the symbols of a code that is typed, why a control was refused, that an answer is awaited, and the value of an outcome |
 | `src/locales/` | The strings in English and Indonesian: in `first/` those of the first load, and beside it those of every page of a candidate, of which `load.ts` loads one language. The rest hold both languages, and come with what shows them: a score, the comments of a marker, the score board, the lookup page |
 | `unopened.html` | What each page says, in both languages, where its script has not run within 5 seconds, as in a browser too old for it. The build puts it into the page's element, whose shadow root then covers it |
 
@@ -45,15 +45,15 @@ flowchart LR
   entry -- "closed, released" --> result["Result page<br/>GET /v1/entry/results"]
   result <-- "POST /v1/entry/attempts/{attempt}/candidate-session-tokens" --> review["Review in the player"]
   result -- "POST /v1/entry/reports/{report_number}/document" --> report["PDF document of a score report"]
-  waiting -- "no answer" --> unanswered["This page could not be loaded<br/>Try again"]
-  unanswered --> waiting
+  taken -- "no answer" --> unanswered["This page could not be loaded<br/>Try again"]
+  unanswered -- "after a pause, or Try again" --> taken
 ```
 
 The entry token is kept in the tab's session storage, which a reload keeps and a new tab or a restarted browser does not. The duplicate of a tab has it too: a tab whose candidate session token is refused asks for another only while it is shown, so that the two do not take the attempt from each other. The tab discards the token once its page needs it no more, and keeps it where an answer is still missing, so that Try again can ask for it. The result page has it in memory alone, for the review of an attempt, so a reload of that page asks for the access code again.
 
 The access code is taken from the fragment of the address too, `/candidate/#7K3M9QX2T4HW`, as a printed QR code gives it: a browser sends a fragment to no server, and the page removes it from its address, though not from the browser's list of visited pages ([threat model](../../docs/threat-model.md#limits)). A code refused until the examination opens is sent again each time the page is shown before that time, since an examination may be put off while a phone sleeps. From that time on it is not: to enter ends the page of another computer, at which the candidate may sit by then.
 
-The waiting page, the start page, and an end page that awaits a result, or how the attempt was terminated, hold a waiting request of the assessment platform, which answers as the entry changes. A request that is not answered is sent again after the [pause of the player](../../docs/player.md#the-life-of-an-answer), drawn at random and doubled from 1 to 30 seconds, so that a full room does not ask as one; at once as the device comes online; and by a hidden page once it is shown. The next request asks for no wait, so that the page knows at once when the platform is back.
+The waiting page, the start page, and an end page that awaits a result, or how the attempt was terminated, hold a waiting request of the assessment platform, which answers as the entry changes. A request that is not answered, also one that left the page of an open attempt or of a result not loaded, is sent again after the [pause of the player](../../docs/player.md#the-life-of-an-answer), drawn at random and doubled from 1 to 30 seconds, so that a full room does not ask as one; at once as the device comes online; and by a hidden page once it is shown. The next request asks for no wait, so that the page knows at once when the platform is back.
 
 Start loads the player first if it has not loaded, so that no time runs on an attempt the page cannot show.
 
@@ -80,15 +80,14 @@ When the player reports that the kernel refused the candidate session token, the
 | Answer | Page |
 |---|---|
 | A candidate session token | The attempt goes on |
-| 401, the entry token refused | The attempt continues in another browser |
-| 409, the entry no longer admitted | That of the entry, read again |
-| None, or a server error | Not loaded, with the token kept and Try again |
+| 401, the entry token refused, or 409, the entry no longer admitted | That of the entry, read again |
+| None, or a server error | Not loaded, with the token kept and Try again, until the page, which asks on, has an answer |
 
 The first load holds the entry page, and the one that says that a page could not be loaded, with their strings in one language. The rest comes by a dynamic `import()`:
 
 | Loads | As |
 |---|---|
-| The flow and the pages after an accepted code, with the strings of every page in the candidate's language | A typed code is checked, or a reload reads the entry |
+| The flow and the pages after an accepted code, what tells of a turn still to come, and the strings of every page in the candidate's language | A typed code is checked, or a reload reads the entry |
 | The device check, with the player's control of the volume and its strings | The waiting or start page of an examination that states one is shown |
 | The player | The candidate waits, or an attempt or a review opens |
 

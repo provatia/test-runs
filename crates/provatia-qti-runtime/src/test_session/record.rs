@@ -83,6 +83,8 @@ pub(super) struct TestRecord {
     /// The number of items of the plan.
     pub(super) plan_length: usize,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) draws: BTreeMap<usize, usize>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) outcomes: BTreeMap<Identifier, SavedValue>,
     pub(super) random: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]

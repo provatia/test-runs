@@ -36,5 +36,6 @@ test("the rules of the shared classes load with the first content that names one
   item.markup = itemMarkup('<div><p class="qti-align-center">Mars</p></div>');
   await item.updateComplete;
   expect(shown(".qti-align-center").textAlign).toBe("center");
-  expect(hasAskedForRules()).toBe(true);
+  // A browser may write the entry of a file after the module of it has run.
+  await expect.poll(hasAskedForRules).toBe(true);
 });

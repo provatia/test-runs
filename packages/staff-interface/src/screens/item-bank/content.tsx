@@ -207,7 +207,6 @@ function NeedsOfTest({
   );
 }
 
-/** The screen of version `version` of `content`. */
 function VersionScreen({
   content,
   changing,
@@ -231,7 +230,7 @@ function VersionScreen({
   const language = useLanguage();
   const path = `/v1/content/${content.id}/versions/${String(version)}`;
   const description = useLoaded<ContentDescription>(`${path}/description`);
-  // A test that was imported has no assembly.
+  // A test that was imported, or made from a template, has no assembly.
   const assembly = useLoaded<AssembledTest>(
     content.kind === "test" ? `/v1/tests/${content.id}/assembly` : undefined,
     { isAside: true },

@@ -55,7 +55,6 @@ const COLUMNS: [&str; 3] = [REFERENCE, NAME, GROUPS];
 pub(crate) struct ImportRow {
     /// The candidate's reference, which no other row of the file has.
     pub(crate) reference: CandidateReference,
-    /// The candidate's name.
     pub(crate) name: CandidateName,
     /// The names of the groups the candidate record belongs to, or `None` for
     /// those it belongs to already.

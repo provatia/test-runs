@@ -34,7 +34,6 @@ pub(crate) struct Bearer {
     pub(crate) secret: String,
     /// The organisation of its entry.
     pub(crate) organization: OrganizationId,
-    /// The token.
     pub(crate) token: EntryToken,
     /// Its entry, read with it while the token waits or is admitted.
     pub(super) entry: Option<Entry>,

@@ -185,7 +185,6 @@ export const INDONESIAN: typeof ENGLISH = {
   chooseDescription: "Kosongkan keduanya kalau boleh berapa saja.",
   chooseText: "Pesan untuk peserta yang memilih kurang atau lebih",
   chooseTextDescription: "Kosongkan untuk memakai pesan yang biasa.",
-  guide: "Pedoman penilai",
   guideDescription: "Isi jawaban yang baik. Hanya penilai yang membacanya.",
   prepareSeconds: "Detik untuk bersiap",
   speakSeconds: "Detik untuk berbicara",

@@ -161,7 +161,7 @@ function subscribe(listener: () => void): () => void {
   return listenTo(MOVES, listener);
 }
 
-/** The path of the page, such as `/marking`, kept current. */
+/** The path of the page, such as `/item-bank`, kept current. */
 export function usePath(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname);
 }

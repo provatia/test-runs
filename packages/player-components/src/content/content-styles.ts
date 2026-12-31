@@ -21,24 +21,10 @@ export function sheetOf(text: string): CSSStyleSheet {
 
 /**
  * The styles every rendering of content takes, in the item renderer's shadow
- * root and in each a document of its own is shown in: the ring of the focus,
- * the button, the font of formulas, the lines of tables, the ground of pictures, the shared CSS
- * classes, of which those that hide a text or mark a word come last and the
- * others load with the first content that names one, the player's own, and
- * then the widths of the shared vocabulary, which load with those others. A
- * word wider than the line goes on in the next. Content in Japanese, Korean,
- * or Arabic takes the font family the tokens name for its language, so that
- * kanji take their Japanese forms, and Arabic the line height that holds its
- * marks. Images, recordings, and video fit the width of their region;
- * `qti-bordered` and `qti-well` take the look of the player's borders and
- * sunken surfaces; the hottexts an interaction makes selectable in the running
- * text show whether they are selected, and, in an interaction of the class
- * `qti-unselected-hidden`, nothing else until then but their focus; the gaps
- * of a gap match interaction show whether they are filled; the title of
- * feedback leads its text as that of a dialog does; and the content of a
- * catalog card stands apart from the content around it. An item that runs in
- * the other direction than its list has room for its number, or its bullet, on
- * its own side.
+ * root and in each a document of its own is shown in. Of the shared CSS
+ * classes, those that hide a text or mark a word come after the others, which
+ * load with the first content that names one, as the widths of an input at the
+ * end do.
  */
 export const CONTENT_STYLES = [
   FOCUS,

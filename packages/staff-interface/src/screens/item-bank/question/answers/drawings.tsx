@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import type { FurtherKind } from "./asked.ts";
 
-/** A box, and a line of text, each at its place and with its width. */
+/** A box at its place, as a path. */
 const box = (x: number, y: number, width: number, height: number) =>
   `M${String(x)} ${String(y)}h${String(width)}v${String(height)}h-${String(width)}z`;
 

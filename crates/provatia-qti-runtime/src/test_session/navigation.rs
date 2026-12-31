@@ -332,13 +332,19 @@ impl TestSession {
                     .unwrap_or_else(|| self.part_end(content));
                 self.pass_adaptive_before(position, &target);
                 let entered = self.sections_entered(content, position);
-                inside.truncate(shared_length(inside, &entered));
+                inside.truncate(self.shared((self.position, inside), (position, &entered)));
                 Some(position)
             }
             // The section that holds what the rule belongs to
             // (interpretation INT-057).
             BranchTarget::ExitSection => Some(match inside.last() {
-                Some(exited) => self.after_section(content, from, exited),
+                Some(exited) => {
+                    let after = self.after_section(content, from, exited);
+                    // The section, or one around it, may be drawn again.
+                    let mut draws = self.draws.range(from..after);
+                    let again = draws.find(|(_, within)| **within < inside.len());
+                    again.map_or(after, |(first, _)| *first)
+                }
                 None => from,
             }),
             BranchTarget::ExitTestPart => {
@@ -392,9 +398,11 @@ impl TestSession {
         let test_part = self.test_part.clone();
         let mut evaluated = BTreeMap::new();
         let mut position = from;
+        // The position up to which the sections of `inside` go on.
+        let mut reached = self.position;
         loop {
             let entered = self.sections_entered(content, position);
-            if inside.len() > shared_length(&inside, &entered)
+            if inside.len() > self.shared((reached, &inside), (position, &entered))
                 && let Some(section) = inside.pop()
             {
                 if let Some(target) = self.branch(content, &section, position) {
@@ -405,13 +413,14 @@ impl TestSession {
                 }
                 continue;
             }
+            reached = position;
             if let Some(section) = self.adaptive_at(content, position, &test_part) {
                 return self.await_stage(at, position, &test_part, section);
             }
             if !self.in_current_part(content, position) {
                 return self.end_part(content, at);
             }
-            if self.allows(content, position, &inside, &mut evaluated) {
+            if self.allows(content, position, inside.len(), &mut evaluated) {
                 self.position = position;
                 self.give_reached(content);
                 self.evaluate_template_defaults(content, vec![position], false);
@@ -562,6 +571,8 @@ impl TestSession {
         self.close_items(content, at, |_, _| true);
         self.parts_ended.insert(self.test_part.clone());
         self.leave_adaptive(|_| true);
+        // No section is entered again.
+        self.draws.clear();
         // Outcome processing reads the items never attempted as closed.
         self.phase = Phase::Closed;
         self.clock = None;
@@ -653,8 +664,9 @@ impl TestSession {
     }
 
     /// Whether the pre-conditions of the test part or section `holder` hold.
-    /// One move evaluates them once and keeps what it found in `evaluated`,
-    /// for a condition that draws a random number may differ the next time.
+    /// One move evaluates them once, of a section at each draw, and keeps what
+    /// it found in `evaluated`, for a condition that draws a random number may
+    /// differ the next time.
     pub(super) fn holds_once(
         &mut self,
         content: &TestContent,
@@ -669,18 +681,23 @@ impl TestSession {
         holds
     }
 
-    /// Whether the item at `position` of a linear part may be presented
-    /// after an item inside the sections `left`: the pre-conditions of each
-    /// section it enters, outermost first, and its own hold.
+    /// Whether the item at `position` of a linear part may be presented where
+    /// the session is in the `shared` outermost of its sections already: the
+    /// pre-conditions of each section it enters, outermost first, and its own
+    /// hold.
     pub(super) fn allows(
         &mut self,
         content: &TestContent,
         position: usize,
-        left: &[Identifier],
+        shared: usize,
         evaluated: &mut BTreeMap<Identifier, bool>,
     ) -> bool {
         let sections = self.sections_at(content, position);
-        let shared = shared_length(&sections, left);
+        if let Some(within) = self.draws.get(&position) {
+            for section in sections.iter().skip(*within) {
+                evaluated.remove(section);
+            }
+        }
         let Some(key) = self.key_at(position).cloned() else {
             return false;
         };
@@ -761,14 +778,20 @@ impl<P: Plan> TestSession<P> {
         self.place_at(content, position)
             .map_or_else(Vec::new, |place| place.sections.clone())
     }
-}
 
-/// The number of sections, from the outermost, that `first` and `second`
-/// share.
-pub(super) fn shared_length(first: &[Identifier], second: &[Identifier]) -> usize {
-    first
-        .iter()
-        .zip(second)
-        .take_while(|(first, second)| first == second)
-        .count()
+    /// How many of the sections `inside`, which hold the item at `left`, from
+    /// the outermost, go on up to `position`, whose sections are `entered`: a
+    /// section drawn again in between is another one.
+    pub(super) fn shared(
+        &self,
+        (left, inside): (usize, &[Identifier]),
+        (position, entered): (usize, &[Identifier]),
+    ) -> usize {
+        let same = inside.iter().zip(entered);
+        let same = same.take_while(|(left, entered)| left == entered).count();
+        let draws = self.draws.range(..=position).rev();
+        draws
+            .take_while(|(first, _)| **first > left)
+            .fold(same, |shared, (_, within)| shared.min(*within))
+    }
 }

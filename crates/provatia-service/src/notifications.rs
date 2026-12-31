@@ -176,7 +176,13 @@ impl<S: Subject> Drop for Waiter<'_, S> {
             .subjects
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        if Arc::strong_count(&self.notify) == 1 {
+        // Given up under the lock, so that of two dropped at once the second
+        // finds none left.
+        drop(std::mem::take(&mut self.notify));
+        if waiting
+            .get(&self.subject)
+            .is_some_and(|notify| notify.strong_count() == 0)
+        {
             waiting.remove(&self.subject);
         }
     }

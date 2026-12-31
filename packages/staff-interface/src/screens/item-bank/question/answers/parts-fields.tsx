@@ -83,7 +83,6 @@ function PartFields({
   );
 }
 
-/** The parts of `draft`. */
 export function PartsOfQuestion({
   draft,
   place,

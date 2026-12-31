@@ -1,14 +1,14 @@
 /**
- * Copies the files of the sample content package from the rendering fixtures
- * of `conformance/fixtures/rendering/`, so that the sample delivers each
- * fixture's item as the fixture holds it. A file the sample's manifest names
- * under `items/` lies at the path of its fixture's file below `items/`, and a
- * module under `modules/` is one of the fixture `portable-custom/response`,
- * whose item resolves its modules from the package's root. Every run copies
- * the same bytes, which `test/generate-sample-items.test.ts` compares with
- * the committed files.
+ * Copies the pictures, the sound, and the modules of the sample content
+ * package from the rendering fixtures of `conformance/fixtures/rendering/`. A
+ * file the sample's manifest names under `items/` lies at the path of its
+ * fixture's file below `items/`, and a module under `modules/` is one of the
+ * fixture `portable-custom/response`, whose item resolves its modules from the
+ * package's root. The items are the sample's own: they hold keys and points,
+ * which their fixtures do without. Every run copies the same bytes, which
+ * `test/copy-sample-files.test.ts` compares with the committed files.
  *
- * Usage: `pnpm generate-sample-items`
+ * Usage: `pnpm copy-sample-files`
  */
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 
@@ -34,7 +34,7 @@ export function sampleCopies(): SampleCopy[] {
   const manifest = readFileSync(new URL("imsmanifest.xml", SAMPLE), "utf8");
   return [...manifest.matchAll(/<file href="([^"]+)"\/>/g)].flatMap(
     ([, copy = ""]) => {
-      if (copy.startsWith("items/")) {
+      if (copy.startsWith("items/") && !copy.endsWith("/item.xml")) {
         return [{ copy, fixture: copy.slice("items/".length) }];
       }
       if (copy.startsWith("modules/")) {

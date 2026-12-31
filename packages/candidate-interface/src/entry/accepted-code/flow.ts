@@ -28,6 +28,7 @@ import {
   show,
   type Way,
 } from "../flow.ts";
+import { platformNow, retryAfterSeconds } from "../platform-clock.ts";
 import {
   boardOf,
   type End,
@@ -37,6 +38,9 @@ import {
   type StartRefusal,
   type View,
 } from "../views.ts";
+
+/** The longest that a `Retry-After` adds to a pause, as in the player. */
+const MAX_RETRY_AFTER_SECONDS = 60;
 
 /** How long a page that stays shown lets the opening time it told stand. */
 const DAY_MILLISECONDS = 86_400_000;
@@ -109,7 +113,7 @@ export async function followOpening(
   signal: AbortSignal,
 ): Promise<void> {
   await pause(way, signal, DAY_MILLISECONDS);
-  if (signal.aborted || Date.now() >= Date.parse(opensAt)) {
+  if (signal.aborted || platformNow() >= Date.parse(opensAt)) {
     return;
   }
   const answer = await way.options.endpoints.enter(accessCode, signal);
@@ -125,6 +129,15 @@ function endView(way: Way, end: End | undefined, allSaved: boolean): EndView {
   return { page: "end", end, allSaved, entry: way.entry };
 }
 
+/** What the end page says of an entry that `read` says was moved. */
+function moveOf(
+  read: CandidateEntry | EndedEntryToken | undefined,
+): Pick<EndView, "end" | "movedTo"> | undefined {
+  const movedTo =
+    read !== undefined && "ended" in read ? read.moved_to : undefined;
+  return movedTo && { end: "moved", movedTo };
+}
+
 /**
  * The page of the attempt that `read` says is over: with what its answers came
  * to, where the page showed the attempt until now. The kernel refuses the token
@@ -137,7 +150,31 @@ async function endedView(
 ): Promise<EndView> {
   const left =
     way.view.page === "attempt" ? await way.leaveAttempt?.() : undefined;
-  return { ...endView(way, lastEndOf(read), false), ...left };
+  return {
+    ...endView(way, lastEndOf(read), false),
+    ...moveOf(read),
+    ...left,
+  };
+}
+
+/**
+ * Says that the page could not be loaded, and reads the entry of `entryToken`
+ * again after a pause, or as the device comes online, since the time of an open
+ * attempt runs meanwhile. The pauses grow until another page is shown: the
+ * entry may be answered for while the kernel gives no token. Before each passes
+ * the time that the refusal asks to wait.
+ */
+export function askOn(way: Way, entryToken: string, signal: AbortSignal): void {
+  const asked = way.view.page === "unanswered" ? (way.unanswered ?? 0) : 0;
+  way.unanswered = asked + 1;
+  show(way, { page: "unanswered" });
+  const wait = pauseBeforeRetry(
+    way.unanswered,
+    Math.min(retryAfterSeconds, MAX_RETRY_AFTER_SECONDS),
+  );
+  void pause(way, signal, wait).then(() =>
+    signal.aborted ? undefined : read(way, entryToken, signal),
+  );
 }
 
 /** Whether `answer` refuses a request as the organisation is suspended. */
@@ -149,7 +186,7 @@ function isSuspension(answer: Answer<unknown>): boolean {
  * Goes on from `refused`, the answer to a request of `entryToken`: to what the
  * entry reads now, where the refusal says that it has changed, and otherwise
  * to a page that says why nothing is shown and offers to try again, for which
- * the tab keeps the token.
+ * the tab keeps the token. Unless the service is suspended, it asks on.
  */
 async function goOnFrom(
   way: Way,
@@ -166,10 +203,10 @@ async function goOnFrom(
   }
   if (refused.status === 401 || refused.status === 409) {
     await read(way, entryToken, signal);
+  } else if (isSuspension(refused)) {
+    show(way, { page: "serviceSuspended" });
   } else {
-    show(way, {
-      page: isSuspension(refused) ? "serviceSuspended" : "unanswered",
-    });
+    askOn(way, entryToken, signal);
   }
 }
 
@@ -183,7 +220,15 @@ function unadmitted(read: CandidateEntry | EndedEntryToken): View {
 
 /** The page of an entry token that ended as `read` says. */
 async function endedTokenView(way: Way, read: EndedEntryToken): Promise<View> {
-  switch (read.ended) {
+  const { ended, moved_to: to } = read;
+  if (to !== undefined && ended !== "completed") {
+    return {
+      page: "entry",
+      refusal: { reason: "moved", title: to.title, opensAt: to.opens_at },
+      isEntering: false,
+    };
+  }
+  switch (ended) {
     case "refused":
       return unadmitted(read);
     case "completed":
@@ -275,13 +320,18 @@ async function earlierOf(
   if (signal.aborted) {
     return undefined;
   }
+  const last =
+    way.released?.entryToken === entryToken ? way.released.view : undefined;
+  if (results?.ok === false && last !== undefined) {
+    return { earlier: last };
+  }
   if (results?.ok !== true || results.value.results.length === 0) {
     return {};
   }
-  const unopened = way.released?.view.unopened;
   const view = resultView(entry, results.value);
   way.released = { entryToken, view };
-  return { earlier: { ...view, unopened } };
+  const { unopened, isSuspended } = last ?? {};
+  return { earlier: { ...view, unopened, isSuspended } };
 }
 
 /**
@@ -417,7 +467,7 @@ async function take(
   } else if (isPlayerLoaded) {
     show(way, { page: "attempt", access: access.value });
   } else {
-    show(way, { page: "unanswered" });
+    askOn(way, entryToken, signal);
   }
 }
 
@@ -513,8 +563,11 @@ async function awaitCompletion(
     ...end,
     entry: completed,
     ...(read?.attempt_end === undefined ? {} : { end: lastEndOf(read) }),
+    ...moveOf(read),
   };
-  if (completed.result_choice === "open") {
+  if (told.movedTo !== undefined) {
+    leave(way, told);
+  } else if (completed.result_choice === "open") {
     await offer(way, entryToken, told, signal);
   } else if (completed.results_readable) {
     await showReleased(way, entryToken, completed, signal, told);
@@ -574,7 +627,11 @@ export async function showEntry(
   if (isClosed) {
     leave(
       way,
-      ended ?? { page: "closed", candidatesRead: entry.candidates_read },
+      ended ?? {
+        page: "closed",
+        candidatesRead: entry.candidates_read,
+        isTaken: entry.attempts > 0,
+      },
     );
     return;
   }
@@ -590,12 +647,16 @@ export async function showEntry(
       if (entry.attempt_open) {
         await take(way, entryToken, signal);
       } else {
+        // The start code typed stays as the entry changes.
+        const { startCode } =
+          way.view.page === "start" ? way.view : { startCode: undefined };
         await awaitEntry(way, entryToken, entry, signal, (isOffline) => ({
           page: "start",
           entry,
           isOffline,
           isStarting: false,
           refusal: undefined,
+          ...(startCode === undefined ? {} : { startCode }),
         }));
       }
       return;
@@ -618,7 +679,6 @@ export async function showEntry(
 
 /** Why a press of Start did not start the attempt, by the problem's code. */
 const START_REFUSALS = new Map<string | undefined, StartRefusal>([
-  ["examination_suspended", "suspended"],
   ["examination_settings_refused", "notStarted"],
   ["nothing_presented", "nothingPresented"],
   ["start_code_wrong", "startCodeWrong"],
@@ -664,6 +724,15 @@ export async function startAttempt(
     askAnew(way, refusalOf(started));
   } else if (started.status === 401 || code === "entry_not_admitted") {
     await read(way, entryToken, signal);
+  } else if (code === "examination_suspended") {
+    // As the entry reads by now, and until it is resumed.
+    const entry = { ...view.entry, examination_suspended: true };
+    await awaitEntry(way, entryToken, entry, signal, (isOffline) => ({
+      ...typed,
+      entry,
+      isOffline,
+      refusal: undefined,
+    }));
   } else {
     const refusal = START_REFUSALS.get(code) ?? "unavailable";
     await awaitEntry(
@@ -707,7 +776,8 @@ export async function complete(
     ...endView(way, endOf(change), allSaved),
     ...left,
     // Of another end the page may learn long after it, as once it wakes.
-    endedAt: change === "ended" ? new Date().toISOString() : undefined,
+    endedAt:
+      change === "ended" ? new Date(platformNow()).toISOString() : undefined,
   };
   const entry = entryOf(way.entry);
   const hasResult =
@@ -831,7 +901,7 @@ export async function showResults(
   const view = {
     ...released.view,
     unopened,
-    ...(isSuspended ? { isSuspended } : {}),
+    isSuspended: isSuspended ? true : undefined,
   };
   if (entryTokenOf(way) === null) {
     await showRanked(way, released.entryToken, view, signal);

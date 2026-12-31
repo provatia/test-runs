@@ -85,9 +85,6 @@ export interface Connection {
   readonly fetch?: typeof fetch;
 }
 
-/**
- * Options of one request.
- */
 export interface RequestOptions {
   /** A signal that aborts the request. */
   readonly signal?: AbortSignal;

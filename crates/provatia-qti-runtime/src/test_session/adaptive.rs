@@ -822,14 +822,15 @@ impl TestSession {
     /// what follows them moves on, the adaptive sections there included.
     fn insert_stage(&mut self, places: &[&Place]) {
         let (position, count) = (self.position, places.len());
-        let shifted: BTreeMap<usize, ItemInstance> = std::mem::take(&mut self.items)
+        let shifted = |at: usize| if at >= position { at + count } else { at };
+        self.items = std::mem::take(&mut self.items)
             .into_iter()
-            .map(|(at, instance)| {
-                let at = if at >= position { at + count } else { at };
-                (at, instance)
-            })
+            .map(|(at, instance)| (shifted(at), instance))
             .collect();
-        self.items = shifted;
+        self.draws = std::mem::take(&mut self.draws)
+            .into_iter()
+            .map(|(at, within)| (shifted(at), within))
+            .collect();
         for adaptive in &mut self.adaptive {
             if adaptive.position >= position {
                 adaptive.position = adaptive.position.saturating_add(count);

@@ -1,7 +1,7 @@
 //! The entries of an examination: added for the candidate records a request
 //! names or the members of a group it names, listed and read with each
 //! candidate's name and reference for a staff member who may read candidate
-//! records, and deleted from a draft.
+//! records, changed, and deleted from a draft.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::slice;
@@ -83,11 +83,11 @@ pub(crate) struct EntryView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     entry_number: Option<i32>,
-    /// The attempt it was last admitted to, in the kernel.
+    /// Its last attempt, in the kernel; absent until one has started.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = crate::id::AttemptId, required = false)]
     attempt: Option<AttemptId>,
-    /// The number of attempts it has been admitted to.
+    /// The number of its attempts.
     #[schema(minimum = 0)]
     attempt_count: i64,
     /// Whether an attempt of it is open; an admitted entry without one waits

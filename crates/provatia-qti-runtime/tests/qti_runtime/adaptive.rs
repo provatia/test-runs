@@ -97,6 +97,46 @@ fn a_stage_of_an_item_presented_already_a_section_not_awaited_or_a_mistyped_outc
     assert_eq!(session.state(), TestState::AwaitingStage);
 }
 
+#[test]
+fn a_stage_moves_the_draws_of_a_section_after_it_on() {
+    let unanswered = r#"<qti-lt><qti-variable identifier="TOTAL"/><qti-base-value base-type="integer">2</qti-base-value></qti-lt>"#;
+    let one = rule("qti-pre-condition", "", unanswered) + &item_ref("I1", "");
+    let selection = r#"<qti-selection select="2" with-replacement="true"/>"#;
+    let sections = adaptive_section("A", "", &item_ref("Q", ""))
+        + &section("S", &(selection.to_owned() + &section("N", &one)));
+    let content = points(&[test_part("P1", ["linear", "individual"], &sections)]);
+    let adaptive = Identifier::from_static("A");
+    let mut session = TestSession::new(&content, at(0), 1);
+    let outcomes = StageOutcomes::default();
+    session
+        .stage(
+            &content,
+            at(1_000),
+            &adaptive,
+            &identifiers(&["Q"]),
+            outcomes,
+        )
+        .expect("the stage comes");
+    let mut stood = Vec::new();
+    while let Some(item) = standing(&session, &content) {
+        if session.state() == TestState::AwaitingStage {
+            session
+                .no_stage(&content, at(2_000), &adaptive)
+                .expect("no other stage comes");
+            continue;
+        }
+        session.begin(&content, at(2_000)).expect("the item begins");
+        session
+            .respond(&content, at(2_000), &key(&item), choice("B"))
+            .expect("the item takes an answer");
+        session
+            .navigate(&content, at(2_000), Move::Next)
+            .expect("the candidate goes on");
+        stood.push(item);
+    }
+    assert_eq!(stood, ["Q", "I1[1]"]);
+}
+
 /// The item declares its outcome `WEIGHT` as a float.
 #[test]
 fn an_item_outcome_of_a_stage_of_another_type_is_rejected() {

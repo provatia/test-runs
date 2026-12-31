@@ -1,5 +1,6 @@
-//! What a question, a passage, a question set, or a test whose questions were
-//! exchanged is stored as: its kind, its place, and its document.
+//! What a question, a passage, a page of instructions of a template, a question
+//! set, or a test whose questions were exchanged is stored as: its kind, its
+//! place, and its document.
 
 use std::fmt::Display;
 use std::str::FromStr;

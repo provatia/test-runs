@@ -92,7 +92,6 @@ impl ReportFonts {
         line.lacking().next().is_none()
     }
 
-    /// The font of `run`.
     pub(super) fn font_of(&self, run: &Run) -> Font {
         self.0[run.face].font.clone()
     }
@@ -274,7 +273,6 @@ impl ReportFonts {
 }
 
 impl Face {
-    /// The font in the file at `path`.
     fn read(path: &Path) -> Result<Self, FontError> {
         let data = std::fs::read(path).map_err(|error| FontError::Unreadable {
             path: path.to_owned(),

@@ -161,6 +161,13 @@ The page of the board SHALL ask for the board every 10 seconds while it is shown
 - **WHEN** a person opens the board, leaves its tab for 10 minutes, and returns to it
 - **THEN** the page asked for nothing while hidden, and asks once it is shown
 
+### Requirement: Board that takes long to load
+While the first answer of the board is awaited for longer than a second, its page SHALL say that it is loading and what to check if that lasts, and nothing of the browser.
+
+#### Scenario: Board that takes long to load
+- **WHEN** a person opens the board, and the assessment platform does not answer for 6 seconds
+- **THEN** the page says after a second that it is loading, and does not ask for a newer browser
+
 ### Requirement: Accessibility of the board
 The page of the board SHALL conform to WCAG 2.2 level AA, SHALL be operable with a keyboard alone, SHALL give its values as a table whose headers a screen reader announces with each value, and SHALL need no horizontal scrolling in a viewport 320 CSS pixels wide except within the table, which WCAG 2.2 success criterion 1.4.10 allows.
 

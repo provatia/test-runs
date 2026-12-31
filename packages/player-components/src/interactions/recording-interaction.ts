@@ -797,6 +797,13 @@ class ProvatiaRecordingInteraction
       case "preparing":
       case "recording":
         return strings[phase](this.#counted);
+      case "asking":
+      case "listening":
+        return strings[
+          this.#seconds("data-preparation-seconds") === 0
+            ? (`${phase}Unprepared` as const)
+            : phase
+        ];
       default:
         return strings[phase];
     }

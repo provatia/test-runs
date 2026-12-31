@@ -446,6 +446,40 @@ async fn completed_behind_others() -> (CandidateAttempt, String) {
     (attempt, before)
 }
 
+/// kernel/events#Three long events
+#[tokio::test]
+async fn a_page_ends_with_the_event_that_brings_its_states_to_512_kib() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    sqlx::query(
+        "INSERT INTO events (tenant_id, type, actor, resource_type, resource_id, state, preview)
+         SELECT $1, 'delivery.rescored', 'kernel', 'delivery', gen_random_uuid(),
+                jsonb_build_object('length', kibibytes, 'skipped', repeat('x', kibibytes * 1024)), false
+         FROM unnest(ARRAY[300, 300, 300, 2048]) WITH ORDINALITY AS long (kibibytes, place)
+         ORDER BY place",
+    )
+    .bind(tenant_id(client).uuid())
+    .execute(&tenant.database())
+    .await
+    .expect("the events are recorded");
+    let lengths = |page: &Value| -> Vec<Value> {
+        data(page)
+            .iter()
+            .map(|event| event["state"]["length"].clone())
+            .collect()
+    };
+    let first = read_page(client, None, 100, 2).await;
+    assert_eq!(lengths(&first), [300, 300]);
+    assert_eq!(first["position"], data(&first)[1]["position"]);
+    let second = read(client, first["position"].as_str(), 0).await;
+    assert_eq!(lengths(&second), [300, 2048]);
+    let end = second["position"].as_str();
+    assert_eq!(
+        read(client, end, 0).await,
+        json!({ "data": [], "position": end })
+    );
+}
+
 /// kernel/events#Filtered read of a long log
 #[tokio::test]
 async fn a_filtered_read_examines_10_000_events_and_the_next_goes_on_after_them() {

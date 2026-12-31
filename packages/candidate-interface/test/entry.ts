@@ -9,6 +9,7 @@ export const WAITING: CandidateEntry = {
   state: "waiting",
   attempt_open: false,
   examination_state: "published",
+  examination_suspended: false,
   admission_closed: false,
   results_readable: false,
   candidates_read: "score",

@@ -395,6 +395,14 @@ async fn an_erasure_is_not_recorded_before_the_directory_of_the_files_is_mounted
     assert_eq!((failed, recorded.len()), (1, 0));
     client.removals(1).await;
     assert_eq!(files().await, Vec::<String>::new());
+    let tenants = tenant
+        .installation()
+        .object_store_directory()
+        .join("tenants");
+    let left = std::fs::read_dir(tenants)
+        .expect("the tenants are listed")
+        .map(|own| own.expect("the tenant's directory").path().join("attempts"));
+    assert_eq!(left.filter(|attempts| attempts.exists()).count(), 0);
 }
 
 /// An erasure of a candidate who has no attempt is accepted, and recorded

@@ -71,7 +71,6 @@ export interface SectionProps {
   readonly onRemove: (section: DraftSection, index: number) => void;
 }
 
-/** A section. */
 export const SectionEditor = memo(function SectionEditor({
   section,
   rules,

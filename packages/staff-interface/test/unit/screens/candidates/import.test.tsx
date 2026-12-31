@@ -1,6 +1,6 @@
 /** Entering candidates from a list. */
 import { expect, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH as WORDS } from "../../../../src/locales/candidates/english.ts";
 import { ENGLISH as LISTS } from "../../../../src/locales/list-entry/english.ts";
@@ -65,6 +65,32 @@ test("a fault that the platform finds stands at the row of the spreadsheet, with
     .poll(() => cellsOf(host))
     .toEqual([["1", LISTS.headings.reference, "", LISTS.missing]]);
   expect(host.textContent).toContain(LISTS.notRead("“Kode”"));
+});
+
+/** platform/staff-interface/actions#Two faults in one row */
+test("a row with two faults is one to correct, on the screen and in the name of the table", async () => {
+  answerRequests(() =>
+    Response.json(
+      {
+        status: 422,
+        code: "invalid_request",
+        detail: "rows are invalid",
+        errors: ["reference", "name"].map((column) => ({
+          row: 1,
+          column_name: column,
+          detail: "must not be empty",
+        })),
+      },
+      { status: 422, headers: { "Content-Type": "application/problem+json" } },
+    ),
+  );
+  const { host } = showScreen(<ImportCandidates />);
+  giveList(host, "Number;Name\n=1;=2\n", "x-1.csv");
+  await expect.poll(() => cellsOf(host)).toHaveLength(2);
+  expect(host.querySelector("h1")?.textContent).toBe(LISTS.toCorrect(1));
+  await expect
+    .element(page.getByRole("region", { name: LISTS.toCorrect(1) }))
+    .toBeVisible();
 });
 
 /** platform/staff-interface/actions#Two without a number */

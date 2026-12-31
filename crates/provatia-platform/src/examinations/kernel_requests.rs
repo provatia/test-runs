@@ -47,7 +47,6 @@ pub(crate) struct KernelRequest {
     /// Its identifier.
     #[sqlx(rename = "kernel_request_id")]
     pub(crate) id: KernelRequestId,
-    /// The examination.
     #[sqlx(rename = "examination_id")]
     pub(crate) examination: ExaminationId,
     /// What the kernel is asked for.

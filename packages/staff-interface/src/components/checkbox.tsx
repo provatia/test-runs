@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import { Choice } from "./choice.tsx";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
-/** The properties of a checkbox. */
 interface CheckboxProps {
   /** The label, whose words are the checkbox's accessible name. */
   readonly label: ReactNode;
@@ -16,7 +15,6 @@ interface CheckboxProps {
    * place says what it is of, such as a cell of a table's row.
    */
   readonly isLabelHidden?: boolean;
-  /** Whether the checkbox is checked. */
   readonly isSelected: boolean;
   /** What checking or clearing the checkbox does. */
   readonly onChange?: (isSelected: boolean) => void;
@@ -31,7 +29,6 @@ interface CheckboxProps {
   readonly isDisabled?: boolean;
 }
 
-/** A checkbox. */
 export function Checkbox({
   description,
   errorMessage,

@@ -40,7 +40,7 @@
 | `provatia-attempt-loaded` | `AttemptLoadedEvent` | The attempt is shown, or is completed already |
 | `provatia-position-changed` | `PositionChangedEvent` | The candidate is at another item |
 | `provatia-attempt-completed` | `AttemptCompletedEvent` | The attempt is completed, by the candidate, an end of its time, a client that terminated it, or its delivery's end, which `change` names, and the kernel has answered for the last response; `allSaved` says whether it took them all, and what was typed last of a comment |
-| `provatia-player-failed` | `PlayerFailedEvent` | The attempt has a new failure, or the kernel refused to open it, which `isOpening` says, or a move, an end, a play, or a comment's save failed other than by the kernel's refusal of the comment, or content cannot be shown; status 401 means a new candidate session token is needed |
+| `provatia-player-failed` | `PlayerFailedEvent` | The attempt has a new failure, or the kernel refused to open it, which `isOpening` says, or a move, a submission, an end, a break, a play, or the save of a comment or a highlight failed, other than by a refusal that the player explains to the candidate, or content cannot be shown, or code did not load; status 401 means a new candidate session token is needed |
 
 The bundle also exports what `@provatia/player-components` and `@provatia/attempt-controller` do, and `forgetFlagsAndSupports`, which drops what the device keeps of the attempt opened last, for a host that learns that it continues in another browser. The [player guide](../../docs/player.md) shows the regions, a theme, and a locale.
 

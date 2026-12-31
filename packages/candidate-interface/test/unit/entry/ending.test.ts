@@ -4,8 +4,9 @@ import type {
   CandidateEntry,
   CandidateResult,
 } from "@provatia/platform-client";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 
+import { platformNow } from "../../../src/entry/platform-clock.ts";
 import {
   ACCESS,
   AT_COMPLETION,
@@ -15,6 +16,7 @@ import {
   ENDED,
   endOf,
   later,
+  MOVED_TO,
   OFFERED,
   ok,
   refused,
@@ -27,6 +29,8 @@ import {
   TAKING,
   useFlowTimers,
 } from "./support.ts";
+
+vi.mock("../../../src/entry/platform-clock.ts", { spy: true });
 
 useFlowTimers();
 
@@ -60,6 +64,19 @@ test("each way an attempt ends has its page, with what the player says of the an
       expect(held.token()).toBeUndefined();
     }
   }
+});
+
+/** platform/candidate-interface#Device whose clock is wrong */
+test("the end of an attempt has the hour of the platform's clock, on a device whose clock is wrong", async () => {
+  const ended = "2027-01-11T08:00:00.000Z";
+  vi.mocked(platformNow).mockReturnValue(Date.parse(ended));
+  onTestFinished(() => {
+    vi.mocked(platformNow).mockReset();
+  });
+  const held = await taking();
+  void held.flow.complete("ended", true);
+  await settle();
+  expect(held.views.at(-1)).toMatchObject({ page: "end", endedAt: ended });
 });
 
 /** platform/candidate-interface#Attempt terminated by the close */
@@ -115,7 +132,25 @@ test("an attempt that staff terminated shortly before the close stays ended for 
   expect(endOf(held)).toEqual(["terminated", true]);
 });
 
-test("an attempt that a move of its entry completed is said to be over, as its entry token says", async () => {
+/** platform/candidate-interface#Moved to another examination during the attempt */
+test("an attempt that a move of its entry completed is said to have ended by it, whatever the kernel told and earlier results there are", async () => {
+  for (const end of [{ attempt_end: "delivery_ended" }, {}] as const) {
+    const held = await taking({ ...AT_COMPLETION, results_readable: true });
+    held.endpoints.follow.mockResolvedValueOnce(
+      ok({ ...REFUSED, ended: "completed", moved_to: MOVED_TO, ...end }),
+    );
+    await held.flow.complete("terminated", true);
+    expect(held.views.at(-1)).toMatchObject({
+      page: "end",
+      end: "moved",
+      allSaved: true,
+      movedTo: MOVED_TO,
+    });
+    expect(held.token()).toBeUndefined();
+  }
+});
+
+test("an attempt whose entry token says that the delivery ended is said to be over, whatever the kernel told", async () => {
   const held = await taking();
   held.endpoints.follow.mockResolvedValueOnce(
     ok({ ...REFUSED, ended: "completed", attempt_end: "delivery_ended" }),

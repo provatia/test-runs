@@ -51,7 +51,7 @@ impl IntoResponses for CandidateSessionTokenProblems {
             challenged(
                 StatusCode::FORBIDDEN,
                 "The tenant of the candidate session token is suspended, or the attempt is open in a delivery \
-                 taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends \
+                 taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends \
                  an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
                 "For `tenant_suspended`, the `Bearer` challenge of RFC 6750, section 3, whose realm is \
                  `candidate_session_token`",
@@ -74,7 +74,7 @@ impl IntoResponses for BreakProblems {
             StatusCode::FORBIDDEN,
             "The PNP document of the attempt grants its candidate no breaks, the tenant of the candidate session \
              token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request \
-             carries not the hashes of its keys, which suspends an attempt in progress: `breaks_not_granted`, \
+             lacks the hashes of its keys, which suspends an attempt in progress: `breaks_not_granted`, \
              `tenant_suspended`, `safe_exam_browser_required`",
             "For `tenant_suspended`, the `Bearer` challenge of RFC 6750, section 3, whose realm is \
              `candidate_session_token`",

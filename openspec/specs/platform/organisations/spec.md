@@ -60,6 +60,10 @@ Every staff member, platform credential, candidate record, group, examination, e
 - **WHEN** a transaction of the role that serves an organisation names no organisation, and one of the role that finds an organisation reads the table of organisations
 - **THEN** the first finds no row, and the database refuses the second
 
+#### Scenario: Role that finds an organisation
+- **WHEN** a transaction of the role that finds an organisation looks for the staff member of an email address
+- **THEN** the database lets it read the address, the organisation, and the identifier of a staff member, and refuses it their name, their password, and their two-step verification secret
+
 ### Requirement: Replacing an organisation's API credential
 The assessment platform SHALL replace an organisation's API credential at the operator's command, and SHALL refuse one of another tenant or one "Scopes of an organisation's API credential" refuses.
 

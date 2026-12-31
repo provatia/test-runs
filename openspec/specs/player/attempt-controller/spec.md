@@ -248,6 +248,10 @@ The attempt controller SHALL take for the answer to a request only a whole succe
 - **WHEN** an intermediary answers a move, and later the end, with status 403 and an HTML page, once each
 - **THEN** the attempt controller sends each again, and exposes the next item, and later the attempt completed
 
+#### Scenario: Play that an intermediary answers
+- **WHEN** an intermediary answers a play of a media interaction with status 403 and an HTML page, once
+- **THEN** the attempt controller sends the play again, and the kernel counts it once
+
 #### Scenario: Opening that an intermediary answers
 - **WHEN** an intermediary answers the first request that opens an attempt with status 403, with an HTML page, or with the beginning of the kernel's answer
 - **THEN** the attempt controller sends it again, and exposes the item on screen, with no failure
@@ -277,6 +281,17 @@ The attempt controller SHALL send a request that opens the attempt, a save, a mo
 #### Scenario: Players that failed together
 - **WHEN** two players' saves fail at the same moment
 - **THEN** each player draws its pause apart from the other's, so the two are sent again at the same moment only by chance
+
+### Requirement: Item older than the state told of
+Where a retrieval of the item brings an earlier state of the attempt than the kernel told of, the attempt controller SHALL retrieve it again after the pauses of "Pauses between retries", as after a failure. Where the kernel tells of a newer state meanwhile, the attempt controller SHALL end the pause and start again from a ceiling of 1 second.
+
+#### Scenario: Kernel that went back to a backup
+- **WHEN** the kernel has told of a state of the attempt, and answers six retrievals of the item in a row with an earlier one
+- **THEN** the attempt controller waits above half of, and at most, 1, 2, 4, 8, 16, and 30 seconds before the second to seventh retrievals
+
+#### Scenario: Newer state than the one waited for
+- **WHEN** the attempt controller pauses after a sixth retrieval that brought an earlier state than the kernel told of, and the kernel tells of a newer state
+- **THEN** the attempt controller retrieves the item at once, and waits at most 1 second before the next retrieval where that one brings an earlier state too
 
 ### Requirement: Slow network
 The attempt controller SHALL give a request up only once nothing of its answer has arrived for 30 seconds: for a waiting request 10 seconds beyond its wait, and for an upload 30 seconds beyond the time its file takes at 100 kbit/s, which each of 100 candidates has of 10 Mbit/s they share. Given up earlier, a request that a slow network would have carried would be sent again from its start for as long as the network is slow.
@@ -485,6 +500,10 @@ While the attempt is open, the attempt controller SHALL keep a waiting request f
 #### Scenario: Suspension by a client
 - **WHEN** a client suspends the attempt
 - **THEN** the attempt controller exposes the attempt as suspended without any action by the candidate
+
+#### Scenario: Attempt put back while its page is open
+- **WHEN** a candidate has answered the second question, and the kernel goes back to a backup made at the first, the version of the attempt moved on
+- **THEN** the attempt controller exposes the first question, and after the next move the second, without the answer
 
 #### Scenario: End of a suspension that is lost on its way
 - **WHEN** a client suspends the attempt and resumes it, and the waiting request sent in between gets no answer

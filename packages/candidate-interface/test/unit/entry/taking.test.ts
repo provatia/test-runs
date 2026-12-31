@@ -1,7 +1,8 @@
 /** An attempt taken in the player. */
 import type { AttemptAccess } from "@provatia/platform-client";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 
+import { attemptAccess } from "../../../src/entry/api.ts";
 import {
   ACCESS,
   admitted,
@@ -12,6 +13,7 @@ import {
   entered,
   EXPIRED,
   later,
+  MOVED_TO,
   ok,
   REFUSED,
   refused,
@@ -63,17 +65,22 @@ test("an attempt whose entry token has expired asks for the access code again, a
 });
 
 /** platform/candidate-interface#Moved to another examination during the attempt */
-test("an attempt that the move of its entry completed is over, and does not continue elsewhere", async () => {
+test("an attempt that the move of its entry completed ended by the move, and does not continue elsewhere", async () => {
   const held = await taking();
   held.endpoints.attemptAccess.mockResolvedValueOnce(
     refused(401, "unauthenticated"),
   );
   held.endpoints.follow.mockResolvedValueOnce(
-    ok({ ...REFUSED, ended: "completed" }),
+    ok({ ...REFUSED, ended: "completed", moved_to: MOVED_TO }),
   );
   void held.flow.retake();
   await settle();
-  expect(endOf(held)).toEqual(["over", false]);
+  expect(held.views.at(-1)).toMatchObject({
+    page: "end",
+    end: "moved",
+    allSaved: false,
+    movedTo: MOVED_TO,
+  });
   expect(held.token()).toBeUndefined();
 });
 
@@ -123,13 +130,48 @@ test("a tab that loads behind the one the candidate sees takes the open attempt 
   expect(page()).toBe("attempt");
 });
 
-test("an attempt that is not answered for keeps its entry token", async () => {
-  const { flow, page, endpoints, token } = await taking();
-  endpoints.attemptAccess.mockResolvedValueOnce(refused(503));
-  void flow.retake();
-  await settle();
+/** platform/candidate-interface#Attempt taken again once the network is back */
+test("an attempt that is not answered for keeps its entry token, and is taken by itself once it is, also where its player did not load", async () => {
+  const held = tab("ent_secret");
+  const { flow, page, endpoints, loadPlayer, token } = held;
+  endpoints.follow.mockResolvedValue(refused(0));
+  await flow.start();
+  expect(page()).toBe("unanswered");
+  await vi.advanceTimersByTimeAsync(60_000);
   expect(page()).toBe("unanswered");
   expect(token()).toBe("ent_secret");
+
+  endpoints.follow.mockResolvedValue(ok(TAKING));
+  endpoints.attemptAccess
+    .mockResolvedValueOnce(refused(503))
+    .mockResolvedValue(ok(ACCESS));
+  loadPlayer.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  await vi.advanceTimersByTimeAsync(90_000);
+  expect(endpoints.attemptAccess).toHaveBeenCalledTimes(3);
+  expect(page()).toBe("attempt");
+});
+
+/** platform/candidate-interface#Entry answered for, and the attempt not */
+test("the pauses before an attempt is asked for again grow while the entry alone is answered for, and begin anew after another page", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const { flow, page, endpoints } = await taking();
+  endpoints.follow.mockResolvedValue(ok(TAKING));
+  const asked: number[] = [];
+  const begun = Date.now();
+  endpoints.attemptAccess.mockImplementation(() => {
+    asked.push(Math.round((Date.now() - begun) / 1000));
+    return Promise.resolve(refused(503));
+  });
+  void flow.retake();
+  await vi.advanceTimersByTimeAsync(100_000);
+  expect(asked).toEqual([0, 1, 3, 7, 15, 31, 61, 91]);
+
+  endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(page()).toBe("attempt");
+  void flow.retake();
+  await vi.advanceTimersByTimeAsync(1_500);
+  expect(asked.slice(8)).toEqual([130, 131]);
 });
 
 test("an attempt that the kernel has completed, and whose entry does not say so yet, is asked after with a pause between two requests", async () => {
@@ -149,6 +191,36 @@ test("an attempt that the kernel has completed, and whose entry does not say so 
   endpoints.follow.mockResolvedValue(ok(COMPLETED));
   await vi.advanceTimersByTimeAsync(1000);
   expect(page()).toBe("end");
+});
+
+/** platform/candidate-interface#Platform that asks to be left alone for a time */
+test("an attempt is asked for again once the time has passed that its refusal gives, a minute at most, and after a lost answer without one", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const { flow, page, endpoints } = await taking();
+  endpoints.follow.mockResolvedValue(ok(TAKING));
+  endpoints.attemptAccess.mockImplementation(attemptAccess);
+  const wait = (seconds: string) =>
+    new Response("", { status: 503, headers: { "retry-after": seconds } });
+  const asked: number[] = [];
+  const answers = [
+    () => Promise.resolve(wait("45")),
+    () => Promise.reject(new TypeError("Failed to fetch")),
+    () => Promise.resolve(wait("3600")),
+    () => Promise.resolve(Response.json(ACCESS)),
+  ];
+  const begun = Date.now();
+  vi.stubGlobal("fetch", () => {
+    asked.push(Math.round((Date.now() - begun) / 1000));
+    return answers[asked.length - 1]?.();
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  void flow.retake();
+  await vi.advanceTimersByTimeAsync(120_000);
+  // The pauses of 1, 2, and 4 seconds, the first after 45, the last after 60.
+  expect(asked).toEqual([0, 46, 48, 112]);
+  expect(page()).toBe("attempt");
 });
 
 /** platform/candidate-interface#Attempt opened again while the service is suspended */

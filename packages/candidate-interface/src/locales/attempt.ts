@@ -1,12 +1,9 @@
 /**
  * The strings of what an attempt allows, on the pages before it, and of what
- * follows it, on the end page, in each language, apart from those of the
- * candidate pages, which the score board and the lookup page of score
- * reports load too.
+ * follows it, on the end page, in each language.
  */
 import type { Language } from "./locale.ts";
 
-/** The English strings of an attempt. */
 const ENGLISH = {
   /** Before the name of the room. */
   room: "Room",
@@ -14,6 +11,8 @@ const ENGLISH = {
   questions: "Questions",
   /** Before each score that asks for a least value, with it. */
   toPass: "To pass, at least",
+  /** A test part whose title is not known, by its place in the test. */
+  part: (number: number) => `Part ${String(number)}`,
   startBy: "Start by",
   attempt: "Attempt",
   attemptOf: (number: number, limit: number) =>
@@ -41,7 +40,6 @@ const ENGLISH = {
   mayClose: "You may close this page.",
 };
 
-/** The strings of an attempt, by language. */
 export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
   en: ENGLISH,
   id: {
@@ -49,6 +47,7 @@ export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
     time: "Waktu",
     questions: "Soal",
     toPass: "Batas lulus",
+    part: (number) => `Bagian ${String(number)}`,
     startBy: "Mulai paling lambat",
     attempt: "Kesempatan",
     attemptOf: (number, limit) => `${String(number)} dari ${String(limit)}`,

@@ -75,7 +75,6 @@ export interface PlainQuestion {
   readonly explanation?: string | undefined;
 }
 
-/** Whether `question` is an essay. */
 export function isEssay({ options, judged }: PlainQuestion): boolean {
   return options.length === 0 && judged === undefined;
 }
@@ -145,7 +144,10 @@ function titleBeside(
   );
 }
 
-/** What a question says, or else what one of its pictures shows. */
+/**
+ * The text of a question without its pictures, or where that says no word the
+ * title that {@link titleFor} makes of what else is there.
+ */
 export function titleOf(
   question: PlainQuestion,
   pictures: PastedPictures,

@@ -85,8 +85,7 @@ impl Variables {
     pub fn from_environment(prefix: &str) -> Result<Self, ConfigurationError> {
         let variables = std::env::vars_os()
             .filter_map(|(name, value)| {
-                // The prefix is ASCII, so a name that is not Unicode cannot
-                // begin with it.
+                // A name that is not Unicode is no setting of a service.
                 let name = name
                     .into_string()
                     .ok()

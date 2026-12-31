@@ -85,9 +85,9 @@ CREATE INDEX attempt_line_items_registration ON attempt_line_items (registration
 -- The launches under way of learners through a learning platform, with what
 -- their attempt's row will hold: a row is stored before its launch asks the
 -- kernel for anything, and deleted in the transaction that records the
--- attempt of its last launch, so that the follower that reads an event of
--- an attempt finds one or the other. The follower settles one that a launch
--- cut off left, an hour after started_at.
+-- attempt of its last launch or in a later one, so that the follower that
+-- reads an event of an attempt finds one or the other. The follower settles
+-- one that a launch cut off left, an hour after started_at.
 --
 -- launches: how many launches of the learner in the delivery are under way,
 -- or were cut off. The row keeps the deployment and the line item of the
@@ -124,19 +124,15 @@ GRANT SELECT, INSERT, DELETE,
 -- the delivery and their subject claim; with what else the start of another
 -- attempt needs, as launch_starts holds it, and the language of the page. The
 -- tool deletes the expired rows once a minute.
---
--- started_attempt_id: the attempt that the choice started, which it shows
--- when it is posted again.
 CREATE TABLE launch_choices (
-    choice_id          text        PRIMARY KEY,
-    registration_id    bigint      NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
-    attempt_id         text        NOT NULL REFERENCES attempts (attempt_id) ON DELETE CASCADE,
-    attempt_limit      integer     CHECK (attempt_limit >= 1),
-    deployment_id      text        NOT NULL,
-    line_item          text,
-    locale             text        NOT NULL CHECK (locale IN ('en', 'id')),
-    started_attempt_id text,
-    created_at         timestamptz NOT NULL DEFAULT now()
+    choice_id       text        PRIMARY KEY,
+    registration_id bigint      NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
+    attempt_id      text        NOT NULL REFERENCES attempts (attempt_id) ON DELETE CASCADE,
+    attempt_limit   integer     CHECK (attempt_limit >= 1),
+    deployment_id   text        NOT NULL,
+    line_item       text,
+    locale          text        NOT NULL CHECK (locale IN ('en', 'id')),
+    created_at      timestamptz NOT NULL DEFAULT now()
 );
 
 -- The expired choices are deleted by their age.
@@ -154,7 +150,7 @@ CREATE POLICY directory_deletion ON launch_choices FOR DELETE TO provatia_lti_di
     USING (true);
 
 GRANT SELECT (choice_id, registration_id, created_at), DELETE ON launch_choices TO provatia_lti_directory;
-GRANT SELECT, INSERT, UPDATE (started_attempt_id) ON launch_choices TO provatia_lti_registration;
+GRANT SELECT, INSERT ON launch_choices TO provatia_lti_registration;
 
 -- For each learning platform, the position in its tenant's event log after
 -- which the tool reads next.
@@ -168,10 +164,14 @@ CALL provatia_lti_isolate('event_positions');
 GRANT SELECT, INSERT, UPDATE (position) ON event_positions TO provatia_lti_registration;
 
 -- The scores to publish: for each line item and user, the latest change of
--- a result read from the event log whose score is unpublished. A row
--- is added, or given a later change, in the transaction that moves the
--- position past its event, and deleted once its score is published or
--- refused, its retry period has passed, or its attempt is deleted.
+-- a result whose score is unpublished. A row is added, or given a later
+-- change, in the transaction that moves the position past its event, or in
+-- the one that ends a launch which gave the line item to an attempt with a
+-- result, and deleted once its score is published, refused, or not to be
+-- sent, its retry period has passed, or its attempt is deleted.
+--
+-- queued_at: since when the score waits, which may be long after its result
+-- changed, as where a learning platform gives the line item later.
 --
 -- claimed_until: an instance sets it before publishing the score, and no
 -- other instance publishes a score of the row before then. An instance that
@@ -189,6 +189,7 @@ CREATE TABLE pending_scores (
     subject          text        NOT NULL,
     attempt_id       text        NOT NULL REFERENCES attempts (attempt_id) ON DELETE CASCADE,
     occurred_at      timestamptz NOT NULL,
+    queued_at        timestamptz NOT NULL DEFAULT now(),
     claimed_until    timestamptz NOT NULL DEFAULT '-infinity',
     retry_at         timestamptz NOT NULL DEFAULT '-infinity',
     failures         integer     NOT NULL DEFAULT 0,
@@ -204,19 +205,19 @@ CREATE INDEX pending_scores_attempt ON pending_scores (attempt_id);
 
 CALL provatia_lti_isolate('pending_scores');
 
--- Each instance counts the scores waiting of every registration, and how
--- long the oldest has waited, for its gauges.
+-- Each instance reads how long the oldest score of all registrations has
+-- waited, for its gauge.
 CREATE POLICY directory_count ON pending_scores FOR SELECT TO provatia_lti_directory USING (true);
 
-GRANT SELECT (occurred_at) ON pending_scores TO provatia_lti_directory;
+GRANT SELECT (queued_at) ON pending_scores TO provatia_lti_directory;
 GRANT SELECT, INSERT, DELETE,
-    UPDATE (deployment_id, attempt_id, occurred_at, claimed_until, retry_at, failures,
-            first_failed_at)
+    UPDATE (deployment_id, attempt_id, occurred_at, queued_at, claimed_until, retry_at,
+            failures, first_failed_at)
     ON pending_scores TO provatia_lti_registration;
 
 -- The scores of a learning platform that none is published of until
 -- held_until, since a publication failed for a cause they share: one score is
--- tried then, and the row is deleted once a publication is answered.
+-- tried then, and the row is deleted once the learning platform answers one.
 --
 -- failures: the waits in a row, after which the next is longer.
 -- deployment_id: the deployment whose access token was refused, or null for

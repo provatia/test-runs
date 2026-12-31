@@ -129,7 +129,9 @@ test("a candidate who may cancel a result reads until when they can choose, and 
   await answerWith(page, OFFERED);
   await page.goto(WITH_CODE);
   await expect(
-    page.getByText(ENGLISH.choice.until("Monday, January 11, 2027 at 17:00")),
+    page.getByText(
+      ENGLISH.choice.until("Monday, January 11, 2027 at 17:00 WIB"),
+    ),
   ).toBeVisible();
 });
 

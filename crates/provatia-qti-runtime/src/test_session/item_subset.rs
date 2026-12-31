@@ -29,7 +29,7 @@ pub(super) fn value(
         ItemSubsetExpression::Count(count, items) => {
             let counted = selected(session, content, items)
                 .filter(|(position, item, place)| {
-                    if *count != Count::Selected && item.lacks_responses() {
+                    if *count != Count::Selected && item.lacks_responses(&place.item) {
                         reads_unsettled.set(true);
                     }
                     let annulled = place.item.is_annulled() && session.given.holds(*position);

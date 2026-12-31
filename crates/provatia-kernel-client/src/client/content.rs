@@ -24,8 +24,8 @@ const ZIP_MEDIA_TYPE: &str = "application/zip";
 const XML_MEDIA_TYPE: &str = "application/xml";
 
 /// Maximum QTI document the client reads whole, in bytes: 2 MiB, the longest
-/// the kernel takes alone, as `docs/kernel-api/conventions.md` gives it. One
-/// that came in a package may be longer.
+/// the kernel takes, alone or in a package, as `docs/kernel.md` "Limits" gives
+/// it.
 const MAX_DOCUMENT_BYTES: usize = 2 * 1024 * 1024;
 
 /// Maximum answer to an import the client reads, in bytes: 151 MB, for the
@@ -35,9 +35,8 @@ const MAX_DOCUMENT_BYTES: usize = 2 * 1024 * 1024;
 const MAX_IMPORT_BYTES: usize = 65_535 * 2_304;
 
 /// Maximum description of a content version the client reads, in bytes:
-/// three times the 100 MB a document of a package may have, since an element
-/// of the document is described in less, a `qti-custom-operator` of 22
-/// bytes in 61.
+/// chosen, more than twice the memory of 128 MiB that a test may take with
+/// everything it pins (`docs/kernel.md` "Limits").
 const MAX_DESCRIPTION_BYTES: usize = 300_000_000;
 
 impl ContentDescription {

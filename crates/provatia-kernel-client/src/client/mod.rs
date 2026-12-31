@@ -43,9 +43,8 @@ use crate::connection::{ApiCredential, KernelUrl};
 use crate::error::{Problem, RequestError};
 use crate::messages::ProblemCode;
 
-/// Maximum response body the client reads, in bytes, for an answer no
-/// other bound below covers: a page of 100 events of under a kibibyte each
-/// stays well within it, and a kernel answering without end cannot exhaust
+/// Maximum response body the client reads, in bytes, for an answer that no
+/// other bound covers, so that a kernel answering without end cannot exhaust
 /// the client's memory.
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 

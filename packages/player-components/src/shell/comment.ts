@@ -4,6 +4,7 @@ import { FIELD } from "@provatia/tokens/parts/field";
 import { FOCUS } from "@provatia/tokens/parts/focus";
 import { css, html, noChange, nothing, type PropertyValues } from "lit";
 
+import { typedDirection } from "../content/typed-direction.js";
 import { SaveCommentEvent } from "../events.js";
 import type { LaterStrings } from "../locales/locale.js";
 import { TEXT_STYLES } from "./text-styles.js";
@@ -168,6 +169,7 @@ export class ProvatiaComment extends LaterElement {
         part="field"
         class="provatia-field-control"
         rows="3"
+        dir=${typedDirection((this.#isEdited ? this.#text : this.comment) ?? "")}
         ?readonly=${this.readOnly}
         aria-invalid=${this.#isTooLong ? "true" : nothing}
         .value=${this.#isEdited ? noChange : (this.comment ?? "")}

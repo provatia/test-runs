@@ -92,14 +92,14 @@ impl Published {
     }
 
     /// An examination that is open for 4 hours, with an entry in each of
-    /// `rooms`, conducted by an administrator. It names the rooms of `hours`,
-    /// which have their own, from the first to the second, in hours from now,
-    /// and "Lab 4", which has none.
+    /// `rooms`, or in none for "", conducted by an administrator. It names the
+    /// rooms of `hours`, which have their own, from the first to the second, in
+    /// hours from now, and "Lab 4", which has none.
     pub(crate) async fn in_rooms(rooms: &[&str], hours: &[(&str, i64, i64)]) -> Self {
         let files = timed_package(1..=1, 3_000);
         let published = Self::by_administrator((&files, rooms.len()), &open_window()).await;
         for ((entry, _), room) in published.codes.iter().zip(rooms) {
-            sqlx::query("UPDATE entries SET room = $2 WHERE entry_id = $1")
+            sqlx::query("UPDATE entries SET room = nullif($2, '') WHERE entry_id = $1")
                 .bind(entry.uuid())
                 .bind(room)
                 .execute(&published.instance.database.pool)

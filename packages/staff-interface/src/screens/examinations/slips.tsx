@@ -98,7 +98,7 @@ const qrCodes = importedOnce(() => import("../../qr-code.ts"));
 
 /** What a slip says of its candidate's photo. */
 type SlipPhoto =
-  /** Nothing: the organisation holds no photos. */
+  /** Nothing: the organisation holds no photos, or none is printed any more. */
   | { readonly is: "none" }
   /** When the photo is printed, which is not yet, or not by this person. */
   | { readonly is: "later"; readonly note: string }
@@ -112,16 +112,18 @@ export function useSlipPhoto(
 ): SlipPhoto {
   const words = examinationsStrings.useStrings().examinations;
   const language = useLanguage();
-  if (examination === undefined || !me.photos_held) {
+  if (
+    examination === undefined ||
+    examination.state === "closed" ||
+    !me.photos_held
+  ) {
     return { is: "none" };
   }
-  const { id, opens_at: opens, state } = examination;
+  const { id, opens_at: opens } = examination;
   const from = new Date(
     Date.parse(opens) - PHOTOS_BEFORE_OPENING_MILLISECONDS,
   ).toISOString();
-  return me.scopes.includes("admission:write") &&
-    state !== "closed" &&
-    Date.now() >= Date.parse(from)
+  return me.scopes.includes("admission:write") && Date.now() >= Date.parse(from)
     ? {
         is: "printed",
         path: (entry) => `/v1/examinations/${id}/entries/${entry}/photo`,

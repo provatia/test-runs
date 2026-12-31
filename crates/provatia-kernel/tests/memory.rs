@@ -153,12 +153,44 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     .await;
     assert!(peak < 72 * MIB, "three assets took {} MiB", peak / MIB);
 
+    descriptions_of_many_extensions_take_no_more().await;
     ends_of_long_responses_take_no_more().await;
     files_over_slow_lines_take_no_more().await;
     adaptive_deliveries_created_at_once_take_no_more().await;
     exports_of_many_imports_take_no_more().await;
     an_item_behind_many_sections_takes_no_more().await;
     large_tests_take_no_more().await;
+}
+
+/// Describes an item of 40,000 custom operators twelve times at once. Each
+/// is described with the title and the path of its document.
+async fn descriptions_of_many_extensions_take_no_more() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let mars = item("mars", &"M".repeat(1_024), None);
+    let (before, _) = mars
+        .split_once("<qti-response-processing")
+        .expect("the item scores its response");
+    let document = format!(
+        r#"{before}<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-sum>{}</qti-sum></qti-set-outcome-value></qti-response-processing></qti-assessment-item>"#,
+        "<qti-custom-operator/>".repeat(40_000)
+    );
+    let created = client
+        .create_each(&client.create_root().await, [("mars.xml", document)])
+        .await;
+    let path = &format!("/v1/content/{}/versions/1/description", created[0]);
+    let descriptions = (0..12).map(async |_| {
+        // One refused once it has waited for its turn is sent again.
+        loop {
+            let described = client.get(path).await;
+            if described.header("retry-after").is_empty() {
+                assert_eq!(described.status, StatusCode::OK, "{}", described.text());
+                break;
+            }
+        }
+    });
+    let peak = peak_of(join_all(descriptions)).await;
+    assert!(peak < 128 * MIB, "12 descriptions took {} MiB", peak / MIB);
 }
 
 /// Exports an item of each of 24 imports, whose manifests describe another

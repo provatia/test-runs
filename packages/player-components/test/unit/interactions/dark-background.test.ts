@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
+import { ENGLISH } from "../../../src/locales/english.ts";
 import { bodyRoot, placeInteraction } from "../../placed-item.ts";
 
 /** The stylesheet of the content. */
@@ -18,6 +19,7 @@ const PICTURE =
 const INTERACTIONS = `<div class="backdrop">
   <p>Text of the question.</p>
   <div class="qti-well"><p>Text in a well.</p></div>
+  <pre>${"A line that is wider than its column. ".repeat(20)}</pre>
   <qti-choice-interaction response-identifier="CHOICE" max-choices="1" min-choices="1"><qti-prompt>Which?</qti-prompt><qti-simple-choice identifier="A">Venus</qti-simple-choice><qti-simple-choice identifier="B">Mars</qti-simple-choice></qti-choice-interaction>
   <qti-choice-interaction class="qti-input-control-hidden" response-identifier="CLEARED" max-choices="1"><qti-simple-choice identifier="A">Venus</qti-simple-choice><qti-simple-choice identifier="B">Mars</qti-simple-choice></qti-choice-interaction>
   <qti-extended-text-interaction class="qti-counter-down" response-identifier="ESSAY" expected-length="40"><qti-prompt>Write.</qti-prompt></qti-extended-text-interaction>
@@ -142,6 +144,7 @@ test.each(["light", "dark", "high-contrast"])(
       .poll(() => texts().map(({ textContent }) => textContent.trim()))
       .toEqual(
         expect.arrayContaining([
+          ENGLISH.strings.item.wide,
           "Clear my answer",
           "Choose more answers.",
           "selected",
@@ -197,14 +200,15 @@ function ringOf(control: Element): readonly string[] {
     return [];
   }
   const { boxShadow, outlineColor, outlineOffset, outlineWidth } = style;
-  const reach =
-    Number.parseFloat(outlineOffset) + Number.parseFloat(outlineWidth);
+  // Outwards, or inwards for a ring within its control.
+  const offset = Number.parseFloat(outlineOffset);
+  const [reach, band] =
+    offset < 0
+      ? [-offset, / 0px 0px 0px ([\d.]+)px inset$/]
+      : [offset + Number.parseFloat(outlineWidth), / 0px 0px 0px ([\d.]+)px$/];
   return boxShadow
     .split(/, (?=rgb)/)
-    .filter(
-      (shadow) =>
-        Number(/ 0px 0px 0px ([\d.]+)px$/.exec(shadow)?.[1] ?? 0) >= reach,
-    )
+    .filter((shadow) => Number(band.exec(shadow)?.[1] ?? 0) >= reach)
     .flatMap((shadow) => [outlineColor, shadow.replace(/\).*/, ")")]);
 }
 
@@ -232,7 +236,7 @@ test.each(["light", "dark", "high-contrast"])(
         .find((name) => name.endsWith("-interaction"));
     // Each interaction is there once it has a control.
     await expect
-      .poll(() => new Set(controls().map(nameOf)).size)
+      .poll(() => new Set(controls().map(nameOf).filter(Boolean)).size)
       .toBe(new Set(INTERACTIONS.match(/[a-z-]+-interaction(?= )/g)).size);
     // After a key, a script gives the focus as the keyboard does.
     await userEvent.keyboard("{Tab}");

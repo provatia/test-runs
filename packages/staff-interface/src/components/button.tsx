@@ -6,7 +6,6 @@ import type { Act } from "./act.ts";
 /** What a button does on a screen. */
 export type ButtonVariant = "primary" | "secondary" | "text";
 
-/** The properties of a button. */
 interface ButtonProps {
   /** What the button shows, its accessible name unless `label` gives one. */
   readonly children: ReactNode;
@@ -34,7 +33,6 @@ interface ButtonProps {
   readonly isPressed?: boolean;
   /** The key that does the same, which the button shows. */
   readonly shortcut?: string;
-  /** What a press does. */
   readonly onPress?: Act;
 }
 
@@ -49,7 +47,6 @@ export function pressedOnce(event: KeyboardEvent): void {
   }
 }
 
-/** A button. */
 export function Button({
   children,
   label,

@@ -138,7 +138,6 @@ function ToEnter({
   );
 }
 
-/** The screen. */
 export function ImportCandidates(): ReactNode {
   const strings = useStrings();
   const words = candidatesStrings.useStrings();

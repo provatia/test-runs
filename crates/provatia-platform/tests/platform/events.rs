@@ -11,7 +11,7 @@ use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
+use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, wait_for_locks};
 use crate::support::{KERNEL, description, signed_in};
 
 /// The roles of a staff member who creates candidate records and reads
@@ -147,6 +147,45 @@ async fn a_read_under_way_while_an_earlier_event_is_committed_passes_over_none()
         &events(&instance, &session, &format!("?after={position}")).await,
     ));
     assert_eq!(followed, [json!("cnd_first"), records[0].clone()]);
+}
+
+/// What takes its number between the horizon's reads of the sequence and of the
+/// locks holds the horizon below its events. A renaming of the sequence keeps
+/// the first read waiting until it is taken back. The number is held by the
+/// session here, which outlasts the renaming, where
+/// `provatia_hold_event_sequence` holds it by the transaction.
+///
+/// platform/events#Following from a stored position
+#[tokio::test]
+async fn an_event_begun_while_the_horizon_is_read_lies_beyond_it() {
+    let database = PlatformDatabase::create().await;
+    let pool = &database.pool;
+    let mut writer = pool.acquire().await.expect("a connection");
+    sqlx::raw_sql("BEGIN; ALTER SEQUENCE events_sequence_seq RENAME TO events_held")
+        .execute(&mut *writer)
+        .await
+        .expect("the sequence is held");
+
+    let horizon = sqlx::query_scalar("SELECT provatia_event_horizon()").fetch_one(pool);
+    let (horizon, held): (Result<i64, _>, i64) = tokio::join!(horizon, async {
+        wait_for_locks(pool, 1).await;
+        let held: i64 = sqlx::query_scalar("SELECT nextval('events_held')")
+            .fetch_one(&mut *writer)
+            .await
+            .expect("a number to hold");
+        sqlx::query("SELECT pg_advisory_lock(($1 >> 31)::integer, ($1 & 2147483647)::integer)")
+            .bind(held)
+            .execute(&mut *writer)
+            .await
+            .expect("the number is held");
+        sqlx::raw_sql("SELECT nextval('events_held'); ROLLBACK")
+            .execute(&mut *writer)
+            .await
+            .expect("the number of an event, and the sequence let go");
+        held
+    });
+
+    assert_eq!(horizon.expect("the horizon"), held);
 }
 
 /// platform/events#Backup restored on another server

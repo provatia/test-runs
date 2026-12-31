@@ -17,6 +17,9 @@ const TEXT_INTERACTIONS =
 /** The number base of a text interaction that declares none. */
 const DECIMAL = 10;
 
+/** The whole number that shows a candidate how one is written. */
+const EXAMPLE = 1500;
+
 /** The characters of a text as a reader tells them apart. */
 const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
@@ -214,7 +217,7 @@ export abstract class TextInteraction extends FieldInteraction {
             two !== undefined
               ? answer.twoNumbers(...two)
               : isWhole
-                ? answer.notWhole
+                ? answer.notWhole(EXAMPLE.toString(this.#radix))
                 : answer.notNumber,
           true,
         );
@@ -223,15 +226,22 @@ export abstract class TextInteraction extends FieldInteraction {
   }
 
   /**
+   * The number base in which an integer is shown: that of the interaction, or
+   * 10 where that is not one from 2 to 36, in which the candidate types no
+   * integer.
+   */
+  get #radix(): number {
+    const base = this.#base;
+    return Number.isInteger(base) && base >= 2 && base <= 36 ? base : DECIMAL;
+  }
+
+  /**
    * The strings `response` shows: the `stringValue` of a record, and
    * otherwise its values, an integer written in the interaction's number
-   * base, or in base 10 where that base is not one from 2 to 36, in which
-   * the candidate types no integer.
+   * base.
    */
   #textsOf(response: QtiValue | undefined): string[] {
-    const base = this.#base;
-    const radix =
-      Number.isInteger(base) && base >= 2 && base <= 36 ? base : DECIMAL;
+    const radix = this.#radix;
     if (response !== undefined && "record" in response) {
       const field = response.record?.find(
         (candidate) => candidate.name === "stringValue",

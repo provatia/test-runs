@@ -1,6 +1,5 @@
 //! The texts of a question: its own, of blocks such as paragraphs, and the
-//! one line of an option, each in the markup of QTI's HTML subset, which is
-//! kept as it was sent.
+//! one line of an option, each in the markup of QTI's HTML subset.
 
 use std::fmt;
 use std::str::FromStr;
@@ -131,7 +130,6 @@ pub struct Mark<'a> {
     pub holder: Option<&'a str>,
     /// Whether it stands in another place that is marked.
     pub is_nested: bool,
-    /// The `span`.
     span: &'a Element,
 }
 
@@ -313,7 +311,6 @@ impl Line {
         markup_of(nodes).parse()
     }
 
-    /// Its nodes.
     pub(super) fn nodes(&self) -> &[Node] {
         &self.0
     }

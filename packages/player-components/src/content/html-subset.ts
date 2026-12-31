@@ -1,3 +1,4 @@
+import { declaredLanguage } from "../accessibility/languages.js";
 import { QTI_NAMESPACE } from "./content-document.js";
 import { directionOf } from "./direction.js";
 
@@ -7,9 +8,9 @@ function names(text: string): string[] {
 }
 
 /**
- * The phrasing elements of the subset, those of HTML5 and `acronym`, `big`,
- * and `tt` of HTML 4, apart from `img`, `object`, and `picture`, which name
- * a file or hold an element that does.
+ * The phrasing elements of the subset, those of HTML5 and `acronym`, `big`, and
+ * `tt` of HTML 4, apart from those that name a file, as `img` does, or hold an
+ * element that does, as `picture`.
  */
 const INLINE_ELEMENTS = new Set(
   names(`
@@ -96,9 +97,8 @@ const LINK_ATTRIBUTES = new Set(["cite", "longdesc"]);
 const LOADED_ATTRIBUTES = new Set(["data", "poster", "src"]);
 
 /**
- * The media types an `object` element is shown for, capturing the kind of
- * media: images, audio, and video, apart from SVG, an image that runs
- * scripts.
+ * The media types of images, audio, and video, capturing which of these each
+ * is. {@link objectMedia} refuses one of them, SVG, an image that runs scripts.
  */
 const EMBEDDED_TYPE = /^(image|audio|video)\/[a-z0-9!#$&^_.+-]+$/;
 
@@ -187,7 +187,10 @@ export function loadedUrl(url: string, base: URL): string | undefined {
  */
 const CANDIDATE = /([^\s,](?:\S*[^\s,])?)(?:,+|((?:[^,(]|\([^)]*\)?)*))/g;
 
-/** The value of `srcset` with each candidate's URL as {@link loadedUrl} gives it. */
+/**
+ * The value of `srcset` with each candidate's URL as {@link loadedUrl} gives
+ * it, or none where it refuses one.
+ */
 function resolveSrcset(srcset: string, base: URL): string | undefined {
   const candidates = Array.from(
     srcset.matchAll(CANDIDATE),
@@ -210,18 +213,16 @@ function booleanValue(value: string): string | undefined {
 }
 
 /**
- * Gives `element` the language that the QTI element `source` states, in
- * `xml:lang` or, without one, in `lang`, and its direction: the `dir` it
- * states, or else, and for `auto`, that of the language, where it is not
- * empty (INT-139).
+ * Gives `element` the language that the QTI element `source` states, and its
+ * direction: the `dir` it states, or else, and for `auto`, that of the
+ * language, where it is not empty (INT-139).
  */
 export function copyLanguage(source: Element, element: Element): void {
-  const language =
-    source.getAttribute("xml:lang") ?? source.getAttribute("lang");
+  const language = declaredLanguage(source);
   const stated = source.getAttribute("dir");
   const direction =
     language && (stated ?? "auto") === "auto" ? directionOf(language) : stated;
-  if (language !== null) {
+  if (language !== undefined) {
     element.setAttribute("lang", language);
   }
   if (direction !== null) {
@@ -372,10 +373,9 @@ export function prepareMedia(media: HTMLMediaElement): void {
 /**
  * An HTML element of the subset for the QTI element `source`, carrying the
  * attributes the subset allows, with URLs resolved against `base`. An `a`
- * element is shown as a `span` of its content, without its `href` or
- * `type`: following a link would open a browsing context outside the
- * attempt, which no sandbox contains. An `audio` or a `video` element
- * offers the browser's controls of playback where it has `controls`.
+ * element is shown as a `span` of its content, without its `href` or `type`:
+ * following a link would open a browsing context outside the attempt, which no
+ * sandbox contains.
  */
 export function htmlElement(source: Element, base: URL): HTMLElement {
   const name = source.localName;
@@ -388,16 +388,15 @@ export function htmlElement(source: Element, base: URL): HTMLElement {
 }
 
 /**
- * `ruby`, a rendered `ruby` element, followed by the text of its
- * annotations, in brackets, as text that is not seen, both in a `span`, and
- * the annotations hidden from assistive technology. The text follows the
- * `ruby` rather than sitting in it, which would make it a base of the ruby
- * and part of the text a candidate copies. A browser exposes an annotation as the
- * description of its base, which VoiceOver does not read with the text: so
- * a candidate with a screen reader hears the reading a sighted one reads
- * over the kanji, once (`specs/player/rendering` "Reading of ruby"). A
- * ruby whose content says itself whether an annotation is hidden keeps
- * what it says.
+ * `ruby`, a rendered `ruby` element, followed by the text of its annotations,
+ * in brackets, as text that is not seen, both in a `span`, and the annotations
+ * hidden from assistive technology. The text follows the `ruby` rather than
+ * sitting in it, which would make it a base of the ruby and part of the text a
+ * candidate copies. A browser exposes an annotation as the description of its
+ * base, which VoiceOver does not read with the text: so a candidate with a
+ * screen reader hears the reading a sighted one reads over the kanji, once
+ * (`specs/player/rendering` "Reading of ruby"). A ruby whose content says
+ * itself whether an annotation is hidden keeps what it says.
  */
 export function withSpokenAnnotations(ruby: HTMLElement): HTMLElement {
   const annotations = [...ruby.children].filter(
@@ -440,10 +439,11 @@ export function withBracketedAnnotations(content: Element): Element {
 }
 
 /**
- * The element that shows `object`, a QTI `object` element, if the subset
- * shows it. It is an `img` for an image type, with the fallback text as
- * `alt`, or an `audio` or `video` element with the browser's controls,
- * which an `object` cannot ask for, labelled by that text. The object's URL is resolved against `base`.
+ * The element that shows `object`, a QTI `object` element, if the subset shows
+ * it. It is an `img` for an image type, with the fallback text as `alt`, or an
+ * `audio` or `video` element with the browser's controls, which an `object`
+ * cannot ask for, labelled by that text. The object's URL is resolved against
+ * `base`.
  *
  * A browser renders an HTML `object` by the media type its server sends,
  * whatever the `type` attribute says, so none is ever rendered. An object

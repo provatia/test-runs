@@ -19,14 +19,14 @@ const ORDERED_STATES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The graphic order interaction: the candidate orders areas of an image,
- * each a hotspot, by pressing them in turn, all of them, or from
- * `min-choices` to `max-choices` where the interaction declares the former. Each hotspot is a toggle
- * button named by its `hotspot-label`, pressed once ordered, and drawn with
- * its place in the order, which then begins its name, so that the name
- * holds the text drawn on it; pressing an ordered hotspot takes it out of
- * the order, and those after it move up a place. The order is listed beneath
- * the image.
+ * The graphic order interaction: the candidate orders areas of an image, each a
+ * hotspot, by pressing them in turn, all of them, or from `min-choices` to
+ * `max-choices` where the interaction declares the former. Each hotspot is a
+ * toggle button named by its `hotspot-label`, pressed once ordered, and drawn
+ * with its place in the order, which then begins its name, so that the name
+ * holds the text drawn on it; pressing an ordered hotspot takes it out of the
+ * order, and those after it move up a place. The order is listed beneath the
+ * image.
  */
 class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
   static override styles = [

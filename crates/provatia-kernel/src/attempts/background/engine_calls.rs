@@ -319,7 +319,8 @@ impl Queue for CatEngineCalls {
     /// awaits a stage from and that cannot be prepared changes nothing: it is
     /// the kernel's failure, logged as the queue logs every failure of a row,
     /// and the attempt waits until the call can be sent. Any other, for which
-    /// no candidate waits, then fails as one that its engine refuses does.
+    /// no candidate waits, then fails as one that its engine does not answer
+    /// does, so that a last report is sent once the kernel can prepare it.
     async fn process(
         &self,
         database: &Database,

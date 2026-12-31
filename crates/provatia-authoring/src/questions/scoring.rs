@@ -66,14 +66,12 @@ pub(super) enum Test {
     Patterns {
         /// The response variable.
         response: String,
-        /// The patterns.
         patterns: Vec<String>,
     },
     /// The mapping of the variable gives these points or more.
     Reaches {
         /// The response variable.
         response: String,
-        /// The points.
         points: Points,
     },
 }

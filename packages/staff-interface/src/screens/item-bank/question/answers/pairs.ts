@@ -107,7 +107,6 @@ export function withMatchText(
   };
 }
 
-/** `pairs` without the match `id`. */
 export function withoutMatch(pairs: DraftPairs, id: string): DraftPairs {
   return {
     ...pairs,

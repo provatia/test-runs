@@ -171,8 +171,9 @@ pub(crate) struct Unsettled {
     /// Whether the cohort scores of its entry are to be computed again by the
     /// scale that stands, so that those it holds count no more.
     pub(crate) awaits_scale: bool,
-    /// Whether the processing of an item, or of the test, had stopped before
-    /// its end when it was last read.
+    /// Whether it lacked, when it was last read, what nobody is asked to
+    /// score: the processing of an item, or of the test, had stopped before its
+    /// end, or the kernel could not read an answer that the test scores.
     pub(crate) processing_stopped: bool,
 }
 
@@ -524,8 +525,9 @@ pub(crate) struct ReadOutcomes {
     digest: Vec<u8>,
     /// The test outcomes that await a score.
     awaiting: Vec<String>,
-    /// Whether the processing of an item, or of the test, stopped before its
-    /// end, so that its outcomes are no score of the responses.
+    /// Whether its outcomes are no score of the responses though it may await
+    /// none: the processing of an item, or of the test, stopped before its end,
+    /// or the kernel could not read an answer that the test scores.
     processing_stopped: bool,
     /// Whether a rescoring left a score as it was: that of an item it could
     /// not score again, or one that a CAT engine computed.
@@ -548,15 +550,19 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
             .collect();
         let outcomes = (&result.test_outcomes, items, &result.unopened_items);
         let outcomes = serde_json::to_vec(&outcomes).expect("outcomes are written as JSON");
+        let is_final = result.status == ResultStatus::Final;
+        let of_items = result.items.iter().map(|item| &item.awaiting_scores);
+        let mut awaited = of_items.chain([&result.awaiting_scores]);
         Self {
             attempt: result.attempt.clone(),
             revision: result.revision,
-            is_final: result.status == ResultStatus::Final,
+            is_final,
             numeric: ranks::numeric_outcomes(&result.test_outcomes),
             digest: fingerprint("outcomes of a result", &[&outcomes]),
             awaiting: names(&result.awaiting_scores),
             processing_stopped: result.outcome_processing_stopped
-                || (result.items.iter()).any(|item| item.stopped_processing.is_some()),
+                || (result.items.iter()).any(|item| item.stopped_processing.is_some())
+                || !is_final && awaited.all(Vec::is_empty),
             scores_left: !result.outdated_outcomes.is_empty()
                 || result.items.iter().any(|item| item.left_out.is_some()),
             sections_cut_short: names(&result.sections_cut_short),

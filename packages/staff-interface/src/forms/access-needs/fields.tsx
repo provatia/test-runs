@@ -238,7 +238,6 @@ function SupportField({
   );
 }
 
-/** `supports` without `support`. */
 function without(supports: EnteredSupports, support: Need): EnteredSupports {
   return Object.fromEntries(
     Object.entries(supports).filter(([name]) => name !== support),

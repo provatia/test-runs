@@ -588,6 +588,11 @@ async fn the_newest_deliveries_of_a_title_lead_and_a_page_repeats_nothing_when_m
             .await
             .created_id()
     };
+    // As in a database whose locale knows the case of ASCII alone.
+    sqlx::query(r#"ALTER TABLE deliveries ALTER COLUMN title TYPE text COLLATE "C""#)
+        .execute(&tenant.database())
+        .await
+        .expect("the column's collation changes");
     let closed = deliver("Épreuve 0").await;
     let response = tenant.client.close_delivery(&closed, None).await;
     assert_eq!(response.status, StatusCode::OK);

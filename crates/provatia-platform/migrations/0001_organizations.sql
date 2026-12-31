@@ -1,8 +1,9 @@
 -- Organisations: the organisation directory, each organisation's own row,
 -- and the roles the assessment platform acts through.
 --
--- The assessment platform never queries as the owner of these tables.
--- Every transaction first takes one of two roles with SET LOCAL ROLE:
+-- The assessment platform never reads or writes the directory, or an
+-- organisation's data, as the owner of these tables: every transaction on
+-- them first takes one of two roles with SET LOCAL ROLE:
 --
 -- provatia_platform_organization  reads and writes an organisation's data,
 --                                 and only the rows of the organisation

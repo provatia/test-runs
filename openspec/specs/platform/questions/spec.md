@@ -101,6 +101,21 @@ A number that a candidate types SHALL count by its value: with a point or a comm
 - **WHEN** an author states 3201011508990001 as a right answer that is a number
 - **THEN** the question is refused with 422, naming the answer and saying that it is accepted as a text
 
+### Requirement: Digits of a typed number
+Where an accepted number has decimals, a number that a candidate types SHALL count the same in full-width digits and marks, as an input method of Japanese or Chinese types them, in those of Arabic, and in those of Persian and Urdu; the Arabic mark `٬` SHALL part thousands alone. Where every accepted number is whole, the item SHALL take the digits of ASCII alone. The accepted numbers of the fields of a question that compare decimals SHALL have 2,000 digits together at most.
+
+#### Scenario: Number in full width
+- **WHEN** an author creates a typed question that accepts the number 1384.74, and three candidates type `１３８４．７４`, `١٣٨٤٫٧٤`, and `۱۳۸۴٫۷۴`
+- **THEN** each scores the question's points
+
+#### Scenario: Arabic mark of thousands
+- **WHEN** an author creates a typed question that accepts 1384 and 2.5, and another that accepts 1.384, and a candidate answers both with `١٬٣٨٤`
+- **THEN** the first answer is right, and the second, whose number is a thousand times as great, is wrong
+
+#### Scenario: Numbers of more digits than an item compares
+- **WHEN** an author creates a question of 50 gaps that accept 100 numbers of 21 digits, each with decimals
+- **THEN** the question is refused with 422, saying that its accepted numbers have more than 2,000 digits
+
 ### Requirement: Texts as a keyboard types them
 A text SHALL be accepted as it is stated; as a keyboard types it, with straight apostrophes and quotation marks, a hyphen for a dash or a minus sign, and three dots for an ellipsis; and as a word processor or a phone sets what is typed, with curly apostrophes and quotation marks: an author writes with the one, and a candidate with another. A question SHALL be read back with the answers stated, but for each that one before it accepts.
 
@@ -226,6 +241,10 @@ A question SHALL be able to state 1 to 50 places on one picture, each a rectangl
 #### Scenario: Place without a name
 - **WHEN** an author creates a question whose second place has no name
 - **THEN** the assessment platform refuses with 422, naming `/places/1/name`
+
+#### Scenario: Outline without an area
+- **WHEN** a client states an outline whose three corners lie in one line
+- **THEN** the assessment platform refuses with 422, naming its `corners`
 
 #### Scenario: Place outside the picture
 - **WHEN** a client states a rectangle that ends 10 pixels to the right of the picture

@@ -48,7 +48,6 @@ export function withPlace(
   };
 }
 
-/** `picture` without its place `id`. */
 export function withoutPlace(picture: DraftPicture, id: string): DraftPicture {
   return {
     ...picture,

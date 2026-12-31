@@ -2,10 +2,16 @@
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="rendering-slider" title="Moons" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer">
+    <qti-correct-response>
+      <qti-value>5</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>
   <qti-item-body>
-    <qti-slider-interaction response-identifier="RESPONSE" lower-bound="0" upper-bound="10" step="2">
-      <qti-prompt>About how many moons larger than 1,000 km across orbit Saturn?</qti-prompt>
+    <qti-slider-interaction response-identifier="RESPONSE" lower-bound="0" upper-bound="10" step="1">
+      <qti-prompt>How many moons larger than 1,000 km across orbit Saturn?</qti-prompt>
     </qti-slider-interaction>
   </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>

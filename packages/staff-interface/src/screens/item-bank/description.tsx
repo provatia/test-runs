@@ -12,7 +12,6 @@ import {
   type ItemBankStrings,
 } from "../../locales/part-strings.ts";
 
-/** An outcome of a description. */
 type Outcome = ContentDescription["outcomes"][number];
 
 /** What will not work in a version of a question, as the words name it. */

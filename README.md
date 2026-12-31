@@ -11,7 +11,7 @@ Provatia holds examinations on computers: staff write questions and assemble tes
 
 | A candidate answers | A marker marks |
 |---|---|
-| ![A question with two options, one of them chosen. Above it stand the tools, the time left, and that the answer is saved; below it the way back and on, and how many questions are answered.](packages/player-components/test/gallery/screenshots/shell-player--equipped--light.png) | ![An essay with its marking guide, beside the marks from 5 to 0 and the button that records one.](packages/staff-interface/test/pictures/screenshots/response-to-mark--1280.png) |
+| ![A question with two options, one of them chosen. Above it stand the tools, the time left, and that the answer is saved; below it the way back and on, and how many questions are answered.](packages/player-components/test/gallery/screenshots/shell-player--equipped--light.png) | ![An essay with its guide for markers, beside the marks from 5 to 0 and the button that records one.](packages/staff-interface/test/pictures/screenshots/response-to-mark--1280.png) |
 
 What stays elsewhere: registration, a catalogue, and payment, for which a [shop](docs/platform-api/selling.md) uses the API; sign-in through an institution's identity provider; proctoring by camera and biometrics; marking by a model and the engine of an adaptive test, though an engine of your own connects to either; and examinations without a connection. The [proposal](openspec/changes/archive/2026-12-25-provatia/proposal.md) lists every limit under "Not in this change".
 

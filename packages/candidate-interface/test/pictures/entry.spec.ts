@@ -73,10 +73,9 @@ test("a mistake in the access code is told under the field, which keeps it, sele
   ).toEqual([0, 14]);
 
   await answerWith(page, ACCEPTED);
-  await page.keyboard.press("Home");
-  for (let symbol = 0; symbol < 6; symbol += 1) {
-    await page.keyboard.press("ArrowRight");
-  }
+  await field.evaluate((input: HTMLInputElement) => {
+    input.setSelectionRange(6, 6);
+  });
   await page.keyboard.press("Delete");
   await expect(field).toHaveValue("7K3M 9X2T 4HW");
   const corrected = page.waitForRequest(
@@ -87,17 +86,26 @@ test("a mistake in the access code is told under the field, which keeps it, sele
   await expectWaiting(page);
 });
 
-/** platform/candidate-interface#Page left open until the turn */
-test("the wait for a turn goes down each minute while the page is open, in no status, and the field keeps the focus", async ({
+/**
+ * platform/candidate-interface#Page left open until the turn
+ * platform/candidate-interface#Device whose clock is wrong
+ */
+test("the wait for a turn goes down each minute while the page is open, by the platform's clock, in no status, and the field keeps the focus", async ({
   page,
 }) => {
-  await page.clock.install({ time: "2027-01-16T05:25:20+07:00" });
-  await answerWith(page, {
-    "POST /v1/entry": refusal(409, "examination_not_open", {
-      opens_at: "2027-01-16T07:00:00+07:00",
-      room: "Lab 2",
+  await page.clock.install({ time: "2027-01-16T06:25:20+07:00" });
+  await answerWith(page, {});
+  await page.route("**/v1/entry", (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: "application/problem+json",
+      headers: { Date: "Fri, 15 Jan 2027 22:25:20 GMT" },
+      json: refusal(409, "examination_not_open", {
+        opens_at: "2027-01-16T07:00:00+07:00",
+        room: "Lab 2",
+      }),
     }),
-  });
+  );
   await page.goto(WITH_CODE);
   const line = page.locator("#ahead");
   const { begins } = ENGLISH.entry;
@@ -167,7 +175,7 @@ test("an access code opened in a tab that shows the entry page, or whose candida
 });
 
 /** platform/candidate-interface#Code opened in the tab of an entry */
-test("an access code opened in a tab that holds an entry is sent nowhere, and leaves its page as it is", async ({
+test("an access code opened in a tab that holds an entry is sent nowhere, and the page says whose it is until its candidate goes on", async ({
   page,
 }) => {
   await answerWith(page, { ...ACCEPTED, "GET /v1/entry": "never" });
@@ -180,14 +188,64 @@ test("an access code opened in a tab that holds an entry is sent nowhere, and le
       sent.push(new URL(request.url()).pathname);
     }
   });
-  await page.goto(`${PAGES}#0000AAAA0000`);
-  await expectWaiting(page);
+  const dialog = page.getByRole("alertdialog", {
+    name: ENGLISH.otherCode.title(WAITING.name),
+  });
+  const goOn = dialog.getByRole("button", {
+    name: ENGLISH.otherCode.goOn(WAITING.name),
+  });
+  for (const leave of [
+    () => goOn.click(),
+    () => page.keyboard.press("Escape"),
+  ]) {
+    await page.goto(`${PAGES}#0000AAAA0000`);
+    await expect(dialog).toHaveAccessibleDescription(
+      ENGLISH.otherCode.explanation,
+    );
+    await expect(goOn).toBeFocused();
+    await leave();
+    await expect(dialog).toHaveCount(0);
+    await expectWaiting(page);
+  }
   // Sent after whatever the address had the page send.
   await page.evaluate(() => {
     void fetch("/last", { method: "POST" });
   });
   await expect.poll(() => sent.at(-1)).toBe("/last");
   expect(sent).toEqual(["/last"]);
+});
+
+/** platform/candidate-interface#Code opened in the tab of an entry */
+test("a page loaded with another access code in a tab that holds an entry says whose it is, and no more once the entry has ended", async ({
+  page,
+}) => {
+  await answerWith(page, { ...ACCEPTED, "GET /v1/entry": WAITING });
+  await page.goto(WITH_CODE);
+  await expectWaiting(page);
+  await page.goto("about:blank");
+  await page.goto(`${PAGES}#0000AAAA0000`);
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+
+  await answerWith(page, { ...ACCEPTED, "GET /v1/entry": REFUSED });
+  await expectPage(page, ENGLISH.refused.title);
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: ENGLISH.toEntry }).click();
+  await answerWith(page, { ...ACCEPTED, "GET /v1/entry": "never" });
+  await fieldOf(page).fill(CODE);
+  await expectWaiting(page);
+  await expect(dialog).toHaveCount(0);
+});
+
+test("the pages have a phone's window give way to its keyboard", async ({
+  page,
+}) => {
+  await answerWith(page, {});
+  await page.goto(PAGES);
+  await expect(page.locator("meta[name=viewport]")).toHaveAttribute(
+    "content",
+    /\binteractive-widget=resizes-content\b/,
+  );
 });
 
 test("a candidate whose browser keeps nothing for a site enters and waits all the same", async ({

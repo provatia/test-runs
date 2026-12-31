@@ -50,8 +50,9 @@ impl ServiceDatabase {
     ///
     /// # Errors
     ///
-    /// Refuses a database that lacks a migration, or holds one as it stood
-    /// before an edit, or returns why the database cannot be read.
+    /// Refuses a database that lacks a migration, holds one as it stood before
+    /// an edit, or holds one of a later release that does not declare this one
+    /// compatible, or returns why the database cannot be read.
     pub async fn open(&self, url: &str) -> Result<PgPool, Box<dyn Error>> {
         self.open_with(url, POOL_SIZE).await
     }

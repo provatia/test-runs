@@ -6,7 +6,6 @@ import { CheckboxGroup } from "../../../components/index.ts";
 import { useStrings } from "../../../locales/localization.tsx";
 import { settingsStrings } from "../../../locales/part-strings.ts";
 
-/** The field of the roles `value`. */
 export function RolesField({
   value,
   onChange,

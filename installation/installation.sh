@@ -270,7 +270,7 @@ install_provatia() {
 # What this installation is made with, read as a shell reads it by
 # installation/installation.sh. Whoever reads it reads everything.
 PROVATIA_DOMAIN=$PROVATIA_DOMAIN
-PROVATIA_CERTIFICATE_DIRECTORY=$directory/certificates
+PROVATIA_CERTIFICATE_DIRECTORY=$(printf %q "$directory")/certificates
 PROVATIA_KERNEL_PUBLIC_URL=https://kernel.$PROVATIA_DOMAIN
 PROVATIA_PLATFORM_PUBLIC_URL=https://exams.$PROVATIA_DOMAIN/
 PROVATIA_POSTGRES_PASSWORD=$(secret)
@@ -279,8 +279,8 @@ PROVATIA_PLATFORM_DATABASE_PASSWORD=$(secret)
 PROVATIA_PLATFORM_SECRET_KEY=$(sealing_key)
 COMPOSE_PROFILES=$( (($# == 2)) || echo certificate)
 END
-  read_settings
   undo=remove_installation
+  read_settings
   if has certificate; then
     obtain_first_certificate kernel exams ||
       fail "No certificate was issued that can serve, for the reason above. Nothing is left of the installation."
@@ -422,8 +422,9 @@ SQL
 }
 
 # Puts what a backup holds into volumes that are new. The positions of the
-# events go on beyond those that clients may have read, and no closed
-# examination is deleted within 7 days.
+# events and the versions of the attempts go on beyond those that clients and
+# pages may have read, and no closed examination and no photo is deleted within
+# 7 days.
 put_back() {
   run_image postgres tar --extract --gzip --directory=/var/lib/postgresql/data <"$1/databases.tar.gz" &&
     run_image postgres pg_verifybackup --quiet /var/lib/postgresql/data </dev/null &&
@@ -431,9 +432,11 @@ put_back() {
     query postgres >/dev/null <<'SQL' &&
 \connect provatia
 SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq;
+UPDATE attempts SET version = version + 1000000 WHERE state <> 'completed';
 \connect provatia_platform
 SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq;
 UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL;
+UPDATE candidate_photos SET due_at = greatest(due_at, now() + interval '7 days');
 SQL
     installation create kernel && installation cp --archive - kernel:/var/lib/provatia <"$1/objects.tar"
 }
@@ -667,7 +670,7 @@ faults() {
   query provatia <<<"SELECT 'Attempts whose deadline passed 3 minutes ago and is not applied: ' || overdue
     FROM provatia_attempts_overdue(now() - interval '3 minutes') AS overdue WHERE overdue > 0"
   ! has lti-tool || query provatia_lti <<<"SELECT 'Scores that have waited an hour for their learning platform: ' || count(*)
-    FROM pending_scores WHERE occurred_at < now() - interval '1 hour' HAVING count(*) > 0"
+    FROM pending_scores WHERE queued_at < now() - interval '1 hour' HAVING count(*) > 0"
   comm -12 <(failures --since 18m --until 12m) <(failures --since 6m) | sed 's/^/The log has said for 12 minutes: /'
 }
 

@@ -259,6 +259,7 @@ PostgreSQL's clock gives the kernel and the assessment platform their time, and 
 |---|---|---|---|
 | Kernel | Whether an asset URL is [valid](kernel-api/assets.md#validity-and-caching) | 1 hour | A URL just given is refused with `grant_expired` |
 | | Whether an object that no row names is old enough to remove | About 30 minutes from the object store's | An object just stored is removed before a row names it |
+| Assessment platform | The time that a candidate's page goes by, the `Date` of the answers, which a proxy before the platform may write | 1 minute | The page tells wrongly how long it is until a turn, or whether another attempt may still be started. PostgreSQL's clock decides who may start |
 | LTI tool | The times in the messages it signs and checks | 60 seconds | Launches are refused, and a learning platform may refuse the tool's scores |
 
 So keep the computers of the instances on one time, as NTP does, and the computer of PostgreSQL with them, since a staff member's authenticator counts the periods of its codes by the time of day.

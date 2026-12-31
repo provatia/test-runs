@@ -110,6 +110,19 @@ test("a page whose entry is not answered for says that it is loading", async ({
   await expect(page.getByText(ENGLISH.reading)).toHaveCSS("opacity", "1");
 });
 
+/** platform/score-board#Board that takes long to load */
+test("a score board that is not answered for yet says that it is loading, and nothing of the browser", async ({
+  page,
+}) => {
+  await answerWith(page, { "GET /v1/score-boards/exm_1": "never" });
+  await page.goto(`${PAGES}board.html#exm_1`);
+  await expect(page.getByText(BOARD_STRINGS.en.reading)).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  await expect(page.getByText("Safari 16.4").first()).toBeHidden();
+});
+
 /** platform/candidate-interface#Score board or report that is not answered for */
 test("a score board and a lookup that are not answered for say so after 30 seconds", async ({
   page,

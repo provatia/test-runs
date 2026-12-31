@@ -5,7 +5,6 @@
  */
 import { openArchive, writeArchive } from "./zip.ts";
 
-/** The media type of a workbook. */
 const WORKBOOK_TYPE =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -54,7 +53,6 @@ export const MAX_ROWS = 1_048_575;
 /** The characters that a cell holds, in Excel. */
 const MAX_CELL_CHARACTERS = 32_767;
 
-/** A sheet of a workbook. */
 export interface Sheet {
   /** Its name, of at most 31 characters. */
   readonly name: string;

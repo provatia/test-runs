@@ -72,6 +72,13 @@ test("in Indonesian, a score is skor, a mark is nilai, and a result is neither",
   expect(strays).toEqual([]);
 });
 
+test("in Indonesian, an attempt is kesempatan, and a browser is browser", () => {
+  const strays = PAIRS.filter(([, indonesian]) =>
+    /percobaan|peramban/i.test(indonesian),
+  );
+  expect(strays).toEqual([]);
+});
+
 test.each([
   ["first", /\bfirst\b/i, /\b(?:pertama|dulu)\b/i],
   ["last", /\blast\b/i, /\bterakhir\b/i],

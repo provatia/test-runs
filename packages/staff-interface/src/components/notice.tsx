@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 /** Whether a notice reports what was done or why it was refused. */
 type NoticeTone = "info" | "error";
 
-/** The properties of a notice. */
 interface NoticeProps {
   /** What the notice says. */
   readonly children: ReactNode;
@@ -15,7 +14,6 @@ interface NoticeProps {
   readonly tone?: NoticeTone;
 }
 
-/** A notice. */
 export function Notice({ children, tone = "info" }: NoticeProps): ReactNode {
   return (
     <div

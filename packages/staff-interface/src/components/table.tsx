@@ -23,7 +23,6 @@ export interface TableColumn<Value> {
   readonly cell: (row: Value) => ReactNode;
 }
 
-/** The properties of a table. */
 interface TableProps<Value> {
   /** The accessible name of the table and of its region. */
   readonly label: string;
@@ -42,7 +41,6 @@ interface TableProps<Value> {
 /** The longest text of a cell that stays on one line, such as a time. */
 const SHORT = 20;
 
-/** The row of `row`. */
 function TableRow<Value>({
   columns,
   row,
@@ -78,7 +76,6 @@ function TableRow<Value>({
 /** The same, rendered again for another row or other columns alone. */
 const KeptRow = memo(TableRow) as typeof TableRow;
 
-/** A table. */
 export function Table<Value>({
   label,
   columns,

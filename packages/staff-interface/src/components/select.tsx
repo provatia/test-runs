@@ -8,7 +8,6 @@ import type { Act } from "./act.ts";
 import { type FieldOption, spokenIn } from "./field-option.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
-/** The properties of a select. */
 export interface SelectProps<Value extends string> {
   /** The label, the select's accessible name. */
   readonly label: string;
@@ -36,7 +35,6 @@ export interface SelectProps<Value extends string> {
   readonly isDisabled?: boolean;
 }
 
-/** A select. */
 export function Select<Value extends string>({
   label,
   isLabelHidden = false,

@@ -250,11 +250,11 @@ impl Walk<'_> {
                 .as_ref()
                 .is_some_and(|keep_together| !*keep_together.value());
         // A linear part enters, times, and leaves such a section as one.
-        let is_run_as_one = self.is_linear
-            && (controls.time_limits.is_some()
-                || !controls.pre_conditions.is_empty()
+        let has_rules = self.is_linear
+            && (!controls.pre_conditions.is_empty()
                 || !controls.branch_rules.is_empty()
                 || is_exited);
+        let is_run_as_one = has_rules || self.is_linear && controls.time_limits.is_some();
         Ok(plan::SectionMember {
             placement: Placement {
                 required: is_true(section.required.as_ref()),
@@ -264,6 +264,7 @@ impl Walk<'_> {
             selection,
             shuffled,
             adaptive,
+            drawn_within: (has_rules && self.replacing > 0).then_some(self.enclosing.len()),
             members,
         })
     }

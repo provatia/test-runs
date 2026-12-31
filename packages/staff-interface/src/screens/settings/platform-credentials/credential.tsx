@@ -19,7 +19,6 @@ import { ActionLink } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
 import { credentialState } from "./list.tsx";
 
-/** The screen of the platform credential `id`. */
 export function PlatformCredentialScreen({
   id,
 }: {

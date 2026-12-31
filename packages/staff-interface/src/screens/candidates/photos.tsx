@@ -78,7 +78,7 @@ function LeftOut({
   );
 }
 
-/** The candidates in an examination to come who have no photo. */
+/** The candidates without a photo in an examination that is not closed yet. */
 function Lacking(): ReactNode {
   const { photos: words } = candidatesStrings.useStrings();
   const pages = usePages<ListedCandidateRecord>(
@@ -148,7 +148,6 @@ const Faces = memo(function Faces({
   );
 });
 
-/** The screen. */
 export function CandidatePhotos(): ReactNode {
   const strings = useStrings();
   const { photos: words } = candidatesStrings.useStrings();

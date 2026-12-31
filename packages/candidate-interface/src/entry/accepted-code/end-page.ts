@@ -9,7 +9,6 @@ import { moveFocus } from "@provatia/tokens/presses";
 import { css, html, nothing, type TemplateResult } from "lit";
 
 import type { Locale, Strings } from "../../locales/locale.ts";
-import { shownTime } from "../pages.ts";
 import { entryOf, type ViewOf } from "../views.ts";
 import {
   boardRow,
@@ -18,7 +17,14 @@ import {
   resultOf,
   reviewButton,
 } from "./results.ts";
-import { closing, isReopened, mayLeave, whatFollows } from "./told.ts";
+import {
+  closing,
+  isReopened,
+  mayLeave,
+  shownTime,
+  whatFollows,
+} from "./told.ts";
+import { toldMove } from "./turn.ts";
 
 /** The styles of the choice, whose confirmation floats over the page. */
 export const END_STYLES = [
@@ -114,8 +120,9 @@ function choiceOf(
 }
 
 /**
- * What the end page says, of the answers `lost` among it, without its link out of Safe Exam Browser: in one
- * template, so that its heading keeps the focus as a result comes or goes.
+ * What the end page says, of the answers `lost` among it, without its link out
+ * of Safe Exam Browser: in one template, so that its heading keeps the focus as
+ * a result comes or goes.
  */
 function endContent(
   locale: Locale,
@@ -124,7 +131,7 @@ function endContent(
   lost: readonly string[],
 ): TemplateResult {
   const { language, strings } = locale;
-  const { end, allSaved, choice, chosen } = view;
+  const { end, allSaved, choice, chosen, movedTo } = view;
   const words = strings.end;
   const heading =
     end === undefined
@@ -170,9 +177,11 @@ function endContent(
       ${
         isAwaited
           ? html`<p class="beside late">${strings.reading}</p>`
-          : choice === undefined
-            ? whatFollows(view, language).map(paragraph)
-            : nothing
+          : movedTo !== undefined
+            ? html`<p>${toldMove(movedTo.title, movedTo.opens_at, locale)}</p>`
+            : choice === undefined
+              ? whatFollows(view, language).map(paragraph)
+              : nothing
       }
     </div>
     ${mayChoose ? choiceOf(strings.choice, until, actions.onChoose) : nothing}
@@ -186,7 +195,7 @@ function endContent(
           )
         : nothing
     }
-    ${released && boardRow(released.board, language)}`;
+    ${released && boardRow(released.board, strings.scoreBoard)}`;
 }
 
 /**

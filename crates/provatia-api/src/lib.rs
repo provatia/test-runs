@@ -56,7 +56,7 @@ pub use query::refuse_invalid_query;
 pub use secret::{new_secret, secret_digest, secret_owner};
 
 /// The crates the macros of this crate expand to paths of, so that a crate
-/// that calls them needs neither as a dependency of its own.
+/// that calls them needs none of them as a dependency of its own.
 #[doc(hidden)]
 pub mod __private {
     pub use serde;

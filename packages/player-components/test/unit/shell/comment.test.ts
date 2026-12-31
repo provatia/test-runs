@@ -107,6 +107,24 @@ test("what the candidate types on while a comment is being saved stays in the fi
   expect(asked).toEqual(["Check units", "Check units, and signs"]);
 });
 
+/** player/rendering#Arabic comment in an English interface */
+test("a comment in Arabic runs from right to left, as it is written and once it is saved", async () => {
+  const element = document.createElement("provatia-comment");
+  placeInPage(element);
+  await element.updateComplete;
+  const field = element.shadowRoot?.querySelector("textarea");
+  if (field == null) {
+    throw new Error("the comment component shows no field");
+  }
+  expect(getComputedStyle(field).direction).toBe("ltr");
+  await userEvent.fill(field, "هذا كتاب.");
+  await element.updateComplete;
+  expect(getComputedStyle(field).direction).toBe("rtl");
+  element.comment = "هذا كتاب.";
+  await element.updateComplete;
+  expect(getComputedStyle(field).direction).toBe("rtl");
+});
+
 test("what the candidate types stays while the words of another language load", async () => {
   const element = document.createElement("provatia-comment");
   placeInPage(element);

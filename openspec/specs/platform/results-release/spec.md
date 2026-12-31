@@ -39,6 +39,10 @@ A request with `results:release` SHALL release the results of a closed examinati
 - **WHEN** an administrator releases the results of a closed examination in which 29 entries have final results and 1 awaits marking
 - **THEN** 29 entries are released and the response names the 1 that was not, with the code `result_not_final`
 
+#### Scenario: Result that rests on an unread answer
+- **WHEN** an administrator releases the results of a closed examination whose one entry has a result that awaits no score, and of which the test scores an answer that the kernel could not read (`specs/kernel/attempts` "Score of an item that could not be read")
+- **THEN** no entry is released, and the response names the entry with the code `result_not_final`
+
 #### Scenario: Absent entry
 - **WHEN** an administrator releases the results of a closed examination in which 1 entry made no attempt
 - **THEN** that entry is not released and the response does not name it
@@ -142,6 +146,10 @@ Counting a release SHALL state, until every result is released, the three questi
 #### Scenario: Class of 25
 - **WHEN** 25 candidates sat an examination
 - **THEN** counting its release states no question, and the examination does not say that any are counted
+
+#### Scenario: Questions that not everyone opened
+- **WHEN** 100 candidates opened one question, which 5 of them answered right, and 31 opened three others, each of which 14 answered right
+- **THEN** counting the release states the question of the 100 first
 
 #### Scenario: Release counted before the answers are
 - **WHEN** an administrator counts the release within the second in which the examination closed
@@ -336,6 +344,10 @@ In an examination whose `marker_comments_shown` is true, a released result SHALL
 #### Scenario: Comments of two markers and an adjudicator
 - **WHEN** two markers record 2 and 5 for a response, a third settles it with 4, and each writes a comment
 - **THEN** the candidate reads the third comment alone
+
+#### Scenario: Adjudicator without a comment
+- **WHEN** two markers record 2 and 5 for a response, each with a comment, and a third settles it with 4 and writes none
+- **THEN** the candidate reads no comment
 
 #### Scenario: Comment of the first marker alone
 - **WHEN** two markers record 4 and 4 for a response, and only the first writes a comment

@@ -126,7 +126,6 @@ function Beginning(): ReactNode {
   );
 }
 
-/** The screen of the list. */
 export function ItemBank(): ReactNode {
   const strings = useStrings();
   const { questionSet, itemBank: words } = itemBankStrings.useStrings();

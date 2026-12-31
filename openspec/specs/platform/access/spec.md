@@ -29,7 +29,7 @@ Each of these scopes SHALL authorise these operations:
 | `content:read` | Reading, listing, exporting, and previewing content |
 | `candidates:read` | Reading and listing candidate records and groups |
 | `examinations:read` | Reading and listing examinations and their entries |
-| `invigilation:read` | Observing the attempts of an examination, and reading its incidents and the record of an entry |
+| `invigilation:read` | Observing the attempts of an examination, and reading its start code, its incidents, the record of an entry, and its report |
 
 #### Scenario: Record of an entry
 - **WHEN** a platform credential with only `examinations:read` requests the record of an entry
@@ -55,7 +55,7 @@ Each of these scopes SHALL authorise these operations:
 | Scope | Operations |
 |---|---|
 | `content:write` | Importing, writing, classifying, assembling, and deleting content, with its files |
-| `candidates:write` | Creating, changing, and importing candidate records, and changing and deleting groups |
+| `candidates:write` | Creating, changing, and importing candidate records, and creating, changing, and deleting groups |
 | `examinations:write` | Creating, changing, publishing, and closing examinations, deleting draft ones, and listing tests |
 
 #### Scenario: Question written with a read scope
@@ -63,7 +63,7 @@ Each of these scopes SHALL authorise these operations:
 - **THEN** the assessment platform refuses with 403 and names `content:write`
 
 ### Requirement: Write scope of entries
-`entries:write` SHALL authorise creating, changing, moving, withdrawing, and deleting entries, and disclosing and replacing access codes, so that whoever enters candidates from another system can change no examination. A move of an entry whose attempt is open, which ends the attempt, SHALL need `invigilation:write` besides.
+`entries:write` SHALL authorise creating, changing, moving, withdrawing, reinstating, and deleting entries, and disclosing and replacing access codes, so that whoever enters candidates from another system can change no examination. A move of an entry whose attempt is open, which ends the attempt, SHALL need `invigilation:write` besides, and a withdrawal or a reinstatement after the close `results:release` instead (`specs/platform/entries` "Withdrawal after the close").
 
 #### Scenario: Access codes with a read scope
 - **WHEN** a platform credential with only `examinations:read` reads the access codes of an examination

@@ -4,6 +4,9 @@ import { counted } from "./english.js";
 export const ENGLISH_RECORDING = {
   asking:
     "Your answer is recorded with the microphone. Allow it when the browser asks; recording starts after the preparation time.",
+  /** For an interaction without time to prepare. */
+  askingUnprepared:
+    "Your answer is recorded with the microphone. There is no time to prepare: be ready to speak, then allow the microphone when the browser asks.",
   impossible:
     "This page cannot record your answer. Go on, and tell whoever gave you the test.",
   refused:
@@ -12,6 +15,9 @@ export const ENGLISH_RECORDING = {
     "No microphone was found. Connect one, or allow the browser to use it in the settings of your device, then press Ask again.",
   askAgain: "Ask again",
   listening: "Listen first. Your preparation starts after the recording.",
+  /** For an interaction without time to prepare. */
+  listeningUnprepared:
+    "Listen first. There is no time to prepare: speak as soon as it has ended.",
   preparing: (seconds: number) =>
     `Prepare your answer. Recording starts in ${counted(seconds, "second")}.`,
   recording: (seconds: number) =>

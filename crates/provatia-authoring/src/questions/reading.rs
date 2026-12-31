@@ -55,7 +55,6 @@ const BLOCKS: [&str; 8] = [
 
 /// What of an item is read as a question, or as a part of one.
 pub(super) struct Reading<'a> {
-    /// The item.
     item: &'a Element,
     /// The interaction, the first of those that a text or parts hold.
     pub(super) interaction: &'a Element,

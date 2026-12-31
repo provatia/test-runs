@@ -203,6 +203,20 @@ test("a score or a rank held only before or only after is said, and each further
     ]);
 });
 
+/** platform/staff-interface/results#Rescored test without a total */
+test("a score that is not the total is named, also where it is the first of its row", async () => {
+  const [change] = scores(612, 640);
+  const host = await shown([
+    {
+      ...FITRI,
+      scores: change === undefined ? [] : [{ ...change, identifier: "TPS" }],
+    },
+  ]);
+  await expect
+    .poll(() => rowsOf(host))
+    .toEqual([["Fitri Handayani", "P008, rank 2 to 1TPS: 612 to 640", ""]]);
+});
+
 /** platform/staff-interface/results#Results not released */
 test("the page says whether a candidate has seen a score", async () => {
   const lead = (host: HTMLElement) =>

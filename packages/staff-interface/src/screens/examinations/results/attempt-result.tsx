@@ -19,7 +19,7 @@ import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
-import { localTimeZone } from "../../../time/time-zone.ts";
+import { localTimeZone } from "@provatia/player-components/time-zone";
 import { offeredPath } from "../offered.ts";
 import { CutShort } from "./cut-short.tsx";
 import { AwaitedScores } from "./engine-outcomes.tsx";

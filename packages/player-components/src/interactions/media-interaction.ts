@@ -51,34 +51,34 @@ function isLanguageTag(text: string): boolean {
  * The media interaction: an audio or a video the candidate plays, whose plays
  * the response counts. A play counts once the media goes on, and neither while
  * it is still to load nor where the device cannot play it, each of which is
- * told; so a play left unfinished, as when the candidate leaves the item, counts
- * all the same; the component offers no control that seeks, and a play paused
- * goes on from where it stopped, without counting again. Once `max-plays` plays
- * are counted, no control starts another. Each play counted is shown in the
- * response and reported with a `MediaPlayedEvent` rather than a
+ * told; so a play left unfinished, as when the candidate leaves the item,
+ * counts all the same; the component offers no control that seeks, and a play
+ * paused goes on from where it stopped, without counting again. Once
+ * `max-plays` plays are counted, no control starts another. Each play counted
+ * is shown in the response and reported with a `MediaPlayedEvent` rather than a
  * `ResponseChangedEvent`, since the kernel counts the plays itself, and the
  * count the host then gives the response stands. The media starts on its own
- * where `autostart` is true, the
- * interaction offers the candidate a control that pauses it, and the browser
- * allows it; without that control it waits for the candidate to play it, as
- * WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of audio and of moving content
- * that start automatically, from a control that starts it, whose play is the
- * one `autostart` asked for. Where the browser refuses to start it, the control
- * that plays it does, and the candidate is told so. It plays again on its own after each play where `loop` is
- * true, while plays remain. The `autoplay` and `loop` of the media element
- * itself are not followed. The plays counted are shown beside the controls.
+ * where `autostart` is true, the interaction offers the candidate a control
+ * that pauses it, and the browser allows it; without that control it waits for
+ * the candidate to play it, as WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of
+ * audio and of moving content that start automatically, from a control that
+ * starts it, whose play is the one `autostart` asked for. Where the browser
+ * refuses to start it, the control that plays it does, and the candidate is
+ * told so. It plays again on its own after each play where `loop` is true,
+ * while plays remain. The `autoplay` and `loop` of the media element itself are
+ * not followed. The plays counted are shown beside the controls.
  *
- * The controls are those `data-qti-media-player-controls` of the QTI 3
- * shared vocabulary names, as {@link mediaPlayerVocabulary} reads them: a
- * control that plays and pauses the media; one that returns it to its
- * start, which begins another play; a list of a video's caption and
- * subtitle tracks, each named by its language in the locale's, from which
- * the candidate shows one or none; and a toggle that shows a video's
- * descriptions beneath it, in a live region that announces each. A play
- * the candidate starts or resumes begins after the vocabulary's pause
- * delay, a pause the candidate makes ends after its pause duration, and
- * the control pauses a play no more often than its pause count allows.
- * Whatever the controls, the volume of the media stands among them.
+ * The controls are those `data-qti-media-player-controls` of the QTI 3 shared
+ * vocabulary names, as {@link mediaPlayerVocabulary} reads them: a control that
+ * plays and pauses the media; one that returns it to its start, which begins
+ * another play; a list of a video's caption and subtitle tracks, each named by
+ * its label, or else by its language in the locale's, from which the candidate
+ * shows one or none; and a toggle that shows a video's descriptions beneath it,
+ * in a live region that announces each. A play the candidate starts or resumes
+ * begins after the vocabulary's pause delay, a pause the candidate makes ends
+ * after its pause duration, and the control pauses a play no more often than
+ * its pause count allows. Whatever the controls, the volume of the media stands
+ * among them.
  */
 class ProvatiaMediaInteraction extends InteractionElement {
   static override styles = [

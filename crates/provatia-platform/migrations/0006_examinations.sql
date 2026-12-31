@@ -487,7 +487,8 @@ GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 -- result_revision, so that a rank is computed without the kernel. A release
 -- waits for the score of each test outcome of awaiting_outcomes, as of that
 -- revision, and for a rescoring where processing_stopped: the kernel stopped
--- the processing of an item, or of the test, at the bound on its work.
+-- the processing of an item, or of the test, at the bound on its work, or could
+-- not read an answer that the test scores.
 -- sections_cut_short names the sections that a failure of their CAT engine
 -- ended early, and silences the times in which nothing was heard of its
 -- candidate, as the kernel's event that it is completed gives them, both of
