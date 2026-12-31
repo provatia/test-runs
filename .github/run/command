@@ -1,0 +1,16 @@
+git fetch -q origin 31c1afbc54 2>/dev/null; true; python3 - <<'E'
+import re
+p='crates/provatia-authoring/src/questions/typed.rs'
+s=open(p).read()
+i=s.index('fn ways(text: &str) -> Vec<String> {'); j=s.index('/// `typed`, a text as a keyboard types it, and as a word')
+s=s[:i]+'''fn ways(text: &str) -> Vec<String> {
+    let mut ways = vec![text.to_owned()];
+    ways.extend(set(&as_typed(text)));
+    ways
+}
+
+'''+s[j:]
+s=s.replace('[-{DASHES}]\\\\s*"','[-{DASHES}]"').replace('\\\\+?\\\\s*"','\\\\+?"').replace('[-+{DASHES}]?\\\\s*(','[-+{DASHES}]?(')
+open(p,'w').write(s)
+E
+git diff --stat; cargo test --locked --no-fail-fast -p provatia-authoring
