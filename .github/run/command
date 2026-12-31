@@ -1,0 +1,36 @@
+plain() { sed 's/\x1b\[[0-9;]*m//g'; }
+says() { plain | grep -E "^ *(×|✘)|Test Files|Tests |^ *[0-9]+ (passed|failed|flaky)|Error:|Expected|Received|bytes compressed" | cut -c1-230; }
+broken() {
+  echo "== $1"; python3 -I - "$2" "$3" "$4" <<'PY'
+import sys
+p,o,n=sys.argv[1:]
+t=open(p).read(); assert t.count(o)==1,(p,o,t.count(o)); open(p,"w").write(t.replace(o,n))
+PY
+}
+K="scripts/test-with-kernel.sh pnpm --filter"
+case $SHARD in
+1)
+  scripts/check.sh code > /tmp/code.log 2>&1; echo "check.sh code ended with $?"
+  plain < /tmp/code.log | grep -E "budget|ELIFECYCLE|✖|error|FAIL|Tests |Totals" | grep -v "^the part" | cut -c1-220 | tail -40
+  pnpm --filter ./packages/attempt-controller test 2>&1 | says | tail -20
+  $K ./packages/player exec playwright test --project=code-budget --project=resume --project=small-screen --project=motion 2>&1 | says | tail -30 ;;
+2|3)
+  pnpm --filter '@provatia/player...' build 2>&1 | grep -iE " error |failed" | head
+  pnpm --filter ./packages/player-components exec vitest run --shard=$((SHARD - 1))/2 2>&1 | says | tail -40 ;;
+4)
+  pnpm --filter '@provatia/player...' build 2>&1 | grep -iE " error |failed" | head
+  $K ./packages/player exec vitest run --project=kernel 2>&1 | says | tail -40
+  broken "the focus is asked for before the question shows" packages/player/src/player.ts 'void this.updateComplete.then(() => this.#arrive());' 'void this.#arrive();'
+  $K ./packages/player exec vitest run --project=kernel test/kernel/events.test.ts 2>&1 | says | tail -10 ;;
+5)
+  pnpm build 2>&1 | grep -iE " error |failed" | head
+  $K ./packages/candidate-interface exec playwright test --project=chromium 2>&1 | says | tail -40
+  for each in candidate staff; do
+    pnpm --filter ./packages/$each-interface build-gallery 2>&1 | grep -iE " error |failed|None of" | head -3
+    scripts/test-gallery.sh packages/$each-interface --config test/pictures --grep "review|question|preview|mark|result" 2>&1 | says | sort -u | tail -40
+  done
+  broken "the page keeps the focus on its heading" packages/candidate-interface/src/entry/accepted-code/player-pages.ts 'shown.focusQuestion();' ''
+  pnpm --filter @provatia/candidate-interface build 2>&1 | grep -iE " error |failed" | head
+  $K ./packages/candidate-interface exec playwright test --project=chromium accessibility 2>&1 | says | tail -12 ;;
+esac
+true
