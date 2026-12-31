@@ -21,6 +21,10 @@ use crate::support::{
 /// What opens a transaction that acts for a tenant.
 const TENANT_TRANSACTION: &str = "SET LOCAL ROLE provatia_tenant";
 
+/// What tells the write of the candidates it heard, which the kernel makes
+/// every 20 seconds beside the requests (`src/attempts/silences.rs`).
+const HEARD: &str = "WITH noted AS";
+
 /// A kernel that reaches its database through a proxy, and a client of it.
 struct Interrupted {
     client: TenantClient,
@@ -33,7 +37,7 @@ impl Interrupted {
     async fn new() -> Self {
         let installation = Installation::new().await;
         let direct = installation.database().url();
-        let (proxy, url) = CuttingProxy::before(direct, TENANT_TRANSACTION).await;
+        let (proxy, url) = CuttingProxy::before(direct, TENANT_TRANSACTION, Some(HEARD)).await;
         let kernel = installation
             .serve_with(&[(configuration::DATABASE_URL, &url)])
             .await;

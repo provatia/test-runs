@@ -2,8 +2,8 @@
  * The text of an HTML as its document shows it: each paragraph, item, and row
  * on a line of its own; a tab between two cells; the number or the letter of
  * an item before it; what stands raised or lowered in characters of that kind;
- * and a sign in the place of each picture, formula, and table that is none of
- * statements.
+ * a sign before and behind the words that look otherwise; and one in the place
+ * of each picture, formula, and table that is none of statements.
  */
 import {
   formulaOnOneLine,
@@ -11,8 +11,9 @@ import {
   scriptOnOneLine,
 } from "@provatia/player-components/formula-on-one-line";
 
+import { type Looks, looksOf, PLAIN, settleStyles } from "../../looks.ts";
+import { settledSigns, signed, unsigned } from "../marked.ts";
 import { lettersOf } from "../plain-question.ts";
-import type { LeftOut } from "../reading/marks.ts";
 import { isTick } from "../reading/table-rows.ts";
 import { formulaIn } from "./formulas.ts";
 import { behindHead, headOf } from "./heads.ts";
@@ -21,7 +22,7 @@ import { cellsOf, isLayout, tabledIn } from "./tables.ts";
 
 /** Something in the HTML that is no text. */
 export interface Loss {
-  readonly kind: LeftOut;
+  readonly kind: "picture" | "formula" | "table";
   /** The address of a picture, and what the document says that it shows. */
   readonly source?: string;
   readonly alt?: string | null;
@@ -31,7 +32,10 @@ export interface Loss {
 
 /** What was read of an HTML. */
 export interface Read {
-  /** Its text, with the sign of {@link LOSS} for each of `losses`. */
+  /**
+   * Its text, with the sign of {@link LOSS} for each of `losses`, and signs
+   * around the words that have a look.
+   */
   readonly text: string;
   readonly losses: readonly Loss[];
   /** How many pictures the RTF beside it has, if it has those of this. */
@@ -44,6 +48,7 @@ interface Setting {
   readonly font: string;
   /** Whether its spaces and line ends are shown as they are. */
   readonly isKept: boolean;
+  readonly looks: Looks;
 }
 
 /** What stands on either side of the place of a loss among those of a text. */
@@ -51,6 +56,9 @@ const HERE = "\uFFFC";
 
 /** What stands in the text for a loss, by its place. */
 export const LOSS = /\uFFFC(\d+)\uFFFC/g;
+
+/** What stands in the text for spaces that are underlined to be written on. */
+const BLANK = "____";
 
 /** Where an element begins or ends a line. */
 const EDGE = "\uFDD0";
@@ -101,20 +109,13 @@ function scriptOf(element: Element): ScriptKind | undefined {
       : undefined;
 }
 
-/** The fonts that the classes of a style sheet in `html` set. */
-function fontsIn(html: string): ReadonlyMap<string | undefined, string> {
-  return new Map(
-    Array.from(
-      html.matchAll(/\.([\w-]+)\s*\{[^{}]*?(?<![\w-])font-family:([^;{}]+)/g),
-      ([, name = "", font = ""]) => [name, font],
-    ),
-  );
-}
-
-/** The lines of `text`, whose elements begin and end some at each `EDGE`. */
-function linesIn(text: string): string {
+/**
+ * The lines of `text`, whose elements begin and end some at each `EDGE`, or of
+ * a cell.
+ */
+function linesIn(text: string, isCell = false): string {
   return (
-    text
+    settledSigns(text, isCell && !/\S[^]*[\n\uFDD0][^]*\S/.test(text))
       .split(EDGE)
       .filter((piece) => !/^ *$/.test(piece))
       // The end of a line that ends an element shows no other.
@@ -138,16 +139,18 @@ function numberIn(copied: string, item: Element): number {
 }
 
 /**
- * `words`, which stand raised or lowered in `element` behind the character
- * `before`. Neither the number of a line nor the whole of it stands beside
- * other words.
+ * `said`, which stands raised or lowered in `element` behind the character
+ * `before`, and looks as `looks` says. Neither the number of a line nor the
+ * whole of it stands beside other words.
  */
 function scripted(
   kind: ScriptKind,
-  words: string,
+  said: string,
   element: Element,
   before: string,
+  looks: Looks,
 ): string {
+  const words = unsigned(said);
   const bare = words.trim();
   const own = element.closest(`${LINES}, td, th, body`)?.textContent ?? "";
   if (
@@ -155,21 +158,33 @@ function scripted(
     lettersOf(own.trim().slice(behindHead(own.trim()))) === lettersOf(bare) ||
     /[\n\uFFFC]/.test(bare)
   ) {
-    return words;
+    return said;
   }
   // A raised letter is how people without its key write a degree.
   const written =
     kind === "sup" && /^o$/i.test(bare)
       ? "\u00b0"
       : scriptOnOneLine(kind, bare, before);
-  return words.replace(bare, () => written);
+  // Where Unicode has no characters for it, a sign stands before it there.
+  return /^[\^_]/.test(written)
+    ? words.replace(bare, () => signed(bare, { ...looks, [kind]: true }))
+    : signed(
+        words.replace(bare, () => written),
+        looks,
+      );
+}
+
+/** The last character of `text` that is no sign of a look. */
+function lastOf(text: string): string {
+  return unsigned(text.slice(-20)).at(-1) ?? "";
 }
 
 /** What is read of `html`, beside which a program copied the text `copied`. */
 export function readHtml(html: string, copied: string): Read {
   // The document of a parser runs no script and loads no picture.
-  const { body } = new DOMParser().parseFromString(html, "text/html");
-  const byClass = fontsIn(html);
+  const page = new DOMParser().parseFromString(html, "text/html");
+  const { body } = page;
+  settleStyles(page.documentElement);
   const tables = [...body.querySelectorAll("table")];
   /** Whether nothing stands beside its one table, as in a spreadsheet. */
   const isAlone =
@@ -199,16 +214,13 @@ export function readHtml(html: string, copied: string): Read {
     const style = element.getAttribute("style") ?? "";
     const [space] =
       /(?<=white-space(?:-collapse)?:\s*)[\w-]+/.exec(style) ?? [];
-    const fonts = [
-      styleOf(element).fontFamily,
-      element.getAttribute("face"),
-      byClass.get(element.classList[0]),
-    ];
+    const fonts = [styleOf(element).fontFamily, element.getAttribute("face")];
     return {
       font: fonts.find(Boolean) ?? around.font,
       isKept:
         element.localName === "pre" ||
         (space === undefined ? around.isKept : /^(?:pre|break)/.test(space)),
+      looks: looksOf(element, around.looks),
     };
   };
 
@@ -226,13 +238,16 @@ export function readHtml(html: string, copied: string): Read {
     return "";
   };
 
-  const worded = ({ data }: Text, { font, isKept }: Setting): string => {
+  const worded = ({ data }: Text, { font, isKept, looks }: Setting): string => {
     const words = isKept
       ? data.replaceAll(/\r\n?/g, "\n").replaceAll(" ", "\u00a0")
       : data.replaceAll(/[ \t]*[\r\n]\s*/g, " ");
-    return shownIn(words, font).replaceAll(HERE, () =>
+    const shown = shownIn(words, font).replaceAll(HERE, () =>
       lose({ kind: "picture" }),
     );
+    return looks.underline && /^[ \u00a0]{3,}$/.test(data)
+      ? BLANK
+      : signed(shown, looks);
   };
 
   const drawn = (picture: Element): string => {
@@ -279,14 +294,14 @@ export function readHtml(html: string, copied: string): Read {
       return [EDGE, title, EDGE, statements, EDGE].join("");
     }
     const rows = cellsOf(table, held);
-    if (!isAlone && !isLayout(rows.flat())) {
+    if (!isAlone && !isLayout(rows.flat().map(unsigned))) {
       return lose({ kind: "table" });
     }
     const isSheet = isAlone && rows.every((row) => row.length > 3);
     const lines = rows.map((row) =>
       row
         .map((cell) =>
-          isSheet && /^"|\n/.test(cell)
+          isSheet && /^"|\n/.test(unsigned(cell))
             ? `"${cell.replaceAll('"', '""')}"`
             : cell,
         )
@@ -320,24 +335,24 @@ export function readHtml(html: string, copied: string): Read {
     if (PICTURES.test(localName)) {
       return drawn(node);
     }
+    const own = settingOf(node, setting);
     const style = node.getAttribute("style") ?? "";
     const tabs = /mso-tab-count:\s*(\d+)/.exec(style)?.[1];
     if (tabs !== undefined) {
-      return "\t".repeat(Number(tabs));
+      return own.looks.underline ? BLANK : "\t".repeat(Number(tabs));
     }
-    const own = settingOf(node, setting);
     let words = "";
     for (const child of node.childNodes) {
-      words += textOf(child, own, words.at(-1) ?? before);
+      words += textOf(child, own, lastOf(words) || before);
     }
     if (/mso-list:\s*ignore/i.test(style)) {
       // A bullet says nothing, but a tick may stand there for an answer.
-      const head = words.replaceAll("\u00a0", " ").trim();
+      const head = unsigned(words).replaceAll("\u00a0", " ").trim();
       const isCounting = /[\p{L}\p{N}]/u.test(head) && head !== "o";
       return isCounting || isTick(head) ? `${head} ` : "";
     }
     if (node.matches("td, th, caption")) {
-      held.set(node, linesIn(words));
+      held.set(node, linesIn(words, node.localName !== "caption"));
       return "";
     }
     if (node instanceof HTMLTableElement) {
@@ -346,13 +361,14 @@ export function readHtml(html: string, copied: string): Read {
     const kind = scriptOf(node);
     const said =
       kind !== undefined
-        ? scripted(kind, words, node, before)
+        ? scripted(kind, words, node, before, own.looks)
         : node instanceof HTMLLIElement
           ? listed(node, words)
           : words;
     return node.matches(LINES) ? EDGE + said + EDGE : said;
   };
 
-  const text = linesIn(textOf(body, { font: "", isKept: false }, ""));
+  const setting = { font: "", isKept: false, looks: PLAIN };
+  const text = linesIn(textOf(body, setting, ""));
   return { text, losses, ranks };
 }

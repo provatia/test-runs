@@ -13,6 +13,7 @@ use serde_json::Value;
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use time::OffsetDateTime;
+use uuid::Uuid;
 
 use super::HeldNumber;
 use crate::id::{EntryId, ExaminationId, MarkId, OrganizationId, ResponseToMarkId};
@@ -73,6 +74,7 @@ macro_rules! stands_at_once {
         )
     };
 }
+pub(crate) use stands_at_once;
 
 /// The condition that a mark named `mark`, of the response `response`, of the
 /// examination `$examination`, stands, so that only a correction changes its
@@ -83,7 +85,7 @@ macro_rules! stands {
     ($examination:literal) => {
         concat!(
             "(",
-            stands_at_once!($examination),
+            crate::marking::marks::stands_at_once!($examination),
             " OR mark.adjudicated
               OR (SELECT true FROM corrections AS correction
                   WHERE correction.response_id = response.response_id
@@ -91,6 +93,28 @@ macro_rules! stands {
         )
     };
 }
+pub(crate) use stands;
+
+/// The marks that the marker of the kind `$kind` and the identifier `$marker`
+/// gave in the examination `$examination` and may still change, each as a row
+/// of `mark` with its response as `response`, with the condition that ends the
+/// statement's `FROM`.
+macro_rules! changeable {
+    ($examination:literal, $kind:literal, $marker:literal) => {
+        concat!(
+            "marks AS mark JOIN responses AS response USING (organization_id, response_id)
+             WHERE mark.examination_id = ",
+            $examination,
+            " AND mark.marked_by = ",
+            $kind,
+            " AND mark.marked_by_id = ",
+            $marker,
+            " AND mark.counts AND NOT ",
+            crate::marking::marks::stands!($examination)
+        )
+    };
+}
+pub(crate) use changeable;
 
 /// Inserts `mark` in the organisation `transaction` acts for.
 ///
@@ -202,10 +226,11 @@ pub(crate) async fn load_own(
     .await
 }
 
-/// The last mark that a marker gave in an examination and may still change,
-/// with the response it marks.
+/// A mark that a marker gave and may still change, with the response it marks.
 #[derive(Debug, sqlx::FromRow)]
-pub(crate) struct LastMark {
+pub(crate) struct GivenMark {
+    #[sqlx(rename = "mark_id")]
+    pub(crate) id: MarkId,
     #[sqlx(rename = "response_id")]
     pub(crate) response: ResponseToMarkId,
     /// The key of its item, as the result names it.
@@ -221,31 +246,33 @@ pub(crate) struct LastMark {
     /// A value for each outcome.
     #[sqlx(rename = "outcome_values", json)]
     pub(crate) values: OutcomeValues,
+    /// When the marker gave it.
+    pub(crate) marked_at: OffsetDateTime,
 }
 
-/// The last mark of `marker` for a response of `examination`, of the
-/// organisation `transaction` acts for, that counts and does not stand; with
-/// `before`, the last they gave before that mark.
-pub(crate) async fn load_last(
+/// The marks of `marker` for responses of `examination`, of the organisation
+/// `transaction` acts for, that count and do not stand, the last given first:
+/// at most `limit`, and with `before` those given before that mark.
+pub(crate) async fn list_changeable(
     transaction: &mut PgConnection,
     marker: StaffActor,
     examination: ExaminationId,
-    before: Option<MarkId>,
-) -> Result<Option<LastMark>, sqlx::Error> {
+    before: Option<Uuid>,
+    limit: i64,
+) -> Result<Vec<GivenMark>, sqlx::Error> {
     sqlx::query_as(concat!(
-        "SELECT response_id, response.item_key, response.item_title, response.item_number,
-                mark.outcome_values
-         FROM marks AS mark JOIN responses AS response USING (organization_id, response_id)
-         WHERE mark.examination_id = $4 AND mark.marked_by = $1 AND mark.marked_by_id = $2
-           AND mark.counts AND ($3::uuid IS NULL OR mark.mark_id < $3) AND NOT ",
-        stands!("$4"),
-        " ORDER BY mark.mark_id DESC LIMIT 1"
+        "SELECT mark.mark_id, response_id, response.item_key, response.item_title,
+                response.item_number, mark.outcome_values, mark.marked_at
+         FROM ",
+        changeable!("$4", "$1", "$2"),
+        " AND ($3::uuid IS NULL OR mark.mark_id < $3) ORDER BY mark.mark_id DESC LIMIT $5"
     ))
     .bind(marker.kind())
     .bind(marker.uuid())
     .bind(before)
     .bind(examination)
-    .fetch_optional(transaction)
+    .bind(limit)
+    .fetch_all(transaction)
     .await
 }
 

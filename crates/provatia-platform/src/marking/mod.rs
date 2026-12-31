@@ -33,7 +33,9 @@ use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
 
 use self::markers::may_mark;
+use self::marks::changeable;
 use crate::examinations::entries::given_scores::LEFT_TO_THE_REQUEST;
+use crate::examinations::entries::unreleased;
 use crate::id::{EntryId, ExaminationId, OrganizationId, ResponseToMarkId};
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
@@ -559,6 +561,44 @@ pub(crate) async fn list_examinations_to_mark(
         " AND ($2::uuid IS NULL OR response.examination_id > $2)
          ORDER BY response.examination_id LIMIT $3",
     ))
+    .bind(marker.uuid())
+    .bind(page.after())
+    .bind(page.rows_to_fetch())
+    .fetch_all(transaction)
+    .await
+}
+
+/// The examinations of the organisation `transaction` acts for in which
+/// `marker` may still change a mark and of which no response awaits one that
+/// they may give, the newest first: those of `page` and the first of the next.
+/// One without a result to release, where every mark stands, is passed over
+/// before a mark of it is read.
+pub(crate) async fn list_examinations_marked(
+    transaction: &mut PgConnection,
+    marker: StaffActor,
+    page: PageRequest,
+) -> Result<Vec<ExaminationId>, sqlx::Error> {
+    sqlx::query_scalar(concat!(
+        "SELECT listed.examination_id FROM examinations AS listed
+         WHERE ($3::uuid IS NULL OR listed.examination_id < $3)
+           AND (SELECT true FROM entries
+                WHERE entries.examination_id = listed.examination_id AND ",
+        unreleased!(),
+        " LIMIT 1) IS NOT NULL
+           AND (SELECT true FROM ",
+        changeable!("listed.examination_id", "$1", "$2"),
+        " LIMIT 1) IS NOT NULL
+           AND ",
+        may_mark!("listed.examination_id", "$2"),
+        " AND (SELECT true FROM responses AS response
+               WHERE response.examination_id = listed.examination_id AND ",
+        awaits_mark!(),
+        " AND NOT ",
+        awaits_another!("$2"),
+        " LIMIT 1) IS NULL
+         ORDER BY listed.examination_id DESC LIMIT $4",
+    ))
+    .bind(marker.kind())
     .bind(marker.uuid())
     .bind(page.after())
     .bind(page.rows_to_fetch())

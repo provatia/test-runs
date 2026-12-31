@@ -131,6 +131,13 @@ async fn no_answer_to_a_marker_names_the_candidate_the_entry_the_attempt_or_the_
             409,
         ),
         (Method::GET, format!("/v1/responses/{written}"), None, 200),
+        (Method::GET, "/v1/examinations-marked".to_owned(), None, 200),
+        (
+            Method::GET,
+            format!("/v1/examinations/{examination}/own-marks"),
+            None,
+            200,
+        ),
         (
             Method::PUT,
             format!("/v1/responses/{written}/own-mark"),

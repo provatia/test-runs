@@ -28,6 +28,7 @@
     "@playwright/test": "catalog:",
     "@provatia/browser-testing": "workspace:*",
     "@provatia/kernel-testing": "workspace:*",
+    "@provatia/tokens": "workspace:*",
     "@vitest/browser-playwright": "catalog:"
   }
 }

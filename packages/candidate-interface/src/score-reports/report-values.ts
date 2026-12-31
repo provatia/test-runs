@@ -8,15 +8,23 @@ import type {
   CandidateOutcome,
   LookedUpReport,
 } from "@provatia/platform-client";
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 
 import type { Language } from "../locales/locale.ts";
 import { REPORT_STRINGS } from "../locales/report.ts";
 import { SCORE_STRINGS } from "../locales/score.ts";
-import { measureOf, outcomeLabel, shownValue } from "../page/outcome-value.ts";
+import {
+  measureAmong,
+  outcomeLabel,
+  shownValue,
+} from "../page/outcome-value.ts";
+import { grouped } from "../page/symbols.ts";
 import { valueList } from "../page/value-list.ts";
 
-type IssuedReport = Extract<LookedUpReport, { readonly state: "issued" }>;
+export type IssuedReport = Extract<
+  LookedUpReport,
+  { readonly state: "issued" }
+>;
 
 /** `instant` as `format` writes it, and the time zone it is written in. */
 function zoned(instant: string, format: Intl.DateTimeFormat): string {
@@ -47,7 +55,7 @@ export function zonedTime(instant: string, language: Language): string {
 function valueOf(outcome: CandidateOutcome, language: Language): string {
   const { value } = outcome;
   const shown = value === undefined ? "–" : shownValue(value, language);
-  return `${shown} ${measureOf(outcome, language)}`.trim();
+  return `${shown} ${measureAmong(outcome, language)}`.trim();
 }
 
 /**
@@ -73,12 +81,16 @@ function written(text: string): TemplateResult {
   return html`<span lang="">${text}</span>`;
 }
 
-/** What `report` shows: its values, its outcomes, and when it was issued. */
+/**
+ * What `report` shows: its values, its outcomes, when it was issued, and which
+ * one it took the place of.
+ */
 export function reportValues(
   language: Language,
   report: IssuedReport,
 ): TemplateResult {
   const words = REPORT_STRINGS[language];
+  const { replaces } = report;
   return html`${valueList(
       detailsOf(report, language).map(([label, value, isWritten]) => [
         label,
@@ -92,5 +104,15 @@ export function reportValues(
         valueOf(outcome, language),
       ]),
     )}
-    <p>${`${words.issued}: ${zonedTime(report.issued_at, language)}`}</p>`;
+    <p>${`${words.issued}: ${zonedTime(report.issued_at, language)}`}</p>
+    ${
+      replaces === undefined
+        ? nothing
+        : html`<p>
+            ${words.replaces(
+              grouped(replaces.number),
+              zonedDate(replaces.withdrawn_at, language),
+            )}
+          </p>`
+    }`;
 }

@@ -14,7 +14,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?action=examination.publish" | jq 
 { "action": "examination.publish", "resource": "exm_01mabnsjkre4ws4yawmnfhkjm9" }
 ```
 
-A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for an outcome a CAT engine left out, and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, so a client that follows the trail reads those minutes again.
+A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for an outcome a CAT engine left out, and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, and that of an import 12 to 13, so a client that follows the trail reads those minutes again.
 
 `actor`, `action`, and `resource` limit the list to the records with that value, and `from` and `to`, each an RFC 3339 time, to those recorded at `from` or later and before `to`. Rina's records of the last hour:
 

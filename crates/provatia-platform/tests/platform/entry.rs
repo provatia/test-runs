@@ -87,6 +87,7 @@ async fn an_access_code_accepted_makes_the_entry_wait_and_gives_an_entry_token()
             "part_schedule": [],
             "attempts": 0,
             "attempt_limit": 1,
+            "test_described": false,
             "to_pass": [],
         })
     );
@@ -466,6 +467,51 @@ async fn a_code_of_an_entry_whose_last_attempt_staff_terminated_admits_to_no_oth
 
     assert_eq!(refusal, "attempt_terminated");
     assert_eq!(held(&instance).await, (vec!["completed".to_owned()], 0, 0));
+}
+
+/// A rescoring gave a cancelled result another score, or has the score awaited
+/// again, which counts as 0 until then.
+///
+/// platform/results-release#Attempt left after a cancelled result
+/// platform/results-release#Cancelled on a score that is awaited again
+#[tokio::test]
+async fn a_cancelled_result_is_offered_again_on_another_score_and_keeps_nobody_from_an_attempt() {
+    let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
+    // An attempt is made and rescored in a kernel, which this suite runs without.
+    for statement in [
+        "UPDATE examinations SET candidates_read = 'score', candidates_may_cancel = true",
+        "UPDATE entries SET state = 'completed'",
+        r#"INSERT INTO entry_attempts
+             (organization_id, attempt_id, entry_id, started_at, completed_at, result_revision,
+              numeric_outcomes, outcomes_digest, chosen, cancelled_values)
+         SELECT organization_id, 'att_01m92pkxv0e2gsdxbq5m1vj0hw', entry_id, now(), now(), 2,
+                '{ "READING": 0 }', '', 'cancelled', '{ "READING": 5 }' FROM entries"#,
+    ] {
+        run(&instance, statement).await;
+    }
+    let entered = async || {
+        let entered = enter(&instance, &entries[0].1).await;
+        assert_eq!(entered.status(), StatusCode::CREATED, "{}", entered.text());
+        let entry = entered.json::<Value>()["candidate_entry"].clone();
+        (entry["state"].clone(), entry["result_choice"].clone())
+    };
+
+    let with_no_attempt_left = entered().await;
+    run(&instance, "UPDATE examinations SET attempt_limit = 2").await;
+    let with_one_left = entered().await;
+    run(
+        &instance,
+        "UPDATE entry_attempts SET awaiting_outcomes = '{READING}', numeric_outcomes = '{}'",
+    )
+    .await;
+    let awaiting = entered().await;
+
+    assert_eq!(
+        with_no_attempt_left,
+        (json!("completed"), json!("reopened"))
+    );
+    assert_eq!(with_one_left, (json!("waiting"), json!("reopened")));
+    assert_eq!(awaiting, (json!("waiting"), json!("cancelled")));
 }
 
 /// platform/admission#Candidate arrives late

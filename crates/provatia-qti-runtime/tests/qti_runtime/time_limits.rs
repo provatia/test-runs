@@ -957,3 +957,96 @@ fn an_attempt_the_candidate_ends_late_through_its_interaction_ends_the_test() {
         .expect("late submission is allowed");
     assert_eq!(session.state(), TestState::Closed);
 }
+
+/// A test part `identifier` of the item `item`, navigated in linear mode, with
+/// `limits`.
+fn limited_part(identifier: &str, limits: &str, item: &str) -> String {
+    let held = section(&format!("S-{item}"), &item_ref(item, ""));
+    test_part(
+        identifier,
+        ["linear", "individual"],
+        &(limits.to_owned() + &held),
+    )
+}
+
+/// kernel/candidate-session#End weeks after the time limits of the test parts
+#[test]
+fn the_time_limits_of_the_part_and_of_those_after_it_end_the_session_together() {
+    let limit = |seconds: u32| format!(r#"<qti-time-limits max-time="{seconds}"/>"#);
+    let content = points(&[
+        limited_part("P1", &limit(100), "I1"),
+        limited_part("P2", &limit(200), "I2"),
+        limited_part("P3", &limit(400), "I3"),
+    ]);
+    let mut session = TestSession::new(&content, at(0), 5);
+    session.begin(&content, at(0)).expect("I1 begins");
+    assert_eq!(session.latest_end(&content, at(0)), Some(at(700_000)));
+    assert_eq!(
+        session.latest_end(&content, at(30_000)),
+        Some(at(700_000)),
+        "the time in the part has passed"
+    );
+    session
+        .grant_time(
+            &content,
+            at(30_000),
+            &Identifier::from_static("P3"),
+            Duration::from_secs(50),
+        )
+        .expect("the third part is ahead");
+    assert_eq!(session.latest_end(&content, at(30_000)), Some(at(750_000)));
+    session
+        .suspend(&content, at(40_000))
+        .expect("the session is suspended");
+    assert_eq!(
+        session.latest_end(&content, at(90_000)),
+        Some(at(800_000)),
+        "were it resumed after 50 seconds"
+    );
+    session
+        .resume(&content, at(90_000))
+        .expect("the session is resumed");
+    session
+        .navigate(&content, at(95_000), Move::Next)
+        .expect("the second part follows");
+    assert_eq!(
+        session.latest_end(&content, at(95_000)),
+        Some(at(745_000)),
+        "what was left of the first part is gone"
+    );
+}
+
+/// kernel/candidate-session#End after a test part without a time limit
+#[test]
+fn a_part_that_nothing_ends_leaves_the_session_without_a_latest_end() {
+    let limit = r#"<qti-time-limits max-time="100"/>"#;
+    let late = r#"<qti-time-limits max-time="100" allow-late-submission="true"/>"#;
+    for (of_the_test, second, latest) in [
+        ("", "", None),
+        ("", late, None),
+        (late, "", None),
+        (limit, "", Some(at(100_000))),
+    ] {
+        let named = format!("{of_the_test}, {second}");
+        let content = points(&[
+            of_the_test.to_owned() + &limited_part("P1", limit, "I1"),
+            limited_part("P2", second, "I2"),
+            limited_part("P3", limit, "I3"),
+        ]);
+        let mut session = TestSession::new(&content, at(0), 5);
+        session.begin(&content, at(0)).expect("I1 begins");
+        assert_eq!(session.latest_end(&content, at(0)), latest, "{named}");
+        for item in ["I2", "I3"] {
+            assert_eq!(session.latest_end(&content, at(10_000)), latest, "{named}");
+            session
+                .navigate(&content, at(10_000), Move::Next)
+                .expect("the next part follows");
+            assert_eq!(standing(&session, &content).as_deref(), Some(item));
+        }
+        assert_eq!(
+            session.latest_end(&content, at(10_000)),
+            latest.or(Some(at(110_000))),
+            "{named}: in the last part"
+        );
+    }
+}
