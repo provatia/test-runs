@@ -155,14 +155,12 @@ impl<'m, 's> TestVariables<'m, 's> {
                     .and_then(|index| structure.inclusions.get(index))
                     .map(|including| including.name);
                 let variables = items(referrer, &reference.href)?;
-                // Of two mappings to one name, the first names it.
-                let mappings = reference.variable_mappings.iter().rev().map(|mapping| {
-                    let source = mapping.source_identifier.as_str();
-                    (mapping.target_identifier.as_str(), source)
-                });
+                let mapped = reference.mapped_outcomes().into_iter();
                 let referenced = ReferencedItem {
                     variables,
-                    mapped: mappings.collect(),
+                    mapped: mapped
+                        .map(|(name, outcome)| (name.as_str(), outcome.as_str()))
+                        .collect(),
                 };
                 Some((reference.identifier.as_str(), referenced))
             })
