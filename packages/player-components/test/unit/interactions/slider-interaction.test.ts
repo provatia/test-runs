@@ -5,6 +5,7 @@ import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import {
   MODALITIES,
   reach,
+  scrollFrom,
   slide,
   tapAt,
 } from "@provatia/player-testing/modalities";
@@ -129,6 +130,26 @@ test("a pointer that went down elsewhere and comes up over the range answers not
   await send("mouseReleased", range);
   expect(released).toHaveBeenCalledOnce();
   expect(reported).toEqual(new Map());
+});
+
+/** player/rendering#Page scrolled past a slider */
+test("a finger that scrolls the page from the range leaves the slider without an answer, and one given as it is", async () => {
+  const { component, range, reported } = await placeRange(MOONS);
+  await scrollFrom(range, 0.4);
+  expect(reported).toEqual(new Map());
+  expect(range.value).toBe("0");
+  await component.updateComplete;
+  expect(component.shadowRoot?.querySelector("output")?.textContent).toBe(
+    "No answer",
+  );
+
+  range.focus();
+  await userEvent.keyboard("{ArrowRight}");
+  const answer = { base: { integer: 2 } };
+  expect(reported.get("RESPONSE")).toEqual(answer);
+  await scrollFrom(range, 0.9);
+  expect(reported.get("RESPONSE")).toEqual(answer);
+  expect(range.value).toBe("2");
 });
 
 /** The labels of the scale of `component`, in the order of the page. */

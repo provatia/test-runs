@@ -50,15 +50,18 @@ pub(crate) async fn described_item(
     held: &HeldResponse,
 ) -> Result<(ScoredItem, Arc<ContentDescription>), ApiError> {
     let failed = |error| kernel::failure(&error);
-    let (delivery, item) = super::scored_item(client, held).await.map_err(failed)?;
-    let delivery = client.get_delivery(&delivery).await.map_err(failed)?;
-    let version = version_of_scores(&item, &delivery.replacements);
+    let result = client.get_result_scores(&held.attempt).await;
+    let result = result.map_err(failed)?;
+    let item = super::item_of(&result, &held.key).map_err(failed)?;
+    let delivery = client.get_delivery(&result.delivery).await;
+    let delivery = delivery.map_err(failed)?;
+    let version = version_of_scores(item, &delivery.replacements);
     let described = state
         .descriptions
         .of_item(client, organization, (&item.item, version))
         .await
         .map_err(failed)?;
-    Ok((item, described))
+    Ok((item.clone(), described))
 }
 
 /// The version of `item`, of a delivery whose rescorings put `replacements` in

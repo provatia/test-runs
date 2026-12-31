@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="instructions-486f945b60e381a7" title="Petunjuk" adaptive="false" time-dependent="false" xml:lang="id" data-questions="0">
+    identifier="instructions-f5eeab85961b4863" title="Petunjuk (Instructions)" adaptive="false" time-dependent="false" xml:lang="id" data-questions="0">
   <qti-item-body>
-    <p>Waktu bagian berikutnya berjalan setelah Anda melanjutkan dari halaman ini.</p>
+    <p xml:lang="id">Waktu bagian berikutnya berjalan setelah Anda melanjutkan dari halaman ini.</p>
+    <p xml:lang="en">The time of the next part runs once you go on from this page.</p>
   </qti-item-body>
 </qti-assessment-item>

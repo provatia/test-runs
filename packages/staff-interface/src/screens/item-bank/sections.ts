@@ -51,19 +51,39 @@ export function isLimited(limits: Limits): boolean {
 }
 
 /**
- * The title of `part`, one of `parts`, where it says more than that of its
- * first section, which the editor of a test gives a test part.
+ * The title `title` of a test part whose sections have `titles`, where it says
+ * more than these, which the assessment platform joins for a part without one
+ * (`specs/platform/test-assembly` "Title of a test part").
  */
+export function ownTitle(
+  title: string | undefined,
+  titles: readonly string[],
+): string | undefined {
+  const joined = titles.join(", ");
+  const isJoined =
+    title === joined ||
+    (title?.endsWith("…") === true && joined.startsWith(title.slice(0, -1)));
+  return isJoined ? undefined : title;
+}
+
+/** The title of `part`, one of `parts`, where a page says it above its sections. */
 export function partTitle(
   part: {
     readonly title?: string | undefined;
-    readonly sections: readonly { readonly title: string }[];
+    readonly sections: readonly {
+      readonly title: string;
+      readonly depth?: number;
+    }[];
   },
   parts: readonly unknown[],
 ): string | undefined {
-  return parts.length === 1 || part.title === part.sections[0]?.title
+  const outer = part.sections.filter(({ depth = 0 }) => depth === 0);
+  return parts.length === 1
     ? undefined
-    : part.title;
+    : ownTitle(
+        part.title,
+        outer.map(({ title }) => title),
+      );
 }
 
 /** The time limits of what is held to both `one` and `other`. */
@@ -101,14 +121,14 @@ function withoutRepeated(sections: readonly Row[]): readonly Row[] {
 
 /** The rows of `part`, one of `parts`, and of its sections. */
 function rowsOf(part: Part, parts: readonly Part[]): readonly Row[] {
-  const { identifier, title = identifier, time_limits: limits } = part;
+  const { time_limits: limits } = part;
   const isOne = part.sections.filter(({ depth }) => depth === 0).length === 1;
   const isListed =
     partTitle(part, parts) !== undefined ||
     (parts.length > 1 && !isOne && isLimited(limits));
   const listed = isListed
     ? [
-        { ...part, title, depth: 0 },
+        { ...part, depth: 0 },
         ...part.sections.map((each) => ({ ...each, depth: each.depth + 1 })),
       ]
     : part.sections.map((each) =>

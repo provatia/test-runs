@@ -60,7 +60,8 @@
     }
   },
   "edition": {
-    "edition": "JFT-Basic from August 2026, which assesses A1, A2.1, and A2.2",
+    "id": "JFT-Basic sejak Agustus 2026, yang menilai A1, A2.1, dan A2.2",
+    "en": "JFT-Basic from August 2026, which assesses A1, A2.1, and A2.2",
     "cites": [
       {
         "document": "JFA",
@@ -133,11 +134,11 @@
       "read": [
         {
           "outcome": "SCORE",
-          "label": "Total, perkiraan simulasi (simulation estimate)"
+          "label": "Total"
         },
         {
           "outcome": "JFT_SCALED_LEVEL",
-          "label": "Assessment result, perkiraan simulasi (simulation estimate)"
+          "label": "Assessment result"
         }
       ],
       "cites": [
@@ -158,19 +159,19 @@
       "read": [
         {
           "outcome": "SCRIPT",
-          "label": "Script and Vocabulary, correct answers, perkiraan simulasi (simulation estimate)"
+          "label": "Script and Vocabulary, correct answers"
         },
         {
           "outcome": "CONVERSATION",
-          "label": "Conversation and Expression, correct answers, perkiraan simulasi (simulation estimate)"
+          "label": "Conversation and Expression, correct answers"
         },
         {
           "outcome": "LISTENING",
-          "label": "Listening Comprehension, correct answers, perkiraan simulasi (simulation estimate)"
+          "label": "Listening Comprehension, correct answers"
         },
         {
           "outcome": "READING",
-          "label": "Reading Comprehension, correct answers, perkiraan simulasi (simulation estimate)"
+          "label": "Reading Comprehension, correct answers"
         }
       ],
       "cites": [

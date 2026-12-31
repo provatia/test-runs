@@ -3,7 +3,7 @@ import type { Entered } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
 import { enter } from "../../../src/entry/api.ts";
-import { shownSoon } from "../../../src/entry/pages.ts";
+import { shownAhead } from "../../../src/entry/pages.ts";
 import { ENGLISH } from "../../../src/locales/first/english.ts";
 import { INDONESIAN } from "../../../src/locales/first/indonesian.ts";
 import {
@@ -148,11 +148,24 @@ test("whoever enters the code of a later session reads when it begins, and in wh
   vi.setSystemTime(new Date(2027, 0, 16, 8));
   const opensAt = new Date(2027, 0, 16, 13).toISOString();
   expect([
-    ENGLISH.entry.notOpen(shownSoon(opensAt, "en"), "Bandung 2"),
-    INDONESIAN.entry.notOpen(shownSoon(opensAt, "id"), "Bandung 2"),
+    ENGLISH.entry.notOpen(shownAhead(opensAt, "en"), "Bandung 2"),
+    INDONESIAN.entry.notOpen(shownAhead(opensAt, "id"), "Bandung 2"),
   ]).toEqual([
-    "Your turn is from 13:00, in the room Bandung 2. Enter the code again then.",
-    "Giliran Anda mulai 13.00, di ruang Bandung 2. Masukkan kodenya lagi saat itu.",
+    "Your turn is from 13:00, in 5 hours, in the room Bandung 2. Enter the code again then.",
+    "Giliran Anda mulai 13.00, dalam 5 jam, di ruang Bandung 2. Masukkan kodenya lagi saat itu.",
+  ]);
+  expect(
+    [
+      new Date(2027, 0, 16, 7, 59),
+      new Date(2027, 0, 16, 8, 20),
+      new Date(2027, 0, 17, 9),
+      new Date(2027, 0, 20, 8),
+    ].map((opens) => shownAhead(opens.toISOString(), "en")),
+  ).toEqual([
+    "07:59, in 1 minute",
+    "08:20, in 20 minutes",
+    "Jan 17, 2027, 09:00, in 25 hours",
+    "Jan 20, 2027, 08:00, in 4 days",
   ]);
 });
 

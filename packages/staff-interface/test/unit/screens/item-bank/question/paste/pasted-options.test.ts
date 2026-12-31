@@ -69,12 +69,14 @@ test("letters behind what asks for them are options, and those amid other words 
       ...["1. Is it red? A. Yes B. No", "2. Compare a. rust and b. gold"],
       ...["3. Which of (a) rust, (b) gold and (c) lead is red?", "a. rust"],
       ...["b. gold", "4. Who was it? A. Gen. A. Yani B. M. Hatta"],
+      "5. It is by: a. A. Navis b. B. Rahardjo c. C. Noer",
     ),
   ).toEqual([
     "Is it red? | A Yes, B No | ?",
     "unread: Compare a. rust and b. gold",
     "Which of (a) rust, (b) gold and (c) lead is red? | A rust, B gold | ?",
     "Who was it? | A Gen. A. Yani, B M. Hatta | ?",
+    "It is by: | A A. Navis, B B. Rahardjo, C C. Noer | ?",
   ]);
 });
 
@@ -85,6 +87,7 @@ test("a letter with a full stop within the words of an option is of these words"
     ["bacteria E. coli", "a virus", "yeast", "a worm"],
     ["Budi Darma", "Ahmad Tohari", "Pramoedya", "Prof. E. S. Suryadi"],
     ["Gen. A. Yani", "M. Hatta", "Gen. A. H. Nasution"],
+    ["yeast", "Gen. D. I. Panjaitan", "Prof. E. S. Suryadi"],
   ]) {
     const letters = options.map((words, at) => ["ABCD".charAt(at), words]);
     const told = letters.map((each) => each.join(" ")).join(", ");
@@ -103,7 +106,26 @@ test("a letter with a full stop within the words of an option is of these words"
   }
 });
 
-/** platform/staff-interface/questions#Letter that may be of an option */
+/** platform/staff-interface/questions#Letter that ends an option beside another */
+test("a letter that ends the words of an option is of these where another option stands beside it", () => {
+  expect(
+    read(
+      ...["1. Which is it?", "A. Vitamin A.\tC. Vitamin C."],
+      ...["B. Vitamin B.\tD. Vitamin E.", "2. Which of (a) to (d) are red?"],
+      ...["A. (a) and (b)\tC. (b) and (c)", "B. (a) and (c)\tD. (c) and (d)"],
+      ...["3. Which of (a) and (b) is red?", "(A) only (a) (B) only (b)"],
+    ),
+  ).toEqual([
+    "Which is it? | A Vitamin A., B Vitamin B., C Vitamin C., D Vitamin E. | ?",
+    "Which of (a) to (d) are red? | A (a) and (b), B (a) and (c), C (b) and (c), D (c) and (d) | ?",
+    "Which of (a) and (b) is red? | A only (a), B only (b) | ?",
+  ]);
+});
+
+/**
+ * platform/staff-interface/questions#Letter that may be of an option
+ * platform/staff-interface/questions#Columns that a name may stand in
+ */
 test("a question is named where a letter within its options leaves open which they are", () => {
   for (const options of [
     ["A. Gen. A. Yani C. M. Hatta", "B. Sudirman"],
@@ -111,6 +133,13 @@ test("a question is named where a letter within its options leaves open which th
     ["A. Budi", "B. General D. I. Panjaitan", "C. Tono"],
     ["A. bacteria E. coli B. a virus C. yeast D. a worm"],
     ["A. Block B. Floor 2 B. Station Road C. Mill Lane"],
+    ["A. bacteria E. coli D. yeast", "B. a virus E. a worm", "C. a mould"],
+    ["A. Vitamin K. D. iron", "B. Vitamin C. E. zinc", "C. rust"],
+    ["A. Vitamin K. C. iron", "B. rust"],
+    ["A. Vitamin C. C. iron", "B. rust D. zinc"],
+    ["A. rust B. zinc", "C. Vitamin A. D. iron"],
+    ["A. yeast C. bacteria E. coli", "B. a virus D. a worm"],
+    ["A. Vitamin B. D. Vitamin D.", "B. rust (a) E. (b) and (d)", "C. (a)"],
   ]) {
     expect(read("1. Which is it?", ...options, "Answer: A")).toEqual([
       expect.stringMatching(/^unread: Which is it\? A\. /),

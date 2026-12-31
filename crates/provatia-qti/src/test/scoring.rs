@@ -10,7 +10,6 @@ use super::{
     AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentTest, Controls,
     SectionMember, TestPart, TestPartSection,
 };
-use crate::extension::Include;
 use crate::processing::{OutcomeRule, Rule, SetValue};
 use crate::simple_types::Identifier;
 use crate::variables::{BaseType, OutcomeDeclaration};
@@ -383,9 +382,9 @@ impl<I: Eq> Comparing<'_, '_, I> {
                 .zip(&corrected)
                 .all(|(member, other)| member.is_as(other));
         if !in_step {
-            let questions = |members: &[Held<'_>]| -> BTreeSet<Option<Identifier>> {
-                let held = members.iter().filter(|member| member.is_question());
-                held.map(|member| member.identifier().cloned()).collect()
+            let questions = |members: &[Held<'_>]| -> BTreeSet<Identifier> {
+                let held = (members.iter()).filter(|member| matches!(member, Held::Item(_)));
+                held.map(|member| member.identifier().clone()).collect()
             };
             let kind = if questions(&delivered) == questions(&corrected) {
                 TestDifferenceKind::Arrangement
@@ -396,13 +395,10 @@ impl<I: Eq> Comparing<'_, '_, I> {
         }
         let corrected: BTreeMap<&Identifier, Held<'_>> = corrected
             .into_iter()
-            .filter_map(|member| Some((member.identifier()?, member)))
+            .map(|member| (member.identifier(), member))
             .collect();
         for member in delivered {
-            let other = member
-                .identifier()
-                .and_then(|identifier| corrected.get(identifier));
-            match (member, other) {
+            match (member, corrected.get(member.identifier())) {
                 (Held::Item(delivered), Some(Held::Item(corrected))) => {
                     self.item_ref(delivered, corrected, place);
                 }
@@ -539,7 +535,6 @@ enum Held<'a> {
     Item(&'a AssessmentItemRef),
     Section(&'a AssessmentSection),
     SectionRef(&'a AssessmentSectionRef),
-    Include(&'a Include<SectionMember>),
 }
 
 impl<'a> Held<'a> {
@@ -555,36 +550,23 @@ impl<'a> Held<'a> {
             SectionMember::ItemRef(item_ref) => Self::Item(item_ref),
             SectionMember::Section(section) => Self::Section(section),
             SectionMember::SectionRef(section_ref) => Self::SectionRef(section_ref),
-            SectionMember::Include(include) => Self::Include(include),
         }
     }
 
-    /// The identifier that no other member of the test has, if it has one.
-    fn identifier(&self) -> Option<&'a Identifier> {
+    /// The identifier that no other member of the test has.
+    fn identifier(&self) -> &'a Identifier {
         match self {
-            Self::Item(item_ref) => Some(&item_ref.identifier),
-            Self::Section(section) => Some(&section.identifier),
-            Self::SectionRef(section_ref) => Some(&section_ref.identifier),
-            Self::Include(_) => None,
+            Self::Item(item_ref) => &item_ref.identifier,
+            Self::Section(section) => &section.identifier,
+            Self::SectionRef(section_ref) => &section_ref.identifier,
         }
-    }
-
-    /// Whether it stands for an item: an inclusion, which the model does not
-    /// resolve, may.
-    fn is_question(&self) -> bool {
-        matches!(self, Self::Item(_) | Self::Include(_))
     }
 
     /// Whether `other` stands in its place: a member of its kind and
-    /// identifier, or the same inclusion, nothing of which can be corrected.
+    /// identifier.
     fn is_as(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Include(include), Self::Include(other)) => include == other,
-            _ => {
-                std::mem::discriminant(self) == std::mem::discriminant(other)
-                    && self.identifier() == other.identifier()
-            }
-        }
+        std::mem::discriminant(self) == std::mem::discriminant(other)
+            && self.identifier() == other.identifier()
     }
 }
 

@@ -8,7 +8,7 @@ import { userEvent } from "vitest/browser";
 import { ENGLISH } from "../../src/locales/index.ts";
 import { INDONESIAN } from "../../src/locales/indonesian.ts";
 import { accessibleNodes } from "../accessibility-tree.ts";
-import { placeAutostart } from "./placed-autostart.ts";
+import { placeAutostart } from "../placed-autostart.ts";
 
 /** player/rendering#Autostart that waits for the candidate */
 test("autostart without a control that pauses offers one that starts the media, by the keyboard, and its play is the one autostart asked for", async () => {

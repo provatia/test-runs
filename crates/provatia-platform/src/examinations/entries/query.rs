@@ -10,7 +10,7 @@ use sqlx::{PgConnection, Postgres, QueryBuilder};
 use time::OffsetDateTime;
 
 use super::storage::entry_columns;
-use super::{Entry, EntryStanding, EntryState};
+use super::{Entry, EntryStanding, EntryState, is_final};
 use crate::candidates;
 use crate::examinations::context::ContextValues;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, StaffMemberId};
@@ -239,6 +239,8 @@ pub(crate) struct AwaitingEntries {
     /// Those whose attempts are completed, not every one with its result
     /// cancelled, and whose results are not released.
     pub(crate) unreleased: i64,
+    /// Those of them with a result, not cancelled, that is not final.
+    pub(crate) not_final: i64,
 }
 
 /// The condition on an entry, of the table `entries`, that it is completed and
@@ -277,21 +279,31 @@ pub(crate) async fn count_awaiting(
         .push(concat!(
             "), count(*) FILTER (WHERE ",
             unreleased!(),
-            ")
+            "), count(*) FILTER (WHERE ",
+            unreleased!(),
+            " AND EXISTS (SELECT FROM entry_attempts AS attempt
+                          WHERE attempt.organization_id = entries.organization_id
+                            AND attempt.entry_id = entries.entry_id
+                            AND attempt.completed_at IS NOT NULL
+                            AND attempt.chosen IS DISTINCT FROM 'cancelled'
+                            AND NOT ",
+            is_final!("attempt"),
+            "))
              FROM entries
              WHERE (state = 'waiting' OR state = 'completed' AND released_at IS NULL)
                AND examination_id = ANY("
         ))
         .push_bind(examinations)
         .push(") GROUP BY examination_id");
-    let rows: Vec<(ExaminationId, i64, i64)> =
+    let rows: Vec<(ExaminationId, i64, i64, i64)> =
         statement.build_query_as().fetch_all(transaction).await?;
     Ok(rows
         .into_iter()
-        .map(|(examination, waiting, unreleased)| {
+        .map(|(examination, waiting, unreleased, not_final)| {
             let counted = AwaitingEntries {
                 waiting,
                 unreleased,
+                not_final,
             };
             (examination, counted)
         })

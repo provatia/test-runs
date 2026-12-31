@@ -5,7 +5,7 @@
  * is made after whatever version a colleague has saved since.
  */
 import "./question.css";
-import type { ListedContent, StoredQuestion } from "@provatia/platform-client";
+import type { Content, StoredQuestion } from "@provatia/platform-client";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { useLoaded } from "../../../api/loading.ts";
@@ -305,7 +305,7 @@ function FromQuestion({
 }): ReactNode {
   const strings = useStrings();
   const named = encodeURIComponent(id);
-  const content = useLoaded<ListedContent>(`/v1/content/${named}`);
+  const content = useLoaded<Content>(`/v1/content/${named}`);
   const stored = useLoaded<StoredQuestion>(`/v1/questions/${named}`);
   const parent = {
     to: `/item-bank/${id}`,

@@ -66,9 +66,8 @@ export class ProvatiaSaveIndicator extends LocalizedElement {
       role="status"
       aria-live=${state === "saving" ? "off" : nothing}
       lang=${language}
-    >
-      ${state === undefined ? nothing : strings.save[state]}
-    </p>`;
+      .textContent=${state === undefined ? "" : strings.save[state]}
+    ></p>`;
   }
 }
 

@@ -9,6 +9,7 @@ import {
 import { RenderingFailedEvent } from "../events.js";
 import type { Locale } from "../locales/locale.js";
 import { type ActiveSupports, readAloudElement } from "./active-supports.js";
+import { localeOf } from "./languages.js";
 
 /** A component whose content the candidate may have read aloud. */
 interface ReadAloudHost extends ReactiveControllerHost, HTMLElement {
@@ -24,13 +25,16 @@ let stopReading: (() => void) | undefined;
  * while the supports turn read-aloud on. Reading ends as another control
  * starts to, as the supports turn it off, and as the component leaves the
  * page. The code that reads loads once the candidate asks for it; a failure
- * to load it is reported with a `RenderingFailedEvent` of the component.
+ * to load it is reported with a `RenderingFailedEvent` of the component. For
+ * which languages the device has no voice stands beneath the control.
  */
 export class ReadAloudControl implements ReactiveController {
   readonly #host: ReadAloudHost;
   readonly #roots: () => readonly (ParentNode | null | undefined)[];
   /** Aborts the reading, while there is one. */
   #reading: AbortController | undefined;
+  /** The names of the languages that the last reading found no voice for. */
+  #voiceless: readonly (string | undefined)[] = [];
 
   /** The control of `host`, which reads the content of `roots` in turn. */
   constructor(
@@ -68,19 +72,36 @@ export class ReadAloudControl implements ReactiveController {
     return spoken === undefined
       ? nothing
       : html`<button
-          class="provatia-button"
-          part="read-aloud"
-          lang=${locale.language}
-          @click=${() => {
-            if (this.#reading === undefined) {
-              this.#start(spoken);
-            } else {
-              this.stop();
+            class="provatia-button"
+            part="read-aloud"
+            lang=${locale.language}
+            @click=${() => {
+              if (this.#reading === undefined) {
+                this.#start(spoken);
+              } else {
+                this.stop();
+              }
+            }}
+          >
+            ${
+              this.#reading === undefined
+                ? start
+                : locale.strings.readAloud.stop
             }
-          }}
-        >
-          ${this.#reading === undefined ? start : locale.strings.readAloud.stop}
-        </button>`;
+          </button>
+          <div part="voiceless" role="status" lang=${locale.language}>
+            ${this.#voiceless.map((language) => html`<span>${locale.strings.readAloud.noVoice(language)}</span> `)}
+          </div>`;
+  }
+
+  /** The name of `language` in that of the interface, where it has one. */
+  #nameOf(language: string | undefined): string | undefined {
+    const tag = language && localeOf(language)?.language;
+    return tag
+      ? new Intl.DisplayNames([this.#host.locale.language], {
+          type: "language",
+        }).of(tag)
+      : undefined;
   }
 
   /** Reads the content aloud at the settings of the element `spoken`. */
@@ -89,6 +110,7 @@ export class ReadAloudControl implements ReactiveController {
     stopReading = () => this.stop();
     const reading = new AbortController();
     this.#reading = reading;
+    this.#voiceless = [];
     this.#host.requestUpdate();
     void import("./read-aloud.js")
       .then(({ readAloud }) =>
@@ -98,6 +120,11 @@ export class ReadAloudControl implements ReactiveController {
               this.#roots().filter((root) => root != null),
               spoken,
               reading.signal,
+              (language) => {
+                const names = new Set(this.#voiceless);
+                this.#voiceless = [...names.add(this.#nameOf(language))];
+                this.#host.requestUpdate();
+              },
             ),
       )
       .catch((error: unknown) => {

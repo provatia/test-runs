@@ -8,8 +8,6 @@
       "quote": "the template variables are set to their default values and qti-template-processing is restarted; this happens repeatedly until the expression is 'true' or the maximum number of iterations is reached."
     }
   ],
-  "subject": { "item": "item.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

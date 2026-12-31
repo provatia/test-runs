@@ -123,6 +123,17 @@ The results of an examination SHALL say how many are to release, how many are no
 - **WHEN** an administrator opens the results of an open examination that releases each result as its candidate ends, 3 of which are released
 - **THEN** the screen says that 3 are released, and nothing of a release once the examination is closed
 
+### Requirement: Holding results back
+While results are to release, the staff interface SHALL say beside each whether an incident is recorded of its candidate, and SHALL say of how many before it releases them. It SHALL let a staff member release only some, SHALL begin that choice with every result to release, and SHALL let them take all out of it at once. Where a release of those chosen is cut off, the choice SHALL stay, so that the next press releases the rest of them and nobody else.
+
+#### Scenario: Candidate under investigation held back
+- **WHEN** an administrator releases the results of three candidates, of one of whom an invigilator recorded an incident
+- **THEN** the row of that candidate says that something was written down, and so does the question whether to release three; who then releases only some unticks that one, and the other two are released
+
+#### Scenario: Release cut off half-way
+- **WHEN** an administrator unticks one of 1,002 results, and the request that releases the last of the others is refused after 1,000 are released
+- **THEN** the button releases 1 result, that last one, and the result held back is still unticked
+
 ### Requirement: Keys are checked before a release
 While an examination has results to release, the staff interface SHALL show above its results the questions least often answered right (`specs/platform/results-release` "Questions least often answered right"), and say that their keys be checked before the release. Each SHALL hold its number and its title, its share right in whole per cent, and how many chose the right option and how many the wrong one chosen most, and SHALL lead to the question. While they are counted, it SHALL say so.
 
@@ -147,11 +158,19 @@ While an examination has results to release, the staff interface SHALL show abov
 - **THEN** the results begin with the list of results, and say nothing of questions
 
 ### Requirement: What the candidate reads comes first
-The result of an attempt SHALL first show what its candidate reads of it: each score with its greatest value, one still awaited said to be so, and the rank where candidates read theirs. A staff member with `results:write` SHALL be able to change a score from outside the test there. The scores of the test that candidates do not read SHALL stand last, apart from these, in the same words. Beside the candidate's name SHALL stand the download of their issued score report, where they have one.
+The result of an attempt SHALL first show what its candidate reads of it: each score with its greatest value, one still awaited said to be so, and the rank where candidates read theirs. A staff member with `results:write` SHALL be able to change a score from outside the test there. The scores of the test that candidates do not read SHALL stand last, apart from these, in the same words, and each once. Beside the candidate's name SHALL stand the download of their issued score report, if any.
 
 #### Scenario: Candidate who asks what they scored
 - **WHEN** an administrator opens the released result of a candidate who has 360 of 500 in `SKB`, 450 of 550 in `SKD`, given from outside the test, and the rank 12 of 500, which candidates read
 - **THEN** "360 of 500", "450 of 550" with the control that changes it, and "12 of 500" stand first
+
+#### Scenario: Test of one section that nobody named
+- **WHEN** a teacher opens the result of 12 of 20 in a test assembled of one test part with one section, whose candidates read nothing
+- **THEN** 12 of 20 stands there once, as the total score, and not again as that of the test part and of the section
+
+#### Scenario: Points beside a score out of 100
+- **WHEN** a teacher opens the result of 26 of 35 points in such a test, whose total is a score out of 100
+- **THEN** 74.29 of 100 stands there as the total score, and 26 of 35 once
 
 #### Scenario: Scores that rest on one nobody has given
 - **WHEN** an administrator opens the result of an attempt whose `SKD`, from outside the test, nobody has given, in a test whose `NILAI_AKHIR` counts it, and whose candidates read neither
@@ -167,6 +186,10 @@ The result of an attempt SHALL list each question under the number the candidate
 #### Scenario: Points that add up
 - **WHEN** an administrator opens the result of a candidate who answered the first of three questions, worth 5 points each, right, chose B in the second, where C is right, and never opened the third
 - **THEN** "1 of 3 right. 1 was never opened, worth 5 points." stands above "5 of 5", "Answered B. C is right." with "0 of 5", and "Never opened." with "0 of 5"
+
+#### Scenario: Pairs that a candidate left out
+- **WHEN** an administrator opens the result of a candidate who opened a question of pairs worth 5 points, and answered nothing
+- **THEN** its row says "Not answered." with "0 of 5", and not that it is not right
 
 #### Scenario: Annulled question in a result
 - **WHEN** an administrator opens the result of a candidate who answered an annulled question worth 5 points wrong
@@ -282,22 +305,33 @@ As soon as a rescoring of an examination has ended, its results SHALL say how ma
 - **THEN** its results say that the cohort scores are being computed, and once they are, without being loaded again, how many scores and ranks changed
 
 ### Requirement: Rows of what a rescoring changed
-Each row of what a rescoring changed SHALL hold the candidate, the total before and after, or the one that stayed, both ranks, and each other score that changed, and SHALL lead to the result. The page SHALL offer the whole list as a workbook.
+Each row of what a rescoring changed SHALL hold the candidate, the total before and after, or the one that stayed, both ranks, and each other score that changed, SHALL say where the candidate cancelled the result, and SHALL lead to it. The page SHALL offer the whole list as a workbook.
 
 #### Scenario: Scores and ranks after a corrected key
 - **WHEN** an administrator opens what a rescoring changed that Citra Dewi asked for with version 3 of "Public policy cycle", and that moved one candidate from 3 to 4 points and from rank 2 to 1, and another, whose 3 points stayed, from rank 2 to 3
 - **THEN** the page is headed "1 score and 2 ranks changed", names the question, the version, and Citra Dewi with the time, and lists the first with "3 to 4" and "rank 2 to 1", and the second with "Still 3" and "rank 2 to 3"
 
+#### Scenario: Cancelled result among those that changed
+- **WHEN** a rescoring gives a point to a candidate who had read 3 points at the end of the attempt and cancelled the result
+- **THEN** the row of the candidate has "3 to 4" and "Cancelled by the candidate", and no rank
+
 #### Scenario: Changes as a workbook
 - **WHEN** an administrator saves the changes of 250 candidates
-- **THEN** the workbook has a row for each, with the number, the name, both scores, and both ranks as numbers
+- **THEN** the workbook has a row for each, with the number, the name, whether the result is cancelled, both scores, and both ranks as numbers
 
 ### Requirement: Rescoring that goes on is said
-While an examination is rescored, its results and the result of each attempt SHALL say how far that is, since what they show may change and no rank is computed meanwhile, and SHALL show what it changed once it has ended, without a reload.
+While an examination is rescored, its results and the result of each attempt SHALL say how far that is, and that until it has ended none has a score and none can be released (`specs/platform/rescoring` "Results while a rescoring goes on"), and SHALL show what it changed once it has ended, without a reload.
 
 #### Scenario: Result opened while its examination is rescored
 - **WHEN** an administrator opens the result of an attempt while a rescoring of its examination has done 1 of 2 attempts, and leaves it open
-- **THEN** the result says so above the scores, and once the rescoring has ended shows the new score and the rank, and says nothing of it any more
+- **THEN** the result says so in the place of the score, and once the rescoring has ended shows the new score and the rank, and says nothing of it any more
+
+### Requirement: Results that wait for cohort scores
+While every result of a closed examination awaits its cohort scores and none is being computed (`specs/platform/cohort-scoring` "Cohort scores that count no more"), its results and the result of each attempt SHALL say so and SHALL lead to its cohort scores, which SHALL say what they wait for, or why the last computation was refused and what mends it, with a link to the result of the attempt that the refusal names.
+
+#### Scenario: Computation refused
+- **WHEN** an administrator opens the results of a closed examination whose last cohort score computation was refused with `score_out_of_range`, and from there its cohort scores
+- **THEN** the results say that every one of them waits for the cohort scores, and these that one lies beyond the maximum its outcome declares, and that the test or its questions are to be corrected and the examination rescored, or other scores used until its first release
 
 ### Requirement: Scores a rescoring left are said
 Where a rescoring left the score of a question as it was (`specs/platform/rescoring` "Scores a rescoring left"), the result of the attempt SHALL say, with the question, which version it was not scored with and why, and what can be done, and SHALL lead a staff member with `results:write` to the question, to correct it once more.
@@ -325,7 +359,7 @@ The results of an examination SHALL say in how many of them a rescoring left a s
 - **THEN** the results say that 1 kept a score, the row of that candidate alone says so, and it alone is shown once chosen
 
 ### Requirement: Score from outside the test
-The result of an attempt that awaits a score from outside the test SHALL name it. It SHALL offer a staff member with `results:write` to give one its CAT engine left out a value, for which it says the range, or to go without it, and later to change it, for which it asks the reason once the result is released. For a score from elsewhere, which the entry holds, it SHALL lead them to the screen of the candidate, to enter it and to change it.
+The result of an attempt that awaits a score from outside the test SHALL name it. It SHALL offer a staff member with `results:write` to give one its CAT engine left out a value, for which it says the range, or to go without it, once it has said what goes with it, and later to change it, for which it asks the reason once the result is released. For a score from elsewhere, which the entry holds, it SHALL lead them to the screen of the candidate, to enter it and to change it.
 
 #### Scenario: Score of an earlier stage
 - **WHEN** an administrator opens a result that awaits "Nilai SKD", which its test needs from elsewhere, and opens it again once the entry holds 350
@@ -333,7 +367,7 @@ The result of an attempt that awaits a score from outside the test SHALL name it
 
 #### Scenario: Ability the CAT engine left out
 - **WHEN** an administrator opens a result that awaits "Ability", from -4 to 4, enters 5, then 0.7, and later goes without it
-- **THEN** the screen refuses 5 beside the field with the range, takes 0.7 and awaits nothing more, and then says that the result goes without "Ability"
+- **THEN** the screen refuses 5 beside the field with the range, takes 0.7 and awaits nothing more, then says that the scores computed from "Ability", the rank, and the report may go with it, and once this is confirmed that the result goes without "Ability"
 
 ### Requirement: Solutions with the result
 The settings of an examination SHALL offer that candidates read the solutions with their result only where they see it as soon as they end, and SHALL say beside that choice that whoever has finished can tell the others the answers. Beside the choice that candidates see their rank they SHALL say from when, and by which attempt.
@@ -381,7 +415,47 @@ The table that the results of an examination offer for download SHALL be an Exce
 
 #### Scenario: Results opened in a spreadsheet
 - **WHEN** an administrator downloads in Indonesian the results of an examination in which the candidate `0042`, in the room "Lab 1", has 32.0909 in the outcome labelled "Nilai akhir", on a computer in the time zone `Asia/Jayapura`
-- **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (Asia/Jayapura)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
+- **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (WIT)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
+
+### Requirement: Questions and answers in the workbook
+The workbook SHALL also hold a sheet with a row for each question, how many opened it, how many were right, how often each answer was given, and the share of the points of the other questions that those who were right have on average, and that of the rest; and a sheet with a row for each answer. A candidate SHALL count by their last attempt. What was asked and answered SHALL be left out for whoever may not read it.
+
+#### Scenario: Questions and answers in a spreadsheet
+- **WHEN** a teacher downloads in Indonesian the results of an examination, in which one of two candidates chose the right "C" in question 1, and the other "B"
+- **THEN** the sheet "Soal" says of question 1 that 2 opened it, 1 was right, 50 %, and "B: 1; C: 1", and the sheet "Jawaban" has a row for each answer, with the key, "Ya" or "Tidak", and the points
+
+#### Scenario: Typed answer that reads as something else
+- **WHEN** candidates typed `{"base":{"string":`, `=1+1`, and a text of 10,000 characters as their answers, and an administrator downloads the results
+- **THEN** the sheet of the answers holds each as it was typed, and that of the questions names the last by its first 99 characters and `…`
+
+### Requirement: What the shares of a question are of
+The share of right answers to a question SHALL be of the answers known to be right or wrong. The share of the points of the other questions SHALL be of those that have points and a greatest score.
+
+#### Scenario: Question of which some await a mark
+- **WHEN** 4 candidates opened a question, 1 was right, 1 was wrong, and 2 await its mark
+- **THEN** the sheet of the questions says that 4 opened it, that 1 was right, and 50 %
+
+#### Scenario: Question without a greatest score
+- **WHEN** a candidate has 1 of 1 and 3 of 4 points in two questions, and 1 point in a third that declares no greatest score
+- **THEN** they have 80 % of the points beside the third question, and 75 % beside the first
+
+### Requirement: Results without their answers
+Where the answers cannot be read, or their table is longer than the longest text a browser holds, of 536,870,888 bytes, which some 4,000,000 short answers fill, the workbook SHALL hold the results alone, and the page SHALL say so and offer the table of the answers for download by itself.
+
+#### Scenario: More answers than a workbook takes
+- **WHEN** an administrator downloads the results of an examination whose table of the answers has 536,870,889 bytes
+- **THEN** a workbook of the results is saved, and the page says that it holds no answers, beside a control that saves their table
+
+#### Scenario: Answers that cannot be given
+- **WHEN** an administrator downloads the results of an examination, and the assessment platform answers the request for its answers with an error
+- **THEN** a workbook of the results is saved, and the page says that it holds no answers, beside a control that saves their table
+
+### Requirement: Questions named to look at
+The sheet of the questions SHALL name, of those that at least 30 candidates opened and that are not annulled, one as perhaps wrongly keyed where those who were right have a lower share of the points of the other questions than the rest, each of both at least 5 candidates; else as perhaps too hard where fewer than 3 in 10 were right, and as perhaps too easy where more than 9 in 10 were. The results SHALL lead there from the questions least often answered right.
+
+#### Scenario: Question with a wrong key
+- **WHEN** 30 candidates took an examination, and the 15 who answered most of its questions right all answered question 1 otherwise than its key, and the 15 others as its key
+- **THEN** question 1 is named "Perhaps the key is wrong", and of 28 candidates no question is named
 
 ### Requirement: Standardised scores compare within one examination
 The page that sets the cohort scores of an examination, and, where one of them is `standardised`, its settings and the control that downloads its results, SHALL say that a standardised score compares the candidates of that examination alone, and that sessions to be compared belong in one examination, each in a room with hours of its own.
@@ -393,13 +467,6 @@ The page that sets the cohort scores of an examination, and, where one of them i
 #### Scenario: Make-up of an examination with a standardised score
 - **WHEN** an administrator opens the settings of an examination with a `standardised` cohort score, to make another like it for those who were absent
 - **THEN** the settings say that its standardised scores compare its own candidates alone, and that sessions to be compared belong in one examination, each in a room with hours of its own
-
-### Requirement: Results downloaded as QTI
-The results of an examination SHALL offer their download, behind "More", as a table and as QTI documents for another system, and SHALL say of the second that it holds each candidate's answers and no name.
-
-#### Scenario: Download chosen
-- **WHEN** an administrator opens "More" on the results of an examination
-- **THEN** the download as QTI documents is offered with the number of results it holds
 
 ### Requirement: Score reports downloaded in one file
 The results of an examination that issues score reports SHALL offer, behind "More", the download of its reports in one file to print, or of those of one room where it has several, and SHALL say that whoever has none is listed first, with the reason.

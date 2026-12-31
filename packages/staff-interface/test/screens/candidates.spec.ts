@@ -257,13 +257,24 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(main.getByRole("link", { name: corrected })).toHaveCount(0);
     });
 
-    test("an empty list is downloaded, one with faults refused, and the corrected one entered, with the keyboard alone, passing the screen check", async ({
+    /** platform/staff-interface/actions#List as a school has it */
+    test("an empty list is downloaded, one with faults refused, and one as a school has it entered, with the keyboard alone, passing the screen check", async ({
       page,
     }) => {
       const { candidates: words, listEntry } = strings;
       const mark = uniqueMark();
       const heading = page.getByRole("heading", { level: 1 });
-      const data = [...Object.values(DATA), `${mark}-1`];
+      const columns = ["No", "NIS", "Nama Siswa", "L/P"];
+      // A list is shown with what its file calls the columns.
+      const data = [
+        ...Object.values(DATA),
+        mark,
+        ...columns,
+        "reference",
+        "name",
+        listEntry.named(listEntry.headings.reference, "NIS"),
+        listEntry.named(listEntry.headings.name, "Nama Siswa"),
+      ];
       /** Chooses `file` in the file chooser that the button `name` opens. */
       const choose = async (
         name: string,
@@ -296,11 +307,22 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(faults.nth(2)).toContainText(listEntry.alsoAt(2));
       await checkScreen(page, strings, data);
 
+      const rows = [
+        "DAFTAR SISWA;;;",
+        columns.join(";"),
+        `1;${mark}-1;Dian ${mark};P`,
+        `2;${mark}-2;"Eka; ${mark}";P`,
+      ];
       await choose(
         listEntry.chooseCorrected,
-        csv(`${mark}-1,Dian ${mark},`, `${mark}-2,"Eka, ${mark}",`),
+        textFile("kelas.csv", "text/csv", rows.join("\n")),
       );
       await expect(heading).toHaveText(words.toImport(2));
+      const read = page.getByRole("table", { name: listEntry.firstLines });
+      await expect(read.getByRole("row").last()).toHaveText(
+        `${mark}-2Eka; ${mark}`,
+      );
+      await expect(page.getByText(/“No”.*“L\/P”/)).toBeVisible();
       await checkScreen(page, strings, data);
       await reach(page, page.getByRole("button", { name: words.import(2) }));
       await page.keyboard.press("Enter");

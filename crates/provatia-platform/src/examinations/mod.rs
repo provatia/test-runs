@@ -19,6 +19,7 @@ pub(crate) mod moves;
 pub(crate) mod needs;
 pub(crate) mod offered_test;
 pub(crate) mod part_schedule;
+mod postponement;
 mod practice;
 pub mod publication;
 pub(crate) mod rank;
@@ -40,9 +41,11 @@ use time::OffsetDateTime;
 
 use crate::id::ExaminationId;
 use crate::kernel::HeldIdentifier;
+use crate::outages::KernelOutage;
 use crate::records::Event;
 use crate::records::event_type::EventType;
 
+pub(crate) use self::postponement::postpone;
 pub use self::settings::CandidatesRead;
 pub use self::settings::ExaminationSettings;
 pub(crate) use self::settings::{
@@ -54,11 +57,11 @@ pub use self::storage::list_by_delivery;
 pub use self::storage::load;
 pub use self::storage::update_delivery;
 pub(crate) use self::storage::{
-    Delivered, ExaminationOrder, ExaminationQuery, list, list_awaiting_release, list_closing_by,
-    list_published, list_published_deliveries, list_rescored_deliveries, load_any_awaiting_release,
-    load_any_keeping_results, load_any_past_admission, load_safe_exam_browser_configuration, lock,
-    lock_by_delivery, lock_each, lock_shared, update, update_downloaded_config_key,
-    update_end_changes, update_rescored, update_suspended,
+    Delivered, ExaminationOrder, ExaminationQuery, held_back, list, list_awaiting_release,
+    list_closing_by, list_published, list_published_deliveries, list_rescored_deliveries,
+    load_any_awaiting_release, load_any_keeping_results, load_any_past_admission,
+    load_safe_exam_browser_configuration, lock, lock_by_delivery, lock_each, lock_shared, update,
+    update_downloaded_config_key, update_end_changes, update_rescored, update_suspended,
 };
 
 provatia_api::named_values! {
@@ -71,6 +74,29 @@ provatia_api::named_values! {
         Published = "published",
         /// Closed; no attempt starts.
         Closed = "closed",
+    }
+}
+
+/// Why no result of an examination counts now, whatever the kernel holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub(crate) enum HeldBack {
+    /// It is being rescored: what a rescoring changed is not taken in, or its
+    /// acceptance is not known.
+    Rescoring,
+    /// Its cohort scores are being computed, or are about to be.
+    Computing,
+    /// Its cohort scores await a mark, the close, or a change, since the
+    /// computation of those that the kernel may hold counts no more, or was
+    /// refused.
+    CohortScores,
+}
+
+impl HeldBack {
+    /// Whether it ends by itself, so that what is made of the results, such as
+    /// a score report, is left until then as it is.
+    pub(crate) fn passes(self) -> bool {
+        matches!(self, Self::Rescoring | Self::Computing)
     }
 }
 
@@ -98,6 +124,9 @@ pub struct Examination {
     /// The later version of its test whose scoring gives its results, once a
     /// rescoring with it has ended.
     pub(crate) scored_test_version: Option<i32>,
+    /// Why none of its results counts, where that is so
+    /// ([`Standing`](crate::results::Standing)).
+    pub(crate) held_back: Option<HeldBack>,
     /// Whether every attempt of it is suspended, from an invigilator's
     /// suspension until their resumption, so that no candidate starts one.
     pub(crate) suspended: bool,
@@ -118,6 +147,10 @@ pub struct Examination {
     /// The time of the database, whose clock every instance compares its
     /// settings with, as the transaction that read it began.
     pub(crate) read_at: OffsetDateTime,
+    /// The outages of the kernel since it opened and until its close, the
+    /// earliest first; none while it is a draft, or read in a list.
+    #[sqlx(json)]
+    pub(crate) outages: Vec<KernelOutage>,
 }
 
 impl Examination {

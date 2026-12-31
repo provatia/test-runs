@@ -53,11 +53,7 @@
       "quote": "If fixed is true for a choice then the position of this choice within the interaction must not be changed by the delivery engine even if the immediately enclosing interaction supports the shuffling of choices."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
     "seed": 3,
     "expect": {
       "item": {

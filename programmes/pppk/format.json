@@ -12,12 +12,12 @@
     "K347": {
       "title": "Keputusan Menteri PANRB Nomor 347 Tahun 2024 tentang Mekanisme Seleksi Pegawai Pemerintah dengan Perjanjian Kerja Tahun Anggaran 2024",
       "address": "https://data-jdih.menpan.go.id/dokumen/2024kepmenpanrb3472.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-31"
     },
     "K348": {
       "title": "Keputusan Menteri PANRB Nomor 348 Tahun 2024 tentang Mekanisme Seleksi Pegawai Pemerintah dengan Perjanjian Kerja untuk Jabatan Fungsional Guru di Instansi Daerah Tahun Anggaran 2024",
       "address": "https://data-jdih.menpan.go.id/dokumen/2024kepmenpanrb348.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-31"
     },
     "SR26": {
       "title": "Pengumuman 1995/1/KP.01.01/06/2026 tentang Seleksi Pengadaan Pegawai Pemerintah dengan Perjanjian Kerja (PPPK) Jabatan Fungsional Guru pada Sekolah Rakyat Tahun 2026",
@@ -53,7 +53,8 @@
     "M2020": { "$ref": "../skd-cpns/format.json#/documents/M2020" }
   },
   "edition": {
-    "edition": "Tahun Anggaran 2024, for general and technical jobs, from Keputusan Menteri PANRB Nomor 347 Tahun 2024",
+    "id": "seleksi PPPK Tahun Anggaran 2024 untuk jabatan umum dan teknis, menurut Keputusan Menteri PANRB Nomor 347 Tahun 2024",
+    "en": "the PPPK selection of the budget year 2024 for general and technical jobs, from Keputusan Menteri PANRB Nomor 347 Tahun 2024",
     "cites": [
       { "document": "K347", "at": "p. 1" },
       {
@@ -76,6 +77,7 @@
     "note": "No later decree sets a national PPPK selection; P18 of 2026 keeps its parts (Pasal 34 and 35). The decree for teachers of regional agencies, Nomor 348, scores Teknis by weights from 1 to 5 instead. For Sekolah Rakyat Kementerian Sosial asked for the same four parts in 2026, and then, of at most twice as many as the places, for a psychological test, a test of English, and an interview, whose conduct SR26 leaves to a later announcement."
   },
   "differs": [
+    "it has the form of 2024, in which the rank alone decides who passes, while the regulation of November 2026 lets the next decree set least scores",
     "it stands for a job with 90 questions of Kompetensi Teknis, of which each has one right answer, while Pengelola Umum Operasional has 45, and teachers of regional agencies have answers worth 1 to 5",
     "the points that a teacher's certificate gives are not added"
   ],
@@ -202,6 +204,22 @@
             "note": "An applicant for the job Pengelola Umum Operasional has 45, for 225 points at most and 445 in all (Diktum KEDUA PULUH ENAM to KEDUA PULUH DELAPAN, pp. 7 and 8)."
           },
           "told": [
+            {
+              "id": "Pada seleksi 2024, peringkat saja yang menentukan kelulusan. Untuk seleksi berikutnya, keputusan menteri dapat menetapkan nilai ambang batas juga.",
+              "en": "In the selection of 2024 the rank alone decided who passes. For the next one, a decree of the minister can set least scores too.",
+              "cites": [
+                {
+                  "document": "K347",
+                  "at": "Diktum KEDUA PULUH SEMBILAN, p. 8",
+                  "quote": "Pelamar dinyatakan lulus seleksi jika berperingkat terbaik."
+                },
+                {
+                  "document": "P18",
+                  "at": "Pasal 45 ayat (1) and (4), p. 22",
+                  "quote": "Pelamar dinyatakan lulus seleksi jika memenuhi Nilai Ambang Batas dan/atau berperingkat terbaik."
+                }
+              ]
+            },
             {
               "id": "Bagi guru di instansi daerah, setiap jawaban Kompetensi Teknis bernilai 1 sampai 5. Pelamar jabatan Pengelola Umum Operasional mendapat 45 soal, bukan 90.",
               "en": "For teachers of regional agencies every answer in Kompetensi Teknis is worth 1 to 5. Applicants for the job Pengelola Umum Operasional have 45 questions, not 90.",

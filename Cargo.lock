@@ -2634,6 +2634,7 @@ dependencies = [
  "aws-lc-rs",
  "axum",
  "base64 0.23.1",
+ "futures-util",
  "getrandom 0.4.3",
  "hyper",
  "hyper-util",
@@ -2644,6 +2645,7 @@ dependencies = [
  "opentelemetry_sdk",
  "provatia-service-testing",
  "reqwest",
+ "serde",
  "serde_json",
  "sha2",
  "sqlx",
@@ -2660,6 +2662,7 @@ name = "provatia-service-testing"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "clap",
  "jsonschema",
  "opentelemetry-proto",
  "prost",

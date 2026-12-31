@@ -306,11 +306,6 @@ impl Walk<'_> {
             SectionMember::SectionRef(section_ref) => {
                 members.push(Member::Section(self.section_ref(section_ref)?));
             }
-            SectionMember::Include(include) => {
-                for member in include.fallback_contents() {
-                    self.member(member, members)?;
-                }
-            }
         }
         Ok(())
     }

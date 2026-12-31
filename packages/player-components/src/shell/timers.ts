@@ -174,8 +174,11 @@ export class ProvatiaTimers extends LocalizedElement {
                       : html`<span class="unit">${name}</span> `
                   }${
                     isEnding
-                      ? html`<mark class="provatia-highlight">${time}</mark>`
-                      : time
+                      ? html`<mark
+                          class="provatia-highlight"
+                          .textContent=${time}
+                        ></mark>`
+                      : html`<span .textContent=${time}></span>`
                   }</span
                 > `,
             )

@@ -23,13 +23,6 @@
       "quote": "Items can optionally be assigned to one or more categories."
     }
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

@@ -78,7 +78,8 @@
     }
   },
   "edition": {
-    "edition": "The TOEIC Listening and Reading test of 200 questions, and the computer-delivered TOEIC Speaking and Writing tests, as ETS's handbooks of 2025 and of December 2026 state them",
+    "id": "TOEIC Listening and Reading dengan 200 soal, serta TOEIC Speaking dan Writing di komputer, seperti diterangkan buku panduan ETS tahun 2025 dan 2026",
+    "en": "the TOEIC Listening and Reading test of 200 questions, and the computer-delivered TOEIC Speaking and Writing tests, as ETS's handbooks of 2025 and 2026 state them",
     "cites": [
       {
         "document": "HLR",
@@ -98,6 +99,7 @@
     "the scores follow those that ETS's studies give, while each real form has a table of its own",
     "the time of each question of Listening is that of recorded samples, since ETS does not publish it",
     "after a spoken answer a candidate goes on themselves, while the real test goes on by itself",
+    "Question 11 of Speaking gives 45 seconds to prepare, as two documents of ETS do, while a third gives 15",
     "the adaptive form of Listening and Reading is left out"
   ],
   "total": {
@@ -122,30 +124,12 @@
     {
       "score": "The scores of Listening and of Reading, their total, and the CEFR level of each",
       "read": [
-        {
-          "outcome": "SCORE",
-          "label": "Total, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "SCORE_LEVEL",
-          "label": "Total, CEFR, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "LISTENING_SCALED",
-          "label": "Listening, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "LISTENING_SCALED_LEVEL",
-          "label": "Listening, CEFR, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "READING_SCALED",
-          "label": "Reading, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "READING_SCALED_LEVEL",
-          "label": "Reading, CEFR, perkiraan simulasi (simulation estimate)"
-        }
+        { "outcome": "SCORE", "label": "Total" },
+        { "outcome": "SCORE_LEVEL", "label": "Total, CEFR" },
+        { "outcome": "LISTENING_SCALED", "label": "Listening" },
+        { "outcome": "LISTENING_SCALED_LEVEL", "label": "Listening, CEFR" },
+        { "outcome": "READING_SCALED", "label": "Reading" },
+        { "outcome": "READING_SCALED_LEVEL", "label": "Reading, CEFR" }
       ],
       "cites": [
         {
@@ -164,22 +148,10 @@
     {
       "score": "The scores of Speaking and of Writing, and the CEFR level of each",
       "read": [
-        {
-          "outcome": "SPEAKING_SCALED",
-          "label": "Speaking, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "SPEAKING_SCALED_LEVEL",
-          "label": "Speaking, CEFR, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "WRITING_SCALED",
-          "label": "Writing, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "WRITING_SCALED_LEVEL",
-          "label": "Writing, CEFR, perkiraan simulasi (simulation estimate)"
-        }
+        { "outcome": "SPEAKING_SCALED", "label": "Speaking" },
+        { "outcome": "SPEAKING_SCALED_LEVEL", "label": "Speaking, CEFR" },
+        { "outcome": "WRITING_SCALED", "label": "Writing" },
+        { "outcome": "WRITING_SCALED_LEVEL", "label": "Writing, CEFR" }
       ],
       "cites": [
         {
@@ -235,7 +207,7 @@
         {
           "document": "GLR",
           "at": "p. 18",
-          "quote": "TOEIC Listening 60 110 275 400 490"
+          "quote": "Test Section A1 A2 B1 B2 C1 C2 TOEIC Listening 60 110 275 400 490"
         }
       ],
       "demands": ["level-from-score"],
@@ -254,7 +226,7 @@
         {
           "document": "GLR",
           "at": "p. 18",
-          "quote": "TOEIC Reading 60 115 275 385 455"
+          "quote": "Test Section A1 A2 B1 B2 C1 C2 … TOEIC Reading 60 115 275 385 455"
         }
       ],
       "demands": ["level-from-score"]
@@ -276,7 +248,7 @@
         }
       ],
       "demands": ["level-from-score"],
-      "note": "The sums of the least scores of Listening and of Reading: 120, 225, 550, 785, and 945."
+      "note": "The sums of the least scores of Listening and of Reading: A1 120, A2 225, B1 550, B2 785, and C1 945."
     },
     {
       "of": ["SPEAKING_SCALED"],
@@ -291,7 +263,7 @@
         {
           "document": "GSW",
           "at": "p. 22",
-          "quote": "Speaking 0 – 200 50 90 120 160 180"
+          "quote": "Range A1 A2 B1 B2 C1 Speaking 0 – 200 50 90 120 160 180"
         }
       ],
       "demands": ["level-from-score"]
@@ -309,7 +281,7 @@
         {
           "document": "GSW",
           "at": "p. 22",
-          "quote": "Writing 0 – 200 30 70 120 150 180"
+          "quote": "Range A1 A2 B1 B2 C1 … Writing 0 – 200 30 70 120 150 180"
         }
       ],
       "demands": ["level-from-score"]
@@ -1247,7 +1219,25 @@
         {
           "identifier": "OPINION",
           "title": "Express an opinion",
-          "told": [{ "$ref": "#/parts/2/sections/0/told/0" }],
+          "told": [
+            { "$ref": "#/parts/2/sections/0/told/0" },
+            {
+              "id": "Di sini Anda mendapat 45 detik untuk bersiap. Satu buku panduan ETS menyebut 15 detik.",
+              "en": "Here you have 45 seconds to prepare. One handbook of ETS gives 15.",
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 23",
+                  "quote": "You will have 45 seconds to prepare. Then you will have 60 seconds to speak."
+                },
+                {
+                  "document": "HB26",
+                  "at": "p. 29",
+                  "quote": "You will have 15 seconds to prepare. Then you will have 60 seconds to speak."
+                }
+              ]
+            }
+          ],
           "questions": {
             "count": 1,
             "cites": [{ "document": "HSW", "at": "pp. 16 to 23" }]

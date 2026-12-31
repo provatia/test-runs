@@ -1,8 +1,9 @@
+import { scrollFrom } from "@provatia/player-testing/modalities";
 import { afterEach, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
-import { forgetVolume } from "../../../src/content/last-volume.ts";
+import { forgetVolume, lastVolume } from "../../../src/content/last-volume.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import { accessibleNodes } from "../../accessibility-tree.ts";
 import { bodyRoot, placeInteraction, placeItem } from "../../placed-item.ts";
@@ -68,6 +69,16 @@ test("five presses of the down arrow key take a recording from 100% to 50%, whic
   });
   // The control stands among those of the interaction.
   expect(control.assignedSlot?.name).toBe("volume");
+});
+
+/** player/rendering#Page scrolled past the volume */
+test("a finger that scrolls the page from the volume leaves it, and that of the next recording, where it was", async () => {
+  const { media, control, range } = await placeRecording();
+  range.focus();
+  await userEvent.keyboard("{End}{ArrowDown>3/}");
+  await scrollFrom(range, 0);
+  await control.updateComplete;
+  expect([media.volume, range.value, lastVolume()]).toEqual([0.7, "70", 0.7]);
 });
 
 /** player/rendering#Volume of the next recording */

@@ -15,7 +15,13 @@ import {
   option,
   publishExamination,
 } from "../../steps/simulation.ts";
-import { closeExamination, createExamination } from "../../steps/staff.ts";
+import {
+  closeExamination,
+  createExamination,
+  giveNeeded,
+  type Needed,
+} from "../../steps/staff.ts";
+import { rankOutcomes } from "../../steps/written-simulations.ts";
 import { keyShown, optionOf } from "./question-screen.ts";
 import type { Runs } from "./runs.ts";
 
@@ -138,6 +144,23 @@ export async function deliveryRuns(
 }
 
 /**
+ * A candidate enters with `code`, starts, and answers and ends the test as
+ * `take` does.
+ */
+async function takeTest(
+  browser: Browser,
+  code: string,
+  take: (page: Page) => Promise<void>,
+): Promise<void> {
+  const page = await newPage(browser);
+  await enterCode(page, code);
+  await page.getByRole("button", { name: "Start" }).click();
+  await take(page);
+  await expectPage(page, "Done. All your answers are saved.");
+  await page.context().close();
+}
+
+/**
  * The run "cut at three times the places": an examination of the reference
  * simulation `programme`, whose test is `test` and begins with TWK of SKD,
  * has one place and the cut `label`, and five candidates, who answer 3, 2,
@@ -179,18 +202,15 @@ export async function cutRun(
     },
   });
   for (const candidate of candidates) {
-    const page = await newPage(browser);
-    await enterCode(page, codeOf(candidate));
-    await page.getByRole("button", { name: "Start" }).click();
-    for (let count = 0; count < candidate.count; count += 1) {
-      const best = optionOf(await keyShown(page));
-      await answer(page, best);
-      await page.locator('[part="next"]').click();
-      await expect(option(page, best)).not.toBeChecked();
-    }
-    await end(page);
-    await expectPage(page, "Done. All your answers are saved.");
-    await page.context().close();
+    await takeTest(browser, codeOf(candidate), async (page) => {
+      for (let count = 0; count < candidate.count; count += 1) {
+        const best = optionOf(await keyShown(page));
+        await answer(page, best);
+        await page.locator('[part="next"]').click();
+        await expect(option(page, best)).not.toBeChecked();
+      }
+      await end(page);
+    });
   }
   await closeExamination(administrator, id);
   await runs.run("cut at three times the places", async () => {
@@ -208,6 +228,75 @@ export async function cutRun(
             new RegExp(`\\b${rankOf(rank, 5)}, ${cutOf(isWithin, 4)}`),
           ),
         ).toHaveCount(count, { timeout: 2_000 });
+      }
+    }).toPass({ timeout: 45_000 });
+  });
+}
+
+/** A candidate of `tieRun`, by how they take the test, and what they need. */
+interface Tied {
+  readonly take: (page: Page) => Promise<void>;
+  readonly needed?: Needed;
+}
+
+/**
+ * The run "ties broken in order": the reference simulation `programme`,
+ * whose test is `test`, ranks as its format sheet says, and the candidates
+ * `tied`, who all have the score `score`, stand in the ranks 1, 2, and so on
+ * in the order in which they are given, which the test takes from the
+ * owner's rule and not from the sheet. The last of them ends first.
+ */
+export async function tieRun(
+  runs: Runs,
+  browser: Browser,
+  {
+    programme,
+    test,
+    score,
+    tied,
+    prepare,
+  }: {
+    readonly programme: string;
+    readonly test: string;
+    readonly score: string;
+    readonly tied: readonly Tied[];
+    /** What the examination `id` needs of staff before it is taken. */
+    readonly prepare?: (administrator: Page, id: string) => Promise<void>;
+  },
+): Promise<void> {
+  const mark = crypto.randomUUID().slice(0, 8);
+  const candidates = tied.map((of, index) => ({
+    ...of,
+    name: `Peserta ${"ABC"[index] ?? ""}`,
+    reference: `${mark}-${String(index + 1)}`,
+  }));
+  const { administrator, id, codeOf } = await publishExamination(browser, {
+    programme,
+    test,
+    candidates,
+    mark,
+    rank: { outcomes: rankOutcomes(programme), isRead: false },
+  });
+  for (const candidate of candidates) {
+    if (candidate.needed !== undefined) {
+      await giveNeeded(administrator, id, candidate, candidate.needed);
+    }
+  }
+  await prepare?.(administrator, id);
+  for (const candidate of candidates.toReversed()) {
+    await takeTest(browser, codeOf(candidate), candidate.take);
+  }
+  await closeExamination(administrator, id);
+  await runs.run("ties broken in order", async () => {
+    await expect(async () => {
+      await administrator.goto(`/examinations/${id}/results`);
+      for (const [index, { name }] of candidates.entries()) {
+        const row = administrator
+          .getByRole("listitem")
+          .filter({ hasText: name });
+        const rank = EXAMINATIONS.results.rankOf(index + 1, candidates.length);
+        await expect(row).toContainText(rank, { timeout: 2_000 });
+        await expect(row).toContainText(score, { timeout: 2_000 });
       }
     }).toPass({ timeout: 45_000 });
   });

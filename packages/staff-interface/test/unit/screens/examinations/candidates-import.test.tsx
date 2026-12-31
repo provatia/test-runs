@@ -170,6 +170,7 @@ test("the list saved is entered again with two scores changed, each shown from w
   await expect.poll(() => host.querySelectorAll("li").length).toBe(3);
   press(await shownButton(host, WORDS.list.download));
   await expect.poll(() => saved).toHaveLength(1);
+  expect(saved[0]?.name).toBe(`${WORDS.list.fileName} ${DRAFT.title}.xlsx`);
   expect(await cellsOf(saved[0])).toEqual([
     HEADINGS,
     ["P001", "Ani", "Sabtu pagi", "398", "Psikotes"],
@@ -211,6 +212,58 @@ test("the list saved is entered again with two scores changed, each shown from w
   await expect.poll(() => host.textContent).toContain(WORDS.list.entered(0, 2));
   expect(sent.at(-1)).toEqual({ candidates });
   expect(host.querySelector("h1")?.textContent).toBe(WORDS.entries);
+});
+
+/** platform/staff-interface/examinations#Candidate without an interview in the list */
+test("a score that a candidate has not is entered and saved as a hyphen", async () => {
+  const saved = savedFiles();
+  const without = entryOf("P005", "Eka", { outcomes: { SKD: null } });
+  const { host, sent } = showCandidates([CITRA, without], () => ({
+    ...NOTHING,
+    unchanged: 1,
+    changes: [
+      { reference: "P003", room: null, context_values: {}, outcomes: {} },
+    ],
+  }));
+  press(await shownButton(host, WORDS.list.download));
+  await expect.poll(() => saved).toHaveLength(1);
+  expect((await cellsOf(saved[0])).map((cells) => cells[3])).toEqual([
+    "Nilai SKD",
+    undefined,
+    "-",
+  ]);
+  giveList(
+    host,
+    "Number;Name;Nilai SKD\nP003;Citra;-\nP005;Eka;-\n",
+    "SKB.csv",
+  );
+  await expect
+    .poll(() => sent.at(-1)?.candidates)
+    .toEqual([
+      { reference: "P003", name: "Citra", outcomes: { SKD: null } },
+      { reference: "P005", name: "Eka", outcomes: { SKD: null } },
+    ]);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(
+      CANDIDATES.becomes(WORDS.list.nothing, WORDS.noScoreOf("Nilai SKD")),
+    );
+});
+
+/** platform/staff-interface/examinations#First list of an examination */
+test("the page of an examination whose first list is entered offers the list of who is in, and no empty one", async () => {
+  const entries: Entry[] = [];
+  const { host } = showCandidates(entries, ({ preview }) => {
+    if (preview !== true) {
+      entries.push(ANI, BUDI);
+    }
+    return { ...NOTHING, entered: 2 };
+  });
+  await shownButton(host, LISTS.downloadEmpty);
+  giveList(host, "Number,Name\nP001,Ani\nP002,Budi\n", "SKB.csv");
+  await userEvent.click(await shownButton(host, WORDS.list.enter(2)));
+  await shownButton(host, WORDS.list.download);
+  expect(() => buttonOf(host, LISTS.downloadEmpty)).toThrow();
 });
 
 /** platform/staff-interface/examinations#Scores and parts of one name in a list */
@@ -272,16 +325,29 @@ test("each fault of a list stands with its line and what may stand there, whoeve
     .poll(() => faultsOf(host))
     .toEqual([
       ["2", "Nilai SKD", "4000", WORDS.list.scoreRule(false, "0", "550")],
-      [
-        "3",
-        LISTS.headings.context_values,
-        "Psikotest",
-        expect.stringContaining("Psikotes"),
-      ],
-      ["3", LISTS.headings.name, "Bud", WORDS.list.nameRule],
-      ["4", LISTS.headings.reference, "P001", LISTS.alsoAt(2)],
+      ["3", "Bagian pilihan", "Psikotest", expect.stringContaining("Psikotes")],
+      ["3", "Nama", "Bud", WORDS.list.nameRule],
+      ["4", "Nomor", "P001", LISTS.alsoAt(2)],
     ]);
   expect(host.querySelector("h1")?.textContent).toBe(LISTS.toCorrect(3));
+
+  // A column that a new number needs, and that the list does not have.
+  giveList(host, "Nomor\nP001\nP009\n", "SKB.csv");
+  await expect
+    .poll(() => faultsOf(host))
+    .toEqual([["3", LISTS.headings.name, "", WORDS.list.nameRule]]);
+});
+
+/** platform/staff-interface/actions#Heading that the test does not know */
+test("a list whose score stands under a heading that the test does not know says that it is not read", async () => {
+  const { host } = showCandidates([ANI], () => ({ ...NOTHING, unchanged: 1 }));
+  await shownButton(host, WORDS.list.download);
+  giveList(host, "Number;Nilai SKDD\nP001;400\n", "SKB.csv");
+  await expect
+    .poll(() => host.querySelector("h1")?.textContent)
+    .toBe(WORDS.list.wouldChangeNothing);
+  expect(host.textContent).toContain(LISTS.notRead("“Nilai SKDD”"));
+  expect(host.querySelector("[type=submit]")).toBeNull();
 });
 
 /** platform/staff-interface/examinations#Released scores in a list */

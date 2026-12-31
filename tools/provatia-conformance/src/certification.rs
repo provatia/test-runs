@@ -251,6 +251,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+    use crate::information_model;
 
     #[test]
     fn an_identifier_appendix_a_does_not_list_is_none() {
@@ -276,16 +277,7 @@ mod tests {
                     .map(|cell| {
                         let cell = cell.split_once('>').map_or("", |(_, rest)| rest);
                         let cell = cell.split("</td>").next().unwrap_or_default();
-                        let mut text = String::new();
-                        let mut inside = false;
-                        for character in cell.chars() {
-                            match character {
-                                '<' => inside = true,
-                                '>' => inside = false,
-                                _ if !inside => text.push(character),
-                                _ => {}
-                            }
-                        }
+                        let text = information_model::text(cell);
                         text.split_whitespace().collect::<Vec<_>>().join(" ")
                     })
                     .collect::<Vec<String>>()

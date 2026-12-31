@@ -16,13 +16,6 @@
     "qti/test-processing#Template default of an item of a stage",
     "qti/test-processing#Outcome of an item with a template default"
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

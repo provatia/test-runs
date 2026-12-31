@@ -13,6 +13,7 @@ use super::scores::{WEIGHT, outcome_processing, outcomes};
 use super::{SCHEMA, item_identifier, item_path, versions};
 use crate::Result;
 use crate::cited::Cited;
+use crate::estimates;
 use crate::format_sheet::{FormatSheet, Part, Seconds, Section};
 use crate::layout::Item;
 
@@ -36,7 +37,8 @@ pub(crate) fn test(name: &str, sheet: &FormatSheet) -> Result<String> {
         let place = outcomes.iter().position(|of| of.identifier == read.outcome);
         let place =
             place.ok_or_else(|| format!("reported: {} is no test outcome", read.outcome))?;
-        elements.push(outcomes.remove(place).declaration(Some(&read.label)));
+        let label = estimates::label(sheet, read);
+        elements.push(outcomes.remove(place).declaration(Some(&label)));
     }
     elements.extend(outcomes.iter().map(|outcome| outcome.declaration(None)));
     elements.extend(time_limits(None, seconds(sheet.time_limit.as_ref()), false));

@@ -13,12 +13,7 @@
       "quote": "Test-level feedback specific to this part of the test."
     }
   ],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "test": {
         "feedback": []

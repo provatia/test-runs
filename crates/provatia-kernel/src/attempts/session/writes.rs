@@ -163,7 +163,8 @@ impl<P: Following> AttemptSession<P> {
                  sections_cut_short = $11, awaiting_stage = $12, response_bytes = $13,
                  chosen_labels = $14, awaiting_test_part = $15, break_milliseconds = $16,
                  break_save = $17, break_started_at = $18, closed_unanswered = $19,
-                 questions_answered = $20, refused_rescorings = $21
+                 questions_answered = $20, refused_rescorings = $21,
+                 time_runs_from = coalesce($22, 'infinity')
              WHERE attempt_id = $1",
         )
         .bind(self.record.id)
@@ -202,6 +203,11 @@ impl<P: Following> AttemptSession<P> {
             (!self.record.refused_rescorings.is_empty())
                 .then_some(sqlx::types::Json(&self.record.refused_rescorings)),
         )
+        .bind(match self.record.state {
+            AttemptState::InProgress => Some(self.record.now),
+            AttemptState::Suspended => self.record.breaks.limit_reached_at(),
+            AttemptState::Completed => None,
+        })
         .execute(&mut **transaction)
         .await?;
         if deadline != self.record.deadline {
@@ -367,6 +373,9 @@ impl<P: Following> AttemptSession<P> {
             .map(|write| self.planned(write.index))
             .collect::<Result<Vec<_>, _>>()?;
         let planned = ItemArrays::of(planned.into_iter());
+        // The sessions and the states, which hold every response, are given
+        // away, so that they are freed once encoded, before the statement is
+        // written to the connection.
         sqlx::query(
             "INSERT INTO item_sessions
                  (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance,
@@ -385,9 +394,9 @@ impl<P: Following> AttemptSession<P> {
         .bind(&planned.items)
         .bind(&planned.versions)
         .bind(&planned.instances)
-        .bind(&sessions)
+        .bind(sessions)
         .bind(&revisions)
-        .bind(&states)
+        .bind(states)
         .execute(&mut **transaction)
         .await?;
         Ok(())

@@ -327,6 +327,7 @@ async fn an_entry_admitted_and_not_started_at_the_end_of_admission_is_absent() {
 
 /// platform/examinations#Closed on request
 /// platform/examinations#Closed before its time
+/// platform/candidate-interface#Examination closed before its hour
 /// platform/admission#Close before the end of the attempt is learnt
 #[tokio::test]
 async fn a_close_on_request_ends_the_attempts_and_lets_in_no_one_who_waits_or_has_not_started() {
@@ -359,6 +360,13 @@ async fn a_close_on_request_ends_the_attempts_and_lets_in_no_one_who_waits_or_ha
     assert!(closed_at < time(&closed["closes_at"]).expect("a time"));
     let listed = get("/v1/examinations?state=closed").await;
     assert_eq!(listed["data"][0]["closed_at"], closed["closed_at"]);
+    let read = (published
+        .as_candidate(Method::GET, "/v1/entry", &ended)
+        .await)
+        .json::<Value>();
+    for member in ["closes_at", "examination_closes_at"] {
+        assert_eq!(read[member], closed["closed_at"], "{member}");
+    }
 
     assert_eq!(examination_state(pool).await, "closed");
     let delivery = published.kernel.get_delivery(&published.delivery).await;

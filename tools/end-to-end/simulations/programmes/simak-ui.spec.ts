@@ -246,7 +246,7 @@ test("a candidate of SIMAK UI takes the five subtests in turn while a proctoring
 }) => {
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "simak-ui",
-    test: "SIMAK UI",
+    test: "SIMAK UI Pascasarjana",
     candidates: [ANI],
     mark: MARK,
   });
@@ -319,4 +319,4 @@ test("a candidate of SIMAK UI takes the five subtests in turn while a proctoring
   await safeExamBrowserRuns(runs, browser, administrator, id);
 });
 
-takenByEachHand({ programme: "simak-ui", test: "SIMAK UI" });
+takenByEachHand({ programme: "simak-ui", test: "SIMAK UI Pascasarjana" });

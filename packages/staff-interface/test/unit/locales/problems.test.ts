@@ -14,6 +14,7 @@ const OF_ONE_SCREEN = [
   "no_quit_password",
   "question_not_editable",
   "questions_not_exchangeable",
+  "reports_off",
   "result_not_final",
   "room_not_finished",
   "sign_in_failed",
@@ -22,6 +23,7 @@ const OF_ONE_SCREEN = [
   "start_code_not_released",
   "test_changed",
   "too_few_entries",
+  "too_many_reports",
 ];
 
 /** The problems of requests that candidates make. */

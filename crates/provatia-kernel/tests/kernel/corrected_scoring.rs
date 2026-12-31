@@ -302,7 +302,7 @@ async fn a_corrected_test_and_then_a_corrected_item_score_an_attempt_together() 
     assert_eq!(corrected(&reader, &attempt).await, Vec::<Value>::new());
     assert_eq!(import(&attempt, &CORRECTED, "ChoiceB").await, 2);
     assert_eq!(import(&attempt, &CORRECTED, "ChoiceA").await, 3);
-    let question = json!(["item", "one", 3, null, []]);
+    let question = json!(["item", "one", 2, null, []]);
 
     rescored(&attempt, &reader, &json!({ "test_version": 2 }), 1).await;
     let by_table = result(&reader, &attempt).await;
@@ -312,7 +312,7 @@ async fn a_corrected_test_and_then_a_corrected_item_score_an_attempt_together() 
     assert_eq!(corrected(&reader, &attempt).await, [question]);
 
     let item = by_table["items"][0]["item"].clone();
-    let replacement = json!({ "item": item, "version": 3 });
+    let replacement = json!({ "item": item, "version": 2 });
     rescored(&attempt, &reader, &replacement, 2).await;
     let by_both = result(&reader, &attempt).await;
     // One point reaches the entry of none.
@@ -344,6 +344,54 @@ fn worth(name: &str, points: &str) -> String {
             ),
         ],
     )
+}
+
+/// The first question was answered wrong and annulled. The corrected test pins
+/// a version of it that is worth 2 points, which the candidate has.
+///
+/// kernel/results#Annulled item that a corrected test pins
+#[tokio::test]
+async fn a_corrected_test_leaves_an_annulled_question_annulled() {
+    let files = package_of(TEST.to_owned(), worth("one", "1"));
+    let attempt = CandidateAttempt::start_of_package(&files).await;
+    let reader = reader(&attempt).await;
+    answer(&attempt, ["ChoiceA", "ChoiceB", "ChoiceA"]).await;
+    let item = result(&reader, &attempt).await["items"][0]["item"].clone();
+    let annulment = json!({ "item": item, "annulled": true });
+    rescored(&attempt, &reader, &annulment, 1).await;
+    let annulled = result(&reader, &attempt).await;
+    assert_eq!(
+        scored(&annulled),
+        json!([float(50.0), boolean(false), 2, 1])
+    );
+    let of_no_points = worth("one", "2").replace(r#" normal-maximum="2""#, "");
+    for corrected in [worth("one", "2"), of_no_points] {
+        let files = package_of(edited(TEST, &CORRECTED), corrected);
+        let import = attempt.tenant.client.import(&files).await;
+        assert_eq!(import.status, StatusCode::CREATED, "{}", import.text());
+    }
+
+    let refused = rescore(&attempt, &json!({ "test_version": 3 })).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let detail = &refused.json()["errors"][0]["detail"];
+    assert_eq!(
+        detail,
+        "pins a version of the item one that cannot be annulled, as the item is: \
+         the item does not say how many points the outcome SCORE gives at most"
+    );
+    rescored(&attempt, &reader, &json!({ "test_version": 2 }), 2).await;
+    let by_test = result(&reader, &attempt).await;
+    assert_eq!(scored(&by_test), json!([float(70.0), boolean(true), 3, 2]));
+    assert_eq!(by_test["annulled_items"], json!([item]));
+    let version_2 = json!({ "item": item, "version": 2 });
+    rescored(&attempt, &reader, &version_2, 3).await;
+    let by_item = result(&reader, &attempt).await;
+    assert_eq!(scored(&by_item), json!([float(31.0), boolean(false), 4, 2]));
+    assert_eq!(by_item["annulled_items"], json!([]));
+    assert_eq!(
+        delivery(&reader, &attempt).await["accepted_rescorings"],
+        json!([annulment, { "test_version": 2 }, version_2])
+    );
 }
 
 /// A test out of 100 whose first question turns out to be worth 1 point and

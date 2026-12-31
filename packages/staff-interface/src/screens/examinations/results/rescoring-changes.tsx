@@ -66,6 +66,7 @@ function workbookOf(
   const columns = [
     headings.reference,
     headings.name,
+    words.statuses.cancelled,
     words.exportHeadings.attempt,
     ...[...scores.values(), words.rank].flatMap((name) => [
       words.changed.before(name),
@@ -77,6 +78,7 @@ function workbookOf(
     changes.map((change) => [
       change.reference,
       change.name,
+      change.cancelled ? words.yes : words.no,
       change.attempt_number ?? 1,
       ...[...scores.keys()].flatMap((identifier) => {
         const score = change.scores.find(
@@ -87,7 +89,7 @@ function workbookOf(
       change.rank?.before,
       change.rank?.after,
     ]),
-    columns.map((_, place) => place > 1),
+    columns.map((_, place) => place > 2),
   );
 }
 
@@ -133,12 +135,12 @@ export function RescoringChanges({ id }: { readonly id: string }): ReactNode {
     if (every.ok) {
       saveFile(
         await workbookOf(every.value, words, list, language),
-        `${words.changed.file}.xlsx`,
+        `${words.changed.file} ${value.title}.xlsx`,
       );
     }
   };
   const cause = ({ kind, title, version, reason, ...asked }: RescoredWith) => {
-    const time = shownMoment(asked.asked_at, language, false);
+    const time = shownMoment(asked.asked_at, language);
     return version === undefined
       ? words.changed.annulled(title, reason ?? "", time, asked.asked_by)
       : words.changed.by[kind](title, version, time, asked.asked_by);
@@ -204,6 +206,7 @@ export function RescoringChanges({ id }: { readonly id: string }): ReactNode {
                       : [words.changed.rank(moved(row.rank))]),
                   ].join(", ")}
                 </p>
+                {row.cancelled ? <p>{words.statuses.cancelled}</p> : null}
                 {row.scores
                   .slice(1)
                   .filter(

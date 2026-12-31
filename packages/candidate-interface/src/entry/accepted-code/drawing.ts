@@ -8,8 +8,9 @@ import type { AttemptAccess, ProblemCode } from "@provatia/platform-client";
 import { forgetVolume } from "@provatia/player-components/last-volume";
 import { loadLocale } from "@provatia/player-components/load-locale";
 import {
-  type CSSResultOrNative,
+  adoptStyles,
   html,
+  type LitElement,
   nothing,
   type TemplateResult,
 } from "lit";
@@ -77,25 +78,34 @@ function save(content: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(address));
 }
 
-/** What the pages are given by the element that holds them. */
-interface Holder {
-  /** The way of the candidate, which the controls of the pages lead on. */
-  readonly way: Way;
-  /** Adds `styles` to those of the element. */
-  readonly adopt: (styles: readonly CSSResultOrNative[]) => void;
-  /** Draws the page shown again. */
-  readonly redraw: () => void;
-}
-
 /** The lock that each open tab of a browser shares once a code is entered in it. */
 const ENTERED = "provatia-entered";
+
+/** The state of the entry of the tab's history that an attempt adds to it. */
+const IN_ATTEMPT = "provatia-attempt";
+
+/**
+ * Gives the browser's Back an entry of the tab's history to take, unless the
+ * tab stands at one, or at an access code opened in it, which is no Back.
+ * Without it, a swipe from the edge of a phone closes a tab that was opened at
+ * this page, and the entry with it.
+ */
+function keepTab(): void {
+  if (history.state !== IN_ATTEMPT && location.hash === "") {
+    history.pushState(IN_ATTEMPT, "");
+  }
+}
 
 /** The pages of a candidate whose code is accepted. */
 export class EnteredPages {
   /** The steps that lead to these pages. */
   readonly steps = steps;
 
-  readonly #holder: Holder;
+  /** The element that shows them. */
+  readonly #page: LitElement;
+
+  /** The way of the candidate, which the controls of the pages lead on. */
+  readonly #way: Way;
 
   /** The player, once it has loaded. */
   #player: PlayerModule | undefined;
@@ -109,9 +119,13 @@ export class EnteredPages {
   /** Where the download stands of each score report not there, by its number. */
   readonly #downloads = new Map<string, Download>();
 
-  constructor(holder: Holder) {
-    this.#holder = holder;
-    holder.adopt(STYLES);
+  constructor(page: LitElement, way: Way) {
+    this.#page = page;
+    this.#way = way;
+    const { elementStyles } = page.constructor as typeof LitElement;
+    adoptStyles(page.renderRoot as ShadowRoot, [...elementStyles, ...STYLES]);
+    way.leaveAttempt = async () =>
+      page.renderRoot.querySelector("provatia-player")?.leaveEnded();
     // A browser has no locks for a page that is served without TLS.
     if ("locks" in navigator) {
       void navigator.locks.request(
@@ -135,8 +149,15 @@ export class EnteredPages {
    * control of the volume, for the waiting or start page of an examination
    * that asks for one, so that the candidates of the others do without it;
    * and has the device forget an attempt that goes on in another browser.
+   * The browser's Back leaves an attempt where it is.
    */
   async prepare(view: EnteredView, language: Language): Promise<void> {
+    if (view.page === "attempt") {
+      keepTab();
+      addEventListener("popstate", keepTab);
+    } else {
+      removeEventListener("popstate", keepTab);
+    }
     if (view.page === "elsewhere") {
       void this.#forget().catch(() => undefined);
     }
@@ -166,7 +187,7 @@ export class EnteredPages {
     view: EnteredView,
     locale: Locale,
   ): TemplateResult | typeof nothing | undefined {
-    const { way } = this.#holder;
+    const way = this.#way;
     const { strings } = locale;
     const actions: ResultActions = {
       onReview: (attempt) => {
@@ -239,7 +260,10 @@ export class EnteredPages {
           })}
         </main>`;
       }
-      case "end":
+      case "end": {
+        const { unconfirmed = [] } = view;
+        const words =
+          unconfirmed.length === 0 ? undefined : this.#stringsOf(locale);
         return html`<main>
           ${endPage(
             locale,
@@ -251,8 +275,13 @@ export class EnteredPages {
               },
             },
             this.#organization,
+            unconfirmed.flatMap(
+              (place) =>
+                words?.strings.notices.unsaved.unconfirmed(place) ?? [],
+            ),
           )}
         </main>`;
+      }
       case "result":
         return html`<main>
           ${resultPage(locale, view, actions, way.entry)}
@@ -277,7 +306,7 @@ export class EnteredPages {
 
   /** The name of the organisation that holds the candidate's examination. */
   get #organization(): string | undefined {
-    return this.#holder.way.entry?.organization_name;
+    return this.#way.entry?.organization_name;
   }
 
   /**
@@ -291,9 +320,9 @@ export class EnteredPages {
     if (this.#downloads.get(number) === "awaited") {
       return;
     }
-    const { way, redraw } = this.#holder;
+    const way = this.#way;
     this.#downloads.set(number, "awaited");
-    redraw();
+    this.#page.requestUpdate();
     const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
     const printed = { language, time_zone: timeZone };
     const answer = await steps.downloadReport(way, number, printed);
@@ -304,7 +333,7 @@ export class EnteredPages {
       const code = answer.problem?.code;
       this.#downloads.set(number, (code && REFUSED[code]) ?? "failed");
     }
-    redraw();
+    this.#page.requestUpdate();
   }
 
   /**
@@ -348,7 +377,7 @@ export class EnteredPages {
       // The pages changed language since the player loaded.
       void this.#loadPlayerLocale(language).then(
         () => {
-          this.#holder.redraw();
+          this.#page.requestUpdate();
         },
         // The player stays unshown, and the next page asks again.
         () => undefined,
@@ -382,7 +411,7 @@ export class EnteredPages {
       ? nothing
       : playerOf(player, strings, access, {
           onCompleted: (change, allSaved) => {
-            void steps.complete(this.#holder.way, change, allSaved);
+            void steps.complete(this.#way, change, allSaved);
           },
           ...whereNotShown,
         });

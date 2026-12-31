@@ -3,19 +3,12 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="upper-secondary-advanced-indonesian" title="Upper secondary school: advanced Indonesian">
   <qti-outcome-declaration identifier="BINL_COHORT" view="candidate" interpretation="Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" external-scored="externalMachine"/>
-  <qti-outcome-declaration identifier="BINL" view="candidate" interpretation="Bahasa Indonesia lanjutan, poin (points)" cardinality="single" base-type="float" normal-maximum="25"/>
+  <qti-outcome-declaration identifier="BINL" view="candidate" interpretation="Bahasa Indonesia lanjutan, poin (points), perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="25"/>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="25"/>
   <qti-test-part identifier="bahasa-indonesia-lanjutan" title="Bahasa Indonesia lanjutan" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3600"/>
-    <qti-assessment-section identifier="BINL" title="Bahasa Indonesia lanjutan" visible="true">
-      <qti-rubric-block use="instructions" view="candidate">
-        <qti-content-body>
-          <p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti boleh tidaknya kembali ke soal sebelumnya. Di sini dipakai perkiraan.</p>
-          <p xml:lang="en">The owner of the real test does not state precisely whether you can go back to a question. This test uses estimates.</p>
-        </qti-content-body>
-      </qti-rubric-block>
-    </qti-assessment-section>
+    <qti-assessment-section identifier="BINL" title="Bahasa Indonesia lanjutan" visible="true"/>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="BINL">

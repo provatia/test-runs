@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use provatia_platform::csv::Records;
 use provatia_platform::endpoints::DESCRIPTION;
 use provatia_service_testing::{Description, Exchange};
-use reqwest::header::{CONTENT_TYPE, HeaderMap};
+use reqwest::header::{CONTENT_TYPE, ETAG, HeaderMap};
 use reqwest::{RequestBuilder, StatusCode};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -34,6 +34,12 @@ impl Answer {
     /// The header fields, of which the description checks those it names.
     pub(crate) fn headers(&self) -> &HeaderMap {
         &self.headers
+    }
+
+    /// The entity tag of what was read or changed, if the answer has one.
+    pub(crate) fn tag(&self) -> Option<&str> {
+        let tag = self.headers.get(ETAG)?;
+        Some(tag.to_str().expect("a tag is ASCII"))
     }
 
     /// The media type, without parameters; empty when the answer names

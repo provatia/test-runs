@@ -7,7 +7,6 @@ use crate::diagnostics::{DocumentError, Location};
 use crate::element::read::{self, Children, Read, Reporter};
 use crate::element::write::{WriteXml, Writer};
 use crate::element::{ChildField, ElementType, element};
-use crate::extension::{Include, is_include};
 use crate::simple_types::{ExtensionAttribute, Identifier, Lexical};
 use crate::xml::{self, Element, QTI};
 
@@ -117,21 +116,11 @@ pub enum SectionMember {
     Section(Box<AssessmentSection>),
     /// A sub-section by reference to a section document.
     SectionRef(AssessmentSectionRef),
-    /// An `xi:include`, which the model does not resolve.
-    Include(Box<Include<SectionMember>>),
 }
 
 impl SectionMember {
     /// Reads `element` as a member, if its name is that of one.
     fn read(reporter: &mut Reporter, element: &Element) -> Option<Read<Self>> {
-        if is_include(&element.name) {
-            let read =
-                |reporter: &mut Reporter, child: &Element, _: &Element| Self::read(reporter, child);
-            return Some(
-                Include::read(reporter, element, &read)
-                    .map(|include| SectionMember::Include(Box::new(include))),
-            );
-        }
         Some(match read::qti_local(&element.name)? {
             "qti-assessment-item-ref" => {
                 ElementType::read(reporter, element).map(SectionMember::ItemRef)
@@ -160,7 +149,6 @@ impl WriteXml for SectionMember {
             SectionMember::ItemRef(item_ref) => item_ref.write(writer),
             SectionMember::Section(section) => section.write(writer),
             SectionMember::SectionRef(section_ref) => section_ref.write(writer),
-            SectionMember::Include(include) => include.write(writer),
         }
     }
 }

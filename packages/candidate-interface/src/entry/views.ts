@@ -11,6 +11,7 @@ import type {
   Choice,
   EndedEntryToken,
 } from "@provatia/platform-client";
+import type { AttemptLeft } from "@provatia/player";
 
 /** The entry that `read` holds, if it does not say how its token ended. */
 export function entryOf(
@@ -133,6 +134,11 @@ export interface EndView {
    * kernel has answered for the last of them.
    */
   readonly allSaved: boolean;
+  /**
+   * The questions whose last change may not have been saved, where the attempt
+   * ended while its page could not follow it.
+   */
+  readonly unconfirmed?: AttemptLeft["unconfirmed"];
   /** The entry, or how its token ended, as last read, if it was. */
   readonly entry: CandidateEntry | EndedEntryToken | undefined;
   /**
@@ -148,8 +154,15 @@ export interface EndView {
   readonly result?: ResultView | "awaited";
   /** The result the candidate keeps or cancels, until they choose. */
   readonly choice?: CandidateResult;
-  /** What the candidate chose. */
-  readonly chosen?: Choice;
+  /** The entity tag of that result as it is shown, on which they choose. */
+  readonly tag?: string | undefined;
+  /**
+   * Why a choice they made before was not saved, if so: the result had
+   * changed, or its scores were being computed again.
+   */
+  readonly unsaved?: "changed" | "scoredAgain";
+  /** What the candidate chose, or that they cancelled after the close. */
+  readonly chosen?: Choice | "tooLate";
 }
 
 /** The page a candidate is shown. */

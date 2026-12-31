@@ -110,10 +110,8 @@ test("with a room chosen, the invigilation screen lists its entries alone, and t
 
   await page.getByRole("combobox", { name: words.room }).selectOption("Lab 2");
   await expect(needing).toHaveCount(2);
-  await expect(needing.filter({ hasText: WORDS.inRoom("Lab 3") })).toHaveCount(
-    0,
-  );
-  await expect(needing.first()).toContainText(WORDS.inRoom("Lab 2"));
+  await expect(needing.filter({ hasText: "Lab 3" })).toHaveCount(0);
+  await expect(needing.first()).toContainText("Lab 2");
   // A key admits at once; a pointer's press on rows that just moved is
   // left out.
   await page

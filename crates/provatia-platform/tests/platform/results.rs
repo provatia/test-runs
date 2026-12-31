@@ -89,9 +89,9 @@ impl Sat {
             "UPDATE entry_attempts SET chosen = 'kept'",
             "INSERT INTO entry_attempts
                  (organization_id, attempt_id, entry_id, started_at, completed_at, finalized_at,
-                  result_revision, numeric_outcomes, chosen)
+                  result_revision, numeric_outcomes, outcomes_digest, chosen)
              SELECT organization_id, 'att_01m92pkxv0e2gsdxbq5m1vj001', entry_id, now(), now(), now(),
-                    1, numeric_outcomes, 'cancelled' FROM entry_attempts",
+                    1, numeric_outcomes, outcomes_digest, 'cancelled' FROM entry_attempts",
             "UPDATE entries SET attempt_id = 'att_01m92pkxv0e2gsdxbq5m1vj001', released_at = now(),
                                 released_by = 'assessment_platform'",
         ] {
@@ -196,6 +196,41 @@ async fn an_entry_released_before_its_result_is_final_is_counted_as_released() {
     assert_eq!(counts, [0, 0, 1], "{counted}");
 }
 
+/// platform/results-release#Counted with an incident
+#[tokio::test]
+async fn an_entry_of_which_an_incident_is_recorded_is_named_among_those_to_release() {
+    let sat = Sat::twice().await;
+    sat.change("UPDATE entries SET released_at = NULL, released_by = NULL")
+        .await;
+    let session = sat.administrator().await;
+    let examination = format!("/v1/examinations/{}", sat.examination);
+    let counts = async || {
+        let path = format!("{examination}/release");
+        let mut counted = sat.instance.read(&path, &session).await;
+        ["releasable_entries", "releasable_with_incidents"].map(|name| counted[name].take())
+    };
+    let [entries, noted] = counts().await;
+    assert_eq!(noted, json!([]));
+
+    let entry = entries[0].as_str().expect("an entry to release");
+    let recorded = sat
+        .instance
+        .post(
+            &format!("{examination}/entries/{entry}/incidents"),
+            &session,
+            &json!({ "text": "Had a telephone under the desk." }),
+        )
+        .await;
+    assert_eq!(
+        recorded.status(),
+        StatusCode::CREATED,
+        "{}",
+        recorded.text()
+    );
+
+    assert_eq!(counts().await, [json!([entry]), json!([entry])]);
+}
+
 /// The second attempt is under way as the ranks are computed, which an export
 /// has done at once, and is completed after.
 ///
@@ -206,7 +241,7 @@ async fn an_entry_has_no_rank_once_an_attempt_after_the_ranked_one_is_completed(
     for statement in [
         "UPDATE entry_attempts
          SET completed_at = NULL, finalized_at = NULL, result_revision = NULL,
-             numeric_outcomes = NULL, chosen = NULL
+             numeric_outcomes = NULL, outcomes_digest = NULL, chosen = NULL
          WHERE chosen = 'cancelled'",
         "INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
          SELECT organization_id, examination_id, 0, now() FROM examinations",

@@ -37,7 +37,7 @@ export const ENGLISH = {
     notFound: "No page of yours has this address.",
     notLoadedTitle: "This page could not be loaded",
     toStart: "Go to the start",
-    timeZone: (zone: string) => `Times are those of ${zone}.`,
+    timeZone: (zone: string) => `Times are in ${zone}.`,
   },
   signIn: {
     title: "Sign in",
@@ -109,6 +109,8 @@ export const ENGLISH = {
   tooManyRequests:
     "Too many requests come from this network. Try again in a minute.",
   fileChanged: "The file has changed since you chose it. Choose it again.",
+  /** What a form says while its operation takes long. */
+  underWay: "Still working.",
   /**
    * What a field says that keeps what was entered over what has been changed
    * since, to `now` where that can be said.
@@ -133,7 +135,7 @@ export const ENGLISH = {
     cat_engine_refused:
       "A CAT engine at this address may not be called. Ask who runs this installation.",
     cohort_scoring_in_progress:
-      "The cohort scores are being computed now. Look again in a minute.",
+      "The cohort scores are being computed now. Try again in a minute.",
     content_in_use: "This is in use, so it was not deleted.",
     content_not_deliverable: "This test cannot be shown to candidates.",
     cross_origin_request:
@@ -148,9 +150,10 @@ export const ENGLISH = {
       "The examination was changed at the same moment. Look at it again, and repeat this.",
     examination_closed: "The examination is closed, so this cannot be done.",
     examination_not_closed: "The examination is still open. Close it first.",
+    rescoring_in_progress:
+      "The examination is being rescored. Try again in a minute.",
     report_not_printable:
       "Some letters of this report cannot be printed. Write the name or the title in Latin letters, and another report is issued.",
-    reports_off: "This examination issues no score reports.",
     request_timeout: "The connection was interrupted. Try again.",
     examination_not_published:
       "The examination is not published, so this cannot be done.",
@@ -191,8 +194,6 @@ export const ENGLISH = {
       "Another test has this QTI identifier. Enter another, or leave it empty.",
     reauthentication_failed:
       "Your current password or the code was not accepted. Enter both again.",
-    result_cancelled:
-      "The candidate cancelled this result, so it cannot be downloaded as QTI.",
     not_a_question_set:
       "This section was imported. It is changed where its package was made.",
     not_assigned:
@@ -211,8 +212,6 @@ export const ENGLISH = {
       "Their time in this part is over, so it takes no more time.",
     too_many_entries:
       "An examination has at most 999,999 candidates. Create another for the rest.",
-    too_many_reports:
-      "One file holds at most 10,000 score reports. If the examination has rooms, download them one room at a time.",
     too_many_rows:
       "The list has more than 10,000 lines. Divide it, and enter each part.",
     unauthenticated: "You were signed out, so this was not done. Do it again.",

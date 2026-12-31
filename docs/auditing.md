@@ -26,7 +26,8 @@ An audit that mended a harmful finding is followed by another, of what it change
 | What happens at the smallest, the largest, and the oddest value; twice, at once, taken back, half-way, and in each state of what it acts on? What is accepted, and cannot be finished later? | A failing test |
 | Is a released score computed again, from what is stored, to the same number, and can it be explained to whoever contests it? | An answer whose score comes out otherwise |
 | What was computed, shown, signed, or sent from a fact that then changed, and who still believes the old one? | The place or the person that keeps it |
-| Who can reach, read, or change it that should not? | A request that shows it |
+| Who can reach, read, or change it that should not? What does a log, an address, or a message tell of a person? | A request that shows it, or the line that was written |
+| What goes wrong without each clause of a statement, each index, and each entry of a list, and with the bound of each range moved by one? | The wrong result, or the removal with every check passing |
 | What does a person read when it loads late, fails, or a service is gone, with a keyboard, a screen reader, and a small screen, in either language? | The steps that show it |
 | When a part fails, do the health, the log, the metrics, and the guide say what is wrong and what to do? Does a backup bring everything back? | The fault, brought about, with what each of them said |
 | What grows, and with what? What does each action cost that it need not? | A count at two sizes |

@@ -266,6 +266,73 @@ function startUnreviewableQuestion(): Promise<StartedAttempt> {
   );
 }
 
+/**
+ * A question that shows a hint once its button is pressed, and an explanation
+ * once an answer is checked.
+ */
+const EXPLAINED = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="explained" title="Morning star" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>ChoiceA</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="HINT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SHOWN" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-prompt>Which planet is called the evening star?</qti-prompt>
+      <qti-simple-choice identifier="ChoiceA">Venus</qti-simple-choice>
+      <qti-simple-choice identifier="ChoiceB">Neptune</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-feedback-block outcome-identifier="SHOWN" identifier="HINTED" show-hide="show">
+      <qti-content-body><p>It is the brightest of them.</p></qti-content-body>
+    </qti-feedback-block>
+    <qti-feedback-block outcome-identifier="SHOWN" identifier="CHECKED" show-hide="show">
+      <qti-content-body><p>Venus follows the Sun as it sets.</p></qti-content-body>
+    </qti-feedback-block>
+    <p><qti-end-attempt-interaction response-identifier="HINT" title="Show hint" count-attempt="false"/></p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-variable identifier="HINT"/>
+        <qti-set-outcome-value identifier="SHOWN"><qti-base-value base-type="identifier">HINTED</qti-base-value></qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-set-outcome-value identifier="SHOWN"><qti-base-value base-type="identifier">CHECKED</qti-base-value></qti-set-outcome-value>
+      </qti-response-else>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>`;
+
+/**
+ * Starts an attempt of {@link EXPLAINED}, which may be answered twice, and of
+ * the planets items `I2` and `I3`, in a part navigated in `mode` that shows
+ * its explanations after each question.
+ */
+function startPracticeAttempt(
+  mode: "linear" | "nonlinear" = "nonlinear",
+  explainsLast = true,
+): Promise<StartedAttempt> {
+  const identifier = `planets-practice-${mode}-${String(explainsLast)}`;
+  return startAttemptOf(
+    planetsWith(
+      identifier,
+      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="${identifier}" title="Planets explained">
+  <qti-test-part identifier="P1" navigation-mode="${mode}" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/explained.xml"><qti-item-session-control max-attempts="2" show-feedback="${String(explainsLast)}"/></qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>`,
+      { explained: EXPLAINED },
+    ),
+  );
+}
+
 /** An item that plays a tone twice beside a question about it. */
 const LISTENING = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="listening" title="Listening" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
@@ -393,6 +460,7 @@ export const ATTEMPT_COMMANDS = asCommands({
   releaseStage,
   startAttemptWithBreaks,
   startListeningAttempt,
+  startPracticeAttempt,
   startScheduledAttempt,
   startTimedQuestion,
   startToldQuestion,
@@ -404,6 +472,7 @@ declare module "vitest/browser" {
     releaseStage: typeof releaseStage;
     startAttemptWithBreaks: typeof startAttemptWithBreaks;
     startListeningAttempt: typeof startListeningAttempt;
+    startPracticeAttempt: typeof startPracticeAttempt;
     startScheduledAttempt: typeof startScheduledAttempt;
     startTimedQuestion: typeof startTimedQuestion;
     startToldQuestion: typeof startToldQuestion;

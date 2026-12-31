@@ -2,7 +2,7 @@
 <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="korean-for-work" title="Korean for working in Korea">
-  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total" cardinality="single" base-type="float" normal-maximum="100"/>
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="100"/>
   <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="50"/>
   <qti-outcome-declaration identifier="LISTENING" cardinality="single" base-type="float" normal-maximum="50"/>
   <qti-outcome-declaration identifier="PASS" cardinality="single" base-type="boolean"/>

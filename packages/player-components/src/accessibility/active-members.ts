@@ -1,4 +1,4 @@
-import type { ActiveSupports } from "./active-supports.js";
+import { type ActiveSupports, elementOf } from "./active-supports.js";
 
 /**
  * `element` of a PNP document as an object of its attributes and of its
@@ -24,16 +24,15 @@ function assignedValue(element: Element | undefined): unknown {
 /**
  * The supports turned on, as the members of an `access-for-all-pnp` that a
  * portable custom interaction's `setRenderingProperties` is given: each by the
- * name of its element, with the settings the PNP document assigns it.
+ * name of its element, with the settings that apply.
  */
-export function activeMembers({
-  names,
-  document,
-}: ActiveSupports): Readonly<Record<string, unknown>> {
+export function activeMembers(
+  supports: ActiveSupports,
+): Readonly<Record<string, unknown>> {
   return Object.fromEntries(
-    [...names].map((name) => [
+    [...supports.names].map((name) => [
       name,
-      assignedValue(document.elements.get(name)),
+      assignedValue(elementOf(supports, name)),
     ]),
   );
 }

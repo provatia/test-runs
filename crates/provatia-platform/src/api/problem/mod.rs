@@ -27,7 +27,7 @@ use crate::turns::TURN_WAIT;
 pub(crate) use responses::{
     ENTRY_NOT_ASSIGNED, ENTRY_OR_ROOM_NOT_ASSIGNED, EXAMINATION_NOT_ASSIGNED, KernelProblems,
     NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR, NOT_CHOSEN, RECORD_NOT_ASSIGNED,
-    ROOMS_NOT_ASSIGNED, describe_problems,
+    ROOMS_NOT_ASSIGNED, ReadingProblems, describe_problems,
 };
 
 /// An error the API answers with, its document boxed, so that a result that
@@ -407,7 +407,12 @@ pub(crate) enum Code {
     /// score, or is in progress, so its results are not released; or, of a
     /// computation of cohort scores, an attempt awaits a mark.
     ResultNotFinal,
-    /// A computation of the examination's cohort scores is at work.
+    /// The examination is being rescored, or the kernel is not known to have
+    /// accepted or refused a rescoring of it: no result of it counts, of which
+    /// a file is asked for or a choice made.
+    RescoringInProgress,
+    /// A computation of the examination's cohort scores is at work: no result
+    /// of it counts, of which a file is asked for, and no other is begun.
     CohortScoringInProgress,
     /// The examination states no cohort scores to compute.
     NoCohortScores,
@@ -508,8 +513,6 @@ pub(crate) enum Code {
     /// was recorded, or its result is released, a score of the response is
     /// corrected, or a third marker has taken it for adjudication.
     MarkStands,
-    /// The candidate cancelled the result, which a QTI document cannot say.
-    ResultCancelled,
     /// Another test of the item bank has the QTI identifier.
     QtiIdentifierInUse,
     /// The test was imported, so it has no assembly to return or revise.
@@ -529,8 +532,8 @@ pub(crate) enum Code {
     /// The version of the item holds what a question does not, which a
     /// change of it as a question would lose.
     QuestionNotEditable,
-    /// An examination, a test version, or a delivery references the
-    /// content, which `referenced_by` names.
+    /// What `referenced_by` names uses the content, or a preview does that
+    /// is ending.
     ContentInUse,
     /// Events after the position are deleted; the problem's `position` is the
     /// one to read after once the resources are read again.
@@ -633,6 +636,7 @@ impl Code {
             | Self::RoomNotFinished
             | Self::TooFewEntries
             | Self::ResultNotFinal
+            | Self::RescoringInProgress
             | Self::CohortScoringInProgress
             | Self::NoCohortScores
             | Self::ResultsNotReleased
@@ -671,7 +675,6 @@ impl Code {
             | Self::ResponseNotReserved
             | Self::ResponseNotSettled
             | Self::MarkStands
-            | Self::ResultCancelled
             | Self::QtiIdentifierInUse
             | Self::TestNotAssembled
             | Self::TestAssembled
@@ -795,6 +798,10 @@ pub(crate) struct ReferencedBy {
     /// The test versions that pin a version of the content, up to 100; none
     /// of a test.
     pub(crate) test_versions: Vec<PinningTestVersion>,
+    /// The content whose latest version refers to the content, up to 100: the
+    /// questions about a passage, and the question sets that hold a question;
+    /// none of a test.
+    pub(crate) content: Vec<ReferringObject>,
     /// The deliveries of the kernel that take a version of the test, which
     /// another client of the tenant created, up to 100; none of content of
     /// another kind.
@@ -810,6 +817,18 @@ pub(crate) struct PinningTestVersion {
     /// The title of the test's latest version.
     pub(crate) title: String,
     /// The number of its version.
+    #[schema(minimum = 1)]
+    pub(crate) version: u32,
+}
+
+/// Content whose latest version refers to other content.
+#[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub(crate) struct ReferringObject {
+    /// Its identifier, with the prefix of its kind.
+    pub(crate) content: String,
+    /// The title of its latest version.
+    pub(crate) title: String,
+    /// The number of its latest version.
     #[schema(minimum = 1)]
     pub(crate) version: u32,
 }

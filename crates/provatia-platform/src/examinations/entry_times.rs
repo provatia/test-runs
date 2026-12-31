@@ -278,8 +278,9 @@ mod tests {
 
         let told = |covered: &Coverage| longer_times(&settings, &times, &groups, covered);
 
-        let longest = longest_usual(&settings, &times, &groups);
-        assert_eq!(longest, Some(Duration::from_hours(1)));
+        let longest = |groups| longest_usual(&settings, &times, groups);
+        assert_eq!(longest(&groups), Some(Duration::from_hours(1)));
+        assert_eq!(longest(&[]), Some(Duration::ZERO));
         let lasting = |room: &str, seconds: u64| LongerTime {
             room: room.to_owned(),
             maximum_seconds: Some(seconds),

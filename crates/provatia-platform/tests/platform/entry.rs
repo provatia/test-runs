@@ -421,9 +421,10 @@ async fn a_code_of_an_entry_whose_last_attempt_staff_terminated_admits_to_no_oth
          SELECT organization_id, 'att_01m92pkxv0e2gsdxbq5m1vj0hw', entry_id, now(), now() FROM entries",
         "INSERT INTO interventions
              (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id,
-              kernel_key, asked_at)
+              stated_reason, kernel_key, asked_at)
          SELECT organization_id, gen_random_uuid(), entry_id, 'att_01m92pkxv0e2gsdxbq5m1vj0hw',
-                'termination', 'staff_member', gen_random_uuid(), 'termination', now() FROM entries",
+                'termination', 'staff_member', gen_random_uuid(), 'A second telephone',
+                'termination', now() FROM entries",
         "UPDATE examinations SET attempt_limit = 2, admission = 'automatic'",
     ] {
         run(&instance, statement).await;

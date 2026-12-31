@@ -185,6 +185,11 @@ test("a candidate with attempts left reads how many and until when, and one whom
   expect(
     whatFollows({ ...ended(entry), end: "terminated" }, "en"),
   ).not.toContain(left);
+  const closed = { ...entry, examination_state: "closed" } as const;
+  expect(whatFollows(ended(closed), "en")).toEqual([
+    WORDS.readLater(false, undefined),
+    WORDS.mayClose,
+  ]);
   const made = { ...entry, state: "completed", attempts: 2 } as const;
   expect(whatFollows(ended(made), "en")).not.toContain(
     ATTEMPT_STRINGS.en.attemptsLeft(0, "08:30"),

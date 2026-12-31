@@ -7,7 +7,7 @@ Defines how an author assembles a test of their own from items of the item bank:
 ## Requirements
 
 ### Requirement: Assembly
-The assessment platform SHALL create a test from an assembly: a title, an optional time limit, and 1 or more test parts in order, each with a title and 1 or more sections in order, each with a title, an optional time limit, and 1 or more items of the item bank in order. A title SHALL have 1 to 200 characters, and an assembly at most 100 sections and 1,000 items. The test SHALL be stored in the kernel as a QTI 3.0.1 test of those test parts and sections, in that order.
+The assessment platform SHALL create a test from an assembly: a title, an optional time limit, and 1 or more test parts in order, each with 1 or more sections in order, each with a title, an optional time limit, and 1 or more items of the item bank in order. A title SHALL have 1 to 200 characters, and an assembly at most 100 sections and 1,000 items. The test SHALL be stored in the kernel as a QTI 3.0.1 test of those test parts and sections, in that order.
 
 #### Scenario: Two sections
 - **WHEN** an author assembles "Algebra 1" from one test part holding the section "Linear equations" with the items `q1` and `q2` and the section "Quadratics" with `q3`
@@ -36,6 +36,13 @@ The assessment platform SHALL create a test from an assembly: a title, an option
 #### Scenario: More than 1,000 items
 - **WHEN** an author assembles a test of 1,001 items
 - **THEN** the assessment platform refuses with 422, naming `/parts`
+
+### Requirement: Title of a test part
+A test part SHALL have the title that its assembly states, or, where that states none, those of its sections in order, joined by a comma and a space, so that whoever reads its score, its time, or its opening knows all that it holds. Of titles that are longer than 200 characters together it SHALL have the first 199 and an ellipsis.
+
+#### Scenario: Test part titled by its sections
+- **WHEN** an author assembles a test of a test part with the sections "Matematika" and "Bahasa Indonesia" and one with the section "Kimia", and states no title for either
+- **THEN** the first is titled "Matematika, Bahasa Indonesia" and the second "Kimia"
 
 ### Requirement: Item versions of an assembly
 An assembly SHALL name each item by its identifier and, optionally, a version, and the test SHALL reference the version named or, when none is named, the item's latest version at the moment the test is created.

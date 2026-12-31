@@ -27,6 +27,7 @@ const RESULTS = {
 const REFUSED = {
   ...DRAFT,
   state: "closed",
+  results_released: "by_staff",
   entries: 30,
   entries_unreleased: 30,
   cohort_scores: [
@@ -43,7 +44,7 @@ const REFUSED = {
     computing: false,
     last_computation: {
       ended_at: "2027-01-12T08:00:00Z",
-      refusal: { code: "score_out_of_range" },
+      refusal: { code: "score_out_of_range", attempt: "att_3" },
     },
   },
   replacements: [
@@ -51,13 +52,21 @@ const REFUSED = {
   ],
 };
 
-/** What `screen` shows once it says `said`, its filled buttons and links. */
-async function shown(screen: ReactNode, said: string) {
+/**
+ * What `screen` shows of `examination` once it says `said`, its filled buttons
+ * and links.
+ */
+async function shown(
+  screen: ReactNode,
+  said: string,
+  examination: object = REFUSED,
+) {
   answerRequests((path) =>
     path.endsWith("/release")
       ? {
           releasable: 0,
           releasable_entries: [],
+          releasable_with_incidents: [],
           not_final: 30,
           released: 0,
           results: 30,
@@ -65,8 +74,8 @@ async function shown(screen: ReactNode, said: string) {
           least_right: [],
         }
       : path.endsWith("/results") || path.startsWith("/v1/examinations?")
-        ? { data: path.includes("awaiting=true") ? [REFUSED] : [] }
-        : REFUSED,
+        ? { data: path.includes("awaiting=true") ? [examination] : [] }
+        : examination,
   );
   const { host } = showScreen(screen);
   await expect.poll(() => host.textContent).toContain(said);
@@ -103,6 +112,52 @@ test("cohort scores refused are explained to the results role, which is offered 
   expect(scores.text).not.toContain(EXAMINATIONS.results.cohort.computeAgain);
 });
 
+/** platform/staff-interface/results#Computation refused */
+test("the results of an examination whose cohort scores were refused say that they wait, and lead to what mends it", async () => {
+  const { cohort } = EXAMINATIONS.results;
+
+  const results = await shown(
+    <ExaminationResults id="exm_1" scopes={RESULTS.scopes} />,
+    cohort.awaited,
+  );
+  const scores = await shown(
+    <CohortScores id="exm_1" me={RESULTS} />,
+    cohort.awaited,
+  );
+
+  expect(results.links).toContain("/examinations/exm_1/cohort-scores");
+  expect(scores.text).toContain(cohort.refusals.score_out_of_range);
+  expect(scores.text).toContain(cohort.mend);
+  expect(scores.links).toContain("/examinations/exm_1/results/att_3");
+});
+
+/** platform/staff-interface/examinations#Results that wait for others */
+test("the results role is told how many results wait for a mark or a score, and is led to a release only while one is final", async () => {
+  const { toRelease, awaitScore, release, lookAndRelease } =
+    EXAMINATIONS.examinations;
+  const closed = {
+    ...DRAFT,
+    state: "closed",
+    entries: 30,
+    entries_unreleased: 30,
+    entries_not_final: 3,
+  };
+  const waits = { ...closed, entries_unreleased: 3 };
+  const list = <Examinations scopes={RESULTS.scopes} />;
+  const page = <ExaminationScreen id="exm_1" me={RESULTS} />;
+  for (const [screen, button] of [
+    [list, release],
+    [page, lookAndRelease],
+  ] as const) {
+    const some = await shown(screen, awaitScore(3), closed);
+    expect(some.text).toContain(toRelease(27));
+    expect(some.text).toContain(button);
+    const none = await shown(screen, awaitScore(3), waits);
+    expect(none.text).not.toContain(toRelease(3));
+    expect(none.text).not.toContain(button);
+  }
+});
+
 /** platform/staff-interface/navigation#Every address as every role */
 test("the results role is led neither to the candidates of an examination nor to a version of a question", async () => {
   const page = await shown(
@@ -116,5 +171,8 @@ test("the results role is led neither to the candidates of an examination nor to
 
   expect(page.links).not.toContain("/examinations/exm_1/candidates");
   expect(results.text).toContain("red");
-  expect(results.links).toEqual(["/examinations/exm_1"]);
+  expect(results.links).toEqual([
+    "/examinations/exm_1",
+    "/examinations/exm_1/cohort-scores",
+  ]);
 });

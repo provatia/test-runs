@@ -153,6 +153,31 @@ test("a hidden page whose waiting request is not answered, or answered without a
   }
 });
 
+/** platform/candidate-interface#Admitted while the phone was locked */
+test("a page shown again while its request waits asks anew at once, and shows Start to a candidate admitted meanwhile", async () => {
+  const { flow, endpoints, schedule, page, views } = tab("ent_secret");
+  endpoints.follow
+    .mockResolvedValueOnce(ok(WAITING))
+    .mockImplementationOnce(
+      (_token, _seen, signal) =>
+        new Promise((resolve) => {
+          signal.addEventListener("abort", () => resolve(refused(0)));
+        }),
+    )
+    .mockResolvedValueOnce(ok(ADMITTED));
+  void flow.start();
+  await settle();
+  expect(page()).toBe("waiting");
+  const shown = views.length;
+
+  schedule.mock.lastCall?.[1]();
+  await settle();
+  expect(page()).toBe("start");
+  // Nothing was said of a connection.
+  expect(views.slice(shown)).toHaveLength(1);
+  flow.stop();
+});
+
 test("a candidate who waits is told that they were refused, that admission ended, or that they wait elsewhere, and is asked for the code again 12 hours on", async () => {
   const ends = [
     [ok({ ...REFUSED, admission_closed: true }), "admissionOver"],

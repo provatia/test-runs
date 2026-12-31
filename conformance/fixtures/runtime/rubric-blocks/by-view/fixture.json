@@ -17,10 +17,7 @@
     "qti/content-inspection#Candidate view",
     "qti/content-inspection#Rubric blocks of the test and its test part"
   ],
-  "subject": { "test": "test.xml" },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "test": {
         "rubricBlocks": {

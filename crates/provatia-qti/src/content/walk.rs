@@ -370,7 +370,6 @@ walk_variants!(Block {
 
 walk_variants!(BlockStatic {
     Html,
-    Include,
     FeedbackBlock,
     TemplateBlock,
     RubricBlock
@@ -379,7 +378,6 @@ walk_variants!(BlockStatic {
 });
 
 walk_variants!(Inline {
-    Include,
     PrintedVariable,
     Gap,
     Html,

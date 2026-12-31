@@ -175,6 +175,33 @@ export function withMediaControls(
 }
 
 /**
+ * `rendered` in the component that gives it a region to scroll in where it is
+ * wider than its column, if it is a table, a `pre`, or a formula, whose lines
+ * do not break.
+ */
+function withRegion(
+  rendered: Element,
+  locale: Locale,
+): HTMLElement | undefined {
+  if (!["table", "pre", "math"].includes(rendered.localName)) {
+    return undefined;
+  }
+  const wide = document.createElement("provatia-wide-content");
+  // As an attribute, by which it is laid out from the first.
+  wide.toggleAttribute(
+    "inline",
+    rendered.localName === "math" &&
+      rendered.getAttribute("display") !== "block",
+  );
+  if (rendered.localName === "table") {
+    wide.className = "provatia-grid";
+  }
+  wide.locale = locale;
+  wide.append(rendered);
+  return wide;
+}
+
+/**
  * Maps QTI element names to the renderers of their content. A MathML element is
  * rendered as that MathML element, and an SSML element as its content, since
  * its markup concerns speech alone; inside MathML or SSML, only elements of
@@ -300,15 +327,21 @@ export class Registry {
    * The rendering of `node`, which carries the attributes of an element of
    * content that concern the supports wherever the element is rendered as
    * one element; an audio or a video is followed by its controls, as
-   * {@link withMediaControls} gives them.
+   * {@link withMediaControls} gives them, and what may be wider than its
+   * column stands as {@link withRegion} gives it.
    */
   #renderNode(node: Node, context: RenderContext): Node | undefined {
     const rendered = this.#renderOwn(node, context);
-    if (node instanceof Element && rendered instanceof Element) {
-      copySupportAttributes(node, rendered);
-    }
-    if (!(rendered instanceof HTMLMediaElement)) {
+    if (!(node instanceof Element && rendered instanceof Element)) {
       return rendered;
+    }
+    copySupportAttributes(node, rendered);
+    if (!(rendered instanceof HTMLMediaElement)) {
+      const wide = withRegion(rendered, context.locale);
+      if (wide !== undefined) {
+        context.waitFor(() => import("./wide-content.js"));
+      }
+      return wide ?? rendered;
     }
     const [shown, load] = withMediaControls(rendered, context.locale);
     context.waitFor(load);

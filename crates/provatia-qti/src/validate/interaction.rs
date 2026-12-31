@@ -201,11 +201,12 @@ fn pairs_asked_for(
 }
 
 /// Checks the numbers of strings the extended text `interaction`, `found`,
-/// accepts and requires, bound to `variable`, if that is known. "The max-strings characteristic is required when
-/// the interaction is bound to a response variable that is a container",
-/// `min-strings` is at most `max-strings`, of which 0 accepts none, and bound
-/// to a single value, or to a record, whose fields describe one string, it is
-/// at most 1 (QTI 3.0.1 information model, Tables 5.48.6 and 5.48.7).
+/// accepts and requires, bound to `variable`, if that is known. "The
+/// max-strings characteristic is required when the interaction is bound to a
+/// response variable that is a container", `min-strings` is at most
+/// `max-strings`, of which 0 accepts none, and bound to a single value, or to a
+/// record, whose fields describe one string, it is at most 1 (QTI 3.0.1
+/// information model, Tables 5.48.6 and 5.48.7).
 fn strings(
     report: &mut Report<'_>,
     variable: Option<&Variable>,

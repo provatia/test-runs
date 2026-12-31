@@ -135,6 +135,36 @@ impl Description {
         }
     }
 
+    /// Fails unless each JSON example of `page`, a page of the API's guide, is
+    /// one of a schema the description names. An example behind a command is
+    /// left out: it is what the command prints, which the run of the guide
+    /// checks.
+    ///
+    /// # Panics
+    ///
+    /// Panics, failing the test, at the first example that is none, or if the
+    /// description names no schemas or one that does not compile.
+    pub fn check_examples(&self, page: &str) {
+        let schemas = self.document["components"]["schemas"]
+            .as_object()
+            .expect("the description names schemas");
+        let named: Vec<Value> = schemas
+            .keys()
+            .map(|name| json!({ "$ref": format!("#/components/schemas/{name}") }))
+            .collect();
+        let any = json!({ "anyOf": named });
+        // Text and blocks take turns.
+        let parts: Vec<&str> = page.split("```").collect();
+        let printed = |block: usize| {
+            block > 2 && parts[block - 1].trim().is_empty() && parts[block - 2].starts_with("sh\n")
+        };
+        for block in (1..parts.len()).step_by(2).filter(|block| !printed(*block)) {
+            if let Some(example) = parts[block].strip_prefix("json\n") {
+                self.validate("a schema", &any, &json_of(example.as_bytes()), "an example");
+            }
+        }
+    }
+
     /// The path templates of the description.
     fn templates(&self) -> impl Iterator<Item = &str> {
         self.document["paths"]

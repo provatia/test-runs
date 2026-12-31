@@ -13,11 +13,11 @@ use provatia_qti::{
 };
 
 use super::file_rules::{is_stylesheet, reject_file};
-use super::inclusion::Fragments;
 use super::memory::{self, Counted, Memory, Weights};
 use super::modules::ResolutionFiles;
 use super::references::References;
 use super::stylesheet;
+use super::xml_base;
 use super::{
     AssetReference, DocumentSource, Package, PackagedItem, PackagedMetadata,
     PackagedOutcomeDeclaration, PackagedSection, PackagedStimulus, PackagedTemplate, PackagedTest,
@@ -91,8 +91,8 @@ fn manifest_within(counted: Counted) -> Result<(), Rejections> {
 
 impl Package {
     /// The package of `files` that `manifest` declares, whose documents are
-    /// read with inclusions within `limits` and `memory`, rejecting it with
-    /// every problem found.
+    /// read within `limits` and `memory`, rejecting it with every problem
+    /// found.
     pub(super) fn from_parts(
         manifest: Manifest,
         mut files: BTreeMap<PackagePath, PackagedFile>,
@@ -114,13 +114,17 @@ impl Package {
             .map(|(path, _)| path)
             .collect();
         let declared = Declared::new(&manifest);
-        let fragments = fragments(&manifest);
         let mut reading = Reading {
             files: &files,
             undeclared: &undeclared,
             in_lower_case: OnceCell::new(),
             manifest: &manifest,
-            fragments: Fragments::new(&files, &fragments, limits, memory),
+            memory,
+            package_bytes: limits.package_bytes,
+            expanded: files
+                .values()
+                .map(PackagedFile::size)
+                .fold(0, u64::saturating_add),
             resolution_files: ResolutionFiles::new(&files),
             documents: BTreeMap::new(),
             rejections: Rejections::new(),
@@ -137,7 +141,6 @@ impl Package {
         if !reading.rejections.is_empty() {
             return Err(reading.rejections.into());
         }
-        let places = places(&manifest);
         Ok(Self {
             manifest,
             files,
@@ -149,45 +152,16 @@ impl Package {
             outcome_declarations,
             external_metadata,
             stylesheets,
-            fragments,
-            places,
         })
     }
 
-    /// The tree of the item or the stimulus at `path`, its inclusions
-    /// resolved as they were when the package was read.
+    /// The tree of the document at `path`, each `xml:base` resolved as it was
+    /// when the package was read.
     pub(super) fn tree(&self, path: &PackagePath) -> Option<Element> {
-        let resource = self.manifest.resources.get(*self.places.get(path)?)?;
         let bytes = self.files.get(path)?.bytes();
         let mut root = xml::parse(text_of(&bytes).ok()?).ok()?;
-        let own_files = resource.files.iter().map(|file| &file.path);
-        Fragments::again(&self.files, &self.fragments)
-            .resolve(&mut root, path, own_files, &mut Rejections::new())
-            .map(|_| root)
+        xml_base::resolve(&mut root, path, &mut Rejections::new()).then_some(root)
     }
-}
-
-/// The files that the fragments `manifest` declares name.
-fn fragments(manifest: &Manifest) -> BTreeSet<PackagePath> {
-    manifest
-        .resources
-        .iter()
-        .filter(|resource| resource.resource_type == ResourceType::Fragment)
-        .flat_map(|resource| &resource.files)
-        .map(|file| file.path.clone())
-        .collect()
-}
-
-/// The place in `manifest` of the resource of each item and stimulus, by the
-/// package path of its document.
-fn places(manifest: &Manifest) -> BTreeMap<PackagePath, usize> {
-    manifest
-        .resources
-        .iter()
-        .enumerate()
-        .filter(|(_, resource)| DROPPED_TYPES.contains(&resource.resource_type))
-        .filter_map(|(place, resource)| Some((resource.main_file()?.clone(), place)))
-        .collect()
 }
 
 /// The main files of the resources of each type a reference names, which a
@@ -229,11 +203,16 @@ struct Reading<'p> {
     /// first reference that names none.
     in_lower_case: OnceCell<BTreeMap<String, &'p PackagePath>>,
     manifest: &'p Manifest,
-    fragments: Fragments<'p>,
+    /// The memory that the documents take.
+    memory: Memory,
+    /// The limit on the bytes of a package.
+    package_bytes: u64,
+    /// The bytes of the package's files, with what reading them has expanded
+    /// again so far.
+    expanded: u64,
     resolution_files: ResolutionFiles<'p>,
-    /// Of each document read so far, the resource it is of, and its bytes
-    /// with those it includes.
-    documents: BTreeMap<&'p PackagePath, (&'p ResourceIdentifier, u64)>,
+    /// The resource of each document read so far.
+    documents: BTreeMap<&'p PackagePath, &'p ResourceIdentifier>,
     rejections: Rejections,
 }
 
@@ -456,12 +435,9 @@ impl<'p> Reading<'p> {
             }
             let assets = self.assets(path, files.iter().map(String::as_str));
             let template = self.template(path, &item, &declared.templates);
-            let modules = self.resolution_files.modules(
-                path,
-                &item,
-                &mut self.fragments.memory,
-                &mut self.rejections,
-            );
+            let modules =
+                self.resolution_files
+                    .modules(path, &item, &mut self.memory, &mut self.rejections);
             let path = path.clone();
             let variables = memory::held_by_variables(&item);
             let packaged = PackagedItem {
@@ -523,7 +499,7 @@ impl<'p> Reading<'p> {
         items: &BTreeMap<PackagePath, PackagedItem>,
     ) -> Vec<PackagedTest> {
         let mut tests = Vec::new();
-        let documents = self.documents.clone();
+        let files = self.files;
         for resource in self.resources(&[ResourceType::Test]) {
             // A test is checked through a reference more than once, and
             // includes its section document once.
@@ -540,7 +516,7 @@ impl<'p> Reading<'p> {
                     root,
                     |referrer, href| {
                         let (name, section) = sections.get_key_value(&resolve(referrer, href)?)?;
-                        let bytes = documents.get(name).map_or(0, |(_, bytes)| *bytes);
+                        let bytes = files.get(name).map_or(0, PackagedFile::size);
                         included.borrow_mut().insert(name, bytes);
                         Some((name.as_str(), &section.section))
                     },
@@ -585,28 +561,22 @@ impl<'p> Reading<'p> {
     }
 
     /// Reads the QTI document of `resource` with `read`, given its package
-    /// path, once its inclusions are resolved, rejecting it when it cannot
-    /// be read. Returns with it the references to files that its content
-    /// holds, in document order.
+    /// path, once each `xml:base` is resolved, rejecting it when it cannot be
+    /// read. Returns with it the references to files that its content holds,
+    /// in document order.
     fn document<T>(
         &mut self,
         resource: &'p Resource,
         read: impl FnOnce(&'p PackagePath, &Element) -> Result<T, DocumentError>,
     ) -> Option<(DocumentSource, T, Vec<String>)> {
         let (path, mut root) = self.parsed(resource)?;
-        let included = self.fragments.resolve(
-            &mut root,
-            path,
-            resource.files.iter().map(|file| &file.path),
-            &mut self.rejections,
-        )?;
-        self.documents
-            .entry(path)
-            .and_modify(|(_, bytes)| *bytes = bytes.saturating_add(included));
+        if !xml_base::resolve(&mut root, path, &mut self.rejections) {
+            return None;
+        }
         match read(path, &root) {
             Ok(document) => {
                 if !DROPPED_TYPES.contains(&resource.resource_type) {
-                    let counted = self.fragments.memory.hold_model();
+                    let counted = self.memory.hold_model();
                     self.count_memory(path, counted);
                 }
                 let source = DocumentSource {
@@ -642,7 +612,7 @@ impl<'p> Reading<'p> {
             return None;
         };
         let file = self.files.get(path)?;
-        if let Some((first, _)) = self.documents.get(path) {
+        if let Some(first) = self.documents.get(path) {
             let failure = PackageFailure::SharedDocument {
                 first: (*first).clone(),
                 other: resource.identifier.clone(),
@@ -650,9 +620,8 @@ impl<'p> Reading<'p> {
             self.reject(path.as_str(), failure);
             return None;
         }
-        self.documents
-            .insert(path, (&resource.identifier, file.size()));
-        let counted = self.fragments.memory.begin(file.size());
+        self.documents.insert(path, &resource.identifier);
+        let counted = self.memory.begin(file.size());
         if !self.count_memory(path, counted) {
             return None;
         }
@@ -664,7 +633,7 @@ impl<'p> Reading<'p> {
                 return None;
             }
         };
-        let counted = self.fragments.memory.read(text, Weights::DOCUMENT);
+        let counted = self.memory.read(text, Weights::DOCUMENT);
         if !self.count_memory(path, counted) {
             return None;
         }
@@ -694,27 +663,25 @@ impl<'p> Reading<'p> {
     }
 
     /// Counts `bytes` that reading the document at `path` expands again
-    /// against the limit on a package, rejecting the first document that
-    /// passes it. Returns whether they are within it.
+    /// against the limit on a package, rejecting the document when they pass
+    /// it. Returns whether they are within it.
     fn count_again(&mut self, path: &PackagePath, bytes: u64) -> bool {
-        match self.fragments.count_again(bytes) {
-            Ok(()) => true,
-            Err(passed) => {
-                if let Some(limit_bytes) = passed {
-                    self.reject(
-                        path.as_str(),
-                        PackageFailure::PackageTooLarge { limit_bytes },
-                    );
-                }
-                false
-            }
+        self.expanded = self.expanded.saturating_add(bytes);
+        let limit_bytes = self.package_bytes;
+        let is_within = self.expanded <= limit_bytes;
+        if !is_within {
+            self.reject(
+                path.as_str(),
+                PackageFailure::PackageTooLarge { limit_bytes },
+            );
         }
+        is_within
     }
 
     /// Counts the `bytes` of memory that the package holds of the document at
     /// `path`, whose model is dropped.
     fn drop_model(&mut self, path: &PackagePath, bytes: u64) {
-        let counted = self.fragments.memory.drop_model(bytes);
+        let counted = self.memory.drop_model(bytes);
         self.count_memory(path, counted);
     }
 
@@ -723,7 +690,7 @@ impl<'p> Reading<'p> {
     /// one character may name a file by a path of 1,024. Returns whether it is
     /// within the limit, past which no more are to be resolved.
     fn hold<'t>(&mut self, path: &PackagePath, members: impl IntoIterator<Item = &'t str>) -> bool {
-        let counted = self.fragments.memory.count(memory::listed(members));
+        let counted = self.memory.count(memory::listed(members));
         self.count_memory(path, counted)
     }
 
@@ -750,7 +717,7 @@ impl<'p> Reading<'p> {
                 .push_invalid(path.as_str(), DocumentError::new(problems));
             return None;
         }
-        let counted = self.fragments.memory.hold_model();
+        let counted = self.memory.hold_model();
         self.count_memory(path, counted);
         let source = DocumentSource {
             resource: resource.identifier.clone(),

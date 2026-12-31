@@ -57,7 +57,10 @@ function pointsOf({
   return annulled ? maximum : opened ? score && numberOf(score) : 0;
 }
 
-/** The answer given to `item` and the right one, as a person writes them. */
+/**
+ * The answer given to `item`, empty where there is none, and the right one, as
+ * a person writes them.
+ */
 function answersOf(
   { chosen_labels, correct_labels, responses, correct_responses }: ItemOfResult,
   language: Language,
@@ -75,8 +78,13 @@ function answersOf(
     correct_responses ?? {},
   );
   const text = right && shownText(right, language);
+  const isUnanswered = Object.values(responses ?? {})
+    .flatMap((response): unknown[] => Object.values(response))
+    .every((value) => value === null);
   return identifier === undefined || text === undefined || others.length > 0
-    ? {}
+    ? responses !== undefined && isUnanswered
+      ? { given: "" }
+      : {}
     : {
         given: shownText(responses?.[identifier], language) ?? "",
         right: text,

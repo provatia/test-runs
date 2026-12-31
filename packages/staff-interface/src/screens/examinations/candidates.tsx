@@ -49,6 +49,7 @@ import {
   candidatesStrings,
   type ExaminationsStrings,
   examinationsStrings,
+  listEntryStrings,
 } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { Link } from "../../navigation/routing.tsx";
@@ -181,6 +182,7 @@ function Entered({
 }): ReactNode {
   const { examinations: words, invigilation } =
     examinationsStrings.useStrings();
+  const { own } = listEntryStrings.useStrings();
   const say = useToast();
   const { written } = useScores();
   const { scopes } = me;
@@ -191,9 +193,10 @@ function Entered({
     examination.state !== "closed" &&
     scopes.includes("entries:write") &&
     !seesNobody;
-  // What stands above the first candidate added stays, so that the next one
-  // to add does not move from under the pointer.
-  const [beganEmpty] = useState(examination.entries === 0);
+  // What stands above the first candidate added here stays, so that the next
+  // one to add does not move from under the pointer.
+  const [isAdding, setIsAdding] = useState(false);
+  const beganEmpty = entries.length === 0 || isAdding;
   const mayEnter =
     (isOpen && scopes.includes("candidates:write")) ||
     (needs !== undefined &&
@@ -244,6 +247,7 @@ function Entered({
       );
       // The button pressed goes with the row of the candidate.
       focusAfter({ preventScroll: true });
+      setIsAdding(beganEmpty);
       reload();
       onChanged();
     }
@@ -361,8 +365,8 @@ function Entered({
             <h2>{words.list.many}</h2>
             <ListSteps
               columns={list.columns}
-              fileName={words.list.fileName}
-              note={words.list.note}
+              fileName={`${words.list.fileName} ${examination.title}`}
+              note={`${own} ${words.list.note}`}
               choose={list.choose("primary")}
             />
           </section>

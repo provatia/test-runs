@@ -1,2 +1,0 @@
-Earth: 365 days
-Mars: 687 days

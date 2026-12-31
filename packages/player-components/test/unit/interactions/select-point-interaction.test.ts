@@ -184,6 +184,21 @@ test.each<[string, Place]>([
   },
 );
 
+/** player/rendering#Drawing of another shape than its declared size */
+test("a drawing is shown in the middle of the box its declared size gives, and a point counts from that box", async () => {
+  await resizeViewport(1280, 900);
+  const { image, surface, reported } = await placeImage(crater("single", 1));
+  const loaded = nextEvent(image, "load");
+  image.src = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect width="200" height="100" fill="#b5502c"/></svg>',
+  )}`;
+  await loaded;
+  const { width, height } = image.getBoundingClientRect();
+  expect([width, height]).toEqual([400, 300]);
+  await userEvent.click(surface, { position: { x: 300, y: 210 } });
+  expect(reported.get("RESPONSE")).toEqual({ base: { point: [300, 210] } });
+});
+
 /** player/rendering#Stylesheet that loads after the picture */
 test("a picture that a stylesheet fits into its box after it is shown is pressed, and marked, where it is drawn", async () => {
   await resizeViewport(1280, 900);

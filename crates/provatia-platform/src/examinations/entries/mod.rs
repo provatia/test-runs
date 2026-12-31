@@ -24,13 +24,15 @@ use crate::kernel::HeldIdentifier;
 use crate::records::Event;
 use crate::records::event_type::EventType;
 
-pub(crate) use self::attempts::{AdmittedAttempt, AttemptEnd, Choice, DocumentedAttempt};
 pub(crate) use self::attempts::{
-    ReadOutcomes, awaits_cohort_score, is_final, list_attempts, list_attempts_of_each,
-    list_awaiting_outcomes, list_completed_attempts, list_documented_attempts, list_ended_by_close,
-    list_granting_breaks, list_kept_revisions, list_unfinalized_attempts, load_last_end,
-    load_open_attempt, remove_awaiting_outcome, reopened_items, update_chosen, update_completed_at,
-    update_finalized_at, update_outcomes, update_skipped,
+    AdmittedAttempt, AnsweredAttempt, AttemptEnd, Choice, CompletedAttempt, Unsettled,
+};
+pub(crate) use self::attempts::{
+    ReadOutcomes, admitted_columns, awaits_given, awaits_scale, is_final, list_answered_attempts,
+    list_attempts_of_each, list_completed_attempts, list_ended_by_close, list_granting_breaks,
+    list_kept_revisions, list_unfinalized_attempts, list_unfollowed_attempts, load_last_end,
+    load_open_attempt, update_chosen, update_completed_at, update_outcomes, update_skipped,
+    update_told,
 };
 pub use self::attempts::{StartedAttempt, insert_attempt};
 pub use self::given_scores::{GivenScores, update_given_scores};

@@ -14,8 +14,16 @@ export type Block =
       /** The number before it, if it has one. */
       readonly number?: number | undefined;
       readonly question: PlainQuestion;
-      /** What is stated as its answer, where that leaves open which is right. */
+      /**
+       * What is stated as its answer, where that leaves open which is right, or
+       * what an option gives.
+       */
       readonly unclear?: string | undefined;
+      /**
+       * The options of a row whose words begin with their own letter, where
+       * those of others do not: it may be of the words, or stand before them.
+       */
+      readonly lettered?: readonly string[];
       readonly leftOut: readonly LeftOut[];
     }
   /** One that is no question, by its first words. */
@@ -206,6 +214,8 @@ export function blockOf(written: Written): Block {
   ) {
     return unreadOf([...lines, ...(options?.texts ?? []), ...judged]);
   }
+  const given = texts.filter((option) => option.points !== undefined);
+  const areClear = points.size > 0 && points.size === given.length;
   const guided = paragraphs(guide ?? []);
   const explained = paragraphs([...reasons, ...explanation]);
   return {
@@ -219,7 +229,7 @@ export function blockOf(written: Written): Block {
       ...(guided && { guide: guided }),
       ...(explained && { explanation: explained }),
     },
-    ...(points.size === 0 && unclear !== "" && { unclear }),
+    ...(!areClear && unclear !== "" && { unclear }),
     leftOut: [...leftOut],
   };
 }

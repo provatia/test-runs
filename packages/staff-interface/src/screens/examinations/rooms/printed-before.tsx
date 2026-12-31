@@ -1,6 +1,7 @@
 /**
- * That the slips printed before a change of rooms still say what it changed,
- * as the address names it, with the way to print them again.
+ * That the slips printed before a change of rooms, or of the examination's
+ * times, still say what it changed, as the address names it, with the way to
+ * print them again.
  */
 import type { ReactNode } from "react";
 

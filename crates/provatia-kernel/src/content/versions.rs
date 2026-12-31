@@ -41,7 +41,8 @@ pub(crate) struct VersionPath {
     tag = "content",
     summary = "Retrieve a version of a content object",
     description = "The version's QTI document, byte for byte as it was submitted, through the API or in a package, \
-                   its inclusions and template location as written.",
+                   but for the rules of a response processing template of the package, which stand in the \
+                   place of the reference to it.",
     params(
         ("content" = ContentId, Path, description = "The content object"),
         ("version" = u32, Path, minimum = 1, description = "The version's number, counted from 1")
@@ -103,7 +104,8 @@ impl StoredVersion {
 }
 
 /// What a path of a root holds: the latest version of a content object
-/// stored at it, or the version placed at it.
+/// stored at it, or the version placed at it, or the one that the import that
+/// created the root found the document there to be already.
 #[derive(Debug, sqlx::FromRow)]
 pub(super) struct HeldVersion {
     /// The root.
@@ -164,6 +166,13 @@ pub(super) struct VersionSize {
     pub(super) qti_identifier: String,
     /// The size of the document, in bytes.
     pub(super) bytes: i64,
+}
+
+impl VersionSize {
+    /// The root that the version is taken from.
+    pub(super) fn root(&self) -> RootId {
+        self.stored.location.root
+    }
 }
 
 /// A QTI document to store as the first version of a new content object.
@@ -490,6 +499,63 @@ pub(super) async fn load_located(
     .await
 }
 
+/// Where each of `versions`, a content object and the number of its version,
+/// was stored, with that number, in their order, if its document's bytes have
+/// the SHA-256 digest beside it, and `None` for any other.
+pub(super) async fn list_of_text(
+    transaction: &mut Transaction,
+    versions: &[((Uuid, i32), Vec<u8>)],
+) -> Result<Vec<Option<(i32, Location)>>, sqlx::Error> {
+    let ids: Vec<Uuid> = versions.iter().map(|((id, _), _)| *id).collect();
+    let numbers: Vec<i32> = versions.iter().map(|((_, version), _)| *version).collect();
+    let digests: Vec<&[u8]> = versions.iter().map(|(_, digest)| &**digest).collect();
+    let rows: Vec<(Option<i32>, Option<Uuid>, Option<String>)> = sqlx::query_as(
+        "SELECT v.version, v.root_id, v.path
+         FROM unnest($1::uuid[], $2::integer[], $3::bytea[])
+              WITH ORDINALITY AS wanted (id, version, digest, position)
+         LEFT JOIN content_versions v ON v.content_id = wanted.id AND v.version = wanted.version
+              AND sha256(convert_to(v.document, 'UTF8')) = wanted.digest
+         ORDER BY wanted.position",
+    )
+    .bind(&ids)
+    .bind(&numbers)
+    .bind(&digests)
+    .fetch_all(&mut **transaction)
+    .await?;
+    Ok(rows.into_iter().map(located).collect())
+}
+
+/// Each content object of which the import that created `root` stored a
+/// version with the document of an earlier one that another had replaced, by
+/// path, with the number of the latest such.
+pub(super) async fn list_restored(
+    transaction: &mut Transaction,
+    root: RootId,
+) -> Result<Vec<(ContentId, i32)>, sqlx::Error> {
+    let restored: Vec<(ContentKind, Uuid, i32)> = sqlx::query_as(
+        "SELECT o.kind, v.content_id, earlier.version
+         FROM content_versions v
+         JOIN content_objects o USING (tenant_id, content_id)
+         JOIN content_versions replaced ON replaced.tenant_id = v.tenant_id
+              AND replaced.content_id = v.content_id AND replaced.version = v.version - 1
+              AND replaced.document <> v.document
+         JOIN LATERAL (
+             SELECT version FROM content_versions
+             WHERE tenant_id = v.tenant_id AND content_id = v.content_id
+               AND version < v.version AND document = v.document
+             ORDER BY version DESC LIMIT 1
+         ) earlier ON true
+         WHERE v.root_id = $1 AND v.imported ORDER BY v.path",
+    )
+    .bind(root.uuid())
+    .fetch_all(&mut **transaction)
+    .await?;
+    let restored = restored.into_iter();
+    Ok(restored
+        .map(|(kind, uuid, version)| (ContentId { kind, uuid }, version))
+        .collect())
+}
+
 /// The numbers of the versions of the content object `id`, in order.
 pub(super) async fn list_numbers(
     transaction: &mut Transaction,
@@ -539,20 +605,16 @@ pub(super) async fn list_by_paths(
         .iter()
         .map(|(root, path)| (root.uuid(), *path))
         .unzip();
-    sqlx::query_as(
+    sqlx::query_as(concat!(
         "SELECT p.root_id AS held_root, p.path AS held_path, o.kind,
                 v.content_id AS id, v.version, v.root_id, v.path, v.memory, v.text_bytes
          FROM unnest($1::uuid[], $2::text[]) AS named (root_id, path)
          JOIN root_paths p USING (root_id, path)
          JOIN content_objects o ON o.tenant_id = p.tenant_id AND o.content_id = p.content_id
-         JOIN LATERAL (
-             SELECT * FROM content_versions
-             WHERE tenant_id = p.tenant_id AND content_id = p.content_id
-               AND CASE WHEN p.placed_version IS NULL THEN root_id = p.root_id AND path = p.path
-                        ELSE version = p.placed_version END
-             ORDER BY version DESC LIMIT 1
-         ) v ON true",
-    )
+         JOIN content_versions v ON v.tenant_id = p.tenant_id AND v.content_id = p.content_id
+              AND v.version = ",
+        held_version!()
+    ))
     .bind(&roots)
     .bind(&paths)
     .fetch_all(&mut **transaction)
@@ -581,10 +643,10 @@ pub(super) async fn list_documents(
         .collect())
 }
 
-/// The number and the location of each of `wanted`, versions of content
-/// objects of `kind`, each named by the object and the number of its version,
-/// or no number for its latest one, in their order; `None` for a version the tenant does not
-/// have.
+/// The number and the location of each of `wanted`, versions of content objects
+/// of `kind`, each named by the object and the number of its version, or no
+/// number for its latest one, in their order; `None` for a version the tenant
+/// does not have.
 pub(super) async fn list_locations(
     transaction: &mut Transaction,
     kind: ContentKind,
@@ -608,13 +670,15 @@ pub(super) async fn list_locations(
     .bind(kind)
     .fetch_all(&mut **transaction)
     .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(version, root, path)| {
-            let root = RootId::from(root?);
-            Some((version?, Location { root, path: path? }))
-        })
-        .collect())
+    Ok(rows.into_iter().map(located).collect())
+}
+
+/// The number and the location of a version of a row that may have none.
+fn located(
+    (version, root, path): (Option<i32>, Option<Uuid>, Option<String>),
+) -> Option<(i32, Location)> {
+    let root = RootId::from(root?);
+    Some((version?, Location { root, path: path? }))
 }
 
 /// The content object and the version that `path` names, with where the

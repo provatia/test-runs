@@ -85,11 +85,9 @@ export type Move =
 /**
  * The refusals of what the candidate asks for that something else has
  * overtaken: the attempt stands at another item, at its end, or before a stage
- * or a test part that it awaits, or the item has changed, or has closed, as by
- * its final answer.
+ * or a test part that it awaits, or the item has changed, or has closed.
  */
 const OVERTAKEN: ReadonlySet<ProblemCode | undefined> = new Set([
-  "answer_final",
   "attempt_not_in_progress",
   "awaiting_opening",
   "awaiting_stage",
@@ -690,6 +688,19 @@ export class AttemptController {
     this.#delivery?.ending.abort();
     clearTimeout(this.#renewal);
     this.#countdown.stop();
+  }
+
+  /**
+   * Has the device forget the attempt, as once the attempt controller learns
+   * that it is completed. A host calls it that knows so from elsewhere, where
+   * the kernel refuses the candidate session token and does not say why.
+   * Resolves with the items whose last response the kernel has not
+   * acknowledged.
+   */
+  async leaveEnded(): Promise<readonly ItemKey[]> {
+    const items = this.#saves.unconfirmedItems;
+    await this.#forgetHeld();
+    return items;
   }
 
   /** Has nobody wait any more for the break asked for, if any. */
@@ -1431,15 +1442,23 @@ export class AttemptController {
     });
     this.#highlights = [];
     this.#retrieveNone();
-    this.#giveUpFiles(() => true);
     // Both report their failures in the snapshot.
-    void this.#saves.clear();
-    // A device that keeps a highlight it cannot remove removes it as the
-    // next attempt opens.
+    void this.#forgetHeld();
+    void this.#retrieveReview();
+  }
+
+  /**
+   * Has the device forget the responses and the highlights it holds. Resolves
+   * once it has the responses, for which it is given a limited time.
+   */
+  async #forgetHeld(): Promise<void> {
+    this.#giveUpFiles(() => true);
+    // Nobody waits for the code of highlights to load. A device that keeps one
+    // that it cannot remove removes it as the next attempt opens.
     void this.highlights()
       .then((highlighting) => highlighting.forget())
       .catch(() => undefined);
-    void this.#retrieveReview();
+    await this.#saves.clear();
   }
 
   async #retrieveReview(): Promise<void> {

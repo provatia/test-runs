@@ -20,10 +20,12 @@ import {
   ADMITTED,
   admitted,
   answerWith,
+  AWAITING_INTERVIEW,
   AWAITING_MARK,
   board,
   CHOICE,
   COMMENTED,
+  COMPUTED_AGAIN,
   CUT_LABEL,
   endedBy,
   entered,
@@ -31,7 +33,6 @@ import {
   MOVED_TO,
   OFFERED,
   ON_BOARD,
-  OUTCOMES,
   PRACTISED,
   read,
   REFUSED,
@@ -74,7 +75,7 @@ export const DATA = [
   WAITING.organization_name,
   MOVED_TO,
   REPORT.organization_name,
-  ...OUTCOMES.map(({ label = "" }) => label),
+  ...AWAITING_INTERVIEW.outcomes.map(({ label = "" }) => label),
   CUT_LABEL,
   ...ITEM_TEXT,
   ...(COMMENTED.marker_comments ?? []).map(({ comment }) => comment),
@@ -245,6 +246,14 @@ export const statesIn = ({
   "result, of one outcome, a mark awaited": {
     answers: released([AWAITING_MARK]),
   },
+  // platform/candidate-interface#Interview still to come
+  "result, an interview still to come": {
+    answers: released([AWAITING_INTERVIEW]),
+  },
+  // platform/candidate-interface#Scores computed again
+  "result, its scores computed again": {
+    answers: released([COMPUTED_AGAIN]),
+  },
   // platform/candidate-interface#Section scores and rank
   // platform/candidate-interface#Four outcomes on a small screen
   // platform/ranks#Cut read by a candidate
@@ -266,6 +275,19 @@ export const statesIn = ({
   },
   "result, with the comments of its markers": {
     answers: released([COMMENTED]),
+  },
+  // platform/candidate-interface#Result without a score
+  "result, without a score": {
+    answers: released([
+      {
+        ...RESULT,
+        outcomes: RESULT.outcomes
+          .slice(0, 1)
+          .map((outcome) => ({ ...outcome, value: { base: null } })),
+        report_absence: "no_score",
+      },
+    ]),
+    then: see(pages.result.withoutScore),
   },
   // platform/score-reports#Terminated attempt
   // platform/score-reports#Result before its report
@@ -298,7 +320,7 @@ export const statesIn = ({
   "score board": {
     at: "/candidate/board.html#exm_1",
     answers: {
-      "GET /v1/score-boards/exm_1": board(4, { awaiting_marking: 1, pages: 3 }),
+      "GET /v1/score-boards/exm_1": board(4, { awaiting_score: 1, pages: 3 }),
     },
   },
   "score board, closed and empty": {
@@ -421,7 +443,7 @@ export const saidIn = ({
     },
     then: each(press(pages.choice.keep), see(pages.choice.kept)),
   },
-  "result, without a score": {
+  "result, of a test that names none": {
     answers: released([{ ...RESULT, outcomes: [] }]),
     then: see(opening(pages.result.completedAt)),
   },

@@ -1,5 +1,6 @@
 {
-  "title": "29 right answers of Language Knowledge・Reading give 81, and 7 of Listening 18, below its sectional pass mark of 19: 99 in all fails, and takes the percentile rank of the row of 95, 70.3, with the least shares of right answers for A in Vocabulary and Grammar and for B in Reading",
+  "title": "29 right answers of Language Knowledge・Reading give 81, and 7 of Listening 18, below its sectional pass mark of 19: 99 in all fails, and no percentile rank is given, though the total reaches the row of 95, with the least shares of right answers for A in Vocabulary and Grammar and for B in Reading",
+  "scenarios": ["programmes/coverage#Percentile rank after a failed section"],
   "session": { "at": "2026-12-06T09:00:00+09:00", "seed": 1 },
   "steps": [
     {
@@ -28,7 +29,7 @@
             "LISTENING": { "base": { "float": 7 } },
             "LISTENING_SCALED": { "base": { "float": 18 } },
             "SCORE": { "base": { "float": 99 } },
-            "SCORE_RANK": { "base": { "float": 70.3 } },
+            "SCORE_RANK": { "base": null },
             "PASS": { "base": { "boolean": false } },
             "VOCABULARY_LEVEL": { "base": { "string": "A" } },
             "GRAMMAR_LEVEL": { "base": { "string": "A" } },

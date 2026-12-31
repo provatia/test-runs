@@ -106,6 +106,26 @@ pub(super) fn varies(item: &AssessmentItem) -> bool {
     varies
 }
 
+/// Whether `view`, the candidate view of `item` with its feedback, holds
+/// something that an outcome decides: feedback, or a printed outcome, which
+/// is feedback too (interpretation INT-029).
+pub(super) fn tells_outcomes(item: &AssessmentItem, view: &AssessmentItem) -> bool {
+    let mut tells = !view.modal_feedbacks.is_empty();
+    if let Some(body) = &view.item_body {
+        body.visit(|part| {
+            tells |= match part {
+                BodyPart::FeedbackBlock(_) | BodyPart::FeedbackInline(_) => true,
+                BodyPart::PrintedVariable(printed) => {
+                    printed.identifier == *COMPLETION_STATUS
+                        || item.outcome_declaration(&printed.identifier).is_some()
+                }
+                _ => false,
+            }
+        });
+    }
+    tells
+}
+
 /// What a session shows of its item: the values that the content reads, and
 /// the parts that they show.
 pub(super) struct Shown<'s> {

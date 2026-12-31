@@ -24,7 +24,8 @@ type Values = BTreeMap<Identifier, Json>;
 #[serde(
     tag = "type",
     rename_all = "camelCase",
-    rename_all_fields = "camelCase"
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
 )]
 enum Input {
     Begin,
@@ -309,11 +310,16 @@ mod tests {
             "subject": { "item": item },
             "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
         });
+        let mut misspelt = request.clone();
+        misspelt["session"]["partSchedules"] = json!([]);
+        let opened = crate::open(&misspelt);
+        assert!(matches!(opened, Err(Refusal::Error(_))), "{opened:?}");
         let (mut running, at) = crate::open(&request).expect("the item opens");
         for input in [
             json!({ "type": "endTest" }),
             json!({ "type": "submitted" }),
             json!({ "type": "respond" }),
+            json!({ "type": "submit", "interaction": "HINT" }),
         ] {
             let applied = apply(&mut running, &input, at);
             assert!(

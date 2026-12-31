@@ -10,6 +10,7 @@ import type {
   CohortScoring,
   Examination,
   ExaminationInFull,
+  ReleaseCounts,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
@@ -17,6 +18,7 @@ import { useLoaded } from "../../api/loading.ts";
 import { type Read, useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button, FileField, Notice, Table } from "../../components/index.ts";
+import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { Form } from "../../forms/form.tsx";
 import { headingAfter } from "../../heading.ts";
 import { sentenceCase } from "../../language/sentence-case.ts";
@@ -26,9 +28,11 @@ import {
   examinationsStrings,
 } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
+import { Link } from "../../navigation/routing.tsx";
 import { shownAt } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
 import { changesWhole, type Reach } from "./reach.ts";
+import { awaitsCohortScores } from "./results/scores-at-work.tsx";
 import { FOLLOWED_AFTER_MILLISECONDS } from "./stage.ts";
 
 /** Whether `each`, read from a file, can be shown as a cohort score. */
@@ -90,17 +94,16 @@ function changesOf(
 
 /** How the last computation of `scoring` ended, in words. */
 function computationOf(
-  scoring: CohortScoring | undefined,
+  { computing, last_computation: last }: CohortScoring,
   strings: ExaminationsStrings,
   language: ReturnType<typeof useLanguage>,
 ): string {
   const words = strings.results.cohort;
-  const last = scoring?.last_computation;
-  if (scoring?.computing === true) {
+  if (computing) {
     return words.computing;
   }
   if (last === undefined) {
-    return words.notYet;
+    return words.onceClosed;
   }
   const at = shownAt(last.ended_at, language);
   return last.refusal === undefined
@@ -253,7 +256,14 @@ function LastComputation({
   const language = useLanguage();
   const asking = useOperation();
   const say = useToast();
-  const scoring = examination.cohort_scoring;
+  const scoring = examination.cohort_scoring ?? { computing: false };
+  const since = scoring.refused_since;
+  const refused = scoring.last_computation?.refusal ?? since;
+  const counts = useLoaded<ReleaseCounts>(
+    mayAsk && examination.first_released_at !== undefined
+      ? `/v1/examinations/${examination.id}/release`
+      : undefined,
+  );
   const ask = async () => {
     const answer = await asking.send<CohortScoring>(
       "POST",
@@ -271,12 +281,37 @@ function LastComputation({
     <section className="staff-section">
       <h2>{words.lastComputation}</h2>
       <p role="status">{computationOf(scoring, areaStrings, language)}</p>
+      {awaitsCohortScores(examination) ? <p>{words.awaited}</p> : null}
+      {since === undefined ? null : (
+        <p>{words.refusedSince(words.refusals[since.code])}</p>
+      )}
+      {refused === undefined ||
+      refused.code === "no_completed_attempts" ? null : (
+        <p>{refused.code === "source_missing" ? words.give : words.mend}</p>
+      )}
+      {refused?.attempt === undefined ? null : (
+        <Link to={`/examinations/${examination.id}/results/${refused.attempt}`}>
+          {words.itsResult}
+        </Link>
+      )}
       {mayAsk && examination.state === "closed" ? (
         <>
           <p>{words.withoutWithdrawn}</p>
-          <Button isDisabled={scoring?.computing === true} onPress={ask}>
-            {words.computeAgain}
-          </Button>
+          <ConfirmedButton
+            label={words.computeAgain}
+            isDisabled={scoring.computing}
+            {...(examination.first_released_at === undefined
+              ? {}
+              : {
+                  confirmation: {
+                    title: words.computeAgainTitle,
+                    consequences: words.computeAgainConsequences(
+                      counts.value?.released,
+                    ),
+                  },
+                })}
+            onConfirm={ask}
+          />
         </>
       ) : null}
       {awaiting ? (
@@ -315,18 +350,23 @@ export function CohortScores({
     return <UnreadPage title={title} parent={parent} refusal={refusal} />;
   }
   const changes = changesWhole(me, value) && scopes.includes("content:read");
+  // Each is computed as its attempt is completed, and all once it is closed.
+  const isOfEach = value.results_released === "at_completion";
   return (
     <Page
       title={title}
       parent={parent}
       lead={
         <p>
-          {words.explanation} {areaStrings.examinations.standardisedCompare}
+          {isOfEach
+            ? words.ofEach
+            : `${words.explanation} ${areaStrings.examinations.standardisedCompare}`}
         </p>
       }
     >
       <RefusalNotice refusal={refusal} />
-      {(value.cohort_scores ?? []).length === 0 ? null : (
+      {(value.cohort_scores ?? []).length === 0 ||
+      (isOfEach && value.state !== "closed") ? null : (
         <LastComputation
           examination={value}
           mayAsk={scopes.includes("results:write")}
@@ -337,7 +377,7 @@ export function CohortScores({
         <h2>{words.scores}</h2>
         <Scores label={words.scores} scores={value.cohort_scores ?? []} />
         {!changes ? null : value.first_released_at === undefined ? (
-          <ScoresFile examination={value} read={{ tag, renew }} />
+          <ScoresFile examination={value} read={{ value, tag, renew }} />
         ) : (
           <p>{areaStrings.examinations.fixedByRelease}</p>
         )}

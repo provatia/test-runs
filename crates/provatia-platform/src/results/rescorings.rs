@@ -5,8 +5,11 @@
 //! annulled ([`super::annulments`]), and every completed attempt is evaluated
 //! again. Each is stored with who asks for it before the kernel is asked, and
 //! recorded once the kernel has accepted it, by the queue's worker, as work of
-//! the kind [`Kind::Rescorings`], when the kernel's answer was lost. The module
-//! owns the table `rescorings`.
+//! the kind [`Kind::Rescorings`], when the kernel's answer was lost. From when
+//! it is stored until the follower of the kernel's event log has taken in what
+//! it changed, or it is refused, no result of the examination counts
+//! ([`HeldBack::Rescoring`](crate::examinations::HeldBack)). The module owns the
+//! table `rescorings`.
 
 use axum::Json;
 use axum::extract::State;
@@ -24,7 +27,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::endpoints::published_or_closed;
-use super::rescoring_changes;
+use super::{rescoring_changes, resume};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once};
@@ -37,7 +40,7 @@ use crate::examinations::endpoints::{RescoredExamination, found};
 use crate::examinations::{self, withdrawals};
 use crate::id::{ExaminationId, ItemId, OrganizationId, RescoringId, TestId};
 use crate::kernel::descriptions::Descriptions;
-use crate::kernel::{REQUESTS_AT_ONCE, SETTLING_TIME, Tenant, TenantError};
+use crate::kernel::{REQUESTS_AT_ONCE, SETTLING_TIME, Tenant, TenantError, if_held};
 use crate::queue::{self, Kind};
 use crate::records::{self, Actor, AuditRecord};
 use crate::state::ApiState;
@@ -132,8 +135,8 @@ pub(crate) struct Rescored {
     /// The version of its test whose scoring is in the place of that of the
     /// one it offers, if one is.
     pub(crate) scored_test_version: Option<u32>,
-    /// How many rescorings the kernel has accepted.
-    pub(crate) accepted: usize,
+    /// What each rescoring the kernel has accepted was asked for with, in order.
+    pub(crate) accepted: Vec<Rescoring>,
     /// The progress of the rescoring, while one runs in the kernel.
     pub(crate) progress: Option<RescoringProgress>,
 }
@@ -185,10 +188,12 @@ provatia_api::named_values! {
         "Why an item of a result could not be scored again."
     ) {
         /// The candidate tried an adaptive item more than once: its score
-        /// builds on every try, and only the last answer is kept.
+        /// builds on every try, and only the last answer is kept. A version
+        /// that is not adaptive scores every candidate by that.
         TriedMoreThanOnce = "tried_more_than_once",
         /// The version would have shown the candidate the item otherwise, such
-        /// as with another number.
+        /// as with another number. One that shows what the item showed, and
+        /// corrects how it is scored, scores every candidate.
         ShownOtherwise = "shown_otherwise",
         /// The candidate's answer could not be read when the attempt ended, so
         /// that the item awaits its score until it is annulled.
@@ -223,7 +228,7 @@ pub(crate) async fn load_rescored(
     Ok(Rescored {
         replacements,
         scored_test_version: delivery.scored_test_version,
-        accepted: delivery.accepted_rescorings.len(),
+        accepted: delivery.accepted_rescorings,
         progress: delivery.rescoring,
     })
 }
@@ -247,6 +252,18 @@ pub async fn insert(
 ) -> Result<RescoringId, sqlx::Error> {
     let held = HeldReplacement::from(replacement);
     let new = RescoringId::generate();
+    // Locked against the settlement, which may delete it.
+    let earlier: Option<Uuid> =
+        sqlx::query_scalar("SELECT rescoring_id FROM rescorings WHERE kernel_key = $1 FOR UPDATE")
+            .bind(kernel_key)
+            .fetch_optional(&mut *transaction)
+            .await?;
+    if earlier.is_none() {
+        // What stands is copied before this holds it back, and the examination
+        // locked before its ranks (`docs/platform.md`, "Locks").
+        examinations::lock_shared(transaction, examination).await?;
+        rescoring_changes::begin(transaction, examination, new).await?;
+    }
     let (id, asked_at): (Uuid, OffsetDateTime) = sqlx::query_as(
         "INSERT INTO rescorings
            (organization_id, rescoring_id, examination_id, content_id, version, reason, actor,
@@ -266,13 +283,8 @@ pub async fn insert(
     .bind(kernel_key)
     .fetch_one(&mut *transaction)
     .await?;
-    let id = RescoringId::from(id);
-    // The first request stored with it what stood before.
-    if id == new {
-        rescoring_changes::begin(transaction, examination, id).await?;
-    }
     queue::insert(transaction, Kind::Rescorings, asked_at + SETTLING_TIME).await?;
-    Ok(id)
+    Ok(RescoringId::from(id))
 }
 
 /// When the first of the unrecorded rescorings of the organisation
@@ -281,7 +293,7 @@ pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT min(asked_at) + make_interval(secs => $1) FROM rescorings WHERE recorded_at IS NULL",
+        "SELECT min(asked_at) + make_interval(secs => $1) FROM rescorings WHERE number IS NULL",
     )
     .bind(SETTLING_TIME.as_seconds_f64())
     .fetch_one(transaction)
@@ -289,37 +301,43 @@ pub(crate) async fn load_due(
 }
 
 /// Deletes `rescoring`, which the kernel did not accept, unless it is
-/// recorded.
+/// recorded. `transaction` holds its examination, `examination`.
 pub(crate) async fn delete(
     transaction: &mut PgConnection,
+    examination: ExaminationId,
     rescoring: RescoringId,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM rescorings WHERE rescoring_id = $1 AND recorded_at IS NULL")
+    sqlx::query("DELETE FROM rescorings WHERE rescoring_id = $1 AND number IS NULL")
         .bind(rescoring)
-        .execute(transaction)
+        .execute(&mut *transaction)
         .await?;
-    Ok(())
+    resume(transaction, examination).await
 }
 
-/// Records that the kernel accepted `rescoring`, of `examination`, and
-/// returns the audit records of that, none when it was recorded before: one of
-/// the examination and, where an item is annulled, one of the item.
+/// Records that the kernel accepted `rescoring`, of `examination`, and by then
+/// `accepted` of its rescorings, and returns the audit records of that, none
+/// when it was recorded before: one of the examination and, where an item is
+/// annulled, one of the item.
 pub(crate) async fn record(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     rescoring: RescoringId,
+    accepted: usize,
 ) -> Result<Vec<AuditRecord>, sqlx::Error> {
+    examinations::update_rescored(transaction, examination, None, None).await?;
     let updated: Option<HeldReplacement> = sqlx::query_as(
-        "UPDATE rescorings SET recorded_at = clock_timestamp()
-         WHERE rescoring_id = $1 AND recorded_at IS NULL RETURNING content_id, version",
+        "UPDATE rescorings SET number = $2
+         WHERE rescoring_id = $1 AND number IS NULL RETURNING content_id, version",
     )
     .bind(rescoring)
+    .bind(i32::try_from(accepted).unwrap_or(i32::MAX))
     .fetch_optional(&mut *transaction)
     .await?;
     let Some(recorded) = updated else {
         return Ok(Vec::new());
     };
-    examinations::update_rescored(transaction, examination, None, None).await?;
+    // Its end may have been taken in before it was known to be accepted.
+    resume(transaction, examination).await?;
     if recorded.version.is_some() {
         return Ok(vec![AuditRecord::new("examination.rescore", &examination)]);
     }
@@ -327,6 +345,29 @@ pub(crate) async fn record(
         AuditRecord::new("examination.annul_item", &examination),
         AuditRecord::new("examination.annul_item", &recorded.content_id),
     ])
+}
+
+/// Ends each rescoring of `examination`, whose delivery the kernel holds no
+/// more, nor any result of it, so that it tells the end of none of them any
+/// more: one that is not recorded has changed nothing that is left. What waited
+/// for them is resumed by its caller ([`resume`]).
+pub(crate) async fn end_all(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM rescorings WHERE examination_id = $1 AND number IS NULL")
+        .bind(examination)
+        .execute(&mut *transaction)
+        .await?;
+    sqlx::query(
+        "UPDATE examinations SET rescorings_ended = greatest(rescorings_ended, (
+             SELECT max(number) FROM rescorings WHERE examination_id = $1))
+         WHERE examination_id = $1",
+    )
+    .bind(examination)
+    .execute(transaction)
+    .await?;
+    Ok(())
 }
 
 /// A rescoring the kernel was asked for, as the table holds it.
@@ -343,8 +384,9 @@ struct HeldRescoring {
     actor: Actor,
     /// When it was last asked for.
     asked_at: OffsetDateTime,
-    /// When it was recorded, once the kernel was known to have accepted it.
-    recorded_at: Option<OffsetDateTime>,
+    /// How many rescorings of the delivery the kernel had accepted when it was
+    /// known to have accepted this one, once it is recorded.
+    number: Option<i32>,
 }
 
 /// Settles the rescorings of each examination of `tenant` the last of which
@@ -366,7 +408,7 @@ pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
 /// earlier.
 async fn list_to_settle(transaction: &mut PgConnection) -> Result<Vec<ExaminationId>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT examination_id FROM rescorings WHERE recorded_at IS NULL
+        "SELECT examination_id FROM rescorings WHERE number IS NULL
          GROUP BY examination_id HAVING max(asked_at) <= now() - make_interval(secs => $1)
          ORDER BY examination_id",
     )
@@ -382,7 +424,7 @@ async fn lock_by_examination(
     examination: ExaminationId,
 ) -> Result<Vec<HeldRescoring>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT rescoring_id, content_id, version, actor, actor_id, asked_at, recorded_at
+        "SELECT rescoring_id, content_id, version, actor, actor_id, asked_at, number
          FROM rescorings WHERE examination_id = $1
          ORDER BY asked_at, rescoring_id FOR UPDATE",
     )
@@ -395,8 +437,8 @@ async fn lock_by_examination(
 /// kernel lists as accepted for its delivery: one whose version the kernel
 /// lists more often than it is recorded is recorded for who asked for it, and
 /// any other is deleted, since its request was answered with a failure and
-/// changed nothing. A rescoring asked for or recorded meanwhile leaves them to
-/// the next run.
+/// changed nothing. A rescoring asked for meanwhile, or recorded with a number
+/// that the list does not reach, leaves them to the next run.
 async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), TenantError> {
     let examination = *examination;
     let found = tenant
@@ -407,19 +449,25 @@ async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Tena
         return Ok(());
     };
     let client = tenant.client().await?;
-    let accepted = client.get_delivery(&delivery).await?.accepted_rescorings;
+    let read = if_held(client.get_delivery(&delivery).await)?;
     let mut transaction = tenant.begin().await?;
+    examinations::lock(&mut transaction, examination).await?;
+    let Some(accepted) = read.map(|read| read.accepted_rescorings) else {
+        end_all(&mut transaction, examination).await?;
+        transaction.commit().await?;
+        return Ok(());
+    };
     let held = lock_by_examination(&mut transaction, examination).await?;
-    let moved = held.iter().any(|rescoring| {
-        rescoring.recorded_at.unwrap_or(rescoring.asked_at) >= read_at
-            || (rescoring.recorded_at.is_none() && rescoring.asked_at > read_at - SETTLING_TIME)
+    let moved = held.iter().any(|rescoring| match rescoring.number {
+        Some(number) => usize::try_from(number).is_ok_and(|number| number > accepted.len()),
+        None => rescoring.asked_at > read_at - SETTLING_TIME,
     });
     if moved {
         return Ok(());
     }
     let (recorded, unrecorded): (Vec<_>, Vec<_>) = held
         .into_iter()
-        .partition(|rescoring| rescoring.recorded_at.is_some());
+        .partition(|rescoring| rescoring.number.is_some());
     let mut recorded: Vec<Replacement> = recorded
         .iter()
         .map(|rescoring| rescoring.replacement)
@@ -441,10 +489,10 @@ async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Tena
             .filter(|recorded| **recorded == replacement)
             .count();
         if times_accepted <= times_recorded {
-            delete(&mut transaction, id).await?;
+            delete(&mut transaction, examination, id).await?;
             continue;
         }
-        let audited = record(&mut transaction, examination, id).await?;
+        let audited = record(&mut transaction, examination, id, accepted.len()).await?;
         records::write(&mut transaction, tenant.organization, actor, &audited, &[]).await?;
         recorded.push(replacement);
     }
@@ -482,7 +530,8 @@ enum RescoreExamination {
             reason = "the schema of the member, which tells the request apart"
         )]
         annulled: bool,
-        /// Why, in 1 to 500 characters, none a control character.
+        /// Why, in 1 to 500 characters, none a control character but tabs and
+        /// line breaks.
         #[schema(min_length = 1, max_length = 500)]
         reason: String,
     },
@@ -543,8 +592,9 @@ impl RescoreExamination {
                    versions of its items that this one holds, and score every completed attempt again, in the \
                    background. An item whose version gives other points at most goes with a version of the test that \
                    holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: \
-                   every candidate given it has its points, whatever they answered, until a later rescoring with \
-                   the item takes the place of that. Each result that other versions then score \
+                   every candidate given it has its points, whatever they answered, until a later rescoring \
+                   that names the item takes the place of that. A version that gives 0 for any answer takes its points \
+                   from everyone instead. Each result that other versions then score \
                    gains a revision, and a released one is read as changed. A mark stands, unless its score lies \
                    outside the range that the version gives the outcome: the response then awaits a mark again. An \
                    item that the version cannot score \
@@ -601,17 +651,20 @@ pub(crate) async fn rescore(
         .await?;
         let client = kernel::client_in(&state, &mut transaction, organization).await?;
         transaction.commit().await?;
-        asked_for = Some(rescoring);
         let rescored = client
             .rescore_delivery(&delivery, &asked.0.to_kernel(), &kernel_key)
             .await;
-        if let Err(error) = rescored {
-            if error.is_refusal() {
-                let mut transaction = organization_transaction(pool, organization).await?;
-                delete(&mut transaction, rescoring).await?;
-                transaction.commit().await?;
+        match rescored {
+            Ok(delivery) => asked_for = Some((rescoring, delivery.accepted_rescorings.len())),
+            Err(error) => {
+                if error.is_refusal() {
+                    let mut transaction = organization_transaction(pool, organization).await?;
+                    examinations::lock(&mut transaction, examination).await?;
+                    delete(&mut transaction, examination, rescoring).await?;
+                    transaction.commit().await?;
+                }
+                return Err(kernel::refusal(&error));
             }
-            return Err(kernel::refusal(&error));
         }
     }
     let rescored = act_once(
@@ -625,7 +678,9 @@ pub(crate) async fn rescore(
             // Recorded already when an earlier request with the key lost
             // the kernel's answer, and the queue's worker settled it.
             let audited = match asked_for {
-                Some(rescoring) => record(transaction, examination, rescoring).await?,
+                Some((rescoring, accepted)) => {
+                    record(transaction, examination, rescoring, accepted).await?
+                }
                 None => Vec::new(),
             };
             let rescored = found(transaction, examination).await?;

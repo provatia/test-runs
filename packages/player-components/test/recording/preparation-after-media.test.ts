@@ -87,6 +87,59 @@ test("the preparation starts, whole, once the media that starts by itself has en
   item.remove();
 });
 
+/** player/rendering#Question for the microphone over a recording */
+test("media that starts by itself waits until the browser has answered for the microphone, however it does", async () => {
+  const autoplay = '<audio src="/question.wav" autoplay="true"/>';
+  const interaction =
+    '<qti-media-interaction response-identifier="PLAYS" autostart="true" max-plays="1"><audio src="/question.wav"/></qti-media-interaction>';
+  for (const heard of [autoplay, interaction]) {
+    for (const isGranted of [true, false]) {
+      let answer: () => void = () => undefined;
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      const ask = navigator.mediaDevices.getUserMedia.bind(
+        navigator.mediaDevices,
+      );
+      const asked = vi
+        .spyOn(navigator.mediaDevices, "getUserMedia")
+        .mockImplementation(async (constraints) => {
+          await answered;
+          if (!isGranted) {
+            throw new DOMException("", "NotAllowedError");
+          }
+          return ask(constraints);
+        });
+      onTestFinished(() => asked.mockRestore());
+      const { item, component } = await placeRecording({
+        preparation: 20,
+        response: 40,
+        heard,
+      });
+      await expect.poll(() => asked.mock.calls.length).toBe(1);
+      // Pressed in, the page may start media by itself.
+      await userEvent.click(item);
+      const audio = bodyRoot(item).querySelector("audio");
+      if (audio === null) {
+        throw new Error("the item shows no audio");
+      }
+      audio.src = silence(1);
+      const stood = () => [audio.paused, audio.currentTime];
+      await expect.poll(stood).toEqual([true, 0]);
+      // Longer than it takes to begin.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(stood()).toEqual([true, 0]);
+
+      answer();
+      await expect.poll(() => audio.currentTime).toBeGreaterThan(0);
+      await waitToSay(
+        component,
+        isGranted ? PREPARING : ENGLISH_RECORDING.refused,
+      );
+      item.remove();
+      asked.mockRestore();
+    }
+  }
+});
+
 /** player/rendering#Question heard twice */
 test("the preparation starts once each play that loop asks for has ended", async () => {
   const { item, component, audio, plays } = await placeAfterMedia(
@@ -166,12 +219,8 @@ test("left while the media plays, the interaction reports nothing and frees the 
   const { item, component, audio, reported } =
     await placeAfterMedia('max-plays="1"');
   await waitToSay(component, ENGLISH_RECORDING.listening);
-  const page =
-    component.shadowRoot?.querySelector("iframe")?.contentWindow ?? undefined;
-  const asked = vi.spyOn(
-    (page as Window & typeof globalThis).navigator.mediaDevices,
-    "getUserMedia",
-  );
+  const asked = vi.spyOn(navigator.mediaDevices, "getUserMedia");
+  onTestFinished(() => asked.mockRestore());
   item.readOnly = true;
   await item.updateComplete;
   item.readOnly = false;

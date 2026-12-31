@@ -103,10 +103,16 @@ async fn every_table_of_an_organizations_data_compares_its_rows_organization_wit
     .expect("the tables without isolation");
 
     // The records of the migrations and of the key secrets are sealed under
-    // are no organisation's.
+    // are no organisation's, and neither is the note that the assessment
+    // platform serves.
     assert_eq!(
         open,
-        ["_sqlx_migrations", "schema_compatibility", "sealing_key"]
+        [
+            "_sqlx_migrations",
+            "schema_compatibility",
+            "sealing_key",
+            "serving"
+        ]
     );
 }
 

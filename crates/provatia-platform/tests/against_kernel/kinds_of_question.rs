@@ -75,8 +75,9 @@ async fn a_question_of_each_kind_stored_unchanged_is_the_same_document() {
 }
 
 /// platform/questions#Explanation after the test
+/// platform/results#Answers to the gaps of a text
 #[tokio::test]
-async fn questions_score_their_points_and_are_explained_in_the_review_alone() {
+async fn questions_score_their_points_are_explained_in_the_review_and_exported_with_the_answers() {
     let signed_in = signed_in(&[Role::Author, Role::Administrator]).await;
     let picture = place(&store(&signed_in.0, &signed_in.1, "", MARS, "picture").await);
     let kinds = kinds(&picture);
@@ -110,6 +111,28 @@ async fn questions_score_their_points_and_are_explained_in_the_review_alone() {
     for item in items {
         assert!(item.to_string().contains(EXPLANATION), "{item}");
     }
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let path = format!("/v1/examinations/{}/results/answers", published.examination);
+    let exported = published.instance.get(&path, &published.session).await;
+    assert_eq!(
+        exported.columns(["answer", "right_answer"]),
+        [
+            ["Mars"; 2],
+            ["Mars, The red planet"; 2],
+            ["1 True, 2 False"; 2],
+            ["1 Jakarta, 2 Tokyo, 2 Kyoto"; 2],
+            ["3,50", "3.5"],
+            ["olympus mons", "Olympus Mons"],
+            ["is; has"; 2],
+            ["1 is, 2 has"; 2],
+            ["IS; owns", "is; has"],
+            ["are"; 2],
+            ["North, South"; 2],
+            ["North Ice, West B"; 2],
+            ["are; 2"; 2],
+        ]
+    );
 }
 
 /// platform/questions#Guide for markers

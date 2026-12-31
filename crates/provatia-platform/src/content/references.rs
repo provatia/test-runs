@@ -71,7 +71,8 @@ pub(crate) struct HoldingSet {
     summary = "List where a content object is used",
     description = "The content objects whose latest versions hold a version of the content object, oldest first, a \
                    page at a time: the tests, each with the number of examinations that offer a version of it, the \
-                   sections kept as documents of their own, and, for a stimulus, the items that present it.",
+                   sections kept as documents of their own, and, for a stimulus, the items that present it. The \
+                   test of a preview is not among them.",
     params(
         ("content" = String, Path, description = "The content object's identifier in the kernel, with the prefix of its kind"),
         PageQuery,

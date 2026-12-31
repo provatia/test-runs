@@ -3,6 +3,7 @@
  * the words. ProseMirror needs its white space kept.
  */
 @import "@provatia/tokens/parts/formula.css";
+@import "@provatia/tokens/parts/grid.css";
 
 .staff-text {
   border: var(--provatia-semantic-size-border-default) solid
@@ -117,25 +118,12 @@
   margin-inline-start: var(--provatia-semantic-space-gap-section);
 }
 
-.staff-text table {
-  border-collapse: collapse;
-}
-
 .staff-text :is(td, th) {
   position: relative;
-  min-inline-size: var(--provatia-semantic-size-target);
-  padding: var(--provatia-semantic-space-gap-small);
-  border: var(--provatia-semantic-size-border-default) solid
-    var(--provatia-semantic-color-border-default);
-  text-align: start;
-  vertical-align: top;
-}
-
-.staff-text :is(th, .selectedCell) {
-  background: var(--provatia-semantic-color-surface-sunken);
 }
 
 .staff-text .selectedCell {
+  background: var(--provatia-semantic-color-surface-sunken);
   border-color: var(--provatia-semantic-color-text-default);
 }
 

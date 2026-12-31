@@ -10,14 +10,15 @@
  * creation"); a `PATCH` without a required `If-Match`, its `412` and
  * `428`, and an `ETag` on its `200` and on that of the `GET` of its path
  * ("Changes made on what was read"); or a `PATCH` whose body requires a
- * member, or holds an object that does, or takes `null` for a member without
- * saying what it does ("Changes by merge patch").
+ * member, or holds an object that does, or any request that takes `null` for
+ * a member without saying what it does ("Changes by merge patch").
  */
 import { type Finding, read, report } from "./lib/workspace.ts";
 
 /** A schema, as far as the rules read it. */
 interface Schema {
   readonly $ref?: string;
+  readonly type?: string | readonly string[];
   readonly format?: string;
   readonly required?: readonly string[];
   readonly properties?: Readonly<Record<string, Schema>>;
@@ -232,15 +233,23 @@ function referred(schema: Schema, { components }: Description): Schema {
   return name === undefined ? schema : (components?.schemas?.[name] ?? {});
 }
 
-/** The body of each `PATCH`, with the place of its members. */
-function patchBodies({
-  paths,
-}: Description): readonly { readonly place: string; readonly body: Schema }[] {
-  return Object.entries(paths).flatMap(([route, { patch }]) =>
-    Object.values(patch?.requestBody?.content ?? {}).map(({ schema }) => ({
-      place: `PATCH ${route} `,
-      body: schema,
-    })),
+/** The body of a request, with the place of its members. */
+interface Body {
+  readonly place: string;
+  readonly body: Schema;
+}
+
+/** Each body of a request of `method`, or of any. */
+function bodies({ paths }: Description, method?: string): readonly Body[] {
+  return Object.entries(paths).flatMap(([route, operations]) =>
+    Object.entries(operations)
+      .filter(([name]) => method === undefined || name === method)
+      .flatMap(([name, { requestBody }]) =>
+        Object.values(requestBody?.content ?? {}).map(({ schema }) => ({
+          place: `${name.toUpperCase()} ${route} `,
+          body: schema,
+        })),
+      ),
   );
 }
 
@@ -263,7 +272,7 @@ function membersAPatchRequires(description: Description): Finding[] {
       ...(object.oneOf ?? []).flatMap((form) => required(form, place)),
     ];
   };
-  const places = patchBodies(description).flatMap(({ place, body }) =>
+  const places = bodies(description, "patch").flatMap(({ place, body }) =>
     required(body, place),
   );
   return [...new Set(places)].map((place) => ({
@@ -273,12 +282,12 @@ function membersAPatchRequires(description: Description): Finding[] {
 }
 
 /**
- * The members of a merge patch that are described as taking `null`, and not
- * what it does: one that may be left out is described so by mistake, where it
+ * The members of a request that are described as taking `null`, and not what
+ * it does: one that may be left out is described so by mistake, where it
  * refuses `null`.
  */
 function nullsUnexplained(description: Description): Finding[] {
-  return patchBodies(description).flatMap(({ place, body }) =>
+  return bodies(description).flatMap(({ place, body }) =>
     Object.entries(referred(body, description).properties ?? {})
       .filter(([, member]) => {
         const written = JSON.stringify(member);

@@ -230,7 +230,16 @@ pub(super) fn outcome_processing(sheet: &FormatSheet) -> Result<Element> {
     }
     for levels in &sheet.levels {
         let of = levels.of.iter();
-        rules.extend(of.map(|of| looked_up(levels.outcome(of), of)));
+        let given = of.map(|of| looked_up(levels.outcome(of), of));
+        if levels.needs_pass {
+            let passed = element("qti-outcome-if", iter::once(variable("PASS")).chain(given));
+            let of = levels.of.iter();
+            let emptied = of.map(|of| set(&levels.outcome(of), empty("qti-null")));
+            let failed = element("qti-outcome-else", emptied);
+            rules.push(element("qti-outcome-condition", [passed, failed]));
+        } else {
+            rules.extend(given);
+        }
     }
     if let Some(needed) = &sheet.needs_answers {
         rules.push(withheld(sheet, needed)?);

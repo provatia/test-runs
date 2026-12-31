@@ -75,7 +75,7 @@ function pageBeforeStart(
           </p>`
     }
     ${refusalNotice(notice)} ${action}
-    ${earlier === undefined ? nothing : resultsOf(earlier, locale, actions, true)}`;
+    ${earlier === undefined ? nothing : resultsOf(earlier, locale, actions, entry.organization_name, true)}`;
 }
 
 /** The waiting page, with the results of earlier attempts, if any. */

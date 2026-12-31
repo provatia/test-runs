@@ -124,17 +124,25 @@ export const LETTERS = String.raw`\(?[a-z](?:[\s.,;&+/)]+(?:(?:dan|and|atau|or)\
 /** Such letters and nothing else. */
 export const ALL_LETTERS = new RegExp(`^${LETTERS}$`, "i");
 
-/** The points that `answer` states, by the letter of their option. */
-export function pointsIn(answer: string): ReadonlyMap<string, string> {
-  return new Map(
-    [
-      ...(new RegExp(`^${ALL_GIVEN}`, "i").test(answer)
-        ? answer.matchAll(new RegExp(GIVEN, "gi"))
-        : []),
-    ].flatMap(([, letter = "", points = ""]) =>
-      isPoints(points) ? [[letter.toUpperCase(), points]] : [],
-    ),
-  );
+/**
+ * The points that `answer` states, by the letter of their option; `undefined`
+ * for a letter of which it states two.
+ */
+export function pointsIn(
+  answer: string,
+): ReadonlyMap<string, string | undefined> {
+  const given = new Map<string, string | undefined>();
+  if (new RegExp(`^${ALL_GIVEN}`, "i").test(answer)) {
+    for (const found of answer.matchAll(new RegExp(GIVEN, "gi"))) {
+      const [, letter = "", points = ""] = found;
+      const id = letter.toUpperCase();
+      if (isPoints(points)) {
+        const isOther = given.has(id) && given.get(id) !== points;
+        given.set(id, isOther ? undefined : points);
+      }
+    }
+  }
+  return given;
 }
 
 /** What the line of an answer says. */

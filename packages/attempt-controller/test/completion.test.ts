@@ -251,3 +251,46 @@ test("a response given as the attempt ended is sent and its refusal exposed, and
     controller.close();
   }
 });
+
+/** player/attempt-controller#Attempt that the host knows to be completed */
+test("an attempt that the kernel completed gives the item of the response it refused for that", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("left-completed"));
+  try {
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    kernel.endElsewhere();
+    kernel.online = true;
+    controller.reconnect();
+    await firstSnapshot(
+      controller,
+      ({ state, isHolding }) => state === "completed" && !isHolding,
+    );
+    expect(await controller.leaveEnded()).toEqual([FIRST_ITEM]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Attempt that the host knows to be completed */
+test("an attempt that its host knows to be over leaves no response on the device, and gives the item of the one the kernel did not answer for", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("left-ended");
+  const controller = await kernel.open(store);
+  const { attempt } = controller.snapshot;
+  try {
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.saves[RESPONSE] === "held",
+    );
+    expect(await controller.leaveEnded()).toEqual([FIRST_ITEM]);
+    const { saves } = await store.list(attempt);
+    expect(saves.map(({ item, value }) => [item, value])).toEqual([
+      [FIRST_ITEM, undefined],
+    ]);
+  } finally {
+    controller.close();
+  }
+});

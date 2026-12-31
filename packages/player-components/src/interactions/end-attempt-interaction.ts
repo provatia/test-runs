@@ -19,6 +19,11 @@ import {
  * processing to see; the interaction reports no response of its own.
  */
 class ProvatiaEndAttemptInteraction extends InteractionElement {
+  static override shadowRootOptions: ShadowRootInit = {
+    ...InteractionElement.shadowRootOptions,
+    delegatesFocus: true,
+  };
+
   static override styles = [
     INTERACTION_STYLES,
     INLINE_INTERACTION_STYLES,

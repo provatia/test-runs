@@ -1,13 +1,16 @@
 //! QTI documents of the four kinds of content, each read as the kind that
 //! its root element names.
 
-use provatia_qti::xml::Element;
+use provatia_qti::xml::{self, Element};
 use provatia_qti::{
     AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, CappedList, Diagnostic,
-    DocumentError, Identifier, OutcomeDeclaration, ResponseProcessing,
+    DocumentError, Identifier, OutcomeDeclaration, excerpt,
 };
-use provatia_qti_package::reading_bytes;
+use provatia_qti_package::{PackageError, package_path, reading_bytes, resolve_bases};
+use provatia_service::log;
 
+use super::{Location, packages};
+use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::id::ContentKind;
 
@@ -25,7 +28,7 @@ pub(super) enum Document {
     Stimulus(AssessmentStimulus),
 }
 
-/// What a document takes with its parts in place, in bytes.
+/// What a document takes, in bytes.
 #[derive(Debug, Clone, Copy, sqlx::FromRow)]
 pub(super) struct Measure {
     /// The memory that it takes once read.
@@ -46,9 +49,88 @@ impl Measure {
     }
 }
 
+/// Why a document does not read as content.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum Unreadable {
+    /// It is no QTI document of a kind of content, or an invalid one.
+    #[error(transparent)]
+    Invalid(#[from] DocumentError),
+    /// A reference under an `xml:base` names no path of its root.
+    #[error(transparent)]
+    References(#[from] PackageError),
+}
+
+impl From<Unreadable> for ApiError {
+    /// The refusal of a document that a client sends.
+    fn from(unreadable: Unreadable) -> Self {
+        match unreadable {
+            Unreadable::Invalid(diagnostics) => invalid(diagnostics),
+            Unreadable::References(error) => packages::file_problems(
+                "references of the document name no path of its root; errors lists each",
+                error,
+            ),
+        }
+    }
+}
+
+/// The tree of `text`, the document at `path` of its root, in which each
+/// reference under an `xml:base` names its file from the document.
+pub(super) fn read_tree(path: &str, text: &str) -> Result<Element, Unreadable> {
+    let mut tree = xml::parse(text)?;
+    // Placing a document checks its path.
+    if let Some(path) = package_path(path) {
+        resolve_bases(&mut tree, &path)?;
+    }
+    Ok(tree)
+}
+
+/// Reads each of `documents`, a stored document at its location, in their
+/// order, off the asynchronous workers, and gives what `keep` keeps of each,
+/// which is dropped once kept.
+///
+/// # Errors
+///
+/// Answers 500 when a document does not read as a `D`, which storing it
+/// checked.
+pub(super) async fn read_stored<D, T>(
+    documents: Vec<(Location, String)>,
+    keep: fn(D) -> T,
+) -> Result<Vec<T>, ApiError>
+where
+    D: TryFrom<Document> + 'static,
+    T: Send + 'static,
+{
+    blocking::run(move || {
+        documents
+            .into_iter()
+            .map(|(location, text)| {
+                let document = read_tree(&location.path, &text)
+                    .and_then(|tree| Ok(Document::read_tree(&tree)?))
+                    .map_err(|error| ApiError::unusable_stored("content", &log::chain(&error)))?;
+                D::try_from(document).map(keep).map_err(|_| {
+                    ApiError::unusable_stored("content", "a document is of another kind")
+                })
+            })
+            .collect()
+    })
+    .await
+}
+
+/// Reads `text`, a stored document at `location`, as [`read_stored`] does.
+pub(super) async fn read_stored_one<D: TryFrom<Document> + Send + 'static>(
+    location: &Location,
+    text: &str,
+) -> Result<D, ApiError> {
+    let documents = vec![(location.clone(), text.to_owned())];
+    let read = read_stored(documents, |document| document).await?;
+    read.into_iter()
+        .next()
+        .ok_or_else(|| ApiError::internal("reading one document gave none", []))
+}
+
 impl Document {
-    /// Reads the document whose tree is `root`, its inclusions resolved, as
-    /// the kind its root element names.
+    /// Reads the document whose tree is `root` as the kind its root element
+    /// names.
     ///
     /// # Errors
     ///
@@ -146,37 +228,33 @@ impl Document {
         }
     }
 
-    /// The template that its response processing takes its rules from when it
-    /// is an item and the template is not standard, with its
-    /// `template-location`.
-    pub(super) fn own_template(&self) -> Option<(String, Option<String>)> {
-        let Self::Item(item) = self else { return None };
-        let processing = item.response_processing.as_ref()?;
-        let template = processing.used_template()?;
-        match processing.standard_template() {
-            Some(_) => None,
-            None => Some((template.to_owned(), processing.template_location.clone())),
-        }
+    /// Refuses it, read from `tree`, when it is an item that takes the rules
+    /// of its response processing from a template that is not standard: a
+    /// document sent alone brings no template.
+    pub(super) fn refuse_own_template(&self, tree: &Element) -> Result<(), ApiError> {
+        let Self::Item(item) = self else {
+            return Ok(());
+        };
+        let Some(processing) = &item.response_processing else {
+            return Ok(());
+        };
+        let (Some(template), None) = (processing.used_template(), processing.standard_template())
+        else {
+            return Ok(());
+        };
+        let mut diagnostics = CappedList::new(1);
+        diagnostics.push(Diagnostic::new(
+            processing.location.position().unwrap_or(tree.position),
+            format!(
+                "the response processing template {} is not standard: write its rules in the item, in the place of the reference to it",
+                excerpt(template)
+            ),
+        ));
+        Err(refused(
+            "the item names a response processing template that the kernel does not hold",
+            DocumentError::new(diagnostics),
+        ))
     }
-}
-
-/// Gives `item` the rules of `template` as its response processing, in the
-/// place of its reference to the template, and reads it again so that it is
-/// checked as a document of its own would be.
-///
-/// # Errors
-///
-/// Rejects the item scored by `template` with every violation.
-pub(super) fn score_by(
-    item: &mut AssessmentItem,
-    template: &ResponseProcessing,
-) -> Result<(), DocumentError> {
-    if let Some(processing) = &mut item.response_processing {
-        processing.template = None;
-        processing.template_location = None;
-        processing.rules.clone_from(&template.rules);
-    }
-    AssessmentItem::read(&item.to_xml()).map(drop)
 }
 
 /// Defines how the model of each kind is taken from a document, which is

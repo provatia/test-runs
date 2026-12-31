@@ -530,6 +530,46 @@ export async function drag(
 }
 
 /**
+ * Scrolls the page by a finger that lands on `element`, at `share` of its
+ * width, and moves up, and resolves once it has lifted. The page is given the
+ * room to scroll.
+ */
+export async function scrollFrom(
+  element: Element,
+  share: number,
+): Promise<void> {
+  const room = document.createElement("div");
+  room.style.height = "200vh";
+  document.body.append(room);
+  const session = await touchScreen();
+  const { y } = centerOf(element);
+  const box = element.getBoundingClientRect();
+  const x = box.x + box.width * share;
+  const before = scrollY;
+  const touch = (type: "touchStart" | "touchMove", up: number) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: [{ x, y: y - up }],
+    });
+  await touch("touchStart", 0);
+  for (let up = 16; up <= 160; up += 16) {
+    await touch("touchMove", up);
+  }
+  await pass(REST_BEFORE_LIFT_MILLISECONDS);
+  const lifted = nextEvent(document, "touchend");
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await lifted;
+  const scrolled = scrollY - before;
+  room.remove();
+  if (scrolled <= 0) {
+    throw new Error("the finger did not scroll the page");
+  }
+}
+
+/**
  * Activates `element` in `modality`: clicks it with the pointer, even when
  * it is disabled, as a candidate may try to; taps it, by touch or tapping;
  * or reaches it with the keyboard and presses the space bar. An option of

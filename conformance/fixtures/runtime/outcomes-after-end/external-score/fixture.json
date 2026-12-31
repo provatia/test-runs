@@ -22,13 +22,6 @@
     "qti/test-processing#External score after the test",
     "qti/test-processing#Rules read the external score"
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

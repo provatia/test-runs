@@ -84,17 +84,6 @@ export const MOONS: TestPackage = {
 };
 
 /**
- * The companion tools package, `content/companion-tools/`: two items,
- * `ORBIT`, whose companion materials declare a scientific calculator and a
- * digital material, and `MOONS`, which declares none, as `content/README.md`
- * describes.
- */
-export const COMPANION_TOOLS: TestPackage = {
-  directory: "companion-tools/",
-  test: "companion-tools-mars",
-};
-
-/**
  * The timing package, `content/timing/`: a test part navigated in linear
  * mode, whose first section's time limit elapses 2 s after it starts, in
  * a test that has 5 minutes left 6 s after it starts.

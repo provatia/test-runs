@@ -18,12 +18,7 @@
     }
   ],
   "scenarios": ["qti/test-processing#Selection with replacement"],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "test": {
         "presented": ["I1[1]", "I1[2]", "I1[3]", "I1[4]", "I1[5]"],

@@ -1,5 +1,5 @@
 {
-  "programme": "TOEFL ITP",
+  "programme": "TOEFL ITP Level 1",
   "owners": [{ "name": "ETS", "hosts": ["ets.org"] }],
   "documents": {
     "TC": {
@@ -34,7 +34,8 @@
     }
   },
   "edition": {
-    "edition": "TOEFL ITP Level 1, on paper or digital, as ETS's Test Content page and its handbook of 2025 state it",
+    "id": "TOEFL ITP Level 1, di kertas atau di komputer, seperti diterangkan ETS di laman Test Content dan buku panduan tahun 2025",
+    "en": "TOEFL ITP Level 1, on paper or digital, as ETS's Test Content page and its handbook of 2025 state it",
     "cites": [
       { "document": "TC", "at": "table of Level 1" },
       { "document": "HB", "at": "p. 6" }
@@ -42,7 +43,7 @@
     "note": "Level 2, of 95 questions in 70 minutes, and the Speaking test have no sheet. The Speaking test is a test of its own, taken only with the digital test and reported apart: HB p. 6, \"The Speaking score is not reported as a sub score to the Level 1/Level 2 test.\" HB pp. 5 and 11 say that some questions of the test may not count, and not how many; in the reference simulation all 140 do."
   },
   "differs": [
-    "Level 1 is the only level",
+    "Level 1 is the only level simulated",
     "the scores follow the two practice tests that ETS publishes, while each real form has a table of its own",
     "all 140 questions count, while some of the real test may not"
   ],
@@ -74,19 +75,19 @@
       "read": [
         {
           "outcome": "SCORE",
-          "label": "Total, perkiraan simulasi (simulation estimate)"
+          "label": "Total"
         },
         {
           "outcome": "LISTENING_SCALED",
-          "label": "Listening Comprehension, perkiraan simulasi (simulation estimate)"
+          "label": "Listening Comprehension"
         },
         {
           "outcome": "STRUCTURE_SCALED",
-          "label": "Structure and Written Expression, perkiraan simulasi (simulation estimate)"
+          "label": "Structure and Written Expression"
         },
         {
           "outcome": "READING_SCALED",
-          "label": "Reading Comprehension, perkiraan simulasi (simulation estimate)"
+          "label": "Reading Comprehension"
         }
       ],
       "cites": [

@@ -12,13 +12,6 @@
       "quote": "they are not allowed to submit the item until they have provided a non-default value for at least one of the response variables."
     }
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

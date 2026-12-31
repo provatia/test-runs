@@ -54,7 +54,7 @@ export interface RequestOptions {
    * The entity tag of the resource as it was read, which a `PATCH` needs:
    * the change is refused with 412 when another has changed it since.
    */
-  readonly ifMatch?: string;
+  readonly ifMatch?: string | undefined;
   /**
    * The key under which a request that creates a resource or acts on one is
    * carried out once, however often it is repeated.
