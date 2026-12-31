@@ -901,7 +901,7 @@ async fn a_claim_is_renewed_after_a_renewal_whose_answer_was_lost() {
     let organization = database.store_organization("Northfield").await;
     queue_now(&database.pool, organization, Kind::CohortScores).await;
     let mut claim = claimed(&database.pool).await;
-    let (proxy, through) = CuttingProxy::before(database.url(), "BEGIN").await;
+    let (proxy, through) = CuttingProxy::before(database.url(), "BEGIN", None).await;
     let pool = PgPool::connect(&through).await.expect("the pool opens");
 
     for _ in 0..2 {

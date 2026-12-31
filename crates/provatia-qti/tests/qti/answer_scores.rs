@@ -413,6 +413,105 @@ fn a_score_from_outside_gives_its_declared_range_and_an_item_without_one_nothing
     assert_eq!(scores("", "<p>Read.</p>", ""), none);
 }
 
+/// The declaration of a `SCORE` of the greatest value `greatest`, with `more`
+/// attributes.
+fn worth(greatest: &str, more: &str) -> String {
+    format!(
+        r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="{greatest}"{more}/>"#
+    )
+}
+
+/// qti/content-inspection#Options worth a part of the points
+/// qti/content-inspection#Right answer worth less than the greatest score
+#[test]
+fn an_item_scores_in_part_where_a_template_gives_less_than_its_greatest_score() {
+    let in_part = |declarations: &str, processing: &str| {
+        let body = choice("RESPONSE", 1, &["A", "B", "C"]);
+        item(declarations, &body, processing).scores_in_part()
+    };
+    let score = |greatest: &str| worth(greatest, "");
+    let of_each = mapped("single", &[("A", "2"), ("B", "4"), ("C", "0")], "0");
+    let of_one = mapped("single", &[("B", "4")], "-1");
+    for (declarations, processing, expected) in [
+        (of_each.clone() + &score("4"), "map_response", true),
+        (of_one.clone() + &score("4"), "map_response", false),
+        (of_one.clone() + &score("5"), "map_response", true),
+        (of_one.clone() + &score("1"), "match_correct", false),
+        (of_one.clone() + &score("4"), "match_correct", true),
+        // No greatest score is declared, of which another would be a part.
+        (of_each + SCORE, "map_response", false),
+    ] {
+        assert_eq!(
+            in_part(&declarations, &template(processing)),
+            expected,
+            "{declarations} {processing}"
+        );
+    }
+}
+
+/// qti/content-inspection#Points for each gap
+/// qti/content-inspection#Points for all or nothing
+#[test]
+fn an_item_scores_in_part_where_a_rule_gives_a_part_that_stays() {
+    let responses = ["FIRST", "SECOND"].map(|identifier| {
+        format!(
+            r#"<qti-response-declaration identifier="{identifier}" cardinality="single" base-type="string"><qti-correct-response><qti-value>x</qti-value></qti-correct-response></qti-response-declaration>"#
+        )
+    });
+    let if_right = |response: &str, rule: &str| {
+        format!(
+            r#"<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="{response}"/><qti-correct identifier="{response}"/></qti-match>{rule}</qti-response-if></qti-response-condition>"#
+        )
+    };
+    let of_each = if_right("FIRST", &add(&points("1"))) + &if_right("SECOND", &add(&points("1")));
+    let unless_all = format!(
+        r#"<qti-response-condition><qti-response-if><qti-lt><qti-variable identifier="SCORE"/>{}</qti-lt>{}</qti-response-if></qti-response-condition>"#,
+        points("2"),
+        set(&points("0"))
+    );
+    let by_branch = if_right("FIRST", &set(&points("2"))).replace(
+        "</qti-response-if>",
+        &format!("</qti-response-if>{}", otherwise(&set(&points("0.5")))),
+    );
+    let looked_up = worth("2", "").replace(
+        "/>",
+        r#"><qti-match-table><qti-match-table-entry source-value="1" target-value="0.5"/><qti-match-table-entry source-value="2" target-value="2"/></qti-match-table></qti-outcome-declaration>"#,
+    );
+    let look_up = r#"<qti-lookup-outcome-value identifier="SCORE"><qti-base-value base-type="integer">1</qti-base-value></qti-lookup-outcome-value>"#;
+    let score = worth("2", "");
+    for (score, rules_of, expected) in [
+        (&score, of_each.clone(), true),
+        (&score, of_each + &unless_all, false),
+        (&score, by_branch, true),
+        (&score, if_right("FIRST", &set(&points("2"))), false),
+        (&looked_up, look_up.to_owned(), true),
+    ] {
+        let declarations = responses.concat() + score;
+        let of = item(&declarations, "<p>Write.</p>", &rules(&rules_of));
+        assert_eq!(of.scores_in_part(), expected, "{rules_of}");
+    }
+}
+
+/// qti/content-inspection#Points that a person gives
+#[test]
+fn a_score_from_outside_is_given_in_part_and_one_that_a_rule_makes_of_a_mark_is_not() {
+    let human = r#" external-scored="human""#;
+    let by_hand = item(&worth("1", human), "<p>Write.</p>", "");
+    assert!(by_hand.scores_in_part());
+    let mark = worth("5", human).replace("SCORE", "MARK");
+    let from_three = format!(
+        r#"<qti-response-condition><qti-response-if><qti-gte><qti-variable identifier="MARK"/>{}</qti-gte>{}</qti-response-if></qti-response-condition>"#,
+        points("3"),
+        set(&points("1"))
+    );
+    let by_rule = item(
+        &(worth("1", "") + &mark),
+        "<p>Write.</p>",
+        &rules(&from_three),
+    );
+    assert!(!by_rule.scores_in_part());
+}
+
 /// qti/content-inspection#Wrong answer that costs, and none that does not
 /// qti/content-inspection#No answer that costs as a wrong one does
 /// qti/content-inspection#Points that a person takes away

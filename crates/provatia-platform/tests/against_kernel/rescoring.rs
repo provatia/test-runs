@@ -13,7 +13,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::cancelled_results::{as_candidate, cancelling, choose, release_at_close};
+use crate::cancelled_results::{as_candidate, cancelling, choose, events_of, release_at_close};
 use crate::following::attempt_of_no_entry;
 use crate::instance::{Answer, SendChecked, wait_for_locks};
 use crate::release_at_completion::{self, answer};
@@ -425,6 +425,17 @@ pub(crate) async fn rescore_with(
     files: &[(String, Vec<u8>)],
     identifier: &str,
 ) {
+    let request = replacement(published, files, identifier).await;
+    rescore(published, administrator, &request).await;
+}
+
+/// The request that rescores with the content that `files` hold under the
+/// QTI identifier `identifier`, once it is imported.
+pub(crate) async fn replacement(
+    published: &Published,
+    files: &[(String, Vec<u8>)],
+    identifier: &str,
+) -> Value {
     let imported: Value = import_package(&published.instance, &published.session, files)
         .await
         .json();
@@ -435,12 +446,11 @@ pub(crate) async fn rescore_with(
         .find(|content| content["qti_identifier"] == identifier)
         .expect("the content");
     let version = &content["version"];
-    let request = if content["kind"] == "test" {
+    if content["kind"] == "test" {
         json!({ "test_version": version })
     } else {
         json!({ "item": content["id"], "version": version })
-    };
-    rescore(published, administrator, &request).await;
+    }
 }
 
 /// Rescores the examination of `published` as `request` says, and waits until
@@ -1158,6 +1168,7 @@ async fn a_result_is_cancelled_on_the_score_its_candidate_read_and_on_no_earlier
 ///
 /// platform/results-release#Cancelled on a score that a wrong key gave
 /// platform/results-release#Cancelled again
+/// platform/events#Result cancelled by its candidate
 /// platform/events#Cancelled result kept after all
 #[tokio::test]
 async fn a_result_cancelled_on_a_score_that_is_corrected_after_the_close_is_kept_after_all() {
@@ -1200,6 +1211,8 @@ async fn a_result_cancelled_on_a_score_that_is_corrected_after_the_close_is_kept
     let (status, again) = choose(published, &token, &attempt, "cancelled").await;
     assert_eq!(status, StatusCode::OK, "{again}");
     assert_eq!(offered().await.0, "cancelled");
+    let told = events_of(published, &rescored.administrator, "result.cancelled").await;
+    assert_eq!(told.len(), 1, "{told:?}");
     let (status, refused) = choose(published, &token, &attempt, "kept").await;
     assert_eq!(
         (status, &refused["code"]),

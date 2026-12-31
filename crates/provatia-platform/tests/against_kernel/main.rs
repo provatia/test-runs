@@ -92,6 +92,7 @@ mod scores_shown;
 mod shared_items;
 mod start_codes;
 mod support;
+mod thread;
 mod suspended_organizations;
 mod taken_along;
 mod telemetry;
