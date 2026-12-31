@@ -4,7 +4,11 @@
 //! "Changes made on what was read"), and each request that replaces a score
 //! (`specs/platform/results` "Scores replaced as they were read"). One that
 //! supplies the kernel with scores may carry it (`specs/kernel/results`
-//! "Scores supplied on what was read").
+//! "Scores supplied on what was read"), and so may one that publishes an
+//! examination (`specs/platform/examinations` "Publication of what was read"),
+//! deletes content (`specs/platform/item-bank` "Deletion of what was read"),
+//! or gives an examination a list of candidates (`specs/platform/entries` "List
+//! taken as it was looked at").
 //!
 //! The tag of what a `PATCH` changes is the digest of the members it changes,
 //! as its answer writes them, so that a member derived from other resources,
@@ -45,20 +49,7 @@ impl EntityTag {
     /// every merge patch is.
     #[must_use]
     pub fn of<Change: PartialSchema>(view: &impl Serialize) -> Self {
-        let Ok(Value::Object(mut members)) = serde_json::to_value(view) else {
-            unreachable!("a view is a JSON object");
-        };
-        let RefOr::T(Schema::Object(change)) = Change::schema() else {
-            unreachable!("a merge patch is a JSON object");
-        };
-        // A map orders its keys, so that a tag does not follow the order of
-        // the members.
-        let changed: BTreeMap<String, Value> = change
-            .properties
-            .keys()
-            .filter_map(|name| members.remove_entry(name))
-            .collect();
-        Self::of_value(&changed)
+        Self::of_value(&changed_members::<Change>(view))
     }
 
     /// The tag of a resource of which a request changes `value`, which holds
@@ -78,6 +69,28 @@ impl EntityTag {
     pub fn of_digest(digest: &[u8; 32]) -> Self {
         Self(format!("\"{}\"", URL_SAFE_NO_PAD.encode(&digest[..16])))
     }
+}
+
+/// The members of `view` that the merge patch `Change` changes, ordered by
+/// their names, so that a tag of them does not follow the order in the view.
+///
+/// # Panics
+///
+/// Panics if `view` or `Change` is no JSON object, which every view and
+/// every merge patch is.
+#[must_use]
+pub fn changed_members<Change: PartialSchema>(view: &impl Serialize) -> BTreeMap<String, Value> {
+    let Ok(Value::Object(mut members)) = serde_json::to_value(view) else {
+        unreachable!("a view is a JSON object");
+    };
+    let RefOr::T(Schema::Object(change)) = Change::schema() else {
+        unreachable!("a merge patch is a JSON object");
+    };
+    change
+        .properties
+        .keys()
+        .filter_map(|name| members.remove_entry(name))
+        .collect()
 }
 
 /// A view answered as JSON with its entity tag.
