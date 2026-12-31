@@ -1,0 +1,1 @@
+r=0; cargo fmt --check || r=1; cargo clippy --locked --package provatia-platform --all-targets -- -D warnings && echo CLIPPY OK || { echo FAILED CLIPPY; r=1; }; scripts/test-with-kernel.sh cargo test --locked --no-fail-fast --package provatia-platform --test against_kernel -- lifted_terminations:: cancelled_results:: assembled_tests:: || r=1; exit $r
