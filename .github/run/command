@@ -1,0 +1,1 @@
+pnpm build 2>&1 | grep -iE " error |failed" | head; scripts/test-with-kernel.sh pnpm --filter ./packages/player exec playwright test --project=code-budget 2>&1 | grep -E "bytes compressed|passed|failed" | cut -c1-200
