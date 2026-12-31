@@ -1,0 +1,5 @@
+case $SHARD in
+1) cargo test --locked --no-fail-fast -p provatia-kernel --test kernel; k=$?; echo "ENDED kernel $k"; test $k = 0 ;;
+2) cargo test --locked --no-fail-fast -p provatia-platform --test platform; p=$?; cargo test --locked --no-fail-fast -p provatia-lti-tool --test lti_tool; t=$?; echo "ENDED platform $p lti $t"; test $p$t = 00 ;;
+3) pnpm install --frozen-lockfile && pnpm build && scripts/test-with-kernel.sh cargo test --locked --no-fail-fast -p provatia-platform --test against_kernel -- growth finding_content; a=$?; echo "ENDED against-kernel $a"; test $a = 0 ;;
+esac
