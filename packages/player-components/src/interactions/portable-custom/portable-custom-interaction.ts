@@ -489,14 +489,16 @@ class ProvatiaPortableCustomInteraction
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (changed.has("status")) {
+      // What was typed last counts before it is told.
+      this.#delayed.flush();
       // A closed interaction is hidden from a screen reader.
-      this.tell(({ strings: { answer, portableCustom } }) => {
+      this.tell(({ strings }) => {
         const given = valuesIn(this.response).join(", ");
         return this.status !== "closed"
           ? ""
           : given
-            ? portableCustom.answer(given)
-            : answer.none;
+            ? strings.portableCustom.answer(given)
+            : strings.answer.none;
       });
       // From the frame to what stands around it: a field would take keys on.
       const { activeElement } = this.renderRoot as ShadowRoot;

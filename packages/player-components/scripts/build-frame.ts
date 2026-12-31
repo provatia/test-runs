@@ -24,9 +24,16 @@ const BUILT = new URL(
 /** The bootstrap's source. */
 const BOOTSTRAP = new URL("../frame/bootstrap.ts", import.meta.url);
 
-const requireJs = await readFile(
-  createRequire(import.meta.url).resolve("requirejs/require.js"),
-  "utf8",
+const REQUIRE_JS = createRequire(import.meta.url).resolve(
+  "requirejs/require.js",
+);
+// RequireJS calls `eval` for the text a loader plugin gives, which the policy
+// of the frame refuses. A direct call may read each name around it, so that the
+// minifier would shorten none.
+const requireJs = await transformWithOxc(
+  await readFile(REQUIRE_JS, "utf8"),
+  REQUIRE_JS,
+  { sourceType: "script", define: { eval: "globalThis.eval" } },
 );
 const bootstrap = await transformWithOxc(
   await readFile(BOOTSTRAP, "utf8"),
@@ -34,7 +41,7 @@ const bootstrap = await transformWithOxc(
 );
 const { code, errors } = await minify(
   "frame.js",
-  `${requireJs}\n${bootstrap.code}`,
+  `${requireJs.code}\n${bootstrap.code}`,
   // The licence comment of RequireJS is kept in place.
   { module: false, codegen: { legalComments: "inline" } },
 );

@@ -3316,7 +3316,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "The `ETag` of the result as the client read it, from its `GET` or the answer to its last scores; without it, the scores are taken on any revision",
+            "description": "The `etag` of the result as the client read it, alone, in a list, or in the answer to its last scores; without it, the scores are taken on any revision",
             "required": false,
             "schema": {
               "type": "string"
@@ -10704,6 +10704,7 @@
           "preview",
           "status",
           "revision",
+          "etag",
           "reason",
           "revised_at",
           "scored_test_version",
@@ -10756,6 +10757,10 @@
           },
           "delivery": {
             "$ref": "#/components/schemas/DeliveryId"
+          },
+          "etag": {
+            "type": "string",
+            "description": "The entity tag of the revision, as the `ETag` of the result: scores\nare supplied on it with `If-Match`."
           },
           "id": {
             "$ref": "#/components/schemas/ResultId"
@@ -10816,7 +10821,7 @@
           },
           "status": {
             "$ref": "#/components/schemas/ResultStatus",
-            "description": "Whether it awaited a score from outside the kernel as of the\nrevision."
+            "description": "Whether it awaited anything as of the revision."
           },
           "test_outcomes": {
             "type": "object",
@@ -10849,7 +10854,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does. One that reads an answer that\nthe kernel could not read, or what only a CAT engine may have given\nits item, is among them until the item is annulled."
+            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does. One that reads an answer that\nthe kernel could not read, or what only a CAT engine may have given\nits item, is among them until the item is annulled or, where its\nprocessing counts no response, each of its external scores is given."
           }
         }
       },
@@ -12019,6 +12024,15 @@
           "conversion_table",
           "pass_mark",
           "weight"
+        ]
+      },
+      "Cost": {
+        "type": "string",
+        "description": "What an answer takes from the score.\n\n- `nothing`: Nothing.\n- `not_shown`: Perhaps points: the rules hold what can take some, and do not show\n  when they do.\n- `points`: Points.",
+        "enum": [
+          "nothing",
+          "not_shown",
+          "points"
         ]
       },
       "CreateDelivery": {
@@ -13606,19 +13620,19 @@
       },
       "PenaltyDescription": {
         "type": "object",
-        "description": "That a wrong answer takes points away, or may.",
+        "description": "That a wrong answer, or none, takes points away, or may.",
         "required": [
-          "shown",
-          "spares_blanks"
+          "wrong_answer",
+          "no_answer"
         ],
         "properties": {
-          "shown": {
-            "type": "boolean",
-            "description": "Whether each of these items shows that one does. Otherwise the rules of\none hold what can take points away, and do not show when they do."
+          "no_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a question left unanswered takes: `points` where one shows it."
           },
-          "spares_blanks": {
-            "type": "boolean",
-            "description": "Whether the documents show that no answer takes none away."
+          "wrong_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a wrong answer takes: `points` where each question of which one\ntakes some shows it."
           }
         }
       },
@@ -14421,7 +14435,7 @@
       },
       "ResultStatus": {
         "type": "string",
-        "description": "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends.\n\n- `pending_external_scoring`: An item, or the test, awaits the score of an outcome it declares\n  externally scored, or its processing stopped, or an outcome of the\n  test rests on an answer that the kernel could not read.\n- `final`: Every outcome has its value.",
+        "description": "Whether a result awaits anything: a score from outside the kernel, which a client gives or a CAT engine answers to a last report, a version whose processing ends, or the annulment of an item whose answer the kernel could not read.\n\n- `pending_external_scoring`: An item, or the test, awaits the score of an outcome it declares\n  externally scored, or its processing stopped, or an outcome of the\n  test rests on an answer that the kernel could not read.\n- `final`: Every outcome has its value.",
         "enum": [
           "pending_external_scoring",
           "final"
@@ -14585,7 +14599,7 @@
           },
           {
             "type": "object",
-            "description": "The item versions the item sessions were re-evaluated against, and the\nversion of the test whose scoring the test was: neither, where a\nrescoring annulled an item, which `annulled_items` says.",
+            "description": "The versions that a rescoring put in place, of items and of the test.\nAn annulment puts none in place: `annulled_items` says it.",
             "required": [
               "replacements",
               "kind"
@@ -14602,7 +14616,7 @@
                 "items": {
                   "$ref": "#/components/schemas/ItemVersion"
                 },
-                "description": "Each item and the version it was re-evaluated against."
+                "description": "Each item replaced, and the version in its place."
               },
               "test_version": {
                 "type": "integer",
@@ -14857,7 +14871,7 @@
           "closes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time, and\nby the time it was suspended or granted in the part, stood still there\nin an outage of the kernel, or stayed in the one before after\n`opens_at`."
+            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time; by\nthe time granted to the part, or to the test while the attempt is in\nthe part; and by the time the attempt was suspended in the part, stood\nstill there in an outage of the kernel, or stayed in the one before\nafter `opens_at`."
           },
           "opens_at": {
             "type": "string",
@@ -14935,7 +14949,7 @@
           },
           "penalty": {
             "$ref": "#/components/schemas/PenaltyDescription",
-            "description": "What a wrong answer to an item it holds itself costs; absent where the\ndocuments of its items show that none takes points away."
+            "description": "What a wrong answer to an item it holds itself takes, and no answer;\nabsent where the documents of its items show that neither takes points."
           },
           "presented": {
             "type": "integer",
@@ -15292,6 +15306,10 @@
               "$ref": "#/components/schemas/PartStructureDescription"
             },
             "description": "Its test parts."
+          },
+          "penalty": {
+            "$ref": "#/components/schemas/PenaltyDescription",
+            "description": "What the rules of the test itself may take for a wrong answer, and for\nnone, beside what those of its items do; absent where they take nothing."
           },
           "shows_solutions": {
             "type": "boolean",

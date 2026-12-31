@@ -136,6 +136,30 @@ test("an answer held as the connection returns 12 seconds before the time ends, 
   }
 });
 
+/** player/attempt-controller#Outage across the end of the time */
+test("an answer held as the time ran out by the page's clock is saved within 16 seconds of the kernel's return, in the time that it gives back", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.untilDeliveryEnd = 60;
+  const controller = await kernel.open(storeForEnvironment("given-back"));
+  try {
+    await pass(29_000);
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await pass(68_000);
+    expect(controller.snapshot.untilDeliveryEnd).toBe(0);
+    kernel.online = true;
+    for (let left = 31; left > 15; left -= 1) {
+      kernel.untilDeliveryEnd = left;
+      await pass(1000);
+    }
+    expect(controller.snapshot.saves).toEqual({ [RESPONSE]: "saved" });
+    expect(controller.snapshot.untilDeliveryEnd).toBeGreaterThanOrEqual(15);
+  } finally {
+    controller.close();
+  }
+});
+
 /** player/attempt-controller#Connection back while nothing is sent */
 test("the connection is known to be back by the first request for the state that is answered, which does not wait", async () => {
   vi.useFakeTimers();

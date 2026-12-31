@@ -10,7 +10,7 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{Page, PageQuery};
 use provatia_kernel_client::{
-    self as kernel_client, Client, Cursor, DeliveryId, ItemId, ListQuery, RequestError,
+    self as kernel_client, Client, Cursor, DeliveryId, ItemId, ListQuery,
 };
 use serde::Serialize;
 use sqlx::PgConnection;
@@ -72,7 +72,8 @@ pub(crate) struct CorrectedContent {
     items: Option<usize>,
     /// How many responses have a score by their marks or a correction outside
     /// the range that the version gives their outcome, by which a maximum
-    /// mistyped shows. Absent where a rescoring with it would be refused.
+    /// mistyped shows. Absent where a rescoring with it would be refused, and
+    /// of an item annulled elsewhere.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 0)]
     marks_out_of_range: Option<i64>,
@@ -131,7 +132,8 @@ pub(crate) struct NotTakenOver {
     id: String,
     /// Whether it is an item or the test.
     kind: CorrectedKind,
-    /// Its title, for a request with `content:read`.
+    /// Its title, for a request with `content:read`; that of an annulled item
+    /// for one with `results:release` too.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     title: Option<String>,
@@ -226,10 +228,11 @@ impl NotTakenOver {
         !self.annulled && self.id == item.as_str()
     }
 
-    /// What is told of it to who reads no content.
-    pub(super) fn without_title(self) -> Self {
+    /// What is told of it to who reads no content: a title that the examination
+    /// presents where they read its answers, and not that of a later version.
+    pub(super) fn without_content(self, reads_answers: bool) -> Self {
         Self {
-            title: None,
+            title: self.title.filter(|_| self.annulled && reads_answers),
             ..self
         }
     }
@@ -302,10 +305,14 @@ pub(crate) async fn list(
         limit: Some(page.limit()),
         cursor: cursor.as_ref(),
     };
-    let corrected = client
-        .list_corrected_content(&delivery, &query)
-        .await
-        .map_err(|error| kernel::failure(&error))?;
+    let corrected = client.list_corrected_content(&delivery, &query).await;
+    // A delivery deleted since is scored by nothing.
+    let Some(corrected) = kernel::if_held(corrected)? else {
+        return Ok(Json(Page {
+            data: Vec::new(),
+            next_cursor: None,
+        }));
+    };
     let stored_as = |content: &kernel_client::CorrectedContent| {
         let version = format!("{}/versions/{}", content.id, content.version);
         [version, content.root.to_string()]
@@ -380,8 +387,8 @@ fn last_of_each(mut annulments: Vec<AnnulledElsewhere>) -> Vec<AnnulledElsewhere
 }
 
 /// What was corrected since `examination`, of `organization`, or annulled in
-/// another, and is not in force there, each once: the items
-/// annulled, and then the [`NAMED`] others stored last.
+/// another, and is not in force there, each once: the items annulled, and then
+/// the [`NAMED`] others stored last.
 pub(super) async fn list_not_taken_over(
     state: &ApiState,
     organization: OrganizationId,
@@ -423,19 +430,23 @@ pub(super) async fn list_not_taken_over(
 }
 
 /// Whether a later version of `item` than the one that scores it in `delivery`
-/// is stored, with another document, as `client` reads it.
+/// is stored, with another document, as `client` reads it: none where the
+/// delivery was deleted since.
 pub(super) async fn is_corrected(
     client: &Client,
     delivery: &DeliveryId,
     item: &ItemId,
-) -> Result<bool, RequestError> {
+) -> Result<bool, ApiError> {
     let mut cursor = None;
     loop {
         let query = ListQuery {
             limit: None,
             cursor: cursor.as_ref(),
         };
-        let page = client.list_corrected_content(delivery, &query).await?;
+        let page = client.list_corrected_content(delivery, &query).await;
+        let Some(page) = kernel::if_held(page)? else {
+            return Ok(false);
+        };
         if (page.data.iter()).any(|content| content.id.to_string() == item.as_str()) {
             return Ok(true);
         }

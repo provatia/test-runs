@@ -87,6 +87,24 @@ export interface Way {
   leaveAttempt?: () => Promise<AttemptLeft | undefined>;
   /** How often in a row what the page asks for was not answered. */
   unanswered?: number;
+  /** When the page last took the attempt again, by its own clock. */
+  takenAgainAt?: number;
+  /** How often in a row it lost the attempt soon after that. */
+  losses?: number;
+  /**
+   * Whether the candidate has pressed a key or a control since the page last
+   * lost the attempt.
+   */
+  hasActed?: boolean;
+  /**
+   * The page whose candidate session token was refused last, and what takes
+   * the attempt again for it, after a pause unless `isAtOnce`.
+   */
+  retaking?: {
+    readonly view: View;
+    readonly signal: AbortSignal;
+    readonly isAtOnce: boolean;
+  };
 }
 
 /** The way of the candidates of a tab that has shown no page yet. */

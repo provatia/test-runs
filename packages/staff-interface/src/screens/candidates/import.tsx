@@ -148,6 +148,7 @@ export function ImportCandidates(): ReactNode {
   ).map((id) => ({
     id,
     headings: [headings[id]],
+    isOfPerson: id !== "groups",
     rule: rules[id],
     isRequired: id !== "groups",
   }));
