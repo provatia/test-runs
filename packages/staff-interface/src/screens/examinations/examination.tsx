@@ -33,6 +33,7 @@ import { WithoutRoom } from "./rooms/without-room.tsx";
 import { SharedNotice } from "./shared-items.tsx";
 import {
   FOLLOWED_AFTER_MILLISECONDS,
+  needsKeysChecked,
   needsNobody,
   shownOpening,
   shownOpenTimes,
@@ -79,6 +80,14 @@ function NextStep({
       </ActionLink>
     </>
   );
+  const checkKeys = () =>
+    step(
+      <Highlight>
+        {words.keysInDoubt(examination.keys_in_doubt ?? 0)}
+      </Highlight>,
+      "/results",
+      words.checkKeys,
+    );
   const stage = stageOf(examination);
   if (isUnassigned(me, examination) && examination.state !== "closed") {
     return <p className="staff-said">{areaStrings.invigilation.askForRoom}</p>;
@@ -128,6 +137,9 @@ function NextStep({
           words.shareCodes,
         );
       }
+      if (needsKeysChecked(examination)) {
+        return checkKeys();
+      }
       return needsNobody(examination)
         ? scopes.includes("results:read")
           ? step(words.enterAlone, "/results", words.results)
@@ -163,6 +175,8 @@ function NextStep({
         "/results",
         words.lookAndRelease,
       );
+    case "checking":
+      return checkKeys();
     case "awaiting":
       return (
         <p className="staff-said">{shownResults(examination, areaStrings)}</p>
@@ -290,7 +304,6 @@ function More({
   );
 }
 
-/** The screen of the examination `id` for `me`. */
 export function ExaminationScreen({
   id,
   me,

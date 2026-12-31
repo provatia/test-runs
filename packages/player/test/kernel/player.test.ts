@@ -231,9 +231,14 @@ test("a candidate who ends the test while the answer to an earlier question coul
   await expect.poll(prompt).toBe(first);
   expect(noticesOf(element)).toEqual(unsent);
   isRefusing = false;
-  await userEvent.click(
-    await whenShown(element, '[data-choice-identifier="ChoiceA"]'),
-  );
+  const choice = await whenShown(element, '[data-choice-identifier="ChoiceA"]');
+  // For half a second after the move made elsewhere, a press does nothing.
+  await expect
+    .poll(async () => {
+      await userEvent.click(choice);
+      return (choice as HTMLInputElement).checked;
+    })
+    .toBe(true);
   await expect.poll(() => noticesOf(element)).toEqual([]);
   const completed = nextEvent<AttemptCompletedEvent>(
     element,

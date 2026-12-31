@@ -1,6 +1,10 @@
 /** The room that the notices leave to the controls of a small screen. */
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { startAttemptOf } from "@provatia/kernel-testing/management";
+import {
+  resumeAttempt,
+  startAttemptOf,
+  suspendAttempt,
+} from "@provatia/kernel-testing/management";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 import { openHostPage } from "@provatia/player-testing/host-page";
@@ -354,6 +358,28 @@ test("what a host page keeps clear at its top stays clear beside the player's ba
     player.remove();
   });
   expect(await keptClear()).toBe(80);
+});
+
+/** player/shell#Pause on a small phone */
+test("both notices of a pause in a test that closes for everyone are in sight on a small phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS, {
+    endsInSeconds: 5000,
+  });
+  await openHostPage(page, candidateSessionToken);
+  await untilBarsAreWatched(page);
+  await suspendAttempt(attempt);
+  for (const notice of ["suspended", "closes"]) {
+    await expect(page.locator(`[data-notice="${notice}"]`)).toBeInViewport({
+      ratio: 1,
+    });
+  }
+  await resumeAttempt(attempt);
+  await expect(page.locator('[data-notice="resumed"]')).toBeInViewport({
+    ratio: 1,
+  });
 });
 
 /** player/shell#Large text on a phone */

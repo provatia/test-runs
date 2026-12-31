@@ -41,6 +41,7 @@ export const INDONESIAN: typeof ENGLISH = {
     toRelease: (count) => `${shown(count)} hasil siap dirilis`,
     awaitScore: (count) =>
       `${shown(count)} hasil masih menunggu nilai atau skor`,
+    keysInDoubt: (count) => `Kunci ${shown(count)} soal mungkin salah`,
     cohortRefused: (reason) => `Skor kohortnya tidak dapat dihitung: ${reason}`,
     finish: "Selesaikan",
     shareCodes: "Bagikan kode",
@@ -54,6 +55,7 @@ export const INDONESIAN: typeof ENGLISH = {
       published: "Sudah terbit.",
       marking: "Sudah ditutup.",
       releasing: "Sudah ditutup.",
+      checking: "Sudah ditutup.",
       awaiting: "Sudah ditutup.",
       scoring: "Sudah ditutup, dan skor kohortnya tidak dapat dihitung.",
       done: "Sudah ditutup.",
@@ -72,6 +74,7 @@ export const INDONESIAN: typeof ENGLISH = {
       `${shown(count)} peserta masih mengerjakan${isEndless ? ", tanpa batas waktu" : ""}.`,
     peopleWait: (count) => `${shown(count)} orang menunggu`,
     lookAndRelease: "Lihat dan rilis",
+    checkKeys: "Periksa kuncinya",
     everything: "Semua tentang ujian ini",
     entries: "Peserta ujian ini",
     accessCodes: "Kode akses",
@@ -204,8 +207,11 @@ export const INDONESIAN: typeof ENGLISH = {
     sharedWith: (title, count) => `${title}: ${shown(count)} soal`,
     sameTestAs: (title) => `Tes yang sama dengan ${title}`,
     sharedConsequences: "Peserta ujian-ujian ini bisa mendapat soal yang sama.",
+    annulledConsequences:
+      "Soal yang dianulir di sana bermasalah. Perbaiki atau tukar soal itu sebelum menerbitkan.",
+    annulledThere: (count) => `${shown(count)} soal dianulir di sana`,
     sharedLatest: (named) =>
-      `Yang disebut adalah ${String(named)} ujian yang dibuka paling akhir.`,
+      `Hanya ${String(named)} ujian yang disebut: yang soalnya ada yang dianulir, lalu yang dibuka paling akhir.`,
     sharedUnchecked:
       "Belum bisa diperiksa apakah soalnya juga bisa muncul di ujian lain. Buka lagi halaman ini sebelum menerbitkan.",
     scheduled: "Setiap bagian dibuka dan ditutup pada waktunya sendiri",
@@ -262,6 +268,8 @@ export const INDONESIAN: typeof ENGLISH = {
         : `${shown(count)} skor kohort dihitung dari semua pesertanya setelah ujian ditutup.`,
     standardisedCompare:
       "Skor terstandar hanya membandingkan peserta ujian ini. Sesi yang akan dibandingkan harus berada dalam satu ujian, masing-masing di ruang dengan jamnya sendiri.",
+    comparedElsewhere:
+      "Skor terstandar di sana hanya membandingkannya dengan peserta ujian itu. Ruang di ujian ini dengan jam yang lebih akhir membuat skornya tetap bisa dibandingkan dengan peserta di sini.",
     changeCohortScores: "Ubah skor kohort",
     cohortLost: (count) =>
       `Dengan tes ini, ${shown(count)} skor kohort yang diatur untuk tes sebelumnya dihapus dari ujian ini. Ujian ini memakai skor kohort dari templat tes ini, jika ada.`,
@@ -1268,6 +1276,7 @@ export const INDONESIAN: typeof ENGLISH = {
         question: "Nomor soal",
         title: "Judul",
         doubt: "Perlu dilihat",
+        doubtUnchecked: "Perlu dilihat (kunci belum diperiksa)",
         opened: "Dibuka oleh",
         right: "Dijawab benar oleh",
         shareRight: "Benar (%)",
@@ -1463,21 +1472,24 @@ export const INDONESIAN: typeof ENGLISH = {
       onceClosed:
         "Skor dihitung setelah ujian ditutup dan semua jawaban dinilai.",
       awaited: "Semua hasil menunggu skor kohort.",
-      mend: "Perbaiki tes atau soalnya, lalu hitung ulang ujian ini. Sebelum rilis pertama, Anda juga bisa memakai skor lain.",
       give: "Isi skor yang masih ditunggu hasilnya. Bila tidak ada yang ditunggu, perbaiki tesnya, lalu hitung ulang ujian ini.",
       itsResult: "Hasil percobaan itu",
       written: (time) => `Ditulis ke setiap hasil ${time}.`,
+      bounded: (count) =>
+        `Skor ${shown(count)} peserta berada di luar skor terendah atau tertinggi yang diizinkan tesnya, dan ditulis sebesar batas itu.`,
+      compares: (least, most) =>
+        least === most
+          ? `Skor terstandar membandingkan ${shown(most)} peserta.`
+          : `Skor terstandar membandingkan ${shown(least)} sampai ${shown(most)} peserta, yaitu yang mendapat bagian tesnya masing-masing.`,
+      comparesFew: (few) =>
+        `Di antara kurang dari ${shown(few)} peserta, skor ini tidak banyak berarti: satu jawaban benar lagi bisa mengubahnya jauh.`,
       refusedAt: (time, reason) => `${time} tidak ada yang ditulis: ${reason}`,
       refusedSince: (reason) =>
-        `Satu hasil yang berubah masih menunggu skor kohortnya: ${reason} Skor yang lain tetap berlaku.`,
+        `Setidaknya satu hasil masih menunggu skor kohortnya: ${reason} Skor yang lain tetap berlaku.`,
       refusals: {
         no_completed_attempts: "tidak ada yang menyelesaikan percobaan.",
-        item_parameters_missing:
-          "ada soal yang tidak punya daya beda atau tingkat kesulitan.",
         source_missing:
           "satu percobaan tidak punya skor pada luaran yang distandarkan, atau masih menunggu skor yang menentukannya.",
-        score_out_of_range:
-          "skor satu percobaan melebihi batas maksimum luarannya.",
       },
       withoutWithdrawn:
         "Peserta yang dikeluarkan tidak diikutkan mulai perhitungan berikutnya.",
@@ -1495,11 +1507,35 @@ export const INDONESIAN: typeof ENGLISH = {
     untilRescored:
       "Sampai selesai, hasilnya belum punya skor dan belum bisa dirilis.",
     computingCohortScores: "Skor kohort sedang dihitung.",
-    leastRight: {
-      title: "Paling jarang dijawab benar",
+    keysToCheck: {
+      title: "Kunci yang perlu diperiksa",
       check:
-        "Periksa kuncinya sebelum hasil dirilis. Lembar “Soal” dari hasil yang diunduh menunjukkan semua soal.",
+        "Periksa apakah kunci soal-soal ini memang benar sebelum hasil dirilis. Lembar “Soal” dari hasil yang diunduh menunjukkan semua soal.",
+      checkReleased:
+        "Periksa apakah kunci soal-soal ini memang benar: peserta membaca hasilnya begitu selesai. Bila kuncinya salah, soalnya diperbaiki, lalu ujiannya dihitung ulang.",
+      isRight: "Kuncinya benar",
+      confirmed: (title) => `Kunci “${title}” tetap seperti semula.`,
+      notInDoubt:
+        "Soal ini sudah diperbaiki, atau kuncinya tidak lagi diragukan. Muat ulang hasilnya.",
+      corrected: "Soal ini sudah diperbaiki.",
+      ofAnother:
+        "Di sebagian besar soal, sebuah jawaban salah lebih sering dipilih daripada kuncinya. Mungkin ini kunci paket soal lain.",
+      untold: "Soalnya terlihat di sini oleh yang boleh membaca soal.",
+      unchecked: (questions) => `Tidak diperiksa: ${questions}.`,
+      reasons: {
+        few_candidates: (count) =>
+          `${shown(count)} soal dengan kurang dari 30 jawaban yang sudah dinilai`,
+        scored_elsewhere: (count) =>
+          `${shown(count)} soal yang dinilai orang atau program lain`,
+        no_greatest_score: (count) =>
+          `${shown(count)} soal tanpa poin tertinggi`,
+        every_option_scores: (count) =>
+          `${shown(count)} soal yang setiap pilihannya memberi poin`,
+        several_questions: (count) =>
+          `${shown(count)} soal yang dinilai jadi satu, seperti isian dalam satu teks`,
+      },
       counting: "Jawaban sedang dihitung untuk memeriksa kuncinya.",
+      unknown: "Jawaban masih dihitung, jadi kuncinya belum diperiksa.",
       share: (percent) => `${percent} benar`,
       choseKey: (count, option) =>
         `${count === 0 ? "Tidak ada yang" : `${shown(count)} orang`} memilih kuncinya, ${option}.`,
@@ -1603,6 +1639,16 @@ export const INDONESIAN: typeof ENGLISH = {
       `Bersama ${String(count)} soal di dalamnya yang sudah diperbaiki.`,
     marksOutOfRange: (count) =>
       `${shown(count)} jawaban punya nilai yang tidak diizinkan versi ini. Penilai harus menilainya lagi.`,
+    annulledIn: (examination, reason) =>
+      `Dianulir di ${examination}: “${reason}” Di halaman soal ini, semua peserta di sini juga bisa diberi poinnya.`,
+    openQuestion: "Buka soalnya",
+    openQuestionOf: (title) => `Buka soal ${title}`,
+    annulledElsewhere: "Dianulir di ujian lain, tetapi belum di sini",
+    correctedNotUsed:
+      "Sudah diperbaiki sejak ujian ini, tetapi belum dipakai di sini",
+    correctedUnchecked:
+      "Belum bisa diperiksa apakah ada soal yang sudah diperbaiki atau dianulir. Buka lagi halaman ini sebelum merilis.",
+    lookAtCorrected: "Lihat dulu sebelum merilis",
     noCorrection: "Belum ada yang diperbaiki sejak ujian ini.",
     openQuestions: "Buka soal-soal tesnya",
   },

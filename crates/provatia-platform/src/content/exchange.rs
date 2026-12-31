@@ -57,7 +57,7 @@ pub(crate) struct QuestionsOfTest {
 struct QuestionsOfPart {
     /// The QTI identifier of the test part.
     identifier: String,
-    /// Its title, or those of its sections where it declares none.
+    /// Its title, or those of its outermost sections where it declares none.
     title: String,
     /// Its sections in document order, those that another holds after it.
     sections: Vec<QuestionsOfSection>,
@@ -442,10 +442,7 @@ async fn exchangeable(
         return Err(refused("it refers to a section of its package"));
     }
     let document = client.read_content_version(&id, held.version).await;
-    let document = document
-        .map_err(|error| read_failure(&error, &content, held.version))?
-        .and_then(|document| String::from_utf8(document).ok())
-        .ok_or_else(|| refused("its document is longer than 2 MiB"))?;
+    let document = document.map_err(|error| read_failure(&error, &content, held.version))?;
     let described = state
         .descriptions
         .of_test(client, organization, (&id, held.version));

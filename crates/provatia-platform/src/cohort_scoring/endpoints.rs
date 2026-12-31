@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::computation::{Refusal, Refused};
-use super::{LastComputation, Standing};
+use super::{Compared, LastComputation, Standing, standing_scale};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once};
@@ -40,8 +40,8 @@ pub(crate) struct CohortScoringView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     last_computation: Option<LastComputationView>,
-    /// Why the scores of an attempt that changed since were refused, whose
-    /// result alone awaits them.
+    /// Why the scores of an attempt that it left out, or that changed since,
+    /// were refused, whose result alone awaits them.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     refused_since: Option<RefusalView>,
@@ -59,6 +59,13 @@ struct LastComputationView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     refusal: Option<RefusalView>,
+    /// How many candidates, none withdrawn, have a score that lay below the
+    /// least or above the greatest that its outcome declares, and that was
+    /// written as that, those computed since by the same scale included.
+    bounded: i64,
+    /// With how many candidates each standardised score compares, in the order
+    /// of `cohort_scores`: none of a computation that was refused.
+    compared: Vec<Compared>,
 }
 
 /// Why a computation of cohort scores wrote no score.
@@ -67,13 +74,7 @@ struct LastComputationView {
 struct RefusalView {
     /// The code.
     code: Refusal,
-    /// With `item_parameters_missing`: the item, by its identifier in the
-    /// test.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    item: Option<String>,
-    /// With `source_missing` and `score_out_of_range`, and in
-    /// `refused_since`: the attempt.
+    /// With `source_missing`: the attempt.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = crate::id::AttemptId, required = false)]
     attempt: Option<String>,
@@ -94,6 +95,8 @@ impl From<LastComputation> for LastComputationView {
         Self {
             ended_at: last.ended_at,
             refusal: last.refused.map(RefusalView::from),
+            bounded: last.bounded,
+            compared: last.compared,
         }
     }
 }
@@ -102,7 +105,6 @@ impl From<Refused> for RefusalView {
     fn from(refused: Refused) -> Self {
         Self {
             code: refused.refusal,
-            item: refused.item,
             attempt: refused.attempt.map(|attempt| attempt.as_str().to_owned()),
         }
     }
@@ -136,7 +138,7 @@ pub(crate) async fn view(
     params(("examination" = ExaminationId, Path, description = "The examination, closed"), IdempotencyKey),
     responses(
         (status = 202, description = "A computation is due", body = CohortScoringView),
-        (status = 409, description = "The examination is not closed: `examination_not_closed`; an attempt awaits a mark, which `attempts` names: `result_not_final`; a computation of its cohort scores is at work: `cohort_scoring_in_progress`; or it states no cohort scores: `no_cohort_scores`"),
+        (status = 409, description = "The examination is not closed: `examination_not_closed`; an attempt awaits a mark, which `attempts` names: `result_not_final`; an entry that is released or holds a cohort score lacks the outcome that one standardises, so that a new scale would move the scores of all others, and `attempts` names its attempt, to be given the score, or its entry withdrawn, first: `source_missing`; a computation of its cohort scores is at work: `cohort_scoring_in_progress`; or it states no cohort scores: `no_cohort_scores`"),
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
 )]
@@ -185,7 +187,8 @@ pub(crate) async fn compute(
 
 /// Refuses to compute again the cohort scores of `examination`, which
 /// `transaction` has locked, unless it is closed, states some, has no
-/// attempt that awaits a mark, and no computation of it is at work.
+/// attempt that awaits a mark, no computation of it is at work, and a new
+/// scale would leave out nobody whom the last counted.
 async fn refuse(transaction: &mut PgConnection, examination: &Examination) -> Result<(), ApiError> {
     let id = examination.id;
     if examination.state != ExaminationState::Closed {
@@ -218,5 +221,29 @@ async fn refuse(transaction: &mut PgConnection, examination: &Examination) -> Re
         )
         .with_attempts(marked));
     }
-    Ok(())
+    refuse_leaving_out(transaction, id).await
+}
+
+/// Refuses a new scale of the cohort scores of `examination`, which
+/// `transaction` has locked, while it would leave out a result that the last
+/// counted, and so move those of all others (`specs/platform/cohort-scoring`
+/// "New scale while a counted result lacks a score").
+pub(crate) async fn refuse_leaving_out(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<(), ApiError> {
+    let lacking = standing_scale::list_without_source(transaction, examination).await?;
+    if lacking.is_empty() {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        Code::SourceMissing,
+        format!(
+            "{} attempts of the examination {examination}, which attempts names and whose cohort \
+             scores counted, lack the outcome that one standardises: give each its score, or \
+             withdraw its entry",
+            lacking.len()
+        ),
+    )
+    .with_attempts(lacking))
 }

@@ -628,9 +628,10 @@ const NOT_FINISHED: &str = "The examination is not closed: `examination_not_clos
                    number, room, state, the times of its attempts, and the examination it was moved to, with its \
                    candidate's name and reference to a request that also has `candidates:read`; the refusals, \
                    suspensions, resumptions, grants of time, terminations, incidents, withdrawals, \
-                   reinstatements, moves, breaks, times in which nothing was heard of a candidate, and ends of an attempt by a close that a request asked for, in the \
-                   order of time, each with its actor, and for the whole examination that close and the releases of \
-                   its start code; the names of the staff members among these; and its staff's signatures, each \
+                   reinstatements, moves, breaks, times in which nothing was heard of a candidate, the 100 longest \
+                   of an attempt, and ends of an attempt by a close that a request asked for, in the order of time, \
+                   each with its actor, and for the whole examination that close and the releases of its start code; \
+                   the names of the staff members among these; and its staff's signatures, each \
                    with whether the report still holds what was signed. In an examination with rooms, an \
                    invigilator or a coordinator who is not an administrator reads the report of a room they are \
                    assigned to.",

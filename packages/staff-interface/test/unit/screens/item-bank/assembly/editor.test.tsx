@@ -268,6 +268,11 @@ test("question sets that candidates move through together say and take the same 
   const said = () =>
     saidBy(host, words.sectionSettings).map((row) => row?.includes(comment));
   await expect.poll(said).toEqual([false, false, true]);
+  expect(
+    saidBy(host, words.sectionSettings).map((row) =>
+      row?.toLowerCase().includes(words.said.closesBefore),
+    ),
+  ).toEqual([false, false, true]);
   const [, second] = rowsOf(host, words.sectionSettings);
   await choose(second, words.answering.mayComment);
   await expect.poll(said).toEqual([true, true, true]);

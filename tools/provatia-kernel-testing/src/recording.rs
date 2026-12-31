@@ -242,6 +242,13 @@ impl RecordingProxy {
         self.hold_back(true, path_end, true)
     }
 
+    /// Holds back the kernel's answer to the next read whose path ends in
+    /// `path_end`, as one that a change overtakes.
+    #[must_use]
+    pub fn hold_read(&self, path_end: &str) -> Held {
+        self.hold_back(false, path_end, true)
+    }
+
     /// The proxy's base URL, which the service under test takes for the
     /// kernel's.
     #[must_use]

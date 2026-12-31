@@ -27,7 +27,7 @@ use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 
-use self::allowance::{CandidatePart, TestOfEntry};
+use self::allowance::{CandidatePart, CandidatePenalty, TestOfEntry};
 use self::entry_tokens::{EntryToken, EntryTokenEnd, Standing};
 use crate::candidates;
 use crate::database::directory_transaction;
@@ -81,8 +81,8 @@ pub(crate) struct Entered {
     /// an examination that admits automatically; `None` after the end of
     /// admission, which leaves an entry with no open attempt as it is.
     pub(crate) moved_to: Option<EntryState>,
-    /// The open attempt it waits to be admitted to again, or is admitted to,
-    /// if any.
+    /// The open attempt that its candidate goes on with, at once or once an
+    /// invigilator admits the entry again, if any.
     pub(crate) open_attempt: Option<AttemptId>,
 }
 
@@ -133,11 +133,12 @@ pub(crate) enum EntryError {
 /// one it was admitted with when no attempt is open, which would start one. In
 /// an examination that admits automatically, the entry is admitted at once,
 /// and the entry token it was admitted with before ends. After the end of
-/// admission, before it for an entry whose results were released as its last
-/// attempt was completed, and while a result of it awaits its candidate's
-/// choice (`specs/platform/results-release` "Access code while the choice is
-/// open" and "Cancelled result kept after all"), an entry with no open attempt stays as it is, and the
-/// entry token reads it, its released results, and the result to choose.
+/// admission, before it for an entry that may make no other attempt and whose
+/// candidate may read what was released as the last was completed, and while a
+/// result of it awaits its candidate's choice (`specs/platform/results-release`
+/// "Access code while the choice is open" and "Cancelled result kept after
+/// all"), an entry with no open attempt stays as it is, and the entry token
+/// reads it, its released results, and the result to choose.
 ///
 /// The examination is locked before the entry, as its close locks them, so
 /// that no entry comes to wait in an examination being closed.
@@ -435,11 +436,19 @@ pub(crate) struct Followed {
     #[schema(required = false, nullable = false, minimum = 0)]
     pub(crate) questions: Option<u32>,
     /// The scores that candidates read, each without a value, each of which
-    /// has to reach its `pass_score` to pass; none where candidates read no
-    /// result, or the kernel does not describe the test within 1 second.
+    /// has to reach its `pass_score` to pass, by the version of the test that
+    /// gives the results; none where candidates read no result, or the kernel
+    /// does not describe the test within 1 second.
     pub(crate) to_pass: Vec<CandidateOutcome>,
-    /// What the time, the test parts, the questions, and the scores to pass
-    /// are told from.
+    /// Where a wrong answer can take points away, by the version of the test
+    /// that gives the results; absent where the documents of the questions show
+    /// that none does, or the kernel does not describe the test within 1
+    /// second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) penalty: Option<CandidatePenalty>,
+    /// What the time, the test parts, the questions, the scores to pass, and
+    /// the penalty are told from.
     #[serde(skip)]
     #[schema(ignore)]
     test_of_entry: TestOfEntry,
@@ -590,7 +599,7 @@ pub(crate) fn attempts_left(
 }
 
 /// What the candidate reads of `entry`, of `examination`, with `token`,
-/// which has not ended. The browser admitted to the open attempt reads the
+/// which has not ended. The browser that holds the open attempt reads the
 /// entry as `admitted` until that is completed, also while the entry waits for
 /// another browser, and once the close has completed it so.
 pub(crate) async fn followed_of(
@@ -656,6 +665,7 @@ pub(crate) async fn followed_of(
         maximum_seconds: None,
         questions: None,
         to_pass: Vec::new(),
+        penalty: None,
         test_of_entry: TestOfEntry::of(entry, &examination, document.as_ref()),
         examination_title: examination.settings.title.into(),
     }))

@@ -7,7 +7,7 @@ Defines how an examination is scored again with a corrected question, the correc
 ## Requirements
 
 ### Requirement: Rescoring an examination
-A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, and SHALL return the kernel's refusal.
+A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, and SHALL return the kernel's refusal. It SHALL refuse one as `specs/platform/cohort-scoring` "New scale while a counted result lacks a score" says.
 
 #### Scenario: Wrong answer key
 - **WHEN** an administrator rescores a closed examination of 30 completed attempts with version 2 of the item `q7`, whose correct response differs from version 1's, and the rescoring ends
@@ -24,6 +24,10 @@ A request with `results:write` SHALL rescore a published or closed examination, 
 #### Scenario: Replacement the kernel refuses
 - **WHEN** an administrator rescores an examination with a version of `q7` that declares another response
 - **THEN** the assessment platform refuses with the kernel's reason, and no result changes
+
+#### Scenario: Rescored while a released result lacks a score
+- **WHEN** an administrator rescores an examination in which a released candidate's interview, which the cohort score counts, was set to none
+- **THEN** the assessment platform refuses with 409 and the code `source_missing`, naming the attempt, and no result changes
 
 #### Scenario: Answer of the kernel lost
 - **WHEN** the kernel accepts a rescoring with version 2 of the item `q7`, the assessment platform fails before it records it, and a second administrator rescores the examination with version 3 within 2 minutes
@@ -184,6 +188,10 @@ A request with `results:read` SHALL list each result whose score, or by which th
 - **WHEN** the response processing of the version that the four are rescored with stops for Citra
 - **THEN** the list starts with Citra, with 3 and the rank 2 before and neither after
 
+#### Scenario: Cohort score at work as a rescoring is asked for
+- **WHEN** a released candidate is given another score for the interview, and an administrator asks for a rescoring that takes a point from them before their cohort score is computed from it
+- **THEN** the list holds them without a score before the rescoring, and with the one after it
+
 #### Scenario: Mark given while a rescoring runs
 - **WHEN** the result of an entry awaits a mark as the rescoring is asked for, and is final at its end
 - **THEN** the list does not hold it
@@ -225,6 +233,21 @@ A request with `results:write` SHALL list what was corrected since a published o
 #### Scenario: Corrections of a draft
 - **WHEN** an administrator asks for what was corrected since a draft
 - **THEN** the assessment platform refuses with `examination_not_published`, as it refuses to rescore a draft
+
+### Requirement: Questions annulled in another examination
+What was corrected since an examination SHALL hold before its versions each item of its test that is annulled in another examination and not in it, once, by the last annulment: with the version that scores it, when, by whom as for a version, in which examination, and with the reason. An item that the examination presents in a later version than the one annulled SHALL NOT be listed. Nothing SHALL be annulled by itself.
+
+#### Scenario: Question annulled in session A
+- **WHEN** Rina Halim annuls a question in session A, with the reason "B and C are both right", and an administrator asks for what was corrected since session B, which presents the same version of it
+- **THEN** the list has the question first as annulled, with session A, Rina Halim, the time, and the reason, and the scores of session B are as they were
+
+#### Scenario: Question annulled in both
+- **WHEN** the question is then annulled in session B too
+- **THEN** the list of session B does not hold it
+
+#### Scenario: Question corrected after it was annulled elsewhere
+- **WHEN** the question is corrected, and session C is published with the corrected version
+- **THEN** the list of session C does not hold the annulment in session A
 
 ### Requirement: Marks that a corrected version does not allow
 Each version that "What was corrected since an examination" lists, and that a rescoring could take, SHALL say how many responses have a score, by their marks or a correction, outside the range it gives their outcome (`specs/platform/marking` "Range of a score"). The staff interface SHALL show that number before the rescoring is asked for.

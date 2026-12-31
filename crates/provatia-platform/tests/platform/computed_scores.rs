@@ -3,7 +3,7 @@
 //! Each file of `computed_scores/` states what computed it.
 
 use provatia_kernel_testing::answer;
-use provatia_platform::cohort_scoring::computation::{self, Completed};
+use provatia_platform::cohort_scoring::computation::{self, Completed, Items};
 use provatia_platform::cohort_scoring::estimates::Scale;
 use provatia_platform::id::EntryId;
 use serde::Deserialize;
@@ -55,21 +55,27 @@ fn completed(number: usize, test_outcomes: &Value, items: &[Value]) -> Completed
     Completed {
         entry: EntryId::from(Uuid::from_u128(number as u128)),
         started_at: OffsetDateTime::UNIX_EPOCH,
+        terminated: false,
         result: serde_json::from_value(result).expect("the result reads"),
     }
 }
 
-/// The values of the cohort score `score` for `attempts`, in their order.
+/// The values of the cohort score `score` for `attempts`, whose items give 1 at
+/// most, in their order.
 fn values(score: &Value, attempts: Vec<Completed>) -> Vec<f64> {
     let scores = [serde_json::from_value(score.clone()).expect("a cohort score")];
     let mut cohort = computation::Cohort::new(&scores, None);
+    let mut items = Items::default();
     for completed in attempts {
-        cohort.add(completed);
+        let given = completed.result.items.iter();
+        let greatest = given.map(|item| ((item.item.clone(), item.scored_version), 1.0));
+        items.greatest.extend(greatest);
+        cohort.add(completed, &items);
     }
     cohort
         .compute(&[(None, None)], None)
         .expect("the scores are computed")
-        .0
+        .written
         .into_iter()
         .map(|written| written.value.expect("every attempt is covered"))
         .collect()

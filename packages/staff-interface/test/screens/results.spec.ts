@@ -535,6 +535,39 @@ test("cohort scores are computed again from their screen", async ({ page }) => {
   await expect(toastOf(page)).toContainText(words.asked);
 });
 
+test("a key that the answers put in doubt is said to be right beside the results", async ({
+  page,
+  baseURL,
+}) => {
+  const words = EXAMINATIONS.results.keysToCheck;
+  const scored =
+    '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"';
+  const mark = await importMarkedPackage([
+    {
+      path: "items/moons.xml",
+      from: scored,
+      to: `${scored} normal-maximum="1"`,
+    },
+  ]);
+  // As few as say something of a key, each with a wrong answer.
+  const { id, codes } = await publishedExamination(mark, 30);
+  await Promise.all(
+    codes.map((code) => sitExamination(baseURL ?? "", id, code, THREE_MOONS)),
+  );
+  await untilCompleted(id, 30);
+  await asStaff("POST", `/v1/examinations/${id}/close`);
+  await page.goto(`/examinations/${id}/results`);
+  const question = page.getByRole("button", { name: words.isRight });
+  await expect(question).toBeVisible({ timeout: 30_000 });
+
+  await question.press("Enter");
+
+  await expect(toastOf(page)).toContainText(
+    words.confirmed(`${mark} Moons of Mars`),
+  );
+  await expect(question).toHaveCount(0);
+});
+
 /** platform/staff-interface/results#Ability the CAT engine left out */
 test("a score the CAT engine left out is named on the result, and given or changed there", async ({
   page,

@@ -187,6 +187,7 @@ export const statesIn = ({
         ...ON_BOARD,
         results_readable: true,
         to_pass: WITH_LEAST_VALUES.slice(1),
+        penalty: { sections: [], spares_blanks: true },
       }),
       "GET /v1/entry/results": read([RESULT], { reviewable: true }),
     },
@@ -275,6 +276,7 @@ export const statesIn = ({
   "result, its scores computed again": {
     answers: released([COMPUTED_AGAIN]),
   },
+  // platform/results-release#Score corrected after release
   // platform/candidate-interface#Section scores and rank
   // platform/candidate-interface#Four outcomes on a small screen
   // platform/ranks#Cut read by a candidate
@@ -284,6 +286,7 @@ export const statesIn = ({
         {
           ...RESULT,
           outcomes: WITH_LEAST_VALUES,
+          corrected_at: "2027-02-03T10:00:00Z",
           report_number: REPORT.number,
         },
       ],
@@ -596,9 +599,13 @@ export const saidIn = ({
         number: REPORT.number,
         state: "withdrawn",
         withdrawn_at: "2027-02-03T10:00:00Z",
+        replaced: true,
       } satisfies LookedUpReport,
     },
-    then: see(opening(report.lookUp.withdrawn)),
+    then: each(
+      see(opening(report.lookUp.withdrawn)),
+      see(report.lookUp.isReplaced),
+    ),
   },
   // platform/score-reports#Lookup in Indonesian
   "lookup, a report signed again": {
@@ -607,7 +614,11 @@ export const saidIn = ({
       [`GET /v1/reports/${REPORT.number}`]: {
         ...REPORT,
         signed_again_at: "2027-02-03T10:00:00Z",
-      },
+        replaces: {
+          number: "4HW8RNC7K3M9QX2T",
+          withdrawn_at: "2027-01-12T01:00:00Z",
+        },
+      } satisfies LookedUpReport,
     },
     then: see(opening(report.lookUp.signedAgain)),
   },

@@ -85,6 +85,46 @@ test("a second session of a test is named as such, and more questions than are n
     ]);
 });
 
+/** platform/staff-interface/examinations#Question annulled in session A */
+test("a question annulled in an examination that shares it is named beside it, with what to do", async () => {
+  const [morning] = AFTERNOON.shared_items ?? [];
+  if (morning === undefined) {
+    throw new Error("the afternoon shares questions");
+  }
+  const session = { ...morning, title: "Session A", same_test: true };
+  answerRequests(() => ({
+    ...AFTERNOON,
+    shared_items: [
+      { ...session, annulled: 1, annulled_titles: ["Kinship"] },
+      { ...session, examination: "exm_0", annulled: 2 },
+      { ...session, examination: "exm_3", annulled: 0, annulled_titles: [] },
+    ],
+  }));
+  const { host } = showScreen(
+    <ExaminationScreen
+      id="exm_2"
+      me={{
+        assignments: [],
+        roles: ["invigilator"],
+        scopes: ["examinations:write"],
+      }}
+    />,
+  );
+  const same = WORDS.sameTestAs("Session A");
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(`[aria-label="${WORDS.sharedItems}"] li`)].map(
+        (line) => line.textContent,
+      ),
+    )
+    .toEqual([
+      `${same}. ${WORDS.annulledThere(1)}: Kinship`,
+      `${same}. ${WORDS.annulledThere(2)}`,
+      same,
+    ]);
+  expect(host.textContent).toContain(WORDS.annulledConsequences);
+});
+
 /** platform/staff-interface/examinations#Questions that many examinations can show */
 test.each([
   [19, false],

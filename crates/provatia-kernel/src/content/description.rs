@@ -196,7 +196,7 @@ impl ContentDescription {
         let (sections, structure) = match description.kind {
             DocumentKind::Test(sections, structure) => (Some(sections), Some(structure)),
             DocumentKind::Section(sections) => (Some(sections), None),
-            DocumentKind::Item(_) | DocumentKind::Stimulus => (None, None),
+            DocumentKind::Item(..) | DocumentKind::Stimulus => (None, None),
         };
         let (adaptive_sections, questions) =
             sections.map_or_default(|sections| (sections.adaptive_sections, sections.questions));
@@ -622,6 +622,8 @@ struct SectionStructureDescription {
     identifier: Identifier,
     /// Its title.
     title: String,
+    /// Whether candidates are told of it.
+    visible: bool,
     /// Its own time limits.
     time_limits: TimeLimitsSeconds,
     /// The `identifier` of each item reference it holds itself, in
@@ -632,6 +634,21 @@ struct SectionStructureDescription {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     presented: Option<i32>,
+    /// What a wrong answer to an item it holds itself costs; absent where the
+    /// documents of its items show that none takes points away.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    penalty: Option<PenaltyDescription>,
+}
+
+/// That a wrong answer takes points away, or may.
+#[derive(Debug, Serialize, ToSchema)]
+struct PenaltyDescription {
+    /// Whether each of these items shows that one does. Otherwise the rules of
+    /// one hold what can take points away, and do not show when they do.
+    shown: bool,
+    /// Whether the documents show that no answer takes none away.
+    spares_blanks: bool,
 }
 
 impl From<SectionStructure> for SectionStructureDescription {
@@ -640,9 +657,14 @@ impl From<SectionStructure> for SectionStructureDescription {
             depth: section.depth,
             identifier: section.identifier,
             title: section.title,
+            visible: section.visible,
             time_limits: section.time_limits.into(),
             item_references: section.item_references,
             presented: section.presented,
+            penalty: section.penalty.map(|penalty| PenaltyDescription {
+                shown: penalty.is_shown,
+                spares_blanks: penalty.spares_blanks,
+            }),
         }
     }
 }

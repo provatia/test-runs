@@ -254,7 +254,7 @@ Leave as it is what a question does not need:
 | **Points** | What the right answer gives, or the most a marker gives |
 | **Topic** | A word to find the question by, such as Algebra. A test can show candidates their score on each topic |
 | **Explanation** | Why the answer is right. The test and the examination say when candidates read it |
-| **Wrong answers** | With one right answer: what a wrong one costs, or points of its own for each option |
+| **Wrong answers** | With one right answer: what a wrong one costs, or points of its own for each option. Before the start, candidates read in which sections a wrong answer can cost points |
 | **Points are for** | With several right options, words, or places: **The whole answer**; **Each right one**, where each wrong one takes as much away; or **Each right one, and wrong ones cost nothing**, where candidates choose at most as many as are right |
 | **Counts as** | Shown where a question has several answers. A text with ten gaps is one question, unless you tick **Each answer is a question of its own**: candidates then read Questions 11–20, and it counts as ten. An imported question may state another number, which the row shows and keeps until you tick it |
 | **Look** | Such things as letters before the options, or the side on which words stand |
@@ -497,7 +497,7 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | | **Candidates read the marker's comment** | With their result, where a marker wrote one. A comment written before you tick this never comes with it |
 | | **Rank**, **Entries within a cut pass to the next stage** | Ranks the entries of every room together, by up to 5 scores, and marks a cut. The list of results shows the first of these scores beside each rank. A rank follows each new result within 30 seconds, and a candidate whose score has just changed has none until then. Candidates who see their result as they end see the rank so far with it. Of several attempts the last ranks a candidate, or the first where they see the solutions with their result. For a rank within each formation, make one examination for each |
 | | **Issue each final result as a score report** | A signed report the candidate downloads and you [print](#print-the-score-reports), which anyone checks by its number |
-| **Cohort scores** | **Change the cohort scores** | Scores computed over every candidate after the close, for an administrator, or an invigilator who is also an author. A test made from a template brings its own. A standardised score, as in a tryout of UTBK, compares the candidates of one examination alone, and the same answers give another score in another: hold the sessions you compare [in one](#hold-it-in-several-rooms). For an imported test, choose the JSON file that came with it: the screen shows its scores and what they change before you press **Use these scores**. Such a file holds: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
+| **Cohort scores** | **Change the cohort scores** | Scores computed over every candidate after the close, for an administrator, or an invigilator who is also an author. A test made from a template brings its own. A standardised score, as in a tryout of UTBK, compares the candidates of one examination alone, and among fewer than 30 says little, while the same answers give another score in another: hold the sessions you compare [in one](#hold-it-in-several-rooms). An ability, as in TKA, rests on the answers of the candidate alone and on the discrimination and the difficulty that each question declares, without the constant 1.702: it is the likeliest value from -4 to 4 of a two-parameter logistic model, before which abilities are normally distributed around 0. It takes questions that are right or wrong, and nothing between. For an imported test, choose the JSON file that came with it: the screen shows its scores and what they change before you press **Use these scores**. Such a file holds: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
 | **Score board** | **Show the score board** | A public page of released results by entry number, without names. It needs results that candidates see **As soon as they end** |
 
 Only an administrator, or an invigilator with the role **Results** too, lets candidates cancel, issues score reports, and shows the score board. To anyone else the screen shows how these stand.
@@ -519,7 +519,7 @@ Publishing gives each candidate an access code, and fixes some settings for good
 
 1. On the examination's page, read what stands under "Once published, this can no longer be changed". **Change the settings** corrects it.
 2. Press **Publish for … candidates**.
-3. Where the examination shares questions with another, the screen names it and asks once more.
+3. Where the examination shares questions with another, the screen names it and asks once more. A question that was annulled there is faulty: [correct it](#correct-a-question) or exchange it first.
 4. "Published. Each candidate has a code." appears.
 
 Where a section gives each candidate some of its questions, and these are worth different points, the page says before that "Candidates' papers are worth 18 to 23 points.", for example. Who draws those of few points can then reach fewer. Press **Score out of 100**, and everybody's full score is the same. This needs the role Author too. It does not even out how hard the questions are: put easy and hard ones in sections of their own, and draw from each. Drawn together, chance decides who gets the easy ones, and so who passes or ranks higher. The page says that of every such section where the examination has a rank or a pass mark, also when all questions give the same points.
@@ -723,13 +723,15 @@ With the role **Results** alone you read, download, release, and [withdraw](#wit
 
 The examination must be closed. The button counts the results that are final; one that waits for a mark is released later.
 
-1. Check the keys. **Least often answered right** lists up to three questions, with how many chose the right answer and how many the wrong one chosen most. Press a question to read it. [The workbook](#download-the-results) shows every question. If its key is wrong, [correct it](#correct-a-question) and [rescore](#rescore) first. If no answer is right, [give everyone its points](#rescore). Right after the close the page says that the answers are being counted, and then shows the list. It needs 30 candidates.
+1. Check the keys. **Keys to check** lists every question where the answers say "Perhaps the key is wrong" and, if these are fewer than three, the next ones: first those whose wrong answer chosen most lies furthest above the right one, then those least often answered right. Press a question to read it. [The workbook](#download-the-results) shows every question. If its key is wrong, [correct it](#correct-a-question) and [rescore](#rescore) first. If no answer is right, [give everyone its points](#rescore). Right after the close the page says that the answers are being counted, and then shows the list. **Not checked** says how many questions the answers say nothing of, and why: a key is checked once its question has 30 scored answers. Where the page says that these are perhaps the keys of another paper, compare the whole answer key with the test.
 2. Press **Release … results**.
-3. The dialog says that candidates see them at once, and that they cannot be taken back. Where something was [written down](#help-one-candidate) about any of them, it says about how many, and the list says about whom. Press **Release … results** again.
+3. The dialog first names each question that was annulled in another examination, or corrected since this one, and is not so here: press **Look at it before releasing**, and [rescore](#rescore) or give everyone its points. It says that candidates see the results at once, and that they cannot be taken back. Where something was [written down](#help-one-candidate) about any of them, it says about how many, and the list says about whom. It also says how many keys are in doubt, or that they are not checked yet. Press **Release … results** again.
 
 To hold back a result, such as one that is being looked into, press **More** › **Release only some** and untick it.
 
-Where the settings say **As soon as they end**, each result is released as its candidate ends, and nobody presses Release.
+Where the settings say **As soon as they end**, each result is released as its candidate ends, and nobody presses Release. The keys are then checked while the examination is open, at most once a day, and once more at its close. Where the answers say that a key may be wrong, **Examinations** says so beside the examination: press **Check the keys**. If the key is wrong, [correct the question](#correct-a-question) and [rescore](#rescore): the results already read change too. If it is right, press **The key is right**, and the question goes from the list.
+
+A key in doubt is told after the release too, until you have rescored or said that it is right. Once the question is corrected, its row leads to **Rescore** instead.
 
 ### Download the results
 
@@ -747,17 +749,17 @@ An answer in **Answers** is the letter or the words of the option chosen, and th
 
 ### Judge the questions
 
-The sheet **Questions** counts the last attempt of each candidate. Of a question that at least 30 opened, **Look at it** says the first of these that holds:
+The sheet **Questions** counts the first attempt of each candidate, since in a later one they may know the answers. Of a question with at least 30 answers known to be right or wrong, **Look at it** says the first of these that holds:
 
 | It says | It holds when | Then |
 |---|---|---|
-| Perhaps the key is wrong | Those who were right have, on average, a smaller share of the points of all other questions than those who were not, with at least 5 of each | Compare **Right answer** with **What they answered**. If the key is wrong, [correct it](#correct-a-question) and [rescore](#rescore). If the question has no answer or two, [give everyone its points](#rescore) |
+| Perhaps the key is wrong | A wrong answer was chosen more often than the right one, and those who were right have, on average, a smaller share of the points of all other questions than those who were not, or are fewer than 5. Where the question has no single right option: nobody was right, or, unless a CAT engine chose the question, those who were right have such a smaller share, with at least 5 of each | Compare **Right answer** with **What they answered**. If the key is wrong, [correct it](#correct-a-question) and [rescore](#rescore). If the question has no answer or two, [give everyone its points](#rescore) |
 | Perhaps too hard | Fewer than 3 in 10 were right | Check the key, and whether the question says clearly what it asks |
 | Perhaps too easy | More than 9 in 10 were right | Leave the scores. It hardly tells candidates apart: change it before you use it again |
 
-**Right (%)** leaves out who still awaits a mark, and the shares of the points leave out each question whose **Greatest points** are empty, as an imported one may have it. In a test of such questions alone, no key is doubted.
+**Right (%)** leaves out who still awaits a mark, and the shares of the points leave out each question whose **Greatest points** are empty, as an imported one may have it. The keys are looked at once the examination is closed, and again after each rescoring; where results are released as candidates end, also once a day while it is open. Until then the heading says **Look at it (keys not checked yet)**.
 
-Read the question before you change anything. With 30 candidates, about half of the wrong keys are found, and about 1 in 25 right ones is named by chance; with 100, nearly all are found, and about 1 in 200 is named.
+Read the question before you change anything. In simulated tests most wrong keys were found, though not all, so look at the questions that are perhaps too hard as well. A few right keys are named by chance, more of them with few candidates or in a hard test.
 
 ### Print the score reports
 
@@ -822,6 +824,8 @@ A question without a right answer is annulled, and needs no new version:
 1. On the question's page, press **Give everyone its points** beside the examination.
 2. The window says how many people get how many points. Enter why, and press the first button.
 
+This changes the one examination. **Corrected since this examination** then names the question in every other that has it, with the reason: press **Open the question** to give everyone its points there too.
+
 Everyone who was given the question gets its points, whatever they answered, and also who never opened it. A score that a CAT engine computed [stays as it was](#when-a-score-comes-from-a-cat-engine). Who still writes has them once done. Each result then says who gave them, when, and why. A mark is [corrected](#correct-a-score) by hand instead. Leave the question out of later tests.
 
 Released results change too. A mark stays, unless the version does not allow it, such as 4 points where it gives 2 at most. The screen says so before you press: "… answers have a mark that this version does not allow." Each of these answers waits for a marker again, and until it is marked its candidate has no score and no rank. If the points were a mistake, correct them and rescore again: the earlier marks then count again, except where the answer has been marked since.
@@ -831,6 +835,8 @@ Released results change too. A mark stays, unless the version does not allow it,
 A candidate whose score stayed may have another rank, because others moved. A cancelled result whose score changed says "Cancelled by the candidate", and stays cancelled until they keep it: they may have chosen on the old score, so tell them that the same code now shows the new one and lets them keep it, at any time. Once kept, it is released as any other. In an examination with cohort scores the list follows once these are computed again, within a minute.
 
 Until then its results say "Waits for the cohort scores", and still have no score. That lasts while an answer waits for a marker again, or where the scores could not be computed: **Cohort scores** on the examination's page says why, and what to do.
+
+Neither **Rescore** nor **Compute them again** is taken while someone who had a cohort score after the first release has no score that it is computed from, such as an interview set to **No …** since: everyone else's cohort score would change with it. The page leads to that result. Give the score, or [withdraw the candidate](#withdraw-a-result), and repeat it.
 
 Some imported questions keep an old score, and so does [what a CAT engine computed](#when-a-score-comes-from-a-cat-engine). **Results** then says "The rescoring left an old score in … results."
 

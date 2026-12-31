@@ -308,6 +308,18 @@ test("the list takes the focus at the question on screen, the arrow keys move it
   expect(progress.shadowRoot?.querySelector('[part="list"]')).toBeNull();
 });
 
+/** player/accessibility#Question chosen from the list over a slow network */
+test("a question chosen in the list by the keyboard leaves the focus on what opened it, where the same key does nothing at once", async () => {
+  const progress = await placed();
+  partOf(progress, "place").focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => focused(progress)).toContain("Question 2");
+  await userEvent.keyboard("{ArrowRight}{Enter}{Enter}");
+  expect(focused(progress)).toBe("Question 2 of 4, 1 answered, 3 not");
+  await progress.updateComplete;
+  expect(progress.shadowRoot?.querySelector('[part="list"]')).toBeNull();
+});
+
 /** player/shell#List no longer wanted */
 test("Escape before the list is there takes back that it was asked for", async () => {
   const progress = await placed();

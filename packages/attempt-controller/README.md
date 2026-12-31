@@ -53,7 +53,7 @@ The states an attempt goes through, each adopted from what the kernel reports, a
 | `snapshot.ts` | What an interface reads, and what each member means |
 | `item-on-screen.ts` | What a snapshot shows of an item just retrieved |
 | `save-queue.ts` | The versions of each answer, from the moment one is given until the kernel acknowledges or refuses it, or takes a later one |
-| `save-store.ts` | Where they are held on the device: IndexedDB, memory, or a `SaveStore` of the host's |
+| `save-store.ts` | Where they are held on the device: IndexedDB, with the local storage for one that it has not taken yet; memory; or a `SaveStore` of the host's |
 | `same-response.ts` | Whether a response given here is the one that the kernel has recorded |
 | `highlights.ts`, `highlight-holding.ts` | A highlight and its note; where they are held on the device, and the operations on them, which load at the first call of `highlights()` |
 | `repeated-requests.ts` | Which failures are sent again, and after which pause |

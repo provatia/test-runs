@@ -57,7 +57,6 @@ import { assemblyOf, unreadInstructions } from "./request.ts";
 import { SectionEditor, titleField } from "./section.tsx";
 import { TestSettings } from "./test-settings.tsx";
 
-/** How an assembly is saved. */
 const SAVING = {
   requestOf: (draft: Draft) => ({
     path:
@@ -69,7 +68,6 @@ const SAVING = {
   asChangeOf,
 };
 
-/** The editor of an assembly. */
 export function AssemblyEditor({
   draftKey,
   initial,

@@ -48,6 +48,10 @@ export const ENGLISH = {
     toRelease: (count: number) => `${counted(count, "result")} to release`,
     awaitScore: (count: number) =>
       `${counted(count, "result")} ${count === 1 ? "waits" : "wait"} for a mark or a score`,
+    keysInDoubt: (count: number) =>
+      count === 1
+        ? "The key of 1 question may be wrong"
+        : `The keys of ${counted(count, "question")} may be wrong`,
     cohortRefused: (reason: string) =>
       `Its cohort scores could not be computed: ${reason}`,
     /** What is done with one, and with which. */
@@ -64,6 +68,7 @@ export const ENGLISH = {
       published: "Published.",
       marking: "Closed.",
       releasing: "Closed.",
+      checking: "Closed.",
       awaiting: "Closed.",
       scoring: "Closed, and its cohort scores could not be computed.",
       done: "Closed.",
@@ -86,6 +91,7 @@ export const ENGLISH = {
         ? "1 person is waiting"
         : `${shown(count)} people are waiting`,
     lookAndRelease: "Look and release",
+    checkKeys: "Check the keys",
     everything: "Everything of this examination",
     entries: "Candidates entered",
     accessCodes: "Access codes",
@@ -222,8 +228,12 @@ export const ENGLISH = {
     sameTestAs: (title: string) => `The same test as ${title}`,
     sharedConsequences:
       "Candidates of these examinations can see the same questions.",
+    annulledConsequences:
+      "A question annulled there is faulty. Correct or exchange it before you publish.",
+    annulledThere: (count: number) =>
+      `${counted(count, "question")} annulled there`,
     sharedLatest: (named: number) =>
-      `The ${String(named)} that open last are named.`,
+      `Only ${String(named)} are named: those with a question annulled, then those that open last.`,
     sharedUnchecked:
       "Whether other examinations can show its questions could not be checked. Open this page again before publishing.",
     scheduled: "Each part opens and closes at its own time",
@@ -279,6 +289,8 @@ export const ENGLISH = {
         : `${counted(count, "cohort score")} ${count === 1 ? "is" : "are"} computed over all its candidates once it closes.`,
     standardisedCompare:
       "Standardised scores compare the candidates of this examination alone. Sessions to be compared belong in one examination, each in a room with hours of its own.",
+    comparedElsewhere:
+      "Standardised scores there compare them with the candidates of that examination alone. A room of this examination with later hours keeps their scores comparable with those here.",
     changeCohortScores: "Change the cohort scores",
     cohortLost: (count: number) =>
       `With this test, the examination loses the ${counted(count, "cohort score")} set for the test before. It takes those of this test's template, if there are any.`,
@@ -1381,6 +1393,8 @@ export const ENGLISH = {
         question: "Question",
         title: "Title",
         doubt: "Look at it",
+        /** Where the assessment platform has not counted the answers. */
+        doubtUnchecked: "Look at it (keys not checked yet)",
         opened: "Opened by",
         right: "Answered right by",
         shareRight: "Right (%)",
@@ -1591,23 +1605,29 @@ export const ENGLISH = {
       onceClosed:
         "They are computed once the examination is closed and every response is marked.",
       awaited: "Every result waits for the cohort scores.",
-      mend: "Correct the test or its questions, and rescore the examination. Until its first release you can use other scores instead.",
       give: "Give the score that its result waits for. If it waits for none, correct the test, and rescore the examination.",
       itsResult: "The result of that attempt",
       written: (time: string) => `Written to every result ${time}.`,
+      /** Of `count` candidates, 1 or more. */
+      bounded: (count: number) =>
+        count === 1
+          ? "The score of 1 candidate lay beyond the lowest or the highest that the test allows, and is written as that."
+          : `The scores of ${shown(count)} candidates lay beyond the lowest or the highest that the test allows, and are written as that.`,
+      compares: (least: number, most: number) =>
+        least === most
+          ? `Standardised scores compare ${counted(most, "candidate")}.`
+          : `Standardised scores compare from ${shown(least)} to ${counted(most, "candidate")}, those who had the part that each is of.`,
+      comparesFew: (few: number) =>
+        `Among fewer than ${shown(few)} they say little: one right answer more can move them far.`,
       refusedAt: (time: string, reason: string) =>
         `${time} nothing was written: ${reason}`,
-      /** Of one result alone, changed after the release. */
+      /** Once results are released, of each that has no score yet. */
       refusedSince: (reason: string) =>
-        `One changed result still waits for its cohort scores: ${reason} The others stand.`,
+        `At least one result still waits for its cohort scores: ${reason} The others stand.`,
       refusals: {
         no_completed_attempts: "nobody completed an attempt.",
-        item_parameters_missing:
-          "a question lacks the value of its discrimination or its difficulty.",
         source_missing:
           "one attempt has no value of the outcome standardised, or waits for a score it rests on.",
-        score_out_of_range:
-          "that of one attempt lies beyond the maximum its outcome declares.",
       },
       withoutWithdrawn:
         "Withdrawn candidates are left out from the next computation on.",
@@ -1628,11 +1648,40 @@ export const ENGLISH = {
     untilRescored:
       "Until that is done, no result has a score, and none can be released.",
     computingCohortScores: "The cohort scores are being computed.",
-    leastRight: {
-      title: "Least often answered right",
+    keysToCheck: {
+      title: "Keys to check",
       check:
-        "Check their keys before you release the results. The sheet “Questions” of the results you download shows every question.",
+        "Check whether the right answer of these questions is the right one before you release the results. The sheet “Questions” of the results you download shows every question.",
+      /** Where each result is released as its attempt ends. */
+      checkReleased:
+        "Check whether the right answer of these questions is the right one: candidates read their results as soon as they end. A question whose right answer is wrong is corrected, and the examination then rescored.",
+      isRight: "The key is right",
+      confirmed: (title: string) => `The key of “${title}” stays as it is.`,
+      notInDoubt:
+        "This question was corrected, or its key is not in doubt any more. Load the results again.",
+      corrected: "This question was corrected.",
+      ofAnother:
+        "In most questions, a wrong answer was chosen more often than the right one. Perhaps these are the keys of another paper.",
+      /** After how many keys are in doubt whose questions are not named. */
+      untold: "Whoever may read the questions sees here which.",
+      /** Before the questions that were not checked, `reasons` of each kind. */
+      unchecked: (questions: string) => `Not checked: ${questions}.`,
+      reasons: {
+        few_candidates: (count: number) =>
+          `${counted(count, "question")} with fewer than 30 scored answers`,
+        scored_elsewhere: (count: number) =>
+          `${counted(count, "question")} scored by a person or another program`,
+        no_greatest_score: (count: number) =>
+          `${counted(count, "question")} without a greatest number of points`,
+        every_option_scores: (count: number) =>
+          `${counted(count, "question")} of which every option gives points`,
+        several_questions: (count: number) =>
+          `${counted(count, "question")} scored together, as the gaps of one text are`,
+      },
       counting: "The answers are being counted, to check the keys.",
+      /** Before a release while they are. */
+      unknown:
+        "The answers are still being counted, so the keys are not checked yet.",
       share: (percent: string) => `${percent} right`,
       choseKey: (count: number, option: string) =>
         `${count === 0 ? "Nobody" : shown(count)} chose the right answer, ${option}.`,
@@ -1743,6 +1792,15 @@ export const ENGLISH = {
       count === 1
         ? "1 answer has a mark that this version does not allow. It would have to be marked again."
         : `${shown(count)} answers have a mark that this version does not allow. They would have to be marked again.`,
+    annulledIn: (examination: string, reason: string) =>
+      `Annulled in ${examination}: “${reason}” The page of the question can give everyone its points here too.`,
+    openQuestion: "Open the question",
+    openQuestionOf: (title: string) => `Open the question ${title}`,
+    annulledElsewhere: "Annulled in another examination, but not here",
+    correctedNotUsed: "Corrected since this examination, but not used here",
+    correctedUnchecked:
+      "Whether a question was corrected or annulled since could not be checked. Open this page again before you release.",
+    lookAtCorrected: "Look at it before releasing",
     noCorrection: "Nothing has been corrected since this examination.",
     openQuestions: "Open the questions of the test",
   },

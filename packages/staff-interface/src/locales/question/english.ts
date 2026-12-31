@@ -492,7 +492,6 @@ export const ENGLISH = {
       "Copy them from a document or a spreadsheet. Each has options with letters or a table of statements, and a line with its answer. A picture is pasted in its place.",
     field: "Your questions",
     exampleTitle: "For example",
-    /** Read as what it shows, which the cells of its table hold behind tabs. */
     /** Two questions, the second with a table, as a document has them. */
     example: {
       before:

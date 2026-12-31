@@ -368,7 +368,7 @@ async fn supply(
     let identifier = response.id.to_string();
     let cause = format!("{identifier} {:?}", response.scores_due_at);
     let (attempt, by) = (&response.attempt, (identifier.as_str(), why));
-    match supply_scores(client, attempt, cause.as_bytes(), by, &missing).await {
+    match supply_scores(client, attempt, cause.as_bytes(), by, &missing, None).await {
         Err(RequestError::Problem(problem)) if problem.code == ProblemCode::InvalidRequest => {
             let faults: Vec<String> = problem.errors.into_iter().map(|one| one.detail).collect();
             let refusal = Refusal {

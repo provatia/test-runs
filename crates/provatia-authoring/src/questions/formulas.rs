@@ -24,32 +24,59 @@ const SCRIPTS: [&str; 7] = [
     "mmultiscripts",
 ];
 
-/// The characters that a `mathvariant` writes otherwise.
-const PLAIN: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρςστυφχψω0123456789";
+/// The alphabets of Unicode's block "Mathematical Alphanumeric Symbols": where
+/// the first letter of the first one stands, the characters of each, in order,
+/// and the `mathvariant` of each, which follow one another without a gap.
+const ALPHABETS: [(u32, &str, &[&str]); 3] = [
+    (
+        0x1d400,
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+        &[
+            "bold",
+            "italic",
+            "bold-italic",
+            "script",
+            "bold-script",
+            "fraktur",
+            "double-struck",
+            "bold-fraktur",
+            "sans-serif",
+            "bold-sans-serif",
+            "sans-serif-italic",
+            "sans-serif-bold-italic",
+            "monospace",
+        ],
+    ),
+    (
+        0x1d6a8,
+        "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡϴΣΤΥΦΧΨΩ∇αβγδεζηθικλμνξοπρςστυφχψω∂ϵϑϰϕϱϖ",
+        &[
+            "bold",
+            "italic",
+            "bold-italic",
+            "bold-sans-serif",
+            "sans-serif-bold-italic",
+        ],
+    ),
+    (
+        0x1d7ce,
+        "0123456789",
+        &[
+            "bold",
+            "double-struck",
+            "sans-serif",
+            "bold-sans-serif",
+            "monospace",
+        ],
+    ),
+];
 
-/// What each writes in their place, as far as Unicode has it: the letters in
-/// which the player draws them.
-const VARIANTS: [(&str, &str); 5] = [
-    (
-        "bold",
-        "𝐀𝐁𝐂𝐃𝐄𝐅𝐆𝐇𝐈𝐉𝐊𝐋𝐌𝐍𝐎𝐏𝐐𝐑𝐒𝐓𝐔𝐕𝐖𝐗𝐘𝐙𝐚𝐛𝐜𝐝𝐞𝐟𝐠𝐡𝐢𝐣𝐤𝐥𝐦𝐧𝐨𝐩𝐪𝐫𝐬𝐭𝐮𝐯𝐰𝐱𝐲𝐳𝚨𝚩𝚪𝚫𝚬𝚭𝚮𝚯𝚰𝚱𝚲𝚳𝚴𝚵𝚶𝚷𝚸𝚺𝚻𝚼𝚽𝚾𝚿𝛀𝛂𝛃𝛄𝛅𝛆𝛇𝛈𝛉𝛊𝛋𝛌𝛍𝛎𝛏𝛐𝛑𝛒𝛓𝛔𝛕𝛖𝛗𝛘𝛙𝛚𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗",
-    ),
-    (
-        "bold-italic",
-        "𝑨𝑩𝑪𝑫𝑬𝑭𝑮𝑯𝑰𝑱𝑲𝑳𝑴𝑵𝑶𝑷𝑸𝑹𝑺𝑻𝑼𝑽𝑾𝑿𝒀𝒁𝒂𝒃𝒄𝒅𝒆𝒇𝒈𝒉𝒊𝒋𝒌𝒍𝒎𝒏𝒐𝒑𝒒𝒓𝒔𝒕𝒖𝒗𝒘𝒙𝒚𝒛𝜜𝜝𝜞𝜟𝜠𝜡𝜢𝜣𝜤𝜥𝜦𝜧𝜨𝜩𝜪𝜫𝜬𝜮𝜯𝜰𝜱𝜲𝜳𝜴𝜶𝜷𝜸𝜹𝜺𝜻𝜼𝜽𝜾𝜿𝝀𝝁𝝂𝝃𝝄𝝅𝝆𝝇𝝈𝝉𝝊𝝋𝝌𝝍𝝎",
-    ),
-    (
-        "double-struck",
-        "𝔸𝔹ℂ𝔻𝔼𝔽𝔾ℍ𝕀𝕁𝕂𝕃𝕄ℕ𝕆ℙℚℝ𝕊𝕋𝕌𝕍𝕎𝕏𝕐ℤ𝕒𝕓𝕔𝕕𝕖𝕗𝕘𝕙𝕚𝕛𝕜𝕝𝕞𝕟𝕠𝕡𝕢𝕣𝕤𝕥𝕦𝕧𝕨𝕩𝕪𝕫",
-    ),
-    (
-        "fraktur",
-        "𝔄𝔅ℭ𝔇𝔈𝔉𝔊ℌℑ𝔍𝔎𝔏𝔐𝔑𝔒𝔓𝔔ℜ𝔖𝔗𝔘𝔙𝔚𝔛𝔜ℨ𝔞𝔟𝔠𝔡𝔢𝔣𝔤𝔥𝔦𝔧𝔨𝔩𝔪𝔫𝔬𝔭𝔮𝔯𝔰𝔱𝔲𝔳𝔴𝔵𝔶𝔷",
-    ),
-    (
-        "script",
-        "𝒜ℬ𝒞𝒟ℰℱ𝒢ℋℐ𝒥𝒦ℒℳ𝒩𝒪𝒫𝒬ℛ𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵𝒶𝒷𝒸𝒹ℯ𝒻ℊ𝒽𝒾𝒿𝓀𝓁𝓂𝓃ℴ𝓅𝓆𝓇𝓈𝓉𝓊𝓋𝓌𝓍𝓎𝓏",
-    ),
+/// The letters that Unicode had before the block, whose places there are empty.
+const EARLIER: [(&str, &str, &str); 4] = [
+    ("italic", "h", "ℎ"),
+    ("script", "BEFHILMRego", "ℬℰℱℋℐℒℳℛℯℊℴ"),
+    ("fraktur", "CHIRZ", "ℭℌℑℜℨ"),
+    ("double-struck", "CHNPQRZ", "ℂℍℕℙℚℝℤ"),
 ];
 
 /// What is written above the line, or below it.
@@ -128,31 +155,55 @@ pub(super) fn formula_on_one_line(formula: &Element) -> String {
     on_one_line(&in_letters(formula, ""))
 }
 
-/// `element` with what each `mi` and `mn` holds in the characters of the
+/// `element` with what each token in it holds in the characters of the
 /// `mathvariant` stated for it, there or around it, where `outer` is.
 fn in_letters(element: &Element, outer: &str) -> Element {
     let variant = element.attribute("mathvariant").unwrap_or(outer);
-    let written = VARIANTS
-        .iter()
-        .find(|(name, _)| *name == variant)
-        .map_or("", |(_, letters)| letters);
-    let letter = |plain: char| {
-        let place = PLAIN.chars().position(|character| character == plain);
-        place
-            .and_then(|place| written.chars().nth(place))
-            .unwrap_or(plain)
-    };
-    let holds_letters = matches!(element.name.as_str(), "mi" | "mn");
     let content = element.content.iter().map(|node| match node {
         Node::Element(element) => Node::Element(in_letters(element, variant)),
-        Node::Text(text) if holds_letters => Node::Text(text.chars().map(letter).collect()),
-        Node::Text(text) => Node::Text(text.clone()),
+        Node::Text(text) if is_as_typed(&element.name, text, variant) => Node::Text(text.clone()),
+        Node::Text(text) => Node::Text(
+            text.chars()
+                .map(|character| letter(character, variant))
+                .collect(),
+        ),
     });
     Element {
         name: element.name.clone(),
         attributes: element.attributes.clone(),
         content: content.collect(),
     }
+}
+
+/// Whether the player leaves `text`, which an element `name` holds, in the
+/// letters it is typed in: a word, but in an alphabet that means something of
+/// its own, and a single letter in italics, which a browser slants.
+fn is_as_typed(name: &str, text: &str, variant: &str) -> bool {
+    match (name, text.trim().chars().count()) {
+        ("mi", 1) => variant == "italic",
+        (_, 1) | ("mi" | "mn" | "mo" | "ms", _) => false,
+        ("mtext", _) => !["script", "fraktur", "struck"]
+            .iter()
+            .any(|alphabet| variant.contains(alphabet)),
+        _ => true,
+    }
+}
+
+/// `character` in the alphabet of `variant`; plain where that has none.
+fn letter(character: char, variant: &str) -> char {
+    let place_in = |characters: &str| characters.chars().position(|each| each == character);
+    let earlier = EARLIER
+        .iter()
+        .filter(|(name, ..)| *name == variant)
+        .find_map(|(_, plain, written)| written.chars().nth(place_in(plain)?));
+    let in_block = || {
+        ALPHABETS.iter().find_map(|(start, plain, variants)| {
+            let alphabet = variants.iter().position(|name| *name == variant)?;
+            let place = alphabet * plain.chars().count() + place_in(plain)?;
+            char::from_u32(start + u32::try_from(place).ok()?)
+        })
+    };
+    earlier.or_else(in_block).unwrap_or(character)
 }
 
 /// `formula`, a `math` element or a part of one, on one line.

@@ -140,7 +140,6 @@ async function fileAt(path: string, signal: AbortSignal): Promise<Blob> {
   return answer.value;
 }
 
-/** The item `answered`. */
 export function ItemShown({
   answered,
   files,

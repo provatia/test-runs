@@ -224,6 +224,17 @@ declare function define(
     addEventListener("resize", measure);
   }
 
+  // A key that no element takes reaches the document, inert or not.
+  addEventListener(
+    "keydown",
+    (event) => {
+      if (document.body.inert) {
+        event.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+
   /**
    * Constructs the interaction `message` describes, once its modules have
    * loaded, in an element holding its markup inside an element of its
@@ -244,6 +255,7 @@ declare function define(
     container.append(dom);
     document.head.insertAdjacentHTML("beforeend", message.stylesheets.join(""));
     document.body.append(container);
+    document.body.inert = message.configuration.status === "closed";
     watchHeight();
     dom.addEventListener("qti-interaction-changed", (event) => {
       const named = (event as CustomEvent<{ interaction?: Instance } | null>)
@@ -334,6 +346,7 @@ declare function define(
         break;
       }
       case "render":
+        document.body.inert = message.properties.status === "closed";
         if (instance !== undefined) {
           guarded(() => {
             bridge.setRenderingProperties(instance, message.properties);

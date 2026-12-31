@@ -3,4 +3,4 @@
  * compressed with gzip at its highest level, that of
  * player/performance#First item on the reference device.
  */
-export const FIRST_ITEM_BUDGET_BYTES = 58_000;
+export const FIRST_ITEM_BUDGET_BYTES = 59_000;

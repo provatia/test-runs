@@ -3316,7 +3316,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "The `ETag` of the result as the client read it, from its `GET` or the answer to its last scores; without it, the scores are taken on any revision",
+            "description": "The `etag` of the result as the client read it, alone, in a list, or in the answer to its last scores; without it, the scores are taken on any revision",
             "required": false,
             "schema": {
               "type": "string"
@@ -10704,6 +10704,7 @@
           "preview",
           "status",
           "revision",
+          "etag",
           "reason",
           "revised_at",
           "scored_test_version",
@@ -10756,6 +10757,10 @@
           },
           "delivery": {
             "$ref": "#/components/schemas/DeliveryId"
+          },
+          "etag": {
+            "type": "string",
+            "description": "The entity tag of the revision, as the `ETag` of the result: scores\nare supplied on it with `If-Match`."
           },
           "id": {
             "$ref": "#/components/schemas/ResultId"
@@ -13179,7 +13184,7 @@
       },
       "LeftOutReason": {
         "type": "string",
-        "description": "Why a rescoring left an item out.\n\n- `several_adaptive_attempts`: The version is adaptive, and the candidate made more than one\n  attempt, or took a hint that counts as none: its score builds on\n  each, and only the responses of the last are kept. A version that is\n  not adaptive scores the item, from those.\n- `other_values`: The version would have shown the candidate another question, such as\n  another printed number, template block, or choice, so that it scores\n  answers to one they never saw. A version that leaves what the item\n  shows as it was scores the item.\n- `unreadable_answer`: The kernel could not read the candidate's answer when the attempt\n  ended, and every version would score it as none. The item awaits\n  its score until it is annulled.",
+        "description": "Why a rescoring left an item out.\n\n- `several_adaptive_attempts`: The version is adaptive, and the candidate made more than one\n  attempt, or took a hint that counts as none: its score builds on\n  each, and only the responses of the last are kept. A version that is\n  not adaptive scores the item, from those.\n- `other_values`: The version would have shown the candidate another question, such as\n  another printed number, template block, or choice, so that it scores\n  answers to one they never saw. A version that leaves what the item\n  shows as it was scores the item.\n- `unreadable_answer`: The kernel could not read the candidate's answer when the attempt\n  ended, and every version would score it as none. The item's\n  annulment scores it, or its external scores where no response\n  counts.",
         "enum": [
           "several_adaptive_attempts",
           "other_values",
@@ -13601,6 +13606,24 @@
           "title": {
             "type": "string",
             "description": "Its `title`, when it has one."
+          }
+        }
+      },
+      "PenaltyDescription": {
+        "type": "object",
+        "description": "That a wrong answer takes points away, or may.",
+        "required": [
+          "shown",
+          "spares_blanks"
+        ],
+        "properties": {
+          "shown": {
+            "type": "boolean",
+            "description": "Whether each of these items shows that one does. Otherwise the rules of\none hold what can take points away, and do not show when they do."
+          },
+          "spares_blanks": {
+            "type": "boolean",
+            "description": "Whether the documents show that no answer takes none away."
           }
         }
       },
@@ -14894,6 +14917,7 @@
           "depth",
           "identifier",
           "title",
+          "visible",
           "time_limits",
           "item_references"
         ],
@@ -14914,6 +14938,10 @@
             },
             "description": "The `identifier` of each item reference it holds itself, in\ndocument order."
           },
+          "penalty": {
+            "$ref": "#/components/schemas/PenaltyDescription",
+            "description": "What a wrong answer to an item it holds itself costs; absent where the\ndocuments of its items show that none takes points away."
+          },
           "presented": {
             "type": "integer",
             "format": "int32",
@@ -14926,6 +14954,10 @@
           "title": {
             "type": "string",
             "description": "Its title."
+          },
+          "visible": {
+            "type": "boolean",
+            "description": "Whether candidates are told of it."
           }
         }
       },

@@ -244,6 +244,7 @@ const OF_SCOPES: [(Scope, &[Named]); 19] = [
             ("GET", "/v1/examinations/{examination}/corrected-content"),
             ("GET", "/v1/examinations/{examination}/annulments/{item}"),
             ("POST", "/v1/examinations/{examination}/rescoring"),
+            ("POST", "/v1/examinations/{examination}/key-confirmation"),
             ("POST", "/v1/examinations/{examination}/cohort-scoring"),
             ("POST", "/v1/responses/{response}/corrections"),
             ("PUT", "/v1/attempts/{attempt}/result/outcomes/{outcome}"),

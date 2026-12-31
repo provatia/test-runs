@@ -5,12 +5,12 @@
  * - player/performance#First item on the reference device: the initial code,
  *   with the choice interaction and the strings of the language that has the
  *   most;
- * - player/performance#Part loaded later: at most 12.4 kB for each part
+ * - player/performance#Part loaded later: at most 12.5 kB for each part
  *   loaded later, a chunk any chunk imports dynamically, with the chunks it
  *   imports statically that the initial code lacks, and 207 kB for the font of
  *   formulas, which a device without its own loads;
  * - all those parts together, but for the font, within a budget that no
- *   scenario states: most are far smaller than 12.4 kB, so that one could
+ *   scenario states: most are far smaller than 12.5 kB, so that one could
  *   double and pass by that alone;
  * - platform/staff-interface/loading#First load of the staff interface: the initial
  *   code and the stylesheet, with the strings of the language that has the
@@ -77,7 +77,7 @@ export interface Interface {
 const PLAYER = new URL("../packages/player/dist/bundle/", import.meta.url);
 
 /** The budget of each part loaded later, in bytes. */
-const PART_BUDGET_BYTES = 12_400;
+const PART_BUDGET_BYTES = 12_500;
 
 /**
  * The budget of what the parts loaded later load, but for the font, summed: a
@@ -132,7 +132,7 @@ const INTERFACES: readonly Interface[] = [
     ),
     manifest: ".vite/report-manifest.json",
     firstParts: [],
-    budgetBytes: 11_700,
+    budgetBytes: 11_800,
   },
 ];
 

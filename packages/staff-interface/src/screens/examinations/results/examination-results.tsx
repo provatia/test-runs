@@ -1,10 +1,10 @@
 /**
  * The results of an examination: how many are final and what holds the
  * others, their release once the examination is closed, before it the
- * questions answered right least often, whose keys are to be checked, each
- * result with its score, and, seldom used, the release of some alone, the
- * export, and the rescoring with a corrected item, with the progress of the one
- * that runs, how much the last one changed, and the results it left a score of.
+ * questions whose keys are to be checked, each result with its score, and,
+ * seldom used, the release of some alone, the export, and the rescoring with a
+ * corrected item, with the progress of the one that runs, how much the last one
+ * changed, and the results it left a score of.
  */
 import {
   type ExaminationInFull,
@@ -33,38 +33,38 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { StandardisedNote } from "../standardised-note.tsx";
 import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
-import { LeastRight } from "./least-right.tsx";
+import { countDoubted, KeysToCheck } from "./keys-to-check.tsx";
 import { Release } from "./release.tsx";
 import { ReportsDownload } from "./reports-download.tsx";
 import {
   CohortScoresAwaited,
   useScoresAtWork,
-  useUntilEnded,
+  useWorkOnScores,
 } from "./scores-at-work.tsx";
 import { resultsWorkbook, takesAnswers } from "./workbook.ts";
 
 /**
- * What is at work on the results of `examination`: on its scores, or the count
- * of its right answers, when `onEnded` is called once it has ended. Once the
- * scores stand, it says how much the last rescoring changed, which leads to
- * the changes.
+ * What is at work on the results of `examination`, on its scores or the count
+ * of its right answers, with `onChanged` called as it begins and as it ends.
+ * Once the scores stand, it says how much the last rescoring changed, which
+ * leads to the changes.
  */
 function Progress({
   examination,
-  onEnded,
+  onChanged,
 }: {
   readonly examination: Loaded<ExaminationInFull>;
-  readonly onEnded: () => void;
+  readonly onChanged: () => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().results;
   const { value } = examination;
   const last = value?.last_rescoring;
   const isCounting = value?.counting_right_answers === true;
   const said = useScoresAtWork(value);
-  useUntilEnded(
+  useWorkOnScores(
     said === undefined ? (isCounting ? "answers" : undefined) : "scores",
     examination,
-    onEnded,
+    onChanged,
   );
   return (
     <p role="status">
@@ -82,7 +82,7 @@ function Progress({
               {isCounting ? <br /> : null}
             </>
           ) : null}
-          {isCounting ? words.leastRight.counting : null}
+          {isCounting ? words.keysToCheck.counting : null}
         </>
       )}
     </p>
@@ -239,12 +239,18 @@ export function ExaminationResults({
     candidates_may_cancel: mayCancel,
     cohort_scores: cohortScores,
   } = examination.value;
+  const counted = counts.value;
   const {
     not_final: notFinal,
     released,
     results: resultCount,
-    least_right: leastRight,
-  } = counts.value;
+    keys_to_check: keysToCheck,
+    corrected_content: corrected,
+  } = counted;
+  // Whoever reads no content is not told of each.
+  const inDoubt = scopes.includes("content:read")
+    ? countDoubted(keysToCheck)
+    : (examination.value.keys_in_doubt ?? 0);
   const releases = scopes.includes("results:release") && state === "closed";
   const toRelease = isChoosing
     ? final.filter((entry) => chosen.has(entry))
@@ -297,6 +303,7 @@ export function ExaminationResults({
                 return resultsWorkbook(
                   exported,
                   answered,
+                  counted,
                   words,
                   list,
                   language,
@@ -330,6 +337,10 @@ export function ExaminationResults({
               withIncidents={
                 toRelease.filter((entry) => withIncidents.has(entry)).length
               }
+              corrected={corrected}
+              isCounting={examination.value.counting_right_answers === true}
+              inDoubt={inDoubt}
+              rescores={rescores}
               releasing={releasing}
               onAnswered={(isWhole) => {
                 // Without the choice, the next press would release those held
@@ -358,7 +369,7 @@ export function ExaminationResults({
           />
         </div>
       ) : null}
-      <Progress examination={examination} onEnded={reload} />
+      <Progress examination={examination} onChanged={reload} />
       <CohortScoresAwaited examination={examination.value} />
       {notRescored === 0 ? null : (
         <div className="staff-section">
@@ -368,9 +379,15 @@ export function ExaminationResults({
           </Button>
         </div>
       )}
-      <LeastRight counted={leastRight} />
+      <KeysToCheck
+        examination={examination.value}
+        counts={counted}
+        inDoubt={inDoubt}
+        confirms={rescores}
+        onConfirmed={reloadCounts}
+      />
       <div className="staff-section">
-        {leastRight.length === 0 ? null : <h2>{words.count(resultCount)}</h2>}
+        {keysToCheck.length === 0 ? null : <h2>{words.count(resultCount)}</h2>}
         {isChoosing ? (
           <>
             <p>{words.chooseWhom}</p>

@@ -30,6 +30,11 @@ CREATE TABLE rescorings (
 
 CREATE INDEX rescorings_of_examination ON rescorings (organization_id, examination_id);
 
+-- Whoever releases the results of an examination, or publishes one, is told
+-- which of its questions are annulled in another.
+CREATE INDEX rescorings_annulled ON rescorings (organization_id, content_id, examination_id)
+    WHERE reason IS NOT NULL AND number IS NOT NULL;
+
 CALL provatia_isolate('rescorings');
 
 GRANT SELECT, INSERT, UPDATE (asked_at, number), DELETE ON rescorings
@@ -64,7 +69,8 @@ GRANT SELECT, INSERT, DELETE,
     TO provatia_platform_organization;
 
 -- What a result held before the rescorings that have not ended: its numeric
--- outcomes, as entry_attempts keeps them, whether it awaited a mark, and the
+-- outcomes, as entry_attempts keeps them, NULL where they did not count, as
+-- while its cohort score was being computed, whether it awaited a mark, and the
 -- rank of its entry, where the entry was ranked by it. No key leads from here,
 -- or from rescoring_changes, to an entry, as none does from entry_ranks.
 CREATE TABLE results_before_rescoring (

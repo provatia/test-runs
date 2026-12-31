@@ -23,9 +23,8 @@ enum Numbering {
 
 impl Numbering {
     /// The numbering of an interaction of the class `class`, where it names
-    /// one of the three: the last of the vocabulary's rules wins, as in the
-    /// player's stylesheet, so that `qti-labels-cjk-ideographic` leaves no
-    /// label of these.
+    /// one of the three: of two classes, the first of these counts, as in the
+    /// player, so that `qti-labels-cjk-ideographic` leaves no label of these.
     fn of_class(class: &str) -> Option<Self> {
         let names: Vec<&str> = class.split_ascii_whitespace().collect();
         [

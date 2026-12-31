@@ -137,7 +137,7 @@ The assessment platform SHALL delete a delivery that a publication created in th
 - **THEN** the examination names the second delivery, and 26 hours after the first publication the kernel holds that delivery alone
 
 ### Requirement: Changes to a published examination
-Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and the code `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
+Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores`, none taken out, until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
 
 #### Scenario: Window extended
 - **WHEN** an invigilator changes the `closes_at` of a published examination from 12:00 to 12:30 at 11:50
@@ -207,6 +207,10 @@ An examination SHALL close when a request closes it, within 60 seconds after the
 #### Scenario: Delivery deleted by another client
 - **WHEN** another client of the tenant deletes the delivery of a published examination in which one entry is completed with a final score and one waits
 - **THEN** within 60 seconds the examination is `closed`, the completed entry is still `completed`, with no result, which the kernel deleted with the delivery, and the waiting one is `refused`
+
+#### Scenario: Results read after the delivery is deleted
+- **WHEN** another client of the tenant deletes the delivery of a closed examination with cohort scores and a rank, whose results are released, and an administrator then asks for its cohort scores
+- **THEN** the computation ends without a score, the candidate reads of no rank still to come, and the record of their entry and the copy of their data are returned with what the assessment platform holds
 
 ### Requirement: What a close does
 Closing SHALL refuse every waiting entry, SHALL make every entry admitted with no open attempt `absent`, or `completed` when it has completed an attempt, and SHALL leave the examination's delivery, where the kernel holds it, closed. A close on request SHALL also terminate every open attempt of the examination. A close that follows the delivery's `ends_at` SHALL terminate no attempt: the kernel completes them by its own clock (`specs/kernel/deliveries` "End of a delivery").
@@ -398,7 +402,7 @@ With each examination it lists, and with one read alone, the assessment platform
 - **THEN** the first answer says that no access code of it was used, and the second that one was
 
 ### Requirement: What an examination awaits
-With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`); to a request with `marks:write`, that of its responses that await a mark, or, without `marks:read`, of those its marker may mark; and to one with `results:read`, that of its completed entries whose results are not released, and of those not final.
+With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`); to a request with `marks:write`, that of its responses that await a mark, or, without `marks:read`, of those its marker may mark; and to one with `results:read`, those of its completed entries not released, of those not final, and of its keys in doubt.
 
 #### Scenario: What an invigilator is told
 - **WHEN** a staff member holding only the invigilator role lists the examinations that await something in an organisation in which an entry of the first waits, a response of the second awaits a mark, and the results of the closed third are not released
@@ -452,3 +456,14 @@ With an examination read alone, the assessment platform SHALL return, for each o
 #### Scenario: Items that many examinations can present
 - **WHEN** an administrator reads an examination, and 99 others can present items of its test version
 - **THEN** it names the 20 of them that open last, the last first
+
+### Requirement: Shared items annulled in another examination
+Of a draft, each examination returned as sharing items with it SHALL say how many of these are annulled there ("Questions annulled in another examination" of `specs/platform/rescoring`), and, only to a request that also has `content:read`, their titles. Those in which one is annulled SHALL come before the others. A draft whose shared items cannot be told with this SHALL be returned without them.
+
+#### Scenario: Question annulled in the morning
+- **WHEN** an administrator annuls "Question 4" in the morning examination, and reads the draft of the afternoon examination, which shares 6 items with it
+- **THEN** the draft names the morning examination with 6 shared items, 1 of them annulled, "Question 4"
+
+#### Scenario: Annulled question read by an invigilator
+- **WHEN** a staff member holding only the invigilator role reads the same draft
+- **THEN** it names the morning examination with 1 item annulled, and no title of it

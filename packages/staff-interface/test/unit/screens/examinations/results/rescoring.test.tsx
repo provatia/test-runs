@@ -3,11 +3,13 @@ import { expect, onTestFinished, test } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { INDONESIAN } from "../../../../../src/locales/examinations/indonesian.ts";
+import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { Rescoring } from "../../../../../src/screens/examinations/results/rescoring.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
 import {
   answerRequests,
   buttonOf,
+  linkTo,
   refused,
   showScreen,
 } from "../../../../support.tsx";
@@ -124,6 +126,32 @@ test("the scoring of a corrected test is asked for by the version of the test", 
     .toEqual([["/v1/examinations/exm_1/rescoring", { test_version: 2 }]]);
 });
 
+/** platform/staff-interface/results#Question annulled in session A */
+test("a question annulled in another examination names it and why, and leads to its page", async () => {
+  const annulled: CorrectedContent = {
+    ...QUESTION,
+    version: 1,
+    annulled_in: {
+      examination: "exm_0",
+      title: "Session A",
+      reason: "B and C are both right",
+    },
+  };
+  const { host, notes, buttons } = await shown([annulled, QUESTION]);
+  expect(notes).toEqual([
+    [
+      `${WORDS.correctedQuestion} \u00b7 ${shownMoment(QUESTION.corrected_at, "en")} \u00b7 Rina Halim`,
+      WORDS.annulledIn("Session A", "B and C are both right"),
+    ],
+    [expect.any(String)],
+  ]);
+  expect(buttons).toEqual([undefined, WORDS.rescoreWith(QUESTION.title)]);
+  const link = host.querySelector(
+    `a[aria-label="${WORDS.openQuestionOf(QUESTION.title)}"]`,
+  );
+  expect(link?.getAttribute("href")).toBe("/item-bank/itm_1");
+});
+
 /** platform/staff-interface/results#Two administrators rescore at once */
 test("what a colleague has just rescored with is said to be used, and leaves the list", async () => {
   let isUsed = false;
@@ -142,6 +170,26 @@ test("what a colleague has just rescored with is said to be used, and leaves the
   await expect.poll(() => host.textContent).toContain(WORDS.noCorrection);
   expect(host.textContent).toContain(WORDS.correctedMeanwhile);
   expect(host.textContent).not.toContain("/version");
+});
+
+/** platform/staff-interface/examinations#Rescored while an interview is taken back */
+test("a rescoring refused for a released result that lacks a score leads to it by name", async () => {
+  answerRequests((path, body) =>
+    body !== undefined
+      ? refused(409, "source_missing", [], ["att_2"])
+      : path === "/v1/attempts/att_2/result"
+        ? { name: "Rina Halim" }
+        : path.endsWith("/corrected-content")
+          ? { data: [QUESTION] }
+          : CLOSED,
+  );
+  const { host } = showScreen(<Rescoring id="exm_1" scopes={ADMINISTRATOR} />);
+  await expect.poll(() => host.textContent).toContain(QUESTION.title);
+  buttonOf(host, WORDS.rescoreWith(QUESTION.title)).click();
+  await expect
+    .poll(() => linkTo(host, "/examinations/exm_1/results/att_2"))
+    .toBe("The result of Rina Halim");
+  expect(host.textContent).toContain(ENGLISH.problems.source_missing);
 });
 
 /** platform/rescoring#Maximum mistyped */

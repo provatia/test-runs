@@ -36,6 +36,17 @@ Under "Now", the list of examinations SHALL show those open whose candidates ent
 - **WHEN** a staff member opens the list while a practice test that admits automatically, and that candidates have entered, and an examination in a room are open, and nobody waits in either
 - **THEN** the examination in a room stands first and leads to its invigilation, and the practice test stands after it and leads to its results
 
+### Requirement: Keys in doubt of an examination
+Where nobody waits in an open examination that admits automatically, or neither a mark nor a release is awaited of a closed one, and keys of it are in doubt (`specs/platform/results-release` "Key in doubt"), the list of examinations and its own screen SHALL say how many, and SHALL lead to its results, where they are checked. In the list, an open one SHALL stand among those that need someone.
+
+#### Scenario: Key in doubt in a practice test
+- **WHEN** a staff member opens the list while two practice tests that admit automatically are open, and 2 keys of the second are in doubt
+- **THEN** the second stands first, says "The keys of 2 questions may be wrong", and leads to its results
+
+#### Scenario: Key in doubt while an invigilator admits
+- **WHEN** a key is in doubt of an open examination whose invigilator admits, and nobody waits for the moment
+- **THEN** the list says that the key of 1 question may be wrong, and it and the examination's own screen lead to the invigilation
+
 ### Requirement: Codes that nobody has entered
 In the list of examinations and on its own screen, an open examination SHALL lead a staff member who may share its access codes to these before anything else, until one of them was accepted.
 
@@ -106,8 +117,8 @@ From the page of a closed examination, the staff interface SHALL let whoever may
 An examination whose last cohort score computation was refused SHALL stand under "Now" for a staff member whose roles let them read its results, SHALL say why in words, and SHALL lead to its cohort scores.
 
 #### Scenario: Cohort scores refused
-- **WHEN** an administrator opens the staff interface while a closed examination's last cohort score computation was refused with `score_out_of_range`
-- **THEN** the examination stands under "Now", says that its cohort scores could not be computed because one lies beyond the maximum its outcome declares, and leads to its cohort scores
+- **WHEN** an administrator opens the staff interface while a closed examination's last cohort score computation was refused with `source_missing`
+- **THEN** the examination stands under "Now", says that its cohort scores could not be computed because one attempt has no value of the outcome standardised or waits for a score it rests on, and leads to its cohort scores
 
 #### Scenario: Refused cohort scores that another must mend
 - **WHEN** a staff member holding only the results role opens the examinations, that one, and its cohort scores
@@ -233,8 +244,19 @@ Once a result is released, the screen of an examination's cohort scores SHALL sa
 - **THEN** the screen asks, with the 312 and what may change, and nothing is computed until the administrator confirms
 
 #### Scenario: Changed result whose score is refused
-- **WHEN** an administrator opens the results of an examination, of which one changed after the release and has a cohort score beyond the maximum its outcome declares, and from there its cohort scores
-- **THEN** both say that one changed result waits for its cohort scores, why, and that the others stand, and the second leads to that result
+- **WHEN** an administrator opens the results of an examination, of which one was reinstated after the release without the interview that its cohort score counts, and from there its cohort scores
+- **THEN** both say that one changed result waits for its cohort scores, since it has no value of the outcome standardised or waits for a score it rests on, and that the others stand, and the second leads to that result
+
+### Requirement: New scale refused for a result
+Where the assessment platform refuses to compute the cohort scores again, or to rescore, for a result that lacks a score (`specs/platform/cohort-scoring` "New scale while a counted result lacks a score"), the screen that asked SHALL say that the score is to be given, or the candidate withdrawn, first, and SHALL lead to that result by the name of its candidate.
+
+#### Scenario: New scale while an interview is taken back
+- **WHEN** an administrator has the cohort scores computed again of an examination in which the released result of Rina Halim lacks the interview
+- **THEN** the screen says that the score is to be given, or the candidate withdrawn, first, and leads to the result of Rina Halim
+
+#### Scenario: Rescored while an interview is taken back
+- **WHEN** an administrator rescores that examination with a corrected question, or gives everyone the points of one
+- **THEN** the page, or the dialog, says the same, and leads to the same result
 
 ### Requirement: Cohort scores read, and taken from a file
 The screen of an examination's cohort scores SHALL show where each is written, how and from what it is computed, and its scale. Until the first release it SHALL take a JSON file that lists them from a staff member who may state them, and SHALL show its scores, with those that they change, add, and leave out, before anything is saved. Of a file that is refused it SHALL say what whoever wrote it has to mend.
@@ -254,6 +276,20 @@ The screen of an examination's cohort scores SHALL show where each is written, h
 #### Scenario: File of something else
 - **WHEN** the administrator chooses a file that lists no scores
 - **THEN** the field says what file it takes, and the scores stated stay shown
+
+### Requirement: Scores written as a bound
+Beside the last computation the screen of an examination's cohort scores SHALL say how many candidates have a score that lay beyond the lowest or the highest that the test allows, and that it is written as that, where any has (`specs/platform/cohort-scoring` "Score beyond the bounds of its outcome").
+
+#### Scenario: Scores beyond what the test allows
+- **WHEN** an administrator opens the cohort scores of an examination in which the scores of 3 candidates are written as the maximum of 800
+- **THEN** the screen says that those of 3 candidates lay beyond the lowest or the highest that the test allows, and are written as that
+
+### Requirement: Standardised scores of a few candidates
+Beside the last computation the screen of an examination's cohort scores SHALL say how many candidates its standardised scores compare (`specs/platform/cohort-scoring` "How many candidates a standardised score compares"), and, where one compares fewer than 30, that it says little.
+
+#### Scenario: Standardised scores of a few
+- **WHEN** an administrator opens the cohort scores of a closed examination that 25 candidates took
+- **THEN** the screen says that the standardised scores compare 25 candidates, and that among fewer than 30 they say little
 
 ### Requirement: What goes with the test of an examination
 Where another test is chosen for a draft, or for an examination made like one, that holds cohort scores or `context_values`, the staff interface SHALL say beside the test, before anything is saved, how many cohort scores the examination loses, that it takes those of the template of the test chosen, if there are any, and that the values go. It SHALL say so no more once the first test is chosen again.
@@ -437,7 +473,7 @@ Before Publish, the page of a draft SHALL name with its value each setting that 
 - **THEN** the list above Publish says that candidates can end the test only once every question is answered, and that until then it ends at a time limit or when everyone stops, where there is one
 
 ### Requirement: Shared items before the publication
-The page of a draft examination, and the confirmation of its publication, SHALL name each examination that the assessment platform returns as sharing items with it (`specs/platform/examinations` "Items shared with another examination"): one that offers the same version of the same test as such, and any other with the number of those items and, to a staff member who reads the item bank, the titles of the first of them. Where they are 20, it SHALL say that these are the ones that open last.
+The page of a draft examination, and the confirmation of its publication, SHALL name each examination that the assessment platform returns as sharing items with it (`specs/platform/examinations` "Items shared with another examination"): one that offers the same version of the same test as such, and any other with the number of those items and, to a staff member who reads the item bank, the titles of the first of them. Where they are 20, it SHALL say so, and which these are.
 
 #### Scenario: Afternoon examination about to be published
 - **WHEN** an administrator publishes the afternoon examination that shares 2 items with the morning examination
@@ -450,6 +486,13 @@ The page of a draft examination, and the confirmation of its publication, SHALL 
 #### Scenario: Questions that many examinations can show
 - **WHEN** a coordinator opens the page of a draft whose questions 30 other examinations can show
 - **THEN** the page names 20 of them, and says that these open last
+
+### Requirement: Annulled questions before the publication
+Where a question of a draft is annulled in an examination that shares it (`specs/platform/examinations` "Shared items annulled in another examination"), the page of the draft and the confirmation of its publication SHALL say so beside that examination, with the titles of the questions to a staff member who reads the item bank, and that they are to be corrected or exchanged before the publication.
+
+#### Scenario: Question annulled in session A
+- **WHEN** a coordinator opens the page of the draft of session B, which offers the same test as session A, in which "Kinship" was annulled
+- **THEN** the page names "Kinship" as annulled in session A, and says to correct or exchange it before publishing
 
 ### Requirement: Papers of unequal worth before the publication
 The page of a draft examination SHALL say from how many to how many points its candidates' papers are worth, where they differ, and by which sections. It SHALL offer a staff member who may change the draft and write content to score it out of 100, which gives the draft a next version of the test, or, where the test has a later version already or a pass mark in points, opens the change of the test.
@@ -886,6 +929,13 @@ The screen that moves a candidate SHALL say whether they have the test open, hav
 #### Scenario: One whose test is open
 - **WHEN** an invigilator opens the move of a candidate who is writing, and the move of one who has not begun
 - **THEN** the first screen says that the candidate cannot go on with the test, here or in the other examination, and only the second how the move is taken back
+
+### Requirement: Scores of those moved compare no more
+Where candidates are moved out of an examination that has a standardised cohort score, the page of the move SHALL say that such a score compares them there with the candidates of the other examination alone, and that a room of the first with later hours keeps their scores comparable.
+
+#### Scenario: Taken ill in a tryout of UTBK
+- **WHEN** an invigilator opens the move of a candidate of an examination whose cohort scores are standardised
+- **THEN** the page says both before the invigilator presses the button, and says neither for an examination without such a score
 
 ### Requirement: Several candidates moved at once
 From the invigilation of a room, or of every room, a staff member whose roles give `entries:write` SHALL be able to move those whose attempt is open to another examination at once, as when the ministry held the TKA of 27 October 2026 again after a fault (circular 22/2026). The page SHALL tick those paused, say where each stands and what time is left, say that each attempt ends with its saved answers and is not taken up again, and name on its button how many go where, and when.

@@ -117,7 +117,8 @@ export interface SaveStore {
   /**
    * Has each save that `list` gives for `attempt` give way to what `change`
    * makes of it, or to nothing where that is `undefined`: all of them at once,
-   * or none.
+   * or none. A store that holds a save in two places calls `change` for each,
+   * so it does nothing but answer.
    */
   update(
     attempt: AttemptId,
@@ -130,19 +131,62 @@ export interface SaveStore {
   clear(attempt: AttemptId): Promise<void>;
 }
 
+/** The local storage of a page: a worker, which has IndexedDB, has none. */
+declare const localStorage: {
+  setItem: (key: string, text: string) => void;
+  removeItem: (key: string) => void;
+};
+
+/**
+ * The records that the pages of the device hold in the local storage beside the
+ * IndexedDB database `name`, by their keys: those the database has not taken.
+ * A page that is being left writes there to the end, and not always to
+ * IndexedDB: WebKit drops a transaction begun as the candidate goes back. One
+ * that another page is still writing is taken up from there as it would be from
+ * the database: the kernel records a save once, by its identifier.
+ */
+function recordsBeside(name: string): (readonly [string, SaveRecord])[] {
+  try {
+    return Object.entries<unknown>(localStorage)
+      .filter(([key]) => key.startsWith(`${name}/`))
+      .map(([key, text]) => [key, JSON.parse(text as string) as SaveRecord]);
+  } catch {
+    // There is none, or the browser refuses it.
+    return [];
+  }
+}
+
+/**
+ * Holds `record` beside the database `name`, as {@link recordsBeside} reads it,
+ * until what it gives is called.
+ */
+function holdBeside(name: string, record: SaveRecord): () => void {
+  try {
+    const key = `${name}/${record.id}`;
+    localStorage.setItem(key, JSON.stringify(record));
+    return () => localStorage.removeItem(key);
+  } catch {
+    // Refused, missing, or full, as for a large file: the database holds it.
+    return () => undefined;
+  }
+}
+
 /**
  * Removes from the device every response held in the IndexedDB database
- * `name`, of every attempt, as a host does once it learns that the attempt
- * continues in another browser, from which they can no longer be sent
- * (`specs/player/attempt-controller` "Responses leave a browser the attempt
- * has left"). Resolves once the database is deleted: a store that
- * holds it open closes it.
+ * `name`, or beside it, of every attempt, as a host does once it learns that
+ * the attempt continues in another browser, from which they can no longer be
+ * sent (`specs/player/attempt-controller` "Responses leave a browser the
+ * attempt has left"). Resolves once the database is deleted: a store that holds
+ * it open closes it.
  */
 export async function forgetHeldResponses(
   name = DEFAULT_DATABASE_NAME,
 ): Promise<void> {
   if (!("indexedDB" in globalThis)) {
     return;
+  }
+  for (const [key] of recordsBeside(name)) {
+    localStorage.removeItem(key);
   }
   await new Promise<void>((resolve, reject) => {
     const deleting = indexedDB.deleteDatabase(name);
@@ -154,8 +198,9 @@ export async function forgetHeldResponses(
 }
 
 /**
- * Holds saves in IndexedDB, where they survive the page being closed. Each save
- * is a record whose form has a version; `list` counts one of a later version as
+ * Holds saves in IndexedDB, where they survive the page being closed, and each
+ * in the local storage as well until its transaction has ended. A save is a
+ * record whose form has a version; `list` counts one of a later version as
  * unreadable, leaving it held.
  */
 export function indexedDbStore(name = DEFAULT_DATABASE_NAME): SaveStore {
@@ -166,6 +211,14 @@ export function indexedDbStore(name = DEFAULT_DATABASE_NAME): SaveStore {
     attempt: AttemptId,
     change: (record: SaveRecord) => HeldSave | undefined,
   ) => {
+    for (const [key, record] of recordsBeside(name)) {
+      const changed = record.attempt === attempt ? change(record) : record;
+      if (changed === undefined) {
+        localStorage.removeItem(key);
+      } else if (changed !== record) {
+        holdBeside(name, { ...changed, version: record.version });
+      }
+    }
     await run("readwrite", (saves) => {
       const reading = read(saves, attempt);
       reading.onsuccess = () => {
@@ -183,16 +236,30 @@ export function indexedDbStore(name = DEFAULT_DATABASE_NAME): SaveStore {
   };
   return {
     async put(save) {
-      await run("readwrite", (saves) =>
-        commitAtOnce(saves.put({ version: RECORD_VERSION, ...save })),
-      );
+      const record = { version: RECORD_VERSION, ...save };
+      const release = holdBeside(name, record);
+      try {
+        await run("readwrite", (saves) => commitAtOnce(saves.put(record)));
+      } finally {
+        release();
+      }
     },
     async list(attempt) {
-      const records = await run("readonly", (saves) => read(saves, attempt));
-      const saves = records.flatMap(({ version, ...save }) =>
+      // Read first, since a record leaves there once the database has it.
+      const records = new Map(
+        recordsBeside(name)
+          .filter(([, record]) => record.attempt === attempt)
+          .map(([, record]) => [record.id, record]),
+      );
+      for (const record of await run("readonly", (saves) =>
+        read(saves, attempt),
+      )) {
+        records.set(record.id, record);
+      }
+      const saves = [...records.values()].flatMap(({ version, ...save }) =>
         version === RECORD_VERSION ? [save] : [],
       );
-      return { saves, unreadable: records.length - saves.length };
+      return { saves, unreadable: records.size - saves.length };
     },
     update: (attempt, change) =>
       update(attempt, (record) =>
