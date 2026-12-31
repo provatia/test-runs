@@ -33,7 +33,6 @@ export function credentialState(
     : strings.platformCredentials.validUntil(shownEnd(expires, language));
 }
 
-/** The screen of the list. */
 export function PlatformCredentials(): ReactNode {
   const strings = useStrings();
   const areaStrings = settingsStrings.useStrings();

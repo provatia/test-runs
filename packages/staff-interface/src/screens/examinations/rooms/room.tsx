@@ -46,7 +46,6 @@ import {
   watches,
 } from "./rooms.ts";
 
-/** A room as it is entered. */
 interface EnteredRoom {
   readonly name: string;
   /** As a date and time field gives them, both empty for the examination's. */

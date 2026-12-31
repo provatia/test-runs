@@ -23,7 +23,7 @@ const WORD: &str = "qti-hottext";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Words {
     /// The `id` of each right one.
-    #[schema(value_type = Vec<String>, min_items = 1, max_items = 50)]
+    #[schema(value_type = Vec<String>, min_items = 1, max_items = 300)]
     pub right: Vec<Identifier>,
     /// What the points are given for; `all` when absent. With `each`, a
     /// wrong word takes away what a right one gives, to no less than 0 for

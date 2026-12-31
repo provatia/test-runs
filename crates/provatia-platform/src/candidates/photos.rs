@@ -4,9 +4,10 @@
 //! metadata of the file it was made from, sealed for its candidate record;
 //! returned to a request with `admission:write`, for an entry, from 24 hours
 //! before its examination opens until it closes, and beside that only in the
-//! copy of what is held about its candidate; and erased with its record, at
-//! the retention, by the queue's worker as work of the kind [`Kind::Photos`],
-//! and when photos are turned off.
+//! copy of what is held about its candidate; and erased with its record, on
+//! request, at the retention, by the queue's worker as work of the kind
+//! [`Kind::Photos`], when photos are turned off, and when the keys are replaced
+//! and none opens it.
 
 use std::collections::HashSet;
 
@@ -191,7 +192,8 @@ pub(crate) async fn delete_unreadable(
 ///
 /// # Errors
 ///
-/// Returns the database's error, a decoding error when a photo does not open.
+/// Returns the database's error, or a decoding error when the photo does not
+/// open.
 pub async fn load(
     transaction: &mut PgConnection,
     key: &SealingKeys,

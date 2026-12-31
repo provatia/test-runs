@@ -658,6 +658,33 @@ async fn a_learning_platform_that_does_not_answer_is_asked_for_one_of_its_scores
     }));
 }
 
+/// lti/score-publication#Score not sent before others
+#[tokio::test]
+async fn a_score_that_is_not_sent_leaves_the_scores_held_as_they_were() {
+    let kernel = kernel(StatusCode::OK, 0.0, 0.0).await;
+    let (tool, registration) = launched(kernel.url().as_str(), None).await;
+    wait_for(&tool, free_address()).await;
+    // Five failures, each with a longer wait, take longer than a test may.
+    for statement in [
+        "INSERT INTO publication_holds SELECT registration_id, '-infinity', 5 FROM registrations",
+        "UPDATE attempt_line_items SET sent_at = now() WHERE attempt_id <> 'att_2'",
+    ] {
+        sqlx::query(statement)
+            .execute(&tool.database.pool)
+            .await
+            .expect("an earlier hold ended, and every score but the first clears one");
+    }
+    assert_eq!(after_publication(&tool, registration, 5).await, [6; 19]);
+    assert_eq!(kernel.count("result"), 2, "one score is sent");
+    let minutes: f64 = sqlx::query_scalar(
+        "SELECT round(extract(epoch FROM held_until - now()) / 60)::float8 FROM publication_holds",
+    )
+    .fetch_one(&tool.database.pool)
+    .await
+    .expect("the hold is read");
+    assert_eq!(minutes, 32.0);
+}
+
 /// A learning platform that answered no publication for a week loses every
 /// score that waited so long, tried or not, and no other.
 ///

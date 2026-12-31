@@ -131,9 +131,9 @@ async fn a_candidate_reads_the_comment_of_their_marker_with_their_released_resul
     assert_eq!(comments_read(&published).await, [Value::Null]);
 }
 
-/// platform/results-release#Comments of two markers and an adjudicator
-#[tokio::test]
-async fn a_candidate_reads_the_comment_of_the_adjudicator_alone() {
+/// An essay that two markers gave 2 and 5, each with a comment, with the staff
+/// session of the adjudicator, and the response that they have taken.
+async fn taken_for_adjudication() -> (Published, String, Value) {
     let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
     show_comments(&published).await;
     let third = published
@@ -149,6 +149,13 @@ async fn a_candidate_reads_the_comment_of_the_adjudicator_alone() {
     }
     let taken = held(&take_adjudication(&published, &third).await);
     assert_eq!(taken["comment_shown"], true);
+    (published, third, taken)
+}
+
+/// platform/results-release#Comments of two markers and an adjudicator
+#[tokio::test]
+async fn a_candidate_reads_the_comment_of_the_adjudicator_alone() {
+    let (published, third, taken) = taken_for_adjudication().await;
     mark(&published, &third, &taken, (4.0, COMMENT)).await;
     // The clock of an instance whose computer is behind makes the lower
     // identifiers.
@@ -163,6 +170,20 @@ async fn a_candidate_reads_the_comment_of_the_adjudicator_alone() {
 
     let expected = json!([{ "number": 3, "comment": COMMENT, "score_corrected": false }]);
     assert_eq!(comments_read(&published).await, [expected]);
+}
+
+/// platform/results-release#Adjudicator without a comment
+#[tokio::test]
+async fn a_candidate_reads_no_comment_where_the_adjudicator_wrote_none() {
+    let (published, third, taken) = taken_for_adjudication().await;
+    let response = taken["id"].as_str().expect("an identifier");
+    let recorded = published
+        .mark(&third, response, &json!({ "SCORE": 4 }))
+        .await;
+    assert_eq!(recorded.status(), StatusCode::CREATED);
+    released(&published).await;
+
+    assert_eq!(comments_read(&published).await, [Value::Null]);
 }
 
 /// platform/results-release#Comment of the first marker alone

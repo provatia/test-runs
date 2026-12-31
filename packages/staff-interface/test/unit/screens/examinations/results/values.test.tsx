@@ -18,6 +18,15 @@ test("a number that was typed is shown with each of its decimals", () => {
   ]);
 });
 
+/** platform/staff-interface/results#Long number wrong in its last digit */
+test("a whole number of 16 digits is shown with each of them", () => {
+  const typed = [3273012345670001, 3273012345670002];
+  expect(typed.map((float) => shownText({ base: { float } }, "id"))).toEqual([
+    "3.273.012.345.670.001",
+    "3.273.012.345.670.002",
+  ]);
+});
+
 test("what traces a score is shown with each of its decimals, and without what adding them left", () => {
   const { host } = showScreen(
     <ValueList

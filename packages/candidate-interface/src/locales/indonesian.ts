@@ -25,11 +25,25 @@ export const INDONESIAN: Strings = {
     explanation:
       "Kode Anda sudah diganti, atau dimasukkan lagi di tab atau perangkat lain, jadi halaman ini tidak menampilkan ujian Anda lagi. Jika bukan Anda yang melakukannya, segera beri tahu pemberi kode Anda.",
   },
+  scoreBoard: {
+    told: (number) =>
+      `Nomor ujian Anda ${number}. Setelah hasil Anda dirilis, nomor ini dan skor Anda tampil di papan skor umum, tanpa nama Anda. Siapa pun yang tahu alamatnya dapat membacanya:`,
+    yourNumber: (number) => `Nomor ujian Anda: ${number}`,
+    toBoard: "Buka papan skor",
+  },
+  otherCode: {
+    title: (name) => `${name} sedang memakai halaman ini`,
+    explanation:
+      "Untuk masuk dengan kode lain, tutup dulu tab ini, lalu buka lagi kode itu.",
+    goOn: (name) => `Lanjutkan sebagai ${name}`,
+  },
   closed: {
     title: "Ujian ini sudah ditutup",
     notReleased: "Hasilnya belum dirilis. Masukkan kode yang sama lagi nanti.",
     notShown:
       "Hasilnya tidak ditampilkan di sini. Pemberi kode Anda akan memberitahukannya.",
+    notTaken:
+      "Belum ada yang mengerjakannya dengan kode ini, jadi tidak ada hasilnya. Tanyakan kepada pemberi kode Anda apa yang bisa dilakukan sekarang.",
   },
   attempt: {
     title: "Ujian Anda",
@@ -37,7 +51,7 @@ export const INDONESIAN: Strings = {
   },
   waiting: {
     title: "Menunggu dimulai",
-    heading: (name) => `Anda sudah masuk, ${name}.`,
+    heading: (name) => `Tunggu sampai diterima, ${name}.`,
     explanation:
       "Pengawas akan menerima Anda sebentar lagi, lalu Anda menekan Mulai ujian.",
     resumes:
@@ -54,13 +68,14 @@ export const INDONESIAN: Strings = {
   },
   start: {
     heading: (name) => `Anda boleh mulai, ${name}.`,
+    suspendedHeading: (name) => `Mohon tunggu, ${name}.`,
     start: "Mulai ujian",
     notStarted:
       "Ujian belum bisa dimulai. Beri tahu pengawas, lalu tekan Mulai ujian lagi.",
     nothingPresented:
       "Belum ada bagian ujian yang terbuka untuk Anda. Beri tahu pengawas, lalu tekan Mulai ujian lagi.",
     suspended:
-      "Ujian sedang dijeda. Tekan Mulai ujian setelah ujian dilanjutkan.",
+      "Ujian sedang dijeda. Halaman ini memberi tahu Anda saat ujian dilanjutkan. Setelah itu, tekan Mulai ujian.",
     startCodeWrong:
       "Token ini bukan yang diumumkan. Periksa lagi, atau tanya pengawas.",
     startCodeNotReleased:

@@ -88,14 +88,14 @@ test("while a part is awaited, its title, the time of day it opens on the device
   expect(shown(await placed(snapshot()))).toBe(
     [
       "Bahasa Inggris",
-      "Opens at 09:25",
+      "Opens at 09:25 WIB",
       "15:00 until it opens",
       "Its first question appears here by itself as it opens.",
     ].join("\n"),
   );
   expect(shown(await placed(snapshot(), INDONESIAN)).split("\n")).toEqual([
     "Bahasa Inggris",
-    "Dibuka pukul 09.25",
+    "Dibuka pukul 09.25 WIB",
     "Tinggal 15.00 lagi",
     "Soal pertamanya akan muncul sendiri di sini saat bagian ini dibuka.",
   ]);

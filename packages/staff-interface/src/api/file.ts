@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { requestFile } from "./api.ts";
 import { type Loaded, useReading } from "./loading.ts";
 
-/** Reads the file of `path`. */
 function readFile(path: string, signal: AbortSignal) {
   return requestFile("GET", path, { signal });
 }

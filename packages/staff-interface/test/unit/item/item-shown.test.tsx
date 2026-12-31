@@ -28,11 +28,11 @@ function essay(view: string) {
  */
 test("what a marker alone reads of an item is named, in the language of the interface, so that it is not taken for the answer", async () => {
   const { show } = showScreen(<ItemShown answered={essay("scorer")} />);
-  const guide = page.getByRole("region", { name: ENGLISH.markingGuide });
+  const guide = page.getByRole("region", { name: ENGLISH.guideForMarkers });
   const rubric = page.getByText("Give 3 for scattering.");
   await expect.element(guide).toBeVisible();
   await expect.element(rubric).toBeVisible();
-  const name = guide.getByText(ENGLISH.markingGuide).element();
+  const name = guide.getByText(ENGLISH.guideForMarkers).element();
   expect(name.matches(":lang(en)")).toBe(true);
   expect(rubric.element().matches(":lang(id)")).toBe(true);
 

@@ -20,8 +20,27 @@ export function entryOf(
   return read === undefined || "ended" in read ? undefined : read;
 }
 
+/** A turn still to come, before which an access code is not taken. */
+export type TurnRefusal =
+  | {
+      readonly reason: "notOpen";
+      /** When the candidate may enter, an RFC 3339 time. */
+      readonly opensAt: string;
+      /** The room they sit in, where they have one. */
+      readonly room: string | undefined;
+    }
+  | {
+      /** The entry was moved to another examination, which has its own code. */
+      readonly reason: "moved";
+      /** The title of that examination. */
+      readonly title: string;
+      /** When it opens, an RFC 3339 time. */
+      readonly opensAt: string;
+    };
+
 /** Why the entry page asks for an access code again. */
 export type EntryRefusal =
+  | TurnRefusal
   | {
       readonly reason:
         | "unknownCode"
@@ -42,21 +61,6 @@ export type EntryRefusal =
       readonly missing: number;
     }
   | {
-      readonly reason: "notOpen";
-      /** When the candidate may enter, an RFC 3339 time. */
-      readonly opensAt: string;
-      /** The room they sit in, where they have one. */
-      readonly room: string | undefined;
-    }
-  | {
-      /** The entry was moved to another examination, which has its own code. */
-      readonly reason: "moved";
-      /** The title of that examination. */
-      readonly title: string;
-      /** When it opens, an RFC 3339 time. */
-      readonly opensAt: string;
-    }
-  | {
       readonly reason: "safeExamBrowser";
       /**
        * The address that opens Safe Exam Browser with the examination's
@@ -71,8 +75,6 @@ export type StartRefusal =
   | "notStarted"
   /** The candidate has chosen no part that is open, and the test no other. */
   | "nothingPresented"
-  /** Every attempt of the examination is suspended until it is resumed. */
-  | "suspended"
   /** The start code typed is not the one the invigilator announces. */
   | "startCodeWrong"
   /** The operator has suspended the organisation. */
@@ -113,7 +115,7 @@ export interface ResultView {
   /** The attempt whose review was last asked for and could not be opened. */
   readonly unopened: string | undefined;
   /** Whether that was for the suspension of the organisation. */
-  readonly isSuspended?: boolean;
+  readonly isSuspended?: boolean | undefined;
   /** The entry's row on the score board, if it has one. */
   readonly board?: BoardPlace | undefined;
 }
@@ -199,7 +201,12 @@ export type View =
   | { readonly page: "attempt"; readonly access: AttemptAccess }
   | { readonly page: "serviceSuspended" }
   | EndView
-  | { readonly page: "closed"; readonly candidatesRead: CandidatesRead }
+  | {
+      readonly page: "closed";
+      readonly candidatesRead: CandidatesRead;
+      /** Whether the entry has made an attempt. */
+      readonly isTaken: boolean;
+    }
   | {
       readonly page:
         "admissionOver" | "elsewhere" | "refused" | "waitingElsewhere";

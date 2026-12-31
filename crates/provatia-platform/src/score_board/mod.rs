@@ -40,7 +40,6 @@ use crate::results::ranks::DecidingAttempt;
 use crate::results::{self, Standing};
 use crate::state::ApiState;
 
-/// The rows of a page of a board.
 const ROWS_A_PAGE: usize = 100;
 
 /// How long a board is served as it was read, whatever the number of people

@@ -172,7 +172,7 @@ export async function roomRuns(runs: Runs, browser: Browser): Promise<void> {
 
   const candidate = await newPage(browser);
   await enterCode(candidate, codeOf(dewi));
-  await expectPage(candidate, `You are in, ${dewi.name}.`);
+  await expectPage(candidate, `Wait to be let in, ${dewi.name}.`);
   await invigilator.goto(`/examinations/${id}/invigilation`);
   await runs.run("photo beside the waiting entry", async () => {
     const waiting = invigilator
@@ -187,7 +187,7 @@ export async function roomRuns(runs: Runs, browser: Browser): Promise<void> {
   await runs.run("refused at the check", async () => {
     const refused = await newPage(browser);
     await enterCode(refused, codeOf(eko));
-    await expectPage(refused, `You are in, ${eko.name}.`);
+    await expectPage(refused, `Wait to be let in, ${eko.name}.`);
     await expectNoStart(refused);
     await press(
       invigilator,

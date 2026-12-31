@@ -1,7 +1,8 @@
 /**
  * How the text editor draws what candidates see otherwise than the page
  * would: a picture and what is kept, whose files lie where the document has
- * them, and what plays, which is heard and seen below the text.
+ * them, what plays, which is heard and seen below the text, the places, and
+ * the words in another language.
  */
 import type { Node } from "prosemirror-model";
 import type {
@@ -109,7 +110,6 @@ export function drawGaps(
   }
 }
 
-/** The view of the gap `node`. */
 function drawGap({ attrs }: Node): HTMLElement {
   const gap = document.createElement("span");
   gap.className = "staff-text-place";

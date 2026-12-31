@@ -101,7 +101,6 @@ export interface CandidateList {
   readonly said: ReactNode;
 }
 
-/** The identifier of the column of the score `identifier`. */
 function scoreColumn(identifier: string): string {
   return `outcomes/${identifier}`;
 }

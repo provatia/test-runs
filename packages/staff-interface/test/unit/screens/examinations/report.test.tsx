@@ -15,7 +15,7 @@ import {
   shownDate,
   shownTime,
 } from "../../../../src/time/shown.ts";
-import { timeZoneName } from "../../../../src/time/time-zone.ts";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,

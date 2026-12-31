@@ -14,9 +14,9 @@ export function colorOf(text: string | null | undefined): string | undefined {
 }
 
 /**
- * The colours the candidate's document gives the text and its background, each
- * where a support turned on gives it: those of `invert-display-polarity` over
- * those of `text-appearance`, which it exchanges where it gives none itself.
+ * The colours that the supports turned on give the text and its background:
+ * those of `invert-display-polarity` over those of `text-appearance`, which it
+ * exchanges where it gives none itself.
  */
 export function supportColors(supports: ActiveSupports): {
   readonly foreground: string | undefined;

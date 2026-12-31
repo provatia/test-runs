@@ -302,6 +302,26 @@ async fn a_page_of_attempts_over_a_mebibyte_is_read() {
     assert_eq!(page.data.len(), 20);
 }
 
+/// The erasure of a candidate names every attempt of theirs.
+#[tokio::test]
+async fn a_page_of_events_over_a_mebibyte_is_read() {
+    let position = "5k2m9q7v1h3x8c0t4w6r2n8p1d";
+    let erased = json!({
+        "position": position,
+        "type": "candidate.erased",
+        "occurred_at": "2026-12-05T10:02:11.402116Z",
+        "resource": { "type": "candidate" },
+        "state": { "attempts": vec![attempt(); 40_000] },
+    });
+    let page = json!({ "data": [erased], "position": position }).to_string();
+    let kernel = StandIn::start(StatusCode::OK, "application/json", page).await;
+    let page = client_of(&kernel, "")
+        .read_events(&EventQuery::default())
+        .await
+        .expect("a page");
+    assert_eq!(page.data[0].state.attempts.len(), 40_000);
+}
+
 /// A list whose cursor or position were left out would be read from its first
 /// page for ever.
 #[tokio::test]

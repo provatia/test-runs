@@ -7,12 +7,13 @@
 //! when none is left, so that an organisation without work costs the queue
 //! one run in the 90 days an event is kept. Of one organisation at most one
 //! row of the kinds that wait for no long work (`PROMPT`) is claimed at
-//! once, and one of the others, so that long work, of the organisation or of
-//! any other, holds up no close (`specs/platform/examinations` "Closes beside
-//! long work"). A lease that ends before its row is processed, as when its
-//! instance stops, lets a worker claim the row again, so every row is
-//! processed at least once. A row whose processing fails is due again after a
-//! wait that doubles with each failure in a row, from `FIRST_WAIT` up to
+//! once, and one of the others beside that of its cohort scores, so that long
+//! work, of the organisation or of any other, holds up no close
+//! (`specs/platform/examinations` "Closes beside long work"). A lease that
+//! ends before its row is processed, as when its instance stops, lets a worker
+//! claim the row again, so every row is processed at least once. A row whose
+//! processing fails is due again after a wait that doubles with each failure
+//! in a row, from `FIRST_WAIT` up to
 //! [`LONGEST_RETRY_WAIT`], which work queued meanwhile does not shorten. Each
 //! time is PostgreSQL's clock, so that all instances agree when a row is due
 //! and when its lease ends. The module owns the table `queued_work`.
@@ -36,10 +37,16 @@ const PROMPT: [Kind; 4] = [Kind::Closes, Kind::Ends, Kind::Interventions, Kind::
 /// "Queues").
 const LEASE: Duration = Duration::from_secs(60);
 
-/// How long the processing of a row may take from its claim, past which it
-/// fails, to be repeated: less than [`LEASE`], so that two workers never
-/// process one row, and the row is still the worker's to hold back.
+/// How long the processing of a row may take from its claim, or from the last
+/// time [`renew`] put the claim's end off, past which it fails, to be
+/// repeated: less than [`LEASE`], so that two workers never process one row,
+/// and the row is still the worker's to hold back.
 pub(crate) const PROCESSING_TIMEOUT: Duration = LEASE.saturating_sub(Duration::from_secs(10));
+
+/// How long after its claim, or the last renewal, a claim that is renewed is
+/// renewed again: half the lease, so that the rest of it is left to ask again
+/// where the database does not answer.
+pub(crate) const RENEWAL_INTERVAL: Duration = Duration::from_secs(LEASE.as_secs() / 2);
 
 /// The wait before a row whose processing failed once is claimed again: as
 /// long as a worker that finds nothing due waits before it looks again.
@@ -114,7 +121,8 @@ pub struct Claim {
 }
 
 impl Claim {
-    /// When the row was claimed, before anything of it was processed.
+    /// When the row was claimed, before anything of it was processed, or when
+    /// the claim was last renewed.
     pub(crate) fn began_at(&self) -> OffsetDateTime {
         self.held - LEASE
     }
@@ -185,9 +193,12 @@ async fn insert_due(
 /// row due earliest, for `LEASE`, or none when no such row is due: of the
 /// kinds `PROMPT` alone when `prompt`, and never of an organisation
 /// another row of which is claimed, where both are of those kinds or neither
-/// is. A row another transaction is claiming is skipped, so that two workers
-/// claim two rows. Two workers that claim at the same moment may each claim
-/// such a row of one organisation.
+/// is, unless that is of its cohort scores, whose claim may be renewed for
+/// minutes. A row another transaction is claiming is skipped, so that two
+/// workers claim two rows, and one claimed since it was found is not claimed
+/// again: PostgreSQL asks the row itself anew once it is locked, and not what
+/// a subquery read of it. Two workers that claim at the same moment may each
+/// claim such a row of one organisation.
 ///
 /// # Errors
 ///
@@ -201,12 +212,15 @@ pub async fn update_claim(
          WHERE (organization_id, kind) = (
              SELECT organization_id, kind FROM queued_work due
              WHERE due_at <= now()
+                 AND (due.claimed_until IS NULL OR due.claimed_until <= now())
                  AND (kind = ANY($2) OR NOT $3)
                  AND NOT EXISTS (
                      SELECT FROM queued_work claimed
                      WHERE claimed.organization_id = due.organization_id
                          AND claimed.claimed_until > now()
-                         AND (claimed.kind = ANY($2)) = (due.kind = ANY($2)))
+                         AND (claimed.kind = due.kind
+                             OR claimed.kind <> 'cohort_scores'
+                             AND (claimed.kind = ANY($2)) = (due.kind = ANY($2))))
              ORDER BY due_at
              LIMIT 1
              FOR NO KEY UPDATE SKIP LOCKED)
@@ -217,6 +231,29 @@ pub async fn update_claim(
     .bind(prompt)
     .fetch_optional(transaction)
     .await
+}
+
+/// Has `claim` hold its row for `LEASE` from now. Returns whether it still held
+/// it: once it has not, another worker may process the row.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn renew(pool: &PgPool, claim: &mut Claim) -> Result<bool, sqlx::Error> {
+    let mut transaction = organization_transaction(pool, claim.organization).await?;
+    let held: Option<OffsetDateTime> = sqlx::query_scalar(
+        "UPDATE queued_work SET claimed_until = now() + make_interval(secs => $3)
+         WHERE kind = $1 AND claimed_until = $2 AND claimed_until > now()
+         RETURNING claimed_until",
+    )
+    .bind(claim.kind)
+    .bind(claim.held)
+    .bind(LEASE.as_secs_f64())
+    .fetch_optional(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
+    claim.held = held.unwrap_or(claim.held);
+    Ok(held.is_some())
 }
 
 /// Queues the row `claim` holds again, with no failure counted, at the time

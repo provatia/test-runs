@@ -16,7 +16,6 @@ use crate::content::endpoints::{missing, read_failure};
 /// The place of a document, and the QTI identifier it declares.
 #[derive(Debug, Clone)]
 pub(crate) struct Place {
-    /// The root.
     pub(crate) root: RootId,
     /// The path of the document within it.
     pub(crate) path: String,

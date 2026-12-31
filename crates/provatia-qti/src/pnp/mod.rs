@@ -110,7 +110,8 @@ impl PnpDocument {
     }
 
     /// The languages the document asks an interface to use, as its
-    /// `language-of-interface` elements name them, in the order written.
+    /// `language-of-interface` elements name them, in the order written: none
+    /// where its `prohibit-set` names that support.
     ///
     /// ```
     /// use provatia_qti::pnp::PnpDocument;
@@ -124,7 +125,11 @@ impl PnpDocument {
     /// # Ok::<(), provatia_qti::DocumentError>(())
     /// ```
     pub fn interface_languages(&self) -> impl Iterator<Item = &str> {
-        self.content.iter().filter_map(|entry| match entry {
+        let supports = self.named_supports();
+        let prohibited =
+            supports.prohibits(SupportName::Language(LanguageSupport::LanguageOfInterface));
+        let entries = self.content.iter().filter(move |_| !prohibited);
+        entries.filter_map(|entry| match entry {
             PnpEntry::Support(Support::Language(LanguageSupport::LanguageOfInterface, mode)) => {
                 Some(mode.xml_lang.as_str().trim()).filter(|language| !language.is_empty())
             }

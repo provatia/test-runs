@@ -90,7 +90,8 @@ pub async fn refuse_invalid_query<E>(
 where
     E: From<RequestError> + IntoResponse,
 {
-    // The endpoint refuses a query that cannot be decoded.
+    // Every query is read as pairs of text, in which U+FFFD stands for what is
+    // not UTF-8.
     let given = Query::<Vec<(String, String)>>::try_from_uri(request.uri());
     let invalid = given.map_or_else(
         |_| Vec::new(),

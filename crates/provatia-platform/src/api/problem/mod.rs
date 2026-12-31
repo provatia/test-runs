@@ -300,302 +300,314 @@ impl From<QueryRejection> for ApiError {
     }
 }
 
-/// The stable, machine-readable condition of a problem. Each code has one
-/// status, and the codes are ordered by status.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-#[schema(as = ProblemCode)]
-pub(crate) enum Code {
-    /// The path or the query cannot be decoded, or the body cannot be received
-    /// whole, is not JSON within its bounds, or, as a list to import, is not
-    /// UTF-8.
-    MalformedRequest,
-    /// No secret of the kind the endpoint takes, or one that is unknown,
-    /// expired, or used.
-    Unauthenticated,
-    /// A sign-in is not accepted, whatever was wrong.
-    SignInFailed,
-    /// The staff session, or the platform credential, lacks the scope the
-    /// operation needs, which the problem names.
-    MissingScope,
-    /// The password or the one-time password a staff member confirms who they
-    /// are with, or changes their password with, is wrong, whichever it is.
-    ReauthenticationFailed,
-    /// The operation needs the staff member to have confirmed who they are
-    /// in the last minutes, and they have not.
-    ConfirmationRequired,
-    /// The operation is an administrator's, and the staff session's staff
-    /// member holds no administrator role.
-    AdministratorRequired,
-    /// No assignment of the staff member covers what the request acts on, in an
-    /// examination with rooms, or an administrator chose others to mark the
-    /// examination.
-    NotAssigned,
-    /// The operation is a staff member's own, as a signature, and the
-    /// request is a platform credential's.
-    StaffMemberRequired,
-    /// A changing request with a staff session comes from another origin
-    /// than the assessment platform's.
-    CrossOriginRequest,
-    /// The examination is taken in Safe Exam Browser, and the request does
-    /// not carry the hashes of its keys.
-    SafeExamBrowserRequired,
-    /// The operator has suspended the organisation in the kernel, or is
-    /// deleting its tenant, so nothing that needs the kernel is served.
-    OrganizationSuspended,
-    /// No endpoint or resource at the path, or an identifier of another type.
-    NotFound,
-    /// No endpoint at the path takes the request's method; `Allow` names
-    /// those that one takes.
-    MethodNotAllowed,
-    /// The body stopped arriving, or a short one did not arrive in time; the
-    /// request may be sent again.
-    RequestTimeout,
-    /// No password was set through the sign-in link, so no enrolment in
-    /// two-step verification starts.
-    PasswordNotSet,
-    /// No enrolment in two-step verification was started through the
-    /// sign-in link, so no code confirms one.
-    EnrollmentNotStarted,
-    /// Another staff member of the installation has the email address,
-    /// compared without regard to case.
-    EmailAddressInUse,
-    /// The change would leave the organisation without an active
-    /// administrator who has enrolled.
-    LastAdministrator,
-    /// The staff member is active, and the operation removes the name of one
-    /// who is deactivated.
-    StaffMemberActive,
-    /// The staff member's name is removed, after which they are not changed,
-    /// reset, or activated.
-    FormerStaffMember,
-    /// Another candidate record of the organisation has the reference.
-    ReferenceInUse,
-    /// Another group of the organisation has the name.
-    GroupNameInUse,
-    /// The organisation holds no photos of its candidates, and the
-    /// operation stores one.
-    PhotosOff,
-    /// The photo of an entry's candidate is shown only from 24 hours before
-    /// the opening of its examination until the close.
-    PhotoNotShown,
-    /// The examination is closed, or its end has passed, and the operation
-    /// needs it a draft or published.
-    ExaminationClosed,
-    /// The examination is published, and the operation needs it a draft.
-    ExaminationPublished,
-    /// The examination's `closes_at` has passed, or it is being closed, so
-    /// it admits no candidate to a new attempt.
-    AdmissionClosed,
-    /// The draft was changed while the kernel was asked for its delivery, or
-    /// what the candidates read while it was asked for a first release; or the
-    /// examination was closed as the withdrawal or the reinstatement of an
-    /// entry was asked for, which then needs something else; or what
-    /// an entry takes along to another examination, or the test that takes it,
-    /// was changed meanwhile.
-    ExaminationChanged,
-    /// The examination is a draft, and the operation needs it published.
-    ExaminationNotPublished,
-    /// The examination is not closed, and the operation needs it closed.
-    ExaminationNotClosed,
-    /// A candidate in the room may still start an attempt, or has not
-    /// finished one, and the operation needs the room to be over.
-    RoomNotFinished,
-    /// Fewer entries can be given another room than the request names.
-    TooFewEntries,
-    /// An attempt of the entry has a result that awaits a mark or a cohort
-    /// score, or is in progress, so its results are not released; or, of a
-    /// computation of cohort scores, an attempt awaits a mark.
-    ResultNotFinal,
-    /// The examination is being rescored, or the kernel is not known to have
-    /// accepted or refused a rescoring of it: no result of it counts, of which
-    /// a file is asked for or a choice made.
-    RescoringInProgress,
-    /// A computation of the examination's cohort scores is at work: no result
-    /// of it counts, of which a file is asked for, and no other is begun.
-    CohortScoringInProgress,
-    /// The examination states no cohort scores to compute.
-    NoCohortScores,
-    /// The candidate may read no result of the entry: none is released, or
-    /// the examination lets its candidates read none.
-    ResultsNotReleased,
-    /// The examination issues no score reports.
-    ReportsOff,
-    /// The report holds letters that none of the fonts of the documents has.
-    ReportNotPrintable,
-    /// The examination lets its candidates read their score alone, so none
-    /// reviews an attempt.
-    AttemptNotReviewable,
-    /// The candidate kept or cancelled the result already, and the choice
-    /// does not change.
-    ResultChosen,
-    /// No result of the entry awaits its candidate's choice: the examination
-    /// offers none, or it is closed.
-    ChoiceClosed,
-    /// Results of the examination are released, so what its candidates read
-    /// does not change.
-    ResultsReleased,
-    /// The examination opens later, at the problem's `opens_at`, and the
-    /// entry has no open attempt.
-    ExaminationNotOpen,
-    /// The configuration of Safe Exam Browser is served to staff from 30
-    /// minutes before the examination opens until it closes.
-    ConfigurationNotServed,
-    /// The examination is not taken in Safe Exam Browser, or is published
-    /// and its quit password was sealed under a key that is lost.
-    NoQuitPassword,
-    /// The entry has no open attempt, and has made as many attempts as the
-    /// examination allows.
-    AttemptLimitReached,
-    /// Staff terminated the entry's last attempt, so it makes no other.
-    AttemptTerminated,
-    /// The entry is not waiting for admission.
-    EntryNotWaiting,
-    /// The entry is waiting for admission, and the operation needs it not
-    /// to.
-    EntryWaiting,
-    /// An attempt of the entry is open, and the operation needs none to be.
-    AttemptOpen,
-    /// An attempt of the entry has started, and the operation needs none to
-    /// have.
-    AttemptStarted,
-    /// The candidate has begun or ended an attempt of the entry since the
-    /// client read it.
-    AttemptChanged,
-    /// The entry has no open attempt to intervene in.
-    NoOpenAttempt,
-    /// The attempt is suspended already.
-    AttemptSuspended,
-    /// The attempt is not suspended.
-    AttemptNotSuspended,
-    /// The grant names no timed unit of the test with a time limit.
-    NoTimeLimit,
-    /// The grant names a timed unit whose time is over for the attempt.
-    TimedUnitEnded,
-    /// The entry is not admitted, so it has no attempt to start or take.
-    EntryNotAdmitted,
-    /// The entry is admitted and its candidate has not started its attempt,
-    /// so it has none to take.
-    AttemptNotStarted,
-    /// Every attempt of the examination is suspended, so no candidate
-    /// starts one until they are resumed.
-    ExaminationSuspended,
-    /// The kernel refuses to start an attempt with the settings of the
-    /// examination or of the entry, which `errors` names, such as a value of
-    /// a context variable; staff correct them.
-    ExaminationSettingsRefused,
-    /// The test would present the attempt no question with the context values
-    /// of the examination and of the entry, or of the preview, so it does not
-    /// start: its candidate has chosen none of its parts, or those they chose
-    /// have closed.
-    NothingPresented,
-    /// The entry was moved to another examination, which `examination_title`
-    /// and `opens_at` name.
-    EntryMoved,
-    /// The entry is withdrawn, and its access code refused until it is
-    /// reinstated.
-    EntryWithdrawn,
-    /// The candidate record has an entry in the examination already.
-    EntryExists,
-    /// The examination states no start code, is not published, or is
-    /// outside the time its start code is released in.
-    StartCodeClosed,
-    /// No coordinator has released the examination's start code.
-    StartCodeNotReleased,
-    /// No response of the item awaits a mark from the marker.
-    NoResponseToMark,
-    /// The response is not reserved to the marker.
-    ResponseNotReserved,
-    /// The response awaits a mark, or the kernel its scores, and the
-    /// operation corrects one of them, or changes a mark.
-    ResponseNotSettled,
-    /// The marker's mark is one that only a correction changes: it stood as it
-    /// was recorded, or its result is released, a score of the response is
-    /// corrected, or a third marker has taken it for adjudication.
-    MarkStands,
-    /// Another test of the item bank has the QTI identifier.
-    QtiIdentifierInUse,
-    /// The test was imported, so it has no assembly to return or revise.
-    TestNotAssembled,
-    /// The assessment platform assembled the test, so its assembly is revised
-    /// where its questions change.
-    TestAssembled,
-    /// The test uses a file of its package that a version with other
-    /// questions would lack, or it is too large.
-    QuestionsNotExchangeable,
-    /// The test has a later version than the one whose questions are
-    /// exchanged.
-    TestChanged,
-    /// The section was imported, so it is no question set to return or
-    /// change.
-    NotAQuestionSet,
-    /// The version of the item holds what a question does not, which a
-    /// change of it as a question would lose.
-    QuestionNotEditable,
-    /// What `referenced_by` names uses the content, or a preview does that
-    /// is ending.
-    ContentInUse,
-    /// Events after the position are deleted; the problem's `position` is the
-    /// one to read after once the resources are read again.
-    PositionExpired,
-    /// The resource was changed since the client read it: its entity tag
-    /// is none the request's `If-Match` names.
-    PreconditionFailed,
-    /// The body is longer than the endpoint takes.
-    BodyTooLarge,
-    /// A package or a file did not arrive in the time the endpoint gives it,
-    /// so it is too long for the client's connection.
-    BodyTooSlow,
-    /// The body is not in the media type the endpoint takes.
-    UnsupportedMediaType,
-    /// Request fields are missing or invalid.
-    InvalidRequest,
-    /// A file of candidate records holds more rows than an import takes.
-    TooManyRows,
-    /// The idempotency key was used for another request.
-    IdempotencyKeyReused,
-    /// The password is the staff member's email address or a commonly used
-    /// password, compared without regard to case.
-    PasswordTooCommon,
-    /// The kernel refused a content package or an assembled test; the
-    /// problem says why.
-    InvalidContent,
-    /// The test version uses a feature the kernel does not deliver, which
-    /// the problem names.
-    ContentNotDeliverable,
-    /// A CAT engine or its token endpoint is at an address the kernel does
-    /// not call.
-    CatEngineRefused,
-    /// The item pool a CAT engine reports for an adaptive section differs
-    /// from the items the section references, which `errors` names.
-    ItemPoolMismatch,
-    /// The examination would have more entries than there are entry numbers.
-    TooManyEntries,
-    /// The examination, or its room, has more score reports than one document
-    /// holds.
-    TooManyReports,
-    /// No entry of a published or closed examination has the access code,
-    /// or its entry is withdrawn.
+provatia_api::named_values! {
+    /// The stable, machine-readable condition of a problem. Each code has one
+    /// status, and the codes are ordered by status.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     #[expect(
         clippy::enum_variant_names,
-        reason = "named as `specs/platform/admission` names the code"
+        reason = "`UnknownAccessCode` is named as `specs/platform/admission` names the code"
     )]
-    UnknownAccessCode,
-    /// The start code given is neither the current one nor the one before.
-    StartCodeWrong,
-    /// The change carries no `If-Match`, which every change by merge patch
-    /// needs.
-    PreconditionRequired,
-    /// The assessment platform failed; the request may be repeated.
-    InternalError,
-    /// A CAT engine or its token endpoint could not be reached, or did not
-    /// accept a call; the request may be repeated.
-    CatEngineFailed,
-    /// The database did not answer in time; the request may be repeated.
-    TemporarilyUnavailable,
-    /// The kernel did not answer, or answered with a failure of its own;
-    /// the request may be repeated.
-    KernelUnavailable,
+    pub(crate) enum Code(
+        "a problem code",
+        "The stable, machine-readable condition of a problem. Each code has one status, and the codes are ordered by status.",
+        as "ProblemCode",
+    ) {
+        /// The path or the query cannot be decoded, or the body cannot be received
+        /// whole, is not JSON within its bounds, or, as a list to import, is not
+        /// UTF-8.
+        MalformedRequest = "malformed_request",
+        /// No secret of the kind the endpoint takes, or one that is unknown,
+        /// expired, or used.
+        Unauthenticated = "unauthenticated",
+        /// A sign-in is not accepted, whatever was wrong.
+        SignInFailed = "sign_in_failed",
+        /// The staff session, or the platform credential, lacks the scope the
+        /// operation needs, which `detail` names.
+        MissingScope = "missing_scope",
+        /// The password or the one-time password a staff member confirms who they
+        /// are with, or changes their password with, is wrong, whichever it is.
+        ReauthenticationFailed = "reauthentication_failed",
+        /// The operation needs the staff member to have confirmed who they are, by
+        /// `POST /v1/me/confirmation`, within the last 10 minutes; nothing is
+        /// changed, and the request may be repeated after that with the same
+        /// `Idempotency-Key`.
+        ConfirmationRequired = "confirmation_required",
+        /// The operation is an administrator's, and the staff session's staff
+        /// member holds no administrator role.
+        AdministratorRequired = "administrator_required",
+        /// No assignment of the staff member covers what the request acts on, in an
+        /// examination with rooms, or an administrator chose others to mark the
+        /// examination.
+        NotAssigned = "not_assigned",
+        /// The operation is a staff member's own, as a signature, and the
+        /// request is a platform credential's.
+        StaffMemberRequired = "staff_member_required",
+        /// A changing request with a staff session comes from another origin
+        /// than the assessment platform's.
+        CrossOriginRequest = "cross_origin_request",
+        /// The examination is taken in Safe Exam Browser, and the request does not
+        /// carry the hashes of its keys; for an access code, `configuration` gives
+        /// where the browser reads the examination's configuration, unless it is
+        /// open with that already.
+        SafeExamBrowserRequired = "safe_exam_browser_required",
+        /// The operator has suspended the organisation in the kernel, or is deleting
+        /// its tenant, so nothing that needs the kernel is served; once it is
+        /// reinstated, the request may be repeated.
+        OrganizationSuspended = "organization_suspended",
+        /// No endpoint or resource at the path, or an identifier of another type.
+        NotFound = "not_found",
+        /// No endpoint at the path takes the request's method; `Allow` names
+        /// those that one takes.
+        MethodNotAllowed = "method_not_allowed",
+        /// The body stopped arriving, or a short one did not arrive in time; the
+        /// request may be sent again.
+        RequestTimeout = "request_timeout",
+        /// No password was set through the sign-in link, so no enrolment in
+        /// two-step verification starts.
+        PasswordNotSet = "password_not_set",
+        /// No enrolment in two-step verification was started through the
+        /// sign-in link, so no code confirms one.
+        EnrollmentNotStarted = "enrollment_not_started",
+        /// Another staff member of the installation has the email address,
+        /// compared without regard to case.
+        EmailAddressInUse = "email_address_in_use",
+        /// The change would leave the organisation without an active
+        /// administrator who has enrolled.
+        LastAdministrator = "last_administrator",
+        /// The staff member is active, and the operation removes the name of one
+        /// who is deactivated.
+        StaffMemberActive = "staff_member_active",
+        /// The staff member's name is removed, after which they are not changed,
+        /// reset, or activated.
+        FormerStaffMember = "former_staff_member",
+        /// Another candidate record of the organisation has the reference.
+        ReferenceInUse = "reference_in_use",
+        /// Another group of the organisation has the name.
+        GroupNameInUse = "group_name_in_use",
+        /// The organisation holds no photos of its candidates, and the
+        /// operation stores one.
+        PhotosOff = "photos_off",
+        /// The photo of an entry's candidate is shown only from 24 hours before
+        /// the opening of its examination until the close.
+        PhotoNotShown = "photo_not_shown",
+        /// The examination is closed, or its end has passed, and the operation
+        /// needs it a draft or published.
+        ExaminationClosed = "examination_closed",
+        /// The examination is published, and the operation needs it a draft.
+        ExaminationPublished = "examination_published",
+        /// The examination's `closes_at` has passed, or it is being closed, so
+        /// it admits no candidate to a new attempt.
+        AdmissionClosed = "admission_closed",
+        /// The draft was changed while the kernel was asked for its delivery, or
+        /// what the candidates read while it was asked for a first release; or the
+        /// examination was closed as the withdrawal or the reinstatement of an
+        /// entry was asked for, which then needs something else; or what an entry
+        /// takes along to another examination, or the test that takes it, or the
+        /// test or the cohort scores that a change was checked against, were
+        /// changed meanwhile.
+        ExaminationChanged = "examination_changed",
+        /// The examination is a draft, and the operation needs it published.
+        ExaminationNotPublished = "examination_not_published",
+        /// The examination is not closed, and the operation needs it closed.
+        ExaminationNotClosed = "examination_not_closed",
+        /// A candidate in the room may still start an attempt, or has not
+        /// finished one, and the operation needs the room to be over.
+        RoomNotFinished = "room_not_finished",
+        /// Fewer entries can be given another room than the request names.
+        TooFewEntries = "too_few_entries",
+        /// An attempt of the entry has a result that awaits a mark or a cohort
+        /// score, or is in progress, so its results are not released; or, of a
+        /// computation of cohort scores, an attempt awaits a mark.
+        ResultNotFinal = "result_not_final",
+        /// The examination is being rescored, or the kernel is not known to have
+        /// accepted or refused a rescoring of it: no result of it counts, of which
+        /// a file is asked for or a choice made.
+        RescoringInProgress = "rescoring_in_progress",
+        /// A computation of the examination's cohort scores is at work: no result
+        /// of it counts, of which a file is asked for, and no other is begun.
+        CohortScoringInProgress = "cohort_scoring_in_progress",
+        /// The examination states no cohort scores to compute.
+        NoCohortScores = "no_cohort_scores",
+        /// The candidate may read no result of the entry: none is released, or
+        /// the examination lets its candidates read none.
+        ResultsNotReleased = "results_not_released",
+        /// The examination issues no score reports.
+        ReportsOff = "reports_off",
+        /// The report holds letters that none of the fonts of the documents has.
+        ReportNotPrintable = "report_not_printable",
+        /// The examination lets its candidates read their score alone, so none
+        /// reviews an attempt.
+        AttemptNotReviewable = "attempt_not_reviewable",
+        /// The candidate kept or cancelled the result already, and the choice
+        /// does not change.
+        ResultChosen = "result_chosen",
+        /// No result of the entry awaits its candidate's choice: the examination
+        /// offers none, or it is closed.
+        ChoiceClosed = "choice_closed",
+        /// Results of the examination are released, so what its candidates read
+        /// does not change.
+        ResultsReleased = "results_released",
+        /// The examination opens later, at the problem's `opens_at`, and the
+        /// entry has no open attempt.
+        ExaminationNotOpen = "examination_not_open",
+        /// The configuration of Safe Exam Browser is served to staff from 30
+        /// minutes before the examination opens until it closes.
+        ConfigurationNotServed = "configuration_not_served",
+        /// The examination is not taken in Safe Exam Browser, or is published
+        /// and its quit password was sealed under a key that is lost.
+        NoQuitPassword = "no_quit_password",
+        /// The entry has no open attempt, and has made as many attempts as the
+        /// examination allows.
+        AttemptLimitReached = "attempt_limit_reached",
+        /// Staff terminated the entry's last attempt, so it makes no other.
+        AttemptTerminated = "attempt_terminated",
+        /// The entry is not waiting for admission.
+        EntryNotWaiting = "entry_not_waiting",
+        /// The entry is waiting for admission, and the operation needs it not
+        /// to.
+        EntryWaiting = "entry_waiting",
+        /// An attempt of the entry is open, and the operation needs none to be.
+        AttemptOpen = "attempt_open",
+        /// An attempt of the entry has started, and the operation needs none to
+        /// have.
+        AttemptStarted = "attempt_started",
+        /// The candidate has begun or ended an attempt of the entry since the
+        /// client read it.
+        AttemptChanged = "attempt_changed",
+        /// The entry has no open attempt to intervene in.
+        NoOpenAttempt = "no_open_attempt",
+        /// The attempt is suspended already.
+        AttemptSuspended = "attempt_suspended",
+        /// The attempt is not suspended.
+        AttemptNotSuspended = "attempt_not_suspended",
+        /// The grant names no timed unit of the test with a time limit.
+        NoTimeLimit = "no_time_limit",
+        /// The grant names a timed unit whose time is over for the attempt.
+        TimedUnitEnded = "timed_unit_ended",
+        /// The entry is not admitted, so it has no attempt to start or take.
+        EntryNotAdmitted = "entry_not_admitted",
+        /// The entry is admitted and its candidate has not started its attempt,
+        /// so it has none to take.
+        AttemptNotStarted = "attempt_not_started",
+        /// Every attempt of the examination is suspended, so no candidate
+        /// starts one until they are resumed.
+        ExaminationSuspended = "examination_suspended",
+        /// The kernel refuses to start an attempt with the settings of the
+        /// examination or of the entry, which `errors` names, such as a value of
+        /// a context variable; staff correct them.
+        ExaminationSettingsRefused = "examination_settings_refused",
+        /// The test would present the attempt no question with the context values
+        /// of the examination and of the entry, or of the preview, so it does not
+        /// start: its candidate has chosen none of its parts, or those they chose
+        /// have closed.
+        NothingPresented = "nothing_presented",
+        /// The entry was moved to another examination, which `examination_title`
+        /// and `opens_at` name.
+        EntryMoved = "entry_moved",
+        /// The entry is withdrawn, and its access code refused until it is
+        /// reinstated.
+        EntryWithdrawn = "entry_withdrawn",
+        /// The candidate record has an entry in the examination already.
+        EntryExists = "entry_exists",
+        /// The examination states no start code, is not published, or is
+        /// outside the time its start code is released in.
+        StartCodeClosed = "start_code_closed",
+        /// No coordinator has released the examination's start code.
+        StartCodeNotReleased = "start_code_not_released",
+        /// No response of the item awaits a mark from the marker.
+        NoResponseToMark = "no_response_to_mark",
+        /// The response is not reserved to the marker.
+        ResponseNotReserved = "response_not_reserved",
+        /// The response awaits a mark, or the kernel its scores, and the
+        /// operation corrects one of them, or changes a mark.
+        ResponseNotSettled = "response_not_settled",
+        /// The marker's mark is one that only a correction changes: it stood as it
+        /// was recorded, or its result is released, a score of the response is
+        /// corrected, or a third marker has taken it for adjudication.
+        MarkStands = "mark_stands",
+        /// Another test of the item bank has the QTI identifier.
+        QtiIdentifierInUse = "qti_identifier_in_use",
+        /// The test was imported, so it has no assembly to return or revise.
+        TestNotAssembled = "test_not_assembled",
+        /// The assessment platform assembled the test, so its assembly is revised
+        /// where its questions change.
+        TestAssembled = "test_assembled",
+        /// The test uses a file of its package that a version with other
+        /// questions would lack, or it is too large.
+        QuestionsNotExchangeable = "questions_not_exchangeable",
+        /// The test has a later version than the one whose questions are
+        /// exchanged.
+        TestChanged = "test_changed",
+        /// The section was imported, so it is no question set to return or
+        /// change.
+        NotAQuestionSet = "not_a_question_set",
+        /// The version of the item holds what a question does not, which a
+        /// change of it as a question would lose.
+        QuestionNotEditable = "question_not_editable",
+        /// What `referenced_by` names uses the content, or, where it names
+        /// nothing, a preview, which is now ended, or a deleted examination does,
+        /// for some seconds more.
+        ContentInUse = "content_in_use",
+        /// Events after the position are deleted; the problem's `position` is the
+        /// one to read after once the resources are read again.
+        PositionExpired = "position_expired",
+        /// The resource was changed since the client read it: its entity tag
+        /// is none the request's `If-Match` names.
+        PreconditionFailed = "precondition_failed",
+        /// The body is longer than the endpoint takes.
+        BodyTooLarge = "body_too_large",
+        /// A package or a file did not arrive in the time the endpoint gives it,
+        /// so it is too long for the client's connection.
+        BodyTooSlow = "body_too_slow",
+        /// The body is not in the media type the endpoint takes.
+        UnsupportedMediaType = "unsupported_media_type",
+        /// Request fields are missing or invalid; `errors` names each.
+        InvalidRequest = "invalid_request",
+        /// A file to import holds more than 10,000 rows.
+        TooManyRows = "too_many_rows",
+        /// The idempotency key was used for another request.
+        IdempotencyKeyReused = "idempotency_key_reused",
+        /// The password is commonly used, or made of names known of the staff
+        /// member, compared without regard to case.
+        PasswordTooCommon = "password_too_common",
+        /// The kernel refused a content package or an assembled test; the problem
+        /// says why.
+        InvalidContent = "invalid_content",
+        /// The test version uses a feature the kernel does not deliver, which
+        /// the problem names.
+        ContentNotDeliverable = "content_not_deliverable",
+        /// A CAT engine or its token endpoint is at an address the kernel does
+        /// not call.
+        CatEngineRefused = "cat_engine_refused",
+        /// The item pool a CAT engine reports for an adaptive section differs
+        /// from the items the section references, which `errors` names.
+        ItemPoolMismatch = "item_pool_mismatch",
+        /// The examination would have more than 999,999 entries.
+        TooManyEntries = "too_many_entries",
+        /// The examination, or its room, has more than the 10,000 score reports that
+        /// one document holds.
+        TooManyReports = "too_many_reports",
+        /// No entry of a published or closed examination has the access code,
+        /// or its entry is withdrawn.
+        UnknownAccessCode = "unknown_access_code",
+        /// The start code given is neither the current one nor the one before.
+        StartCodeWrong = "start_code_wrong",
+        /// The change carries no `If-Match`, which every change by merge patch
+        /// needs.
+        PreconditionRequired = "precondition_required",
+        /// The assessment platform failed; the request may be repeated.
+        InternalError = "internal_error",
+        /// A CAT engine or its token endpoint could not be reached, or did not
+        /// accept a call; the request may be repeated.
+        CatEngineFailed = "cat_engine_failed",
+        /// The assessment platform cannot serve the request now; it may be repeated
+        /// after the seconds of its `Retry-After`.
+        TemporarilyUnavailable = "temporarily_unavailable",
+        /// The kernel did not answer, failed, or stayed busy, also when it was asked
+        /// again for up to 30 seconds; the request may be repeated.
+        KernelUnavailable = "kernel_unavailable",
+    }
 }
 
 impl Code {

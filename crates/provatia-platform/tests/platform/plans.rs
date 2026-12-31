@@ -315,13 +315,14 @@ fn lists_of_an_examination() -> Vec<FilteredList> {
 /// `plans` without their scans of the tables whose rows are too few for an
 /// index: the 100 examinations, and their rescorings, the computations of
 /// their cohort scores, and the deletions of them under way, of which there is
-/// none.
+/// none, and the queue, with a row for each kind of work of an organisation.
 fn without_small_tables(plans: &[String]) -> String {
     let small = [
         "examinations",
         "rescorings",
         "cohort_computations",
         "examination_deletions",
+        "queued_work",
     ];
     small.iter().fold(plans.join("\n"), |plan, table| {
         plan.replace(&format!("Seq Scan on {table}"), "")

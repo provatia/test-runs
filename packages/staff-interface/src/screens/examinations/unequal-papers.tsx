@@ -43,13 +43,17 @@ export function UnequalPapersNotice({
   const { unequalPapers: words } = useStrings();
   const navigate = useNavigate();
   // What the presses before have done, from which the next goes on: one that
-  // began again would take the version stored for that of a colleague.
-  const done = useRef<{ body?: object; version?: number }>({});
+  // began again would take the version stored for that of a colleague. What
+  // was done of another test, which the draft had before, counts no more.
+  const done = useRef<{ test?: string; body?: object; version?: number }>({});
   const { id, test, test_version: offered, paper_points: points } = examination;
   if (points === undefined) {
     return null;
   }
   const even = async () => {
+    if (done.current.test !== test) {
+      done.current = { test };
+    }
     const { current: begun } = done;
     if (begun.body === undefined) {
       const held = await evening.send<AssembledTest>(

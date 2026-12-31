@@ -53,8 +53,8 @@ function widthIn(block: Element, content: Element): number {
  * a Mac shows a scrollbar before it is used; the page around it stays as wide
  * as the screen, and nothing lies over it (`specs/player/rendering` "Content
  * wider than its column"). Content that has room is shown as it is without the
- * component. A formula in running text, which `isInline` tells, stands on a line
- * of its own while it is too wide.
+ * component. A formula in running text, which `isInline` tells, stands on a
+ * line of its own while it is too wide.
  */
 class ProvatiaWideContent extends LocalizedElement {
   static override properties = {
@@ -78,13 +78,15 @@ class ProvatiaWideContent extends LocalizedElement {
         /* A swipe past its end would leave the page. */
         overscroll-behavior-x: contain;
       }
-      /* Within, where the region cannot cut it off. */
+      /* Within, with its band, where the region cuts neither off. */
       #region:focus-visible {
         outline-offset: calc(-1 * var(--provatia-semantic-size-focus-width));
-        box-shadow: none;
+        box-shadow: inset 0 0 0 var(--provatia-semantic-size-halo-default)
+          var(--provatia-semantic-color-surface-default);
       }
       #more {
         display: block;
+        background: var(--provatia-semantic-color-surface-default);
         color: var(--provatia-semantic-color-text-muted);
         font-family: var(--provatia-semantic-font-family-body);
         font-size: var(--provatia-semantic-font-size-small);
@@ -93,10 +95,8 @@ class ProvatiaWideContent extends LocalizedElement {
     `,
   ];
 
-  /** Whether the content stands in running text. */
   declare isInline: boolean;
 
-  /** Whether the content is wider than its room. */
   declare isWide: boolean;
 
   // A frame later, since a look changes the size of what is observed.

@@ -88,12 +88,12 @@ export function inItsRange(
 /**
  * `held` as `language` writes it, with each of its decimals, of which a score
  * is shown 3 at most. The last of the 17 digits that a sum of decimals may
- * leave are not its own.
+ * leave are not its own; those of a whole number are.
  */
 function inFull(held: number, language: Language): string {
   return new Intl.NumberFormat(language, {
     maximumFractionDigits: 20,
-  }).format(Number(held.toPrecision(15)));
+  }).format(Number.isInteger(held) ? held : Number(held.toPrecision(15)));
 }
 
 /** The words for a truth value. */

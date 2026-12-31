@@ -143,6 +143,10 @@ Counting a release SHALL state, until every result is released, the three questi
 - **WHEN** 25 candidates sat an examination
 - **THEN** counting its release states no question, and the examination does not say that any are counted
 
+#### Scenario: Questions that not everyone opened
+- **WHEN** 100 candidates opened one question, which 5 of them answered right, and 31 opened three others, each of which 14 answered right
+- **THEN** counting the release states the question of the 100 first
+
 #### Scenario: Release counted before the answers are
 - **WHEN** an administrator counts the release within the second in which the examination closed
 - **THEN** no question is stated, and the examination says that its right answers are being counted
@@ -336,6 +340,10 @@ In an examination whose `marker_comments_shown` is true, a released result SHALL
 #### Scenario: Comments of two markers and an adjudicator
 - **WHEN** two markers record 2 and 5 for a response, a third settles it with 4, and each writes a comment
 - **THEN** the candidate reads the third comment alone
+
+#### Scenario: Adjudicator without a comment
+- **WHEN** two markers record 2 and 5 for a response, each with a comment, and a third settles it with 4 and writes none
+- **THEN** the candidate reads no comment
 
 #### Scenario: Comment of the first marker alone
 - **WHEN** two markers record 4 and 4 for a response, and only the first writes a comment

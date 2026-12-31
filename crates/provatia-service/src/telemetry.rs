@@ -52,9 +52,9 @@ const OTHER_METHOD: &str = "_OTHER";
 /// than holding it.
 const EXPORT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// The timeout of one export request: the OpenTelemetry SDK's default
-/// export timeout, which the standard timeout variables extend to bound an
-/// export's retries.
+/// The timeout of one export request: as long as the OTLP exporter gives an
+/// export with its retries where no standard timeout variable is set
+/// (`OTEL_EXPORTER_OTLP_TIMEOUT_DEFAULT`).
 const EXPORT_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The duration of each request, which also counts requests by operation
@@ -258,8 +258,9 @@ pub fn trace_headers() -> HeaderMap {
 /// Observes a request: a span for it, a child of the trace context its
 /// headers carry, its duration in the request histogram, and a log record,
 /// which names the span, with its method, route, status, duration, tenant,
-/// and actor, and the [`RefusalCode`] of its response. The route template
-/// stands for the path, which may hold a signed grant, a bearer capability.
+/// actor, and attempt, and the [`RefusalCode`] of its response. The route
+/// template stands for the path, which may hold a signed grant, a bearer
+/// capability.
 /// A request dropped before its response, as when its client closes the
 /// connection or the grace period of a shutdown ends, is observed when it is
 /// dropped, with no status and the error `aborted`.

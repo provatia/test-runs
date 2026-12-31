@@ -281,8 +281,10 @@ async fn the_configuration_lets_candidates_choose_a_file_where_a_question_asks_f
 
     for (published, is_allowed) in [(&with_upload, true), (&without, false)] {
         let xml = configuration(published).await;
-        let uploads = format!("<key>allowUploads</key><{is_allowed}/>");
-        assert!(xml.contains(&uploads), "{uploads}: {xml}");
+        for key in ["allowUploads", "allowCustomDownUploadLocation"] {
+            let setting = format!("<key>{key}</key><{is_allowed}/>");
+            assert!(xml.contains(&setting), "{setting}: {xml}");
+        }
     }
 }
 

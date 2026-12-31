@@ -71,15 +71,17 @@ export class AttemptCompletedEvent extends Event {
 }
 
 /**
- * A failure of the attempt, dispatched once for each new one, or of a move,
- * an end, a play, or a comment's save the candidate asked for, other than
- * the kernel's refusal of a comment, which the comment shows. When `error`
- * is a `ProblemError` with status 401, the kernel refused the candidate
- * session token, and a host that obtains a new candidate session token
- * gives it to the player. After a failed move or end the attempt is as the
- * kernel has it, and the candidate may ask again. Any other error is one
- * the attempt's `Snapshot.failure` describes, a failure to open the
- * attempt, as `isOpening` says, or content a component cannot show.
+ * A failure of the attempt, which its `Snapshot.failure` describes, dispatched
+ * once for each new one; a failure to open the attempt, as `isOpening` says;
+ * one of a move, a submission, an end, a break, a play, or the save of a
+ * comment or a highlight that the candidate asked for; or content that a
+ * component cannot show, or code that does not load. A refusal that the player
+ * explains to the candidate is none: that of a comment or a break, and that of
+ * a move, a submission, or an end which waits for time, for an answer, or for
+ * one to be changed. When `error` is a `ProblemError` with status 401, the
+ * kernel refused the candidate session token, and a host that obtains a new
+ * candidate session token gives it to the player. After a failed move or end
+ * the attempt is as the kernel has it, and the candidate may ask again.
  *
  * @example
  * ```ts

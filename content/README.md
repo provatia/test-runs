@@ -7,17 +7,17 @@ QTI content packages written for this repository, stored unpacked. Each director
 | Command | Does |
 |---|---|
 | `conformance/validate-documents.sh content` | Validates every QTI document against the QTI 3.0.1 XSD and every manifest against the QTI 3 content package manifest XSD |
-| `pnpm generate-sample-items` | Copies the files of `sample/` from the rendering fixtures they come from, which `sample/imsmanifest.xml` names by their paths |
+| `pnpm copy-sample-files` | Copies the pictures, the sound, and the modules of `sample/` from the rendering fixtures they come from, which `sample/imsmanifest.xml` names by their paths |
 | `pnpm generate-media` | Draws the tone of `operations/`, among the [media of the fixtures](../conformance/README.md#commands) |
 
-`pnpm test` runs `test/`, which checks that the committed files of `sample/` hold what their script copies.
+`pnpm test` runs `test/`, which checks that the committed files of `sample/` hold what their script copies, and that its questions have their points.
 
 ## Packages
 
 | Package | Holds what the others do not |
 |---|---|
 | `planets/` | The least that every part of Provatia runs: choice items, a score, and images and a stylesheet shared through dependencies |
-| `sample/` | An item of each standard interaction and a portable custom interaction, copied byte for byte from the rendering fixtures: what the [local start](../README.md#run-the-whole-system-locally) offers to answer |
+| `sample/` | An item of each standard interaction and a portable custom interaction, each after the rendering fixture whose path it has: what the [local start](../README.md#run-the-whole-system-locally) offers to answer |
 | `operations/` | Uploads, plays, comments, feedback, solutions, and validated responses |
 | `moons/` | The example of the player guide's [Portable custom interactions](../docs/player.md#portable-custom-interactions) |
 | `portable/` | Two modules that test the frame of a portable custom interaction |
@@ -35,7 +35,7 @@ Navigation is nonlinear and submission individual where the table names no other
 | Test | Presents | Of note |
 |---|---|---|
 | `planets` | Three choice items | Sums the item scores into `SCORE`, declared with a normal maximum of 3 |
-| `sample` | Every item of `sample/` | Submitted individually, so that the end-attempt interaction of `END_ATTEMPT` can submit its item |
+| `sample` | Every item of `sample/` | A point for each of the 16 that have one answer, summed into `SCORE`. Submitted individually, so that the end-attempt interaction of `END_ATTEMPT` can submit its item |
 | `sample-simultaneous`, submitted simultaneously | `END_ATTEMPT` | The interaction submits nothing |
 | `operations-mars` | The five [items](#items-of-operations) of `operations/` | Open to comments, with feedback and solutions shown, and test feedback at its end |
 | `operations-linear`, linear | `I5`, then `I2` | Moving on submits `I5`, which its validation may refuse |

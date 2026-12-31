@@ -15,6 +15,7 @@ import { userEvent } from "vitest/browser";
 import { itemMarkup } from "../../../samples/items.ts";
 import { labelsOf } from "../../accessibility-tree.ts";
 import { partOf, placeInteraction, type Placement } from "../../placed-item.ts";
+import { resizeViewport } from "../../viewport.ts";
 
 /** A slider from 0 to 10 with a step of 2, bound to an integer. */
 const MOONS = itemMarkup(
@@ -242,6 +243,47 @@ test("the scale names its ends alone where the labels of its steps have no room"
   );
   expect(scaleOf(component)).toEqual(["0", "100"]);
 });
+
+/**
+ * player/rendering#Labels of a scale in larger text
+ */
+test.each([
+  ["along the line", 'lower-bound="100" upper-bound="900" step="100"'],
+  [
+    "down the page",
+    'lower-bound="0" upper-bound="10" step="1" orientation="vertical"',
+  ],
+])(
+  "the labels of a scale %s that ran into one another in larger text give way to its ends, and are back in smaller text",
+  async (_, attributes) => {
+    await resizeViewport(360, 800);
+    const { component } = await placeRange(
+      slider(`${attributes} step-label="true"`),
+    );
+    const steps = scaleOf(component);
+    expect(steps.length).toBeGreaterThan(8);
+    const ends = [steps[0], steps.at(-1)];
+    for (const [times, shown] of [
+      [2, ends],
+      [1, steps],
+      [1.5, ends],
+    ] as const) {
+      component.style.setProperty(
+        "--provatia-semantic-font-size-small",
+        `${String(14 * times)}px`,
+      );
+      component.style.fontSize = `${String(16 * times)}px`;
+      // WebKit on Linux may draw no frame, and so observe no size, until the
+      // page asks for one.
+      await expect
+        .poll(async () => {
+          await new Promise(requestAnimationFrame);
+          return scaleOf(component);
+        })
+        .toEqual(shown);
+    }
+  },
+);
 
 test("the bounds of an integer are rounded away from the values between them", async () => {
   const { range } = await placeRange(

@@ -163,7 +163,6 @@ impl Joined {
 /// of their numbers, from 1, each from its word `obj` on, and its trailer.
 type Parts<'a> = (&'a [u8], Vec<&'a [u8]>, &'a [u8]);
 
-/// The parts of `document`.
 fn read(document: &[u8]) -> Option<Parts<'_>> {
     let end = document.windows(9).rposition(|word| word == b"startxref")?;
     let start = integer(Tokens(&document[end..]).nth(2)?)?;

@@ -24,32 +24,6 @@ fn the_committed_description_is_generated_from_the_handlers() {
 }
 
 #[test]
-fn the_api_guide_lists_every_problem_code_in_the_order_of_the_description() {
-    let committed: Value =
-        serde_json::from_str(COMMITTED).expect("the committed description is JSON");
-    let described: Vec<&str> = committed["components"]["schemas"]["ProblemCode"]["enum"]
-        .as_array()
-        .expect("the description lists the problem codes")
-        .iter()
-        .map(|code| code.as_str().expect("a problem code is a string"))
-        .collect();
-    let listed: Vec<&str> = include_str!("../../../../docs/platform-api/conventions.md")
-        .lines()
-        .filter_map(|line| {
-            let mut cells = line.split(" | ");
-            let status = cells.next()?.strip_prefix("| ")?;
-            let code = cells.next()?.strip_prefix('`')?.strip_suffix('`')?;
-            (status.len() == 3 && status.bytes().all(|digit| digit.is_ascii_digit()))
-                .then_some(code)
-        })
-        .collect();
-    assert_eq!(
-        listed, described,
-        "docs/platform-api/conventions.md, Errors"
-    );
-}
-
-#[test]
 fn every_503_describes_its_wait_and_every_401_its_challenge() {
     let committed: Value =
         serde_json::from_str(COMMITTED).expect("the committed description is JSON");

@@ -568,10 +568,10 @@ kill_tree() {
 # certificate too, and not before, and each candidate goes on. With a copy of
 # the certificate, it asks no authority for another, and it finds the
 # services, though no name leads to this machine. Until the operator has
-# confirmed, no service is there but PostgreSQL, no closed examination is
-# due, the events go on beyond those that anybody may have read, and no
-# other command changes the installation. The backup is as from before the LTI
-# tool was added.
+# confirmed, no service is there but PostgreSQL, no closed examination and no
+# photo is due, the events go on beyond those that anybody may have read, and
+# no other command changes the installation. The backup is as from before the
+# LTI tool was added.
 #
 # services/operations#Backup while candidates start
 # services/operations#Restoration on a new host
@@ -585,7 +585,9 @@ restore_backup() {
   local backup held issuer restoring
   ask_database provatia_platform "UPDATE organizations SET examination_retention_days = 30,
     examination_retention_set_at = now() - interval '1 year',
-    examination_retention_set_by = (SELECT staff_member_id FROM staff_members LIMIT 1)" >/dev/null
+    examination_retention_set_by = (SELECT staff_member_id FROM staff_members LIMIT 1);
+    INSERT INTO candidate_photos SELECT organization_id, candidate_record_id, '', now() - interval '1 year', now()
+      FROM candidate_records LIMIT 1" >/dev/null
   bounded "$COMMAND_TIMEOUT_SECONDS" installation stop lti-tool </dev/null
   ask_database postgres "DROP DATABASE provatia_lti" >/dev/null
   ask_database postgres "DROP ROLE provatia_lti_registration, provatia_lti_directory, provatia_lti" >/dev/null
@@ -634,8 +636,9 @@ restore_backup() {
   [ "$(installation ps --format '{{.Service}}' </dev/null)" = postgres ] ||
     fail "a service started before the operator confirmed: $(installation ps </dev/null)"
   [ "$(ask_database provatia_platform "SELECT examination_retention_set_at > now() - interval '1 hour' FROM organizations
+    UNION ALL SELECT min(due_at) > now() + interval '6 days' FROM candidate_photos
     UNION ALL SELECT last_value > 4294967296 FROM events_sequence_seq" | sort --unique)" = t ] ||
-    fail "closed examinations are due at the start, or events are recorded at positions that were read"
+    fail "closed examinations or photos are due at the start, or events are recorded at positions that were read"
   [ "$(ask_database provatia "SELECT last_value > 4294967296 FROM events_sequence_seq")" = t ] ||
     fail "the kernel records events at positions that were read"
   echo >&7

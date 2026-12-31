@@ -17,7 +17,6 @@ import {
 import { Listing } from "./listing.tsx";
 import { QuestionNote } from "./question-note.tsx";
 
-/** The search. */
 export function ItemSearch({
   topic = "",
   actionsOf,

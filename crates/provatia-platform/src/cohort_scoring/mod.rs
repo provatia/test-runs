@@ -35,6 +35,7 @@ pub(crate) mod standing_scale;
 
 use std::collections::{BTreeMap, HashMap};
 use std::pin::pin;
+use std::time::Duration;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_authoring::CohortScore;
@@ -64,10 +65,10 @@ pub(crate) const SCORER: &str = "cohort-scoring";
 /// Each attempt that a computation covers, with its entry and when it started.
 type Attempts = BTreeMap<AttemptId, (EntryId, OffsetDateTime)>;
 
-/// How long a computation holds its examination, past which a request may
-/// ask for another: longer than the 50 seconds after which the queue cuts
-/// its processing off.
-const RUNNING_TIME: time::Duration = time::Duration::seconds(60);
+/// How long a computation may take, since one cut off begins again with the
+/// first result. That of 5,000 attempts took 26 seconds on one CPU, which
+/// makes 9 minutes for 100,000. Chosen.
+pub(crate) const LONGEST_COMPUTATION: Duration = Duration::from_mins(30);
 
 /// The results a computation holds at once: with the scores of 160 items of
 /// four outcomes, one takes a megabyte.
@@ -137,7 +138,7 @@ pub async fn make_due(
              WHERE examination_id = ANY($1) AND state = 'closed' AND cohort_scores <> '[]'
              ORDER BY examination_id
              ON CONFLICT (organization_id, examination_id)
-             DO UPDATE SET running_until = NULL, ended_at = NULL, refusal = NULL,
+             DO UPDATE SET started_at = NULL, ended_at = NULL, refusal = NULL,
                            refused_item = NULL, refused_attempt = NULL, scale = NULL
              RETURNING examination_id
          )
@@ -281,7 +282,10 @@ pub(crate) async fn list(
                     SELECT FROM entries AS entry
                     WHERE entry.examination_id = computation.examination_id
                       AND entry.cohort_scores_due_at < 'infinity') AS due,
-                coalesce(running_until > now(), false) AS running, ended_at,
+                started_at IS NOT NULL AND EXISTS (
+                    SELECT FROM queued_work
+                    WHERE kind = 'cohort_scores' AND claimed_until > now()) AS running,
+                ended_at,
                 scale IS NOT NULL AS stands, refusal,
                 refused_item, refused_attempt
          FROM cohort_computations AS computation WHERE examination_id = ANY($1)",
@@ -364,9 +368,8 @@ struct Started {
     scores: Vec<CohortScore>,
     /// The completed attempts the scores cover.
     attempts: Attempts,
-    /// Until when it holds the examination, as stored, by which its end finds
-    /// whether another was made due since.
-    running_until: OffsetDateTime,
+    /// When it did, by which its end finds whether another was made due since.
+    at: OffsetDateTime,
 }
 
 /// Makes the due computation of `examination`, of `tenant`: once it waits for
@@ -394,8 +397,8 @@ async fn compute(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Ten
     let ended = sqlx::query(
         "UPDATE cohort_computations
          SET ended_at = now(), refusal = $2, refused_item = $3, refused_attempt = $4,
-             scale = $5, running_until = NULL, due_at = NULL
-         WHERE examination_id = $1 AND running_until = $6",
+             scale = $5, started_at = NULL, due_at = NULL
+         WHERE examination_id = $1 AND started_at = $6",
     )
     .bind(examination)
     .bind(refused.as_ref().map(|refused| refused.refusal))
@@ -406,7 +409,7 @@ async fn compute(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Ten
             .and_then(|refused| refused.attempt.as_ref().map(AttemptId::as_str)),
     )
     .bind(scale)
-    .bind(started.running_until)
+    .bind(started.at)
     .execute(&mut *transaction)
     .await?;
     if ended.rows_affected() == 0 {
@@ -449,7 +452,7 @@ async fn start(
         ready.and_then(|found| found.delivery.clone().map(|delivery| (found, delivery)))
     else {
         sqlx::query(
-            "UPDATE cohort_computations SET due_at = NULL, running_until = NULL
+            "UPDATE cohort_computations SET due_at = NULL, started_at = NULL
              WHERE examination_id = $1",
         )
         .bind(examination)
@@ -460,13 +463,12 @@ async fn start(
         return Ok(None);
     };
     let attempts = entries::list_completed_attempts(&mut transaction, examination, None).await?;
-    let running_until: OffsetDateTime = sqlx::query_scalar(
-        "UPDATE cohort_computations SET running_until = now() + make_interval(secs => $2)
+    let at: OffsetDateTime = sqlx::query_scalar(
+        "UPDATE cohort_computations SET started_at = now()
          WHERE examination_id = $1
-         RETURNING running_until",
+         RETURNING started_at",
     )
     .bind(examination)
-    .bind(RUNNING_TIME.as_seconds_f64())
     .fetch_one(&mut *transaction)
     .await?;
     transaction.commit().await?;
@@ -475,7 +477,7 @@ async fn start(
         test: scored_by(&found),
         scores: found.settings.cohort_scores,
         attempts: by_attempt(attempts),
-        running_until,
+        at,
     }))
 }
 

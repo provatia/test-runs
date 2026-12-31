@@ -14,7 +14,7 @@ import {
   shownTime,
   shownWindow,
 } from "../../../src/time/shown.ts";
-import { timeZoneName } from "../../../src/time/time-zone.ts";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 
 /** The time `hour` on the day `days` after Wednesday, 16 December 2026. */
 function at(days: number, hour: number): string {

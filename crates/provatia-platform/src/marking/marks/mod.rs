@@ -172,7 +172,6 @@ pub(crate) async fn list_counted(
 /// A mark that counts, as its own marker finds it.
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct OwnMark {
-    /// The mark.
     #[sqlx(flatten)]
     pub(crate) mark: Mark,
     /// Whether it stands, so that its marker changes it no more.
@@ -207,7 +206,6 @@ pub(crate) async fn load_own(
 /// with the response it marks.
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct LastMark {
-    /// The response.
     #[sqlx(rename = "response_id")]
     pub(crate) response: ResponseToMarkId,
     /// The key of its item, as the result names it.
@@ -322,7 +320,6 @@ pub(crate) struct ShownComment {
     /// items in an order of its own.
     #[sqlx(rename = "item_number", try_from = "HeldNumber")]
     pub(crate) number: Option<u32>,
-    /// The comment.
     pub(crate) comment: String,
     /// Whether a score of the response was corrected after it.
     pub(crate) corrected: bool,

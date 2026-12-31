@@ -183,15 +183,12 @@ provatia_api::named_values! {
     reason = "each holds of an examination or not, apart from the others"
 )]
 pub struct ExaminationSettings {
-    /// Its title.
     pub(crate) title: ExaminationTitle,
     /// The test it offers.
     #[serde(rename = "test_id")]
     #[sqlx(rename = "test_id")]
     pub(crate) test: TestId,
-    /// The version of the test it offers.
     pub(crate) test_version: i32,
-    /// Its window.
     #[serde(flatten)]
     #[sqlx(flatten)]
     pub(crate) window: Window,
@@ -220,7 +217,6 @@ pub struct ExaminationSettings {
     /// order; none when empty.
     #[sqlx(json)]
     pub(crate) part_schedule: Vec<ScheduledPart>,
-    /// The rooms it names.
     #[sqlx(json)]
     pub(crate) rooms: Vec<NamedRoom>,
     /// The minutes before the end of a time limit at which a candidate is
@@ -228,7 +224,6 @@ pub struct ExaminationSettings {
     pub(crate) time_warning_minutes: i32,
     /// The supports it offers every candidate, if any.
     pub(crate) offered_supports: Option<OfferedSupports>,
-    /// When its results are released.
     pub(crate) results_released: ResultsReleased,
     /// When its candidates read the solutions, where they read them.
     pub(crate) solutions_shown: Option<SolutionsShown>,
@@ -237,13 +232,11 @@ pub struct ExaminationSettings {
     /// The values of context variables its attempts start with.
     #[sqlx(try_from = "String")]
     pub(crate) context_values: ContextValues,
-    /// The cohort scores it states.
     #[sqlx(json)]
     pub(crate) cohort_scores: Vec<CohortScore>,
     /// How it ranks its entries, if it does.
     #[sqlx(json(nullable))]
     pub(crate) rank: Option<Rank>,
-    /// Whether its score board is on.
     pub(crate) score_board: bool,
     /// Whether each final result it releases is issued as a score report.
     pub(crate) score_reports: bool,

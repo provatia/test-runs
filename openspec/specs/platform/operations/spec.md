@@ -115,6 +115,13 @@ The assessment platform SHALL follow the event log of each organisation's tenant
 - **WHEN** another client of the tenant deletes the delivery of an examination, and the assessment platform then reads that the delivery was rescored and closed and that an attempt was completed
 - **THEN** the examination is closed, and the entry of the attempt is `completed`
 
+### Requirement: Read of events that fails
+The assessment platform SHALL repeat a read of an organisation's events that fails, or whose answer it cannot read, until it succeeds, after a wait that grows to 30 seconds, SHALL pass over no event, and SHALL apply the events of every other organisation meanwhile.
+
+#### Scenario: Page of events that cannot be read
+- **WHEN** the kernel answers each read of one organisation's events with half a page, and that of another organisation's with a whole one
+- **THEN** the events of the second are applied, and the page of the first is asked for again
+
 ### Requirement: Kernel events no longer held
 When the kernel refuses the stored position, the events after it deleted (`specs/kernel/events` "Events kept for 90 days"), the assessment platform SHALL read the kernel's deliveries and results, complete each completed attempt with its responses to mark and its `result.finalized` event, close each examination whose delivery is closed or deleted, ask again for each unfinished erasure, and follow the log from the refusal's position.
 

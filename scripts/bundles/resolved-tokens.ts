@@ -10,6 +10,7 @@ const KEPT = new Set(
     "size-14",
     "size-16",
     "size-24",
+    "size-28",
     "line-height-tight",
     "line-height-snug",
     "line-height-normal",

@@ -88,7 +88,6 @@ function offering(
   };
 }
 
-/** What is entered of an examination. */
 interface EnteredExamination {
   readonly settings: Settings;
   readonly test: Test | undefined;
@@ -120,7 +119,6 @@ function usualTitleOf({ test, takers }: EnteredExamination): string {
     : whole;
 }
 
-/** How an examination is saved. */
 const SAVING = {
   requestOf: (entered: EnteredExamination) => {
     const { settings: given, created } = entered;

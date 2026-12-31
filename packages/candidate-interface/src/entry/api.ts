@@ -50,7 +50,6 @@ async function request<Value>(
   return platformRequest(method, path, await ofCandidate(options));
 }
 
-/** Enters with `accessCode`. */
 export function enter(
   accessCode: string,
   signal: AbortSignal,

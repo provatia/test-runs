@@ -1,10 +1,9 @@
 /**
- * The presentation a candidate's PNP document asks for, as the stylesheets
- * the item renderer adopts. Its values are those the document states, as
- * the shared CSS classes of QTI 3 hold the values their document states,
- * so `scripts/check-component-styles.ts` does not read this module: the
- * zoom amounts, the colours, the fonts, and the sizes and spacings the
- * candidate's document gives, over the design tokens of the theme.
+ * The presentation that the supports turned on for a candidate ask for, as the
+ * stylesheets that a component adopts. Its zoom amounts, colours, fonts, sizes,
+ * and spacings are those that the PNP document or the candidate gives, over the
+ * design tokens of the theme, so `scripts/check-component-styles.ts` does not
+ * read this module.
  */
 import { sheetOf } from "../content/content-styles.js";
 import { type ActiveSupports, elementOf } from "./active-supports.js";
@@ -35,6 +34,10 @@ const FONT_SIZES: readonly (readonly [string, string])[] = [
   [
     "--provatia-semantic-font-size-question",
     "--provatia-primitive-font-size-24",
+  ],
+  [
+    "--provatia-semantic-font-size-heading",
+    "--provatia-primitive-font-size-28",
   ],
 ];
 
@@ -68,25 +71,23 @@ const GENERIC_FAMILIES: Readonly<Record<GenericFontFace, string>> = {
 };
 
 /**
- * The rules the item renderer adopts for the supports turned on: those of
- * its own root, where its host and its layout are, which the modal
- * feedback's root adopts too, and those of every root that holds content,
- * its own included.
+ * The rules a component adopts for the supports turned on: those of its own
+ * root, where its host and its layout are, and those of every root that holds
+ * content, its own included where it does.
  */
 export interface PnpPresentation {
   readonly own: CSSStyleSheet;
   readonly content: CSSStyleSheet;
 }
 
-/** `text` as a string of CSS, quoted, with its quotes and backslashes escaped. */
+/** `text` as a quoted string of CSS. */
 function cssString(text: string): string {
   return `"${text.replaceAll(/["\\]/g, (character) => `\\${character}`)}"`;
 }
 
 /**
- * The colours of the text and of what is drawn in ink with it, each a
- * semantic token that takes the colour the candidate's document gives the
- * foreground.
+ * The semantic colours of the text and of what is drawn in ink with it, which
+ * take the foreground that the supports ask for.
  */
 const FOREGROUND_COLORS = [
   "text-default",
@@ -97,7 +98,7 @@ const FOREGROUND_COLORS = [
   "selected-border",
 ];
 
-/** The semantic colours that take the background the document gives. */
+/** The semantic colours that take the background that the supports ask for. */
 const BACKGROUND_COLORS = [
   "surface-default",
   "surface-sunken",
@@ -105,10 +106,6 @@ const BACKGROUND_COLORS = [
   "text-on-action",
 ];
 
-/**
- * The declarations that give the theme's semantic tokens the colours
- * `supports` ask for.
- */
 function colorDeclarations(supports: ActiveSupports): string[] {
   const { foreground, background } = supportColors(supports);
   // Important, so that they stand over those of the variant named on the host,
@@ -126,10 +123,10 @@ function colorDeclarations(supports: ActiveSupports): string[] {
 }
 
 /**
- * The declarations of the item renderer's host that `appearance` and the
+ * The declarations of a component's host that `appearance` and the
  * magnification of text by `textZoom` ask for: the font, its sizes, and the
- * spacing of letters, words, and lines, the font and its sizes given to the
- * theme's semantic tokens.
+ * heights of lines through the semantic tokens of the theme, and the spacing of
+ * letters and words.
  */
 function appearanceDeclarations(
   appearance: TextSettings | undefined,
@@ -174,9 +171,8 @@ function appearanceDeclarations(
 }
 
 /**
- * How many times its size `magnification` shows the content of the kind
- * `content` that `supports` ask for, where the document says: all of it, its
- * text, or what is no text.
+ * How many times its size the support `magnification` shows all content, its
+ * text, or what of it is no text, where its settings say.
  */
 export function zoomOf(
   supports: ActiveSupports,

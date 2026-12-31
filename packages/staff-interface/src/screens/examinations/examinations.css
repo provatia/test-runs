@@ -335,7 +335,7 @@
     display: block;
   }
 
-  /* A photo of three by four beside the QR code, as large as it. */
+  /* A photo of three by four beside the QR code, as wide as it. */
   .staff-slips .staff-slip-photo {
     aspect-ratio: 3 / 4;
     object-fit: cover;

@@ -2,6 +2,7 @@ import { FIELD } from "@provatia/tokens/parts/field";
 import { css, html, nothing, type PropertyValues } from "lit";
 
 import { INPUT_WIDTH_CHARACTERS } from "../content/shared-css.js";
+import { typedDirection } from "../content/typed-direction.js";
 import { exposeAria } from "./aria.js";
 import { FIELD_STATES } from "./field-interaction.js";
 import {
@@ -195,6 +196,7 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
       part="field"
       class="provatia-field-control"
       type="text"
+      dir=${typedDirection(this.texts[0] ?? "")}
       size=${length ?? nothing}
       placeholder=${placeholder ?? nothing}
       aria-labelledby=${this.isNamed ? nothing : "answer-label"}

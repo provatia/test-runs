@@ -17,7 +17,6 @@ export interface NamedPhoto {
   readonly candidate: ListedCandidateRecord;
 }
 
-/** A file that is left out. */
 export interface LeftOutFile {
   readonly file: string;
   /** Why it is, in `words`. */

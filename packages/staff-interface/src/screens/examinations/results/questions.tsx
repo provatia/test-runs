@@ -230,7 +230,8 @@ function Opened({
 }): ReactNode {
   const words = examinationsStrings.useStrings().results;
   const { attempt, examination } = result;
-  const { comment, marks, title, not_rescored: notRescored } = item;
+  const { comment, marks, marked_labels: labels = {}, title } = item;
+  const { not_rescored: notRescored } = item;
   const mayChange = scopes.includes("results:write");
   return (
     <>
@@ -255,7 +256,13 @@ function Opened({
         </dl>
       )}
       {marks === undefined ? null : (
-        <Marks question={name} given={marks} names={names} heading="h3" />
+        <Marks
+          question={name}
+          given={marks}
+          labels={labels}
+          names={names}
+          heading="h3"
+        />
       )}
       {marks?.state === "settled" && mayChange ? (
         <div className="staff-actions">

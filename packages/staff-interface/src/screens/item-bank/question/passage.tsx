@@ -89,7 +89,6 @@ function requestOf({
   };
 }
 
-/** How a passage is saved. */
 const SAVING = {
   requestOf: (draft: Draft) => ({
     path:
@@ -225,7 +224,6 @@ function PassageEditor({
   );
 }
 
-/** The screen of a new passage. */
 export function NewPassage(): ReactNode {
   const strings = useStrings();
   const words = questionStrings.useStrings().passage;

@@ -314,7 +314,7 @@ export function questionsOf(subject: Subject): readonly Written[] {
       // Around the control, whose own name is English and left to right.
       shown: (page) => page.locator("[data-support=glossary-on-screen]"),
       write: async (page) => {
-        await field(page, QUESTION.guide).fill(essay.guide);
+        await field(page, WORDS.guideForMarkers).fill(essay.guide);
         await writeAids(page, subject);
       },
       answer: async (page) => {

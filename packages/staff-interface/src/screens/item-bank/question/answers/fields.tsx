@@ -23,7 +23,6 @@ export const HEADS: Readonly<Partial<Record<Kind, Shows>>> = {
   gaps: part(async () => (await import("./gaps-fields.tsx")).GapsFilled),
 };
 
-/** The fields of the answers of each kind. */
 export const FIELDS: Readonly<Record<Kind, Shows>> = {
   one_answer: Options,
   several_answers: Options,
@@ -55,7 +54,6 @@ function OfSeveral(props: RowsProps): ReactNode {
   );
 }
 
-/** Nothing. */
 function None(): ReactNode {
   return null;
 }

@@ -277,8 +277,8 @@ async fn items_are_listed_with_the_kinds_of_their_questions_the_newest_first() {
         .replace("rendering-hottext-single", "two-parts")
         .replace("A year on Mars", "Two parts")
         .replace(
-            "<qti-item-body>",
-            r#"<qti-response-declaration identifier="SECOND" cardinality="multiple" base-type="identifier"/><qti-item-body>"#,
+            "<qti-outcome-declaration",
+            r#"<qti-response-declaration identifier="SECOND" cardinality="multiple" base-type="identifier"/><qti-outcome-declaration"#,
         )
         .replace(
             "</qti-item-body>",

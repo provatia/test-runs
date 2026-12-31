@@ -1,6 +1,9 @@
 //! The queue of work no request triggers: what queues it, what is left of
 //! it, and how it is claimed.
 
+use std::collections::HashSet;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use provatia_kernel_client::{AttemptId, CandidateId, ContentId};
@@ -867,6 +870,48 @@ async fn claimed(pool: &PgPool) -> Claim {
 }
 
 #[tokio::test]
+async fn a_claim_renewed_holds_its_row_for_as_long_again() {
+    let database = PlatformDatabase::create_with_clock_off("0 s").await;
+    let organization = database.store_organization("Northfield").await;
+    let pool = &database.pool;
+    queue_now(pool, organization, Kind::CohortScores).await;
+    let mut claim = claimed(pool).await;
+    let next = async || {
+        let mut transaction = directory_transaction(pool).await.expect("a transaction");
+        let next = queue::update_claim(&mut transaction, false).await;
+        next.expect("the queue is read")
+    };
+
+    pass_time(pool, Duration::from_secs(50)).await;
+    assert!(queue::renew(pool, &mut claim).await.expect("the row"));
+
+    pass_time(pool, Duration::from_secs(50)).await;
+    assert!(next().await.is_none(), "another worker claims the row");
+    assert!(queue::renew(pool, &mut claim).await.expect("the row"));
+    pass_time(pool, LEASE).await;
+    assert!(!queue::renew(pool, &mut claim).await.expect("the row"));
+    assert!(next().await.is_some(), "no worker claims the row");
+}
+
+/// platform/cohort-scoring#Mark during a computation that takes minutes
+#[tokio::test]
+async fn cohort_scores_hold_up_no_other_work_of_their_organisation() {
+    let database = PlatformDatabase::create().await;
+    let organization = database.store_organization("Northfield").await;
+    let pool = &database.pool;
+    queue_now(pool, organization, Kind::CohortScores).await;
+    claimed(pool).await;
+
+    queue_now(pool, organization, Kind::Marks).await;
+    claimed(pool).await;
+
+    queue_now(pool, organization, Kind::Reports).await;
+    let mut transaction = directory_transaction(pool).await.expect("a transaction");
+    let next = queue::update_claim(&mut transaction, false).await;
+    assert!(next.expect("the queue is read").is_none());
+}
+
+#[tokio::test]
 async fn work_due_later_puts_off_none_that_is_due_now() {
     let database = PlatformDatabase::create().await;
     let organization = database.store_organization("Northfield").await;
@@ -1124,4 +1169,50 @@ async fn queued_work_and_the_following_go_on_after_a_server_gone_without_closing
     })
     .await
     .expect("the work is processed and the event log followed within 2 minutes");
+}
+
+/// Four workers look 1,000 times each for a row of 10 organisations, hold what
+/// they claim for a moment, and note it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_two_workers_hold_one_row() {
+    let database = PlatformDatabase::create().await;
+    let pool = &database.pool;
+    for number in 0..10 {
+        let organization = database
+            .store_organization(&format!("Northfield {number}"))
+            .await;
+        for kind in [Kind::CohortScores, Kind::Marks, Kind::Closes] {
+            queue_now(pool, organization, kind).await;
+        }
+    }
+    let held = Mutex::new(HashSet::new());
+    let doubles = AtomicU32::new(0);
+    let of = |claim: &Claim| (claim.organization.to_string(), claim.kind.to_string());
+    let work = async || {
+        for _ in 0..1_000 {
+            let mut transaction = directory_transaction(pool).await.expect("a transaction");
+            let claimed = queue::update_claim(&mut transaction, false).await;
+            transaction.commit().await.expect("the claim is stored");
+            let Some(claim) = claimed.expect("the queue is read") else {
+                continue;
+            };
+            let is_first = held.lock().expect("no panic").insert(of(&claim));
+            if !is_first {
+                doubles.fetch_add(1, Ordering::Relaxed);
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+            held.lock().expect("no panic").remove(&of(&claim));
+            let due = database_now(pool).await;
+            queue::update_finished(
+                pool,
+                &claim,
+                time::Duration::ZERO,
+                async |_: &mut PgConnection| Ok(Some(due)),
+            )
+            .await
+            .expect("the row is queued again");
+        }
+    };
+    tokio::join!(work(), work(), work(), work());
+    assert_eq!(doubles.into_inner(), 0, "rows held by two workers");
 }

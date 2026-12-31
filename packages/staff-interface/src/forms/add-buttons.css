@@ -1,5 +1,5 @@
 /* What adds to a list, and beside it, or under it where both have no room,
-   how many there may be. */
+   how many there may be, or what is not added yet. */
 .staff-adding {
   display: flex;
   flex-wrap: wrap;
@@ -12,7 +12,7 @@
   margin-inline-end: 0;
 }
 
-/* Of a list that is not full it says nothing, and takes no gap either. */
+/* While it says nothing it takes no gap either. */
 .staff-adding > .provatia-field-description:empty {
   position: absolute;
 }

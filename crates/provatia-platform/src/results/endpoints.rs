@@ -146,9 +146,8 @@ pub(crate) struct ResultsOfEntry {
 }
 
 impl ResultsOfEntry {
-    /// The results of `entry`, which enters `record`, in the attempts
-    /// `admitted` it was admitted to, each taken from `read`, which
-    /// `versions` scored.
+    /// The results of `entry`, which enters `record`, in its attempts
+    /// `admitted`, each taken from `read`, which `versions` scored.
     fn new(
         entry: &Entry,
         record: &CandidateRecord,
@@ -376,11 +375,10 @@ pub(crate) async fn list(
 
 /// An entry that has made an attempt, with what its results are read by.
 pub(crate) struct AdmittedEntry {
-    /// The entry.
     pub(crate) entry: Entry,
     /// The candidate record it enters.
     pub(crate) record: CandidateRecord,
-    /// The attempts it was admitted to.
+    /// Its attempts.
     pub(crate) admitted: Vec<AdmittedAttempt>,
 }
 

@@ -83,7 +83,6 @@ pub(crate) async fn ask(
 /// An examination that is deleted while rows of it are left.
 #[derive(Debug, sqlx::FromRow)]
 struct Deletion {
-    /// The examination.
     #[sqlx(rename = "examination_id")]
     examination: ExaminationId,
     /// In whose name.

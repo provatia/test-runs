@@ -15,7 +15,7 @@ GET /v1/events?after=<position>&wait=55
 | Parameter | Effect |
 |---|---|
 | `after` | Returns the tenant's events after this position; without it, from the first event [kept](#how-long-events-are-kept). A position the tenant's log did not return is refused with `invalid_request` |
-| `limit` | At most this many events, from 1 to 100; 100 by default |
+| `limit` | At most this many events, from 1 to 100; 100 by default. A page also ends with the event that brings the length of their `state` to 512 KiB, whatever the length of that one |
 | `types` | Only these event types, separated by commas, of the first 10,000 events after `after` |
 | `wait` | Up to 55 seconds: a read that finds no later event, 10,000 at a time where `types` is given, stays open until one is recorded or the wait elapses, when it returns an empty list and the position described below |
 
@@ -23,7 +23,7 @@ Events come in the order they were recorded, and reading from one position alway
 
 | A read that | Answers with the `position` of |
 |---|---|
-| Returns its `limit` | The last event returned |
+| Returns its `limit`, or 512 KiB of `state` | The last event returned |
 | Returns fewer, or none | The last event it examined, whether or not `types` names its type, so that the next read does not examine it again: the last visible or, with `types`, the 10,000th after `after` where more follow. In a log without an event, the log's beginning |
 
 A client stands at the log's end when a read answers with the very position it was given. An empty `data` does not say so: with `types`, the events asked for may follow behind 10,000 of others.

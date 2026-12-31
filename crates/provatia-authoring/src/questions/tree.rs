@@ -24,7 +24,6 @@ pub(super) struct Element {
     pub(super) name: String,
     /// Its attributes, namespace declarations included.
     pub(super) attributes: Vec<(String, String)>,
-    /// Its content.
     pub(super) content: Vec<Node>,
 }
 
@@ -281,7 +280,7 @@ fn escape(text: &str, attribute: bool, f: &mut fmt::Formatter<'_>) -> fmt::Resul
 
 /// What keeps an item from being read as a question: something of it that
 /// the question would lose, or something it lacks that every question
-/// states. Each but [`Obstacle::TooMany`] names an element of its document.
+/// states.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum Obstacle {
     /// The document is no item that `provatia-qti` reads.

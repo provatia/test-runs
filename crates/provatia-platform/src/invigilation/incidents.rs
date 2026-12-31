@@ -1,7 +1,7 @@
 //! Incidents: what an invigilator or a proctoring service records of an
 //! entry, of a room, or of a whole examination while it is held or after it.
-//! An incident is never changed, and goes with its entry or its examination.
-//! The module owns the table `incidents`.
+//! Nothing changes an incident but the renaming of its room, and it goes with
+//! its entry or its examination. The module owns the table `incidents`.
 
 use std::collections::{HashMap, HashSet};
 
@@ -39,7 +39,6 @@ use crate::staff::assignments::{self, Room};
 /// What an incident is recorded of.
 #[derive(Debug, Clone)]
 enum Concerned {
-    /// An entry.
     Entry(EntryId),
     /// Everybody in a room.
     Room(Room),

@@ -1,3 +1,4 @@
+import { timeZoneName } from "@provatia/player-components/time-zone";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import {
@@ -10,6 +11,10 @@ import { ATTEMPT_STRINGS } from "../../../src/locales/attempt.ts";
 import { WAITING } from "../../entry.ts";
 
 const WORDS = ATTEMPT_STRINGS.en;
+
+/** What the time zone of this computer is called, in each language. */
+const ZONE = timeZoneName("en");
+const ZONA = timeZoneName("id");
 
 /** 16 January 2027 at `hour`:`minute`, on the clock of this computer. */
 function at(hour: number, minute = 0): string {
@@ -31,13 +36,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** platform/candidate-interface#Time, questions, and the last start */
+/**
+ * platform/candidate-interface#Time, questions, and the last start
+ * platform/candidate-interface#Hours beside a clock of another zone
+ */
 test("before the start a candidate reads their time, their questions, and until when they may start", () => {
   const entry = { ...ENTRY, maximum_seconds: 6_750, questions: 110 };
   expect(allowed(entry, "id")).toEqual([
     ["Waktu", "112,5 menit"],
     ["Soal", "110"],
-    ["Mulai paling lambat", "08.30"],
+    ["Mulai paling lambat", `08.30 ${ZONA}`],
   ]);
   expect(aboutTime(entry, "id")).toEqual([ATTEMPT_STRINGS.id.fromStart]);
 });
@@ -69,7 +77,7 @@ test("before the start a candidate reads what each score asks for", () => {
 test("what the kernel did not tell in time is left out, and a start on another day has its date", () => {
   const tomorrow = new Date(2027, 0, 17, 8, 30).toISOString();
   expect(allowed({ ...ENTRY, closes_at: tomorrow }, "en")).toEqual([
-    [WORDS.startBy, "Jan 17, 2027, 08:30"],
+    [WORDS.startBy, `Jan 17, 2027, 08:30 ${ZONE}`],
   ]);
 });
 
@@ -81,15 +89,18 @@ test("a candidate who starts late reads when everyone stops, and of a time of th
   const entry = { ...ENTRY, ends_at: at(12, 30) };
   expect(aboutTime({ ...entry, maximum_seconds: 3_600 }, "en")).toEqual([
     WORDS.fromStart,
-    WORDS.everyoneStops("12:30"),
+    WORDS.everyoneStops(`12:30 ${ZONE}`),
   ]);
   expect(aboutTime(entry, "en")).toEqual([
     WORDS.begins,
-    WORDS.everyoneStops("12:30"),
+    WORDS.everyoneStops(`12:30 ${ZONE}`),
   ]);
 });
 
-/** platform/candidate-interface#Parts that follow the clock */
+/**
+ * platform/candidate-interface#Parts that follow the clock
+ * platform/candidate-interface#Second part without a title
+ */
 test("where the parts follow the clock, their times stand in place of a time that begins at Start", () => {
   const entry = {
     ...ENTRY,
@@ -99,9 +110,9 @@ test("where the parts follow the clock, their times stand in place of a time tha
     ],
   };
   expect(allowed(entry, "en")).toEqual([
-    ["Reading", "08:00 – 09:00"],
-    ["p2", "09:00 – 09:45"],
-    [WORDS.startBy, "08:30"],
+    ["Reading", `08:00 – 09:00 ${ZONE}`],
+    ["Part 2", `09:00 – 09:45 ${ZONE}`],
+    [WORDS.startBy, `08:30 ${ZONE}`],
   ]);
   expect(aboutTime(entry, "en")).toEqual([WORDS.byTheClock]);
 });
@@ -135,7 +146,7 @@ function ended(entry: typeof ENTRY & object) {
  */
 test("after the end a candidate reads from when, at the earliest, the result is there", () => {
   const words = ATTEMPT_STRINGS.id;
-  const closes = "Sabtu, 16 Januari 2027 pukul 17.00";
+  const closes = `Sabtu, 16 Januari 2027 pukul 17.00 ${ZONA}`;
   expect(whatFollows(ended(ENTRY), "id")).toEqual([
     words.readLater(false, closes),
     words.mayClose,
@@ -164,7 +175,7 @@ test("beside a result released at once stands when the solutions are, until they
     solutions_shown: "at_close",
   } as const;
   const view = { ...ended(entry), result: "awaited" } as const;
-  const closes = "Saturday, January 16, 2027 at 17:00";
+  const closes = `Saturday, January 16, 2027 at 17:00 ${ZONE}`;
   expect(whatFollows(view, "en")).toEqual([
     ATTEMPT_STRINGS.en.solutionsLater(closes),
   ]);
@@ -210,7 +221,7 @@ test("the end page offers to leave Safe Exam Browser however the attempt ended, 
 
 /** platform/candidate-interface#Attempts left */
 test("a candidate with attempts left reads how many and until when, and one whom staff ended does not", () => {
-  const left = ATTEMPT_STRINGS.en.attemptsLeft(1, "08:30");
+  const left = ATTEMPT_STRINGS.en.attemptsLeft(1, `08:30 ${ZONE}`);
   const entry = { ...ENTRY, attempt_limit: 2 };
   expect(whatFollows(ended(entry), "en")).toContain(left);
   expect(
@@ -223,7 +234,7 @@ test("a candidate with attempts left reads how many and until when, and one whom
   ]);
   const made = { ...entry, state: "completed", attempts: 2 } as const;
   expect(whatFollows(ended(made), "en")).not.toContain(
-    ATTEMPT_STRINGS.en.attemptsLeft(0, "08:30"),
+    ATTEMPT_STRINGS.en.attemptsLeft(0, `08:30 ${ZONE}`),
   );
   vi.setSystemTime(new Date(2027, 0, 16, 9));
   expect(whatFollows(ended(entry), "en")).not.toContain(left);

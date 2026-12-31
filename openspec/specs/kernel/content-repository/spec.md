@@ -158,7 +158,7 @@ The kernel SHALL return, for any content version, the root and path that hold it
 - **THEN** the description lists the calculator with its description, and the digital material with its label
 
 ### Requirement: Extensions in the documents of a test
-Beside the vendor-defined extensions of the version itself, the description of a test version SHALL list the first one of each item and section document that the version pins, and the description of a section document the first one of each that its references name, with the path and the title of the document that holds it. One is enough to keep the test from a delivery.
+Beside the vendor-defined extensions of the version itself, the description of a test version SHALL list the first one of each item and section document that the version pins, and the description of a section document the first one of each that its references name, with the path and the title of the document that holds it. One is enough to keep the test from a delivery, and a description SHALL list 100 at most, so that it stays short however many a document holds.
 
 #### Scenario: Extension in an item of a test
 - **WHEN** a client requests the description of a test version whose item at `items/q2.xml`, titled "Map", holds two uses of `qti-custom-interaction`
@@ -551,6 +551,13 @@ The kernel SHALL refuse with 413 and the code `body_too_large` a content package
 - **WHEN** a client imports a content package of 129 MiB
 - **THEN** the kernel responds with 413 and the code `body_too_large`
 
+### Requirement: Length of a document in a package
+The kernel SHALL refuse with 422 and the code `invalid_content` a package that holds a QTI document of more than 2 MiB, the most that one sent alone takes, naming it, since a client that reads a version is sent its document whole.
+
+#### Scenario: Package with a document longer than one sent alone
+- **WHEN** a client imports a package whose item `items/long.xml` takes 2 MiB and one byte
+- **THEN** the kernel responds with 422 and the code `invalid_content`, names `items/long.xml` and the limit, and stores nothing
+
 ### Requirement: Memory of a package's documents
 The kernel SHALL refuse with 422 and the code `invalid_content` a package whose documents, read, would take more than 256 MiB of memory less the length of the package ("Memory for the documents" in `specs/qti/content-packages`), naming the limit and that the package is to be split, so that an import holds at most 256 MiB, whatever its documents hold.
 
@@ -567,7 +574,7 @@ An instance SHALL read one at a time of the QTI documents and stylesheets that a
 
 #### Scenario: Many descriptions at once
 - **WHEN** clients ask at once for 12 descriptions of an item of 99,000 elements and text
-- **THEN** the kernel answers each, and takes at most 128 MiB for them
+- **THEN** the kernel answers each, and takes at most 128 MiB for them, as it does for 12 of an item of 40,000 vendor-defined operators whose title has 1,024 characters
 
 ### Requirement: Assets streamed to the object store
 The kernel SHALL send each asset of a package to the object store as it expands it, holding at most 64 MiB of them.

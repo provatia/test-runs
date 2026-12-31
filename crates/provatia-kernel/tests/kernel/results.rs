@@ -117,6 +117,36 @@ pub(crate) async fn supply(
         .await
 }
 
+/// Content takes identifiers of up to 1,024 bytes.
+#[tokio::test]
+async fn an_essay_of_the_longest_reference_and_outcome_takes_its_score() {
+    let (reference, outcome) = ("I".repeat(1_024), "S".repeat(1_024));
+    let essay = ESSAY.replace("\"SCORE\"", &format!("\"{outcome}\""));
+    let references = item_ref(&reference, "essay.xml");
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test("essay", &references)),
+        (ITEM_TYPE, "essay.xml".to_owned(), essay),
+    ]))
+    .await;
+    attempt.item().await;
+    attempt.end().await;
+
+    let scored = scorer(&attempt)
+        .await
+        .post_json(
+            &format!("/v1/attempts/{}/result/scores", attempt.id),
+            &json!({
+                "scorer": "rater-12",
+                "scores": [{ "key": reference, "outcome": outcome, "value": { "base": { "float": 3.0 } } }]
+            }),
+            None,
+        )
+        .await;
+
+    assert_eq!(scored.status, StatusCode::OK, "{}", scored.text());
+    assert_eq!(scored.json()["status"], "final");
+}
+
 /// The attempts of the results of `delivery` listed with the query
 /// `query`, in the order listed.
 async fn listed_attempts(client: &TenantClient, delivery: &str, query: &str) -> Vec<String> {

@@ -326,7 +326,6 @@ struct Exchangeable {
     version: u32,
     /// The place of its document.
     place: Place,
-    /// Its document.
     document: String,
     /// What the kernel says of it.
     described: Arc<ContentDescription>,

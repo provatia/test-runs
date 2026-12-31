@@ -42,7 +42,6 @@ export type RecordingStrings = typeof ENGLISH_RECORDING;
 /** The words of what the schedule of test parts tells the candidate. */
 export type PartScheduleStrings = typeof ENGLISH_PART_SCHEDULE;
 
-/** The words of breaks. */
 export type BreakStrings = typeof ENGLISH_BREAKS;
 
 /** The words of highlights and notes. */

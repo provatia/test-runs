@@ -3,11 +3,13 @@
 //! whose values the examination or an entry states, the test parts that are
 //! scheduled, and the test outcomes that rank. They are checked against the
 //! test version's description when staff save them and when the examination is
-//! published, as the kernel checks the first three when an attempt starts
-//! (`specs/kernel/accommodations` "Additional time for each timed unit",
-//! `specs/kernel/attempts` "Context for the attempt"), so that a candidate's
-//! start never meets them (`specs/platform/entries` "Additional time of an
-//! entry" and `specs/platform/attempt-settings` "Context the kernel refuses").
+//! published, as the kernel checks the schedule when it takes the delivery
+//! (`specs/kernel/deliveries` "Schedule of test parts") and the first two when
+//! an attempt starts (`specs/kernel/accommodations` "Additional time for each
+//! timed unit", `specs/kernel/attempts` "Context for the attempt"), so that a
+//! candidate's start never meets them (`specs/platform/entries` "Additional
+//! time of an entry" and `specs/platform/attempt-settings` "Context the kernel
+//! refuses").
 
 use std::collections::{BTreeMap, BTreeSet};
 

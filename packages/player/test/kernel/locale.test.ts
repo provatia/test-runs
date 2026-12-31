@@ -63,21 +63,24 @@ function languageOf(element: Element): string | null {
   return null;
 }
 
+/** The content of a PNP document that asks for the language `language`. */
+const asking = (language: string) =>
+  `<language-of-interface xml:lang="${language}"/>`;
+
 /**
- * Opens an attempt whose candidate's PNP document asks for the language
- * `asked`, or who has none, in a player given `given`, or no locale, selects a
- * choice, and checks that every interface string the player then shows is that
- * of `locale`, marked with its language, and that none is a string of another
- * locale the packages ship.
+ * Opens an attempt whose candidate's PNP document holds `needs`, or who has
+ * none, in a player given `given`, or no locale, selects a choice, and checks
+ * that every interface string the player then shows is that of `locale`, marked
+ * with its language, and that none is a string of another locale the packages
+ * ship.
  */
 async function expectLocaleShown(
-  asked: string | undefined,
+  needs: string | undefined,
   locale: Locale,
   given: Locale | undefined = locale,
 ) {
   const element = await openPlayer(PLANETS, {
-    pnpDocument:
-      asked && pnpDocument(`<language-of-interface xml:lang="${asked}"/>`),
+    pnpDocument: needs && pnpDocument(needs),
   });
   element.locale = given;
   const { strings } = locale;
@@ -132,17 +135,26 @@ test("a player given a locale of a language the packages do not ship shows that 
 
 /** player/design-system#Interface language from the PNP document */
 test("a player given no locale shows the interface in the language the attempt's PNP document asks for", async () => {
-  await expectLocaleShown("id", INDONESIAN, undefined);
+  await expectLocaleShown(asking("id"), INDONESIAN, undefined);
 });
 
 /** player/design-system#Host locale over the PNP document */
 test("a player given a locale shows the interface in it, whatever language the attempt's PNP document asks for", async () => {
-  await expectLocaleShown("id", ENGLISH);
+  await expectLocaleShown(asking("id"), ENGLISH);
 });
 
 /** player/design-system#Interface language without a locale */
 test("a player given no locale shows the interface in English when the packages ship no locale of the language the PNP document asks for", async () => {
-  await expectLocaleShown("ja", ENGLISH, undefined);
+  await expectLocaleShown(asking("ja"), ENGLISH, undefined);
+});
+
+/** player/design-system#Interface language prohibited */
+test("a player given no locale shows the interface in English when the PNP document prohibits the language it names", async () => {
+  await expectLocaleShown(
+    `${asking("id")}<prohibit-set><language-of-interface/></prohibit-set>`,
+    ENGLISH,
+    undefined,
+  );
 });
 
 test("a page that names Indonesian shows the player's first words and first item in Indonesian, and none in English", async () => {

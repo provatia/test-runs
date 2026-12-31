@@ -3,7 +3,7 @@
  * are printed, shown, and typed in groups of four.
  */
 
-/** The symbols of an access code. */
+/** How many symbols an access code has. */
 export const CODE_SYMBOLS = 12;
 
 /** The symbols of `typed`, without the spaces and hyphens that group them. */

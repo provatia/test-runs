@@ -251,7 +251,7 @@ The last command refuses where the kernel holds a tenant. Otherwise it does this
 
 1. It extracts the copy of the server into an empty volume. `pg_verifybackup` fails when a file is missing or damaged.
 2. It moves the positions of the events on, in the databases of the kernel and of the assessment platform: `SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq`. Clients may have read events that were recorded after the backup and are gone. Those recorded from now on follow every position a client stored, so none is missed.
-3. It puts off the deletion of closed examinations, in the database of the assessment platform: `UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL`. An instance that starts deletes each whose [retention](staff-guide.md#have-old-examinations-deleted) has passed, by the retention as it was at the backup, though an administrator took it away since. After this, nothing is deleted for 7 days, in which the administrators look at theirs.
+3. It puts off the deletion of closed examinations and of photos, in the database of the assessment platform: `UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL`, and `UPDATE candidate_photos SET due_at = greatest(due_at, now() + interval '7 days')`. An instance that starts deletes each whose [retention](staff-guide.md#have-old-examinations-deleted) has passed, by the retention as it was at the backup, though an administrator took it away since. After this, nothing is deleted for 7 days, in which the administrators look at theirs.
 4. It extracts the objects with their owner, the user 10001 of the image. An instance reads files of another owner, and stays ready, but answers every upload with 503, for the `Permission denied` that the log gives beside `the object store was unavailable`.
 5. It gives the LTI tool a role and a database where the tool was added after the backup, runs `migrate` of each service, and waits. Once you have done what [the next section](#what-was-ended-since-a-backup) asks, press Enter, and the services start.
 
@@ -515,7 +515,7 @@ What some records of the assessment platform mean:
 | Record | Means |
 |---|---|
 | `the kernel's events after those applied are deleted; its resources are read again` | The platform had not followed the kernel for 90 days ([Following the kernel](platform.md#following-the-kernel)) |
-| `following the kernel failed` | An organisation's events are not applied: attempts do not complete, and nothing new is there to mark. It is tried again after 1 to 30 seconds |
+| `following the kernel failed` | An organisation's events are not applied: attempts do not complete, and nothing new is there to mark. It is tried again after 1 to 30 seconds and passes over no event, and the other organisations are followed meanwhile. End the cause that the `error` gives. Where a response `is too large` or `is not what was asked for`, the two releases do not fit, or something between the two answered in the kernel's place |
 | `a queued row was not processed` | Work no request triggers failed, for the `organization` and the `kind` it names. It is tried again after 15 seconds to 4 minutes |
 | `the kernel did not serve a request` | A request was answered with 503 and `kernel_unavailable` |
 | `the kernel refused a request of the assessment platform` | The API credential was revoked or lacks a scope, or the two releases do not fit |
@@ -523,6 +523,8 @@ What some records of the assessment platform mean:
 | `an import named addresses of other organisations` | An import of staff members was refused for so many `rows`: an `actor` who causes it again and again, or with many rows, may be sounding out who works elsewhere |
 
 A record at the level `info` says once that an organisation is [suspended](#suspending-an-organisation) and not followed until its tenant is reinstated.
+
+Of the LTI tool, `the event log cannot be followed` says the same of the learning platform of a `registration`: its new scores are not published. It is tried again after 5 seconds to a minute.
 
 ### Telemetry
 

@@ -68,9 +68,10 @@ GRANT SELECT (organization_id, staff_member_id, email_address_searched) ON staff
 
 -- The sign-in link of a staff member, kept as the SHA-256 digest of its
 -- secret until the enrolment it leads to completes or it expires: an
--- invitation, issued with the staff member, or a reset, issued later. The
--- two-step verification secret disclosed through it waits here, sealed as
--- the staff member's is, until a code it gives confirms the enrolment.
+-- invitation, issued with the staff member, or again by an import to one who
+-- has not enrolled, or a reset, issued later. The two-step verification secret
+-- disclosed through it waits here, sealed as the staff member's is, until a
+-- code it gives confirms the enrolment.
 CREATE TABLE sign_in_links (
     organization_id uuid        NOT NULL,
     staff_member_id uuid        NOT NULL,

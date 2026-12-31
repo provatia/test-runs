@@ -25,7 +25,7 @@ pub enum TextError {
 ///
 /// # Errors
 ///
-/// Refuses text of another length, or that holds a control character.
+/// Refuses text of another length, or that holds such a character.
 pub fn bounded(text: &str, max_characters: usize) -> Result<String, TextError> {
     let text = trimmed(text);
     check_length(text, max_characters)?;
@@ -85,8 +85,7 @@ fn shows_nothing(character: char) -> bool {
 ///
 /// # Errors
 ///
-/// Refuses text of another length, or that holds another control
-/// character.
+/// Refuses text of another length, or that holds such a character.
 pub fn bounded_lines(text: &str, max_characters: usize) -> Result<String, TextError> {
     let is_nothing = |character| shows_nothing(character) || OF_LINES.contains(&character);
     let text = without_ends(text, is_nothing);
@@ -95,12 +94,12 @@ pub fn bounded_lines(text: &str, max_characters: usize) -> Result<String, TextEr
     Ok(text.to_owned())
 }
 
-/// Checks that `text`, of one line, holds no control character, as a text
-/// searched for among texts [`bounded`] accepted.
+/// Checks that `text`, of one line, holds no character that [`bounded`]
+/// refuses.
 ///
 /// # Errors
 ///
-/// Refuses text that holds a control character.
+/// Refuses text that holds one.
 pub fn check_one_line(text: &str) -> Result<(), TextError> {
     check_controls(text, &[])
 }

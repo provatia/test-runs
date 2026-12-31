@@ -392,19 +392,23 @@ fn the_template_of_common_cartridge_gives_the_right_answer_the_greatest_score() 
 }
 
 /// qti/content-inspection#Answer that a person scores
+/// qti/content-inspection#Answer that a program scores
 #[test]
 fn a_score_from_outside_gives_its_declared_range_and_an_item_without_one_nothing() {
-    let essay = |bounds: &str| {
+    let from = |scorer: &str, bounds: &str| {
         let score = format!(
-            r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" external-scored="human"{bounds}/>"#
+            r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" external-scored="{scorer}"{bounds}/>"#
         );
         scores(&score, "<p>Write.</p>", "")
     };
-    assert_eq!(
-        essay(r#" normal-minimum="0" normal-maximum="9""#),
-        [[0.0, 9.0]]
-    );
+    let greatest = r#" normal-maximum="9""#;
+    let both = r#" normal-minimum="-1" normal-maximum="9""#;
     let none: [[f64; 2]; 0] = [];
-    assert_eq!(essay(""), none);
+    assert_eq!(from("human", greatest), [[0.0, 9.0]]);
+    assert_eq!(from("externalMachine", greatest), none);
+    for scorer in ["human", "externalMachine"] {
+        assert_eq!(from(scorer, both), [[-1.0, 9.0]], "{scorer}");
+        assert_eq!(from(scorer, ""), none, "{scorer}");
+    }
     assert_eq!(scores("", "<p>Read.</p>", ""), none);
 }

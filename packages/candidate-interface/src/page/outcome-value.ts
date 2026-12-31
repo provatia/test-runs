@@ -1,6 +1,6 @@
 /**
- * The label and the text of a value of an outcome, which the result pages and
- * the score board show alike.
+ * The label and the text of a value of an outcome, alike on the result pages,
+ * the score board, and the lookup page of score reports.
  */
 import { numberOf } from "@provatia/kernel-client";
 import type { CandidateOutcome, QtiValue } from "@provatia/platform-client";
@@ -27,8 +27,8 @@ export function outcomeLabel(
 type Range = Pick<CandidateOutcome, "maximum" | "minimum" | "pass_score">;
 
 /**
- * What a value of an outcome is measured by: its maximum, or on a scale that
- * does not begin at 0 both its ends; nothing where the test declares none.
+ * What a value of an outcome is measured by: its maximum, or both ends of a
+ * scale that does not begin at 0; nothing where the test declares no maximum.
  */
 export function rangeOf(
   { minimum, maximum }: Range,
@@ -46,12 +46,10 @@ export function rangeOf(
 
 /**
  * What stands behind a value of an outcome: its range, and the least value
- * that passes where it asks for one, such as "of 10 (6 to pass)".
+ * that passes where it asks for one, such as "of 10 (6 to pass)"; empty
+ * where it has neither.
  */
-export function measureOf(
-  outcome: Range,
-  language: Language,
-): string | undefined {
+export function measureOf(outcome: Range, language: Language): string {
   const { pass_score: least } = outcome;
   const asked =
     least === undefined
@@ -59,10 +57,7 @@ export function measureOf(
       : SCORE_STRINGS[language].toPass(
           new Intl.NumberFormat(language).format(least),
         );
-  const told = [rangeOf(outcome, language), asked].filter(
-    (part) => part !== undefined,
-  );
-  return told.length === 0 ? undefined : told.join(" ");
+  return [rangeOf(outcome, language), asked].join(" ").trim();
 }
 
 /** Whether `value` is NULL, that of a score which never came. */

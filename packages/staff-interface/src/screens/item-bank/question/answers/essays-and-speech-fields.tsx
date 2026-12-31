@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 
 import { Checkbox, TextField } from "../../../../components/index.ts";
+import { useStrings } from "../../../../locales/localization.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import { TextEditor } from "../text/text-editor.tsx";
 import type { AnswersProps } from "./props.ts";
@@ -9,11 +10,12 @@ import { Range } from "./range.tsx";
 
 /** The guide by which markers mark the answers to `draft`. */
 function Guide({ draft, place, faults, onChange }: AnswersProps): ReactNode {
+  const { guideForMarkers } = useStrings();
   const words = questionStrings.useStrings();
   return (
     <div id={place("guide")}>
       <TextEditor
-        label={words.guide}
+        label={guideForMarkers}
         description={words.guideDescription}
         language={draft.language}
         value={draft.guide}

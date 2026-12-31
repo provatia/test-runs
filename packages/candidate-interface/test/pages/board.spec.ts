@@ -29,7 +29,7 @@ test("the start page tells the candidate their number and the board, whose row t
   });
   const number = String((await entryOf(examination)).entry_number);
   await enterCode(page, examination.accessCode);
-  await expect(page.getByText(BOARD_STRINGS.en.told(number))).toBeVisible();
+  await expect(page.getByText(ENGLISH.scoreBoard.told(number))).toBeVisible();
   await expect(
     page.getByRole("link", { name: /board\.html#/ }),
   ).toHaveAttribute(
@@ -41,9 +41,9 @@ test("the start page tells the candidate their number and the board, whose row t
   await answerFirst(page);
   await endTest(page);
   await expect(
-    page.getByText(BOARD_STRINGS.en.yourNumber(number), { exact: true }),
+    page.getByText(ENGLISH.scoreBoard.yourNumber(number), { exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: BOARD_STRINGS.en.toBoard }).click();
+  await page.getByRole("link", { name: ENGLISH.scoreBoard.toBoard }).click();
 
   await expectPage(page, examination.title);
   const row = page.getByRole("row", { name: new RegExp(`^${number}\\b`) });

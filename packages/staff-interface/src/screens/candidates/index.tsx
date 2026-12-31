@@ -12,7 +12,6 @@ import { Candidates } from "./list.tsx";
 import { CandidatePhotos } from "./photos.tsx";
 import { RegisterCandidate } from "./register.tsx";
 
-/** The screens of the area. */
 export const candidatesScreens: Screens<PathsOf<"/candidates">> = {
   "/candidates": (_, { scopes, photos_held }) => (
     <Candidates scopes={scopes} arePhotosHeld={photos_held} />

@@ -70,8 +70,8 @@ An admitted entry whose attempt is in progress SHALL stand `cut_off`, and neithe
 The counts of an observation SHALL say how many of the absent are still to come: those whose access code is accepted as they are counted, by the hours of their room where it has its own. They SHALL say in the same way how many of the completed may start a further attempt. They SHALL say too how many of the waiting have an attempt open.
 
 #### Scenario: Rooms one after the other
-- **WHEN** an examination that is open for 4 hours has 1 absent entry in "Lab 2", whose hours are the first, 2 in "Lab 3", whose hours are the second, and 1 in "Lab 4", which has none of its own
-- **THEN** 4 are absent, of whom 2 are still to come in the first hour, and 3 in the second
+- **WHEN** an examination that is open for 4 hours has 1 absent entry in "Lab 2", whose hours are the first, 2 in "Lab 3", whose hours are the second, 1 in "Lab 4", which has none of its own, and 1 in no room
+- **THEN** 5 are absent, of whom 3 are still to come in the first hour, and 4 in the second
 
 #### Scenario: Second attempt left
 - **WHEN** an examination that allows 2 attempts and is open for 4 hours has 3 completed entries, of which one has made 1 attempt, one 2, and one an attempt that an invigilator terminated
@@ -219,6 +219,10 @@ A request with `invigilation:write` SHALL record an incident for an entry: a tex
 #### Scenario: Incident recorded by an invigilator
 - **WHEN** an invigilator records for an entry, at 09:40, the incident "Mobile telephone on the desk" with the time 09:37
 - **THEN** the incident is returned with that text, the time 09:37, the invigilator's identifier, and the attempt in progress at 09:37
+
+#### Scenario: Incident after the end of the attempt
+- **WHEN** an attempt ended at 10:30, and an invigilator records for its entry, at 10:50, the incident "Question paper found in the corridor"
+- **THEN** the incident names no attempt
 
 #### Scenario: Incident flagged by a proctoring service
 - **WHEN** a platform credential records an incident with the severity 0.8 and the code `second_person`

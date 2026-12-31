@@ -1,6 +1,5 @@
 import { InvalidItemMarkupError } from "../errors.js";
 
-/** The namespace of QTI 3 content. */
 export const QTI_NAMESPACE = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
 /** The namespace of MathML, which QTI 3 content embeds as `m3:math`. */
