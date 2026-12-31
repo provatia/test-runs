@@ -1,0 +1,48 @@
+failed=
+cargo clippy --locked --package provatia-qti-runtime --package provatia-kernel --package provatia-platform --all-targets -- -D warnings || failed+=" clippy"
+cargo test --locked --no-fail-fast --package provatia-platform --test platform > /tmp/platform.log 2>&1 || failed+=" platform"
+grep -E "^test .*FAILED|^test result|^error" /tmp/platform.log
+grep -E "^---- .* stdout ----" -A14 /tmp/platform.log | cut -c1-500 | grep -v '^{' | head -80
+scripts/test-with-kernel.sh cargo test --locked --no-fail-fast --package provatia-platform --test against_kernel -- shared_items corrected_elsewhere annulment results access_code > /tmp/kernel.log 2>&1 || failed+=" against_kernel"
+grep -E "^test .*FAILED|^test result|^error" /tmp/kernel.log
+grep -E "^---- .* stdout ----" -A14 /tmp/kernel.log | cut -c1-500 | grep -v '^{' | head -60
+tail -5 /tmp/kernel.log | cut -c1-300
+cat > /tmp/red.py <<'E'
+import subprocess,sys
+P="crates/provatia-platform/src/"
+K="crates/provatia-kernel/src/attempts/"
+Q="crates/provatia-qti-runtime/src/test_session/timing.rs"
+PLAT=["cargo","test","--locked","--package","provatia-platform","--test","platform"]
+KERN=["cargo","test","--locked","--package","provatia-kernel"]
+RUN=["cargo","test","--locked","--package","provatia-qti-runtime","--tests"]
+CASES=[
+ ("no groups beside a code",P+"examinations/access_codes.rs","groups: record.map(|record| groups.remove(&record.id).unwrap_or_default()),","groups: record.and_then(|_| None),",PLAT+["access_code"]),
+ ("groups for whoever may not read candidates",P+"examinations/access_codes.rs","groups: record.map(|record| groups.remove(&record.id).unwrap_or_default()),","groups: Some(record.and_then(|record| groups.remove(&record.id)).unwrap_or_default()),",PLAT+["access_code"]),
+ ("no row without an attempt",P+"results/export.rs","entries::list_exported(&mut transaction, examination, with_unattempted)","entries::list_exported(&mut transaction, examination, with_unattempted && false)",PLAT+["an_export"]),
+ ("rows without being asked",P+"results/export.rs","entries::list_exported(&mut transaction, examination, with_unattempted)","entries::list_exported(&mut transaction, examination, true | with_unattempted)",PLAT+["an_export"]),
+ ("a row of the withdrawn",P+"examinations/entries/query.rs","OR ($2 AND entry.state <> 'withdrawn'))","OR $2)",PLAT+["an_export"]),
+ ("the end always first",K+"timers.rs","            .is_none_or(|timer| timestamp(ends_at).since(now) < timer.left_at(now))","            .is_none_or(|timer| timestamp(ends_at).since(now) < timer.left_at(now) || true)",KERN+["delivery_end"]),
+ ("the moment not stored",K+"timers.rs","until_ended: self.until_ended.map(StoredTimer::from),","until_ended: self.until_ended.map(StoredTimer::from).filter(|_| false),",KERN+["timers"]),
+ ("late submission taken as an end",Q,"                .filter(|limits| !limits.late_submission)?\n                .maximum\n        };\n        let test = ending","                ?\n                .maximum\n        };\n        let test = ending",RUN),
+ ("the time of the part spent not counted",Q,"ending(&unit).map(|maximum| maximum.saturating_sub(spent))","ending(&unit).map(|maximum| maximum.saturating_sub(spent * 0))",RUN),
+ ("the opening of a scheduled part passed over",Q,"window.map_or(entered, |window| entered.max(window.opens))","window.map_or(entered, |window| entered.max(window.opens.min(entered)))",RUN),
+]
+bad=0
+for name,path,a,b,cmd in CASES:
+    held=open(path).read()
+    if held.count(a)!=1:
+        print("== NOT APPLIED",name,held.count(a)); bad=1; continue
+    open(path,"w").write(held.replace(a,b))
+    r=subprocess.run(cmd,capture_output=True,text=True)
+    out=r.stdout+r.stderr
+    failed=sorted({l.strip() for l in out.splitlines() if l.startswith("test ") and l.endswith("FAILED")})
+    errors=[l for l in out.splitlines() if l.startswith("error[") or l.startswith("error: could not compile")]
+    print("==",name,"exit",r.returncode,"failed",len(failed),errors[:3])
+    for l in failed[:4]: print("  ",l)
+    if not failed: bad=1
+    open(path,"w").write(held)
+sys.exit(bad)
+E
+python3 /tmp/red.py || failed+=" red"
+echo "FAILED PARTS:${failed:- none}"
+[ -z "$failed" ]
