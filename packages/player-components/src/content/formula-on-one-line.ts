@@ -254,7 +254,7 @@ export function formulaOnOneLine(formula: Element): string {
     ? sideBySide(partsOf(held))
     : // Signs that show nothing stand between a function and what it is of,
       // and between two factors.
-      (formula.matches("mi, mn") ? lettersOf(formula) : formula.textContent)
+      lettersOf(formula)
         .replaceAll("\u2061", " ")
         .replaceAll(/[\u2062-\u2064]/g, "");
 }

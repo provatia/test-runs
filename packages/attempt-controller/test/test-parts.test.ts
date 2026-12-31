@@ -48,6 +48,7 @@ test("an attempt that awaits a stage shows no item and no interaction state, and
 /** The test part the attempts of the tests below await, as it opens. */
 const ENGLISH = {
   identifier: "english",
+  number: 2,
   title: "Bahasa Inggris",
   opens_at: "2026-12-19T02:25:00Z",
 };
@@ -140,12 +141,12 @@ test("a move whose lost answer ended a test part before the next opens is carrie
 test("the snapshot names the test parts that closed before the attempt started", async () => {
   const kernel = new ScriptedKernel();
   kernel.closedBeforeStart = [
-    { identifier: "math", title: "Matematika Dasar" },
+    { identifier: "math", title: "Matematika Dasar", number: 1 },
   ];
   const controller = await kernel.open(storeForEnvironment("parts-closed"));
   try {
     expect(controller.snapshot.status?.test_parts_closed_before_start).toEqual([
-      { identifier: "math", title: "Matematika Dasar" },
+      { identifier: "math", title: "Matematika Dasar", number: 1 },
     ]);
   } finally {
     controller.close();

@@ -111,6 +111,14 @@ export type Words = (locale: Locale) => string;
  */
 export type Refusal = ResponseConstraint | Words;
 
+/** An answer that the control beneath an interaction gives. */
+interface OfferedAnswer {
+  readonly value: QtiValue;
+  /** What the control says, and what is told once it is pressed. */
+  readonly control: string;
+  readonly told: string;
+}
+
 /**
  * The element that shows the messages of the constraints: a child of the
  * component, so that it can describe the host through `ElementInternals`
@@ -464,11 +472,14 @@ export abstract class InteractionElement
    * cannot undo, which takes it back, so that they may still leave the
    * question unanswered. Where giving the answer again takes more than one
    * press, `answer` gives what the control then brings back, until the next
-   * answer. There is none where a minimum asks for an answer, nor where the
-   * interaction is only read. Its place is kept while it does not show, so
-   * that nothing beneath it moves.
+   * answer. Before the first one it gives `offered`, if anything. There is none
+   * where a minimum asks for an answer, nor where the interaction is only read.
+   * Its place is kept while it does not show, so that nothing beneath it moves.
    */
-  protected clearTemplate(answer?: () => QtiValue | undefined) {
+  protected clearTemplate(
+    answer?: () => QtiValue | undefined,
+    offered?: OfferedAnswer,
+  ) {
     const asksForAnswer = [
       this.interaction,
       ...this.interaction.querySelectorAll("[match-min]"),
@@ -479,18 +490,24 @@ export abstract class InteractionElement
       return nothing;
     }
     const isAnswered = this.response !== undefined && !isNull(this.response);
-    const cleared = isAnswered ? undefined : this.#cleared;
-    const strings = this.locale.strings.answer;
+    const { strings } = this.locale;
+    const { clear, restore, restored } = strings.answer;
+    const cleared = this.#cleared;
+    const given = isAnswered
+      ? undefined
+      : cleared === undefined
+        ? offered
+        : { value: cleared, control: restore, told: restored };
     return html`<button
       class="provatia-button clear"
       data-variant="text"
-      ?data-shown=${(isAnswered || cleared !== undefined) && !this.readOnly}
+      ?data-shown=${(isAnswered || given !== undefined) && !this.readOnly}
       lang=${this.locale.language}
       @click=${(event: MouseEvent) => {
-        this.#takeBack(event, cleared, cleared ? undefined : answer?.());
+        this.#takeBack(event, given, given ? undefined : answer?.());
       }}
     >
-      ${cleared === undefined ? strings.clear : strings.restore}
+      ${given === undefined ? clear : given.control}
     </button>`;
   }
 
@@ -531,24 +548,22 @@ export abstract class InteractionElement
 
   /**
    * Takes the answer back, and has the control bring back `answer`, if any; or
-   * gives `cleared` again, which it took back. From a control that goes, the
+   * gives `given`, which the control offered. From a control that goes, the
    * focus moves to what held the answer, or else to the first control; the page
    * does not scroll there under a pointer.
    */
   #takeBack(
     event: MouseEvent,
-    cleared: QtiValue | undefined,
+    given: OfferedAnswer | undefined,
     answer: QtiValue | undefined,
   ): void {
-    const holder = (cleared ?? answer) ? undefined : this.#holder;
+    const holder = (given ?? answer) ? undefined : this.#holder;
     this.respond(
-      cleared ??
+      given?.value ??
         responseOf([], "identifier", this.declaration?.cardinality ?? "single"),
     );
     this.#cleared = answer;
-    this.tell(({ strings }) =>
-      cleared ? strings.answer.restored : strings.answer.cleared,
-    );
+    this.tell(({ strings }) => given?.told ?? strings.answer.cleared);
     // The second of two presses would undo what the first has done.
     moveFocus(() => {
       holder?.focus({ preventScroll: event.detail > 0 });

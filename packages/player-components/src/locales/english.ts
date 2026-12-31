@@ -70,6 +70,8 @@ export const ENGLISH_STRINGS = {
     /** The kernel cannot take what was sent for now. */
     unavailable:
       "The test is busy for a moment. Leave the page open: your answers are kept on this device, and everything goes on by itself shortly.",
+    unavailableUnstored:
+      "The test is busy for a moment, and this device could not keep your last answer. Leave this page open until it is saved.",
     unavailableTimeUp:
       "The time is up, and the test is busy. Only the answers saved before then count. Leave the page open: it goes on by itself.",
     /**
@@ -78,6 +80,8 @@ export const ENGLISH_STRINGS = {
      */
     tenantSuspended:
       "The service behind this test is suspended for now, while any time limit runs on. Leave the page open: your answers are kept on this device, and sent once the service is back. Ask whoever gave you the test what to do.",
+    tenantSuspendedUnstored:
+      "The service behind this test is suspended for now, while any time limit runs on, and this device could not keep your last answer. Leave this page open until it is saved, and ask whoever gave you the test what to do.",
     online: "You are back online, and everything is saved.",
     /** The connection is back, and the kernel lacks an answer. */
     onlineUnsaved: "You are back online.",
@@ -88,6 +92,9 @@ export const ENGLISH_STRINGS = {
     question: (place: QuestionNumbers) => numbered("question", place),
     /** `units` names parts of the test, or a question, here and below. */
     timeLeftFor: (time: string, units: string) => `${time} left for ${units}.`,
+    /** Before what is left, where it changed otherwise than by passing. */
+    moreTime: "You have more time now.",
+    lessTime: "You have less time now.",
     ended: (units: string) =>
       `The time for ${units} is up. What you had saved there is kept.`,
     unsaved: {
@@ -104,6 +111,8 @@ export const ENGLISH_STRINGS = {
         `Your last change to ${question(place)} was not saved. Give it again.`,
       comment: (place?: QuestionNumbers | string) =>
         `What you last wrote in your comment on ${question(place)} was not saved.`,
+      commentElsewhere: (place?: QuestionNumbers | string) =>
+        `What you last wrote in your comment on ${question(place)} was not saved, because the comment was also changed on another device or in another window. What was saved there is kept.`,
     },
     invalid:
       "This answer needs a change before you go on. What to change stands beside it.",
@@ -124,6 +133,8 @@ export const ENGLISH_STRINGS = {
       `Your last answer to ${question(place)} could not be sent. Give it again before you go on.`,
     suspended:
       "Paused. Your answers are kept, and you can go on here as soon as the pause is over.",
+    suspendedUnstored:
+      "Paused, and this device could not keep your last answer. Leave this page open until it is saved, once the pause is over.",
   },
   item: {
     /** Names the region of the question, which its number begins. */
@@ -207,6 +218,13 @@ export const ENGLISH_STRINGS = {
     remove: "Remove",
     choices: "Choices",
     answer: "Order",
+    /** Told once `choice` stands at `place` of the order of `count`. */
+    placed: (choice: string, place: number, count: number) =>
+      `${choice}, ${String(place)} of ${String(count)}`,
+    /** Beneath an order as it is presented, and the control that takes it. */
+    untouched: "This order is not your answer yet.",
+    take: "Answer with this order",
+    taken: "This order is your answer.",
   },
   association: {
     pairs: "Pairs",
@@ -254,6 +272,8 @@ export const ENGLISH_STRINGS = {
   drawing: {
     keys: "The arrow keys move the pen, by ten with Shift; Enter or the space bar adds a point to the line, and Escape ends it.",
     endLine: "End the line",
+    takeBack: "Take back the last line",
+    takenBack: "The last line is taken back.",
     loading: "The drawing is loading.",
   },
   endAttempt: {
@@ -345,6 +365,8 @@ export const ENGLISH_STRINGS = {
     label: (times: string) => `Time left: ${times}`,
     /** Names the time left in the whole test, beside that of a part. */
     whole: "In all",
+    /** Names the test part of `number` where it declares no title. */
+    part: (number: number) => `Part ${String(number)}`,
     hide: "Hide the time",
     show: "Show the time",
     /** Stands between the hours, the minutes, and the seconds. */
