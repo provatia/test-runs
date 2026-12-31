@@ -41,6 +41,15 @@ export default defineConfig(SUITE_CONFIGURATION, {
       use: { baseURL: `http://127.0.0.1:${hostPagePort}` },
     },
     {
+      name: "resume-webkit",
+      testDir: "test/resume",
+      grep: /typed just before the page is/,
+      use: {
+        baseURL: `http://127.0.0.1:${hostPagePort}`,
+        browserName: "webkit",
+      },
+    },
+    {
       name: "motion",
       testDir: "test/motion",
       use: { baseURL: `http://127.0.0.1:${hostPagePort}` },

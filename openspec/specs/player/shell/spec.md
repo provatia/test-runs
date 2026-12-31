@@ -61,11 +61,7 @@ The player SHALL show the time left as the attempt controller exposes it: that o
 - **THEN** the player tells the candidate that the time is up for everyone, and shows no item
 
 ### Requirement: Moved on by the time of an item
-Where the kernel moves the attempt on because an item's time ran out, the player SHALL show the next item, or the end, without the candidate's action, and SHALL tell a screen reader once that the time of the question ended. When a time that ran out changes the question on screen, the player SHALL ignore presses on the new question for the next 500 milliseconds, as they were meant for what stood there before.
-
-#### Scenario: Press as the question changes
-- **WHEN** the time of a question runs out as a candidate is about to press "Go on without an answer", and the press falls on an option of the next question, which stands there now
-- **THEN** no option is chosen, and the same press a second later chooses it
+Where the kernel moves the attempt on because an item's time ran out, the player SHALL show the next item, or the end, without the candidate's action, and SHALL tell a screen reader once that the time of the question ended.
 
 #### Scenario: Time of a question ends
 - **WHEN** the time of the question on screen runs out in a linear test part
@@ -74,6 +70,17 @@ Where the kernel moves the attempt on because an item's time ran out, the player
 #### Scenario: Next asked for as the time of a question ends
 - **WHEN** a candidate presses Next at a question of a linear test part, and its time runs out before the player has read its answer
 - **THEN** the player shows the question after it, and passes over no other
+
+### Requirement: Presses as the question changes
+When another question takes the place of the one on screen, the player SHALL ignore presses on it for the next 500 milliseconds, as they were meant for what stood there before, unless the candidate asked for it within the 500 milliseconds before.
+
+#### Scenario: Press as the question changes
+- **WHEN** the time of a question runs out as a candidate is about to press "Go on without an answer", and the press falls on an option of the next question, which stands there now
+- **THEN** no option is chosen, and the same press a second later chooses it
+
+#### Scenario: Press as a move is answered late
+- **WHEN** a candidate presses Next, the kernel answers a second later, and they press an option as the next question comes, meaning to change their answer to the one before
+- **THEN** no option of the next question is chosen, and the same press a second later chooses it
 
 ### Requirement: Suspended and waiting states
 The player SHALL show a suspended state, accepting no input, while the kernel reports the attempt as suspended, and a waiting state while the kernel reports that the next item is not yet available, and SHALL continue from the same position when the state ends. While the next item is awaited, it SHALL say that the time stands still, where a time limit does, and after a minute whom to tell.
@@ -89,6 +96,20 @@ The player SHALL show a suspended state, accepting no input, while the kernel re
 #### Scenario: CAT engine that is away
 - **WHEN** a candidate has 600 seconds for a section, and its CAT engine answers nothing for a minute
 - **THEN** the player shows the 600 seconds throughout, says that the time stands still, and after the minute that the candidate leaves the page open and tells whoever gave them the test
+
+### Requirement: Time that a pause does not stop
+While the attempt is suspended and its delivery states an end, the player SHALL say beside the pause, visibly and to assistive technology, in how many minutes the test closes for everyone.
+
+#### Scenario: Pause in a test that closes for everyone
+- **WHEN** an invigilator pauses a candidate 12 minutes before the delivery's end
+- **THEN** the player says that the test is paused and that it closes for everyone in 12 minutes, and a minute later in 11
+
+### Requirement: End of a pause
+Once the attempt is no longer suspended, the player SHALL say for 6 seconds, visibly and to assistive technology, that the pause is over and that the time of the test runs, but after a break, whose end it tells in the place of its screen.
+
+#### Scenario: End of a pause
+- **WHEN** a client resumes an attempt that it has suspended
+- **THEN** the player says that the pause is over and the time runs, and 6 seconds later no longer
 
 ### Requirement: Control for a break
 The player SHALL offer, on every item of an attempt whose candidate the kernel grants breaks, a control that starts a break, and SHALL offer it to no other candidate. It SHALL need no confirmation, except "Break during a recording" of `specs/player/rendering`. Once the time of breaks is used up it SHALL say so in the place of the control.

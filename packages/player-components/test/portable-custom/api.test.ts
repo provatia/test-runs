@@ -5,7 +5,7 @@
  * test module reports.
  */
 import { nextEvent } from "@provatia/browser-testing/events";
-import type { ItemKey, ResponseId } from "@provatia/kernel-client";
+import type { ItemKey, QtiValue, ResponseId } from "@provatia/kernel-client";
 import {
   reportCount,
   reportsUntil,
@@ -242,7 +242,7 @@ test("while the item is read-only, the interaction is told it is closed, and its
   ).toMatchObject({ properties: { status: "closed" } });
   const frame = frameContent(item);
   await frame.getByLabelText("Answer").fill("Phobos");
-  await frame.getByRole("button", { name: "Done" }).click();
+  await commands.pressInFrame("button");
   expect(
     await renderingAfter(() => {
       item.readOnly = false;
@@ -269,7 +269,7 @@ test("a change told of before the item became read-only is reported, though ondo
   await renderingAfter(() => {
     item.readOnly = true;
   });
-  await frame.getByRole("button", { name: "Done" }).click();
+  await commands.pressInFrame("button");
   expect((await reported).value).toEqual({ base: { string: "Phobos" } });
 });
 
@@ -434,11 +434,49 @@ test("an item no longer interacting takes no response and no submission from its
   const frame = frameContent(item);
   await frame.getByLabelText("Answer").fill("Phobos");
   await reportsUntil(count, "getState");
-  await frame.getByRole("button", { name: "Done" }).click();
+  await commands.pressInFrame("button");
   // The frame answers in the order it is asked, after the change and the
   // ondone it sent first.
   await item.readResponses();
   expect(events).toEqual([]);
+});
+
+/** player/portable-custom-interactions#Pause while an answer is typed */
+test("an interaction that closes as the candidate types in it takes no more of it, says what they answered, and takes their input once it is open again", async () => {
+  const item = await placeReady();
+  const field = frameContent(item).getByLabelText("Answer");
+  let given: QtiValue | undefined;
+  item.addEventListener(ResponseChangedEvent.type, ({ value }) => {
+    given = value ?? given;
+  });
+  const type = async (key: string) => {
+    await userEvent.keyboard(key);
+    await item.readResponses();
+  };
+  await userEvent.click(field);
+  await type("1");
+  expect(given).toEqual({ base: { string: "1" } });
+  const said = () =>
+    componentOf(item)
+      .shadowRoot?.querySelector('[role="status"]')
+      ?.textContent.trim();
+  expect(said()).toBe("");
+
+  item.responses = { ["RESPONSE" as ResponseId]: given ?? { base: null } };
+  item.status = "closed";
+  await item.updateComplete;
+  await type("2");
+  expect(said()).toBe("Your answer: 1");
+  expect(frameOf(item).inert).toBe(true);
+
+  item.status = "interacting";
+  await item.updateComplete;
+  expect(said()).toBe("");
+  // It reports what its field holds, where that is no longer the answer.
+  await item.readResponses();
+  expect(given).toEqual({ base: { string: "1" } });
+  await type("{Tab}3");
+  expect(given).toEqual({ base: { string: "3" } });
 });
 
 /**

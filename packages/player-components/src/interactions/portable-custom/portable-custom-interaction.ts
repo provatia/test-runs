@@ -73,6 +73,18 @@ const THEME_MEDIA = [
   "(prefers-contrast: more)",
 ];
 
+/** The values of `response` in words, a file by its name; empty for NULL. */
+function textOf(response: QtiValue = { base: null }): string {
+  const held =
+    "record" in response
+      ? (response.record ?? []).map(({ base }) => base)
+      : ["list" in response ? response.list : response.base];
+  return held
+    .flatMap((values): unknown[] => Object.values(values ?? {}).flat())
+    .map((value) => String((value as Partial<File>).name ?? value))
+    .join(", ");
+}
+
 /** A question the component asks the frame, by the type of its message. */
 type Question = "validate" | "read" | "complete";
 
@@ -507,6 +519,11 @@ class ProvatiaPortableCustomInteraction
       this.#present();
     }
     this.#tellRenderingProperties();
+    // A field that has the focus takes keys in an inert frame too.
+    const { activeElement } = this.renderRoot as ShadowRoot;
+    if ((activeElement as HTMLIFrameElement | null)?.inert) {
+      activeElement?.parentElement?.focus();
+    }
     // A change the candidate has made since is reported, over what is given.
     if (
       !this.#delayed.isPending &&
@@ -826,34 +843,46 @@ class ProvatiaPortableCustomInteraction
 
   protected override render() {
     const frame = this.#frame;
+    const { strings } = this.locale;
+    const isClosed = this.status === "closed";
+    const answer = textOf(this.response);
+    const said = !isClosed
+      ? ""
+      : answer === ""
+        ? strings.answer.none
+        : strings.portableCustom.answer(answer);
     return html` ${this.promptTemplate()}
-    ${
-      frame === undefined
-        ? nothing
-        : html`<div part="frame">
-            <svg width="0" height=${this.#height ?? nothing}></svg>
-            <iframe
-              sandbox="allow-scripts"
-              title=${this.locale.strings.portableCustom.frame(this.#place)}
-              lang=${this.locale.language}
-              srcdoc=${frame.document}
-              @load=${(event: Event) => {
-                this.#connect(
-                  event.currentTarget as HTMLIFrameElement,
-                  frame.construct,
-                );
-              }}
-            ></iframe>
-          </div>`
-    }
-    ${
-      this.#alert === undefined
-        ? nothing
-        : html`<p role="alert" lang=${this.#alert.lang ?? nothing}>
-            ${this.#alert.text}
-          </p>`
-    }
-    ${this.messagesTemplate()}`;
+      ${
+        frame === undefined
+          ? nothing
+          : html`<div part="frame" tabindex="-1">
+              <svg width="0" height=${this.#height ?? nothing}></svg>
+              <iframe
+                sandbox="allow-scripts"
+                title=${strings.portableCustom.frame(this.#place)}
+                ?inert=${isClosed}
+                lang=${this.locale.language}
+                srcdoc=${frame.document}
+                @load=${(event: Event) => {
+                  this.#connect(
+                    event.currentTarget as HTMLIFrameElement,
+                    frame.construct,
+                  );
+                }}
+              ></iframe>
+            </div>`
+      }
+      ${
+        this.#alert === undefined
+          ? nothing
+          : html`<p role="alert" lang=${this.#alert.lang ?? nothing}>
+              ${this.#alert.text}
+            </p>`
+      }
+      <span class="told" role="status" lang=${this.locale.language}
+        >${said}</span
+      >
+      ${this.messagesTemplate()}`;
   }
 }
 

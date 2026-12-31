@@ -379,17 +379,19 @@ export class ProvatiaProgress extends LocalizedElement {
   }
 
   /**
-   * Closes the list, and dispatches `event`, what the candidate chose in it;
-   * where they chose nothing, the focus returns to the place.
+   * Closes the list, from which the focus returns to the place, and dispatches
+   * `event`, what the candidate chose in it, if anything.
    */
   #leave(event?: Event): void {
+    if (event !== undefined && this.busy) {
+      return;
+    }
+    this.#close();
+    this.renderRoot.querySelector<HTMLElement>('[part="place"]')?.focus();
     if (event === undefined) {
       this.#asking = undefined;
       this.#told = undefined;
-      this.#close();
-      this.renderRoot.querySelector<HTMLElement>('[part="place"]')?.focus();
-    } else if (!this.busy) {
-      this.#close();
+    } else {
       this.dispatchEvent(event);
       // The list stood over the question, on a choice of which it would fall.
       ignoreSecondPress();

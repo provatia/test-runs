@@ -273,9 +273,7 @@ test("the label classes number the places of the order, and qti-choices-top plac
     '[data-list="answer"] .choice-label',
     "label of a place in the order",
   );
-  expect(getComputedStyle(label, "::before").content).toBe(
-    "counter(choice-label, lower-alpha)",
-  );
+  expect(label.textContent).toBe("a.");
   const choices = partOf(component, '[data-list="choices"]', "list choices");
   const answer = partOf(component, '[data-list="answer"]', "list answer");
   expect(rows(component, "choices")).toEqual(["A", "C"]);

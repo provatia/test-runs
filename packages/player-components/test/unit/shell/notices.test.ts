@@ -163,7 +163,10 @@ test("a connection that comes back while the test is paused is no longer told as
   await vi.advanceTimersByTimeAsync(600_000);
   await notices.updateComplete;
   expect(told(notices)).toEqual(back);
-  expect(await after(notices, snapshotAt("I1"))).toEqual([STRINGS.online]);
+  expect(await after(notices, snapshotAt("I1"))).toEqual([
+    STRINGS.online,
+    STRINGS.resumed,
+  ]);
 });
 
 test("on a break neither the connection nor the suspension is told, which the screen of the break tells", async () => {
@@ -182,6 +185,51 @@ test("on a break neither the connection nor the suspension is told, which the sc
       }),
     ),
   ).toEqual([]);
+});
+
+/** player/shell#End of a pause */
+test("that a pause is over, and the time runs, is told for some seconds, and not after a break, which tells it itself", async () => {
+  const notices = await placed();
+  await after(notices, snapshotAt("I1", { state: "suspended" }));
+  expect(await after(notices, snapshotAt("I1"))).toEqual([STRINGS.resumed]);
+  await vi.advanceTimersByTimeAsync(5_000);
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([STRINGS.resumed]);
+  await vi.advanceTimersByTimeAsync(1_000);
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([]);
+
+  await after(notices, snapshotAt("I1", { state: "suspended" }));
+  await after(notices, snapshotAt("I1"));
+  expect(
+    await after(notices, snapshotAt("I1", { state: "suspended" })),
+  ).toEqual([STRINGS.suspended]);
+
+  await after(
+    notices,
+    snapshotAt("I1", {
+      state: "suspended",
+      breaks: { state: "running", secondsLeft: 600 },
+    }),
+  );
+  expect(await after(notices, snapshotAt("I1"))).toEqual([]);
+});
+
+/** player/shell#Pause in a test that closes for everyone */
+test("a pause stands beside the minutes until the test closes for everyone, which change once a minute", async () => {
+  const notices = await placed();
+  const closes = async (untilDeliveryEnd: number) => {
+    const texts = await after(
+      notices,
+      snapshotAt("I1", { state: "suspended", untilDeliveryEnd }),
+    );
+    expect(texts).toContain(STRINGS.suspended);
+    return texts.slice(texts.indexOf(STRINGS.suspended) + 1);
+  };
+  expect(await closes(720)).toEqual([STRINGS.closes("12 minutes")]);
+  expect(await closes(661)).toEqual([STRINGS.closes("12 minutes")]);
+  expect(await closes(660)).toEqual([STRINGS.closes("11 minutes")]);
+  expect(await closes(0)).toEqual([]);
 });
 
 /** player/shell#Kernel busy for a moment */
@@ -699,7 +747,7 @@ test("of a second attempt its own refusals are told, and nothing of the first", 
   ).toEqual([STRINGS.unsaved.ended({ first: 2, last: 2 })]);
 });
 
-test("an answer that breaks a constraint, one no longer sent, and a suspension are told while they last", async () => {
+test("an answer that breaks a constraint, and one no longer sent, are told while they last", async () => {
   const RESPONSE = "RESPONSE" as ResponseId;
   const broken = {
     brokenConstraints: { [RESPONSE]: ["min_choices"] },
@@ -710,7 +758,6 @@ test("an answer that breaks a constraint, one no longer sent, and a suspension a
       { unsentItems: ["I1" as ItemKey], isHolding: true },
       STRINGS.unsent({ first: 1, last: 1 }),
     ],
-    [{ state: "suspended" }, STRINGS.suspended],
   ] as const) {
     const notices = await placed();
     expect(await after(notices, snapshotAt("I1", changed))).toEqual([text]);
@@ -827,13 +874,19 @@ test("a minimum time stands still while the attempt is suspended, and one that h
   await after(notices, snapshotAt("I1", { state: "suspended" }));
   await vi.advanceTimersByTimeAsync(60_000);
   const until = STRINGS.moveAfterMinimumTime("45 seconds");
-  expect(await after(notices, snapshotAt("I1"))).toEqual([until]);
+  expect(await after(notices, snapshotAt("I1"))).toEqual([
+    until,
+    STRINGS.resumed,
+  ]);
   await vi.advanceTimersByTimeAsync(45_000);
   expect(told(notices)).toEqual([until]);
   await vi.advanceTimersByTimeAsync(1_000);
   expect(told(notices)).toEqual([STRINGS.moveAllowed]);
   await after(notices, snapshotAt("I1", { state: "suspended" }));
-  expect(await after(notices, snapshotAt("I1"))).toEqual([STRINGS.moveAllowed]);
+  expect(await after(notices, snapshotAt("I1"))).toEqual([
+    STRINGS.moveAllowed,
+    STRINGS.resumed,
+  ]);
 });
 
 /** player/shell#First question of a linear part */

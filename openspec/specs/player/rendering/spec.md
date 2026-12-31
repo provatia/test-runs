@@ -1019,6 +1019,10 @@ The player SHALL give the attempt controller at once the text it has not given w
 - **WHEN** a candidate types a sentence and reloads the page at once, confirming that they leave it
 - **THEN** the player shows the sentence in the field
 
+#### Scenario: Page left by Back while typing
+- **WHEN** a candidate types a sentence, leaves the page at once with the browser's Back, and opens the attempt there again
+- **THEN** the player shows the sentence in the field
+
 #### Scenario: Line still being drawn
 - **WHEN** a candidate draws a line by dragging as the delivery ends
 - **THEN** the drawing is given at each of the last 5 seconds, with the line as far as it goes

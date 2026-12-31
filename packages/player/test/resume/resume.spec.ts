@@ -130,6 +130,20 @@ test("text typed just before the page is reloaded is shown again", async ({
   await expect(field).toHaveValue("Its dust holds iron.");
 });
 
+/** player/rendering#Page left by Back while typing */
+test("text typed just before the page is left by Back is shown once it is opened again", async ({
+  page,
+}) => {
+  page.on("dialog", (dialog) => void dialog.accept());
+  const candidateSessionToken = await startEssay();
+  await openHostPage(page, candidateSessionToken);
+  const field = page.locator("provatia-extended-text-interaction textarea");
+  await field.pressSequentially("Its dust holds iron.");
+  await page.goBack();
+  await openHostPage(page, candidateSessionToken);
+  await expect(field).toHaveValue("Its dust holds iron.");
+});
+
 /** player/shell#Leaving while typing */
 test("leaving the page while the candidate types asks the browser to confirm", async ({
   context,
