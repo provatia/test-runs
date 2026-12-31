@@ -31,6 +31,7 @@ const WORDS: ListWords = {
   missing: "needed",
   once: "once",
   alsoAt: (row) => `also in ${String(row)}`,
+  shortened: "shortened",
   quote: "quoted",
 };
 
@@ -183,7 +184,10 @@ test("the sheets beside the first are not read either", async () => {
   expect(unread).toEqual([{ kind: "sheet", name: "X-2" }]);
 });
 
-/** platform/staff-interface/actions#One heading twice */
+/**
+ * platform/staff-interface/actions#One heading twice
+ * platform/staff-interface/actions#Long number in separated values
+ */
 describe("a list is refused, by its place, what stands there, and what may, for", () => {
   test.each([
     [
@@ -202,6 +206,14 @@ describe("a list is refused, by its place, what stands there, and what may, for"
       ],
     ],
     [
+      "a number that a spreadsheet shortened, in English or Indonesian",
+      'Nomor\n3.27301E+15\n"3,27301E+15"\n3273010101010001\n',
+      [
+        [2, "Nomor", "3.27301E+15", "shortened"],
+        [3, "Nomor", "3,27301E+15", "shortened"],
+      ],
+    ],
+    [
       "a double quote out of its place",
       'Nomor\nP001\n"P0"02\n',
       [[3, "", '"', "quoted"]],
@@ -216,6 +228,44 @@ describe("a list is refused, by its place, what stands there, and what may, for"
       ]),
     ).toEqual(faults);
   });
+});
+
+/** platform/staff-interface/actions#Long number in a workbook */
+test("a number of more digits than a spreadsheet keeps is refused where it stands, and not one of as many", async () => {
+  const workbook = await savedWorkbook(
+    '<row r="1"><c r="A1" t="inlineStr"><is><t>Nomor</t></is></c></row><row r="2"><c r="A2"><v>327301010101000</v></c></row><row r="3"><c r="A3"><v>3273010101010000</v></c></row><row r="4"><c r="A4" t="inlineStr"><is><t>3273010101010001</t></is></c></row>',
+    {},
+  );
+  const { rows, faults } = await readList(
+    workbook,
+    COLUMNS,
+    "reference",
+    WORDS,
+  );
+  expect(rows.map(({ cells }) => cells["reference"])).toEqual([
+    "327301010101000",
+    "3.27301E+15",
+    "3273010101010001",
+  ]);
+  expect(faults.map(({ row, accepted }) => [row, accepted])).toEqual([
+    [3, "shortened"],
+  ]);
+});
+
+/** platform/staff-interface/actions#Two numbers that look the same */
+test("a cell is read as a reader sees it, and two numbers that look the same are one", async () => {
+  const { rows, faults } = await read(
+    "Nomor;Nilai\u{A0}SKD;Grup\n8002;39\u{200B}8;Kelas\u{A0}12\n80\u{200B}02;;\n80\u{200E}02;;\n",
+  );
+  expect(rows[0]?.cells).toEqual({
+    reference: "8002",
+    score: "398",
+    groups: "Kelas 12",
+  });
+  expect(faults.map(({ row, accepted }) => [row, accepted])).toEqual([
+    [3, "also in 2"],
+    [4, "also in 2"],
+  ]);
 });
 
 test.each([

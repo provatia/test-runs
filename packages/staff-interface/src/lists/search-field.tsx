@@ -6,6 +6,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 
 import { TextField } from "../components/index.ts";
+import { asSeen } from "../language/entered-text.ts";
 import { useStableCallback } from "../stable-callback.ts";
 
 /**
@@ -16,7 +17,7 @@ import { useStableCallback } from "../stable-callback.ts";
 const PAUSE_MILLISECONDS = 250;
 
 /**
- * The field, whose text `onSearch` is given without white space around it,
+ * The field, whose text `onSearch` is given as a reader sees it,
  * and beside it the other fields that limit the list.
  */
 export function SearchField({
@@ -38,7 +39,7 @@ export function SearchField({
     if (text === undefined) {
       return undefined;
     }
-    const timer = setTimeout(() => search(text.trim()), PAUSE_MILLISECONDS);
+    const timer = setTimeout(() => search(asSeen(text)), PAUSE_MILLISECONDS);
     return () => clearTimeout(timer);
   }, [text, search]);
   return (
@@ -54,7 +55,7 @@ export function SearchField({
           event.preventDefault();
         }
         if (event.key === "Enter" || event.key === "Tab") {
-          search((text ?? sought).trim());
+          search(asSeen(text ?? sought));
         }
       }}
     >

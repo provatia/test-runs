@@ -398,12 +398,46 @@ test("a list says which rooms it brings to an examination that has others, and i
     { reference: "P002", name: "Budi", room: "Lab2" },
   ]);
 
-  // Where there is no room yet, each is new, and none is another misspelt.
+  // Where there is no room yet, each is new.
   const { host: ofNone } = showCandidates([], answer);
   await shownButton(ofNone, LISTS.downloadEmpty);
   giveList(ofNone, list, "SKB.csv");
   await shownButton(ofNone, WORDS.list.enter(2));
   expect(ofNone.textContent).not.toContain("new room");
+});
+
+/** platform/staff-interface/examinations#Rooms alike in a first list */
+test("the rooms that a list writes in more than one way are named, the first time too, and none that stand there already", async () => {
+  const alike = (...rooms: readonly string[]) =>
+    WORDS.list.alikeRooms(
+      new Intl.ListFormat("en").format(rooms.map((room) => `“${room}”`)),
+    );
+  const list =
+    'Number,Name,Room\nP001,Ani,"Lab 06, hari 1"\nP002,Budi,"lab 06,  hari 1"\nP003,Citra,\u{645}\u{6CC}\u{200C}\u{631}\nP004,Dewi,\u{645}\u{6CC}\u{631}\nP005,Eka,Lab 07\n';
+  const answer = () => ({ ...NOTHING, entered: 5 });
+  const { host } = showCandidates([], answer);
+  await shownButton(host, LISTS.downloadEmpty);
+  giveList(host, list, "SKB.csv");
+  await shownButton(host, WORDS.list.enter(5));
+  expect(host.textContent).toContain(
+    alike(
+      "Lab 06, hari 1",
+      "lab 06, hari 1",
+      "\u{645}\u{6CC}\u{200C}\u{631}",
+      "\u{645}\u{6CC}\u{631}",
+    ),
+  );
+
+  const rooms = ["Lab 1", "lab 1", "Lab 07"].map((room) => roomWith(room, 0));
+  const { host: ofSome } = showCandidates([], answer, rooms);
+  await shownButton(ofSome, LISTS.downloadEmpty);
+  giveList(
+    ofSome,
+    "Number,Name,Room\nP001,Ani,Lab 1\nP002,Budi,Lab07\nP003,Citra,Lab 07\n",
+    "SKB.csv",
+  );
+  await shownButton(ofSome, WORDS.list.enter(5));
+  expect(ofSome.textContent).toContain(alike("Lab 07", "Lab07"));
 });
 
 /** platform/staff-interface/examinations#Room of one's own not chosen */

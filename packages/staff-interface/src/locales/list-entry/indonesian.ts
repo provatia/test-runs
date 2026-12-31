@@ -29,6 +29,8 @@ export const INDONESIAN: typeof ENGLISH = {
   missing: "Berkas harus punya kolom ini",
   once: "Hanya satu kolom yang bisa memakai judul ini",
   alsoAt: (row) => `Nomor ini juga ada di baris ${shown(row)}`,
+  shortened:
+    "Nomor dengan semua digitnya. Atur format kolom ini sebagai teks, lalu ketik atau tempel lagi nomornya",
   quote:
     'Teks yang berisi " disimpan di antara dua tanda itu, seperti di berkas Excel',
   firstLines: "Beberapa baris pertama daftar",

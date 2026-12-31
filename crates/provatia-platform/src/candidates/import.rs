@@ -144,9 +144,7 @@ impl NamedGroups {
             return Err((MAX_MEMBERSHIPS, "memberships"));
         }
         for name in names() {
-            if !self.names.contains(name) {
-                self.names.insert(name.to_owned());
-            }
+            self.names.insert(name);
             if self.names.len() > MAX_GROUPS {
                 self.passed = true;
                 return Err((MAX_GROUPS, "groups"));
