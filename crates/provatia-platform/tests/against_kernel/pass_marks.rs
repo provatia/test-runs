@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::assembled_tests::{assemble, assembled, imported_items};
 use crate::instance::Instance;
+use crate::rescoring::rescore;
 use crate::support::{
     PreviewAttempt, Published, end, examination_of, import_package, open_window, package_of,
     publish, signed_in, taken_attempt, within,
@@ -291,19 +292,30 @@ async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
 }
 
 /// The least score of 25 was meant to be 28: the candidate of 25 points
-/// passes until the test is stored with it and the examination is rescored.
+/// passes until the test is stored with it and the examination is rescored,
+/// and whoever enters after that is told 28.
+///
+/// platform/results-release#Pass mark corrected before another candidate enters
 #[tokio::test]
 async fn a_corrected_least_score_decides_anew_who_has_passed() {
     let (instance, session, credential) = signed_in(&[Role::Administrator]).await;
     let items = imported_items(&instance, &session, &package("A")).await;
     let test = assembled(&instance, &session, &tryout(&items)).await;
-    let examination = examination_of(&instance, &session, (&test, 1), &open_window()).await;
+    let examination = examination_of(&instance, &session, (&test, 2), &open_window()).await;
     let answer = publish(&instance, &session, &examination).await;
     let published =
         Published::conducted((instance, session, credential), examination, &answer).await;
     let (instance, session) = (&published.instance, &published.session);
-    let entry_token = published.enter(published.entry()).await;
-    let admitted = published.admit(published.entry()).await;
+    let [first, second] = [0, 1].map(|place| published.codes[place].0);
+    let told = async |entry| published.entered(entry).await.0["to_pass"].clone();
+    let least = |told: &Value| -> Vec<Value> {
+        let scores = told.as_array().expect("the scores to pass").iter();
+        scores.map(|score| score["pass_score"].clone()).collect()
+    };
+    let before = least(&told(first).await);
+    assert!(before.contains(&json!(25.0)), "{before:?}");
+    let entry_token = published.enter(first).await;
+    let admitted = published.admit(first).await;
     assert_eq!(admitted.status(), StatusCode::OK);
     let (token, attempt) = taken_attempt(&published, &entry_token).await;
     take(&token, &attempt, &["A", "B", "A", "A"], Some(1)).await;
@@ -335,19 +347,18 @@ async fn a_corrected_least_score_decides_anew_who_has_passed() {
         assert_eq!(&corrected[member], value, "{member}");
     }
 
-    instance
-        .post(
-            &format!("{path}/rescoring"),
-            session,
-            &json!({ "test_version": 2 }),
-        )
-        .await
-        .json_with(StatusCode::ACCEPTED);
+    rescore(&published, session, &json!({ "test_version": 2 })).await;
 
-    within(Duration::from_secs(30), async || {
-        read().await == [json!(25.0), json!(false)]
-    })
-    .await;
+    assert_eq!(read().await, [json!(25.0), json!(false)]);
+    let after = least(&told(second).await);
+    let corrected = |least: &Value| {
+        if *least == 25.0 {
+            json!(28.0)
+        } else {
+            least.clone()
+        }
+    };
+    assert_eq!(after, before.iter().map(corrected).collect::<Vec<_>>());
 }
 
 /// platform/test-assembly#Least score above the maximum

@@ -89,7 +89,7 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
 }) => {
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "tka",
-    test: "TKA",
+    test: "TKA SMA/MA and SMK/MAK",
     candidates: [ANI, BUDI, CITRA],
     mark: MARK,
     scoreReports: true,
@@ -213,4 +213,4 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
   ]);
 });
 
-takenByEachHand({ programme: "tka", test: "TKA" });
+takenByEachHand({ programme: "tka", test: "TKA SMA/MA and SMK/MAK" });

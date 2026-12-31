@@ -82,7 +82,7 @@ pub(crate) struct PartsTaken {
 pub(crate) struct ChosenPart {
     /// Its QTI identifier, which the value of the variable holds.
     identifier: String,
-    /// Its title, or those of its sections where it declares none.
+    /// Its title, or those of its outermost sections where it declares none.
     title: String,
     /// The context variable, a list of identifiers, whose value names the
     /// parts chosen, such as `CHOSEN_PARTS`. A candidate for whom it holds

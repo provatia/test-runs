@@ -194,6 +194,26 @@ test("a page whose entry is not answered for says that it is loading", async ({
   await expect(page.getByText(ENGLISH.reading)).toHaveCSS("opacity", "1");
 });
 
+/** platform/candidate-interface#Page that takes long to load where less motion is asked for */
+test("where less motion is asked for, a page says that it is loading after a second, and not before", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await answerWith(page, { "GET /v1/score-boards/exm_1": "never" });
+  await page.goto(`${PAGES}board.html#exm_1`);
+  const said = page.getByText(BOARD_STRINGS.en.reading);
+  const shownAt = (milliseconds: number) =>
+    said.evaluate((element, at) => {
+      for (const animation of element.getAnimations()) {
+        animation.pause();
+        animation.currentTime = at;
+      }
+      return getComputedStyle(element).opacity;
+    }, milliseconds);
+  expect(await shownAt(1_000)).toBe("0");
+  expect(await shownAt(1_200)).toBe("1");
+});
+
 /** platform/score-board#Board that takes long to load */
 test("a score board that is not answered for yet says that it is loading, and nothing of the browser", async ({
   page,

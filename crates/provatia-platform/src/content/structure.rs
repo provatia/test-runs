@@ -63,7 +63,7 @@ provatia_api::named_values! {
 struct PartStructure {
     /// The `identifier` of its `qti-test-part`.
     identifier: String,
-    /// Its title, or those of its sections where it declares none.
+    /// Its title, or those of its outermost sections where it declares none.
     title: String,
     /// How a candidate moves through its items.
     navigation_mode: NavigationMode,

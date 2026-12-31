@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use provatia_qti::Identifier;
-use provatia_qti_runtime::{StageOutcomes, StageRequest};
+use provatia_qti_runtime::{StageOutcomes, StageRequest, TestContent, TestSession};
 use serde_json::json;
 use time::OffsetDateTime;
 
@@ -77,19 +77,39 @@ pub(super) async fn report(
     Ok(())
 }
 
+/// Whether `report`, the last of an adaptive section that `session` of
+/// `content` has left, holds an item whose answer the kernel could not read.
+pub(super) fn holds_unread(
+    session: &TestSession,
+    content: &TestContent,
+    report: &StageRequest,
+) -> bool {
+    let mut reported = report.reported.iter();
+    reported.any(|item| {
+        let session = session.item_session(content, item);
+        session.is_some_and(|session| session.responses_lost())
+    })
+}
+
 /// Puts the item results of `attempt`, whose items a rescoring has scored anew,
 /// into each call queued that is, or becomes, the last report of an adaptive
 /// section. The answer to one under way, which holds the earlier ones, is not
-/// taken.
+/// taken. One written before the kernel could not read an answer it holds is
+/// withdrawn, as [`report`] sends none.
 pub(super) async fn correct_reports(
     transaction: &mut Transaction,
     attempt: &AttemptSession,
 ) -> Result<(), ApiError> {
-    let content = &attempt.record.content;
-    for report in attempt.session.last_reports(content) {
-        let results = (attempt.session.item_results(content, &report))
-            .ok_or_else(|| unreportable(attempt.record.id))?;
-        calls::replace_results(transaction, attempt.record.id, &report.section, &results).await?;
+    let (record, session) = (&attempt.record, &attempt.session);
+    for report in session.last_reports(&record.content) {
+        if holds_unread(session, &record.content, &report) {
+            let section = Some(std::slice::from_ref(&report.section));
+            end_sessions(transaction, record.tenant, &[record.id], section).await?;
+            continue;
+        }
+        let results = (session.item_results(&record.content, &report))
+            .ok_or_else(|| unreportable(record.id))?;
+        calls::replace_results(transaction, record.id, &report.section, &results).await?;
     }
     Ok(())
 }

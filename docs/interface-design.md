@@ -124,7 +124,7 @@ flowchart LR
 | Space | Steps of 4. A column of text is 620 wide, of work 720, and a question 660 |
 | Shape | Radii of 10 for what is pressed and 14 for what floats. A shadow only under what floats |
 | Target | At least 44 by 44 |
-| Motion | 220 ms as a screen arrives, 100 ms as a control answers, none where the system asks for less |
+| Motion | 220 ms as a screen arrives, 100 ms as a control answers, none where the system asks for less. What is awaited is told of after 220 ms, and of a whole page after 1.1 seconds, there too, so that a quick answer makes nothing flash |
 | Variants | Light, dark, and high contrast, each with every pair of colours at WCAG 2.2 level AA |
 
 The candidate's choice of language stands at the top of a page, at the end of its column, apart from what the page asks. Below it, every page begins at one height, whatever it says.

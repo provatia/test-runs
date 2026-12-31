@@ -1,4 +1,5 @@
 /** What the answers of an examination say of its questions. */
+import type { ReleaseCounts } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import {
@@ -19,39 +20,49 @@ function answered(
   return `${String(who)},Budi,1,att_${String(who)},${String(question)},,Mars,itm_${String(question)},1,true,false,${answer},B,${String(isRight)},${isRight ? "1" : "0"},1`;
 }
 
-/** The questions as the rows `rows` show them. */
-function judged(rows: readonly string[]) {
-  return judge(readAnswers([COLUMNS, ...rows].join("\r\n")));
+/** The questions as the rows `rows` show them, where `keysToCheck` are. */
+function judged(
+  rows: readonly string[],
+  keysToCheck: ReleaseCounts["keys_to_check"] = [],
+) {
+  return judge(readAnswers([COLUMNS, ...rows].join("\r\n")), keysToCheck);
 }
 
 // platform/staff-interface/results#Question with a wrong key
-test("a question that the better candidates answer wrong is doubted for its key, one for its share right, and none of fewer than 30", () => {
-  // The first half answers questions 5 to 7 right, and question 1 wrong.
+test("a question is named for its key where the platform has it in doubt, else for its share right, and none of fewer than 30", () => {
   const rowsOf = (count: number) =>
     Array.from({ length: count }, (_, who) => [
       answered(who, 1, who >= count / 2),
       answered(who, 2, who < count / 5),
       answered(who, 3, who > 0),
-      answered(who, 4, who < count / 2),
-      ...[5, 6, 7].map((question) => answered(who, question, who < count / 2)),
+      answered(who, 4, who < count / 5),
+      answered(who, 5, who < count / 2),
     ]).flat();
+  const counted = { opened: 30, right: 6, corrected: false };
+  const about = (item: number) => ({
+    item: `itm_${String(item)}`,
+    version: 1,
+    title: "Mars",
+  });
+  const keysToCheck = [
+    { ...counted, number: 1, key_doubted: true, question: about(1) },
+    // Whoever reads no content is told the number alone.
+    { ...counted, number: 4, key_doubted: true },
+    { ...counted, number: 2, key_doubted: false, question: about(2) },
+  ];
   const doubts = (count: number) =>
-    judged(rowsOf(count)).questions.map(({ doubt }) => doubt);
-  expect(doubts(30)).toEqual([
-    "key",
-    "hard",
-    "easy",
-    ...[undefined, undefined, undefined, undefined],
-  ]);
+    judged(rowsOf(count), keysToCheck).questions.map(({ doubt }) => doubt);
+  expect(doubts(30)).toEqual(["key", "hard", "easy", "key", undefined]);
   expect(doubts(28).filter(Boolean)).toEqual([]);
 });
 
-test("an answer counts for the last attempt of its candidate, one never opened for nobody, and each says what the others have of the rest", () => {
+// platform/staff-interface/results#Questions of a candidate with two attempts
+test("an answer counts for the first attempt of its candidate, one never opened for nobody, and each says what the others have of the rest", () => {
   const { count, questions } = judged([
-    answered(1, 1, false),
-    answered(1, 2, false),
-    answered(1, 1, true).replace(",1,att_1", ",2,att_9"),
-    answered(1, 2, true).replace(",1,att_1", ",2,att_9"),
+    answered(1, 1, true),
+    answered(1, 2, true),
+    answered(1, 1, false).replace(",1,att_1", ",2,att_9"),
+    answered(1, 2, false).replace(",1,att_1", ",2,att_9"),
     answered(2, 1, false, ""),
     answered(2, 2, true),
     answered(3, 1, false).replace(",true,false,A,B,", ",false,false,,,"),

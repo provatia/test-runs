@@ -333,8 +333,46 @@ Rules show what an answer gives where each sets the score, or adds to it, a numb
 - **WHEN** the only branch of a condition asks whether a response is not NULL
 - **THEN** the library reports no range
 
+### Requirement: Wrong answers that cost points
+For an item whose `SCORE` response processing gives, the library SHALL report that a wrong answer takes points away where one of its ranges ("Scores of one answer") begins below 0; that one may, where it has no range and its rules, mappings, or outcomes hold what can give a number below 0; and with either whether the item shows that no answer takes none.
+
+#### Scenario: Wrong answer that costs, and none that does not
+- **WHEN** an item names `map_response`, and its mapping gives the right option 4 points and any other value -1
+- **THEN** the library reports that a wrong answer takes points away, and none takes none
+
+#### Scenario: No answer that costs as a wrong one does
+- **WHEN** the rules of an item give 4 points where the response matches the correct one, and -1 otherwise, without a branch for a response that is NULL
+- **THEN** the library reports that a wrong answer takes points away, and not that none takes none
+
+#### Scenario: No answer asked for after the right one
+- **WHEN** the rules of an item give 4 points where the response matches the correct one, and else -1 where it is not NULL
+- **THEN** the library reports that a wrong answer takes points away, and none takes none
+
+#### Scenario: Rules that do not show what they take away
+- **WHEN** the rules of an item subtract 1 from 0 for any response
+- **THEN** the library reports that a wrong answer may take points away, without a range that shows it
+
+#### Scenario: Rules that take nothing away
+- **WHEN** the rules of an item give 4 points for one option, 2 for another, and 0 for the others, of which no range is reported
+- **THEN** the library reports nothing that a wrong answer takes away
+
+#### Scenario: Points that a person takes away
+- **WHEN** a person gives `SCORE`, which declares a normal minimum of -2
+- **THEN** the library reports nothing that a wrong answer takes away
+
+### Requirement: Sections in which wrong answers cost points
+The description of a test SHALL say of each section that holds such an item itself ("Wrong answers that cost points"), or one whose document is not given, that a wrong answer takes points away where each of these shows it, and otherwise that one may; and whether each shows that no answer takes none.
+
+#### Scenario: Section in which a wrong answer costs points
+- **WHEN** a test has a section that holds an item without such a cost, and within it a section that holds an item with one
+- **THEN** its description says so of the inner section alone
+
+#### Scenario: Section that also holds rules that do not show their cost
+- **WHEN** a section holds an item that shows that a wrong answer takes points away, and one whose rules do not show whether one does
+- **THEN** its description says that a wrong answer may take points away
+
 ### Requirement: Structure of a test
-The description of a test SHALL give its own time limits, and its test parts in order, each with its identifier, its title where it has one, its navigation and submission modes, and its time limits, and the sections of each part in order, nested as they are, each with its identifier, title, time limits, the identifiers of the item references it holds, and the number its selection presents.
+The description of a test SHALL give its own time limits, and its test parts in order, each with its identifier, its title where it has one, its navigation and submission modes, and its time limits, and the sections of each part in order, nested as they are, each with its identifier, title, whether it is visible, time limits, the identifiers of the item references it holds, and the number its selection presents.
 
 #### Scenario: One part of three sections
 - **WHEN** a test of one nonlinear test part with a `max-time` of 6000 seconds, holding three sections of 30, 35, and 45 item references, is described

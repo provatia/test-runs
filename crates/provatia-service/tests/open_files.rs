@@ -2,12 +2,13 @@
 //! it is started with. The limit is one of the whole process, which therefore
 //! runs one test.
 
+use std::error::Error;
 use std::future::pending;
 
 use axum::Router;
 use axum::routing::get;
 use nix::sys::resource::{Resource, getrlimit, setrlimit};
-use provatia_service::{ListenError, Process, Service};
+use provatia_service::{Process, Service};
 use provatia_service_testing::{free_address, http_client};
 use sqlx::PgPool;
 use sqlx::postgres::PgConnectOptions;
@@ -35,7 +36,7 @@ async fn an_instance_answers_while_more_clients_wait_than_its_soft_limit_of_open
     setrlimit(Resource::RLIMIT_NOFILE, 128, hard_limit).expect("a lower soft limit");
     let address = free_address();
     let process = Process::start("provatia-service", None).expect("no collector");
-    let starting = async { Ok::<_, ListenError>((Waits, [])) };
+    let starting = async { Ok::<_, Box<dyn Error + Send + Sync>>((Waits, [])) };
     tokio::spawn(process.serve(starting, address));
     let client = http_client();
     let live = format!("http://{address}/health/live");

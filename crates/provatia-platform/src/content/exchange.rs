@@ -57,7 +57,7 @@ pub(crate) struct QuestionsOfTest {
 struct QuestionsOfPart {
     /// The QTI identifier of the test part.
     identifier: String,
-    /// Its title, or those of its sections where it declares none.
+    /// Its title, or those of its outermost sections where it declares none.
     title: String,
     /// Its sections in document order, those that another holds after it.
     sections: Vec<QuestionsOfSection>,

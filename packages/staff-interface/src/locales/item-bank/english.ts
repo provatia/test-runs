@@ -24,7 +24,7 @@ export const ENGLISH = {
     labels: "Placing labels on a picture",
     parts: "A question in parts",
   },
-  /** The page of a question and of a passage. */
+  /** The page of a content object, such as a question or a test. */
   contentPage: {
     created: (day: string) => `created ${day}`,
     change: "Change it",

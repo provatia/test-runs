@@ -825,7 +825,10 @@ export function screens(
             released: 0,
             results: 0,
             not_rescored: 0,
-            least_right: [],
+            keys_to_check: [],
+            keys_unchecked: [],
+            keys_counted: true,
+            wrong_options_lead: false,
           },
         },
       },
@@ -896,7 +899,7 @@ export function screens(
         at: `${AT.closed}/results/rescoring`,
         answers: {
           [`GET /v1${AT.closed}/corrected-content`]: pageOf(
-            CORRECTED.slice(0, 1).map((test) => ({
+            CORRECTED.slice(1, 2).map((test) => ({
               ...test,
               differences: [
                 { kind: "questions", place: "Motion" },

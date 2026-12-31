@@ -273,6 +273,13 @@ An instance that serves and has carried out nothing for 30 seconds, as when its 
 - **WHEN** every thread on which an instance answers requests waits for good
 - **THEN** the log says that the instance hangs, and the process ends with status 1
 
+### Requirement: Start while the database fails
+An instance whose database server is gone as it starts SHALL write the failure to standard error and end with status 1 within 1 minute of the server's last answer, so that it is started again.
+
+#### Scenario: Database server gone as an instance starts
+- **WHEN** the server is gone, without closing its connections, while an instance of any service waits for its answer as it starts
+- **THEN** the process writes to standard error that the database failed, and ends with status 1 within 1 minute
+
 ### Requirement: Stopping
 From a termination signal on, an instance SHALL accept requests for 5 seconds more, since Kubernetes stops routing to a pod while it signals it (its documentation, "Termination of Pods"), each answer closing its connection. It SHALL then accept no connection, answer a request arriving within 1 second on an open one, answer each request that waits for a change as if its wait had elapsed, complete those in progress within 20 seconds, and exit with status 0 within the 30 seconds Kubernetes grants.
 

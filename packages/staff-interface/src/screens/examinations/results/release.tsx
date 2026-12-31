@@ -1,10 +1,11 @@
 /**
  * The release of the results of a closed examination, of every entry whose
- * results are final or of those chosen. It is never withdrawn, so its button
- * names how many, asks once, saying how many it leaves out, and releases
- * those and none that became final since.
+ * results are final or of those chosen. It cannot be taken back, so its button
+ * names how many, asks once, saying what was corrected since, whether a key may
+ * be wrong, and how many it leaves out, and releases those and none that became
+ * final since.
  */
-import type { Released } from "@provatia/platform-client";
+import type { NotTakenOver, Released } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import type { Operation } from "../../../api/operation.ts";
@@ -13,6 +14,7 @@ import { headingAfter } from "../../../heading.ts";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
+import { CorrectionsNotTakenOver } from "./not-taken-over.tsx";
 
 /** The button that releases the results of `entries` of the examination `id`. */
 export function Release({
@@ -21,6 +23,10 @@ export function Release({
   entries,
   others,
   withIncidents,
+  corrected,
+  isCounting,
+  inDoubt,
+  rescores,
   releasing,
   onAnswered,
 }: {
@@ -32,11 +38,20 @@ export function Release({
   readonly others: number;
   /** Of how many of `entries` an incident is recorded. */
   readonly withIncidents: number;
+  /** What was corrected and is not in force, where that could be checked. */
+  readonly corrected: readonly NotTakenOver[] | undefined;
+  /** Whether the answers are still being counted, by which keys are checked. */
+  readonly isCounting: boolean;
+  /** How many keys are in doubt. */
+  readonly inDoubt: number;
+  /** Whether the staff member may rescore. */
+  readonly rescores: boolean;
   readonly releasing: Operation;
   /** Is told whether every request for `entries` was carried out. */
   readonly onAnswered: (isWhole: boolean) => void;
 }): ReactNode {
-  const words = examinationsStrings.useStrings().results;
+  const { examinations: shared, results: words } =
+    examinationsStrings.useStrings();
   const say = useToast();
   const count = entries.length;
   const release = async () => {
@@ -67,7 +82,21 @@ export function Release({
       variant="primary"
       confirmation={{
         title: words.releaseTitle(count, title),
-        consequences: words.releaseConsequences(others, withIncidents),
+        consequences: (
+          <>
+            <CorrectionsNotTakenOver
+              examination={id}
+              contents={corrected}
+              rescores={rescores}
+            />
+            {isCounting ? (
+              <p>{words.keysToCheck.unknown}</p>
+            ) : inDoubt === 0 ? null : (
+              <p>{shared.keysInDoubt(inDoubt)}.</p>
+            )}
+            <p>{words.releaseConsequences(others, withIncidents)}</p>
+          </>
+        ),
       }}
       onConfirm={release}
     />

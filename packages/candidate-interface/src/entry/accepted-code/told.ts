@@ -2,7 +2,10 @@
  * What the pages before and after an attempt tell its candidate, as text:
  * what the attempt allows, when its time runs, and what follows it.
  */
-import type { CandidateEntry } from "@provatia/platform-client";
+import type {
+  CandidateEntry,
+  CandidatePenalty,
+} from "@provatia/platform-client";
 import { timeZoneName } from "@provatia/player-components/time-zone";
 
 import { ATTEMPT_STRINGS } from "../../locales/attempt.ts";
@@ -64,6 +67,18 @@ function shownToPass(
   return new Intl.ListFormat(language).format(each);
 }
 
+/** What a wrong answer costs, by the `penalty` of an entry. */
+function shownPenalty(
+  { sections, spares_blanks: sparesBlanks }: CandidatePenalty,
+  language: Language,
+): string {
+  const where =
+    sections.length === 0
+      ? undefined
+      : new Intl.ListFormat(language).format(sections);
+  return ATTEMPT_STRINGS[language].takePoints(where, sparesBlanks);
+}
+
 /** What the next attempt of `entry` allows, each a label and its value. */
 export function allowed(
   entry: CandidateEntry,
@@ -81,6 +96,9 @@ export function allowed(
     ...(entry.to_pass.length === 0
       ? []
       : [[words.toPass, shownToPass(entry.to_pass, language)] as const]),
+    ...(entry.penalty === undefined
+      ? []
+      : [[words.wrongAnswers, shownPenalty(entry.penalty, language)] as const]),
     ...entry.part_schedule.map(
       ({ title, opens_at: from, closes_at: to }, index) =>
         [

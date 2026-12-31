@@ -15,7 +15,6 @@ import { shownEnd, shownWindow } from "../../time/shown.ts";
 /** How long where one stands is shown before it is read again. */
 export const FOLLOWED_AFTER_MILLISECONDS = 10_000;
 
-/** A stage. */
 export type Stage =
   /** Being prepared. */
   | "draft"
@@ -29,6 +28,8 @@ export type Stage =
   | "scoring"
   /** Closed, with final results to release. */
   | "releasing"
+  /** Closed, with keys in doubt that nobody has looked at. */
+  | "checking"
   /** Closed, with results that await a mark or another score. */
   | "awaiting"
   | "done";
@@ -43,6 +44,7 @@ export function stageOf(
     | "responses_to_mark"
     | "entries_unreleased"
     | "entries_not_final"
+    | "keys_in_doubt"
     | "cohort_scores_refused"
   >,
 ): Stage {
@@ -53,8 +55,10 @@ export function stageOf(
     responses_to_mark: toMark = 0,
     entries_unreleased: unreleased = 0,
     entries_not_final: notFinal = 0,
+    keys_in_doubt: doubted = 0,
     cohort_scores_refused: refused,
   } = examination;
+  const awaited = reads === "nothing" ? 0 : unreleased;
   switch (state) {
     case "draft":
       return "draft";
@@ -65,11 +69,13 @@ export function stageOf(
         ? "marking"
         : refused !== undefined
           ? "scoring"
-          : unreleased === 0 || reads === "nothing"
-            ? "done"
-            : unreleased > notFinal
-              ? "releasing"
-              : "awaiting";
+          : awaited > notFinal
+            ? "releasing"
+            : doubted > 0
+              ? "checking"
+              : awaited > 0
+                ? "awaiting"
+                : "done";
   }
 }
 
@@ -97,6 +103,19 @@ export function needsNobody({
   entries_waiting: waiting,
 }: Pick<ListedExamination, "admitted_by" | "entries_waiting">): boolean {
   return admittedBy === "automatic" && waiting === 0;
+}
+
+/**
+ * Whether staff look first at the keys of `examination` that its answers put
+ * in doubt, while it is open: some are, and it needs nobody at the door.
+ */
+export function needsKeysChecked(
+  examination: Pick<
+    ListedExamination,
+    "admitted_by" | "entries_waiting" | "keys_in_doubt"
+  >,
+): boolean {
+  return needsNobody(examination) && (examination.keys_in_doubt ?? 0) > 0;
 }
 
 /**

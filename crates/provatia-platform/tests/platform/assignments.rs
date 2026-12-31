@@ -2264,6 +2264,7 @@ const REACHES: [(Reach, &[(&str, &str)]); 6] = [
             ("POST", "/release"),
             ("GET", "/corrected-content"),
             ("GET", "/annulments/{item}"),
+            ("POST", "/key-confirmation"),
             ("POST", "/rescoring"),
             ("GET", "/rescoring/changes"),
             ("POST", "/cohort-scoring"),

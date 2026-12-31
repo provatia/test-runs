@@ -93,7 +93,7 @@ pub(crate) struct DeclaredOutcome {
 pub(crate) struct OutlinedPart {
     /// Its QTI identifier.
     pub(crate) identifier: String,
-    /// Its title, or those of its sections where it declares none.
+    /// Its title, or those of its outermost sections where it declares none.
     pub(crate) title: String,
     /// Its sections, those held by another section included, in document
     /// order.
@@ -115,7 +115,7 @@ pub(crate) struct TimedUnit {
     /// Its QTI identifier.
     pub(crate) identifier: String,
     /// Its title; that of a test part that declares none holds those of its
-    /// sections.
+    /// outermost sections.
     title: String,
     /// The seconds it allows.
     maximum_seconds: f64,
@@ -180,12 +180,23 @@ fn draws(part: &PartStructureDescription) -> bool {
     })
 }
 
-/// The title of `part`, or those of its sections where it declares none.
+/// The title of `part`, or those of its outermost sections where it declares
+/// none, for staff.
 pub(crate) fn title_of(part: &PartStructureDescription) -> String {
     part.title.clone().unwrap_or_else(|| {
         let sections = part.sections.iter().filter(|section| section.depth == 0);
         titled_by(sections.map(|section| section.title.as_str()))
     })
+}
+
+/// As [`title_of`], for candidates, who are not told of a section that is not
+/// visible; `None` where that leaves none.
+pub(crate) fn title_seen(part: &PartStructureDescription) -> Option<String> {
+    let sections = part.sections.iter().filter(|section| section.depth == 0);
+    let mut seen = (sections.filter(|section| section.visible))
+        .map(|section| section.title.as_str())
+        .peekable();
+    (part.title.clone()).or_else(|| seen.peek().is_some().then(|| titled_by(seen)))
 }
 
 /// What a test part without a title of its own is called, which has sections

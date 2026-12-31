@@ -39,7 +39,7 @@ fn main() -> Result<(), DocumentError> {
 
 | Document | Type | Read from | Beside `to_xml`, it gives |
 |---|---|---|---|
-| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `vendor_extensions`, `unmatched_keys`, `scores_nobody`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
+| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `vendor_extensions`, `answer_scores`, `penalty`, `unmatched_keys`, `scores_nobody`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
 | Shared stimulus | `AssessmentStimulus` | Text, tree | `describe`, `rewrite_asset_references`, `catalog_cards` |
 | Test | `AssessmentTest` | Text; a tree with its section documents, and with the `DeclaredVariables` of its items | `describe`, `vendor_extensions`, `item_refs`, `section_refs`, `rubric_blocks_at` |
 | Section document | `AssessmentSection` | Text, tree | `describe`, `vendor_extensions`, `item_refs`, `section_refs` |

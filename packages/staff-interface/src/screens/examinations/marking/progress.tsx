@@ -18,7 +18,6 @@ import { LastMark } from "./last-mark.tsx";
 import { WhoMarks } from "./markers.tsx";
 import { awaitingOf, type Purpose, useTaking } from "./taking.ts";
 
-/** The screen of the marking of the examination `id`. */
 export function Progress({
   id,
   readsExaminations,

@@ -2,6 +2,7 @@
 //! The module owns the tables of `ranks`, `rescorings`, `rescoring_changes`,
 //! and `right_answers`, and no other.
 
+pub(crate) mod annulled_elsewhere;
 pub(crate) mod annulments;
 pub(crate) mod answers;
 pub(crate) mod candidate;
@@ -10,6 +11,7 @@ pub(crate) mod corrected_content;
 pub(crate) mod endpoints;
 pub(crate) mod export;
 pub(crate) mod files;
+pub(crate) mod key_confirmations;
 pub(crate) mod of_attempt;
 pub(crate) mod outcomes;
 pub mod ranks;

@@ -1,6 +1,11 @@
 import "../../../../../src/screens/examinations/examinations.css";
 
-import type { ResultsOfEntry, Scope } from "@provatia/platform-client";
+import type {
+  ExaminationInFull,
+  ReleaseCounts,
+  ResultsOfEntry,
+  Scope,
+} from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -99,7 +104,10 @@ const RELEASED = {
   released: 1,
   results: 1,
   not_rescored: 0,
-  least_right: [],
+  keys_to_check: [],
+  keys_unchecked: [],
+  keys_counted: true,
+  wrong_options_lead: false,
 };
 
 /** The results of an examination of the entry `CORRECTED` alone. */
@@ -356,6 +364,115 @@ test("a release of a result that is not final any more says that none was releas
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
     .toBe(WORDS.notFinal);
+});
+
+/**
+ * What the confirmation of a release says, and where it leads, where the count
+ * holds `corrected` and `counts`, and the examination says `of` itself, for a
+ * staff member who also has `scopes`.
+ */
+async function askedBeforeRelease(
+  corrected: ReleaseCounts["corrected_content"],
+  scopes: readonly Scope[],
+  counts: Partial<ReleaseCounts> = {},
+  of: Partial<ExaminationInFull> = {},
+) {
+  answerRequests((path) =>
+    path.endsWith("/results")
+      ? { data: [CORRECTED] }
+      : path.endsWith("/release")
+        ? {
+            ...RELEASED,
+            releasable: 1,
+            releasable_entries: ["ent_1"],
+            corrected_content: corrected,
+            ...counts,
+          }
+        : { ...CLOSED, ...of },
+  );
+  const { host, show } = showScreen(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release", ...scopes]}
+    />,
+  );
+  press(await shownButton(host, WORDS.release(1)));
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  const asked = dialog.element();
+  const said = {
+    lines: [...asked.querySelectorAll("p")].map((line) => line.textContent),
+    links: [...asked.querySelectorAll("a")].map((link) =>
+      link.getAttribute("href"),
+    ),
+  };
+  show(null);
+  return said;
+}
+
+/** platform/staff-interface/results#Release of session B */
+/** platform/staff-interface/results#Corrections that could not be checked */
+test("a release says first what was annulled elsewhere and corrected since, or that it is not known", async () => {
+  const consequences = WORDS.releaseConsequences(0, 0);
+  const content = (id: string, title: string, annulled = false) =>
+    ({ id, kind: "item", title, annulled }) as const;
+  const corrected = [
+    content("itm_1", "Kinship", true),
+    ...["Tides", "Rivers", "Lakes", "Seas"].map((title) =>
+      content(title, title),
+    ),
+  ];
+  expect(await askedBeforeRelease(corrected, ["results:write"])).toEqual({
+    lines: [
+      `${WORDS.annulledElsewhere}: Kinship`,
+      `${WORDS.correctedNotUsed}: Tides; Rivers; Lakes; …`,
+      WORDS.lookAtCorrected,
+      consequences,
+    ],
+    links: ["/examinations/exm_1/results/rescoring"],
+  });
+  const untitled = [{ id: "itm_1", kind: "item", annulled: true }] as const;
+  expect(await askedBeforeRelease(untitled, [])).toEqual({
+    lines: [`${WORDS.annulledElsewhere}: 1`, consequences],
+    links: [],
+  });
+  expect(await askedBeforeRelease([], [])).toEqual({
+    lines: [consequences],
+    links: [],
+  });
+  expect(await askedBeforeRelease(undefined, [])).toEqual({
+    lines: [WORDS.correctedUnchecked, consequences],
+    links: [],
+  });
+});
+
+/** platform/staff-interface/results#Release within the first seconds */
+/** platform/staff-interface/results#Release with a key in doubt */
+test("a release says that the keys are not checked yet, or how many are in doubt", async () => {
+  const consequences = WORDS.releaseConsequences(0, 0);
+  const counting = await askedBeforeRelease(
+    [],
+    [],
+    { keys_counted: false },
+    { counting_right_answers: true },
+  );
+  expect(counting.lines).toEqual([WORDS.keysToCheck.unknown, consequences]);
+
+  const counted = { opened: 40, right: 2, corrected: false };
+  const inDoubt = [1, 2].map((number) => ({
+    ...counted,
+    number,
+    key_doubted: true,
+  }));
+  const listed = {
+    keys_to_check: [...inDoubt, { ...counted, number: 3, key_doubted: false }],
+  };
+  const said = ["The keys of 2 questions may be wrong.", consequences];
+  const read = await askedBeforeRelease([], ["content:read"], listed);
+  expect(read.lines).toEqual(said);
+  // Whoever reads no content is told of no question without a number.
+  const unread = await askedBeforeRelease([], [], {}, { keys_in_doubt: 2 });
+  expect(unread.lines).toEqual(said);
 });
 
 /** platform/staff-interface/results#Candidate under investigation held back */
@@ -1482,7 +1599,10 @@ test("the results say that the cohort scores are computed after a rescoring, and
             not_final: 0,
             released: 0,
             results: 0,
-            least_right: [],
+            keys_to_check: [],
+            keys_unchecked: [],
+            keys_counted: false,
+            wrong_options_lead: false,
           }
         : {
             ...CLOSED,
@@ -1524,7 +1644,20 @@ test("the results say that the answers are being counted, beside what the last r
             not_final: 0,
             released: 0,
             results: 40,
-            least_right: counting ? [] : [{ number: 2, opened: 40, right: 2 }],
+            keys_to_check: counting
+              ? []
+              : [
+                  {
+                    number: 2,
+                    opened: 40,
+                    right: 2,
+                    key_doubted: true,
+                    corrected: false,
+                  },
+                ],
+            keys_unchecked: [],
+            keys_counted: !counting,
+            wrong_options_lead: false,
           }
         : {
             ...CLOSED,
@@ -1538,7 +1671,7 @@ test("the results say that the answers are being counted, beside what the last r
   const said = () => host.querySelector("[role=status]")?.textContent;
   const changed = "Last rescoring: 32 scores changed";
   await vi.waitFor(() => {
-    expect(said()).toBe(`${changed}${WORDS.leastRight.counting}`);
+    expect(said()).toBe(`${changed}${WORDS.keysToCheck.counting}`);
   });
   await vi.advanceTimersByTimeAsync(4000);
   // The count of a release names every entry, so it is read once more alone.
@@ -1552,7 +1685,7 @@ test("the results say that the answers are being counted, beside what the last r
       await vi.advanceTimersByTimeAsync(2000);
       return host.textContent;
     })
-    .toContain(WORDS.leastRight.share("5%"));
+    .toContain(WORDS.keysToCheck.share("5%"));
   expect(said()).toBe(changed);
   expect(counted()).toBe(2);
 });

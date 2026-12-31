@@ -38,10 +38,9 @@ export interface EnteredPart {
   readonly closesAt: string;
 }
 
-/** How responses are marked, as it is entered. */
 interface EnteredMarking {
   readonly markers: number;
-  /** With two markers, the difference of their marks that is resolved. */
+  /** With two markers, the most their marks differ by to be resolved. */
   readonly tolerance: string;
   /** With two markers, the score they give, empty while none is chosen. */
   readonly resolution: Resolution | "";
@@ -64,7 +63,6 @@ export const NEW_CUT: EnteredCut = {
   eligible: "",
 };
 
-/** The settings. */
 export interface Settings {
   readonly title: string;
   /** The test's identifier, empty while none is chosen. */
@@ -141,7 +139,7 @@ export const READS: readonly CandidatesRead[] = [
   "score_responses_and_solutions",
 ];
 
-/** The settings a new examination starts with, but for its test and times. */
+/** What a new examination starts with, but for its title, test, and times. */
 export const NEW_SETTINGS: Settings = {
   title: "",
   test: "",
@@ -192,7 +190,6 @@ function enteredCutOf({
   };
 }
 
-/** The settings of `examination`. */
 export function settingsOf(examination: Examination): Settings {
   return {
     title: examination.title,
@@ -257,6 +254,7 @@ const FIXED_BY = {
   publication: [
     "test",
     "version",
+    // Not fixed by it, but of variables of the test, which is.
     "contextValues",
     "attemptLimit",
     "admittedBy",

@@ -187,6 +187,7 @@ export const statesIn = ({
         ...ON_BOARD,
         results_readable: true,
         to_pass: WITH_LEAST_VALUES.slice(1),
+        penalty: { sections: [], spares_blanks: true },
       }),
       "GET /v1/entry/results": read([RESULT], { reviewable: true }),
     },

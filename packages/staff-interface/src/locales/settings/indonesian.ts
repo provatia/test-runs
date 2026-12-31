@@ -315,6 +315,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "examination.export_results": "Mengunduh hasil",
       "examination.rescore": "Menghitung ulang ujian",
       "examination.annul_item": "Memberi semua orang poin sebuah soal",
+      "examination.confirm_key": "Menyatakan kunci sebuah soal benar",
       "examination.compute_cohort_scores": "Meminta skor kohort dihitung ulang",
       "organization.create": "Membuat organisasi",
       "organization.rename": "Mengganti nama organisasi",
