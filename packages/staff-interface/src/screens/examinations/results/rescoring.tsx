@@ -21,6 +21,7 @@ import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
+import { LackingResult } from "../../lacking-result.tsx";
 
 /**
  * Whether `content` is a question that nothing but its points keeps from being
@@ -150,6 +151,7 @@ export function Rescoring({
       }
     >
       <RefusalNotice refusal={rescoring.refusal} rules={rules} isOfRows />
+      <LackingResult examination={id} refusal={rescoring.refusal} />
       <section className="staff-section">
         <h2>{words.correctedSince}</h2>
         <Listing

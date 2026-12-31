@@ -160,7 +160,8 @@ export const INDONESIAN: typeof ENGLISH = {
       "entries:write":
         "Menambah, memindahkan, dan mengeluarkan peserta sebuah ujian, dan membaca kode aksesnya.",
       "admission:write": "Menerima dan menolak yang menunggu.",
-      "invigilation:read": "Mengikuti yang mengerjakan, dan membaca kejadian.",
+      "invigilation:read":
+        "Mengikuti yang mengerjakan, dan membaca token, semua yang terjadi, dan berita acara.",
       "invigilation:write":
         "Menjeda, melanjutkan, dan mengakhiri pengerjaan, menambah waktu, dan mencatat kejadian.",
       "coordination:write": "Merilis token sebuah ujian.",
