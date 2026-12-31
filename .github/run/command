@@ -1,0 +1,53 @@
+code=0
+plain() { sed 's/\x1b\[[0-9;]*m//g'; }
+# check <name> <pattern> <command ...>: runs it, prints the lines of the pattern, and keeps its failure.
+check() {
+  local name=$1 pattern=$2 ended=0; shift 2
+  "$@" > /tmp/check.log 2>&1 || ended=$?
+  echo "== $name: ended with $ended"
+  plain < /tmp/check.log | grep -E "$pattern" | cut -c1-230 | tail -30
+  if [ $ended != 0 ]; then code=1; plain < /tmp/check.log | grep -E "^error|×|✘|FAIL|Error:|panicked" | sort -u | cut -c1-230 | head -40; fi
+}
+# broken <name> <file> <old> <new> <pattern of a failed test> <command ...>: the command has to fail by a test.
+broken() {
+  local name=$1 file=$2 old=$3 new=$4 pattern=$5 ended=0; shift 5
+  python3 -I - "$file" "$old" "$new" <<'PY' || { code=1; echo "== break: $name: did not apply"; return; }
+import sys
+p,o,n=sys.argv[1:]
+t=open(p).read(); assert t.count(o)==1,(p,o,t.count(o)); open(p,"w").write(t.replace(o,n))
+PY
+  "$@" > /tmp/break.log 2>&1 || ended=$?
+  if [ $ended != 0 ] && plain < /tmp/break.log | grep -qE "$pattern"; then echo "== break: $name: caught"; else code=1; echo "== break: $name: NOT caught, ended with $ended"; fi
+  plain < /tmp/break.log | grep -E "$pattern" | sort -u | cut -c1-230 | head -6
+  git checkout -q -- packages crates
+}
+sound() { sudo apt-get install --yes --no-install-recommends pulseaudio && pulseaudio --start --exit-idle-time=-1 && pulseaudio --check; }
+VITEST='Tests +[0-9]+ failed'
+KERNEL="scripts/test-with-kernel.sh pnpm --filter"
+T='test result|panicked|FAILED|failed'
+C="crates/provatia-kernel/src/attempts"
+if [ "$SHARD" = 1 ]; then
+  check clippy 'warning|error' cargo clippy --locked --package provatia-kernel --package provatia-qti-runtime --all-targets -- -D warnings
+  check runtime "$T" cargo test --locked --no-fail-fast --package provatia-qti-runtime
+  export CARGO_PROFILE_DEV_OPT_LEVEL=1
+  check kernel "$T" cargo test --locked --no-fail-fast --package provatia-kernel
+elif [ "$SHARD" = 2 ]; then
+  K="cargo test --locked --no-fail-fast --package provatia-kernel --test kernel --"
+  check late "$T" $K suspend pause left_changes an_answer_ within_60 break
+  F='test .* FAILED'
+  broken "no 60 seconds" $C/candidate/changes.rs "Duration::from_secs(60)" "Duration::ZERO" "$F" $K suspend pause an_answer_ within_60
+  broken "for ever" $C/candidate/changes.rs "Duration::from_secs(60)" "Duration::from_secs(6000)" "$F" $K suspend pause an_answer_ within_60
+  broken "also a break" $C/trail.rs "CASE WHEN actor = 'credential' THEN occurred_at END" "occurred_at" "$F" $K break
+  broken "also a submission" $C/candidate/changes.rs "        && matches!(kind, TrailKind::ResponseSaved)
+" "" "$F" $K suspend
+  broken "while a stage is awaited" $C/rejections.rs "        (Input::Save(_), TestInputError::Suspended) => suspended(),
+" "" "$F" $K stage
+  broken "time runs" crates/provatia-qti-runtime/src/test_session/input.rs "        if !left {
+            return self.apply_to_item" "        if index == self.position || !left {
+            return self.apply_to_item" "$F" cargo test --locked --package provatia-qti-runtime suspen
+else
+  sound
+  check components "$VITEST|Tests |Test Files|FAIL" pnpm --filter ./packages/player-components test
+  check player "$VITEST|Tests |Test Files|FAIL" $KERNEL ./packages/player exec vitest run --project=kernel test/kernel/typing.test.ts test/kernel/recordings.test.ts test/kernel/suspension.test.ts test/kernel/breaks.test.ts
+fi
+exit $code
