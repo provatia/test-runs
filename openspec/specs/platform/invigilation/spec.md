@@ -285,7 +285,7 @@ A list of incidents SHALL give each its candidate's name and reference to a requ
 - **THEN** the incident is listed with the name "Candidate 1" and the reference `2027-0001`
 
 ### Requirement: Record of an entry
-The assessment platform SHALL return to a request with `invigilation:read`, for an entry, one list in order of time of its accepted access codes, admissions, refusals, incidents and those of its room and the whole examination, its withdrawals and reinstatements, its move to another examination or from one, each with the reason, and the entries of the kernel's activity trail of each of its attempts, an item in it named by its key and, as the marking progress gives it, its number in the test.
+The assessment platform SHALL return to a request with `invigilation:read`, for an entry, one list in order of time of its accepted access codes, admissions, refusals, each change of its additional time, incidents and those of its room and the whole examination, withdrawals, reinstatements, and moves, each with the reason, and the entries of the kernel's activity trail of each of its attempts, an item in it named by its key and, as the marking progress gives it, its number in the test.
 
 #### Scenario: Reconstructing a disputed attempt
 - **WHEN** an entry was admitted at 08:02, suspended at 09:10, resumed at 09:25, readmitted on a second computer at 09:40, and completed at 10:30, with an incident at 09:38
@@ -298,6 +298,10 @@ The assessment platform SHALL return to a request with `invigilation:read`, for 
 #### Scenario: Record after the events are deleted
 - **WHEN** an entry's access code was accepted 91 days ago, and the event log no longer holds the event
 - **THEN** the entry's record still lists it, with its time and its actor
+
+#### Scenario: Additional time given twice
+- **WHEN** an administrator gives an entry 1,800 additional seconds in the timed unit `P1`, and 600 in their place an hour later
+- **THEN** its record lists both, each with its time and the administrator, the second with 600 seconds and the 1,800 before
 
 #### Scenario: Entry moved to a make-up examination
 - **WHEN** an invigilator moves an entry to the make-up examination with the reason "Power cut in Lab 2, 09:10 to 10:00"

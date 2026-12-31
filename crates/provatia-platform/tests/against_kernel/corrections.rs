@@ -323,8 +323,8 @@ async fn a_correction_the_kernel_refuses_during_a_rescoring_is_sent_again_after_
     let pool = &marked.published.instance.database.pool;
     sqlx::query(
         "INSERT INTO rescorings (organization_id, rescoring_id, examination_id, content_id, version,
-                                 actor, actor_id, kernel_key, asked_at)
-         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'staff_member',
+                                 reason, actor, actor_id, kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'Wrong key', 'staff_member',
                 gen_random_uuid(), 'rescoring', now()
          FROM examinations",
     )

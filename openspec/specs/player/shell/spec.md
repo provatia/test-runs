@@ -72,7 +72,7 @@ Where the kernel moves the attempt on because an item's time ran out, the player
 - **THEN** the player shows the question after it, and passes over no other
 
 ### Requirement: Presses as the question changes
-When another question takes the place of the one on screen, the player SHALL ignore presses on it for the next 500 milliseconds, as they were meant for what stood there before, unless the candidate asked for it within the 500 milliseconds before.
+When another question takes the place of the one on screen, the player SHALL ignore presses on it and on the moves, such as Next and what stands in its place at the last question, for the next 500 milliseconds, as they were meant for what stood there before, unless the candidate asked for it within the 500 milliseconds before.
 
 #### Scenario: Press as the question changes
 - **WHEN** the time of a question runs out as a candidate is about to press "Go on without an answer", and the press falls on an option of the next question, which stands there now
@@ -81,6 +81,14 @@ When another question takes the place of the one on screen, the player SHALL ign
 #### Scenario: Press as a move is answered late
 - **WHEN** a candidate presses Next, the kernel answers a second later, and they press an option as the next question comes, meaning to change their answer to the one before
 - **THEN** no option of the next question is chosen, and the same press a second later chooses it
+
+#### Scenario: Next pressed again as a move is answered late
+- **WHEN** a candidate presses Next, the kernel answers a second later, and they press Next again as the next question comes
+- **THEN** that question stays, and the same press a second later goes on from it
+
+#### Scenario: Next pressed again as the last question comes
+- **WHEN** a candidate presses Next, the kernel answers a second later with the last question, and they press again where Next stood and "Review" stands now
+- **THEN** the last question stays on screen, and the same press a second later opens the review
 
 ### Requirement: Suspended and waiting states
 The player SHALL show a suspended state, accepting no input, while the kernel reports the attempt as suspended, and a waiting state while the kernel reports that the next item is not yet available, and SHALL continue from the same position when the state ends. While the next item is awaited, it SHALL say that the time stands still, where a time limit does, and after a minute whom to tell.
@@ -97,8 +105,38 @@ The player SHALL show a suspended state, accepting no input, while the kernel re
 - **WHEN** a candidate has 600 seconds for a section, and its CAT engine answers nothing for a minute
 - **THEN** the player shows the 600 seconds throughout, says that the time stands still, and after the minute that the candidate leaves the page open and tells whoever gave them the test
 
+### Requirement: Delivery's end that is shown
+The player SHALL show and tell the time until the delivery's end only in the last 24 hours before it, and only where the kernel says that it comes first (`specs/kernel/candidate-session` "Delivery's end that comes first"), but for "Time that a pause does not stop".
+
+#### Scenario: Delivery's end after the time of every test part
+- **WHEN** 600 seconds remain in the test part "Reading", the first of two that allow 30 minutes each, and the delivery ends in 10 hours
+- **THEN** the player shows 10:00 beside "Reading", and no time of the whole test
+
+#### Scenario: Delivery's end before the last test part can end
+- **WHEN** 600 seconds remain in that test part, and the delivery ends in 20 minutes
+- **THEN** the player shows 10:00 beside "Reading", and 20:00 for the whole test
+
+#### Scenario: Test without a time limit days before the delivery's end
+- **WHEN** a candidate takes a test without a time limit 3 days before the delivery's end, and again 5 hours before it
+- **THEN** the player shows no time at first, and later 5:00:00
+
+### Requirement: What a pause says of the answers
+While the attempt is suspended, the player SHALL say that the answers are kept only once the kernel has every answer and comment given before. Until then, and from a second after the pause began, it SHALL say that the last change is not saved yet, that it is sent by itself, and to leave the page open. It SHALL tell each to assistive technology once, and not at each attempt to send.
+
+#### Scenario: Answer on its way at a pause
+- **WHEN** an invigilator pauses the test as a candidate writes, and the kernel has the text half a second later, or 3 seconds later
+- **THEN** the player says once that the answers are kept, the second time after it has said that the last change is not saved yet
+
+#### Scenario: Answer that does not go during a pause
+- **WHEN** an invigilator pauses the test as a candidate writes, and nothing sent from the page arrives while the pause lasts
+- **THEN** the player says once that the last change is not saved yet and to leave the page open, and not that the answers are kept
+
+#### Scenario: Attempt ended a moment after a pause
+- **WHEN** a client suspends the attempt as a candidate writes or speaks, and terminates it once the player says that the answers are kept
+- **THEN** the attempt's result holds what was written or recorded, and the player tells of no change that was not saved
+
 ### Requirement: Time that a pause does not stop
-While the attempt is suspended and its delivery ends in less than 24 hours, the player SHALL say beside the pause, visibly and to assistive technology, in what time the test closes for everyone: rounded down to whole hours above an hour and to 5 minutes above 10, and then by the minute.
+While the attempt is suspended and its delivery ends in less than 24 hours, the player SHALL say beside the pause, visibly and to assistive technology, in what time the test closes for everyone, counting the minute under way as the clock does: in whole hours above an hour and by 5 minutes above 10, both rounded down, and then by the minute.
 
 #### Scenario: Pause in a test that closes for everyone
 - **WHEN** an invigilator pauses a candidate 12 minutes before the delivery's end
@@ -127,7 +165,7 @@ The player SHALL offer, on every item of an attempt whose candidate the kernel g
 - **THEN** no control and no text of the player names a break
 
 ### Requirement: Screen of a break
-During a break the player SHALL show that the attempt is on a break and its time stands still, the time of breaks left where it is limited, the time until the delivery's end where it states one, and a control that returns, and SHALL hold nothing of the question, the candidate's answers, highlights, or notes in the page, nor offer a tool.
+During a break the player SHALL show that the attempt is on a break and its time stands still, the time of breaks left where it is limited, the time until the delivery's end where "Delivery's end that is shown" has it shown, and a control that returns, and SHALL hold nothing of the question, the candidate's answers, highlights, or notes in the page, nor offer a tool.
 
 #### Scenario: Question during a break
 - **WHEN** a candidate takes a break on an item titled "Olympus Mons" with an answer typed
@@ -177,6 +215,10 @@ The player SHALL show, in words, whether the candidate's answers are being saved
 - **WHEN** a candidate answers a question while the kernel answers no request, and the connection returns
 - **THEN** the player shows that the answer is on the device, and that it is saved once the kernel has recorded it
 
+#### Scenario: Arrival at an interaction that nobody has answered
+- **WHEN** a candidate reaches a portable custom interaction without a response, which gives the state it starts in, or tells of a change as it starts
+- **THEN** the player announces nothing of a save, and shows no answer as saved, until the candidate answers
+
 #### Scenario: Save state of a question answered before
 - **WHEN** a candidate reloads the page at a question whose answer the kernel has recorded
 - **THEN** the player shows that the answer is saved
@@ -216,7 +258,7 @@ The player SHALL give the attempt controller every answer an interaction reports
 - **THEN** the player tells the candidate that the last change to that question was not saved because the test had ended, and does not say that every answer is saved
 
 #### Scenario: Attempt ended while it is suspended
-- **WHEN** a client suspends the attempt before the last change to a question is given, and terminates it without resuming it
+- **WHEN** a client suspends the attempt, and terminates it before the last change to a question has arrived
 - **THEN** the player tells the candidate that the last change to that question was not saved because the test had ended, and does not say that every answer is saved
 
 #### Scenario: Page closed before the end was answered
@@ -291,6 +333,13 @@ Once an item is submitted and stays on screen, the player SHALL have a screen re
 #### Scenario: Hint in a dialog
 - **WHEN** the hint is modal feedback, and the candidate closes its dialog
 - **THEN** the button has the focus
+
+### Requirement: Question closed while on screen
+Once a question on screen takes no more answers, whatever closed it, the player SHALL say so in a status, and not only beneath the question.
+
+#### Scenario: Hint that closes a question
+- **WHEN** a candidate presses "Hint" by the keyboard, whose use ends the question, and the hint comes
+- **THEN** the status says the hint, and that the answer can no longer be changed
 
 ### Requirement: Broken constraint
 Where the kernel names the constraint a refused response or submission breaks, the player SHALL show beside the interaction the message its content declares for that constraint, or the locale's where it declares none.
@@ -383,6 +432,10 @@ Where a time left that the player shows becomes longer or shorter than by passin
 - **WHEN** two hours are left until the delivery's end, and staff move it to 39 minutes and 30 seconds from now
 - **THEN** the candidate is told, visibly and through assistive technology, that they have less time now, and that 39 minutes are left
 
+#### Scenario: End moved past the time of the last test part
+- **WHEN** 20 minutes are left in the last test part, "Reading", and 5 until the delivery's end, and staff move the end 3 hours later
+- **THEN** the candidate is told that they have more time now, and that 20 minutes are left for "Reading"
+
 #### Scenario: Time granted within the warning minutes
 - **WHEN** a candidate was told that 2 minutes are left, and staff grant them 2 more 10 seconds later
 - **THEN** the candidate is told that they have more time now, and that 3 minutes and 50 seconds are left, and no longer that 2 minutes are
@@ -410,8 +463,8 @@ When the kernel reports that comments are allowed on the current item, the playe
 - **THEN** the player saves the comment, and shows "Question 2 has two correct answers" in the comment field when the candidate returns to the item
 
 #### Scenario: Comment left in its field while the attempt is suspended
-- **WHEN** the attempt is suspended while a candidate writes a comment, they leave the field, and the attempt resumes
-- **THEN** the player saves the comment
+- **WHEN** the attempt is suspended while a candidate writes a comment, and they leave the field
+- **THEN** the player saves the comment, and does not wait for the attempt to resume
 
 #### Scenario: Comment typed as the candidate goes on
 - **WHEN** a candidate has typed a comment in a part navigated in linear mode, and presses Next with a screen reader, which leaves the focus in the comment's field
@@ -455,6 +508,13 @@ For a completed attempt, the player SHALL show, read-only, the end-of-test feedb
 #### Scenario: Review not permitted
 - **WHEN** the kernel returns no items for review
 - **THEN** the player shows that the attempt is complete, with any end-of-test feedback
+
+### Requirement: Score beside its greatest in review
+The player SHALL show beside the score of a question in review the greatest that the kernel returns with it (`specs/kernel/review` "Greatest score in review") or, where it returns none, the item's `MAXSCORE`.
+
+#### Scenario: Essay reviewed with its points
+- **WHEN** the kernel returns for review an essay with 4 points, and 6 as the greatest score
+- **THEN** the player shows "Score: 4 of 6"
 
 ### Requirement: Question shown once in review
 Where the kernel returns the correct responses of an item and each belongs to a choice interaction, the player SHALL show the item once, with words beneath each choice that the candidate chose or that is correct, which say so to the eye and in the name of the choice. It SHALL show any other item once where the kernel says that the answer is right (`specs/kernel/review` "Right answer in review"), and say so, and else a second time with its correct responses.
@@ -746,18 +806,18 @@ When a move or the end gets no answer, the player SHALL tell the candidate that 
 - **THEN** the player tells the candidate to leave the page open, and shows the attempt completed once the kernel has ended it
 
 ### Requirement: Time up without a connection
-Once a time that the candidate sees run stands at zero while the connection is lost, the player SHALL tell them, in place of keeping on with the question, that the time is up, that only the answers saved before then count, and to find a network or another device, since the test may be going on without the page.
+Once a time that the candidate sees run stands at zero while the connection is lost, the player SHALL tell them, in place of keeping on with the question, that the time is up by the page's clock, that answers not saved by then count only if they get time back, as after an outage of the kernel, and not to leave yet but to find a network or another device, since the test may be going on without the page.
 
 #### Scenario: Part of the test that ends while offline
 - **WHEN** the time of the first of two parts runs out while a candidate has no connection
-- **THEN** the player says that the time is up and that the test may be going on without the page, and no longer to keep answering the question
+- **THEN** the player says that the time is up by its clock, what counts, and that the test may be going on without the page, and no longer to keep answering the question
 
 ### Requirement: Test busy for a moment
-While the kernel, or an intermediary in its place, takes no request for now, answering 429 or 503, the player SHALL tell the candidate, as a status and in place of saying that it takes longer than usual, that the test is busy for a moment, that their answers are kept, and that it goes on by itself. Once a time that the candidate sees run stands at zero, it SHALL tell instead that the time is up and that only the answers saved before then count.
+While the kernel, or an intermediary in its place, takes no request for now, answering 429 or 503, the player SHALL tell the candidate, as a status and in place of saying that it takes longer than usual, that the test is busy for a moment, that their answers are kept, and that it goes on by itself. Once a time that the candidate sees run stands at zero, it SHALL tell instead that the time is up by the page's clock, and that answers not saved by then count only if they get time back.
 
 #### Scenario: Time up while the kernel is busy
 - **WHEN** the time of the test runs out while the kernel answers each request with 503
-- **THEN** the player says that the time is up and that only the answers saved before then count, and no longer that the answers are kept
+- **THEN** the player says that the time is up by its clock and which answers count, and no longer that the answers are kept
 
 #### Scenario: Proxy busy for a moment
 - **WHEN** the proxy in front of the kernel answers a candidate's save with 429 and no problem document
@@ -775,15 +835,11 @@ While the kernel refuses every request because the operator has suspended the te
 - **THEN** the player tells that the service is suspended, that the answers are kept, and whom to ask, and tells nothing of it once the answer is saved
 
 ### Requirement: Answer that the device did not take
-From when the device refuses an answer that the kernel lacks, or has not taken it for a second, until it has it, the player SHALL NOT say that the answers are kept. Without a connection, while the test is busy or its service suspended, and while the attempt is suspended, it SHALL say in place of it that this device could not keep the last answer, and to leave the page open until it is saved.
+From when the device refuses an answer that the kernel lacks, or has not taken it for a second, until it has it, the player SHALL NOT say that the answers are kept. Without a connection, and while the test is busy or its service suspended, it SHALL say in place of it that this device could not keep the last answer, and to leave the page open until it is saved.
 
 #### Scenario: Test busy while the storage of the device is full
 - **WHEN** a candidate answers on a device whose storage is full, and the kernel answers the save with 503
 - **THEN** the player says that the test is busy for a moment, that this device could not keep the last answer, and to leave the page open, and not that the answers are kept
-
-#### Scenario: Attempt suspended while the storage of the device is full
-- **WHEN** the attempt is suspended before the kernel has saved an answer that the device did not take
-- **THEN** the player says that the test is paused and that this device could not keep the last answer
 
 #### Scenario: Answer that the device is slow to take
 - **WHEN** a candidate without a connection gives a second answer, and the storage of the device does not answer

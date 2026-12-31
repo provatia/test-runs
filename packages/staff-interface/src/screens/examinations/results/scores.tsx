@@ -2,8 +2,9 @@
  * The scores of a result. Those the candidate reads come first, with their
  * rank, since who answers a candidate looks for them; the others of the test
  * stand apart, but for one that is another over again, as that of the only
- * section is, unless it is told in points beside a total out of 100. A score
- * from outside the test is changed from beside it.
+ * section is, unless it is told in points beside a total out of 100. A
+ * standardised score says how it was computed, and a score from outside the
+ * test is changed from beside it.
  */
 import type {
   CandidateOutcome,
@@ -19,25 +20,31 @@ import { Button, Modal, Row, Rows } from "../../../components/index.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { ActionLink } from "../../../navigation/routing.tsx";
+import { shownMoment } from "../../../time/shown.ts";
 import { namedOutcomes } from "../outcomes.ts";
+import { howHeld } from "../standardised.ts";
 import {
   candidateOf,
   type EngineOutcome,
   OutcomeForm,
 } from "./engine-outcomes.tsx";
-import { inItsRange, shownValue } from "./values.tsx";
+import { inItsRange, numberIn, shownValue } from "./values.tsx";
 
 /** A line of the list: a score, or the rank. */
 interface Line {
   readonly id: string;
   readonly name: string;
   readonly value: string;
+  /** Beside the rank, that it is not final, or when it changed. */
+  readonly note?: string | undefined;
   /** The score of a CAT engine that it is, where it may be changed. */
   readonly changeable?: EngineOutcome | undefined;
   /** Whether a CAT engine computed it before a rescoring changed an answer. */
   readonly isOutdated?: boolean | undefined;
   /** The screen that changes it, where it is from elsewhere. */
   readonly changedAt?: string | undefined;
+  /** How it was computed, where it is a standardised cohort score. */
+  readonly basis?: string | undefined;
 }
 
 /** The scores of `result`, those its candidate reads or the others. */
@@ -70,6 +77,38 @@ export function Scores({
   const mayChange =
     scopes.includes("results:write") && result.status !== "cancelled";
   const declared = test === undefined ? [] : namedOutcomes(test, called);
+  const cohortScores = examination?.cohort_scores ?? [];
+  // The one that stands, also while the score of another candidate is due.
+  const scale = examination?.cohort_scoring?.scales.at(-1)?.compared ?? [];
+  const basisOf = ({
+    identifier,
+    value,
+    ...bounds
+  }: CandidateOutcome): string | undefined => {
+    const score = cohortScores.find(({ target }) => target === identifier);
+    const compared = scale.find(({ target }) => target === identifier);
+    const source = result.outcomes.find(
+      (one) => one.identifier === score?.source,
+    );
+    const [held, raw] = [numberIn(value), numberIn(source?.value)];
+    return score === undefined ||
+      compared === undefined ||
+      held === undefined ||
+      raw === undefined
+      ? undefined
+      : howHeld(
+          score,
+          compared,
+          {
+            ...bounds,
+            held,
+            raw,
+            isLeftOut: result.withdrawn || result.status === "cancelled",
+          },
+          words.cohort,
+          language,
+        );
+  };
   const lineOf = (outcome: CandidateOutcome): Line => {
     const { identifier, label, value } = outcome;
     const isIt = (one: { readonly identifier: string }) =>
@@ -97,6 +136,7 @@ export function Scores({
         mayChange && elsewhere !== undefined && value !== undefined
           ? candidateOf(result)
           : undefined,
+      basis: basisOf(outcome),
     };
   };
   const isRepeated = ({ id }: Line) =>
@@ -126,6 +166,11 @@ export function Scores({
         number.format(rank.rank),
         number.format(rank.ranked),
       ),
+      note: rank.final
+        ? rank.changed_at === undefined
+          ? undefined
+          : words.placeChanged(shownMoment(rank.changed_at, language))
+        : words.rankAwaits(rank.to_rank),
     });
   }
   if (lines.length === 0) {
@@ -166,14 +211,18 @@ export function Scores({
               )
             }
           >
-            {line.isOutdated ? (
+            {line.note !== undefined ? (
+              <p>{line.note}</p>
+            ) : line.isOutdated ? (
               <>
                 <p>{words.engine.outdated}</p>
                 {line.changeable === undefined ? null : (
                   <p>{words.engine.outdatedRemedy(words.engine.change)}</p>
                 )}
               </>
-            ) : undefined}
+            ) : line.basis === undefined ? undefined : (
+              <p>{line.basis}</p>
+            )}
           </Row>
         )}
       </Rows>

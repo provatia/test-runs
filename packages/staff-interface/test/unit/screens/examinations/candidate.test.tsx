@@ -646,6 +646,35 @@ test.for([
   },
 );
 
+/** platform/staff-interface/actions#Candidate given a score before they are taken out */
+test("a candidate to whom a colleague gave a score since stays in the draft, and is shown with it", async () => {
+  const entry = { held: ANI, tag: '"1"' };
+  const { host } = candidateShown(
+    {},
+    {
+      answer: (path, _, headers) =>
+        path !== `${ENTRIES}/Ani`
+          ? undefined
+          : (headers.get("if-match") ?? entry.tag) === entry.tag
+            ? Response.json(entry.held, { headers: { ETag: entry.tag } })
+            : refused(412, "precondition_failed"),
+    },
+  );
+  const leave = await shownButton(host, WORDS.leave);
+  Object.assign(entry, {
+    held: { ...ANI, outcomes: { SKD: 412 } },
+    tag: '"2"',
+  });
+  press(leave);
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.changedBeforeRemoval);
+  const values = [...host.querySelectorAll("input")].map(({ value }) => value);
+  expect(values).toContain("412");
+  expect(host.textContent).not.toContain(WORDS.reinstate);
+});
+
 test("a candidate taken off a draft whom a colleague has entered since is said to be entered, in the list", async () => {
   const { host } = candidateShown(
     {},

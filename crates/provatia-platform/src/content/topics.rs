@@ -5,7 +5,8 @@ use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use provatia_api::{
-    EntityTag, IfMatch, InvalidField, MergePatch, Page, PageQuery, RequestError, Tagged, member,
+    EntityTag, IfMatch, InvalidField, MergePatch, Page, PageQuery, RequestError, Tagged,
+    changed_members, member,
 };
 use provatia_kernel_client::{ContentId, Cursor, ListQuery, ProblemCode};
 use serde::Serialize;
@@ -20,6 +21,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
 use crate::api::problem::{ApiError, KernelProblems};
+use crate::kernel::SETTLING_TIME;
 use crate::records::{AuditRecord, unconfirmed};
 use crate::state::ApiState;
 
@@ -35,6 +37,13 @@ pub(crate) struct UpdateContent {
     /// has it in another case; or `null` for none. Kept when omitted.
     #[schema(value_type = Option<String>, required = false, min_length = 1)]
     topic: Option<member::Change<String>>,
+}
+
+/// The entity tag of `content`: of what a change of it changes, and of its
+/// latest version, which a deletion takes with the others.
+pub(super) fn entity_tag(content: &Content) -> EntityTag {
+    let changed = changed_members::<UpdateContent>(content);
+    EntityTag::of_value(&(changed, content.version))
 }
 
 impl UpdateContent {
@@ -61,7 +70,7 @@ impl UpdateContent {
     request_body(content = UpdateContent, content_type = "application/merge-patch+json"),
     responses(
         (status = 200, description = "The content object, changed", body = Content, headers(
-            ("ETag" = String, description = "The entity tag of what a change of the content object changes"),
+            ("ETag" = String, description = "The entity tag of its topic and its latest version, on which it is changed or deleted"),
         )),
         (status = 422, description = "A member is unknown, the topic is of a length outside its bounds or holds a control character, or the content object is no item: `invalid_request`"),
         KernelProblems,
@@ -93,13 +102,13 @@ pub(crate) async fn update(
         .await
         .map_err(|error| missing(&error, &content))?;
     let read = Content::new(kind, held.value);
-    if_match.check(&EntityTag::of::<UpdateContent>(&read))?;
+    if_match.check(&entity_tag(&read))?;
     let topic = match topic {
         Some(change) => change.into_value(),
         None => read.topic.clone(),
     };
     if topic == read.topic {
-        return Ok(Tagged::of::<UpdateContent>(read));
+        return Ok(Tagged::new(entity_tag(&read), read));
     }
     // The change is made on the item as read, so the kernel makes it once at
     // most, and the key names the record alone.
@@ -110,6 +119,7 @@ pub(crate) async fn update(
         authenticated.staff_actor(),
         &key,
         &AuditRecord::new("content.classify_unconfirmed", &content),
+        SETTLING_TIME,
         client.change_topic(&content, topic.as_deref(), &held.tag),
     )
     .await?
@@ -121,8 +131,9 @@ pub(crate) async fn update(
         Access::Scope(Scope::ContentWrite),
         async |transaction| {
             unconfirmed::delete(transaction, &key).await?;
+            let changed = Content::new(kind, changed.value);
             Ok(Changed::recorded(
-                Tagged::of::<UpdateContent>(Content::new(kind, changed.value)),
+                Tagged::new(entity_tag(&changed), changed),
                 AuditRecord::new("content.classify", &content),
             ))
         },

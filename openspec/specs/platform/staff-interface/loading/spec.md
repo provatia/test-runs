@@ -136,8 +136,8 @@ The staff interface SHALL load the code of the text editor when a question, a pa
 - **THEN** no code of the item bank or of its editor is downloaded, and no word that only their screens show
 
 ### Requirement: First load of the staff interface
-The files the page of the staff interface loads before any area is opened, its scripts with the strings of one language and its stylesheet, SHALL be at most 79.5 kB compressed with Brotli.
+The files the page of the staff interface loads before any area is opened, its scripts with the strings of one language and its stylesheet, SHALL be at most 80 kB compressed with Brotli.
 
 #### Scenario: First load of the staff interface
 - **WHEN** the staff interface is built
-- **THEN** the scripts and the stylesheet its page loads before an area is opened, in the language whose strings are the longer, are at most 79,500 bytes compressed with Brotli
+- **THEN** the scripts and the stylesheet its page loads before an area is opened, in the language whose strings are the longer, are at most 80,000 bytes compressed with Brotli

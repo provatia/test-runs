@@ -150,15 +150,37 @@ As an examination closes, as the rank it states changes, as a request or the clo
 - **THEN** the export gives the other two the ranks 1 and 2, and the withdrawn one none
 
 ### Requirement: Reading a rank
-To a request with `results:read`, each entry's rank and the number of entries ranked SHALL be returned with the results of its examination. A candidate of an examination whose candidates read their rank SHALL read theirs, and the number ranked, with their result. Before the close they SHALL read it as the rank so far, with the examination's `closes_at`, until which it may change, and with whether their first or their last attempt decides it where they may make several.
+To a request with `results:read`, each entry's rank and the number of entries ranked SHALL be returned with the results of its examination. A candidate of an examination whose candidates read their rank SHALL read theirs, and the number ranked, with their result. Before the close they SHALL read it with the examination's `closes_at`, until which it may change, and with whether their first or their last attempt decides it where they may make several.
 
 #### Scenario: Rank read by a candidate
 - **WHEN** a candidate whose result was released at completion reads it a minute later, and again after the close, in an examination whose candidates read their rank and whose `closes_at` is 2027-03-31T16:59:00Z
-- **THEN** the first reading holds the rank 3 of 812 so far, which may change until 2027-03-31T16:59:00Z, and the second the rank 9 of 2,140
+- **THEN** the first reading holds the rank 3 of 812 so far, which may change until 2027-03-31T16:59:00Z, and the second the final rank 9 of 2,140
 
 #### Scenario: Result read before the ranks are computed
 - **WHEN** the same candidate reads their result a second after they ended, before a computation has counted it
 - **THEN** the reading holds no rank, and says that one is still to come
+
+### Requirement: Final rank
+The ranks of an examination SHALL be final once it is closed and no entry is still to be ranked by an attempt in progress, or by a result that awaits a mark or another score; one that "No rank of a terminated attempt" or "No rank without a score" leaves without a rank is not. Each rank SHALL be returned with whether it is final and how many entries are still to be ranked. Until it is final it is the rank so far, and nothing SHALL say whether an entry is within the cut.
+
+#### Scenario: Essay marked after a release
+- **WHEN** the rank of a closed examination of two essays has a cut of 1 place, the essay marked 3 is released, and the other is marked 4 and released a day later
+- **THEN** staff and the first candidate read their rank as 1 of 1 so far, with 1 entry still to be ranked and no word on the cut, and from the next day as 2 of 2, final and outside the cut
+
+#### Scenario: Entries that nobody waits for
+- **WHEN** after the close the essay of a terminated attempt awaits a mark, another entry has a final result without the first score of the rank, and every other result is final
+- **THEN** the ranks of the others are final
+
+### Requirement: Final rank that changed
+Where the rank of a released entry, or its place as to the cut, is final and another than when it was last final, as after a corrected mark, a rescoring, a withdrawal, or a reinstatement, it SHALL be returned with when it became so, to staff and to its candidate.
+
+#### Scenario: Mark corrected after the release
+- **WHEN** two released entries have the final ranks 1 and 2, and a correction of a mark on 5 January turns the two about
+- **THEN** each is returned with its new rank and with 5 January, also after a later correction that moves neither
+
+#### Scenario: Entry withdrawn and reinstated
+- **WHEN** the first of three ranked entries is withdrawn after the release, and reinstated a day later
+- **THEN** the two others are returned with the ranks 1 and 2 and the day of the withdrawal, and then with 2 and 3 and the day of the reinstatement, and the first with the rank 1 it had, and no day
 
 ### Requirement: No rank without a score
 An entry whose deciding result is final and holds NULL as the rank's first outcome, such as the ability of a CAT engine that staff go without, SHALL have no rank, SHALL NOT be counted among the ranked, and SHALL be neither within the cut nor outside it. No earlier attempt SHALL rank in its place.
@@ -168,7 +190,7 @@ An entry whose deciding result is final and holds NULL as the rank's first outco
 - **THEN** the other two have the ranks 1 and 2, of 2 ranked, and the third has no rank, and its candidate reads neither one still to come nor a place as to the cut
 
 ### Requirement: Reading why an entry has no rank
-The results of an examination returned to a request with `results:read` SHALL say of each attempt whether a request terminated it. A candidate who reads their rank SHALL read that it is still to come while their entry is to be ranked and has none, before the close and after it, and SHALL NOT where "No rank of a terminated attempt" or "No rank without a score" leaves it without one.
+The results of an examination returned to a request with `results:read` SHALL say of each attempt whether a request terminated it. A candidate who reads their rank SHALL read that it is still to come while their entry is to be ranked and has none, before the close and after it, and SHALL NOT where "No rank of a terminated attempt" or "No rank without a score" leaves it without one, or where the kernel holds no result of it any more.
 
 #### Scenario: Terminated attempt read by staff
 - **WHEN** an administrator reads the results of an examination that ranks, in which an invigilator terminated the attempt of one entry and a close on request ended that of another
@@ -213,12 +235,12 @@ In an examination whose rank states a cut ("Cut of a rank"), the assessment plat
 - **THEN** it is neither within the cut nor outside it, and is not counted for the others
 
 ### Requirement: Reading the cut
-To a request with `results:read`, whether each entry is within the cut, and how many are, SHALL be returned with the results of its examination. A candidate who reads their rank ("Reading a rank") once the examination is closed SHALL read with it whether they are within the cut, with its label, and that the organisation, by its name, applies this rule to the ranks of the examination.
+To a request with `results:read`, whether each entry is within the cut, and how many are, SHALL be returned with the results of its examination, once its ranks are final ("Final rank"). A candidate who reads their rank ("Reading a rank") SHALL then read with it whether they are within the cut, with its label, and that the organisation, by its name, applies this rule to the ranks of the examination.
 
 #### Scenario: Cut read by a candidate
-- **WHEN** a candidate ranked 2 of 119, within a cut labelled "3 × kebutuhan, Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13", reads their result after the close
+- **WHEN** a candidate ranked 2 of 119, within a cut labelled "3 × kebutuhan, Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13", reads their result once the ranks are final
 - **THEN** the candidate reads the rank 2 of 119, that they are within the cut, the label, and that "Assessment School applies this rule to the ranks of this examination."
 
 #### Scenario: Cut read by staff
-- **WHEN** an administrator reads the results of that examination, in which 360 entries are within the cut
+- **WHEN** an administrator then reads the results of that examination, in which 360 entries are within the cut
 - **THEN** each entry is returned within the cut or outside it, with 360 within it

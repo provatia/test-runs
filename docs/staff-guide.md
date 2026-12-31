@@ -25,7 +25,7 @@ An administrator gives each staff member one role or more under **What they do**
 | **Author** | Writes, imports, and tries out content, and assembles tests. | **Questions** |
 | **Invigilator** | Registers candidates, prepares examinations, and watches over them. | **Examinations** |
 | **Coordinator** | What the invigilator does, and releases the start code that the invigilator announces. | **Examinations** |
-| **Marker** | Marks responses, without seeing whose they are. | **Marking**, the examinations with a response to mark |
+| **Marker** | Marks responses, without seeing whose they are. | **Marking**, the examinations with a response to mark or a mark to change |
 | **Results** | Reads the results and their marks, releases them, and withdraws a candidate after the close, without changing a score. | **Examinations** |
 
 A staff member sees only the areas their roles give: **Examinations**, **Questions**, **Candidates**, and **Settings**. Everything of one examination is reached from its page.
@@ -199,6 +199,8 @@ Authors and administrators. **Questions** holds the content of your organisation
 5. Press **Save the question**. When something is missing, the page says what, and each line leads to it.
 6. On the page of the saved question, press **Put it in a new test**, enter the **Title of the test**, and press **Create the test**. An administrator then presses **Use it in an examination**, or an invigilator chooses the test under **New examination**, and goes on as in [Preparing an examination](#preparing-an-examination).
 
+The buttons above a text set words in it as **Bold**, **Italic**, **Underline**, **Superscript**, or **Subscript**. A candidate who listens with a screen reader does not hear which words are bold, italic, or underlined, unless it is set to say so. Where the question turns on that, write the word itself in it too, as in: The underlined word, "rapid", means …
+
 Until you save it, the question is kept in this browser, also when it is closed. It is deleted from it when you sign out, or when someone else signs in.
 
 ### Kinds of question
@@ -275,6 +277,8 @@ Open it, press **Change it**, and then **Save the change**. The question has a n
 | **Use the corrected question** names each examination with an earlier version, held or still to come | An administrator presses **Rescore**, or **Use version …** where nobody has started. The answers of everyone who has started are [scored again](#rescore), and whoever has not started gets the corrected question |
 | **For the next examination** names the tests and question sets with an earlier version | Press **Change the test**, and save it. A test that takes the question from a set follows the set: press **Change the set** first |
 
+An examination that is not published yet names the question on its own page, once another examination was rescored with the correction. There, **Use the corrected question** changes the test for you.
+
 A question without a right answer is not corrected: [everyone gets its points](#rescore).
 
 ### Write another like it
@@ -295,15 +299,19 @@ On a question's page, **More** › **Make another like this** opens a new one th
 |---|---|
 | Text | With its number, if it has one |
 | Options | 2 to 20, each behind its letter, such as "A.", "a)", or "(A)": on lines of their own, beside one another, in columns, or behind the question. A question is not read where a letter within its options may begin one, as in "C. bacteria E. coli" before option D: leave out that full stop, and write it once the question is saved. Nor is it where a tick stands beside an option, or a page number between two: remove these |
-| Right answer | On a line such as "Answer: B", "Key: B", or "The right answer is B". "Answer: A, C" makes it a question with several answers. The answers may also stand together after the questions, each with the number of its question: "Answers: 1. B 2. A", or a line or a table row for each |
+| A sentence whose mistake is asked for | With a letter in brackets before, behind, or beneath each underlined part, three or more: "He [u]go[/u] (A) to [u]school[/u] (B) [u]by[/u] (C) bus." The underlined parts become the options, and the sentence stays whole. Where nothing shows which words are marked, as in a text from a chat or a PDF, the options are the letters alone, which the answer still fits, and the question says so: underline the parts to have their words as options |
+| Right answer | On a line such as "Answer: B", "Key: B", or "The right answer is B". "Answer: A, C" makes it a question with several answers. The answers may also stand together after the questions, each with the number of its question: "Answers: 1. B 2. A", or a line or a table row for each. Where each part of your paper counts from 1, write the heading of the part, such as "A. Multiple choice", above its answers too |
+| A part to match, such as "B. Matching" | It is not read: write it as **Matching pairs** in the editor. Where its entries count from 1 as your questions do, write the heading of each part above the part and above its answers: without them, an answer may be left out, or land at the wrong question |
 | Points of each option | In place of the letter, such as "Answer: A5 B4 C3" |
 | Statements that are each judged, such as true or false | In a table: a row of headings, such as "Statement", "True", and "False", and beneath it a row for each of up to 20 statements, after its number if it has one. Beside them stand 2 to 5 columns with a box or a letter to circle, or one that says "True / False" in each row. Tick the right cell of each, or end with a line of the answers in their order or by their numbers: "Answer: True, False, True", "Answer: T, F, T", or "Answer: 1. T 2. F 3. T". The answers may also have a column of their own, headed "Answer". A cross is taken for a tick only where the table has no tick |
 | Explanation | On a line before or after the answer that begins with "Explanation:", "Pembahasan:", or "Penjelasan:". It may take several lines, and ends at the next number, or at an empty line where your questions have no numbers |
 | Essay | Without options. Its model answer stands in place of the letter, such as "Answer: Its dust holds iron oxide.", in as many lines as it takes: it becomes the **Guide for markers**, which no candidate reads. A question without options that has only an explanation is an essay too |
 | Pictures | From Word and LibreOffice Writer they come with the text in Chrome, Edge, and Firefox. In any browser, one that you copy on its own goes where the cursor is. The text shows its place, such as "[picture 1]", which you move as you do words. In the row of its question, enter the **Description of the picture**, for those who cannot see it, or tick **It only decorates** |
-| Raised and lowered characters | They are written as in "m²" and "H₂O", or behind "^" and "_" where no such character exists, as in "2^(n+1)" |
+| Bold, italic, and underlined words and punctuation | They keep their look. In **Your questions** they stand between marks, as in "the word [u]rapid[/u]": [b] for bold, [i] for italic, and [u] for underlined. You can write such marks yourself. A look that a whole question or a whole option has is left out, so that a right option in bold does not give itself away. Spaces that are underlined to be written on become "____" |
+| Words struck through, in a colour, or highlighted | They lose that look, and their question says so. They stand between [strike] or [colour] and the mark that ends it: write [u] and [/u] in its place to have them underlined |
+| Raised and lowered characters | They are written as in "m²" and "H₂O", or between [sup] and [/sup], or [sub] and [/sub], where no such character exists |
 
-In a spreadsheet, each question has a row. Headings above say what each column holds, such as "No", "Question", "A", "B", "C", "Answer", and "Explanation"; a column that is headed otherwise, such as "Level", is left out. Without headings the columns stand in this order, with none beside them.
+In a spreadsheet, each question has a row. Headings above say what each column holds, such as "No", "Question", "A", "B", "C", "Answer", and "Explanation"; a column that is headed otherwise, such as "Level", is left out. Without headings the columns stand in this order, with none beside them. The answer is the letter of the option's column, also where the options are "True" and "False": beside "T" and "F" it says **Answer not clear**. So it does beside "B" where the options are "Benar" and "Salah", in a document too, unless another question with these two has the answer "A": "B" may stand for "Benar".
 
 A table of statements is not read where it has a column for something else, such as reasons, or where a row says something else beneath "True" or "False": take that out of it. Its question gives its points only when every statement is right, until you choose **Each statement** at **Points are for** in its editor.
 
@@ -345,7 +353,7 @@ A question set stays as it is in the test. Where a test uses a file of its packa
 
 A template has the parts, times, and scoring of a well-known test, and none of its questions: those are yours.
 
-1. In **Questions**, press **New test**, then **From a template**. Find one by its group, or enter a word such as "physics", and open it. **Estimated scores** names the scores that are not computed as in the original test.
+1. In **Questions**, press **New test**, then **From a template**. Find one by its group, or enter a word such as "physics", and open it. Templates are named by what a test is for, not by the name of a test. **Estimated scores** names the scores that are not computed as in the original test.
 2. Enter the **Title of the test**.
 3. Press **Choose** beside a section. A **Page of instructions, already in place** needs nothing from you. Add **Questions** one by one, or **Add all … shown**, add a whole set from **Question sets**, or press **Paste questions**, which puts them in this section once they are saved.
 4. The line above says how many points the section has of those it asks for, and what is missing. Where a section has **Free places**, each takes one question of the points it names. A question also has to score as the section does: where the section says "a wrong answer costs 1 point" or "each option gives 1 to 5 points", so must its questions. One that does not says what it must give, in place of **Add**: open it in **Questions**, change its points, and come back. An essay, or a question with several right options, cannot score as some sections do: add another instead. Press **Done**.
@@ -427,7 +435,9 @@ Invigilators, coordinators, and administrators. A candidate is registered once, 
 | Rename or delete a group | Open the group. **Name of the group** changes its name. **More** › **Delete the group** deletes it, and leaves its candidates and their examinations |
 | Correct a name or a number | Open the candidate. Under **Name and number**, change it, and press **Save**. A score report that shows the earlier one is withdrawn, and issued again |
 | Give access needs, such as more time or larger text | Open the candidate. Under **Access needs**, open **Change the access needs**, choose what they need, and press **Save the access needs**. The page then says it in one line, such as "Half as much time again, larger text". For the wrong candidate, press **Undo**. Every examination they start from then on follows it |
+| Prepare for a candidate who listens with a screen reader | Choose **Uses a screen reader** as above, on from the start: each recording that would start by itself then waits until they press **Play**. The time of the question runs meanwhile, so give more time too. **Reading aloud** is another support, by a voice of the browser, and a candidate has one of the two |
 | Take the needs from another system | Under **Access needs**, open **PNP document**, and add the XML file of at most 64 KiB that the system gave. It replaces the needs there, and the page names what the form has no field for. That stays when you change the needs |
+| Prepare for a candidate who cannot see pictures | Choose a test without questions that ask for a point on a picture, for an object to be placed on it, or for a drawing, which an imported test may hold. They rest on sight: a screen reader says where the cursor is, and not what the picture shows there. The kinds that this editor offers under **On a picture** name each place |
 | Store the photos of a class, where photos are held | Name each file after its candidate's number, such as `2027-0042.jpg`. **Candidates** › **Photos** › **Choose photos** takes up to 500 at once. The page shows each face above a name, and names each file it leaves out, with the reason. Compare them, then press **Store … photos**. Back on the first page, **Without a photo** names those in an examination that is not closed yet who still have none |
 | Store one photo, or remove it | Open the candidate. Under **Photo**, press **Choose a photo**, then **Store the photo**, or **Remove the photo** |
 | Give a person a copy of what is held about them, as an administrator | Open the candidate, and press **More** › **Download everything about them**. The ZIP file holds their name, their photo, their needs, what happened in each examination, and their answers, marks, results, and uploaded files. The results of an examination are in it once they are released. Read it before you hand it over: the comments of markers and the reasons of staff are in it too |
@@ -435,7 +445,7 @@ Invigilators, coordinators, and administrators. A candidate is registered once, 
 
 ### Enter a list of candidates
 
-1. In **Candidates**, press **Enter a list**, then **Enter the list**, and choose your file, an Excel workbook or a CSV. It needs a number and a name for each candidate, in columns called **Number** and **Name**, or as schools call them, such as "NIS", "NISN", "Nomor Peserta", and "Nama Siswa". A column such as "Kelas" or "Rombel" gives the groups, with `;` between two. A title may stand above the columns, and others beside them. If you have no list yet, **Download the empty list** gives one to fill in.
+1. In **Candidates**, press **Enter a list**, then **Enter the list**, and choose your file, an Excel workbook or a CSV. It needs a number and a name for each candidate, in columns called **Number** and **Name**, or as schools call them, such as "NIS", "NISN", "Nomor Peserta", and "Nama Siswa". A column such as "Kelas" or "Rombel" gives the groups, with `;` between two. A title may stand above the columns, and others beside them. If you have no list yet, **Download the empty list** gives one to fill in. A number of more than 15 digits has to stand as text: a spreadsheet keeps no more digits of a number, and shows it as "3.27301E+15". The page refuses such a line. Format the column as text, then type or paste the numbers again. Do the same for a class such as "7-1", which a spreadsheet takes for a date. Look too whether the numbers of 16 digits or more in a CSV end in 0: a spreadsheet may have put it in the place of the digits it lost, and the page cannot tell.
 2. The page shows the first lines as they were read, with what your file calls each column, and names each column that was not read. It also says how many of the lines the file hides, as a filter does: they are entered too. Of several numbers it reads the school's own before the NISN. To have another one read, write "Number" above it in the file, and choose the file again. Of a workbook with a sheet for each class it reads the first. To enter the next, move that sheet to the first place, save, and choose the file again.
 3. The page also says how many candidates are new. The button below it enters them.
 
@@ -443,7 +453,7 @@ A number already there takes the groups of its line and leaves any other, also o
 
 ## Preparing an examination
 
-Invigilators, coordinators, and administrators. **Examinations** lists them under **Now**, **Next**, and **Done**, each with the one thing it needs next, such as **Finish it**, **Share the codes**, **Watch over it**, **Mark**, or **Release**. An open examination whose candidates enter with their code alone stands last under **Now**, with **Share the codes** until the first has entered, and then with its **Results**.
+Invigilators, coordinators, and administrators. **Examinations** lists them under **Now**, **Next**, and **Done**, each with the one thing it needs next, such as **Finish it**, **Share the codes**, **Watch over it**, **Mark**, or **Release**. An open examination whose candidates enter with their code alone stands last under **Now**, with **Share the codes** until the first has entered, and then with its **Results**, unless a key may be wrong.
 
 ### Create it
 
@@ -457,7 +467,7 @@ What you entered stays while the page is open, and comes back if you return. Unt
 ### Enter its candidates
 
 1. On the examination's page, press **Add candidates**, or open **Candidates**.
-2. To enter many people at once, press **Download the empty list**, or **Download the list** once some are entered, write one line for each candidate, then press **Enter the list** and choose your file, an Excel workbook or a CSV. Its columns are the number, the name, the room, and what the test needs, such as "Nilai SKD", with `-` for a candidate who has none. The list your school has will do too, as [for candidates](#enter-a-list-of-candidates). Whoever is not registered yet is registered too. Where a line needs correcting, nobody is entered yet, and the page names each such line. If the examination has rooms already, the page names those of your file that are new. Look there for a name spelt otherwise: it would be a room of its own, open at the examination's times.
+2. To enter many people at once, press **Download the empty list**, or **Download the list** once some are entered, write one line for each candidate, then press **Enter the list** and choose your file, an Excel workbook or a CSV. Its columns are the number, the name, the room, and what the test needs, such as "Nilai SKD", with `-` for a candidate who has none. The list your school has will do too, as [for candidates](#enter-a-list-of-candidates). Whoever is not registered yet is registered too. Where a line needs correcting, nobody is entered yet, and the page names each such line. If the examination has rooms already, the page names those of your file that are new. Look there for a name spelt otherwise: it would be a room of its own, open at the examination's times. It also names those that differ in capitals or spaces alone, such as "Lab 06" and "lab 06", in your first file too.
 3. To add people who are registered already, type the start of a name or number in the search field. Under **Not entered yet**, press **Add**, or **Add all … shown**. **Add a group** enters a whole group.
 4. To enter a group or a candidate in a room, choose the **Room** where you choose them, or **Another room** and type it. The first room of an examination is typed, or added under [**Rooms**](#hold-it-in-several-rooms), by whoever created it or is [assigned](#assign-to-an-examination-or-a-room) to it, or by an administrator. Whoever has no room is divided among them there. If you are assigned to a room alone, it is chosen already, and also takes those whom your list gives no room.
 5. Press a candidate for their own page in the examination, and **Save** there what you change:
@@ -466,7 +476,7 @@ What you entered stays while the page is open, and comes back if you return. Unt
    - a score from elsewhere that the test weighs, such as "Nilai SKD". Administrators enter it, before the test or after it, and the results are computed again. For a candidate who has none, such as one without an interview, tick **No …**, with the name of the score, under **Has no such score**: their result then waits for none. The list shows it at the end of the row, or **None yet**. Once the results are released, the page asks **Why it changes**;
    - **Time of their own**, in minutes added to the test, or to a part or section that has a time limit of its own. They stand in place of what the candidate's access needs add. Once the attempt has started, press **More time** instead, under [Help one candidate](#help-one-candidate).
 
-While someone has no score that the test needs, the list says how many, and **Show only them** shows them. **Download the list** gives a workbook of the candidates shown. Enter or correct the scores there, then **Enter the list** again: the page shows what changes, from what to what, before the button below it changes them. An empty cell changes nothing.
+While someone has no score that the test needs, the list says how many, and **Show only them** shows them. **Download the list** gives a workbook of the candidates shown. Enter or correct the scores there, then **Enter the list** again: the page shows what changes, from what to what, before the button below it changes them. If a colleague changed one of these candidates meanwhile, the button changes nothing, or, of more than 1,000 candidates, only those before that thousand: the page says how many, and shows what the list would change now. An empty cell changes nothing.
 
 On the page of a candidate, **Take out of this examination** takes them off a draft, and stops their code once it is published. **Reinstate** brings them back. Once the examination is closed, you [withdraw them from their result](#withdraw-a-result).
 
@@ -486,7 +496,7 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | | **Device check before Start** | **None**; **Sound: they hear a sample sound**; or **Sound and microphone: they also record their voice and hear it played back**. A new examination starts with the one that fits its test |
 | **The question screen** | **End only once every question is answered** | Until then, it ends at a time limit or when everyone stops, where there is one |
 | | **Minutes left when candidates are warned** | The time shows itself then |
-| | **Every candidate may turn on** | The supports of [access needs](#candidates), in the same words: **Larger text**, **High contrast**, **Reading aloud**, and, under **More supports**, the others |
+| | **Every candidate may turn on** | The supports of [access needs](#candidates), in the same words: **Larger text**, **High contrast**, **Reading aloud** or **Uses a screen reader**, and, under **More supports**, the others. A candidate turns one on once the first question is shown, too late for a recording that starts with it |
 | | **Each part opens and closes at its own time** | Times for each part of the test |
 | **Marking** | **Who marks each response** | **One marker** or **Two markers**, with **How far the two marks may be apart** and **The score the two marks give**. Marks further apart need a third person with the role Marker, who decides |
 | | **Choose who marks it** | Every marker does, until an administrator [chooses some of them](#choose-who-marks-an-examination) |
@@ -494,10 +504,10 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | | **Candidates may cancel their result** | They keep or cancel it as they end, until the close |
 | | **Once released, candidates see** | **nothing**, **their score**, **their score and answers**, or **their score, answers, and the solutions**. An imported test may not allow its solutions to be shown: the screen then says so |
 | | **Candidates see the solutions and explanations** | Asked where they see their result as they end: **From the close**, or **With their result**, for practice alone: whoever has finished can tell others the answers |
-| | **Candidates read the marker's comment** | With their result, where a marker wrote one. A comment written before you tick this never comes with it |
-| | **Rank**, **Entries within a cut pass to the next stage** | Ranks the entries of every room together, by up to 5 scores, and marks a cut. The list of results shows the first of these scores beside each rank. A rank follows each new result within 30 seconds, and a candidate whose score has just changed has none until then. Candidates who see their result as they end see the rank so far with it. Of several attempts the last ranks a candidate, or the first where they see the solutions with their result. For a rank within each formation, make one examination for each |
+| | **Candidates read the marker's comment** | With their result, the comment of each mark that their score comes from. Of two marks, that is the higher one, or both where they are equal or their mean counts; after a third mark, that one alone. A comment written before you tick this never comes with it |
+| | **Rank**, **Entries within a cut pass to the next stage** | Ranks the entries of every room together, by up to 5 scores, and marks a cut. The list of results shows the first of these scores beside each rank. A rank follows each new result within 30 seconds, and a candidate whose score has just changed has none until then. It is the rank so far until the examination is closed and every result that will be ranked is there, for staff and for candidates, and only then does anybody read who is within the cut. Candidates who see their result as they end see the rank so far with it. Of several attempts the last ranks a candidate, or the first where they see the solutions with their result. Where the test has a pass mark, choose **Passed** under **Only results for which this score is true**: with **Any result**, a candidate who did not pass can be within the cut too. For a rank within each formation, make one examination for each |
 | | **Issue each final result as a score report** | A signed report the candidate downloads and you [print](#print-the-score-reports), which anyone checks by its number |
-| **Cohort scores** | **Change the cohort scores** | Scores computed over every candidate after the close, for an administrator, or an invigilator who is also an author. A test made from a template brings its own. A standardised score, as in a tryout of UTBK, compares the candidates of one examination alone, and the same answers give another score in another: hold the sessions you compare [in one](#hold-it-in-several-rooms). For an imported test, choose the JSON file that came with it: the screen shows its scores and what they change before you press **Use these scores**. Such a file holds: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
+| **Cohort scores** | **Change the cohort scores** | Scores computed over every candidate after the close, for an administrator, or an invigilator who is also an author. A test made from a template brings its own. A standardised score, as in a tryout of UTBK, compares the candidates of one examination alone, and among fewer than 30 says little, while the same answers give another score in another: hold the sessions you compare [in one](#hold-it-in-several-rooms). An ability, as in TKA, rests on the answers of the candidate alone and on the discrimination and the difficulty that each question declares, without the constant 1.702: it is the likeliest value from -4 to 4 of a two-parameter logistic model, before which abilities are normally distributed around 0. It takes questions that are right or wrong, and nothing between. For an imported test, choose the JSON file that came with it: the screen shows its scores and what they change before you press **Use these scores**. Such a file holds: `[{"method": "standardised", "source": "PU_RAW", "mean": 500.0, "standard_deviation": 100.0, "target": "PU_STD"}]` |
 | **Score board** | **Show the score board** | A public page of released results by entry number, without names. It needs results that candidates see **As soon as they end** |
 
 Only an administrator, or an invigilator with the role **Results** too, lets candidates cancel, issues score reports, and shows the score board. To anyone else the screen shows how these stand.
@@ -519,10 +529,10 @@ Publishing gives each candidate an access code, and fixes some settings for good
 
 1. On the examination's page, read what stands under "Once published, this can no longer be changed". **Change the settings** corrects it.
 2. Press **Publish for … candidates**.
-3. Where the examination shares questions with another, the screen names it and asks once more. A question that was annulled there is faulty: [correct it](#correct-a-question) or exchange it first.
+3. Where the examination shares questions with another, the screen names it, with when it opens, and asks once more. A question that was annulled there is faulty: [correct it](#correct-a-question) or exchange it first. One that was corrected there is still wrong in this test: press **Cancel**, and on the examination's page **Use the corrected question**. The examination then has a new version of the test. If the test was changed in another way since, the page says so too: press **Use version … of the test**.
 4. "Published. Each candidate has a code." appears.
 
-Where a section gives each candidate some of its questions, and these are worth different points, the page says before that "Candidates' papers are worth 18 to 23 points.", for example. Who draws those of few points can then reach fewer. Press **Score out of 100**, and everybody's full score is the same. This needs the role Author too. It does not even out how hard the questions are: put easy and hard ones in sections of their own, and draw from each. Drawn together, chance decides who gets the easy ones, and so who passes or ranks higher. The page says that of every such section where the examination has a rank or a pass mark, also when all questions give the same points.
+Where a section gives each candidate some of its questions, and these are worth different points, the page says before that "Candidates' papers are worth 18 to 23 points.", for example. Who draws those of few points can then reach fewer. Press **Score out of 100**, and everybody's full score is the same. This needs the role Author too. It does not even out how hard the questions are: put easy and hard ones in sections of their own, and draw from each. Drawn together, chance decides who gets the easy ones, and so who passes or ranks higher. The page says so wherever a section draws and the examination has a rank or a pass mark, also when all questions give the same points.
 
 A question that turns out wrong can still be [corrected](#correct-a-question), before the day and after it.
 
@@ -532,7 +542,7 @@ If the test cannot be shown to candidates, the screen lists why. Where it lets a
 
 ### Make another like it
 
-On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, rooms, codes, and times are not copied, nor is the choice of [who marks it](#choose-who-marks-an-examination). [Standardised scores](#settings) of the two do not compare. With other questions, points do not either: one test may be harder, and the same pass mark is then harder to reach. To rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-several-rooms) in the first examination instead, before it closes.
+On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, rooms, codes, and times are not copied, nor is the choice of [who marks it](#choose-who-marks-an-examination). It has the latest version of the test, with what was [corrected](#correct-a-question) in it. Where that is another version than the first examination's, the form says so, and **Use version … of the test** takes the former one. [Standardised scores](#settings) of the two do not compare. With other questions, points do not either: one test may be harder, and the same pass mark is then harder to reach. To rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-several-rooms) in the first examination instead, before it closes.
 
 ### Sell one place after another
 
@@ -549,7 +559,7 @@ One examination holds every room, place, and session, with one rank, one score b
 
 1. Enter the **Name of the room**, such as "Lab 1", or "Bandung, session 1" where it needs both, and press **Add a room**. Go on with the next. The rooms that your list of candidates names are there already.
 2. Press **Divide … candidates**. Each room has a number, filled in evenly, and takes that many in the order of the list. Where a room has fewer seats, type how many: the others share the rest. Below them stands who stays without a room, or how many are too many. **Divide … candidates** there places everyone at once.
-3. Open a room that has times of its own, and enter when it **Opens** and **Nobody starts after**, within the examination's. A room without times has the examination's. Where somebody in a room may take longer by their access needs, the list says until when: let the next session begin there after that. Where everyone stops before, choose an earlier **Nobody starts after** for the room, or a later **Everyone stops at** in **Settings**.
+3. Press **Set the times of several rooms**, fill in **Opens** and **Nobody starts after**, within the examination's, and tick the rooms, such as those of one session. Of ten rooms or more, type what their names share, such as "session 1", and press **Choose all … rooms**. Go on with the next session. For one room, open it and enter its times there. A room without times has the examination's, on each of its days: once another has its own, the list says which have none. Where somebody in a room may take longer by their access needs, the list says until when: let the next session begin there after that. Where everyone stops before, choose an earlier **Nobody starts after** for the room, or a later **Everyone stops at** in **Settings**.
 4. Tick its **Invigilators**. They act in every room they are ticked in, and in no other. A room with candidates and no invigilator of its own stands out in the list.
 5. Print the slips under [Access codes](#access-codes). Each says when its candidate comes, and until when they may start.
 
@@ -558,7 +568,7 @@ Once more candidates are entered, the examination's page and its list of candida
 | When | Do |
 |---|---|
 | The name of a room is wrong | Open the room, correct the **Name of the room**, and press **Save**. Its candidates and its invigilators go along |
-| A session moves | Open its room, and change the times |
+| A session moves | Press **Set the times of several rooms**, and tick its rooms. For one room, open it, and change the times |
 | A session is cancelled | Open its room, and press **Divide its … among the others**. Their codes stay good, and whoever has begun stays |
 | Nobody needs a room | Press **Remove** beside it |
 
@@ -574,9 +584,10 @@ Candidates who use a device of their own need Chrome or Edge 135, Firefox 136, S
 
 | To | Do |
 |---|---|
-| Hand out slips | Press **Print slips**. Each slip holds the candidate's name and number, the examination and its time, the room, the code, the address, and a QR code that enters the code by itself; and their photo, where photos are held. If some photos or QR codes do not load, the page says how many slips lack them before it prints: **Try again**, or **Print anyway** |
+| Hand out slips | Press **Print slips**. Each slip holds the candidate's name and number, the examination and its time, the room, their groups, the code, the address, and a QR code that enters the code by itself; and their photo, where photos are held. If some photos or QR codes do not load, the page says how many slips lack them before it prints: **Try again**, or **Print anyway** |
 | Send one candidate their link, which enters the code by itself | Press **Copy the link** on their row |
-| Keep them in an Excel workbook, each with its link | Press **Download** |
+| Keep them in an Excel workbook, each with the candidate's groups and its link | Press **Download** |
+| Hand out those of one class | Choose it under **Group**, and **In no group** for candidates of none. The page then lists, prints, and downloads the codes of these alone |
 | Give a candidate a new code, as when another has seen theirs | Press **Replace** on their row, and confirm. The old code stops working |
 
 ## Invigilation
@@ -605,10 +616,10 @@ Press their name, from **Look at each of these** or from **Everyone**, which fin
 | Give more time | **More time** | **Give … minutes**, or **Other minutes** and **Give**. Where the time of the whole test and of a part of it both run, **Added to** chooses one |
 | Call them back from a break | **End the break** | A break stands still for their time, and they end it themselves. This ends it for them |
 | End their examination, for misconduct | **End their examination**, write what they did, and confirm | The report and their record hold the reason. Their answers so far are kept, they get no score report and no rank, and their code gives no other attempt. The list of results says "ended for misconduct" at their name. Whoever was ended by mistake is moved to another examination, by **Move to another examination** on their page, until the close |
-| Move them to a make-up examination, as when taken ill | **Move to another examination** | Choose the **Examination**, and its **Room** where it has several, enter the **Reason**, and press **Move …**. Their answers are kept, and their new code is shown: **Copy the link**, or print it as a slip. If they ended the test after you opened the page, it says so and moves nobody yet, since their result would leave this examination with them: press again to move them all the same. Create the make-up examination first |
+| Move them to a make-up examination, as when taken ill | **Move to another examination** | Choose the **Examination**, and its **Room** where it has several, enter the **Reason**, and press **Move …**. Their answers are kept, and their new code is shown: **Copy the link**, or print it as a slip. If they ended the test after you opened the page, it says so and moves nobody yet, since their result would leave this examination with them: press again to move them all the same. Create the make-up examination first, or have an administrator [assign](#assign-to-an-examination-or-a-room) you to that of somebody else |
 | Write down what happened | Under **Write down what happened**, enter **What happened**, and the time under **If it was not just now** | Press **Write it down**. It cannot be changed: write another to correct it |
 
-**Everything that happened** lists each step of the candidate, from entering the code to finishing.
+**Everything that happened** lists each step of the candidate, from entering the code to finishing, and each score from outside the test that they were given, by whom, and why.
 
 Who stands under **Look at each of these** as "waiting for the CAT engine for …" has no next question, since the service that chooses it fails. There is nothing to press: tell whoever runs this installation. Their time stands still, their screen says so, and they go on by themselves once the service answers. After 10 minutes, their section [ends early](#when-a-section-was-cut-short).
 
@@ -616,19 +627,19 @@ Who stands there with "no connection since …" has sent nothing for more than a
 
 ### The whole room
 
-**Whole room** holds **Pause all …**, **Resume all … who are paused**, and **More time for everyone**, as for a fire alarm. Where something was not done for a candidate, "It was not done for these:" names them.
+**Whole room** holds **Pause all …**, **Resume all … who are paused**, and **More time for everyone**, as for a fire alarm. What a candidate was writing or recording as you paused is saved within seconds, and moves along to another computer. Where their screen still says "Your last change is not saved yet.", leave that page open, and have them go on there: another computer would lack that change. Where something was not done for a candidate, "It was not done for these:" names them.
 
 **Write down what happened**, there and under **What was written down**, keeps once what happened to everybody, such as the alarm: choose the room, or **The whole examination**, under **To whom it happened**. The report and the record of each of them tell it. What concerns one candidate alone, write down at that candidate.
 
-"Provatia could not be reached", with its times, stands here and on the examination's page after a failure. Give nobody more time for it: the time of everyone who was writing stood still, and an end that was near moved with it. If the server is switched off at night and the end is not to move, set it back in **Settings**. Whoever could not start before the examination closed takes [another](#enter-candidates-in-another-examination).
+"Provatia could not be reached", with its times, stands here and on the examination's page after a failure, or after the server's clock was set forward. Give nobody more time for it: the time of everyone who was writing stood still, and an end that was near moved with it. A failure of up to 15 seconds is not told, and costs everyone those seconds; of several within 5 minutes, only the first does, and any of less than 6. A page whose time ran out meanwhile says that the time is up by its clock until it has reached Provatia again, about half a minute after the failure at most: let nobody leave before. If the server is switched off at night or its clock was set forward, and the end is not to move, set it back in **Settings**. If somebody could not start meanwhile, look at **Nobody starts after** in **Settings**: it does not always move, and you can set it later until the examination is closed. After that they take [another](#enter-candidates-in-another-examination).
 
 Once every room is paused, nobody can start either, also after you resumed each candidate by themselves: the screen says "Nobody can start until it is resumed for everyone." **Resume for everyone** ends that. An administrator, or whoever is assigned to every room, has it.
 
-Where the examination states **Everyone stops at**, neither a pause nor more time moves it: the screen says "Everyone stops at …, paused or given more time or not." To give everyone more, whoever may change the settings of the whole examination presses **Change when everyone stops** beside it, and enters a later time.
+Where the examination states **Everyone stops at**, neither a pause nor more time moves it: the screen says "Everyone stops at …, paused or given more time or not." To give everyone more, whoever may change the settings of the whole examination presses **Change when everyone stops** beside it, and enters a later time. To stop everyone earlier, enter a time at least two minutes ahead: until a minute has passed, a candidate's screen may still count down to the former one.
 
 A room that cannot go on, as after a power cut, can take the test on another day:
 
-1. Create the make-up examination, and choose the room under **Room**.
+1. Create the make-up examination. If somebody else created it, ask an administrator to [assign](#assign-to-an-examination-or-a-room) you to it, or to the room of it where they go on: until then you can move nobody there. Then choose the room that cannot go on under **Room**.
 2. In **Whole room**, press **Pause all …**, then **Move them to another examination**. Those paused are ticked. Untick whoever stays, or press **Choose all …**.
 3. Say where they go on and why, as for one candidate, and press **Move …**. The attempt of each ends with the answers saved so far, and cannot be taken up again. What each has of their own [goes with them](#enter-candidates-in-another-examination).
 4. Press **Print … slips** for the new codes. Whoever was not moved is named with why, such as one who ended the test before.
@@ -668,12 +679,14 @@ Once it is closed, **Report** on its page shows who did not take it, the **Atten
 2. Press **Sign the report**. Your name and the time are added. If the report changed after you opened it, the page shows it as it is now and signs nothing: read it again, and press once more.
 3. A signature reads "Unchanged since." until something changes the report, and then "The report has changed since." Sign again then.
 
+Once the examination is closed, have the browser's data cleared on each computer that others use too. Where a candidate closed the page before the end, answers that were never sent and their notes stay there, and what the page deleted can still be read in the browser's files. Before the close, this would delete answers that are still to be sent.
+
 ### Enter candidates in another examination
 
 Once an examination is closed, its page says how many did not take it, and names them: who never came, and who entered the code and was not admitted or had not begun when it closed. Nothing changes in it, and they get a new code for the other one.
 
 1. Press **Enter them in another examination**, and untick whoever is not to go on. The page says of each who was not admitted that they had entered the code.
-2. Press **Enter … candidates** beside the examination. Those of the same test stand first. Where it has several rooms, choose one next.
+2. Press **Enter … candidates** beside the examination. Those of the same test stand first. Where it has several rooms, choose one next. If somebody else created it with rooms, an administrator [assigns](#assign-to-an-examination-or-a-room) you to it first.
 3. Press **Print … slips**, or **Copy the link** beside each code. An examination that is not published gives the codes once it is.
 
 Additional time, the parts that a candidate chose, and a score from elsewhere go with them. Where the test there does not take one of these, the page names it first, and a second press goes on without it.
@@ -682,22 +695,23 @@ Additional time, the parts that a candidate chose, and a score from elsewhere go
 
 ## Marking
 
-Markers, while responses wait. A marker sees no candidate's name.
+Markers, while responses wait. A marker sees no candidate's name. A file that a candidate uploaded reaches them as it is, though, and may hold its author's name.
 
 1. On **Marking**, press **Mark** beside the examination. Or press the examination's name there, which lists each question with how many are left.
 2. The first response opens: the question, the answer, and the **Guide for markers**. Recorded answers have **Play** and **Pause**.
-3. Press the mark, or type its key, or enter it under **Your mark**. **Comment** adds why, and says when the candidate reads it: with their result, or only if they ask for their data.
+3. Press the mark, or type its key, or enter it under **Your mark**. **Comment** adds why, and says when the candidate reads it: with their result if the score comes from this mark, or only if they ask for their data.
 4. Press **Record …**, or Enter. The next response opens by itself.
 
 | When | Do |
 |---|---|
 | You can tell whose response it is, as by the handwriting | Press **Leave it to another marker** |
 | You gave the wrong mark | Press **Change** beside "Your last mark was 3.", and the answer is there again. Press the right mark, and then **Change … to …**, or go back with **Keep …**. The answer before it is reached from there in the same way |
+| You remember later that a mark was wrong | On **Marking**, press the examination's name. **Your marks** lists what you gave, the last first, with the question and the time. Press the question, and change the mark there. An examination with nothing left for you stands under **Marked** |
 | Two marks are too far apart | The question shows **Decide**. Your mark decides the score |
 | It says "… await another marker." | You have marked these. The second mark, or the decision between two, is somebody else's |
 | Keys get in the way | Press **Turn the keys off** |
 
-A response stays yours until the time shown, "Yours until …". You can change your mark until results are released, unless an administrator has [corrected the score](#correct-a-score) or a third marker has begun to decide between two marks. An examination with nothing left for you goes from your list as you leave it, so change your last marks before. Where candidates read their results as soon as they finish, or may cancel them, you cannot change a mark once it is recorded, and the screen says so before. An administrator can still correct the score.
+A response stays yours until the time shown, "Yours until …". You can change your mark until results are released, unless an administrator has [corrected the score](#correct-a-score) or a third marker has begun to decide between two marks. Where candidates read their results as soon as they finish, or may cancel them, you cannot change a mark once it is recorded, and the screen says so before. An administrator can still correct the score.
 
 ### Choose who marks an examination
 
@@ -711,7 +725,7 @@ The marks of someone you untick still count, and they are given no more answers.
 
 Whoever is ticked and was deactivated since, or lost the role, stands there with "Can no longer mark." When that is so of everyone ticked, the answers wait for an administrator, and the page says so: tick somebody else.
 
-Where several people have marked the same question, **Marking** on the examination's page lists them for you as an administrator below the questions: how many marks each gave, their mean from 20 marks on, how often they decided between two others' marks, and how many responses they left to another marker, under the mean of all marks. Nobody else sees it. Unless two markers marked the same answers, a difference may be chance: among a few dozen essays of 10 points, equally strict markers can lie a point apart. Read some of the answers before you talk to a marker.
+Where several people have marked the same question, **Marking** on the examination's page lists them for you as an administrator below the questions, also once every answer is marked: how many marks each gave, their mean from 20 marks on, how often they decided between two others' marks, and how many responses they left to another marker, under the mean of all marks. Nobody else sees it. Unless two markers marked the same answers, a difference may be chance: among a few dozen essays of 10 points, equally strict markers can lie a point apart. Read some of the answers before you talk to a marker.
 
 ## Results
 
@@ -723,13 +737,13 @@ With the role **Results** alone you read, download, release, and [withdraw](#wit
 
 The examination must be closed. The button counts the results that are final; one that waits for a mark is released later.
 
-1. Check the keys. **Keys to check** lists every question where the answers say "Perhaps the key is wrong" and, if these are fewer than three, the next ones: first those whose wrong answer chosen most lies furthest above the right one, then those least often answered right. Press a question to read it. [The workbook](#download-the-results) shows every question. If its key is wrong, [correct it](#correct-a-question) and [rescore](#rescore) first. If no answer is right, [give everyone its points](#rescore). Right after the close the page says that the answers are being counted, and then shows the list. **Not checked** says how many questions the answers say nothing of, and why: a key is checked once its question has 30 scored answers. Where the page says that these are perhaps the keys of another paper, compare the whole answer key with the test.
+1. Check the keys. **Keys to check** lists every question where the answers say "Perhaps the key is wrong" and, if these are fewer than three, the next ones: first those whose wrong answer chosen most lies furthest above the right one, then those least often answered right. Press a question to read it. [The workbook](#download-the-results) shows every question. If its key is wrong, [correct it](#correct-a-question) and [rescore](#rescore) first. If no answer is right, [give everyone its points](#rescore). With the role **Results** alone, read the question in the result of a candidate who had it, and ask an administrator to do the rest. Right after the close the page says that the answers are being counted, and then shows the list. **Not checked** says how many questions the answers say nothing of, and why: a key is checked once its question has 30 scored answers. Where the page says that these are perhaps the keys of another paper, compare the whole answer key with the test.
 2. Press **Release … results**.
-3. The dialog first names each question that was annulled in another examination, or corrected since this one, and is not so here: press **Look at it before releasing**, and [rescore](#rescore) or give everyone its points. It says that candidates see the results at once, and that they cannot be taken back. Where something was [written down](#help-one-candidate) about any of them, it says about how many, and the list says about whom. It also says how many keys are in doubt, or that they are not checked yet. Press **Release … results** again.
+3. The dialog first names the questions that were annulled in another examination, or corrected since this one, and are not so here, at most three of each: press **Look at it before releasing**, which lists them all, and [rescore](#rescore) or give everyone its points. With the role **Results** alone, ask an administrator to do so. The dialog says that candidates see their results at once, and that a release cannot be taken back. Where something was [written down](#help-one-candidate) about any of them, it says about how many, and the list says about whom. It also says how many keys are in doubt, or that they are not checked yet. Where candidates read their rank and some results are still to be ranked, it says how many: those you release see the rank so far, and nobody reads who is within a cut. To tell everybody their final rank at once, release after the last mark. Press **Release … results** again.
 
 To hold back a result, such as one that is being looked into, press **More** › **Release only some** and untick it.
 
-Where the settings say **As soon as they end**, each result is released as its candidate ends, and nobody presses Release. The keys are then checked while the examination is open, at most once a day, and once more at its close. Where the answers say that a key may be wrong, **Examinations** says so beside the examination: press **Check the keys**. If the key is wrong, [correct the question](#correct-a-question) and [rescore](#rescore): the results already read change too. If it is right, press **The key is right**, and the question goes from the list.
+Where the settings say **As soon as they end**, each result is released as its candidate ends, and nobody presses Release. The keys are then checked while the examination is open, at most once a day, and once more at its close. Where the answers say that a key may be wrong, **Examinations** says so beside the examination: press **Check the keys** or, while an invigilator still lets candidates in, open its **Results**. If the key is wrong, [correct the question](#correct-a-question) and [rescore](#rescore): the results already read change too. If it is right, press **The key is right** and confirm it, which cannot be taken back, and the question goes from the list. A question corrected in another examination, or annulled there, stands on the examination's own page: press **Look at it and rescore**.
 
 A key in doubt is told after the release too, until you have rescored or said that it is right. Once the question is corrected, its row leads to **Rescore** instead.
 
@@ -739,9 +753,11 @@ A key in doubt is told after the release too, until you have rescored or said th
 
 | Sheet | A line for each |
 |---|---|
-| **Results** | Attempt: the candidate, their room and groups, when they started and finished, by your clock, whose time zone the headings name, and each score of the test |
+| **Results** | Attempt: the candidate, their room and groups, when they started and finished, by your clock, whose time zone the headings name, and each score of the test. Where the ranks are not final yet, their heading is "Rank so far", and **Within the cut** is empty. Whoever made no attempt has a line too, with **Absent** or **Refused** as the status and no score |
 | **Questions** | Question: how many opened it, how many were right, what they answered, and [what may be wrong with it](#judge-the-questions) |
 | **Answers** | Question that a candidate had: the answer, the right one, and its points, before the test weighs them |
+
+The name of the file, and the heading furthest right in **Results**, say when it was downloaded: once scores have changed, they tell which file is the later.
 
 Withdrawn candidates and cancelled results are in **Results** alone. With the role **Results** alone, you have the questions and the answers in it once the examination is closed, and before that the points.
 
@@ -771,8 +787,8 @@ The first pages list whoever has no report, with the reason, such as "Not releas
 
 Press a candidate's name. The page answers a candidate who asks about their score, from the top down:
 
-1. **What the candidate reads**: their scores, each with its greatest value, and their rank, where candidates read it. A score that is still awaited says so.
-2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the examination stands beside the end, when it came into the result. A mark that its marker changed says that it does not count.
+1. **What the candidate reads**: their scores, each with its greatest value, and their rank, where candidates read it. A score that is still awaited says so. A standardised score says how it was computed from the candidate's own points, with the mean and the standard deviation of everyone it compares, such as "Computed as 500 + 100 × (1 − 6.38983) ÷ 2.60389", so that you can compute it again with them.
+2. **How this result came about**, the latest first: who released it, each mark, each correction, each score from outside the test, and each rescoring, with who gave, changed, or asked for it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the examination stands beside the end, when it came into the result. A mark that its marker changed says that it does not count. A rescoring names what it put in place of what, such as "Question 5 “Planets”: version 2 in place of version 1", and a pass mark that moved, from what to what: press the version to read it. Changes that reached the result at once, such as two rescorings asked for within seconds, stand together, each with who, when, and why, and below them what all of them made of the scores: which one took or gave a point cannot be told apart there. A new scale of the cohort scores, as after **Compute them again**, stands there too, with who asked for it, and with the mean, the standard deviation, and the number of candidates before and after. It counts every mark, score from outside, withdrawal, and rescoring since the scale before. Only an administrator reads the names of the others here: with another role you read your own, and "A colleague" for everybody else.
 3. **Questions**: each with the answer given, the right one, and its points. A question the candidate never opened stands there too, so that the points add up. Where the test weighs its questions, as IELTS Writing counts Task 2 twice, they stand here before that. Press a question to see it as the candidate saw it.
 
 Where the examination issues score reports, **Download the score report** beside the name saves the one the candidate holds, to print it.
@@ -791,6 +807,8 @@ A CAT engine that fails for 10 minutes ends its section early, and the candidate
 
 For an appeal that is upheld, of a question a marker marked. On the result, press the question, and then **Correct the score of …**. Enter the **New score** and **Why**, and press **Correct the score**. The marks stay. A released result changes at once. Where scores are computed over all candidates, only this candidate's change once results are released.
 
+The ranks of others may change with it, and who is within the cut. The page of each candidate whose place changed says when, and so do the list of results, with "place changed …", and their result.
+
 ### Withdraw a result
 
 For a fraud or a mix-up found after the examination was closed, whether or not the result is released.
@@ -802,7 +820,7 @@ For a fraud or a mix-up found after the examination was closed, whether or not t
 |---|---|
 | The candidate, with their code | That they are no longer registered, and to ask whoever gave them the code. Tell them yourself what happened: the reason is not shown to them |
 | Whoever checks the score report | That the report is withdrawn |
-| The other candidates | Their rank without the candidate, so those behind move up |
+| The other candidates | Their rank without the candidate, so those behind move up, and when their place changed |
 | Staff | "Withdrawn since …" on the result, with the name and the reason, and the same in the [report](#closing-and-the-report) of the examination, where a signature given before reads "The report has changed since." |
 
 Scores computed over all candidates stay as they are. To leave the candidate out of them too, an administrator opens **Cohort scores** on the examination's page, and presses **Compute them again**. That sets a new scale, on which released scores and ranks may change; the page says how many are released before you confirm.
@@ -815,7 +833,7 @@ For an answer key, a conversion table, a weight, or a pass mark that was wrong.
 
 1. [Correct the question](#correct-a-question) or [the test](#assemble-a-test), or import the corrected package.
 2. Press **Rescore** on the question's page, or open the examination, then **Results** › **More** › **Rescore**.
-3. **Corrected since this examination** lists what has a later version, with when it was stored and by whom. Press **Rescore** beside it.
+3. **Corrected since this examination** lists what has a later version, with when it was stored and by whom. Press **Rescore** beside it, and enter why: whoever answers a candidate reads your words with each result.
 
 A test can be used when nothing but its scoring and its corrected questions changed. Otherwise its row says what else did. A question that is now worth other points goes with its test: [change the test](#assemble-a-test) to hold the corrected question, then rescore with the test.
 
@@ -834,7 +852,9 @@ Released results change too. A mark stays, unless the version does not allow it,
 
 A candidate whose score stayed may have another rank, because others moved. A cancelled result whose score changed says "Cancelled by the candidate", and stays cancelled until they keep it: they may have chosen on the old score, so tell them that the same code now shows the new one and lets them keep it, at any time. Once kept, it is released as any other. In an examination with cohort scores the list follows once these are computed again, within a minute.
 
-Until then its results say "Waits for the cohort scores", and still have no score. That lasts while an answer waits for a marker again, or where the scores could not be computed: **Cohort scores** on the examination's page says why, and what to do.
+Until then its results say "Waits for the cohort scores", and hold every other score, such as the total and an interview. That lasts while an answer waits for a marker again, or where the scores could not be computed: **Cohort scores** on the examination's page says why, and what to do. Where everyone waits because one result has no score that they are computed from, give that score, or [withdraw the candidate](#withdraw-a-result): they are computed within a minute.
+
+Neither **Rescore** nor **Compute them again** is taken while someone who had a cohort score after the first release has no score that it is computed from, such as an interview set to **No …** since: everyone else's cohort score would change with it. The page leads to that result. Give the score, or [withdraw the candidate](#withdraw-a-result), and repeat it.
 
 Some imported questions keep an old score, and so does [what a CAT engine computed](#when-a-score-comes-from-a-cat-engine). **Results** then says "The rescoring left an old score in … results."
 

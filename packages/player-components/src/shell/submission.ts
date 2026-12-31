@@ -24,7 +24,8 @@ const FEEDBACK = "qti-feedback-block, qti-feedback-inline";
  * A status says that the answer was checked, until it changes, or that the one
  * before it was, where the candidate changed it meanwhile, and has a
  * screen reader hear the feedback in the question after each submission the
- * host counts: all of it after a check, and what a hint brought after a hint.
+ * host counts: all of it after a check, and what a hint brought after a hint,
+ * and, once the item takes no more answers, that the answer is final.
  * Modal feedback is told by its dialog. An item without a question to check has
  * the status alone. An answer that was checked is not checked again before it
  * changes, which would use up a try for the same feedback, but in an adaptive
@@ -121,10 +122,14 @@ export class ProvatiaSubmission extends LaterElement {
   #known: ReadonlySet<string> = new Set();
   /** The feedback that the last submission brought, in words. */
   #told = "";
+  /** Whether those words are on their way. */
+  #isTelling = false;
   /** Whether the item is adaptive, as of the last submission told of. */
   #isAdaptive = false;
   /** The language that the item states, if any. */
   #language: string | undefined;
+  /** Whether the item was closed while it was shown. */
+  #isClosedHere = false;
 
   constructor() {
     super();
@@ -142,6 +147,9 @@ export class ProvatiaSubmission extends LaterElement {
   protected override willUpdate(changed: PropertyValues<this>): void {
     const isOfCheck = this.isChecked || this.isCheckedBefore;
     const isNews = changed.has("isChecked") || changed.has("isCheckedBefore");
+    if (changed.has("isClosed")) {
+      this.#isClosedHere = this.hasUpdated && this.isClosed;
+    }
     if (isNews && !isOfCheck) {
       // Left in place, it would be heard once more.
       this.#told = "";
@@ -179,11 +187,13 @@ export class ProvatiaSubmission extends LaterElement {
       (one) => !feedback.some((other) => other !== one && other.contains(one)),
     );
     if (outermost.length > 0) {
+      this.#isTelling = true;
       const wordsOf = await import("../interactions/formula-names.js").then(
         ({ saidOf }) => saidOf,
         () => (one: Element) => textAlternativeOf(one),
       );
       this.#told = outermost.map((one) => wordsOf(one, this)).join(" ");
+      this.#isTelling = false;
       this.requestUpdate();
     }
   }
@@ -253,7 +263,13 @@ export class ProvatiaSubmission extends LaterElement {
         }
         <span class="told">
           <span lang=${this.#language ?? nothing}>${this.#told}</span>
-          ${this.isChecked || this.isCheckedBefore ? says : nothing}
+          ${
+            // With the feedback, as the status is read whole at each change.
+            !this.#isTelling &&
+            (this.isChecked || this.isCheckedBefore || this.#isClosedHere)
+              ? says
+              : nothing
+          }
         </span>
       </p>
     </div>`;

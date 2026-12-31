@@ -247,6 +247,8 @@ export const ENGLISH = {
       `${extension} ${place}${title === undefined ? "" : ` in “${title}”`}`,
     unreachedEntries: (outcome: string, entries: string) =>
       `The table of ${outcome} never uses what it gives for ${entries}, since an earlier entry takes every such score. A table of lower bounds begins with the highest.`,
+    hiddenEntries: (variable: string, answers: string) =>
+      `The mapping of ${variable} never gives its points for ${answers}, since an earlier entry takes every such answer. An entry that tells capitals apart stands before one that does not.`,
     outcomes: "Scores",
     outcome: "Score",
     minimum: "Lowest",
@@ -266,6 +268,8 @@ export const ENGLISH = {
         ? "It is gone for good. Export it first if you may need it again."
         : `All ${String(versions)} versions are gone for good. Export them first if you may need them again.`,
     isDeleted: (title: string) => `“${title}” is deleted.`,
+    changedBeforeDeletion:
+      "It was changed after you opened it, so it is not deleted. This page shows it as it is now: look at it, and delete it again.",
     deletedAfterPreview:
       "It is being deleted. A preview or a deleted examination that used it is being removed first.",
     keptByPreview:

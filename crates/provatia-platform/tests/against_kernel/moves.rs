@@ -67,7 +67,7 @@ pub(crate) async fn make_up(published: &Published) -> String {
 }
 
 /// The happenings of the record of `entry`, of `examination`.
-async fn record_of(published: &Published, examination: &str, entry: &str) -> Vec<Value> {
+pub(crate) async fn record_of(published: &Published, examination: &str, entry: &str) -> Vec<Value> {
     let record = published
         .instance
         .read(

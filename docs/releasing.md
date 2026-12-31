@@ -6,7 +6,7 @@ How Provatia is versioned, what a release may change in each surface clients dep
 
 | Command | Does |
 |---|---|
-| `pnpm build-release` | Writes the artefacts of the current version to `target/release-artifacts/<version>/`. Fails before building anything if the crates and packages do not share [one version](#one-version), if the host's target is not one `deny.toml` lists, or while another build is at work in the checkout. A build that fails leaves the artefacts of an earlier one as they were. Needs jq, and Docker with Buildx for the images |
+| `pnpm build-release` | Writes the artefacts of the current version to `target/release-artifacts/<version>/`. Fails before building anything if the crates and packages do not share [one version](#one-version), if the host's target is not one `deny.toml` lists, or while another build is at work in the checkout. A build that fails leaves the artefacts of an earlier one as they were. Needs jq, and for the images Docker with Buildx and containerd's image store, which `docker info` shows as `driver-type: io.containerd.snapshotter.v1` |
 
 ## Artefacts
 

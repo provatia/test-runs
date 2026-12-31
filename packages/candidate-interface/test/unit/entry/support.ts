@@ -195,6 +195,9 @@ export function tab(entryToken?: string) {
       complete(way, change, allSaved),
     downloadReport: (number: string, printed: ReportDocumentRequest) =>
       downloadReport(way, number, printed),
+    press: () => {
+      way.hasActed = true;
+    },
     enter: (typed: string) => enter(way, typed),
     retake: () => retake(way),
     retry: () => retry(way),

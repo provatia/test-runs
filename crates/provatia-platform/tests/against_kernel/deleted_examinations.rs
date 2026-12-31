@@ -3,12 +3,14 @@
 //! its audit records, and settled by the queue when its answer was lost.
 
 use provatia_kernel_client::{AttemptId, AttemptState, ProblemCode, RequestError};
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::examinations::deletion;
-use reqwest::StatusCode;
-use serde_json::Value;
+use reqwest::header::IF_MATCH;
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
 
-use crate::instance::Answer;
+use crate::instance::{Answer, SendChecked};
 use crate::support::Published;
 
 /// An administrator's staff session in the organisation of `published`.
@@ -192,6 +194,37 @@ async fn an_administrator_deletes_a_closed_examination_and_its_results_and_the_t
     assert_eq!(
         delete(&published, &administrator).await.status(),
         StatusCode::NOT_FOUND
+    );
+}
+
+/// platform/examinations#Closed examination changed as it is deleted
+#[tokio::test]
+async fn a_closed_examination_changed_once_its_results_are_deleted_is_deleted_with_them() {
+    let proxy = RecordingProxy::start().await;
+    let files = provatia_service_testing::content::files();
+    let published = Published::through(proxy.url().as_str(), &files, 1).await;
+    admitted_and_closed(&published).await;
+    let administrator = administrator(&published).await;
+    let instance = &published.instance;
+    let path = format!("/v1/examinations/{}", published.examination);
+    let read = instance.tag_of(&path, &administrator).await.expect("a tag");
+    let answered = proxy.hold_answer(published.delivery.as_str());
+    let deletion = instance
+        .with_session(Method::DELETE, &path, &administrator)
+        .header(IF_MATCH, read);
+    let (deleted, ()) = tokio::join!(deletion.send_checked(), async {
+        answered.arrived().await;
+        let change = json!({ "title": "Planets 2" });
+        let changed = published.change(&change).await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+        answered.release();
+    });
+
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    assert_eq!(rows(&published).await, 0);
+    assert_eq!(
+        recorded(&published).await,
+        (vec!["staff_member".to_owned()], 1)
     );
 }
 

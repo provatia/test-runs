@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use provatia_platform::access::Role;
 use provatia_platform::candidates::{self, NewCandidateRecord, groups};
 use provatia_service::transactions::Transaction;
-use reqwest::header::CONTENT_TYPE;
+use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -28,13 +28,38 @@ async fn import_with(
     query: &str,
     file: impl Into<Vec<u8>>,
 ) -> Answer {
+    import_on(instance, session, query, None, file).await
+}
+
+/// As [`import_with`], with `If-Match: tag` when `tag` is given.
+async fn import_on(
+    instance: &Instance,
+    session: &str,
+    query: &str,
+    tag: Option<&str>,
+    file: impl Into<Vec<u8>>,
+) -> Answer {
     let path = format!("/v1/candidate-records/import{query}");
-    instance
+    let mut request = instance
         .with_session(Method::POST, &path, session)
-        .header(CONTENT_TYPE, "text/csv; charset=utf-8")
-        .body(file.into())
-        .send_checked()
-        .await
+        .header(CONTENT_TYPE, "text/csv; charset=utf-8");
+    if let Some(tag) = tag {
+        request = request.header(IF_MATCH, tag);
+    }
+    request.body(file.into()).send_checked().await
+}
+
+/// The path of the entry of the list at `path` whose `member` is `text`.
+async fn path_of(
+    instance: &Instance,
+    session: &str,
+    path: &str,
+    (member, text): (&str, &str),
+) -> String {
+    let listed = listed(instance, session, path).await;
+    let entry = listed.iter().find(|entry| entry[member] == text);
+    let id = entry.and_then(|entry| entry["id"].as_str());
+    format!("{path}/{}", id.expect("the entry"))
 }
 
 /// The `data` of the JSON answer to a `GET` of `path`.
@@ -289,6 +314,66 @@ async fn a_preview_answers_as_the_import_does_and_changes_nothing() {
     assert_eq!(members(&instance, &session, "Year 12").await, ["2027-0042"]);
     let imported = import_with(&instance, &session, "?replace_names=true", file).await;
     assert_eq!(imported.json::<Value>(), previewed.json::<Value>());
+}
+
+/// platform/candidates#Candidate corrected while a file is looked at
+/// platform/candidates#File sent again after a lost answer
+#[tokio::test]
+async fn a_file_is_taken_as_it_was_looked_at_or_not_at_all() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let first = "2027-0041,Siti Aminah,Year 12\r\n2027-0043,Citra Dewi,Resit\r\n";
+    import(&instance, &session, format!("{COLUMNS}{first}")).await;
+    let file =
+        format!("{COLUMNS}2027-0041,Siti Aminah,Year 12\r\n2027-0042,Budi Santoso,Year 12\r\n");
+    let send = async |query: &str, tag: Option<&str>| {
+        let file = file.clone();
+        import_on(&instance, &session, query, tag, file).await
+    };
+    let look = async || {
+        let looked = send("?preview=true&replace_names=true", None).await;
+        looked.tag().expect("a tag").to_owned()
+    };
+    let (records, groups) = ("/v1/candidate-records", "/v1/groups");
+    let siti = path_of(&instance, &session, records, ("reference", "2027-0041")).await;
+    let resit = path_of(&instance, &session, groups, ("name", "Resit")).await;
+    let year = path_of(&instance, &session, groups, ("name", "Year 12")).await;
+    let id = siti.rsplit('/').next();
+
+    // What a colleague does since the look, and how the file is sent then.
+    let renamed = json!({ "name": "Siti Amina" });
+    let joined = json!({ "candidate_records": [id] });
+    let called = json!({ "name": "Class 12" });
+    let entered = json!({ "name": "Budi Santoso", "reference": "2027-0042" });
+    let to_resit = format!("{resit}/members");
+    for (method, path, body, query) in [
+        (Method::PATCH, siti.as_str(), &renamed, ""),
+        (Method::POST, &to_resit, &joined, "?replace_names=true"),
+        (Method::PATCH, &year, &called, "?replace_names=true"),
+        (Method::POST, records, &entered, "?replace_names=true"),
+    ] {
+        let looked = look().await;
+        let changed = if method == Method::PATCH {
+            instance.patch(path, &session, body).await
+        } else {
+            instance.post(path, &session, body).await
+        };
+        assert!(changed.status().is_success(), "{}", changed.text());
+        let before = recorded(&instance).await;
+
+        let refused = send(query, Some(&looked)).await;
+
+        let refused = refused.json_with(StatusCode::PRECONDITION_FAILED);
+        assert_eq!(refused["code"], "precondition_failed", "{body}");
+        assert_eq!(recorded(&instance).await, before, "{body}");
+    }
+
+    let looked = look().await;
+    for (changed, unchanged) in [(2, 0), (0, 2)] {
+        let taken = send("?replace_names=true", Some(&looked)).await;
+        let taken = taken.json_with(StatusCode::OK);
+        assert_eq!(taken["changed"], changed);
+        assert_eq!(taken["unchanged"], unchanged);
+    }
 }
 
 /// Inserts in the organisation of `instance` a candidate record of

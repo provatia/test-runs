@@ -1,10 +1,25 @@
 import { html } from "lit";
 
+import type { Strings } from "../locales/locale.js";
 import { referencedElements } from "./aria.js";
 import { InteractionElement } from "./interaction-element.js";
 
-/** The interactions that stand in the text as its gaps. */
-const GAPS = "qti-text-entry-interaction, qti-inline-choice-interaction";
+/** What stands in the text as its gaps, to type in, choose for, or fill. */
+const GAPS =
+  "qti-text-entry-interaction, qti-inline-choice-interaction, qti-gap";
+
+/**
+ * What names `answered`, a field or a gap that content does not name: the
+ * locale's `answer.label`, or, of one gap of several in the item, its place
+ * among them, those the content names counted too.
+ */
+export function answerLabel(answered: Element, { answer }: Strings): string {
+  const gaps = [...answered.ownerDocument.querySelectorAll(GAPS)];
+  const place = gaps.indexOf(answered) + 1;
+  return place > 0 && gaps.length > 1
+    ? answer.place(place, gaps.length)
+    : answer.label;
+}
 
 /**
  * The role a component gives a field it shows, a list, a text box, or a
@@ -68,21 +83,12 @@ export abstract class FieldInteraction extends InteractionElement {
   }
 
   /**
-   * The hidden name of a field that content does not name, the locale's
-   * `answer.label`, which the field refers to as `answer-label`; and of one
-   * gap of several in the item, its place among them, those the content names
-   * counted too.
+   * The hidden name of a field that content does not name, as
+   * {@link answerLabel} has it, which the field refers to as `answer-label`.
    */
   protected answerLabelTemplate() {
-    const { answer } = this.locale.strings;
-    const gaps = [...this.interaction.ownerDocument.querySelectorAll(GAPS)];
-    const place = gaps.indexOf(this.interaction) + 1;
     return html`<span id="answer-label" lang=${this.locale.language} hidden
-      >${
-        place > 0 && gaps.length > 1
-          ? answer.place(place, gaps.length)
-          : answer.label
-      }</span
+      >${answerLabel(this.interaction, this.locale.strings)}</span
     >`;
   }
 }

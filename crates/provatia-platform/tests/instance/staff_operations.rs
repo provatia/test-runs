@@ -211,13 +211,12 @@ fn marking_body(method: &Method, template: &str) -> Option<Value> {
         }),
         ("POST", "/v1/responses/{response}/marks")
         | ("PUT", "/v1/responses/{response}/own-mark") => json!({ "values": { "SCORE": 3 } }),
-        (
-            "POST",
-            "/v1/examinations/{examination}/key-confirmation"
-            | "/v1/examinations/{examination}/rescoring",
-        ) => {
+        ("POST", "/v1/examinations/{examination}/key-confirmation") => {
             json!({ "item": "itm_01m92pkxq2ebc9va3d6mefk9v4", "version": 2 })
         }
+        ("POST", "/v1/examinations/{examination}/rescoring") => json!({
+            "item": "itm_01m92pkxq2ebc9va3d6mefk9v4", "version": 2, "reason": "Wrong key",
+        }),
         _ => return None,
     })
 }

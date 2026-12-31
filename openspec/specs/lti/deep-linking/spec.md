@@ -122,3 +122,14 @@ The tool SHALL refuse with 403 a deep linking request of a user whose roles hold
 #### Scenario: Deep linking request of a learner
 - **WHEN** a user with the role `membership#Learner` opens a deep linking request
 - **THEN** the tool answers 403 with that page, and no request reaches the kernel
+
+### Requirement: Deep linking request of who only learns at the institution
+The tool SHALL refuse as a learner's the deep linking request of a user whose roles say of them only that they learn at the institution: `Student`, `Learner`, or `ProspectiveStudent` of the institution roles (LTI 1.3 Core, appendix A.2.2), beside no role but `User` and `None` of the system roles (appendix A.2.1), which give nobody a task.
+
+#### Scenario: Deep linking request of an institution's student
+- **WHEN** a user opens a deep linking request whose only roles are the institution role `http://purl.imsglobal.org/vocab/lis/v2/institution/person#Student`, or its `Learner`, and the system role `User`
+- **THEN** the tool answers 403 with that page, and no request reaches the kernel
+
+#### Scenario: Deep linking request of an institution's instructor
+- **WHEN** a user opens a deep linking request whose only role is `Instructor` or `Administrator` of the institution, or who is `Student` of the institution and `Instructor` in the context
+- **THEN** the tool shows the picker

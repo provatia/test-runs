@@ -8,7 +8,7 @@ import {
   startAttemptOf,
   suspendAttempt,
 } from "@provatia/kernel-testing/management";
-import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { OPERATIONS, PLANETS } from "@provatia/kernel-testing/test-packages";
 import { ResponseChangedEvent } from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
@@ -16,6 +16,8 @@ import { userEvent } from "vitest/browser";
 
 import "../../src/index.ts";
 import {
+  candidateClient,
+  commentField,
   noticesOf,
   placePlayer,
   recordRequests,
@@ -47,7 +49,9 @@ test("while a client suspends the attempt, the player shows it suspended, record
   element.addEventListener(ResponseChangedEvent.type, (event) => {
     reported.push(event);
   });
-  await userEvent.click(choice);
+  expect(choice.getAttribute("aria-disabled")).toBe("true");
+  // The pointer presses it all the same, which Playwright would wait with.
+  await userEvent.click(choice, { force: true });
   expect(choice.checked).toBe(false);
   expect(reported).toEqual([]);
 
@@ -61,10 +65,29 @@ test("while a client suspends the attempt, the player shows it suspended, record
     "Which planet is known as the red planet?",
   );
   expect((resumed as HTMLInputElement).checked).toBe(false);
+  expect(resumed.getAttribute("aria-disabled")).toBeNull();
   expect(
     requests().filter(
       ({ method, url }) => method === "POST" && url.endsWith("/responses"),
     ),
   ).toEqual([]);
   expect(next.getAttribute("aria-disabled")).toBeNull();
+});
+
+/** player/shell#Comment left in its field while the attempt is suspended */
+test("a comment being written as a client suspends the attempt is in the kernel before the player says that the answers are kept", async () => {
+  const { attempt, candidateSessionToken } = await startAttemptOf(OPERATIONS);
+  const element = placePlayer(candidateSessionToken);
+  await userEvent.click(await commentField(element));
+  await userEvent.keyboard("The picture is missing");
+  await suspendAttempt(attempt);
+  await expect
+    .poll(() => noticesOf(element))
+    .toEqual([ENGLISH.strings.notices.suspended]);
+  element.remove();
+  await resumeAttempt(attempt);
+  const { comment } = await (
+    await candidateClient(candidateSessionToken)
+  ).item();
+  expect(comment).toBe("The picture is missing");
 });

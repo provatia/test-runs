@@ -713,9 +713,9 @@ impl TestSession {
             && (adaptive || self.holds(content, &key.reference))
     }
 
-    /// Whether no pre-condition of the test part, section, or item
-    /// reference `holder` is false; a pre-condition that is NULL or not a
-    /// boolean does not skip it.
+    /// Whether every pre-condition of the test part, section, or item
+    /// reference `holder` is true; one that is NULL skips it (interpretation
+    /// INT-117 of the conformance suite).
     pub(super) fn holds(&mut self, content: &TestContent, holder: &Identifier) -> bool {
         let conditions = content.pre_conditions(holder);
         if conditions.is_empty() {
@@ -723,8 +723,7 @@ impl TestSession {
         }
         self.evaluate(content, |variables| {
             conditions.iter().all(|condition| {
-                let value = condition.evaluate(variables);
-                value != VariableValue::Single(Single::Boolean(false))
+                condition.evaluate(variables) == VariableValue::Single(Single::Boolean(true))
             })
         })
     }

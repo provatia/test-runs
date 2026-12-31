@@ -27,6 +27,7 @@ import {
   answerRequests,
   buttonOf,
   drawn,
+  enlargeText,
   heldAnswer,
   press,
   refused,
@@ -817,10 +818,7 @@ test("a test whose saving was not answered is changed once it is known to be sto
   );
   buttonOf(host, submitNew).click();
   await expect.poll(() => host.querySelector("[role=alert]")).not.toBeNull();
-  const field = [...host.querySelectorAll("label")].find(
-    ({ textContent }) => textContent === title,
-  )?.control;
-  await userEvent.fill(field as HTMLInputElement, "Mars and its moons");
+  await userEvent.fill(fieldOf(host, title) ?? host, "Mars and its moons");
   buttonOf(host, submitNew).click();
   await expect.poll(() => window.location.pathname).toBe("/item-bank/tst_1");
   expect(host.textContent).toContain(ITEM_BANK.assembly.saved);
@@ -830,10 +828,7 @@ test("a test whose saving was not answered is changed once it is known to be sto
 test("what finds no room beside the name of a question stands under it at the end of the line", async () => {
   // Wider than a phone, and with text too large for one line.
   await page.viewport(660, 1440);
-  document.documentElement.style.fontSize = "150%";
-  onTestFinished(() => {
-    document.documentElement.style.fontSize = "";
-  });
+  enlargeText("150%");
   const { host } = showEditor(
     changed(draftOf(1), { kind: "add section" }),
     [],

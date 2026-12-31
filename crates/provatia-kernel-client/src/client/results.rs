@@ -179,8 +179,8 @@ impl Client {
     }
 
     /// The result of the completed attempt `attempt` as of its revision
-    /// `revision`, counted from 1, without its items. Needs the scope
-    /// `results:read`.
+    /// `revision`, counted from 1, with the scores of its items and without
+    /// their responses. Needs the scope `results:read`.
     ///
     /// # Errors
     ///
@@ -190,7 +190,7 @@ impl Client {
         &self,
         attempt: &AttemptId,
         revision: u32,
-    ) -> Result<AttemptResult<IgnoredAny>, RequestError> {
+    ) -> Result<AttemptResult<Vec<ScoredItem>>, RequestError> {
         let revision = revision.to_string();
         let request = self.get(&[
             "attempts",

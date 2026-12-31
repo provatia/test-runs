@@ -335,12 +335,6 @@
     display: block;
   }
 
-  /* A photo of three by four beside the QR code, as wide as it. */
-  .staff-slips .staff-slip-photo {
-    aspect-ratio: 3 / 4;
-    object-fit: cover;
-  }
-
   .staff-slips li {
     display: flex;
     align-items: center;
@@ -351,8 +345,23 @@
     break-inside: avoid;
   }
 
-  .staff-slips img {
+  /* No line beside the QR code narrows it, since a phone reads it. */
+  .staff-slip-images {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--provatia-semantic-space-gap-small);
     width: calc(var(--provatia-semantic-size-scanned-code) / 2);
+  }
+
+  .staff-slip-images:empty {
+    display: none;
+  }
+
+  /* A photo of three by four above the QR code, as wide as it. */
+  .staff-slip-photo {
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
   }
 
   .staff-slips div {

@@ -5,59 +5,54 @@
 
 -- An examination: one version of a test of the item bank, as the kernel
 -- identifies them, offered within its window. It is a draft until it is
--- published, which names the delivery the kernel created for it. Its
--- results are released by staff, or as each attempt is completed, as
--- results_released says; where its candidates read the solutions,
--- solutions_shown says whether they read them from the close, or as each
--- result is released, and is NULL where they read none. end_changes
--- counts the changes of the delivery's end, schedule, and Browser Exam Keys
--- the assessment platform has recorded, by which a request that asked the kernel for one
--- sees that another was recorded meanwhile. One marker marks each of its
--- responses, or two do, as markers says, and then two marks no further
--- apart than tolerance give the score resolution names. Its attempts start with
--- context_values, the JSON text of an object that holds the value of each
--- context variable it states, as text, since jsonb writes a number in digits
--- alone, whatever its exponent.
+-- published, which names the delivery the kernel created for it. Its results
+-- are released by staff, or as each attempt is completed, as results_released
+-- says; where its candidates read the solutions, solutions_shown says whether
+-- they read them from the close, or as each result is released, and is NULL
+-- where they read none. end_changes counts the changes of the delivery's end,
+-- schedule, and Browser Exam Keys that the assessment platform has recorded, by
+-- which a request that asked the kernel for one sees that another was recorded
+-- meanwhile. One marker marks each of its responses, or two do, as markers
+-- says, and then two marks no further apart than tolerance give the score
+-- resolution names. Its attempts start with context_values, the JSON text of an
+-- object that holds the value of each context variable it states, as text,
+-- since jsonb writes a number in digits alone, whatever its exponent.
 -- cohort_scores holds the cohort scores it states (`cohort_scoring`), and rank
--- the outcomes it ranks its entries by and whether its candidates read
--- their rank, as the API writes it, NULL where it ranks none. admission
--- says who admits its entries: an invigilator, or the acceptance of the
--- access code itself, and device_check what its candidates check before
--- Start: nothing, their sound, or their sound and microphone.
--- end_waits_for_answers says whether a candidate's end
--- waits until every question is answered, and time_warning_minutes how
--- many minutes before the end of a time limit a candidate is warned, and
--- break_minutes how long the breaks of one attempt may take together, NULL
--- for no limit, which its delivery is created with; part_schedule holds
--- when each test part of its test opens and closes, as the API writes it,
--- an empty array for none, which its delivery is created with and changed
--- to until an attempt starts; rooms holds the rooms it names, each with
--- hours of its own or none, as a request gives them, and has_rooms whether one
--- of its entries has a room, named here or not, as the triggers on entries
--- keep it. Its candidates start only
--- with its start code (`start_codes`) where it states start_code_minutes,
--- the minutes after which the code changes. offered_supports is the PNP document of
--- the supports it offers every candidate as options, which each attempt
--- starts with beside the candidate record's own (`examinations/supports.rs`),
--- or NULL. It is suspended from a suspension of every attempt until their
--- resumption, while no candidate starts an attempt. Where
--- candidates_may_cancel, the candidate of each completed attempt keeps or
--- cancels its result until the close. Its score board is public while
--- score_board holds, which the directory finds by the examination's
--- identifier alone. Where score_reports holds, each final result it
--- releases is issued as a score report (`score_reports`), and where
+-- the outcomes it ranks its entries by and whether its candidates read their
+-- rank, as the API writes it, NULL where it ranks none. admission says who
+-- admits its entries: an invigilator, or the acceptance of the access code
+-- itself, and device_check what its candidates check before Start: nothing,
+-- their sound, or their sound and microphone. end_waits_for_answers says
+-- whether a candidate's end waits until every question is answered, and
+-- time_warning_minutes how many minutes before the end of a time limit a
+-- candidate is warned, and break_minutes how long the breaks of one attempt may
+-- take together, NULL for no limit, which its delivery is created with;
+-- part_schedule holds when each test part of its test opens and closes, as the
+-- API writes it, an empty array for none, which its delivery is created with
+-- and changed to until an attempt starts; rooms holds the rooms it names, each
+-- with hours of its own or none, as a request gives them, and has_rooms whether
+-- one of its entries has a room, named here or not, as the triggers on entries
+-- keep it. Its candidates start only with its start code (`start_codes`) where
+-- it states start_code_minutes, the minutes after which the code changes.
+-- offered_supports is the PNP document of the supports it offers every
+-- candidate as options, which each attempt starts with beside the candidate
+-- record's own (`examinations/supports.rs`), or NULL. It is suspended from a
+-- suspension of every attempt until their resumption, while no candidate starts
+-- an attempt. Where candidates_may_cancel, the candidate of each completed
+-- attempt keeps or cancels its result until the close. Its score board is
+-- public while score_board holds, which the directory finds by the
+-- examination's identifier alone. Where score_reports holds, each final result
+-- it releases is issued as a score report (`score_reports`), and where
 -- marker_comments_shown its candidates read the comments whose markers were
--- told so (`marking::marks`). An examination
--- taken in Safe Exam Browser lists, by its publication, the Browser Exam
--- Keys of the versions of the browser its candidates run, in lower-case
--- hexadecimal; its publication writes its configuration and the
--- configuration's Config Key, which its delivery holds. A browser computes
--- its key from the configuration, so keys_config_key is the Config Key of the
--- one that staff had downloaded last as they listed the keys, and
--- downloaded_config_key that of the one they have downloaded last since.
--- scored_test_version is the later version of its test whose scoring gives
--- its results, once a rescoring with it has ended. closed_at is when it was
--- closed.
+-- told so (`marking::marks`). An examination taken in Safe Exam Browser lists,
+-- by its publication, the Browser Exam Keys of the versions of the browser its
+-- candidates run, in lower-case hexadecimal; its publication writes its
+-- configuration and the configuration's Config Key, which its delivery holds. A
+-- browser computes its key from the configuration, so keys_config_key is the
+-- Config Key of the one that staff had downloaded last as they listed the keys,
+-- and downloaded_config_key that of the one they have downloaded last since.
+-- scored_test_version is the later version of its test whose scoring gives its
+-- results, once a rescoring with it has ended. closed_at is when it was closed.
 CREATE TABLE examinations (
     organization_id uuid        NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     examination_id  uuid        NOT NULL,
@@ -206,36 +201,37 @@ CALL provatia_isolate('examination_items');
 
 GRANT SELECT, INSERT ON examination_items TO provatia_platform_organization;
 
--- An entry: one candidate record placed in one examination, at most once.
--- Its access code is sealed under the key of PROVATIA_PLATFORM_SECRET_KEY,
--- so that it can be printed again, and kept as a digest keyed by that key
--- too, by which the entry page finds the entry: an access code has 60
--- bits, few enough that an unkeyed digest of each would be reversed by
--- trying every code. No two entries of the installation have one code.
--- attempt_id is the attempt in the kernel its candidate last started. Its
--- results were released at released_at by released_by, after which its
--- candidate reads what the examination lets candidates read; a release is
--- never withdrawn. The assessment platform, which no identifier names,
--- releases an entry of an examination whose results are released as each
--- attempt is completed. A published examination gives each entry its
--- number, drawn at random from 1 to 999,999 with its access code and never
--- changed, by which a page that names no candidate shows the entry. Its
--- attempts start with context_values, as the examination's are written, in
--- the place of the examination's value of each variable it names, and with
--- the whole seconds additional_seconds adds to each timed unit it names, by
--- the unit's identifier. A start that has read them holds them while
--- starting_until stands, so that no change of them is lost: until that time
--- it waits for the kernel's answer, and past it has none, so that a change
--- first asks the kernel whether it started the attempt.
--- It holds in outcomes the scores that come from elsewhere, as that of an
--- earlier stage, by the test outcome's identifier, each with who gave it and
--- why; from outcomes_due_at on, the queue sends them to the kernel for its
--- completed attempts. From cohort_scores_due_at on, the queue computes its own
--- cohort scores by the scale that stands: infinity while they wait for a mark
--- or for a score from elsewhere, and once that computation was refused. Its
--- candidate sits in room, as staff name it, or in none; an examination one of
--- whose entries has a room binds an invigilator or a coordinator who is not
--- an administrator to the entries their assignments cover.
+-- An entry: one candidate record placed in one examination, at most once. Its
+-- access code is sealed under the key of PROVATIA_PLATFORM_SECRET_KEY, so that
+-- it can be printed again, and kept as a digest keyed by that key too, by which
+-- the entry page finds the entry: an access code has 60 bits, few enough that
+-- an unkeyed digest of each would be reversed by trying every code. No two
+-- entries of the installation have one code. attempt_id is the attempt in the
+-- kernel its candidate last started. Its results were released at released_at
+-- by released_by, after which its candidate reads what the examination lets
+-- candidates read; a release is never withdrawn. The assessment platform, which
+-- no identifier names, releases an entry of an examination whose results are
+-- released as each attempt is completed. A published examination gives each
+-- entry its number, drawn at random from 1 to 999,999 with its access code and
+-- never changed, by which a page that names no candidate shows the entry. Its
+-- attempts start with context_values, as the examination's are written, in the
+-- place of the examination's value of each variable it names, and with the
+-- whole seconds additional_seconds adds to each timed unit it names, by the
+-- unit's identifier. A start that has read them holds them while starting_until
+-- stands, so that no change of them is lost: until that time it waits for the
+-- kernel's answer, and past it has none, so that a change first asks the kernel
+-- whether it started the attempt. It holds in outcomes the scores that come
+-- from elsewhere, as that of an earlier stage, by the test outcome's
+-- identifier, each with who gave it and why; from outcomes_due_at on, the queue
+-- sends them to the kernel for its completed attempts. From
+-- cohort_scores_due_at on, the queue computes its own cohort scores by the
+-- scale that stands: infinity while they wait for a mark, for a score from
+-- elsewhere, or for its reinstatement, and once a computation was refused for
+-- it. cohort_score_bounded says that one of those written lay beyond a bound of
+-- its outcome, which it holds instead. Its candidate sits in room, as staff
+-- name it, or in none; an examination one of whose entries has a room binds an
+-- invigilator or a coordinator who is not an administrator to the entries their
+-- assignments cover.
 CREATE TABLE entries (
     organization_id     uuid        NOT NULL,
     entry_id            uuid        NOT NULL,
@@ -258,6 +254,7 @@ CREATE TABLE entries (
     outcomes            jsonb       NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(outcomes) = 'object'),
     outcomes_due_at     timestamptz,
     cohort_scores_due_at timestamptz,
+    cohort_score_bounded boolean    NOT NULL DEFAULT false,
     starting_until      timestamptz,
     number              integer     CHECK (number BETWEEN 1 AND 999999),
     room                text        CHECK (char_length(room) BETWEEN 1 AND 100),
@@ -296,13 +293,16 @@ CREATE INDEX entries_outcomes_due ON entries (organization_id, outcomes_due_at)
 CREATE INDEX entries_cohort_scores_due
     ON entries (organization_id, examination_id, cohort_scores_due_at)
     WHERE cohort_scores_due_at IS NOT NULL;
+-- How many of an examination hold a bound in the place of a cohort score.
+CREATE INDEX entries_cohort_score_bounded ON entries (organization_id, examination_id)
+    WHERE cohort_score_bounded;
 
 CALL provatia_isolate('entries');
 
 GRANT SELECT, INSERT, DELETE,
       UPDATE (state, access_code, access_code_digest, attempt_id, released_at, released_by,
               released_by_id, context_values, additional_seconds, outcomes, outcomes_due_at,
-              cohort_scores_due_at, starting_until, number, room)
+              cohort_scores_due_at, cohort_score_bounded, starting_until, number, room)
     ON entries TO provatia_platform_organization;
 
 -- An assignment of a staff member to an examination, or to one room of it,
@@ -464,43 +464,61 @@ CALL provatia_isolate('entry_withdrawals');
 
 GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 
+-- A score from elsewhere that a request gave an entry, or the entry from which
+-- it was taken along, in the JSON binding of QTI values, with who gave it and
+-- why, if the request said so. The last of an outcome is the one that the entry
+-- holds, until a cohort score stands for it.
+CREATE TABLE entry_scores (
+    organization_id uuid        NOT NULL,
+    entry_id        uuid        NOT NULL,
+    outcome         text        NOT NULL,
+    value           jsonb       NOT NULL,
+    given_by        text        NOT NULL,
+    reason          text        CHECK (char_length(reason) BETWEEN 1 AND 2000),
+    given_at        timestamptz NOT NULL,
+    PRIMARY KEY (organization_id, entry_id, outcome, given_at),
+    FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE
+);
+
+CALL provatia_isolate('entry_scores');
+
+GRANT SELECT, INSERT ON entry_scores TO provatia_platform_organization;
+
 -- An attempt an entry's candidate started. An event of the kernel names the
--- attempt, by which its entry is found, whichever attempt the entry's
--- candidate started since. started_at is when the kernel started it, by whose
--- order the entry's attempts are numbered, and grants_breaks whether the PNP
--- document it was started with grants its candidate breaks, which are read
--- from the kernel as it is completed. It is open while completed_at is NULL,
--- which the kernel's event that it is completed sets to the moment it completed,
--- and a move of its entry to its own time. finalized_at is when its result was
--- first read as final since it last awaited a score, and is NULL while it awaits
--- one.
--- attempt_end is how it ended, as the kernel says, where a termination may be
--- the close of its examination, and as of the end of its examination for a move
--- of its entry; NULL until then, and where the kernel deleted the event before
--- it was read.
--- chosen is what its candidate did with its result where the examination
--- offers the choice: a cancelled one is not released. cancelled_values holds
--- the values it was cancelled on, those of numeric_outcomes that are its scores
--- and awaited nothing: where it holds others since, it may be kept after all.
--- numeric_outcomes holds the value of each test outcome of its result that awaits nothing and
--- is a number, or a boolean as 1 or 0, by identifier, as of the result's revision
--- result_revision, so that a rank is computed without the kernel. A release
--- waits for the score of each test outcome of awaiting_outcomes, as of that
--- revision, and for a rescoring where processing_stopped: the kernel stopped
--- the processing of an item, or of the test, at the bound on its work, or could
--- not read an answer that the test scores.
--- sections_cut_short names the sections that a failure of their CAT engine
--- ended early, and silences the times in which nothing was heard of its
+-- attempt, by which its entry is found, whichever attempt the entry's candidate
+-- started since. started_at is when the kernel started it, by whose order the
+-- entry's attempts are numbered, and grants_breaks whether the PNP document it
+-- was started with grants its candidate breaks, which are read from the kernel
+-- as it is completed. admitted_at is when the assessment platform recorded it.
+-- It is open while completed_at is NULL, which the kernel's event that it is
+-- completed sets to the moment it completed, and a move of its entry to its own
+-- time. finalized_at is when its result was first read as final since it last
+-- was not, and is NULL while it is not. attempt_end is how it ended, as the
+-- kernel says, where a termination may be the close of its examination, and as
+-- of the end of its examination for a move of its entry; NULL until then, and
+-- where the kernel deleted the event before it was read. chosen is what its
+-- candidate did with its result where the examination offers the choice: a
+-- cancelled one is not released. cancelled_values holds the values it was
+-- cancelled on, those of numeric_outcomes that are its scores and awaited
+-- nothing: where it holds others since, it may be kept after all.
+-- numeric_outcomes holds the value of each test outcome of its result that
+-- awaits nothing and is a number, or a boolean as 1 or 0, by identifier, as of
+-- the result's revision result_revision, so that a rank is computed without the
+-- kernel. A release waits for the score of each test outcome of
+-- awaiting_outcomes, as of that revision, and for a rescoring where
+-- processing_stopped: the kernel stopped the processing of an item, or of the
+-- test, at the bound on its work, or could not read an answer that the test
+-- scores. sections_cut_short names the sections that a failure of their CAT
+-- engine ended early, and silences the times in which nothing was heard of its
 -- candidate, as the kernel's event that it is completed gives them, both of
--- which the report of the examination lists.
--- scores_left says that a rescoring left a score as it was, that of an item it
--- could not score again or one that a CAT engine computed, and skipped that the
--- last rescoring could not use what the kernel stores of the attempt, which
--- kept its result.
--- outcomes_digest is the SHA-256 digest of every outcome of the test and of its
--- items as of that revision, and told_digest that of the outcomes with which
--- the event log last said that the result is final; NULL where it never did, or
--- has said since that the result changed and is final no more.
+-- which the report of the examination lists. scores_left says that a rescoring
+-- left a score as it was, that of an item it could not score again or one that
+-- a CAT engine computed, and skipped that the last rescoring could not use what
+-- the kernel stores of the attempt, which kept its result. outcomes_digest is
+-- the SHA-256 digest of every outcome of the test and of its items as of that
+-- revision, and told_digest that of the outcomes with which the event log last
+-- said that the result is final; NULL where it never did, or has said since
+-- that the result changed and is final no more.
 CREATE TABLE entry_attempts (
     organization_id uuid        NOT NULL,
     attempt_id      text        NOT NULL,
@@ -549,22 +567,28 @@ GRANT SELECT, INSERT,
     ON entry_attempts TO provatia_platform_organization;
 
 -- The ranks of an examination that states a rank (`specs/platform/ranks`
--- "Rank"): how many of its entries are ranked, and the rank of each, by the
--- attempt it is ranked by; where the rank states a cut ("Cut by rank"),
--- whether each is within it and how many are, NULL otherwise. They were
--- computed at computed_at, NULL before the first time; a change of what they
--- depend on sets due_at, when the queue computes them again, which the
--- computation clears (`results/ranks.rs`). No key leads from entry_ranks to an
--- entry, whose deletion would lock rows a computation writes; the next one
--- leaves the entry out.
+-- "Rank"): how many of its entries are ranked and how many are still to be,
+-- and the rank of each, by the attempt it is ranked by; where the rank states a
+-- cut ("Cut by rank"), whether each is within it and how many are, NULL
+-- otherwise. They were computed at computed_at, NULL before the first time; a
+-- change of what they depend on sets due_at, when the queue computes them
+-- again, which the computation clears (`results/ranks.rs`). final_ranks holds
+-- what each entry had when the ranks were last final ("Final rank"), and since
+-- when that is another than the final one before it, NULL while it is the
+-- first. No key leads from entry_ranks or final_ranks to an entry, whose
+-- deletion would lock rows a computation writes; the next one leaves the entry
+-- out.
 CREATE TABLE rankings (
     organization_id uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
     ranked          integer     NOT NULL CHECK (ranked >= 0),
+    to_rank         integer     NOT NULL DEFAULT 0 CHECK (to_rank >= 0),
+    is_final        boolean     NOT NULL DEFAULT false,
     within_cut      integer     CHECK (within_cut BETWEEN 0 AND ranked),
     due_at          timestamptz,
     computed_at     timestamptz,
     PRIMARY KEY (organization_id, examination_id),
+    CHECK (NOT is_final OR to_rank = 0),
     FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE
 );
 
@@ -573,7 +597,8 @@ CREATE INDEX rankings_due ON rankings (organization_id, due_at) WHERE due_at IS 
 
 CALL provatia_isolate('rankings');
 
-GRANT SELECT, INSERT, DELETE, UPDATE (ranked, within_cut, due_at, computed_at) ON rankings
+GRANT SELECT, INSERT, DELETE,
+      UPDATE (ranked, to_rank, is_final, within_cut, due_at, computed_at) ON rankings
     TO provatia_platform_organization;
 
 CREATE TABLE entry_ranks (
@@ -596,21 +621,42 @@ CALL provatia_isolate('entry_ranks');
 GRANT SELECT, INSERT, DELETE, UPDATE (attempt_id, rank, within_cut, basis) ON entry_ranks
     TO provatia_platform_organization;
 
+CREATE TABLE final_ranks (
+    organization_id uuid        NOT NULL,
+    entry_id        uuid        NOT NULL,
+    examination_id  uuid        NOT NULL,
+    rank            integer     NOT NULL CHECK (rank >= 1),
+    within_cut      boolean,
+    changed_at      timestamptz,
+    PRIMARY KEY (organization_id, entry_id),
+    FOREIGN KEY (organization_id, examination_id) REFERENCES rankings ON DELETE CASCADE
+);
+
+CREATE INDEX final_ranks_examination ON final_ranks (organization_id, examination_id);
+
+CALL provatia_isolate('final_ranks');
+
+GRANT SELECT, INSERT, DELETE, UPDATE (rank, within_cut, changed_at) ON final_ranks
+    TO provatia_platform_organization;
+
 -- How often the questions of an examination were answered right
 -- (`results/right_answers.rs`): in to_check those whose keys are in doubt and a
 -- few others, with how many opened each and how many chose what, in unchecked
--- how many say nothing of theirs, and nothing of any candidate; in confirmed the
--- keys that staff said are right, and in doubted how many in doubt are left; and
--- whether a wrong option was chosen more often than the right one in most. The
--- close, the end of a rescoring, and, a day ahead, an attempt that ends while
--- results are released at completion set due_at. The queue then counts the
--- results the kernel holds, in the order of their entries, and keeps in counted
--- what it has counted up to the entry counted_to; the end of the count clears
--- due_at and both.
+-- how many say nothing of theirs, and nothing of any candidate; in confirmed
+-- the keys that staff said are right, and in doubted how many in doubt are
+-- left; and whether a wrong option was chosen more often than the right one in
+-- more than three quarters. The close, the end of a rescoring, and, a day
+-- ahead, an attempt that ends while results are released at completion set
+-- due_at. The queue then counts the results the kernel holds, in the order of
+-- their entries, and keeps in counted what it has counted up to the entry
+-- counted_to. An attempt that ends meanwhile, which the count may have passed,
+-- sets next_due_at. The end of the count moves that to due_at, and clears what
+-- it counted.
 CREATE TABLE right_answers (
     organization_id uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
     due_at          timestamptz,
+    next_due_at     timestamptz,
     counted_to      uuid,
     counted         jsonb       NOT NULL DEFAULT '[]',
     to_check        jsonb       NOT NULL DEFAULT '[]',
@@ -632,8 +678,8 @@ CREATE INDEX right_answers_doubted ON right_answers (organization_id, examinatio
 CALL provatia_isolate('right_answers');
 
 GRANT SELECT, INSERT, DELETE,
-    UPDATE (due_at, counted_to, counted, to_check, unchecked, confirmed, doubted,
-            wrong_options_lead)
+    UPDATE (due_at, next_due_at, counted_to, counted, to_check, unchecked, confirmed,
+            doubted, wrong_options_lead)
     ON right_answers TO provatia_platform_organization;
 
 -- The event that an access code made an entry wait, that it was admitted, or
