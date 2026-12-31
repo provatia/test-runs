@@ -135,6 +135,7 @@ async fn a_released_candidate_reads_the_title_the_completion_and_the_score_of_it
         result["outcomes"],
         json!([{ "identifier": "SCORE", "value": { "base": { "float": 4.0 } }, "maximum": 12.0 }])
     );
+    assert_eq!(result.get("corrected_at"), None, "{read}");
 
     let attempt = AttemptId::from(text(result, "attempt").to_owned());
     score(&published, &attempt, "ESSAY", 5.0).await;
@@ -143,6 +144,8 @@ async fn a_released_candidate_reads_the_title_the_completion_and_the_score_of_it
         corrected["results"][0]["outcomes"][0]["value"],
         json!({ "base": { "float": 5.0 } })
     );
+    let corrected_at = &corrected["results"][0]["corrected_at"];
+    assert!(corrected_at.is_string(), "{corrected}");
 
     let (absent, _) = published.entered(absent_entry).await;
     assert_eq!(absent["state"], "absent");

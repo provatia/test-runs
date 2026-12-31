@@ -37,7 +37,7 @@ use crate::access::Scope;
 use crate::examinations::{self, Examination, ExaminationState, entries};
 use crate::id::{EntryId, ExaminationId, ItemId};
 use crate::kernel::numbering::Numbering;
-use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, Tenant, TenantError};
+use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
 use crate::queue::{self, Kind};
 
 /// The outcome of an item that holds its score.
@@ -626,7 +626,7 @@ async fn count(
         return Ok(());
     };
     let client = tenant.client().await?;
-    loop {
+    let checked = loop {
         if Instant::now() >= until {
             return Ok(());
         }
@@ -635,15 +635,18 @@ async fn count(
             .read(async |transaction| list_attempts(transaction, examination, counted_to).await);
         let (entries, attempts): (Vec<EntryId>, Vec<AttemptId>) = next.await?.into_iter().unzip();
         let Some(last) = entries.last() else {
-            break;
+            break check(client, &counting).await?;
         };
-        add_results(client, &counting.delivery, &attempts, &mut counting.tallies).await?;
+        let added = add_results(client, &counting.delivery, &attempts, &mut counting.tallies);
+        if if_held(added.await)?.is_none() {
+            // The delivery was deleted since, and its results with it.
+            break Checked::default();
+        }
         counting.counted_to = *last;
         if !update_counted(tenant, examination, &counting).await? {
             return Ok(());
         }
-    }
-    let checked = check(client, &counting).await?;
+    };
     let mut transaction = tenant.begin().await?;
     let kept = Kept {
         to_check: checked.to_check,
