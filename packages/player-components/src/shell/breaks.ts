@@ -5,6 +5,7 @@
  * `@provatia/player-components/breaks`.
  */
 import type { Breaks, Snapshot } from "@provatia/attempt-controller";
+import type { ItemKey } from "@provatia/kernel-client";
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { DIALOG } from "@provatia/tokens/parts/dialog";
 import { FLOATING } from "@provatia/tokens/parts/floating";
@@ -18,7 +19,12 @@ import type { BreakStrings } from "../locales/locale.js";
 import type { ShippedWords } from "../locales/selection.js";
 import { PAGE_HEADING_STYLES } from "./page-heading-styles.js";
 import { TEXT_STYLES } from "./text-styles.js";
-import { clock, limitsShown, MINUTE_SECONDS } from "./time-left.js";
+import {
+  clock,
+  deliveryEndAhead,
+  limitsShown,
+  MINUTE_SECONDS,
+} from "./time-left.js";
 import { QUICK_MILLISECONDS } from "./waits.js";
 import { WordedElement } from "./worded-element.js";
 
@@ -65,10 +71,12 @@ abstract class BreakElement extends WordedElement<"breaks"> {
  * The control that asks for a break with a `TakeBreakEvent`. While the break
  * asked for has not started after a second, as without a connection, it says
  * that the time runs, and takes that back instead; and once the time of breaks
- * is used up, it says so and does nothing. Where `isRecording` says that the
- * break would end a recording, it opens a dialog that says so and asks. It
- * shows nothing without `breaks`, and delegates the focus to its button, so
- * that it is one control of a `<provatia-toolbar>`.
+ * is used up, it says so and does nothing. Where a pause of the test came before
+ * the break asked for, it says that the break did not start, until the candidate
+ * asks again or `position` changes. Where `isRecording` says that the break would
+ * end a recording, it opens a dialog that says so and asks. It shows nothing
+ * without `breaks`, and delegates the focus to its button, so that it is one
+ * control of a `<provatia-toolbar>`.
  *
  * @example
  * ```ts
@@ -90,6 +98,8 @@ export class ProvatiaBreakControl extends BreakElement {
   static override properties = {
     breaks: { attribute: false },
     isRecording: { attribute: false },
+    isPaused: { attribute: false },
+    position: { attribute: false },
   };
 
   static override styles = [
@@ -116,8 +126,16 @@ export class ProvatiaBreakControl extends BreakElement {
    */
   declare isRecording: () => boolean;
 
+  /** Whether a client has the attempt suspended. */
+  declare isPaused: boolean;
+
+  /** The item on screen. */
+  declare position: ItemKey | undefined;
+
   /** Whether the break asked for has taken long to start. */
   #isSlow = false;
+  /** Whether a pause came before the break asked for. */
+  #isOvertaken = false;
   /** Waits before the control takes back the break asked for. */
   #slowTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -125,16 +143,22 @@ export class ProvatiaBreakControl extends BreakElement {
     super();
     this.breaks = undefined;
     this.isRecording = () => false;
+    this.isPaused = false;
+    this.position = undefined;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     const isAskedFor = this.breaks?.state === "asked_for";
+    if (changed.has("position")) {
+      this.#isOvertaken = false;
+    }
     if (
       changed.has("breaks") &&
       isAskedFor !== (changed.get("breaks")?.state === "asked_for")
     ) {
       clearTimeout(this.#slowTimer);
       this.#isSlow = false;
+      this.#isOvertaken = this.breaks?.state === "none" && this.isPaused;
       if (isAskedFor) {
         this.#slowTimer = setTimeout(() => {
           this.#isSlow = true;
@@ -211,7 +235,11 @@ export class ProvatiaBreakControl extends BreakElement {
             ? html`<p class="provatia-notice" data-notice="waiting">
                 <bdi>${strings.waiting}</bdi>
               </p>`
-            : nothing
+            : this.#isOvertaken
+              ? html`<p class="provatia-notice" data-notice="overtaken">
+                  <bdi>${strings.overtaken}</bdi>
+                </p>`
+              : nothing
         }
       </div>
       <dialog
@@ -248,19 +276,23 @@ export class ProvatiaBreakControl extends BreakElement {
 /** What the screen of a break reads of a snapshot of the attempt controller. */
 export type BreakSnapshot = Pick<
   Snapshot,
-  "breaks" | "timers" | "untilDeliveryEnd" | "isConnected"
+  | "breaks"
+  | "timers"
+  | "untilDeliveryEnd"
+  | "deliveryEndComesFirst"
+  | "isConnected"
 >;
 
 /**
  * What stands in the place of the question while the candidate is on a
  * break, and after a break that ended without them, until they ask for the
  * question: that their time stands still, with the time left of the breaks
- * where they are limited and until the delivery's end where it has one; or
- * that the break is over and the time runs, with the time left. Its control
+ * where they are limited and until the delivery's end where they can come to
+ * it; or that the break is over and the time runs, with the time left. Its control
  * dispatches a `ReturnFromBreakEvent`. Its heading takes the focus with
- * `focus()`. Assistive technology announces that the last minute of the
- * breaks has begun, that the break is over, and that the connection is gone,
- * and no time as it changes.
+ * `focus()`, and is described by the time left of the breaks. Assistive
+ * technology announces that the last minute of the breaks has begun, that the
+ * break is over, and that the connection is gone, and no time as it changes.
  *
  * @example
  * ```ts
@@ -273,6 +305,7 @@ export type BreakSnapshot = Pick<
  *   breaks: { state: "running", secondsLeft: 540 },
  *   timers: [],
  *   untilDeliveryEnd: undefined,
+ *   deliveryEndComesFirst: false,
  *   isConnected: true,
  * };
  * document.body.append(screen);
@@ -339,10 +372,10 @@ export class ProvatiaBreak extends BreakElement {
     const isReturning = !isOver && this.busy && !snapshot.isConnected;
     const written = (seconds: number) =>
       clock(seconds, locale.strings.timers.separator);
-    const testLeft = limitsShown(
-      snapshot.timers,
-      snapshot.untilDeliveryEnd,
-    ).find(({ place }) => place === undefined)?.seconds;
+    const untilEnd = deliveryEndAhead(snapshot);
+    const testLeft = limitsShown(snapshot.timers, untilEnd).find(
+      ({ place }) => place === undefined,
+    )?.seconds;
     const times = isOver
       ? [
           // What a device without the kernel last knew stood still.
@@ -354,13 +387,18 @@ export class ProvatiaBreak extends BreakElement {
           secondsLeft === undefined
             ? undefined
             : strings.left(written(secondsLeft)),
-          snapshot.untilDeliveryEnd === undefined
+          untilEnd === undefined
             ? undefined
-            : strings.untilEnd(written(snapshot.untilDeliveryEnd)),
+            : strings.untilEnd(written(untilEnd)),
         ];
     return html`<div class="break" lang=${locale.language}>
       <div role="status" aria-atomic="false">
-        <h2 tabindex="-1">
+        <h2
+          tabindex="-1"
+          aria-describedby=${
+            isOver || secondsLeft === undefined ? nothing : "left"
+          }
+        >
           <bdi
             >${
               isOver
@@ -390,10 +428,12 @@ export class ProvatiaBreak extends BreakElement {
             : nothing
         }
       </div>
-      ${times.map((time) =>
+      ${times.map((time, place) =>
         time === undefined
           ? nothing
-          : html`<p class="left"><bdi .textContent=${time}></bdi></p>`,
+          : html`<p class="left" id=${place === 0 ? "left" : nothing}>
+              <bdi .textContent=${time}></bdi>
+            </p>`,
       )}
       <button
         part="return"

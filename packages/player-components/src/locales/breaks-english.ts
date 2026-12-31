@@ -4,6 +4,8 @@ export const ENGLISH_BREAKS = {
   /** Stands in place of `take` while the break asked for has not started. */
   cancel: "Cancel the break",
   waiting: "Your break has not started yet. Until it does, the time runs.",
+  overtaken:
+    "Your break did not start, because the test was paused first. After the pause, you can ask for it again.",
   usedUp: "Break time used up",
   endsRecording:
     "A break ends your recording now. What you have said is kept as your answer.",
