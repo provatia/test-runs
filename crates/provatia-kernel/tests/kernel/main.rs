@@ -82,6 +82,7 @@ mod serve;
 mod shared_refusals;
 mod silences;
 mod submission;
+mod superseded;
 mod support;
 mod telemetry;
 mod templates;
