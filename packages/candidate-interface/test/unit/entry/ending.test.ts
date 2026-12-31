@@ -503,6 +503,23 @@ test("a choice refused while the scores are given again leads to the result as i
   expect(held.token()).toBe("ent_secret");
 });
 
+/** platform/candidate-interface#Cancelled result kept while cohort scores are computed */
+test("a choice refused while the cohort scores are computed says that it was not saved, and offers the result again", async () => {
+  const held = await offered("by_staff");
+  held.endpoints.choose.mockResolvedValueOnce(
+    refused(409, "cohort_scoring_in_progress"),
+  );
+  held.endpoints.choice.mockResolvedValueOnce(tagged(RESULT, '"now"'));
+
+  await held.flow.choose("kept");
+
+  expect(held.views.at(-1)).toEqual({
+    ...OFFERED,
+    tag: '"now"',
+    unsaved: "scoredAgain",
+  });
+});
+
 /** platform/candidate-interface#Score corrected while the page is open */
 test("a choice made on a score that has changed since leads to the new score, on which the next choice is made", async () => {
   const held = await offered("by_staff");

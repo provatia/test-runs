@@ -836,7 +836,7 @@ Hasil yang sudah dirilis ikut berubah. Nilai dari penilai tetap, kecuali yang ti
 
 Peserta yang skornya tetap bisa berganti peringkat, karena peserta lain bergeser. Hasil batal yang skornya berubah bertuliskan "Dibatalkan oleh peserta", dan tetap batal sampai pesertanya mempertahankannya: ia mungkin memilih berdasarkan skor lama, jadi beri tahu bahwa kode yang sama kini menampilkan skor barunya dan bisa dipakai mempertahankan hasil itu kapan saja. Setelah itu hasilnya dirilis seperti yang lain. Pada ujian dengan skor kohort, daftarnya muncul setelah skor itu dihitung lagi, dalam semenit.
 
-Sampai saat itu hasilnya bertuliskan "Menunggu skor kohort", dan belum punya skor. Ini berlanjut selama ada jawaban yang menunggu penilai lagi, atau bila skornya tidak dapat dihitung: **Skor kohort** di halaman ujian menyebutkan alasannya, dan apa yang perlu dilakukan.
+Sampai saat itu hasilnya bertuliskan "Menunggu skor kohort", dan belum punya skor. Ini berlanjut selama ada jawaban yang menunggu penilai lagi, atau bila skornya tidak dapat dihitung: **Skor kohort** di halaman ujian menyebutkan alasannya, dan apa yang perlu dilakukan. Bila semua peserta menunggu karena satu hasil tidak punya skor yang menjadi dasarnya, isi skor itu, atau [keluarkan pesertanya](#mengeluarkan-peserta-dari-hasilnya): skor kohort dihitung dalam semenit.
 
 **Hitung ulang**, baik untuk ujian maupun untuk skor kohort, ditolak selama ada peserta yang sudah punya skor kohort setelah rilis pertama tetapi skor yang menjadi dasarnya tidak ada, misalnya nilai wawancara yang kemudian diisi **Tanpa …**: skor kohort semua peserta lain akan ikut berubah. Halamannya mengantar ke hasil itu. Isi skornya, atau [keluarkan pesertanya](#mengeluarkan-peserta-dari-hasilnya), lalu ulangi.
 

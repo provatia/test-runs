@@ -836,7 +836,7 @@ Released results change too. A mark stays, unless the version does not allow it,
 
 A candidate whose score stayed may have another rank, because others moved. A cancelled result whose score changed says "Cancelled by the candidate", and stays cancelled until they keep it: they may have chosen on the old score, so tell them that the same code now shows the new one and lets them keep it, at any time. Once kept, it is released as any other. In an examination with cohort scores the list follows once these are computed again, within a minute.
 
-Until then its results say "Waits for the cohort scores", and still have no score. That lasts while an answer waits for a marker again, or where the scores could not be computed: **Cohort scores** on the examination's page says why, and what to do.
+Until then its results say "Waits for the cohort scores", and still have no score. That lasts while an answer waits for a marker again, or where the scores could not be computed: **Cohort scores** on the examination's page says why, and what to do. Where everyone waits because one result has no score that they are computed from, give that score, or [withdraw the candidate](#withdraw-a-result): they are computed within a minute.
 
 Neither **Rescore** nor **Compute them again** is taken while someone who had a cohort score after the first release has no score that it is computed from, such as an interview set to **No …** since: everyone else's cohort score would change with it. The page leads to that result. Give the score, or [withdraw the candidate](#withdraw-a-result), and repeat it.
 

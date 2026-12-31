@@ -4465,7 +4465,7 @@
             }
           },
           "409": {
-            "description": "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; or no result of it counts while it is rescored: `rescoring_in_progress`",
+            "description": "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`",
             "content": {
               "application/problem+json": {
                 "schema": {

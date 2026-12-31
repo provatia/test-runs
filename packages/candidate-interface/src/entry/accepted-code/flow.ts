@@ -884,7 +884,8 @@ export async function choose(way: Way, chosen: Choice): Promise<void> {
     await tellClosed(way, entryToken, { ...end, entry }, chosen, signal);
   } else if (
     made.status === 412 ||
-    made.problem?.code === "rescoring_in_progress"
+    made.problem?.code === "rescoring_in_progress" ||
+    made.problem?.code === "cohort_scoring_in_progress"
   ) {
     const unsaved = made.status === 412 ? "changed" : "scoredAgain";
     await offer(way, entryToken, { ...end, unsaved }, signal);

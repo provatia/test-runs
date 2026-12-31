@@ -84,10 +84,14 @@ const RESCORED: &str = "
                examination_id, 'corrected', now(), 2
         FROM examinations;";
 
-/// The examination, which issues reports, is closed, and a computation of its
-/// cohort scores is at work.
+/// The examination, which issues reports, is closed, a rescoring has changed a
+/// result that its candidate cancelled, and a computation of its cohort scores
+/// is at work.
 const COMPUTED: &str = r#"
+    UPDATE entry_attempts SET chosen = 'cancelled', cancelled_values = '{ "SCORE": 1 }',
+                              numeric_outcomes = '{ "SCORE": 2 }';
     UPDATE examinations SET state = 'closed', score_reports = true,
+                            candidates_may_cancel = true,
                             cohort_scores = '[{ "method": "standardised", "source": "SCORE",
                                                 "target": "SCALED", "mean": 500,
                                                 "standard_deviation": 100 }]';
@@ -265,6 +269,7 @@ async fn every_endpoint_that_a_closed_examination_ends_refuses_one() {
 
 /// platform/results#Export while a rescoring goes on
 /// platform/results#Export while cohort scores are computed
+/// platform/results-release#Choice while cohort scores are computed
 #[tokio::test]
 async fn every_endpoint_that_needs_scores_that_count_refuses_while_they_are_given_again() {
     for (code, state) in [
