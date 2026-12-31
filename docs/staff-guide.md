@@ -345,7 +345,7 @@ A question set stays as it is in the test. Where a test uses a file of its packa
 
 A template has the parts, times, and scoring of a well-known test, and none of its questions: those are yours.
 
-1. In **Questions**, press **New test**, then **From a template**. Find one by its group, or enter a word such as "physics", and open it. **Estimated scores** names the scores that are not computed as in the original test.
+1. In **Questions**, press **New test**, then **From a template**. Find one by its group, or enter a word such as "physics", and open it. Templates are named by what a test is for, not by the name of a test. **Estimated scores** names the scores that are not computed as in the original test.
 2. Enter the **Title of the test**.
 3. Press **Choose** beside a section. A **Page of instructions, already in place** needs nothing from you. Add **Questions** one by one, or **Add all … shown**, add a whole set from **Question sets**, or press **Paste questions**, which puts them in this section once they are saved.
 4. The line above says how many points the section has of those it asks for, and what is missing. Where a section has **Free places**, each takes one question of the points it names. A question also has to score as the section does: where the section says "a wrong answer costs 1 point" or "each option gives 1 to 5 points", so must its questions. One that does not says what it must give, in place of **Add**: open it in **Questions**, change its points, and come back. An essay, or a question with several right options, cannot score as some sections do: add another instead. Press **Done**.
@@ -574,9 +574,10 @@ Candidates who use a device of their own need Chrome or Edge 135, Firefox 136, S
 
 | To | Do |
 |---|---|
-| Hand out slips | Press **Print slips**. Each slip holds the candidate's name and number, the examination and its time, the room, the code, the address, and a QR code that enters the code by itself; and their photo, where photos are held. If some photos or QR codes do not load, the page says how many slips lack them before it prints: **Try again**, or **Print anyway** |
+| Hand out slips | Press **Print slips**. Each slip holds the candidate's name and number, the examination and its time, the room, their groups, the code, the address, and a QR code that enters the code by itself; and their photo, where photos are held. If some photos or QR codes do not load, the page says how many slips lack them before it prints: **Try again**, or **Print anyway** |
 | Send one candidate their link, which enters the code by itself | Press **Copy the link** on their row |
-| Keep them in an Excel workbook, each with its link | Press **Download** |
+| Keep them in an Excel workbook, each with the candidate's groups and its link | Press **Download** |
+| Hand out those of one class | Choose it under **Group**. The page then lists, prints, and downloads the codes of that group alone |
 | Give a candidate a new code, as when another has seen theirs | Press **Replace** on their row, and confirm. The old code stops working |
 
 ## Invigilation
@@ -741,7 +742,7 @@ A key in doubt is told after the release too, until you have rescored or said th
 
 | Sheet | A line for each |
 |---|---|
-| **Results** | Attempt: the candidate, their room and groups, when they started and finished, by your clock, whose time zone the headings name, and each score of the test |
+| **Results** | Attempt: the candidate, their room and groups, when they started and finished, by your clock, whose time zone the headings name, and each score of the test. Whoever made no attempt has a line too, with **Absent** or **Refused** as the status and no score |
 | **Questions** | Question: how many opened it, how many were right, what they answered, and [what may be wrong with it](#judge-the-questions) |
 | **Answers** | Question that a candidate had: the answer, the right one, and its points, before the test weighs them |
 
