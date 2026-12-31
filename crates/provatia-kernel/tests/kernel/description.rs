@@ -186,7 +186,7 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
             (
                 &json!(1),
                 &json!(true),
-                &json!({ "shown": true, "spares_blanks": true })
+                &json!({ "wrong_answer": "points", "no_answer": "nothing" })
             )
         ),
         "{description}"

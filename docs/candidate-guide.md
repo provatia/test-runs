@@ -48,7 +48,7 @@ A reload keeps your place. A new tab or a new browser asks for the code again.
 2. Wait. Your time has not begun. When the invigilator lets you in, the page changes by itself: "You may start, …."
 3. Where the page asks for a **Start code**, type the one your invigilator announces in the room.
 4. Where it asks, [check your device](#device-check).
-5. Read what the page says of your attempt: your time, the number of questions, what each score needs to pass, where a wrong answer can take points away, until when you may start, and, where it does, when everyone stops. Each time names its time zone, such as WIB, which is that of your device.
+5. Read what the page says of your attempt: your time, the number of questions, what each score needs to pass, where a wrong answer can take points away and whether a question left unanswered can, until when you may start, and, where it does, when everyone stops. Each time names its time zone, such as WIB, which is that of your device.
 6. Press **Start**. The time that the page gives you begins now, unless it says that the parts follow the clock.
 
 Where the examination lets you in with your code alone, you go straight to step 3, and tell whoever gave you the code when something is wrong.
