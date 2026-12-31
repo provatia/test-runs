@@ -218,6 +218,22 @@ describe("a list is refused, by its place, what stands there, and what may, for"
   });
 });
 
+/** platform/staff-interface/actions#Two numbers that look the same */
+test("a cell is read as a reader sees it, and two numbers that look the same are one", async () => {
+  const { rows, faults } = await read(
+    "Nomor;Nilai\u{A0}SKD;Grup\n8002;39\u{200B}8;Kelas\u{A0}12\n80\u{200B}02;;\n80\u{200E}02;;\n",
+  );
+  expect(rows[0]?.cells).toEqual({
+    reference: "8002",
+    score: "398",
+    groups: "Kelas 12",
+  });
+  expect(faults.map(({ row, accepted }) => [row, accepted])).toEqual([
+    [3, "also in 2"],
+    [4, "also in 2"],
+  ]);
+});
+
 test.each([
   ["no archive", "PK, but no archive"],
   ["text in another encoding", Uint8Array.of(0x41, 0xe9, 0x0a)],

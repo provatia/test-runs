@@ -4,6 +4,7 @@
  * and each fault by its place in the spreadsheet, what stands there, and what
  * may.
  */
+import { asSeen, plain } from "../language/entered-text.ts";
 import { readSeparatedValues, RowError } from "./separated-values.ts";
 import {
   type CellValue,
@@ -44,8 +45,8 @@ export interface ListRow {
   /** The number beside it in the spreadsheet. */
   readonly number: number;
   /**
-   * What stands in it, without the spaces around it, by the identifier of the
-   * column: nothing in a column that the file does not have.
+   * What stands in it as a reader sees it, by the identifier of the column:
+   * nothing in a column that the file does not have.
    */
   readonly cells: Readonly<Record<string, string>>;
   /** Whether the spreadsheet hides it, as a filter does. */
@@ -108,7 +109,7 @@ export interface ReadList {
 
 /** `name`, of a column or of what one lists, as names are compared. */
 export function compared(name: string): string {
-  return name.normalize().trim().replaceAll(/\s+/g, " ").toLowerCase();
+  return asSeen(name.replaceAll(/\s+/g, " ")).toLowerCase();
 }
 
 /** The workbook of a list of `rows`, or an empty one to fill in. */
@@ -258,7 +259,7 @@ function readColumns(
   const { number: row = 1, cells: headings = [] } = rows[at] ?? {};
   const below = rows.slice(at + 1);
   const cellsAt = (place: number) =>
-    below.map(({ cells }) => cells[place]?.trim() ?? "");
+    below.map(({ cells }) => asSeen(cells[place] ?? ""));
 
   const found: FoundColumns["columns"][number][] = [];
   const faults: ListFault[] = [];
@@ -268,7 +269,7 @@ function readColumns(
     const [best, ...others] = headings
       .flatMap((text, place) => {
         const names = named(text);
-        const heading = text.trim();
+        const heading = asSeen(text);
         return names?.column === column
           ? [{ place, heading, rank: names.rank, cells: cellsAt(place) }]
           : [];
@@ -304,10 +305,10 @@ function readColumns(
     .filter(
       (place) =>
         !found.some((column) => column.place === place) &&
-        below.some(({ cells }) => (cells[place]?.trim() ?? "") !== ""),
+        below.some(({ cells }) => asSeen(cells[place] ?? "") !== ""),
     )
     .map((place): UnreadPart => {
-      const heading = headings[place]?.trim() ?? "";
+      const heading = asSeen(headings[place] ?? "");
       return heading === ""
         ? { kind: "column", name: letters(place) }
         : { kind: "heading", name: heading };
@@ -354,7 +355,10 @@ export async function readList(
     .map(({ cells, ...row }) => ({
       ...row,
       cells: Object.fromEntries(
-        read.columns.map(({ id, place }) => [id, cells[place]?.trim() ?? ""]),
+        read.columns.map(({ id, place }) => {
+          const text = cells[place] ?? "";
+          return [id, id === key ? plain(text) : asSeen(text)];
+        }),
       ),
     }))
     .filter(({ cells }) => isFilled(Object.values(cells)));

@@ -31,6 +31,7 @@ import { Form } from "../../../forms/form.tsx";
 import { onceSent } from "../../../forms/once-sent.ts";
 import { headingAfter } from "../../../heading.ts";
 import { byName } from "../../../language/by-name.ts";
+import { asSeen } from "../../../language/entered-text.ts";
 import { sentenceCase } from "../../../language/sentence-case.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
@@ -121,7 +122,7 @@ export function RoomsScreen({
     if (changing.isPending) {
       return;
     }
-    const room = name.trim();
+    const room = asSeen(name);
     if (room === "" || held.some((each) => each.name === room)) {
       changing.refuse(added);
       return;

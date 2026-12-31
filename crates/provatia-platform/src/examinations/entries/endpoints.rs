@@ -51,7 +51,7 @@ use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
 use crate::staff::assignments::{self, Coverage, Room};
 use crate::state::ApiState;
-use crate::text::deserialize_composed;
+use crate::text::{deserialize_name, deserialize_plain};
 use provatia_api::{EntityTag, IfMatch, Tagged};
 
 /// The timed units an entry gives seconds of their own at most.
@@ -679,7 +679,7 @@ pub(crate) struct EntryFilter {
     #[param(value_type = Option<EntryState>, nullable = false)]
     state: Option<String>,
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     room: Option<String>,
     /// Only the entries, not withdrawn, that hold no score from elsewhere for
@@ -688,7 +688,7 @@ pub(crate) struct EntryFilter {
     without_outcome: Option<String>,
     /// Only the entry of the candidate with this reference, whose case
     /// counts, for a request with `candidates:read`.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_plain")]
     #[param(nullable = false)]
     reference: Option<String>,
 }

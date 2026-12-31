@@ -330,7 +330,7 @@ The screen of what a list would do SHALL say that nothing of it is entered yet, 
 - **THEN** the screen says that there is no connection, and does not say that nothing of the list is entered
 
 ### Requirement: Faults of a list
-The staff interface SHALL refuse a list with a fault whole, and SHALL show each fault, whether it or the assessment platform found it, by the number the spreadsheet gives the row, the heading of the column, what stands there, and what may stand there, in the language of the interface, beside the control that takes the corrected file.
+The staff interface SHALL refuse a list with a fault whole, and SHALL show each fault, whether it or the assessment platform found it, by the number the spreadsheet gives the row, the heading of the column, what stands there, and what may stand there, in the language of the interface, beside the control that takes the corrected file. It SHALL compare the numbers of two rows as the assessment platform does (`specs/platform/api-conventions` "References and email addresses of what is seen").
 
 #### Scenario: Faults of three rows
 - **WHEN** an invigilator enters a list of 200 candidates, of which row 15 has a number that starts with `=`, row 88 no name, and row 204 the number of row 187
@@ -343,6 +343,10 @@ The staff interface SHALL refuse a list with a fault whole, and SHALL show each 
 #### Scenario: Two without a number
 - **WHEN** an invigilator chooses a list in which nothing stands under "Number" in the rows 15 and 16
 - **THEN** the interface says of both what may stand there, and of neither that its number stands in another row
+
+#### Scenario: Two numbers that look the same
+- **WHEN** an invigilator chooses a list in which row 2 has the number 8002, and row 3 the same with a U+200B between its zeros, as the web page it was copied from has it
+- **THEN** the interface says of row 3 that its number stands in row 2 too
 
 ### Requirement: Refusal in a list
 When a press in a row of a list is refused, the staff interface SHALL say why where the staff member sees it without scrolling, however long the list is, and SHALL leave the list where it was scrolled to.
