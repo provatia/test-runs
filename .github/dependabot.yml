@@ -5,22 +5,18 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: rust-toolchain
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: docker
     directories: [/, /scripts/gallery-image]
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: docker-compose
     directories:
@@ -32,7 +28,6 @@ updates:
         /scripts,
       ]
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
     # An installation's data is opened by no other major version
     # (docs/releasing.md, "Compatibility").
@@ -42,5 +37,4 @@ updates:
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/*]
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }

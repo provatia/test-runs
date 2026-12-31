@@ -233,11 +233,15 @@ What a text holds and the text editor has no button for SHALL be shown as candid
 - **THEN** the new version holds the table as it was, with the list in its cell
 
 ### Requirement: Text pasted into a question
-When text is pasted into a text field of the editor, the interface SHALL keep the markup that "Texts of a question" of `specs/platform/questions` admits, take the rest as plain text, and say so when a picture or a table was left out. What holds nothing that the field takes SHALL change nothing, pasted or dropped. Cells pasted into a table SHALL stand there in their rows and columns, merged ones included, and those around them SHALL keep their words.
+When text is pasted into a field of the editor, the interface SHALL keep the markup that "Texts of a question" of `specs/platform/questions` admits, take the rest as plain text, and say so when a picture, a table, or the colour or strike-through of some words was left out. What holds nothing that the field takes SHALL change nothing, pasted or dropped. Cells pasted into a table SHALL stand there in their rows and columns, merged ones included, and those around them SHALL keep their words.
 
 #### Scenario: Paragraph of a word processor
 - **WHEN** an author pastes a red paragraph with a bold word and an embedded picture from a word processor
 - **THEN** the text holds the paragraph with its bold word and no colour, and the interface says that the picture has to be inserted
+
+#### Scenario: Underlined word and one in red
+- **WHEN** an author pastes "the word rapid", with "rapid" underlined, and then "the word slow", with "slow" in red
+- **THEN** the text holds "rapid" underlined, and after the second the interface says that a colour was left out
 
 #### Scenario: Screenshot pasted over chosen cells
 - **WHEN** an author chooses two cells of a table and pastes a screenshot
@@ -494,7 +498,7 @@ Beside each examination that somebody has started, the page of a question SHALL 
 
 #### Scenario: Two right answers found in a released examination
 - **WHEN** an administrator gives everyone the points of a question worth 5, which 640 people were given in the closed and released examination "Tryout SKB 3", and enters why
-- **THEN** the dialog asks "Give everyone 5 points in Tryout SKB 3?", its button says "Give 5 points to 640 people", and afterwards the page says beside the examination that the question is annulled there
+- **THEN** the dialog asks "Give everyone 5 points in “Tryout SKB 3”?", its button says "Give 5 points to 640 people", and afterwards the page says beside the examination that the question is annulled there
 
 #### Scenario: Points given while people still write
 - **WHEN** an administrator wants to give everyone the points of a question in an examination that holds its latest version, in which 2 of 30 people still write
@@ -682,7 +686,7 @@ Where two options of a pasted row or more, but not all, begin with the letter of
 - **THEN** the page shows the question with these four options as they stand, and says that A, B, and D have their letter twice
 
 ### Requirement: Options of pasted questions
-The options of a pasted question SHALL be read wherever their letters stand: each on a line, several on one, also behind the question, or in columns that are read downwards or across. A line that goes on from an option, as a PDF copies it, SHALL be of it. Letters in a sentence SHALL be no options, and neither the foot of a page nor a bullet or a box SHALL be of one. What else stands behind the options, and those from a letter on that stands twice or is left out, SHALL be named as not read.
+The options of a pasted question SHALL be read wherever their letters stand: each on a line, several on one, also behind the question, or in columns that are read downwards or across. A line that goes on from an option, as a PDF copies it, SHALL be of it. Letters in a sentence above them SHALL be none, and neither the foot of a page nor a bullet or a box SHALL be of one. What else stands behind the options, and those from a letter on that stands twice or is left out, SHALL be named as not read.
 
 #### Scenario: Options in columns
 - **WHEN** beneath a pasted question stand "A. Venus" and "C. Jupiter" on one line, with a tab or spaces between them, and "B. Mars" and "D. Saturn" on the next
@@ -711,6 +715,25 @@ The options of a pasted question SHALL be read wherever their letters stand: eac
 #### Scenario: Foot of a page
 - **WHEN** "Halaman 2 dari 4", or the address of a website that stands on every page, comes between two options in a text from a PDF
 - **THEN** the options read as in the PDF
+
+### Requirement: Letters that mark words of a pasted sentence
+Where three letters or more, from A on, stand before, behind, or beneath words of a pasted sentence that are underlined or have another look, the question SHALL have the whole sentence as its text, and these words as its options. Where no look shows the words, and the letters may either mark some or begin options, the sentence SHALL stay whole, its options SHALL be the letters alone, and the page SHALL say beside it that nothing shows which words they mark.
+
+#### Scenario: Underlined words with letters
+- **WHEN** a pasted question reads "Guppies are sometimes call (A) rainbow fish because of (B) the males' bright (C) colors (D).", with "call", "because of", "bright", and "colors" underlined, and "Answer: A" beneath it
+- **THEN** its text is this sentence with these words underlined, its options are A. call, B. because of, C. bright, and D. colors, and A is right
+
+#### Scenario: Letters beneath the underlined words
+- **WHEN** a line "A B C" stands beneath a pasted sentence that has three underlined words
+- **THEN** each letter stands in brackets behind its word in the text, and the three words are the options
+
+#### Scenario: Letters that nothing shows the words of
+- **WHEN** a pasted question reads "Guppies are sometimes call (A) rainbow fish (B) because of (C) the males' bright (D) colors.", without a look, and "Answer: A" stands beneath it
+- **THEN** its text is this sentence, its options are the letters A to D with no others before them, A is right, and the page says that nothing shows which words the letters mark
+
+#### Scenario: List behind the words of a question
+- **WHEN** a pasted question reads "The capital is (A) Paris (B) London (C) Rome (D) Berlin"
+- **THEN** its text is "The capital is", and its options are these four cities
 
 ### Requirement: What may be of no pasted option
 A line between or behind the options of a pasted question that holds a number alone, or that stands at least three times in the text, SHALL be of no option, unless the letter of one stands alone before it. A question SHALL be named as not read where such a line stands between its options, or a tick or a cross beside one of them, since it may mark that option or the next.
@@ -747,11 +770,42 @@ A letter with a full stop within the words of an option, as in "E. coli", SHALL 
 - **THEN** the page names question 3 and "Kunci: 3. A" as not read, and shows question 4 with its own two options, of which B is right
 
 ### Requirement: Raised and lowered characters of a pasted text
-What a document raises or lowers SHALL stand in the pasted text in the characters that Unicode has for it, and otherwise behind "^" or "_", so that a power is not read as a number.
+What a document raises or lowers SHALL stand in the pasted text in the characters that Unicode has for it, and otherwise between `[sup]` and `[/sup]` or `[sub]` and `[/sub]`, and candidates SHALL see it raised or lowered.
 
 #### Scenario: Powers and molecules
 - **WHEN** an author pastes from a word processor "3,2 x 10-4 m2 of H2O at 30oC", in which "-4", "2", and "o" are raised and the "2" of H2O is lowered
 - **THEN** the text reads "3,2 x 10⁻⁴ m² of H₂O at 30°C"
+
+### Requirement: Looks of pasted words
+Words that a document sets bold, italic, or underlined SHALL stand in the pasted text between marks, such as `[u]` and `[/u]`, and SHALL have that look in the question, unless the whole of its text, or of an option or a statement, has it. Such marks SHALL change nothing else that is read. The page SHALL name beside a question the colour or strike-through of a part of a line, and a look it could not keep. Underlined spaces SHALL stand as `____`.
+
+#### Scenario: Underlined word of a document
+- **WHEN** an author pastes from Word, from Google Docs, from LibreOffice, and from a cell of Excel the question "The word closest to rapid in line 2", with "rapid" underlined
+- **THEN** each time the text reads "The word closest to [u]rapid[/u] in line 2", and candidates see "rapid" underlined
+
+#### Scenario: Underlined comma
+- **WHEN** an author pastes from a word processor "1. Ibu membeli apel, jeruk; dan mangga.", with "," and ";" underlined, and the option "A. Siapa namamu?", with "?" underlined
+- **THEN** candidates see these three marks underlined, and no other
+
+#### Scenario: Underlined room for a word
+- **WHEN** a pasted question reads "Mars is", a row of underlined spaces, and "."
+- **THEN** its text reads "Mars is ____."
+
+#### Scenario: Words in a colour
+- **WHEN** an author pastes "Kata merah berarti?", with "merah" in red, and two options
+- **THEN** the text has "merah" between `[colour]` and `[/colour]`, and the page says beside the question that a colour or a highlight was left out
+
+#### Scenario: Right option in bold
+- **WHEN** of the options of a pasted question "B. Mars" alone is bold, and no line states an answer
+- **THEN** candidates would see no option in bold, and the page names the question as without an answer
+
+#### Scenario: Look that could not be kept
+- **WHEN** the text of a pasted question ends in the line "Jawaban yang benar:", with "benar" underlined
+- **THEN** its options and its text are read as without the underline, and the page says beside the question that a look was left out
+
+#### Scenario: Bold words that a line begins with
+- **WHEN** the number of a pasted question, the letters of its options, and the line "Jawaban: B" are bold
+- **THEN** the question is read as it is without them, B is right, and nothing is named as left out
 
 ### Requirement: Signs and hidden words of a pasted document
 A sign that only its font draws, as Symbol and Wingdings do, SHALL stand in the pasted text as the character that Unicode has for it, and a question SHALL be named as one with a formula where Unicode has none. What a review deletes, what is hidden, and comments SHALL be left out of the text.

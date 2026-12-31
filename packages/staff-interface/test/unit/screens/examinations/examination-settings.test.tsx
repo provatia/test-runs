@@ -1051,55 +1051,35 @@ test("another version of the test leaves the settings as they stand until it is 
 });
 
 /** platform/staff-interface/examinations#Settings shown whole */
-test.for([
-  [
-    "of an examination",
-    <ChangeExamination key="" id="exm_1" scopes={["examinations:write"]} />,
-  ],
-  [
-    "of a new one like it",
-    <NewExamination
-      onMeChanged={() => undefined}
-      key=""
-      scopes={["examinations:write"]}
-    />,
-  ],
-] as const)(
-  "the settings %s are shown once the version it offers is read, and with what depends on it",
-  async ([, screen]) => {
-    window.history.replaceState(null, "", "/examinations/new?like=exm_1");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    onTestFinished(() => {
-      vi.useRealTimers();
-      window.history.replaceState(null, "", "/");
-    });
-    const outline = heldAnswer();
-    const reads = answerRequests((path) =>
-      path === "/v1/tests/tst_1?version=1"
-        ? outline.answer
-        : path === "/v1/tests/tst_1"
-          ? { ...SIMAK, version: 2 }
-          : path === "/v1/groups"
-            ? { data: [] }
-            : DRAFT,
-    );
-    const { host } = showScreen(
-      <>
-        <ReadsOfScreen />
-        {screen}
-      </>,
-    );
-    await expect.poll(reads).toContain("/v1/tests/tst_1?version=1");
-    await vi.advanceTimersByTimeAsync(1000);
-    await expect.poll(() => host.textContent).toContain(ENGLISH.fetching);
-    expect(host.querySelector("form")).toBeNull();
+test("the settings of an examination are shown once the version it offers is read, and with what depends on it", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const outline = heldAnswer();
+  const reads = answerRequests((path) =>
+    path === "/v1/tests/tst_1?version=1"
+      ? outline.answer
+      : path === "/v1/tests/tst_1"
+        ? { ...SIMAK, version: 2 }
+        : DRAFT,
+  );
+  const { host } = showScreen(
+    <>
+      <ReadsOfScreen />
+      <ChangeExamination id="exm_1" scopes={["examinations:write"]} />
+    </>,
+  );
+  await expect.poll(reads).toContain("/v1/tests/tst_1?version=1");
+  await vi.advanceTimersByTimeAsync(1000);
+  await expect.poll(() => host.textContent).toContain(ENGLISH.fetching);
+  expect(host.querySelector("form")).toBeNull();
 
-    await outline.give(SIMAK);
-    await expect.poll(() => host.querySelector("form")).not.toBeNull();
-    expect(offersSchedule(host)).toBe(true);
-    await expect.poll(() => host.textContent).not.toContain(ENGLISH.fetching);
-  },
-);
+  await outline.give(SIMAK);
+  await expect.poll(() => host.querySelector("form")).not.toBeNull();
+  expect(offersSchedule(host)).toBe(true);
+  await expect.poll(() => host.textContent).not.toContain(ENGLISH.fetching);
+});
 
 /** platform/staff-interface/examinations#Settings of a test that cannot be read */
 test("the settings of a test that cannot be read say so where the scores to rank by would stand, and offer to read them again", async () => {

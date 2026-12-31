@@ -5,14 +5,20 @@
  * answers say of each question, and every answer. The headings and the states
  * are in the language of the interface.
  */
-import type { QtiValue, ReleaseCounts } from "@provatia/platform-client";
+import type {
+  Entry,
+  Examination,
+  QtiValue,
+  ReleaseCounts,
+} from "@provatia/platform-client";
 
-import type { Language } from "../../../locales/locale.ts";
+import { sentenceCase } from "../../../language/sentence-case.ts";
+import type { Language, Strings } from "../../../locales/locale.ts";
 import type {
   ExaminationsStrings,
   ListEntryStrings,
 } from "../../../locales/part-strings.ts";
-import { readSeparatedValues } from "../../../spreadsheets/separated-values.ts";
+import { separatedRows } from "../../../spreadsheets/separated-values.ts";
 import {
   type CellValue,
   cutTo,
@@ -21,6 +27,8 @@ import {
   writeSheets,
 } from "../../../spreadsheets/workbook.ts";
 import { timeZoneName } from "@provatia/player-components/time-zone";
+import { standingOf } from "../entering.ts";
+import { type NamedOutcome, ofWholeTest } from "../outcomes.ts";
 import {
   type GivenAnswer,
   judge,
@@ -30,6 +38,29 @@ import {
 import { shownValue } from "./values.tsx";
 
 type Words = ExaminationsStrings["results"];
+
+/** What the words of a workbook are taken from. */
+export interface WorkbookWords {
+  readonly examinations: ExaminationsStrings;
+  readonly list: ListEntryStrings;
+  readonly scores: Strings["scores"];
+}
+
+/** What a workbook says of its examination beside what is exported. */
+export interface OfExamination {
+  readonly state: Examination["state"];
+  /** The outcomes of its test, none for whoever may not read it. */
+  readonly outcomes: readonly NamedOutcome[];
+  readonly counts: Pick<ReleaseCounts, "keys_to_check" | "keys_counted">;
+}
+
+/** The states of an entry whose candidate has made no attempt. */
+const UNATTEMPTED: readonly Entry["state"][] = [
+  "absent",
+  "waiting",
+  "admitted",
+  "refused",
+];
 
 /** The column of the platform that a program alone has a use for. */
 const OF_PROGRAMS = "attempt_id";
@@ -217,13 +248,19 @@ function answersSheets(
   );
 }
 
+/**
+ * The sheet of the results `exported`. A score without a label is headed by
+ * what the screens call it, and one that is another over again is left out;
+ * beside a score out of 100 it is the points, which stand once.
+ */
 function resultsSheet(
   exported: string,
-  words: Words,
-  { headings }: ListEntryStrings,
+  { state, outcomes }: OfExamination,
+  { examinations, list: { headings }, scores }: WorkbookWords,
   language: Language,
 ): Sheet {
-  const [first, ...rows] = readSeparatedValues(exported);
+  const { results: words } = examinations;
+  const [first, ...rows] = separatedRows(exported);
   const named: Readonly<Record<string, string>> = {
     reference: headings.reference,
     name: headings.name,
@@ -231,7 +268,23 @@ function resultsSheet(
     groups: headings.groups,
     ...words.exportHeadings,
   };
-  const statuses: Readonly<Record<string, string>> = words.statuses;
+  const statuses: Readonly<Record<string, string>> = {
+    ...words.statuses,
+    ...Object.fromEntries(
+      UNATTEMPTED.map((of) => [
+        of,
+        sentenceCase(
+          standingOf(of, state, examinations.examinations),
+          language,
+        ),
+      ]),
+    ),
+  };
+  const unlabelled = new Map(
+    outcomes
+      .filter(({ label }) => label === undefined)
+      .map((outcome) => [outcome.identifier, outcome]),
+  );
   // The platform's own columns come before those of the test's outcomes,
   // whatever these are named.
   const columns = (first?.cells ?? [])
@@ -244,12 +297,32 @@ function resultsSheet(
       name === OF_PROGRAMS
         ? all.findIndex((other) => other.name === name) !== place
         : true,
+    )
+    .map((column) => ({
+      ...column,
+      isRepeated:
+        !column.isOwn && unlabelled.get(column.name)?.isRepeated === true,
+    }))
+    .filter(
+      ({ place, isOwn, isRepeated }, _, all) =>
+        isOwn ||
+        !isRepeated ||
+        !all.some(
+          (other) =>
+            !other.isOwn &&
+            (!other.isRepeated || other.place < place) &&
+            rows.every(({ cells }) => cells[other.place] === cells[place]),
+        ),
     );
   // A cell of a spreadsheet holds no time zone, and the file is passed on.
   const headingOf = (name: string) =>
     MOMENTS.has(name)
       ? `${named[name] ?? name} (${timeZoneName(language)})`
       : (named[name] ?? name);
+  const scoreOf = (name: string, isRepeated: boolean) =>
+    isRepeated
+      ? words.questions.headings.score
+      : (unlabelled.get(name)?.name ?? ofWholeTest(name, scores) ?? name);
   const valueOf = (cell: string, column?: string): CellValue => {
     if (column !== undefined && MOMENTS.has(column)) {
       return cell === "" ? undefined : new Date(cell);
@@ -285,8 +358,8 @@ function resultsSheet(
   );
   return {
     name: words.title,
-    headings: columns.map(({ name, isOwn }) =>
-      isOwn ? headingOf(name) : name,
+    headings: columns.map(({ name, isOwn, isRepeated }) =>
+      isOwn ? headingOf(name) : scoreOf(name, isRepeated),
     ),
     rows: written,
     areNumbers: columns.map((_, column) =>
@@ -301,17 +374,19 @@ export function takesAnswers(answered: Blob | undefined): answered is Blob {
 }
 
 /**
- * The workbook of the results `exported` and of their answers `answered`,
- * where it takes them, which names the keys in doubt among those of `counts`.
+ * The workbook of the results `exported` of the examination `of` and of their
+ * answers `answered`, where it takes them, which names the keys in doubt among
+ * those counted.
  */
 export async function resultsWorkbook(
   exported: Blob,
   answered: Blob | undefined,
-  counts: Pick<ReleaseCounts, "keys_to_check" | "keys_counted">,
-  words: Words,
-  list: ListEntryStrings,
+  of: OfExamination,
+  words: WorkbookWords,
   language: Language,
 ): Promise<Blob> {
+  const { counts } = of;
+  const { results } = words.examinations;
   const answers = takesAnswers(answered) ? await answered.text() : "";
   const { count, questions } = judge(
     readAnswers(answers),
@@ -319,15 +394,20 @@ export async function resultsWorkbook(
   );
   const readsContent = questions.some(({ title }) => title !== "");
   return writeSheets([
-    resultsSheet(await exported.text(), words, list, language),
+    resultsSheet(await exported.text(), of, words, language),
     ...(count === 0
       ? []
       : [
-          questionsSheet(questions, words, {
+          questionsSheet(questions, results, {
             readsContent,
             areChecked: counts.keys_counted,
           }),
-          ...answersSheets(answers, { count, readsContent }, words, list),
+          ...answersSheets(
+            answers,
+            { count, readsContent },
+            results,
+            words.list,
+          ),
         ]),
   ]);
 }

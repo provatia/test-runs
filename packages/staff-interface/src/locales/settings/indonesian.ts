@@ -339,7 +339,7 @@ export const INDONESIAN: typeof ENGLISH = {
         ? `${title} akan dihapus pada ${day}.`
         : `${title} akan dihapus pada ${day}, dan ${shown(more)} ujian lain dalam sehari setelahnya.`,
     whatGoes:
-      "Setelah harinya lewat, ujian terhapus selamanya bersama semua jawaban, nilai, hasil, dan laporan skornya, juga setiap peserta yang tidak ada di ujian lain dan tidak ada di grup. Unduh hasil yang Anda perlukan sebelum itu.",
+      "Setelah harinya lewat, ujian terhapus selamanya bersama semua jawaban, nilai, hasil, dan laporan skornya, juga setiap peserta yang tidak ada di ujian lain dan tidak ada di grup. Unduh hasil yang Anda perlukan sebelum itu. Siapa pun yang memeriksa laporan skornya lewat nomor atau kode QR tidak menemukannya lagi, jadi simpan ujian selama laporannya masih akan diperiksa.",
     retention: "Lama ujian disimpan setelah ditutup, dalam hari",
     retentionDescription:
       "Dari 30 sampai 3.650. Tidak ada yang dihapus sebelum 7 hari sejak Anda menyimpan.",

@@ -70,12 +70,19 @@ async fn run_attempt(
 }
 
 /// What a result records of its attempt: the result without the
-/// identifiers of its attempt and itself, its times, and each item's
-/// duration, which the clock decides.
+/// identifiers of its attempt and itself, the entity tag, which names it, its
+/// times, and each item's duration, which the clock decides.
 fn recorded(result: &Value) -> Value {
     let mut result = result.clone();
     let members = result.as_object_mut().expect("a result is an object");
-    for member in ["id", "attempt", "candidate", "revised_at", "completed_at"] {
+    for member in [
+        "id",
+        "attempt",
+        "candidate",
+        "revised_at",
+        "completed_at",
+        "etag",
+    ] {
         members.remove(member);
     }
     for item in members

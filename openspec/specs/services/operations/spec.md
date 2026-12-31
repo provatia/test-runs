@@ -387,7 +387,7 @@ A service SHALL send a script or a stylesheet of the player or of an interface a
 - **THEN** the service answers 404, with no page in the script's place and no instruction to keep the answer
 
 ### Requirement: Bounded requests to another service
-Every request that the LTI tool and the assessment platform make, to the kernel or to a learning platform, SHALL fail when no connection is made within 10 seconds, or when its response is not read within 30 seconds of sending, beyond the wait a waiting read of the event log asks for.
+Every request that the LTI tool and the assessment platform make, to the kernel or to a learning platform, SHALL fail when no connection is made within 10 seconds, or when its response is not read within 30 seconds of sending, beyond the wait a waiting read of the event log asks for. The import of a package and the storing of a file SHALL have 10 minutes in place of the 30 seconds, as long as the kernel gives either to arrive.
 
 #### Scenario: Key set URL that never answers
 - **WHEN** a launch needs a key set whose URL accepts the connection and never answers
@@ -398,8 +398,16 @@ Every request that the LTI tool and the assessment platform make, to the kernel 
 - **THEN** the request to the score service fails 10 seconds after the LTI tool began to connect, and the score stays waiting
 
 #### Scenario: Kernel that never answers
-- **WHEN** an author imports a package while the kernel accepts the connection and never answers
+- **WHEN** an author lists the item bank while the kernel accepts the connection and never answers
 - **THEN** the assessment platform responds with 503 and `kernel_unavailable` 30 seconds after sending its request
+
+#### Scenario: Package that takes the kernel minutes
+- **WHEN** an author imports a package, or stores a file of a question, and the kernel answers 9 minutes after it was sent
+- **THEN** the request succeeds
+
+#### Scenario: Kernel that never answers an import
+- **WHEN** an author imports a package while the kernel accepts the connection and never answers
+- **THEN** the assessment platform responds with 503 and `kernel_unavailable` 10 minutes after sending its request
 
 ### Requirement: Redirects not followed
 The LTI tool and the assessment platform SHALL follow no redirect that the kernel or a learning platform answers a request with, and SHALL treat it as a failure, since the address an operator gave is the one trusted with a credential, a score, or candidates' data, and a browser's rule turns a redirected `POST` into a `GET`, whose answer says nothing of the request.

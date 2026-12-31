@@ -348,10 +348,10 @@ async fn a_score_that_rests_on_no_stopped_question_is_neither_gone_nor_new() {
     assert_eq!(ranked.changes().await, [], "it stopped before as well");
 }
 
-/// The numbers kept of a result hold the score of a mark that was changed
-/// until the kernel has the new one.
+/// platform/rescoring#Adjudication that lasts through a rescoring
+/// platform/rescoring#Mark on its way as a rescoring is asked for
 #[tokio::test]
-async fn a_score_whose_mark_is_being_changed_is_none_before_a_rescoring_and_after_it() {
+async fn a_result_whose_mark_is_being_changed_is_compared_by_the_mark_it_has_and_by_no_rank() {
     let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
     ranked.ask(1).await;
     ranked
@@ -371,26 +371,109 @@ async fn a_score_whose_mark_is_being_changed_is_none_before_a_rescoring_and_afte
     assert_eq!(
         ranked.changes().await,
         [
-            change("2027-0043", (Some(3.0), None), (Some(2), None)),
             change("2027-0044", (Some(2.0), Some(2.0)), (Some(3), Some(2))),
             change("2027-0045", (Some(1.0), Some(1.0)), (Some(4), Some(3))),
         ]
     );
-    ranked
-        .run(
-            "UPDATE entry_attempts SET finalized_at = NULL, processing_stopped = true
-             WHERE attempt_id LIKE '%001'",
-        )
-        .await;
     ranked.ask(2).await;
+    ranked.run("UPDATE responses SET state = 'settled'").await;
+    ranked.score(1, Some(3.5)).await;
+    ranked.end().await;
+    let rescored = change("2027-0043", (Some(3.0), Some(3.5)), (None, None));
+    assert!(ranked.changes().await.contains(&rescored));
+
+    ranked
+        .run("UPDATE responses SET state = 'awaiting_adjudication'")
+        .await;
+    ranked.score(1, None).await;
+    ranked.ask(3).await;
     ranked.run("UPDATE responses SET state = 'settled'").await;
     ranked.score(1, Some(3.0)).await;
     ranked.end().await;
+    let processed = change("2027-0043", (None, Some(3.0)), (None, None));
     assert_eq!(
         ranked.changes().await[0],
-        change("2027-0043", (None, Some(3.0)), (None, Some(2))),
-        "another question of it had stopped too"
+        processed,
+        "its processing had stopped too"
     );
+}
+
+/// The kernel holds the cohort score that rests on the mark before.
+///
+/// platform/rescoring#Adjudication that lasts through a rescoring
+#[tokio::test]
+async fn a_cohort_score_that_is_due_at_the_end_of_a_rescoring_is_not_said_to_be_gone() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked.with_cohort_score().await;
+    ranked
+        .run(
+            r#"UPDATE examinations SET cohort_scores =
+                   jsonb_set(cohort_scores, '{0}', cohort_scores -> 0
+                             || '{"source": "RAW", "target": "SCORE"}')"#,
+        )
+        .await;
+    ranked.ask(1).await;
+    ranked.score(3, None).await;
+    ranked.end().await;
+    ranked
+        .run(
+            "UPDATE entries SET cohort_scores_due_at = 'infinity'
+             WHERE entry_id IN (SELECT entry_id FROM entry_attempts
+                                WHERE attempt_id LIKE ANY ('{%002,%003}'))",
+        )
+        .await;
+
+    ranked.compute_cohort_scores().await;
+
+    let taken = change("2027-0045", (Some(1.0), None), (Some(4), None));
+    assert_eq!(ranked.changes().await, [taken]);
+}
+
+/// A total that adds an interview is the source of the cohort score, and the
+/// score rests on neither.
+///
+/// platform/rescoring#Point taken from a candidate without an interview
+#[tokio::test]
+async fn a_score_beside_a_cohort_score_that_is_due_is_compared_as_it_stands() {
+    for chosen in [None, Some("cancelled")] {
+        let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+        ranked.with_cohort_score().await;
+        ranked
+            .run(
+                r#"UPDATE examinations SET cohort_scores =
+                       jsonb_set(cohort_scores, '{0,source}', '"TOTAL"')"#,
+            )
+            .await;
+        sqlx::query("UPDATE entry_attempts SET chosen = $2 WHERE entry_id = $1")
+            .bind(ranked.entries[3].uuid())
+            .bind(chosen)
+            .execute(ranked.pool())
+            .await
+            .expect("the choice is made");
+        ranked.rank().await;
+        let have_due = "UPDATE entries SET cohort_scores_due_at = 'infinity'
+                        WHERE entry_id IN (SELECT entry_id FROM entry_attempts
+                                           WHERE attempt_id LIKE '%003')";
+        ranked.run(have_due).await;
+        ranked.ask(1).await;
+        ranked.end().await;
+        ranked.compute_cohort_scores().await;
+        assert_eq!(ranked.changes().await, [], "{chosen:?}: nothing changed");
+
+        ranked.ask(2).await;
+        ranked
+            .run(
+                "UPDATE entry_attempts SET numeric_outcomes = '{ \"SCORE\": 0.5 }'
+                 WHERE attempt_id LIKE '%003'",
+            )
+            .await;
+        ranked.end().await;
+        ranked.run(have_due).await;
+        ranked.compute_cohort_scores().await;
+
+        let taken = change("2027-0045", (Some(1.0), Some(0.5)), (None, None));
+        assert_eq!(ranked.changes().await, [taken], "{chosen:?}");
+    }
 }
 
 /// platform/rescoring#Result that awaits its mark

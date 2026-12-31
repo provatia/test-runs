@@ -28,7 +28,7 @@ use crate::examinations::moves::{self, Move};
 use crate::examinations::offered_test::numbering_of;
 use crate::examinations::withdrawals::{self, Withdrawal};
 use crate::id::{EntryId, ExaminationId};
-use crate::kernel::REQUESTS_AT_ONCE;
+use crate::kernel::{REQUESTS_AT_ONCE, if_held};
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, RecordedAdmission};
 use crate::staff::assignments;
@@ -204,8 +204,8 @@ fn trail_kind(kind: TrailKind) -> String {
 pub(crate) struct EntryRecord {
     /// The entry.
     entry: EntryId,
-    /// The entry's number, drawn at random when its examination is
-    /// published, by which a page that names no candidate shows it.
+    /// The entry's number, by which a page that names no candidate shows it,
+    /// drawn at random with its first access code.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     entry_number: Option<i32>,
@@ -220,11 +220,11 @@ pub(crate) struct EntryRecord {
     tag = "invigilation",
     summary = "Retrieve the record of an entry",
     description = "What happened to the entry, in order of time, each with its time and its actor: the access codes \
-                   that made it wait, its admissions and refusals, its incidents, those of its room and of the whole examination, its withdrawals and \
-                   reinstatements, its move to another examination or from one, each with the reason, and the \
-                   entries of the kernel's activity trail of each of its attempts, in which an intervention names \
-                   who asked for it. The termination that completed the attempt of a move is left out, and that of \
-                   a close on request is `examination.closed`, with who closed the examination.",
+                   that made it wait, its admissions and refusals, its incidents, those of its room and of the whole \
+                   examination, its withdrawals and reinstatements, its move to another examination or from one, each \
+                   with the reason, and the entries of the kernel's activity trail of each of its attempts, in which \
+                   an intervention names who asked for it. The termination that completed the attempt of a move is \
+                   left out, and that of a close on request is `examination.closed`, with who closed the examination.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -307,7 +307,8 @@ pub(crate) async fn get(
     if let Some(client) = client {
         let trails: Vec<Vec<Happening>> = stream::iter(attempts)
             .map(async |attempt| {
-                let trail = interventions::trail(&client, &attempt).await?;
+                let trail = if_held(interventions::trail(&client, &attempt).await)?;
+                let trail = trail.unwrap_or_default();
                 let told = of_attempt(&attempt, trail, &asked, closed_by);
                 Ok::<_, provatia_kernel_client::RequestError>(told)
             })

@@ -25,7 +25,7 @@ import { LINE_SCHEMA, TEXT_SCHEMA } from "./markup.ts";
 import { PLACES_APART } from "./places.ts";
 
 /** The styles of characters that a text may have. */
-export type CharacterStyle = "strong" | "em" | "sup" | "sub";
+export type CharacterStyle = "strong" | "em" | "underline" | "sup" | "sub";
 
 export type ListKind = "bullet_list" | "ordered_list";
 
@@ -83,6 +83,7 @@ export function writingOf(state: EditorState): Writing {
     styles: {
       strong: isOn(state, "strong"),
       em: isOn(state, "em"),
+      underline: isOn(state, "underline"),
       sup: isOn(state, "sup"),
       sub: isOn(state, "sub"),
     },
@@ -264,6 +265,7 @@ function sharedKeys(schema: Schema): Plugin[] {
       "Mod-y": redo,
       "Mod-b": toggleStyle(schema, "strong"),
       "Mod-i": toggleStyle(schema, "em"),
+      "Mod-u": toggleStyle(schema, "underline"),
     }),
   ];
 }

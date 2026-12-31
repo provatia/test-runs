@@ -20,9 +20,9 @@ use crate::queue::{LEASE, Lease, QueueTable};
 /// failure doubles.
 const FIRST_WAIT: time::Duration = time::Duration::seconds(1);
 
-/// How long a call keeps being sent after its first failure in a row: it is
-/// sent a last time at the end of the period, and not again when it fails
-/// then.
+/// How long a call keeps being sent after its first failure in a row, or one
+/// that the engine refuses after its first refusal in a row: it is sent a last
+/// time at the end of the period, and not again when it fails then.
 #[derive(Debug, Clone, Copy)]
 struct Patience {
     period: time::Duration,
@@ -215,7 +215,8 @@ pub(crate) async fn stop_awaiting(
     section: &Identifier,
 ) -> Result<bool, sqlx::Error> {
     let queued = sqlx::query(
-        "UPDATE cat_engine_calls SET awaited = false, failures = 0, first_failed_at = NULL
+        "UPDATE cat_engine_calls
+         SET awaited = false, failures = 0, first_failed_at = NULL, first_refused_at = NULL
          WHERE attempt_id = $1 AND section = $2",
     )
     .bind(attempt)
@@ -328,22 +329,24 @@ async fn insert_with_claim(
 }
 
 /// Makes the call `lease` holds, which failed at `now`, due again at
-/// `due`, counting the failure, if the lease still holds it; whether it
-/// did.
+/// `due`, counting the failure, one by which the engine refuses the call where
+/// it `is_refused`, if the lease still holds it; whether it did.
 pub(crate) async fn requeue(
     transaction: &mut Transaction,
     lease: &Lease,
-    call: &Call,
+    (call, is_refused): (&Call, bool),
     (now, due): (OffsetDateTime, OffsetDateTime),
 ) -> Result<bool, sqlx::Error> {
     let requeued = lease
         .update(
             "failures = $3, first_failed_at = coalesce(first_failed_at, $4), due_at = $5,
+             first_refused_at = CASE WHEN $6 THEN coalesce(first_refused_at, $4) END,
              claimed_until = NULL, processing_failures = 0",
         )
         .bind(call.failures.saturating_add(1))
         .bind(now)
         .bind(due)
+        .bind(is_refused)
         .fetch_optional(&mut **transaction)
         .await?;
     Ok(requeued.is_some())
@@ -372,23 +375,21 @@ impl Operation {
     }
 }
 
-/// When a call that has failed `failures` times in a row before, the first
-/// at `first_failed_at`, and failed again at `now`, is sent again with
-/// `patience`: 1 second after the first failure, then after twice the previous
-/// wait, up to the longest (`specs/kernel/adaptive-delivery` "Engine
-/// failures"), but no later than the end of the period, when it is sent a last
-/// time; `None` once the period has ended.
+/// When a call that has failed `failures` times in a row before, and failed
+/// again at `now`, is sent again: 1 second after the first failure, then after
+/// twice the previous wait, up to `longest_wait` (`specs/kernel/adaptive-delivery`
+/// "Engine failures"), but no later than `retry_ends`, when it is sent a last
+/// time; `None` from then on.
 fn next_try(
-    first_failed_at: Option<OffsetDateTime>,
     failures: i32,
     now: OffsetDateTime,
-    patience: Patience,
+    longest_wait: time::Duration,
+    retry_ends: OffsetDateTime,
 ) -> Option<OffsetDateTime> {
-    let retry_ends = first_failed_at.unwrap_or(now) + patience.period;
     let wait = 2_i32
         .checked_pow(failures.unsigned_abs())
-        .map_or(patience.longest_wait, |factor| FIRST_WAIT * factor)
-        .min(patience.longest_wait);
+        .map_or(longest_wait, |factor| FIRST_WAIT * factor)
+        .min(longest_wait);
     (now < retry_ends).then(|| (now + wait).min(retry_ends))
 }
 
@@ -414,6 +415,9 @@ pub(crate) struct Call {
     /// by the outages since, which the retry period leaves out.
     pub(crate) failures: i32,
     pub(crate) first_failed_at: Option<OffsetDateTime>,
+    /// When the engine first refused it, of the refusals in a row that its
+    /// last failures are, later by the outages since too.
+    pub(crate) first_refused_at: Option<OffsetDateTime>,
 }
 
 impl Call {
@@ -424,16 +428,39 @@ impl Call {
 
     /// When the call, which failed again at `now`, is sent again, if it is, as
     /// [`next_try`] says; `is_refused` is whether the engine refuses the call
-    /// itself.
+    /// itself. A last report that it refuses is given up by the first of the
+    /// two periods to end, so that no engine that refuses it and fails in turn
+    /// is sent it for ever.
     pub(crate) fn next_try(&self, now: OffsetDateTime, is_refused: bool) -> Option<OffsetDateTime> {
-        let is_last_report = self.attempt_id.is_some() && !self.awaited;
-        let patience = if is_last_report && !is_refused {
-            Patience::LONG
-        } else {
-            Patience::SHORT
+        let ends = |first: Option<OffsetDateTime>, patience: Patience| {
+            first.unwrap_or(now) + patience.period
         };
-        next_try(self.first_failed_at, self.failures, now, patience)
+        let is_last_report = self.attempt_id.is_some() && !self.awaited;
+        let (Patience { longest_wait, .. }, retry_ends) = if !is_last_report {
+            (Patience::SHORT, ends(self.first_failed_at, Patience::SHORT))
+        } else if is_refused {
+            let refused = ends(self.first_refused_at, Patience::SHORT);
+            let failed = ends(self.first_failed_at, Patience::LONG);
+            (Patience::SHORT, refused.min(failed))
+        } else {
+            (Patience::LONG, ends(self.first_failed_at, Patience::LONG))
+        };
+        next_try(self.failures, now, longest_wait, retry_ends)
     }
+}
+
+/// The time in the column `$moment` of a call, later by the outages since.
+macro_rules! without_outages {
+    ($moment:literal) => {
+        concat!(
+            $moment,
+            " + (SELECT coalesce(sum(ended_at - greatest(began_at, ",
+            $moment,
+            ")), '0') FROM outages WHERE ended_at > ",
+            $moment,
+            ")"
+        )
+    };
 }
 
 /// The call `call`, if it is still queued, with the credentials that its
@@ -443,18 +470,19 @@ pub(crate) async fn load(
     transaction: &mut Transaction,
     call: Uuid,
 ) -> Result<Option<Call>, sqlx::Error> {
-    sqlx::query_as(
+    sqlx::query_as(concat!(
         "SELECT c.operation, c.delivery_id, c.engine, coalesce(e.credentials, c.credentials) AS credentials,
                 c.engine_section, c.attempt_id, c.section, c.awaited, c.engine_session,
-                c.session_state, c.item_results, c.failures,
-                c.first_failed_at
-                + (SELECT coalesce(sum(ended_at - greatest(began_at, c.first_failed_at)), '0')
-                   FROM outages WHERE ended_at > c.first_failed_at) AS first_failed_at
+                c.session_state, c.item_results, c.failures, ",
+        without_outages!("c.first_failed_at"),
+        " AS first_failed_at, ",
+        without_outages!("c.first_refused_at"),
+        " AS first_refused_at
          FROM cat_engine_calls c
              LEFT JOIN delivery_cat_engines e ON e.tenant_id = c.tenant_id
                                                  AND e.delivery_id = c.delivery_id AND e.engine = c.engine
          WHERE c.call_id = $1",
-    )
+    ))
     .bind(call)
     .fetch_optional(&mut **transaction)
     .await
@@ -464,21 +492,69 @@ pub(crate) async fn load(
 mod tests {
     use super::*;
 
+    /// The Submit Results of an attempt that has failed `failures` times, first
+    /// at the epoch: `awaited`, or a last report.
+    fn failing(awaited: bool, failures: i32) -> Call {
+        Call {
+            operation: Operation::SubmitResults,
+            delivery: DeliveryId::from(Uuid::nil()),
+            access: EngineAccess {
+                engine: String::new(),
+                credentials: Vec::new(),
+                engine_section: String::new(),
+            },
+            attempt_id: Some(Uuid::nil()),
+            section: None,
+            awaited,
+            engine_session: None,
+            session_state: None,
+            item_results: None,
+            failures,
+            first_failed_at: Some(OffsetDateTime::UNIX_EPOCH),
+            first_refused_at: None,
+        }
+    }
+
+    /// How many times `call`, which fails at `now` and whenever it is sent, is
+    /// sent again, and when it is given up; `refuses` says by the number of the
+    /// failure whether the engine refuses it.
+    fn sent_until(
+        mut call: Call,
+        mut now: OffsetDateTime,
+        refuses: impl Fn(i32) -> bool,
+    ) -> (usize, OffsetDateTime) {
+        let mut sent = 0;
+        while let Some(due) = call.next_try(now, refuses(call.failures)) {
+            call.first_refused_at =
+                refuses(call.failures).then(|| call.first_refused_at.unwrap_or(now));
+            call.failures += 1;
+            now = due;
+            sent += 1;
+        }
+        (sent, now)
+    }
+
     /// kernel/adaptive-delivery#Engine down for the whole retry period
     #[test]
     fn a_failing_call_is_sent_a_last_time_at_the_end_of_the_retry_period() {
         let first = OffsetDateTime::UNIX_EPOCH;
-        for patience in [Patience::SHORT, Patience::LONG] {
+        for (awaited, is_refused, patience) in [
+            (true, false, Patience::SHORT),
+            (true, true, Patience::SHORT),
+            (false, false, Patience::LONG),
+        ] {
             let Patience {
                 period,
                 longest_wait,
             } = patience;
+            let next = |failures, now| failing(awaited, failures).next_try(now, is_refused);
+            let mut call = failing(awaited, 0);
+            call.first_failed_at = None;
             assert_eq!(
-                next_try(None, 0, first, patience),
+                call.next_try(first, is_refused),
                 Some(first + FIRST_WAIT),
                 "the first failure starts the period"
             );
-            let next = |failures, now| next_try(Some(first), failures, now, patience);
             assert_eq!(next(3, first), Some(first + time::Duration::seconds(8)));
             assert_eq!(next(20, first), Some(first + longest_wait));
             assert_eq!(next(40, first), Some(first + longest_wait));
@@ -490,5 +566,26 @@ mod tests {
             );
             assert_eq!(next(21, first + period), None);
         }
+    }
+
+    /// kernel/adaptive-delivery#Engine that refuses a last report as it comes back
+    #[test]
+    fn a_last_report_refused_after_hours_of_failures_is_sent_every_30_seconds_for_10_minutes() {
+        let back = OffsetDateTime::UNIX_EPOCH + time::Duration::hours(3);
+        assert_eq!(
+            sent_until(failing(false, 20), back, |_| true),
+            (20, back + time::Duration::minutes(10))
+        );
+        let week = OffsetDateTime::UNIX_EPOCH + Patience::LONG.period;
+        let late = week - time::Duration::minutes(1);
+        assert_eq!(sent_until(failing(false, 20), late, |_| true), (2, week));
+    }
+
+    /// kernel/adaptive-delivery#Engine that never takes a last report
+    #[test]
+    fn a_last_report_that_fails_and_is_refused_in_turn_is_sent_for_7_days() {
+        let first = OffsetDateTime::UNIX_EPOCH;
+        let (_, given_up) = sent_until(failing(false, 1), first, |failures| failures % 2 == 0);
+        assert_eq!(given_up, first + Patience::LONG.period);
     }
 }

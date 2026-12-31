@@ -69,6 +69,21 @@ function repeatedIn({ outcomes, parts }: ScoredTest): ReadonlySet<string> {
 }
 
 /**
+ * What the outcome `identifier` of a whole test is called, the total score or
+ * whether a candidate passed, if it is one of these.
+ */
+export function ofWholeTest(
+  identifier: string,
+  words: Strings["scores"],
+): string | undefined {
+  return identifier === TOTAL
+    ? words.total
+    : identifier === PASS
+      ? words.passed
+      : undefined;
+}
+
+/**
  * The outcomes of `test`, each called by the label its candidates read, or by
  * the title of the test part or section it is the score of. Where another has
  * the same name, the sections it is the score of tell it apart, numbered as
@@ -101,14 +116,12 @@ export function namedOutcomes(
     const { identifier, label, base_type: type } = outcome;
     const place = places.get(identifier);
     const ofWhole =
-      identifier === TOTAL
-        ? words.total
-        : identifier === PASS && type === "boolean"
-          ? words.passed
-          : identifier;
+      identifier === PASS && type !== "boolean"
+        ? undefined
+        : ofWholeTest(identifier, words);
     return {
       ...outcome,
-      name: label ?? place?.title ?? ofWhole,
+      name: label ?? place?.title ?? ofWhole ?? identifier,
       place,
       isRepeated: repeated.has(identifier),
     };

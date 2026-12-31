@@ -1,36 +1,41 @@
-//! The mark that a marker gave a response and may still change, by another in
-//! its place (design decision "What was decided on a mark fixes it").
+//! The marks that a marker gave and may still change: their list, and the
+//! change of one, by another in its place (design decision "What was decided on
+//! a mark fixes it").
 
-use axum::extract::State;
-use provatia_api::{EntityTag, IfMatch, Members, Tagged};
+use axum::Json;
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{Query, State};
+use provatia_api::{EntityTag, IfMatch, Members, Page, PageQuery, Tagged};
 use provatia_kernel_client::{Client, QtiValue};
 use serde::Serialize;
 use serde_json::{Map, Value};
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::endpoints::{MarkView, RecordMark};
-use super::{LastMark, Mark};
+use super::{GivenMark, Mark};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, change};
+use crate::api::change::{Access, Changed, authorized, change};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems, NOT_CHOSEN};
 use crate::cohort_scoring::standing_scale;
 use crate::database::{organization_transaction, read_time};
+use crate::examinations::endpoints::found;
 use crate::examinations::{self, entries};
-use crate::id::{MarkId, ResponseToMarkId};
+use crate::id::{ExaminationId, MarkId, ResponseToMarkId};
 use crate::marking::outcome_values::{checked_values, described_item, numbers};
 use crate::marking::{self, ResponseState, markers, settlements};
 use crate::records::AuditRecord;
 use crate::results;
 use crate::state::ApiState;
 
-/// The last mark that the marker gave in the examination and may still change,
-/// with the response it marks.
+/// A mark that the marker gave and may still change, with the response it
+/// marks.
 #[derive(Debug, Serialize, ToSchema)]
-#[schema(as = LastMark)]
-pub(crate) struct LastMarkView {
+#[schema(as = GivenMark)]
+pub(crate) struct GivenMarkView {
     /// The response.
     response: ResponseToMarkId,
     /// The key of its item in the examination's test.
@@ -45,18 +50,65 @@ pub(crate) struct LastMarkView {
     /// The value of each outcome, by its identifier.
     #[schema(value_type = BTreeMap<String, f64>)]
     values: Map<String, Value>,
+    /// When the marker gave it.
+    #[serde(with = "time::serde::rfc3339")]
+    marked_at: OffsetDateTime,
 }
 
-impl From<LastMark> for LastMarkView {
-    fn from(last: LastMark) -> Self {
+impl From<GivenMark> for GivenMarkView {
+    fn from(given: GivenMark) -> Self {
         Self {
-            response: last.response,
-            item: last.item,
-            number: last.number,
-            title: last.title,
-            values: numbers(&last.values),
+            response: given.response,
+            item: given.item,
+            number: given.number,
+            title: given.title,
+            values: numbers(&given.values),
+            marked_at: given.marked_at,
         }
     }
+}
+
+#[utoipa::path(
+    get,
+    path = "/examinations/{examination}/own-marks",
+    operation_id = "list_own_marks",
+    tag = "marking",
+    summary = "List the marks the marker may change",
+    description = "Each mark that the marker who asks gave in the examination and may still change, the last given \
+                   first, a page at a time, with the response it marks and nothing of its candidate.",
+    params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
+    responses(
+        (status = 200, description = "A page of the marker's marks", body = Page<GivenMarkView>),
+        (status = 403, description = NOT_CHOSEN),
+    ),
+    security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
+)]
+pub(crate) async fn list(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    PathId(examination): PathId<ExaminationId>,
+    page: Result<Query<PageQuery>, QueryRejection>,
+) -> Result<Json<Page<GivenMarkView>>, ApiError> {
+    let page = page?.0.validate()?;
+    let (mut transaction, _) = authorized(
+        state.pool(),
+        authenticated.organization(),
+        authenticated.actor(),
+        Scope::MarksWrite,
+    )
+    .await?;
+    let examination = found(&mut transaction, examination).await?.id;
+    let marker = authenticated.staff_actor();
+    markers::refuse_unchosen(&mut transaction, examination, marker).await?;
+    let (before, limit) = (page.after(), page.rows_to_fetch());
+    let given =
+        super::list_changeable(&mut transaction, marker, examination, before, limit).await?;
+    transaction.commit().await?;
+    let given = page.page(given, |mark| mark.id.uuid().as_u128());
+    Ok(Json(Page {
+        data: given.data.into_iter().map(GivenMarkView::from).collect(),
+        next_cursor: given.next_cursor,
+    }))
 }
 
 /// The entity tag of what a change of the marker's own mark is made on: that

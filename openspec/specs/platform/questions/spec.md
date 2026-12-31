@@ -355,7 +355,7 @@ A question of the kind `several_answers`, `words`, or `places` SHALL be able to 
 - **THEN** the editor shows it with points for each right option and nothing taken away, and saving it unchanged leaves its scores as they were
 
 ### Requirement: Texts of a question
-The texts of a question and a passage SHALL hold paragraphs, bold, italic, superscript, subscript, lists, tables with header cells, formulas, pictures, sounds, and videos; an option and a statement SHALL hold one line of them without lists, tables, sounds, and videos. Other markup of the QTI HTML subset, and the classes of QTI's shared vocabulary, SHALL be kept as sent. Markup outside it SHALL be refused, naming the text, and nothing SHALL be removed unseen.
+The texts of a question and a passage SHALL hold paragraphs, bold, italic, underlined, raised, and lowered words, lists, tables with header cells, formulas, pictures, sounds, and videos; an option and a statement SHALL hold one line of them without lists, tables, sounds, and videos. Other markup of the QTI HTML subset, and the classes of QTI's shared vocabulary, SHALL be kept as sent. Markup outside it SHALL be refused, naming the text, and nothing SHALL be removed unseen.
 
 #### Scenario: Script in a text
 - **WHEN** a client creates a question whose text holds a `script` element, or a picture with an `onerror` attribute
@@ -364,6 +364,10 @@ The texts of a question and a passage SHALL hold paragraphs, bold, italic, super
 #### Scenario: Quotation in a box
 - **WHEN** a client creates a question whose text holds a `blockquote` with the class `qti-bordered`, and reads it
 - **THEN** the text holds both, and candidates see the quotation in a border
+
+#### Scenario: Underlined words
+- **WHEN** a client creates a question with a word of its text and one of each option in a `span` with the class `qti-underline`, and reads it
+- **THEN** the texts are as sent, and candidates see these words underlined
 
 #### Scenario: Formula
 - **WHEN** an author creates a question whose text holds the formula of a fraction, and a candidate opens it

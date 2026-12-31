@@ -220,6 +220,7 @@ export const AFTERNOON: ExaminationInFull = {
     {
       examination: "exm_1",
       title: "UTBK, morning",
+      opens_at: "2027-01-10T02:00:00Z",
       same_test: false,
       items: 2,
       titles: ["Kinship", "Tides"],

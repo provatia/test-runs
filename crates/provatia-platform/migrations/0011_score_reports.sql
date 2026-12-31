@@ -50,11 +50,12 @@ CREATE TABLE score_reports (
 );
 
 -- An attempt has one issued report, which its checks look up; the reports
--- of an entry are listed with it, and those a key signed are found by its
--- revocation and its publication.
+-- of an entry are listed with it, each with the one of its attempt that it
+-- replaced; and those a key signed are found by its revocation and its
+-- publication.
 CREATE UNIQUE INDEX score_reports_issued ON score_reports (organization_id, attempt_id)
     WHERE withdrawn_at IS NULL;
-CREATE INDEX score_reports_entry ON score_reports (organization_id, entry_id);
+CREATE INDEX score_reports_entry ON score_reports (organization_id, entry_id, attempt_id);
 CREATE INDEX score_reports_key ON score_reports (organization_id, report_key_id);
 
 CALL provatia_isolate('score_reports');

@@ -1,6 +1,6 @@
 //! The result of a completed attempt: created when the attempt completes, in the
-//! same transaction, and revised by each score supplied and each rescoring that
-//! changes it.
+//! same transaction, and revised by each request that supplies scores, and by
+//! each rescoring and each answer to a last report that changes it.
 
 use std::collections::BTreeMap;
 
@@ -66,12 +66,14 @@ use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{AttemptId, DeliveryId, ItemId, ResultId, TenantId};
 
 provatia_api::named_values! {
-    /// Whether a result awaits what only a client can give: a score from
-    /// outside the kernel, or a version whose processing ends.
+    /// Whether a result awaits anything: a score from outside the kernel, which
+    /// a client gives or a CAT engine answers to a last report, a version whose
+    /// processing ends, or the annulment of an item whose answer the kernel
+    /// could not read.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(super) enum ResultStatus(
         "a status of a result",
-        "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends."
+        "Whether a result awaits anything: a score from outside the kernel, which a client gives or a CAT engine answers to a last report, a version whose processing ends, or the annulment of an item whose answer the kernel could not read."
     ) {
         /// An item, or the test, awaits the score of an outcome it declares
         /// externally scored, or its processing stopped, or an outcome of the
@@ -208,11 +210,10 @@ enum RevisionChange {
         /// The scores, in the order supplied.
         scores: Vec<OutcomeScore>,
     },
-    /// The item versions the item sessions were re-evaluated against, and the
-    /// version of the test whose scoring the test was: neither, where a
-    /// rescoring annulled an item, which `annulled_items` says.
+    /// The versions that a rescoring put in place, of items and of the test.
+    /// An annulment puts none in place: `annulled_items` says it.
     Rescoring {
-        /// Each item and the version it was re-evaluated against.
+        /// Each item replaced, and the version in its place.
         replacements: Vec<ItemVersion>,
         /// The version of the test; absent where its scoring stayed.
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -258,12 +259,15 @@ pub(crate) struct AttemptResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pnp_document: Option<String>,
-    /// Whether it awaited a score from outside the kernel as of the
-    /// revision.
+    /// Whether it awaited anything as of the revision.
     status: ResultStatus,
     /// The number of the revision, counted from 1.
     #[schema(minimum = 1)]
     revision: i32,
+    /// The entity tag of the revision, as the `ETag` of the result: scores
+    /// are supplied on it with `If-Match`.
+    #[schema(value_type = String)]
+    etag: EntityTag,
     /// Why the revision was made.
     reason: RevisionReason,
     /// What the revision changed, null for the first.
@@ -293,7 +297,8 @@ pub(crate) struct AttemptResult {
     /// item whose processing stopped awaits its scores, and where outcome
     /// processing stopped, every outcome does. One that reads an answer that
     /// the kernel could not read, or what only a CAT engine may have given
-    /// its item, is among them until the item is annulled.
+    /// its item, is among them until the item is annulled or, where its
+    /// processing counts no response, each of its external scores is given.
     #[schema(value_type = Vec<String>)]
     unsettled_outcomes: Vec<Identifier>,
     /// The test's outcomes that hold what a CAT engine set, or a scorer gave
@@ -342,7 +347,7 @@ pub(crate) struct AttemptResult {
 impl AttemptResult {
     /// The result with the entity tag of its revision.
     pub(super) fn tagged(self) -> Tagged<Self> {
-        Tagged::new(entity_tag(self.attempt, self.revision), self)
+        Tagged::new(self.etag.clone(), self)
     }
 }
 
@@ -359,8 +364,7 @@ pub(super) enum RevisedBy {
     },
     /// A rescoring re-evaluated the item sessions against `items`, each an
     /// item and the version replacing its earlier ones, and the test with the
-    /// scoring of its version `test_version`; only a change of outcomes, or
-    /// of what the result says of them, makes a revision.
+    /// scoring of its version `test_version`.
     Rescoring {
         items: Vec<(ItemId, i32)>,
         test_version: Option<i32>,

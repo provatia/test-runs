@@ -34,6 +34,7 @@ import { WithdrawalScreen } from "./results/withdrawal.tsx";
 import { RoomDivision } from "./rooms/division.tsx";
 import { RoomsScreen } from "./rooms/list.tsx";
 import { RoomScreen } from "./rooms/room.tsx";
+import { TimesOfRooms } from "./rooms/several.tsx";
 
 /** A taken response, which loads the player's item renderer. */
 const TakenResponseScreen = part(
@@ -135,6 +136,10 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
   "/examinations/:examination/rooms/:room": ({ examination, room }, me) =>
     me.scopes.includes("examinations:write") ? (
       <RoomScreen key={room} id={examination} name={room} me={me} />
+    ) : undefined,
+  "/examinations/:examination/room-times": ({ examination }, { scopes }) =>
+    scopes.includes("examinations:write") ? (
+      <TimesOfRooms id={examination} />
     ) : undefined,
   "/examinations/:examination/room-division": ({ examination }, { scopes }) =>
     scopes.includes("entries:write") ? (

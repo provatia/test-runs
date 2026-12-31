@@ -1,11 +1,12 @@
 //! Interventions in an entry's open attempt, which the kernel carries out: its
 //! suspension, its resumption, time granted to one of its timed units, and its
-//! termination. Each is stored with who asks for it before the kernel is
-//! asked, and recorded once the kernel has carried it out. Where the kernel's
-//! answer is lost, the queue's worker finds out whether it did, as work of
-//! the kind [`Kind::Interventions`], from the attempt's activity trail, which
-//! names the idempotency key of each request it carried out. The module owns
-//! the table `interventions`.
+//! termination. Each is stored with who asks for it before the kernel is asked,
+//! and recorded once the kernel has carried it out. Where the kernel's answer
+//! is lost, the queue's worker, as work of the kind [`Kind::Interventions`],
+//! asks again for one of a [`Cause`], and finds out whether the kernel carried
+//! out any other from the attempt's activity trail, which names the idempotency
+//! key of each request it carried out. The module owns the table
+//! `interventions`.
 
 pub(crate) mod endpoints;
 
@@ -22,6 +23,7 @@ use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::cohort_scoring::standing_scale;
 use crate::database::read_time;
 use crate::examinations::{self, entries};
 use crate::id::{EntryId, ExaminationId, InterventionId, OrganizationId};
@@ -29,8 +31,8 @@ use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditRecord, Event};
-use crate::results::ranks;
-use crate::score_reports;
+use crate::results;
+use crate::text;
 
 /// Whether a request terminated the attempt that `$attempt`, a name of the
 /// table `entry_attempts` in a query, holds: the measure for misconduct,
@@ -386,32 +388,46 @@ pub(crate) async fn update_recorded_at(
 }
 
 /// Deletes `intervention`, which the kernel did not carry out, unless it is
-/// recorded, or was asked for again since it was read. One that would have
-/// ended the entry's rank makes the ranks of its examination due, so this
-/// comes after every other lock the transaction takes.
+/// recorded, or was asked for again since it was read. A termination kept the
+/// attempt out of the ranks and of the scale of the cohort scores, and held
+/// back its report, so each follows.
 pub(crate) async fn delete(
     transaction: &mut PgConnection,
     intervention: &Intervention,
 ) -> Result<(), sqlx::Error> {
-    let terminated: Option<EntryId> = sqlx::query_scalar(
+    let of = if intervention.act == Act::Terminate {
+        lock_entry(transaction, intervention.entry).await?
+    } else {
+        None
+    };
+    let deleted = sqlx::query(
         "DELETE FROM interventions
-         WHERE intervention_id = $1 AND asked_at = $2 AND recorded_at IS NULL
-         RETURNING CASE WHEN kind = 'termination' THEN entry_id END",
+         WHERE intervention_id = $1 AND asked_at = $2 AND recorded_at IS NULL",
     )
     .bind(intervention.id)
     .bind(intervention.asked_at)
-    .fetch_optional(&mut *transaction)
-    .await?
-    .flatten();
-    // No report and no rank waits for a termination the kernel did not carry
-    // out.
-    if let Some(entry) = terminated {
-        score_reports::queue(transaction, &[entry]).await?;
-        if let Some(entry) = entries::load(transaction, entry).await? {
-            ranks::make_due(transaction, &[entry.examination]).await?;
-        }
+    .execute(&mut *transaction)
+    .await?;
+    if let (Some(of), 1) = (of, deleted.rows_affected()) {
+        standing_scale::make_due_of(transaction, &[of]).await?;
+        results::propagate(transaction, &[of]).await?;
     }
     Ok(())
+}
+
+/// Locks `entry`, and its examination against a change, until `transaction`
+/// ends, and returns both; `None` where the entry is gone. It is called before
+/// the transaction locks an intervention.
+async fn lock_entry(
+    transaction: &mut PgConnection,
+    entry: EntryId,
+) -> Result<Option<(ExaminationId, EntryId)>, sqlx::Error> {
+    let Some(held) = entries::load(transaction, entry).await? else {
+        return Ok(None);
+    };
+    examinations::lock_shared(transaction, held.examination).await?;
+    entries::lock_each(transaction, &[entry]).await?;
+    Ok(Some((held.examination, entry)))
 }
 
 impl Intervention {
@@ -444,6 +460,7 @@ impl Intervention {
             "examination": examination,
             "entry": self.entry,
             "attempt": attempt,
+            "asked_at": text::time(self.asked_at),
         });
         let (action, kind) = match &self.act {
             Act::Suspend => ("attempt.suspend", EventType::AttemptSuspended),
@@ -645,6 +662,9 @@ async fn settle(
     let (made, not_made): (Vec<_>, Vec<_>) =
         asked.iter().partition(|asked| made.contains(&asked.id));
     let mut transaction = tenant.begin().await?;
+    if let Some(first) = asked.first() {
+        lock_entry(&mut transaction, first.entry).await?;
+    }
     for asked in made {
         record(&mut transaction, tenant.organization, asked).await?;
     }

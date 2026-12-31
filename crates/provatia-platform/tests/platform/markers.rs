@@ -274,10 +274,12 @@ async fn an_examination_awaits_nothing_of_a_marker_who_is_not_chosen() {
     assert_eq!(marked.told(&ani, examination).await, all);
     assert_eq!(marked.told(&marked.administrator, examination).await, all);
     let progress = format!("/v1/examinations/{examination}/marking-progress");
+    let own = format!("/v1/examinations/{examination}/own-marks");
     let next = format!("/v1/examinations/{examination}/items/ESSAY/next-response");
     let adjudication = format!("/v1/examinations/{examination}/items/ESSAY/next-adjudication");
     for (method, path) in [
         (Method::GET, progress),
+        (Method::GET, own),
         (Method::POST, next),
         (Method::POST, adjudication),
     ] {

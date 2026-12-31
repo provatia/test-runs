@@ -2,13 +2,16 @@ import type { CohortScore } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { ENGLISH } from "../../../../src/locales/english.ts";
 import { INDONESIAN } from "../../../../src/locales/indonesian.ts";
 import { LocaleContext } from "../../../../src/locales/localization.tsx";
 import { CohortScores } from "../../../../src/screens/examinations/cohort-scores.tsx";
 import {
   answerRequests,
   buttonOf,
+  linkTo,
   press,
+  refused,
   settle,
   showScreen,
 } from "../../../support.tsx";
@@ -265,6 +268,33 @@ test("released cohort scores are computed again once the reader has confirmed wh
   await expect.poll(() => sent).toHaveLength(1);
 });
 
+/** platform/staff-interface/examinations#New scale while an interview is taken back */
+test("a new scale refused for a released result that lacks a score says what to do, and leads to it by name", async () => {
+  answerRequests((path) =>
+    path.endsWith("/cohort-scoring")
+      ? refused(409, "source_missing", [], ["att_2"])
+      : path === "/v1/attempts/att_2/result"
+        ? { name: "Rina Halim" }
+        : {
+            ...DRAFT,
+            state: "closed",
+            cohort_scores: [standardised("PU_STD")],
+          },
+  );
+  const { host } = showScreen(
+    <CohortScores
+      id="exm_1"
+      me={{ ...SCORER, scopes: ["results:read", "results:write"] }}
+    />,
+  );
+  await expect.poll(() => host.textContent).toContain(WORDS.computeAgain);
+  press(buttonOf(host, WORDS.computeAgain));
+  await expect
+    .poll(() => linkTo(host, "/examinations/exm_1/results/att_2"))
+    .toBe("The result of Rina Halim");
+  expect(host.textContent).toContain(ENGLISH.problems.source_missing);
+});
+
 /** platform/staff-interface/examinations#Changed result whose score is refused */
 test("a changed result whose cohort score was refused is told from every result", async () => {
   answerRequests(() => ({
@@ -275,18 +305,86 @@ test("a changed result whose cohort score was refused is told from every result"
     cohort_scores: [standardised("PU_STD")],
     cohort_scoring: {
       computing: false,
-      last_computation: { ended_at: "2027-01-11T02:00:00Z" },
-      refused_since: { code: "score_out_of_range", attempt: "att_1" },
+      last_computation: {
+        ended_at: "2027-01-11T02:00:00Z",
+        bounded: 0,
+        compared: [],
+      },
+      refused_since: { code: "source_missing", attempt: "att_1" },
     },
   }));
   const { host } = showScreen(
     <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />,
   );
-  const said = WORDS.refusedSince(WORDS.refusals.score_out_of_range);
+  const said = WORDS.refusedSince(WORDS.refusals.source_missing);
   await expect.poll(() => host.textContent).toContain(said);
   expect(host.textContent).not.toContain(WORDS.awaited);
   const link = [...host.querySelectorAll("a")].find(
     ({ textContent }) => textContent === WORDS.itsResult,
   );
   expect(link?.getAttribute("href")).toBe("/examinations/exm_1/results/att_1");
+});
+
+/** platform/staff-interface/examinations#Scores beyond what the test allows */
+test("the scores written as the lowest or the highest are counted beside the computation", async () => {
+  const said = async (bounded: number) => {
+    answerRequests(() => ({
+      ...DRAFT,
+      state: "closed",
+      results_released: "by_staff",
+      cohort_scores: [standardised("PU_STD")],
+      cohort_scoring: {
+        computing: false,
+        last_computation: {
+          ended_at: "2027-01-11T02:00:00Z",
+          bounded,
+          compared: [],
+        },
+      },
+    }));
+    const { host } = showScreen(
+      <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />,
+    );
+    await expect.poll(() => host.textContent).toContain(WORDS.lastComputation);
+    return host.textContent;
+  };
+  expect(await said(3)).toContain(
+    "The scores of 3 candidates lay beyond the lowest or the highest that the test allows, and are written as that.",
+  );
+  expect(await said(0)).not.toContain("lay beyond");
+});
+
+/** platform/staff-interface/examinations#Standardised scores of a few */
+test("the screen says how many candidates the scores compare, and that among a few they say little", async () => {
+  const said = async (...counts: readonly number[]) => {
+    answerRequests(() => ({
+      ...DRAFT,
+      state: "closed",
+      results_released: "by_staff",
+      cohort_scores: [standardised("PU_STD"), standardised("PM_STD")],
+      cohort_scoring: {
+        computing: false,
+        last_computation: {
+          ended_at: "2027-01-11T02:00:00Z",
+          bounded: 0,
+          compared: counts.map((candidates, index) => ({
+            target: `PART_${String(index)}`,
+            candidates,
+          })),
+        },
+      },
+    }));
+    const { host } = showScreen(
+      <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />,
+    );
+    await expect.poll(() => host.textContent).toContain(WORDS.lastComputation);
+    return host.textContent;
+  };
+  expect(await said(25, 25)).toContain(
+    `Standardised scores compare 25 candidates. ${WORDS.comparesFew(30)}`,
+  );
+  expect(await said(30, 312)).toContain(
+    "Standardised scores compare from 30 to 312 candidates",
+  );
+  expect(await said(30, 0)).not.toContain(WORDS.comparesFew(30));
 });
