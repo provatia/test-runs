@@ -281,6 +281,9 @@ export const ENGLISH = {
       "This is what a candidate sees. Nothing you answer is kept.",
     previewStarting: "Starting.",
     previewCompleted: "You have reached the end.",
+    /** After it, in the preview of a test, whose own end feedback is shown. */
+    previewTestEnd:
+      "What the test itself says at its end, such as who has passed, candidates read above their answers, and only where the examination lets them read these.",
     previewDeleted: "This preview has ended, because this is being deleted.",
     previewAgain: "Start again",
     previewOptions: "Set the context",

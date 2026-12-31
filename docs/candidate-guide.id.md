@@ -94,6 +94,8 @@ Bila jaringan terputus, teruskan menjawab. Jawaban Anda disimpan di perangkat in
 
 Bila pengawas menjeda ujian, waktu Anda berhenti: "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai."
 
+Bila Anda diberi tambahan waktu, atau waktu semua berhenti diubah, halamannya menulis "Waktu Anda bertambah." atau "Waktu Anda berkurang.", dan berapa sisanya.
+
 Bila komputer Anda rusak, pindah ke komputer lain dan masukkan kode Anda di sana. Pengawas menerima Anda lagi, dan Anda melanjutkan dari tempat Anda berhenti, dengan semua jawaban yang sudah tersimpan.
 
 ## Mengakhiri

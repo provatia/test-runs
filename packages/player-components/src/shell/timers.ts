@@ -9,6 +9,7 @@ import {
   isWithinWarning,
   limitsShown,
   type Place,
+  placeName,
 } from "./time-left.js";
 import { LocalizedElement } from "../localized-element.js";
 
@@ -18,8 +19,8 @@ import { LocalizedElement } from "../localized-element.js";
  * is highlighted, once the minutes the delivery warns at are left, and another
  * press hides it again.
  * Where only the whole test has a limit, the time stands alone; that of a part
- * of the test stands beside its title, and that of a question beside its
- * number. Assistive technology does not announce the time as it changes;
+ * of the test stands beside its title or number, and that of a question beside
+ * its number. Assistive technology does not announce the time as it changes;
  * `<provatia-notices>` tells what is left.
  *
  * @example
@@ -125,17 +126,19 @@ export class ProvatiaTimers extends LocalizedElement {
   }
 
   protected override render() {
-    const { language } = this.locale;
-    const { progress, timers: strings } = this.locale.strings;
+    const { language, strings: all } = this.locale;
+    const { progress, timers: strings } = all;
     const limits = limitsShown(this.timers, this.deliveryEnd, this.place);
     if (limits.length === 0) {
       return nothing;
     }
     const shown = limits.map(({ place, seconds }) => ({
       name:
-        typeof place === "object"
-          ? progress.question(place)
-          : (place ?? (limits.length === 1 ? undefined : strings.whole)),
+        place === undefined
+          ? limits.length === 1
+            ? undefined
+            : strings.whole
+          : placeName(place, all, progress.question),
       time: clock(seconds, strings.separator),
       isEnding: isWithinWarning(seconds, this.warningMinutes),
     }));

@@ -186,10 +186,23 @@ pub(crate) struct NamedTestPart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     title: Option<String>,
+    /// Its place among the parts of the test, counted from 1, by which a
+    /// candidate knows one that declares no title.
+    #[schema(minimum = 1)]
+    number: usize,
+}
+
+/// The place of the test part `identifier` in the test `content`, from 1.
+pub(super) fn part_number(content: &TestContent, identifier: &Identifier) -> usize {
+    let parts = &content.test().test_parts;
+    let before = parts
+        .iter()
+        .take_while(|part| part.identifier != *identifier);
+    1 + before.count()
 }
 
 impl NamedTestPart {
-    /// The test part `identifier` of `content`, with its title.
+    /// The test part `identifier` of `content`, with its title and number.
     pub(super) fn of(content: &TestContent, identifier: &Identifier) -> Self {
         let title = content
             .test()
@@ -200,6 +213,7 @@ impl NamedTestPart {
         Self {
             identifier: identifier.clone(),
             title,
+            number: part_number(content, identifier),
         }
     }
 }

@@ -3,7 +3,7 @@ import { onUnloaded, playMedia } from "../content/play-media.js";
 import type { InteractionComponent } from "../interactions/renderer.js";
 import { textAlternativeOf } from "../interactions/text-alternative.js";
 import { languageOf } from "./languages.js";
-import { speak, voices } from "./speech.js";
+import { speak } from "./speech.js";
 import { spokenIn, withNamedLetters } from "./spoken-formula.js";
 import { type SpokenSettings, spokenSettings } from "./spoken-settings.js";
 
@@ -331,7 +331,6 @@ export async function readAloud(
   onVoiceless: (language: string | undefined) => void,
 ): Promise<void> {
   const spoken = spokenSettings(element);
-  const hasVoice = await voices(signal);
   const read = async (segments: readonly ReadSegment[]): Promise<void> => {
     for (const segment of segments) {
       if (signal.aborted) {
@@ -339,10 +338,7 @@ export async function readAloud(
       }
       if ("text" in segment) {
         const { text, language } = segment;
-        if (
-          !hasVoice(language) ||
-          !(await speak(text, language, spoken, signal))
-        ) {
+        if (!(await speak(text, language, spoken, signal))) {
           onVoiceless(language);
         }
       } else if (!(await play(segment.recording, signal))) {

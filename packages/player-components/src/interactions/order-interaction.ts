@@ -17,6 +17,7 @@ import { LABEL_STYLES } from "./label-styles.js";
 import { onRender } from "./on-render.js";
 import { Room } from "./room.js";
 import { slottedContent } from "./slotted.js";
+import { choiceName } from "./text-alternative.js";
 
 /**
  * An order interaction whose author asks for its choices side by side: a class
@@ -44,10 +45,11 @@ interface DropPlace {
  * `max-choices`, from a second list. A choice is dragged by its handle to
  * another place, or moved without dragging by its controls: up, down,
  * added, and taken out, the focus staying on the control pressed, or its
- * counterpart in the choice's new list, in the choice's new place. The
- * response is the order, NULL until the candidate first moves a choice
- * when every choice is ordered, since the order shown first is not the
- * candidate's.
+ * counterpart in the choice's new list, in the choice's new place, which a
+ * status tells. The response is the order, NULL until the candidate first
+ * moves a choice when every choice is ordered, since the order shown first is
+ * not the candidate's; the words beneath say whether it is the answer, and a
+ * control gives it as it stands.
  *
  * Of the class `qti-orientation-horizontal`, or of the `orientation` of that
  * name without a class of one, the choices of each list stand side by side
@@ -129,6 +131,16 @@ class ProvatiaOrderInteraction extends InteractionElement {
       .label {
         margin-block: var(--provatia-semantic-space-gap-small);
         font-weight: var(--provatia-semantic-font-weight-strong);
+      }
+      /* On a line of its own, so that the control beneath stays in its place
+         whatever either says. */
+      .standing {
+        margin-block-start: var(--provatia-semantic-space-gap-small);
+        background: var(--provatia-semantic-color-surface-default);
+        color: var(--provatia-semantic-color-text-muted);
+      }
+      .standing:not([data-shown]) {
+        visibility: hidden;
       }
       li {
         display: flex;
@@ -329,6 +341,13 @@ class ProvatiaOrderInteraction extends InteractionElement {
       identifier,
       ...without.slice(index),
     ]);
+    const choice = this.#elements[this.#places.get(identifier) ?? -1];
+    if (choice !== undefined) {
+      const name = choiceName(choice, this);
+      this.tell(({ strings }) =>
+        strings.order.placed(name, index + 1, without.length + 1),
+      );
+    }
   }
 
   /**
@@ -502,6 +521,28 @@ class ProvatiaOrderInteraction extends InteractionElement {
     </li>`;
   }
 
+  /**
+   * Beneath a list of every choice, whether `order` is the answer, which it is
+   * not until the candidate says so, and the control that gives it, or takes
+   * the answer back.
+   */
+  #wholeTemplate(order: readonly string[]) {
+    const { untouched, take, taken } = this.locale.strings.order;
+    const isAnswered = valuesOf(this.response, "identifier").length > 0;
+    return html`<div
+        class="standing"
+        ?data-shown=${!this.readOnly}
+        lang=${this.locale.language}
+      >
+        <bdi>${isAnswered ? taken : untouched}</bdi>
+      </div>
+      ${this.clearTemplate(() => this.response, {
+        value: responseOf(order, "identifier", "ordered"),
+        control: take,
+        told: taken,
+      })}`;
+  }
+
   protected override render() {
     const strings = this.locale.strings.order;
     const order = this.#order;
@@ -569,7 +610,7 @@ class ProvatiaOrderInteraction extends InteractionElement {
             : nothing
         }
       </div>
-      ${this.#isSubset ? nothing : this.clearTemplate(() => this.response)}
+      ${this.#isSubset || !this.wasOpen ? nothing : this.#wholeTemplate(order)}
       ${this.messagesTemplate()}`;
   }
 }

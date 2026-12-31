@@ -360,8 +360,11 @@ export class Highlights {
   #isShown = false;
   /** The words the keyboard chooses among, while it does. */
   #choosing: Choosing | undefined;
-  /** The passage whose highlight takes the focus once it is drawn. */
-  #focusing: Passage | undefined;
+  /**
+   * The passage asked to be highlighted whose highlight, once the host has made
+   * it, takes the focus, and all the text asked for with it, which is then said.
+   */
+  #asked: (Passage & { readonly text: string }) | undefined;
   /**
    * The text selected as the pointer last went down, which a press of
    * "Highlight" by touch clears before the press is a click.
@@ -532,8 +535,8 @@ export class Highlights {
 
   /**
    * Asks the host to highlight what `passage` holds that no highlight
-   * does, and says what was highlighted, or that there is nothing, as in a
-   * control, or that the attempt holds as many highlights as it may.
+   * does, or says that there is nothing, as in a control, or that the attempt
+   * holds as many highlights as it may.
    */
   #highlightPassage(passage: Passage): void {
     const view = this.#view;
@@ -561,7 +564,12 @@ export class Highlights {
       this.#show(words.full(MAX_HIGHLIGHTS));
       return;
     }
-    this.#focusing = { region: passage.region, ...first };
+    this.#say("");
+    this.#asked = {
+      region: passage.region,
+      ...first,
+      text: added.map(({ start, end }) => text.slice(start, end)).join(" "),
+    };
     for (const { start, end } of added) {
       this.#host.dispatchEvent(
         new HighlightTextEvent(
@@ -572,11 +580,6 @@ export class Highlights {
         ),
       );
     }
-    this.#say(
-      words.highlighted(
-        added.map(({ start, end }) => text.slice(start, end)).join(" "),
-      ),
-    );
   }
 
   /** Says `words` in the status, which shows them where `isShown`. */
@@ -869,9 +872,10 @@ export class Highlights {
           continue;
         }
         this.#describe(control, highlight, view.words);
-        const focusing = this.#focusing;
-        if (focusing?.region === index && focusing.start === highlight.start) {
-          this.#focusing = undefined;
+        const asked = this.#asked;
+        if (asked?.region === index && asked.start === highlight.start) {
+          this.#asked = undefined;
+          this.#status = view.words.highlighted(asked.text);
           focused = control;
         }
       }

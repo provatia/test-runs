@@ -113,6 +113,13 @@ Where the player itself moves the focus to a control that a second press would u
 - **WHEN** a candidate presses Enter twice at once on the control that moves the third choice of an order interaction up
 - **THEN** the choice is the first
 
+### Requirement: Moved choice told
+As a candidate moves a choice of an order interaction, or adds one to the order, the player SHALL tell assistive technology the choice and its place in the order.
+
+#### Scenario: Choice moved up by the keyboard
+- **WHEN** a candidate presses Enter on "Up" of "Venus", the third of three choices in an order interaction
+- **THEN** a status says "Venus, 2 of 3"
+
 ### Requirement: A key held down
 A choice, a hotspot, a gap, and an image that takes points SHALL answer Enter or the space bar once, however long the key is held down, so that a hand slow to let go does not take back what it chose.
 
@@ -541,6 +548,21 @@ Where the device lists voices and none in the language of a text, read-aloud SHA
 #### Scenario: No voice for the language
 - **WHEN** a candidate has a question read aloud whose text is in Indonesian and whose option "Mars" is in English, on a device with English voices alone
 - **THEN** speech synthesis receives "Mars" alone, and "This device has no voice for Indonesian. Tell whoever gave you the test." stands beside the control
+
+### Requirement: Voices of the device alone
+Read-aloud and the typing echo SHALL have text spoken by the voices of the device alone. A voice that the browser lists as one of a service on the network SHALL be given none and count for none, so that neither a question nor an answer goes to whoever runs that service.
+
+#### Scenario: Voice of a service alone
+- **WHEN** a candidate has a question in Indonesian read aloud, and types an answer that is echoed, in a browser that lists English voices of the device and an Indonesian one of a service on the network
+- **THEN** speech synthesis receives nothing, and "This device has no voice for Indonesian. Tell whoever gave you the test." stands beside the control
+
+#### Scenario: Voice of a service beside one of the device
+- **WHEN** the browser lists an Indonesian voice of a service on the network before one of the device
+- **THEN** speech synthesis receives the question and the echo with the voice of the device
+
+#### Scenario: Voices of the device listed later
+- **WHEN** a candidate presses "Read aloud" while the browser lists voices of a service on the network alone, and those of the device come within 2 seconds
+- **THEN** the question is read by a voice of the device, and nothing says that there is none
 
 ### Requirement: Text read aloud
 Read-aloud SHALL read what is shown in reading order and in its language, each block of text, cell of a table, and choice by itself, and the options of an inline choice where it stands in the text. It SHALL speak the alternative text of an image, the `alttext` of a formula, and the `aria-label` of a part of a line in their place. In a text in English or Indonesian it SHALL say a formula without `alttext`, a superscript, and a subscript in words.

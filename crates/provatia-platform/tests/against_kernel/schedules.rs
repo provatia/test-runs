@@ -137,7 +137,7 @@ async fn a_candidate_admitted_after_the_first_part_closed_begins_in_the_next() {
     assert!((1_440.0..=1_500.0).contains(&left), "{left}");
     assert_eq!(
         begun["test_parts_closed_before_start"],
-        json!([{ "identifier": "math", "title": "Matematika Dasar" }])
+        json!([{ "identifier": "math", "title": "Matematika Dasar", "number": 1 }])
     );
 }
 

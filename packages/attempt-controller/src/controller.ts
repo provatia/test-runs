@@ -128,6 +128,13 @@ export interface OpenOptions {
    * which then rejects with a {@link ControllerClosedError}.
    */
   readonly signal?: AbortSignal;
+  /**
+   * The controller, closed since, that had an attempt open in this page. If it
+   * is the same attempt, as with a new candidate session token, the responses
+   * that the device did not take from it are taken up with those it holds.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-use-before-define -- a controller may be opened after another
+  readonly previous?: AttemptController | undefined;
 }
 
 /**
@@ -299,6 +306,7 @@ export class AttemptController {
     {
       store = deviceStore(),
       signal = new AbortController().signal,
+      previous,
     }: OpenOptions = {},
   ): Promise<AttemptController> {
     // What is no URL throws here, as no repeat mends it.
@@ -316,6 +324,9 @@ export class AttemptController {
         controller.#update();
       }
     });
+    if (previous?.snapshot.attempt === client.attempt) {
+      controller.#saves.takeOver(previous.#saves);
+    }
     await controller.#requests.send(
       (signal) => controller.#showPosition(signal),
       isRefusedRetrieval,
@@ -490,8 +501,9 @@ export class AttemptController {
 
   /**
    * The operations on the candidate's highlights and notes, once their
-   * code has loaded, which it does at the first call; the snapshot shows
-   * those the device holds soon after. They send nothing.
+   * code has loaded, which it does at the first call, and at the next one
+   * where it did not; the snapshot shows those the device holds soon after.
+   * They send nothing.
    */
   highlights(): Promise<Highlighting> {
     this.#highlighting ??= import("./highlight-holding.js").then(
@@ -506,6 +518,10 @@ export class AttemptController {
           fail: (error) => this.#fail(error),
           isCompleted: () => this.#snapshot.state === "completed",
         }),
+      (error: unknown) => {
+        this.#highlighting = undefined;
+        throw error;
+      },
     );
     return this.#highlighting;
   }

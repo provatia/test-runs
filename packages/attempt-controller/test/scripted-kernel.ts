@@ -546,9 +546,14 @@ export class ScriptedKernel {
 
   /**
    * Opens the attempt through the stand-in, holding saves in `store`, or in
-   * the store of the device when none is given, until `signal` is aborted.
+   * the store of the device when none is given, until `signal` is aborted, after
+   * the controller `previous`, if any.
    */
-  open(store?: SaveStore, signal?: AbortSignal): Promise<AttemptController> {
+  open(
+    store?: SaveStore,
+    signal?: AbortSignal,
+    previous?: AttemptController,
+  ): Promise<AttemptController> {
     return AttemptController.open(
       {
         baseUrl: "https://kernel.example",
@@ -558,6 +563,7 @@ export class ScriptedKernel {
       {
         ...(store === undefined ? {} : { store }),
         ...(signal === undefined ? {} : { signal }),
+        previous,
       },
     );
   }
