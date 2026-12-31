@@ -271,11 +271,15 @@ When an attempt leaves an adaptive section and owes its engine a last report (`s
 - **THEN** the report is not sent again, and the kernel ends the section on its engine
 
 ### Requirement: No last report of a lost answer
-Where the last report of an adaptive section would hold an item whose answer the kernel could not read (`specs/kernel/attempts`), of which the engine would count that nothing was answered, the kernel SHALL send none and end the engine session, and only a scorer SHALL give what the result awaits of the engine.
+Where the last report of an adaptive section would hold an item whose answer the kernel could not read (`specs/kernel/attempts`), of which the engine would count that nothing was answered, the kernel SHALL send none and end the engine session, and only a scorer SHALL give what the result awaits of the engine. It SHALL send one written while it could read the answer, until a rescoring reaches the attempt.
 
 #### Scenario: Last answer that could not be read
 - **WHEN** a candidate has answered the first of the two items of a second stage, neither of which has response processing, the kernel cannot read that answer, and a client terminates the attempt
 - **THEN** the engine is told nothing of the item, its session is ended, and the result is `pending_external_scoring`, holds the ability the engine gave with the stage, and names it as awaited
+
+#### Scenario: Rescoring beside a last answer that could not be read
+- **WHEN** a candidate has answered a stage, whose report the engine refuses, the kernel cannot read the answer as the delivery ends with the attempt, and the delivery is then rescored with a version of the item
+- **THEN** the report is not sent again, the kernel ends the engine session and the section, and the result awaits the ability still
 
 ### Requirement: Rescoring while a last report waits
 Where a rescoring changes the results that a last report holds before its engine has answered, the kernel SHALL send the report with the results as they become, and SHALL NOT take the answer to the earlier ones.
@@ -309,6 +313,10 @@ The kernel SHALL call the CAT engine's End Session endpoint when an engine sessi
 #### Scenario: Attempt terminated inside a section
 - **WHEN** a client terminates an attempt whose candidate has opened an item of an adaptive section
 - **THEN** the kernel sends the last report of the section, and then calls End Session for that attempt's engine session
+
+#### Scenario: Attempt whose test session cannot be read
+- **WHEN** a client terminates an attempt that is in the second adaptive section of its test, of which the kernel can read the item sessions and not the rest of the test session
+- **THEN** the kernel calls End Session for the attempt's engine session in that section
 
 ### Requirement: Ending engine sections
 The kernel SHALL call the CAT engine's End Section endpoint once for each adaptive section of a delivery: when the delivery is closed, has no open attempt left, and owes no engine a last report, or when it is deleted, whichever comes first. The deletion of a tenant ("Tenant deletion" in `specs/kernel/access`) SHALL call none for its deliveries, and SHALL drop the calls to engines not yet sent.

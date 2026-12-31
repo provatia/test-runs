@@ -160,12 +160,12 @@ While results are to release, the staff interface SHALL say beside each whether 
 - **WHEN** an administrator unticks one of 1,002 results, and the request that releases the last of the others is refused after 1,000 are released
 - **THEN** the button releases 1 result, that last one, and the result held back is still unticked
 
-### Requirement: Keys are checked before a release
-While an examination has results to release, the staff interface SHALL show above its results the questions least often answered right (`specs/platform/results-release` "Questions least often answered right"), and say that their keys be checked before the release. Each SHALL hold its number and its title, its share right in whole per cent, and how many chose the right option and how many the wrong one chosen most, and SHALL lead to the question. While they are counted, it SHALL say so.
+### Requirement: Keys are checked
+The staff interface SHALL show above the results the questions whose keys are to be checked (`specs/platform/results-release` "Keys to check"), and how many were not checked, and why. Each SHALL hold its number, its title, and its share right in whole per cent, SHALL say where its key is in doubt, and how many chose the right option and how many the wrong one chosen most, and SHALL lead to the question. While they are counted, it SHALL say so.
 
 #### Scenario: Wrong key found before the release
 - **WHEN** an administrator opens the results of an examination of 812 candidates whose question 2, "Public policy cycle", 31 answered with its right option B and 640 with C
-- **THEN** the list holds "Question 2: Public policy cycle", "4% right", and "31 chose the right answer, B. 640 chose C.", and leads to the question
+- **THEN** the list holds "Question 2: Public policy cycle", "4% right", and "Perhaps the key is wrong 31 chose the right answer, B. 640 chose C.", and leads to the question
 
 #### Scenario: Right option nobody chose
 - **WHEN** nobody chose the right option B of a question, and 28 of 40 chose C
@@ -177,11 +177,40 @@ While an examination has results to release, the staff interface SHALL show abov
 
 #### Scenario: Staff who read no question
 - **WHEN** a staff member holding only the results role opens the results
-- **THEN** the rows hold "Question 2" and "4% right" alone, and lead nowhere
+- **THEN** the rows hold "Question 2", "4% right", and where its key is in doubt alone, and lead nowhere
+
+#### Scenario: Questions that were not checked
+- **WHEN** an administrator opens the results of an examination of which one question was answered by 29 candidates, and an essay is scored by a marker
+- **THEN** the page says "Not checked: 1 question with fewer than 30 scored answers and 1 question scored by a person or another program."
 
 #### Scenario: Nothing to check
-- **WHEN** no question is counted, as in a class of 25, or every result is released
+- **WHEN** staff have released every result, and no key is in doubt
 - **THEN** the results begin with the list of results, and say nothing of questions
+
+### Requirement: Keys in doubt of questions the reader is not told of
+Where the assessment platform names no question to whoever reads no content (`specs/platform/results-release` "Right option beside the one chosen most"), as it has another number for each candidate, the results SHALL say how many such keys are in doubt.
+
+#### Scenario: Key in doubt of a shuffled test
+- **WHEN** a staff member holding only the results role opens the results of an examination whose test shuffles its questions, the key of one of which is in doubt
+- **THEN** the page says "The key of 1 question may be wrong. Whoever may read the questions sees here which."
+
+### Requirement: Key that may be another paper's
+Where a wrong option was chosen more often than the right one in most questions (`specs/platform/results-release` "Key of another paper"), the results SHALL say so above the questions whose keys are to be checked, or in their place, and that the keys may be another paper's.
+
+#### Scenario: Answer key of another paper
+- **WHEN** an administrator opens the results of an examination of 1,000 candidates that was imported with the answer key of another paper
+- **THEN** the page says "In most questions, a wrong answer was chosen more often than the right one. Perhaps these are the keys of another paper."
+
+### Requirement: Saying that a key is right
+Beside a question whose key is in doubt, the results SHALL offer whoever may rescore the examination and read the question to say that the key is right (`specs/platform/results-release` "Key found right"), after which the question SHALL go. Where a later version of the question waits for a rescoring, it SHALL say so and lead to the rescoring instead. Where each result is released at completion, they SHALL say that candidates have read theirs, and what follows from a wrong key.
+
+#### Scenario: Key found right
+- **WHEN** an administrator opens the results of an open examination that releases them at completion, and presses "The key is right" beside its one question to check
+- **THEN** the question goes, and the results begin with the list of results
+
+#### Scenario: Key corrected and not rescored
+- **WHEN** an administrator has corrected the key of the question in doubt, and opens the results again
+- **THEN** its row says "This question was corrected.", and leads to the rescoring with "Rescore", without "The key is right"
 
 ### Requirement: What the candidate reads comes first
 The result of an attempt SHALL first show what its candidate reads of it: each score with its greatest value, one still awaited said to be so, and the rank where candidates read theirs. A staff member with `results:write` SHALL be able to change a score from outside the test there. The scores of the test that candidates do not read SHALL stand last, apart from these, in the same words, and each once. Beside the candidate's name SHALL stand the download of their issued score report, if any.
@@ -333,6 +362,35 @@ The interface SHALL list to a staff member with `results:write`, for a published
 - **WHEN** an administrator opens Rescore of an examination of which nothing was corrected
 - **THEN** the page says so, and leads to the questions of the test
 
+### Requirement: Question annulled in another examination
+The list of what was corrected since an examination SHALL say of a question annulled in another one in which examination, when, by whom, and why, and SHALL lead a staff member who reads the item bank to the page of the question, which annuls it here too ("Points of a faulty question for everyone" of `specs/platform/staff-interface/questions`), in place of the button that rescores.
+
+#### Scenario: Question annulled in session A
+- **WHEN** an administrator opens Rescore of session B, one of whose questions was annulled in session A
+- **THEN** its row names session A and the reason, and has a link to the question and no button
+
+### Requirement: Keys in doubt are said before the release
+The confirmation of a release SHALL say that the answers are still being counted, by which the keys are checked, or how many keys are in doubt.
+
+#### Scenario: Release within the first seconds
+- **WHEN** an administrator closes an examination of 30 candidates, opens its results, and presses "Release 30 results" while the answers are being counted
+- **THEN** the confirmation says that the keys are not checked yet, and the results are released once it is confirmed
+
+#### Scenario: Release with a key in doubt
+- **WHEN** they press it once the answers are counted, and put 2 keys in doubt
+- **THEN** the confirmation says "The keys of 2 questions may be wrong."
+
+### Requirement: Corrections are said before the release
+The confirmation of a release SHALL say first which questions were annulled in another examination, and what was corrected since, that this examination does not take over, or that it could not be checked, and SHALL lead a staff member with `results:write` to the page that rescores.
+
+#### Scenario: Release of session B
+- **WHEN** an administrator presses the button that releases the results of session B, a question of which was annulled in session A and another corrected since
+- **THEN** the confirmation names both questions before anything else, with a link to Rescore, and releases nothing until it is confirmed
+
+#### Scenario: Corrections that could not be checked
+- **WHEN** the assessment platform counts a release without what was corrected
+- **THEN** the confirmation says that it could not be checked whether a question was corrected
+
 ### Requirement: What a rescoring changed is shown
 As soon as a rescoring of an examination has ended, its results SHALL say how many scores and ranks it changed, and SHALL lead to a page of them (`specs/platform/rescoring` "What a rescoring changed"). The page SHALL say what the examination was rescored with, or which question was annulled and why, by whom, and when, and whether candidates see their new scores; of rescorings that are compared as one it SHALL say so. While its cohort scores are computed, the results SHALL say that instead.
 
@@ -478,11 +536,15 @@ The table that the results of an examination offer for download SHALL be an Exce
 - **THEN** the cells of the workbook hold the texts "-", "+1", and "A, B"
 
 ### Requirement: Questions and answers in the workbook
-The workbook SHALL also hold a sheet with a row for each question, how many opened it, how many were right, how often each answer was given, and the share of the points of the other questions that those who were right have on average, and that of the rest; and a sheet with a row for each answer. A candidate SHALL count by their last attempt. What was asked and answered SHALL be left out for whoever may not read it.
+The workbook SHALL also hold a sheet with a row for each question, how many opened it, how many were right, how often each answer was given, and the share of the points of the other questions that those who were right have on average, and that of the rest; and a sheet with a row for each answer. A candidate SHALL count by their first attempt. What was asked and answered SHALL be left out for whoever may not read it.
 
 #### Scenario: Questions and answers in a spreadsheet
 - **WHEN** a teacher downloads in Indonesian the results of an examination, in which one of two candidates chose the right "C" in question 1, and the other "B"
 - **THEN** the sheet "Soal" says of question 1 that 2 opened it, 1 was right, 50 %, and "B: 1; C: 1", and the sheet "Jawaban" has a row for each answer, with the key, "Ya" or "Tidak", and the points
+
+#### Scenario: Questions of a candidate with two attempts
+- **WHEN** a candidate answered question 1 right in their first attempt and wrong in their second
+- **THEN** the sheet of the questions counts them once, among those who were right, and that of the answers holds both
 
 #### Scenario: Typed answer that reads as something else
 - **WHEN** candidates typed `{"base":{"string":`, `=1+1`, and a text of 10,000 characters as their answers, and an administrator downloads the results
@@ -511,11 +573,15 @@ Where the answers cannot be read, or their table is longer than the longest text
 - **THEN** a workbook of the results is saved, and the page says that it holds no answers, beside a control that saves their table
 
 ### Requirement: Questions named to look at
-The sheet of the questions SHALL name, of those that at least 30 candidates opened and that are not annulled, one as perhaps wrongly keyed where those who were right have a lower share of the points of the other questions than the rest, each of both at least 5 candidates; else as perhaps too hard where fewer than 3 in 10 were right, and as perhaps too easy where more than 9 in 10 were. The results SHALL lead there from the questions least often answered right.
+The sheet of the questions SHALL name, of those not annulled with 30 answers or more known to be right or wrong, one as perhaps wrongly keyed where the assessment platform has its key in doubt (`specs/platform/results-release` "Key in doubt"); else as perhaps too hard where fewer than 3 in 10 were right, and as perhaps too easy where more than 9 in 10 were. Until the answers are counted, its heading SHALL say so. The results SHALL lead there from the questions to check.
 
 #### Scenario: Question with a wrong key
-- **WHEN** 30 candidates took an examination, and the 15 who answered most of its questions right all answered question 1 otherwise than its key, and the 15 others as its key
+- **WHEN** an administrator downloads the results of an examination of 30 candidates, and the key of its question 1 is in doubt
 - **THEN** question 1 is named "Perhaps the key is wrong", and of 28 candidates no question is named
+
+#### Scenario: Workbook before the answers are counted
+- **WHEN** an administrator downloads the results of an open examination whose results staff release
+- **THEN** the column of what to look at is headed "Look at it (keys not checked yet)"
 
 ### Requirement: Standardised scores compare within one examination
 The page that sets the cohort scores of an examination, and, where one of them is `standardised`, its settings and the control that downloads its results, SHALL say that a standardised score compares the candidates of that examination alone, and that sessions to be compared belong in one examination, each in a room with hours of its own.

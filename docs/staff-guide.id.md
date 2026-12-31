@@ -254,7 +254,7 @@ Biarkan apa adanya yang tidak diperlukan soal itu:
 | **Poin** | Nilai jawaban yang benar, atau nilai tertinggi yang diberikan penilai |
 | **Topik** | Kata untuk mencari soal ini, misalnya Aljabar. Tes bisa menampilkan skor peserta di tiap topik |
 | **Pembahasan** | Mengapa jawabannya benar. Tes dan ujian menentukan kapan peserta membacanya |
-| **Jawaban salah** | Untuk satu jawaban benar: pengurangan nilai untuk jawaban salah, atau poin sendiri untuk setiap pilihan |
+| **Jawaban salah** | Untuk satu jawaban benar: pengurangan nilai untuk jawaban salah, atau poin sendiri untuk setiap pilihan. Sebelum mulai, peserta membaca di bagian mana jawaban salah bisa mengurangi poin |
 | **Poin diberikan untuk** | Untuk beberapa pilihan, kata, atau tempat yang benar: **Seluruh jawaban**; **Setiap yang benar**, dan setiap yang salah mengurangi sebanyak itu juga; atau **Setiap yang benar, yang salah tidak mengurangi**, dan peserta memilih paling banyak sejumlah yang benar |
 | **Dihitung sebagai** | Muncul bila soal punya beberapa jawaban. Teks dengan sepuluh rumpang adalah satu soal, kecuali Anda mencentang **Setiap jawaban adalah satu soal**: peserta lalu membaca Soal 11–20, dan soal itu dihitung sepuluh. Soal yang diimpor bisa menyebut jumlah lain, yang ditampilkan baris ini dan tetap berlaku sampai Anda mencentangnya |
 | **Tampilan** | Misalnya huruf di depan pilihan, atau di sisi mana kata-kata diletakkan |
@@ -519,7 +519,7 @@ Penerbitan memberi setiap peserta kode akses. Setelah itu, sebagian pengaturanny
 
 1. Di halaman ujian, baca yang tertulis di bawah "Setelah terbit, ini tidak bisa diubah lagi". **Ubah pengaturan** memperbaikinya.
 2. Tekan **Terbitkan untuk … peserta**.
-3. Bila ujian ini memakai soal yang sama dengan ujian lain, layar menyebut ujian itu dan bertanya sekali lagi.
+3. Bila ujian ini memakai soal yang sama dengan ujian lain, layar menyebut ujian itu dan bertanya sekali lagi. Soal yang dianulir di sana bermasalah: [perbaiki](#memperbaiki-soal) atau tukar dulu.
 4. "Sudah terbit. Tiap peserta punya kodenya sendiri." muncul.
 
 Bila sebuah bagian mengundi sebagian soalnya, dan poin soal-soal itu tidak sama, halaman itu lebih dulu menyebutkan misalnya "Nilai penuh tiap peserta berbeda, dari 18 sampai 23 poin." Peserta yang mendapat soal berpoin kecil tidak bisa mencapai nilai setinggi yang lain. Tekan **Hitung skor dari 100**, dan nilai penuh semua orang menjadi sama. Untuk ini Anda juga perlu peran Penyusun soal. Tingkat kesulitan soalnya tidak ikut disamakan: pisahkan soal mudah dan soal sulit di bagian masing-masing, lalu undi dari tiap bagian. Bila dicampur, undian menentukan siapa yang mendapat soal mudah, dan dengan begitu siapa yang lulus atau peringkatnya lebih tinggi. Halaman itu mengatakannya untuk setiap bagian seperti ini bila ujiannya punya peringkat atau batas lulus, juga bila poin semua soal sama.
@@ -723,13 +723,15 @@ Dengan peran **Hasil** saja, Anda membaca, mengunduh, merilis, dan [mengeluarkan
 
 Ujian harus sudah ditutup. Tombolnya menghitung hasil yang sudah final; hasil yang masih menunggu nilai dirilis kemudian.
 
-1. Periksa kuncinya. **Paling jarang dijawab benar** mendaftar paling banyak tiga soal, dengan berapa orang yang memilih kuncinya dan berapa yang memilih jawaban salah terbanyak. Tekan soalnya untuk membacanya. [Buku kerjanya](#mengunduh-hasil) menunjukkan semua soal. Bila kuncinya salah, [betulkan](#memperbaiki-soal) dan [hitung ulang](#menghitung-ulang) dulu. Bila tidak ada jawaban yang benar, [beri semua orang poinnya](#menghitung-ulang). Tepat setelah ujian ditutup, halamannya mengatakan bahwa jawaban sedang dihitung, lalu menampilkan daftarnya. Perlu 30 peserta.
+1. Periksa kuncinya. **Kunci yang perlu diperiksa** mendaftar setiap soal yang menurut jawabannya "Mungkin kuncinya salah" dan, bila kurang dari tiga, soal berikutnya: dulu yang jawaban salah terbanyaknya paling jauh di atas kuncinya, lalu yang paling jarang dijawab benar. Tekan soalnya untuk membacanya. [Buku kerjanya](#mengunduh-hasil) menunjukkan semua soal. Bila kuncinya salah, [betulkan](#memperbaiki-soal) dan [hitung ulang](#menghitung-ulang) dulu. Bila tidak ada jawaban yang benar, [beri semua orang poinnya](#menghitung-ulang). Tepat setelah ujian ditutup, halamannya mengatakan bahwa jawaban sedang dihitung, lalu menampilkan daftarnya. **Tidak diperiksa** menyebut berapa soal yang tidak bisa dinilai dari jawabannya, dan mengapa: sebuah kunci diperiksa setelah soalnya punya 30 jawaban yang sudah dinilai. Bila halamannya mengatakan bahwa ini mungkin kunci paket soal lain, bandingkan seluruh kuncinya dengan tesnya.
 2. Tekan **Rilis … hasil**.
-3. Dialognya menyebut bahwa peserta langsung melihatnya, dan rilis tidak bisa ditarik kembali. Bila ada yang [dicatat](#membantu-satu-peserta) tentang sebagian dari mereka, dialognya menyebut tentang berapa peserta, dan daftarnya tentang siapa. Tekan **Rilis … hasil** lagi.
+3. Dialognya lebih dulu menyebut setiap soal yang dianulir di ujian lain, atau diperbaiki sejak ujian ini, tetapi belum di sini: tekan **Lihat dulu sebelum merilis**, lalu [hitung ulang](#menghitung-ulang) atau beri semua orang poinnya. Dialognya juga menyebut bahwa peserta langsung melihat hasilnya, dan rilis tidak bisa ditarik kembali. Bila ada yang [dicatat](#membantu-satu-peserta) tentang sebagian dari mereka, dialognya menyebut tentang berapa peserta, dan daftarnya tentang siapa. Dialognya juga menyebut berapa kunci yang diragukan, atau bahwa kuncinya belum diperiksa. Tekan **Rilis … hasil** lagi.
 
 Untuk menahan sebuah hasil, misalnya yang masih diperiksa, tekan **Lainnya** › **Rilis sebagian saja** lalu hapus centangnya.
 
-Bila pengaturannya **Begitu mereka selesai**, setiap hasil dirilis saat pesertanya selesai, dan tidak ada yang perlu menekan Rilis.
+Bila pengaturannya **Begitu mereka selesai**, setiap hasil dirilis saat pesertanya selesai, dan tidak ada yang perlu menekan Rilis. Kuncinya lalu diperiksa selama ujian masih dibuka, paling sering sekali sehari, dan sekali lagi saat ujian ditutup. Bila jawabannya menunjukkan bahwa sebuah kunci mungkin salah, **Ujian** menyebutnya di samping ujian itu: tekan **Periksa kuncinya**. Bila kuncinya salah, [betulkan soalnya](#memperbaiki-soal) dan [hitung ulang](#menghitung-ulang): hasil yang sudah dibaca ikut berubah. Bila kuncinya benar, tekan **Kuncinya benar**, dan soalnya hilang dari daftar.
+
+Kunci yang diragukan tetap disebut setelah hasil dirilis, sampai Anda menghitung ulang atau menyatakan kuncinya benar. Setelah soalnya diperbaiki, barisnya menawarkan **Hitung ulang**.
 
 ### Mengunduh hasil
 
@@ -747,17 +749,17 @@ Isi lembar **Jawaban** adalah huruf atau kata-kata pilihan yang dipilih; jawaban
 
 ### Menilai soal
 
-Lembar **Soal** menghitung percobaan terakhir setiap peserta. Untuk soal yang dibuka paling sedikit 30 orang, **Perlu dilihat** menyebut yang pertama berlaku dari ini:
+Lembar **Soal** menghitung percobaan pertama setiap peserta, karena di percobaan berikutnya mereka mungkin sudah tahu jawabannya. Untuk soal dengan paling sedikit 30 jawaban yang diketahui benar atau salahnya, **Perlu dilihat** menyebut yang pertama berlaku dari ini:
 
 | Tulisannya | Berlaku bila | Lalu |
 |---|---|---|
-| Mungkin kuncinya salah | Mereka yang benar rata-rata mendapat bagian poin yang lebih kecil di semua soal lain daripada yang salah, dengan paling sedikit 5 orang di masing-masing | Bandingkan **Kunci** dengan **Yang dijawab**. Bila kuncinya salah, [betulkan](#memperbaiki-soal) dan [hitung ulang](#menghitung-ulang). Bila soalnya tidak punya jawaban atau punya dua, [beri semua orang poinnya](#menghitung-ulang) |
+| Mungkin kuncinya salah | Sebuah jawaban salah lebih sering dipilih daripada kuncinya, dan mereka yang benar rata-rata mendapat bagian poin yang lebih kecil di semua soal lain daripada yang salah, atau kurang dari 5 orang. Bila soalnya tidak punya satu pilihan yang benar: tidak ada yang benar, atau, kecuali soalnya dipilih mesin CAT, mereka yang benar mendapat bagian yang lebih kecil itu, dengan paling sedikit 5 orang di masing-masing | Bandingkan **Kunci** dengan **Yang dijawab**. Bila kuncinya salah, [betulkan](#memperbaiki-soal) dan [hitung ulang](#menghitung-ulang). Bila soalnya tidak punya jawaban atau punya dua, [beri semua orang poinnya](#menghitung-ulang) |
 | Mungkin terlalu sulit | Kurang dari 3 dari 10 orang benar | Periksa kuncinya, dan apakah soalnya jelas menyebut apa yang ditanyakan |
 | Mungkin terlalu mudah | Lebih dari 9 dari 10 orang benar | Biarkan skornya. Soal itu hampir tidak membedakan peserta: ubah sebelum dipakai lagi |
 
-**Benar (%)** tidak menghitung peserta yang nilainya masih ditunggu, dan bagian poin tidak menghitung soal yang **Poin tertinggi**-nya kosong, seperti sebagian soal impor. Dalam tes yang seluruhnya berisi soal seperti itu, tidak ada kunci yang disebut mungkin salah.
+**Benar (%)** tidak menghitung peserta yang nilainya masih ditunggu, dan bagian poin tidak menghitung soal yang **Poin tertinggi**-nya kosong, seperti sebagian soal impor. Kuncinya diperiksa setelah ujian ditutup, dan lagi setelah setiap hitung ulang; bila hasil dirilis begitu peserta selesai, juga sekali sehari selama ujian masih dibuka. Sebelum itu judul kolomnya **Perlu dilihat (kunci belum diperiksa)**.
 
-Baca soalnya sebelum mengubah apa pun. Dengan 30 peserta, sekitar separuh kunci yang salah ditemukan, dan sekitar 1 dari 25 kunci yang benar ikut disebut karena kebetulan; dengan 100 peserta, hampir semua ditemukan, dan sekitar 1 dari 200 ikut disebut.
+Baca soalnya sebelum mengubah apa pun. Dalam simulasi, sebagian besar kunci yang salah ditemukan, tetapi tidak semua, jadi lihat juga soal yang mungkin terlalu sulit. Beberapa kunci yang benar ikut disebut karena kebetulan, lebih banyak bila pesertanya sedikit atau tesnya sulit.
 
 ### Mencetak laporan skor
 
@@ -821,6 +823,8 @@ Soal yang tidak punya jawaban benar dianulir, dan tidak perlu versi baru:
 
 1. Di halaman soalnya, tekan **Semua dapat poinnya** di sebelah ujiannya.
 2. Jendelanya menyebutkan berapa orang mendapat berapa poin. Isi alasannya, lalu tekan tombol pertama.
+
+Ini hanya mengubah satu ujian itu. **Sudah diperbaiki sejak ujian ini** lalu menyebut soalnya di setiap ujian lain yang memakainya, dengan alasannya: tekan **Buka soalnya** untuk memberi semua orang poinnya di sana juga.
 
 Semua yang mendapat soal itu mendapat poinnya, apa pun jawabannya, juga yang tidak pernah membukanya. Skor yang dihitung mesin CAT [tidak ikut berubah](#bila-skornya-dari-mesin-cat). Yang masih mengerjakan mendapatnya setelah selesai. Setiap hasil lalu menyebutkan siapa yang memberikannya, kapan, dan mengapa. Nilai dari penilai [dikoreksi](#mengoreksi-skor) dengan tangan. Jangan pakai soal itu lagi di tes berikutnya.
 

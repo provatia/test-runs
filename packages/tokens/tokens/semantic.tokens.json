@@ -236,6 +236,10 @@
         "arrival": {
           "$description": "A screen arrives.",
           "$value": "{primitive.duration.220}"
+        },
+        "wait": {
+          "$description": "What is soon there is not told of before.",
+          "$value": "{primitive.duration.220}"
         }
       },
       "easing": {

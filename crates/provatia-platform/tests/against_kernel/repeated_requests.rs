@@ -328,11 +328,35 @@ async fn ask_of_an_examination(repeated: &mut Repeated) {
             Some(json!({ "reason": MISCONDUCT })),
         )
         .await;
+    ask_of_a_key(repeated, by, this).await;
     repeated.twice(by, (&every("close"), &[this]), None).await;
     published.completed(2).await;
     for act in ["report/signatures", "release"] {
         repeated.twice(by, (&every(act), &[this]), None).await;
     }
+}
+
+/// Says that a key is right which the count of the answers, written here in its
+/// place, puts in doubt.
+async fn ask_of_a_key(repeated: &mut Repeated, by: (&Instance, &str), examination: &str) {
+    let template = "/v1/examinations/{examination}/key-confirmation";
+    let named = body_of(template).expect("a key");
+    let question = json!({ "item": named["item"], "version": named["version"], "title": "Mars" });
+    let doubted = json!([{
+        "opened": 30, "right": 0, "key_doubted": true, "corrected": false, "question": question,
+    }]);
+    sqlx::query(
+        "INSERT INTO right_answers (organization_id, examination_id, to_check, doubted)
+         SELECT organization_id, examination_id, $1, 1 FROM examinations
+         WHERE state = 'published'",
+    )
+    .bind(doubted)
+    .execute(&by.0.database.pool)
+    .await
+    .expect("the count is kept");
+    repeated
+        .twice(by, (template, &[examination]), Some(named))
+        .await;
 }
 
 /// Marks an essay twice, decides between the marks, and corrects the score.

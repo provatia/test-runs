@@ -11,7 +11,8 @@ use crate::instance::{Answer, SendChecked};
 use crate::release_at_completion::answer;
 use crate::rescoring::{Rescored, rescored_events};
 use crate::support::{
-    Published, end, essay_package, open_window, taken_attempt, with_test, within,
+    Published, end, essay_package, import_package, open_window, publish, taken_attempt, with_test,
+    within,
 };
 
 /// The planets package whose question `I2`, `faulty`, is worth 5 points, for
@@ -325,4 +326,119 @@ async fn a_question_that_a_person_marks_is_not_annulled() {
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(refused.json::<Value>()["errors"][0]["field"], "/item");
     assert_eq!(rescored.recorded().await, (0, 0));
+}
+
+/// platform/rescoring#Question annulled in session A
+/// platform/rescoring#Question annulled in both
+/// platform/rescoring#Question corrected after it was annulled elsewhere
+/// platform/results-release#Key corrected before the release
+/// platform/results-release#Question annulled in the other session
+/// platform/examinations#Question annulled in the morning
+/// platform/examinations#Annulled question read by an invigilator
+#[tokio::test]
+async fn a_question_annulled_in_one_session_is_named_in_the_others_until_it_is_there_too() {
+    let session_b = sat(1, &[Some("C")]).await;
+    let published = &session_b.published;
+    let (instance, administrator) = (&published.instance, &session_b.administrator);
+    let record = published.entries().await[0]["candidate_record"].clone();
+    let session_a = published.another_examination("Session A", &[&record]).await;
+    let opened = publish(instance, &published.session, &session_a).await;
+    assert_eq!(opened.status(), StatusCode::OK, "{}", opened.text());
+    let draft = published.another_examination("Session C", &[&record]).await;
+    let item = item_of(&session_b, "faulty").await;
+    let read = async |examination: &str, path: &str| -> Value {
+        let path = format!("/v1/examinations/{examination}{path}");
+        instance.read(&path, administrator).await
+    };
+    let annulled_there = async |examination: &str| -> Vec<Value> {
+        let listed = read(examination, "/corrected-content").await;
+        let listed = listed["data"].as_array().expect("a page").iter();
+        listed
+            .filter(|content| content.get("annulled_in").is_some())
+            .cloned()
+            .collect()
+    };
+    let in_session_a = async |read: Value| -> Value {
+        let shared = read["shared_items"].as_array().expect("the examinations");
+        assert_eq!(shared.len(), 2, "{read}");
+        json!(
+            ["examination", "items", "annulled", "annulled_titles"].map(|name| shared[0].get(name))
+        )
+    };
+    let invigilator = published
+        .staff_session("eka@example.org", &[Role::Invigilator])
+        .await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    assert_eq!(
+        read(&published.examination, "/release").await["corrected_content"],
+        json!([])
+    );
+
+    let path = format!("/v1/examinations/{session_a}/rescoring");
+    let accepted = instance.post(&path, administrator, &annulment(&item)).await;
+    assert_eq!(
+        accepted.status(),
+        StatusCode::ACCEPTED,
+        "{}",
+        accepted.text()
+    );
+    ended(&session_b, 1).await;
+
+    let mut listed = annulled_there(&published.examination).await;
+    assert!(listed[0]["corrected_at"].take().is_string());
+    assert_eq!(
+        listed,
+        [json!({
+            "id": item, "kind": "item", "title": "Oxide", "version": 1, "corrected_at": null,
+            "corrected_by": "Rina Halim", "leaves_engine_score": false, "differences": [],
+            "annulled_in": {
+                "examination": session_a, "title": "Session A", "reason": "B and C are both right",
+            },
+        })]
+    );
+    assert_eq!(session_b.scores().await, [(0.0, 1)]);
+    let named = |annulled: bool| json!([{ "id": item, "kind": "item", "title": "Oxide", "annulled": annulled }]);
+    let count = async || read(&published.examination, "/release").await["corrected_content"].take();
+    assert_eq!(count().await, named(true));
+    assert_eq!(
+        in_session_a(read(&draft, "").await).await,
+        json!([session_a, 3, 1, ["Oxide"]])
+    );
+    let told = instance
+        .read(&format!("/v1/examinations/{draft}"), &invigilator)
+        .await;
+    assert_eq!(in_session_a(told).await, json!([session_a, 3, 1, null]));
+
+    // Session C offers the question corrected.
+    let imported = import_package(instance, &published.session, &faulty("C")).await;
+    let test = imported.json::<Value>()["content"][0].clone();
+    assert_eq!(test["kind"], "test", "{test}");
+    let corrected = json!({ "test": test["id"], "test_version": test["version"] });
+    let path = format!("/v1/examinations/{draft}");
+    let changed = instance.patch(&path, administrator, &corrected).await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    let shared = in_session_a(read(&draft, "").await).await;
+    assert_eq!(shared[2], 0, "{shared}");
+    let opened = publish(instance, &published.session, &draft).await;
+    assert_eq!(opened.status(), StatusCode::OK, "{}", opened.text());
+    assert_eq!(annulled_there(&draft).await, Vec::<Value>::new());
+    assert_eq!(count().await, named(true));
+
+    let annulled = session_b.rescore_by(&annulment(&item), "annulment").await;
+    assert_eq!(annulled.status(), StatusCode::ACCEPTED);
+    ended(&session_b, 2).await;
+    assert_eq!(
+        annulled_there(&published.examination).await,
+        Vec::<Value>::new()
+    );
+    assert_eq!(count().await, named(false));
+
+    let version = session_b.version_in(&faulty("C"), "faulty").await;
+    let rescored = session_b.rescore(&version, "corrected").await;
+    assert_eq!(rescored.status(), StatusCode::ACCEPTED);
+    ended(&session_b, 3).await;
+    assert_eq!(count().await, json!([]));
+    let released = published.release(administrator, None).await;
+    assert_eq!(released.status(), StatusCode::OK);
+    assert_eq!(count().await, Value::Null);
 }

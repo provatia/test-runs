@@ -55,12 +55,9 @@ async fn row_count(database: &PgPool, table: &'static str, ready: impl Fn(&i64) 
     .await
 }
 
-/// The test of interpretation INT-070 of the conformance suite.
-/// kernel/adaptive-delivery#Section ended by the engine
-#[tokio::test]
-async fn a_section_the_engine_ends_has_no_end_session_as_the_attempt_moves_on() {
-    let ending = TestCatEngine::start().await;
-    let next = TestCatEngine::start().await;
+/// An attempt that has answered `Q1`, after which the engine `ending` ended the
+/// first section, and is at `R1` of the second, on the engine `next`.
+async fn in_the_second_section(ending: &TestCatEngine, next: &TestCatEngine) -> CandidateAttempt {
     let (first, second) = (["Q1", "Q2"], ["R1", "R2"]);
     let mut one_stage = adaptive_section("S1", ending.url().as_str(), &first);
     one_stage.settings = Some(SectionSettings {
@@ -73,11 +70,21 @@ async fn a_section_the_engine_ends_has_no_end_session_as_the_attempt_moves_on() 
         one_stage,
         adaptive_section("S2", next.url().as_str(), &second),
     ];
-    let attempt = adaptive_attempt(&[&ending, &next], &sections, None).await;
+    let attempt = adaptive_attempt(&[ending, next], &sections, None).await;
     assert_eq!(presented(&attempt, None).await["position"], "Q1");
     answer_and_move(&attempt, "Q1").await;
-
     assert_eq!(presented(&attempt, Some("Q1")).await["position"], "R1");
+    attempt
+}
+
+/// The test of interpretation INT-070 of the conformance suite.
+/// kernel/adaptive-delivery#Section ended by the engine
+#[tokio::test]
+async fn a_section_the_engine_ends_has_no_end_session_as_the_attempt_moves_on() {
+    let ending = TestCatEngine::start().await;
+    let next = TestCatEngine::start().await;
+    let attempt = in_the_second_section(&ending, &next).await;
+
     // End Session would have been queued with the stage that ended the
     // section, which the attempt took before it presented R1.
     assert_eq!(queued_end_sessions(&attempt.tenant.database()).await, 0);
@@ -125,6 +132,23 @@ async fn an_attempt_terminated_inside_a_section_is_reported_and_its_engine_sessi
         let statuses: Vec<StatusCode> = reported.iter().map(|report| report.status).collect();
         assert_eq!(statuses, [StatusCode::CREATED], "before the session ends");
     }
+}
+
+/// kernel/adaptive-delivery#Attempt whose test session cannot be read
+#[tokio::test]
+async fn an_attempt_whose_test_session_cannot_be_read_ends_its_engine_session_in_a_later_section() {
+    let ending = TestCatEngine::start().await;
+    let next = TestCatEngine::start().await;
+    let attempt = in_the_second_section(&ending, &next).await;
+    sqlx::query("UPDATE attempts SET test_session = '{}'")
+        .execute(&attempt.tenant.database())
+        .await
+        .expect("the test-level part is spoilt");
+    let terminated = intervene(&attempt.tenant.client, &attempt.id, "termination", None).await;
+    assert_eq!(terminated.status, StatusCode::OK, "{}", terminated.text());
+
+    let ended = next.received_until(Operation::EndSession, 1).await;
+    assert_eq!(ended.len(), 1, "{ended:?}");
 }
 
 /// An erasure of a candidate whose attempt is inside an adaptive section

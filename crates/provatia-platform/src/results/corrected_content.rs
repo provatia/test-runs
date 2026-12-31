@@ -1,19 +1,23 @@
 //! What was corrected since an examination: the versions stored since of the
 //! items its test presents and of the test, as the kernel lists them for its
-//! delivery, each with who stored it.
+//! delivery, each with who stored it; and the items annulled in another
+//! examination ([`annulled_elsewhere`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{Page, PageQuery};
-use provatia_kernel_client::{self as kernel_client, Client, Cursor, ItemId, ListQuery};
+use provatia_kernel_client::{
+    self as kernel_client, Client, Cursor, DeliveryId, ItemId, ListQuery, RequestError,
+};
 use serde::Serialize;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::annulled_elsewhere::{self, AnnulledElsewhere};
 use super::endpoints::published_or_closed;
 use super::outcomes;
 use crate::access::Scope;
@@ -28,8 +32,13 @@ use crate::kernel::descriptions::ItemVersion;
 use crate::marking::corrected_ranges::{self, CorrectedOutcome};
 use crate::state::ApiState;
 
+/// How many versions stored since an examination the count of its release names
+/// at most.
+const NAMED: u16 = 100;
+
 /// Something corrected since an examination: an item its test presents, or the
-/// test, whose latest version a rescoring could score its results by.
+/// test, whose latest version a rescoring could score its results by, or an
+/// item that is annulled in another examination.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct CorrectedContent {
     /// Its identifier in the kernel, with the prefix of its kind.
@@ -38,14 +47,16 @@ pub(crate) struct CorrectedContent {
     kind: CorrectedKind,
     /// The title of the version.
     title: String,
-    /// The number of its latest version.
+    /// The number of its latest version, and of one annulled elsewhere that of
+    /// the version that scores this examination.
     #[schema(minimum = 1)]
     version: u32,
-    /// When the version was stored.
+    /// When the version was stored, or the item annulled.
     #[serde(with = "time::serde::rfc3339")]
     corrected_at: OffsetDateTime,
-    /// The name of the staff member who stored it; absent when a platform
-    /// credential or the operator did, and once the staff member is removed.
+    /// The name of the staff member who stored or annulled it; absent when a
+    /// platform credential or the operator did, and once the staff member is
+    /// removed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     corrected_by: Option<String>,
@@ -69,8 +80,64 @@ pub(crate) struct CorrectedContent {
     /// test, such as an ability, which a rescoring leaves as it was.
     leaves_engine_score: bool,
     /// What a rescoring with the version would be refused for: empty where
-    /// the kernel would accept it.
+    /// the kernel would accept it, and of an item annulled elsewhere.
     differences: Vec<ContentDifference>,
+    /// Of an item annulled elsewhere, where and why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    annulled_in: Option<AnnulledIn>,
+}
+
+/// Another examination in which an item is annulled.
+#[derive(Debug, Serialize, ToSchema)]
+struct AnnulledIn {
+    /// The examination.
+    examination: ExaminationId,
+    /// Its title.
+    title: String,
+    /// Why, as whoever annulled the item wrote it.
+    reason: String,
+}
+
+impl CorrectedContent {
+    /// The item that `annulment` is of; `leaves_engine_score` as the member.
+    fn annulled(annulment: AnnulledElsewhere, leaves_engine_score: bool) -> Self {
+        Self {
+            id: annulment.item.to_string(),
+            kind: CorrectedKind::Item,
+            title: annulment.title,
+            version: annulment.version,
+            corrected_at: annulment.asked_at,
+            corrected_by: annulment.annulled_by,
+            scoring: None,
+            items: None,
+            marks_out_of_range: None,
+            leaves_engine_score,
+            differences: Vec::new(),
+            annulled_in: Some(AnnulledIn {
+                examination: annulment.examination,
+                title: annulment.examination_title,
+                reason: annulment.reason,
+            }),
+        }
+    }
+}
+
+/// Something corrected since an examination and not in force there, as the
+/// count of its release names it.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct NotTakenOver {
+    /// Its identifier in the kernel, with the prefix of its kind.
+    id: String,
+    /// Whether it is an item or the test.
+    kind: CorrectedKind,
+    /// Its title, for a request with `content:read`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    title: Option<String>,
+    /// Whether it is an item annulled in another examination, and not one
+    /// corrected.
+    annulled: bool,
 }
 
 /// Something of a later version that keeps a rescoring from taking it.
@@ -142,6 +209,32 @@ provatia_api::named_values! {
     }
 }
 
+impl CorrectedKind {
+    /// What the kernel calls `kind`.
+    fn of(kind: kernel_client::CorrectedKind) -> Self {
+        if kind == kernel_client::CorrectedKind::Test {
+            Self::Test
+        } else {
+            Self::Item
+        }
+    }
+}
+
+impl NotTakenOver {
+    /// Whether it is a later version of `item`.
+    pub(super) fn corrects(&self, item: &ItemId) -> bool {
+        !self.annulled && self.id == item.as_str()
+    }
+
+    /// What is told of it to who reads no content.
+    pub(super) fn without_title(self) -> Self {
+        Self {
+            title: None,
+            ..self
+        }
+    }
+}
+
 impl From<kernel_client::CorrectedScoring> for CorrectedScoring {
     fn from(part: kernel_client::CorrectedScoring) -> Self {
         match part {
@@ -180,7 +273,9 @@ impl From<kernel_client::ContentDifferenceKind> for ContentDifferenceKind {
     description = "Each item that the test of a published or closed examination presents whose latest version is later \
                    than the one that scores it there and has another document, and the test where the scoring of its \
                    latest version differs from the one in force; the latest stored first, a page at a time. Each has \
-                   what a rescoring of the examination with that version would be refused for.",
+                   what a rescoring of the examination with that version would be refused for. Before them the first \
+                   page holds, beside its `limit`, each item that is annulled in another examination, in a version no \
+                   earlier than the one that scores this examination, and not annulled here, the last annulled first.",
     params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
     responses(
         (status = 200, description = "A page of the corrected content", body = Page<CorrectedContent>),
@@ -224,11 +319,18 @@ pub(crate) async fn list(
     .await?;
     let is_engine_scored =
         outcomes::are_from_an_engine(&state, &client, organization, &examination).await?;
+    let annulled = if page.cursor().is_none() {
+        last_of_each(annulled_elsewhere::list(&state, &client, organization, &examination).await?)
+    } else {
+        Vec::new()
+    };
+    let annulled = (annulled.into_iter())
+        .map(|annulment| CorrectedContent::annulled(annulment, is_engine_scored));
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let stored: Vec<String> = corrected.data.iter().flat_map(stored_as).collect();
     let storers = list_storers(&mut transaction, &stored).await?;
     transaction.commit().await?;
-    let data = corrected
+    let later = corrected
         .data
         .into_iter()
         .zip(0..)
@@ -239,11 +341,7 @@ pub(crate) async fn list(
                 .cloned()
                 .flatten(),
             id: content.id.to_string(),
-            kind: if content.kind == kernel_client::CorrectedKind::Test {
-                CorrectedKind::Test
-            } else {
-                CorrectedKind::Item
-            },
+            kind: CorrectedKind::of(content.kind),
             leaves_engine_score: is_engine_scored
                 && (content.items.as_ref()).is_none_or(|items| !items.is_empty()),
             title: content.title,
@@ -264,14 +362,88 @@ pub(crate) async fn list(
                     place: difference.place,
                 })
                 .collect(),
-        })
-        .collect();
+            annulled_in: None,
+        });
     Ok(Json(Page {
-        data,
+        data: annulled.chain(later).collect(),
         next_cursor: corrected
             .next_cursor
             .map(|cursor| cursor.as_str().to_owned()),
     }))
+}
+
+/// The first of `annulments` for each item.
+fn last_of_each(mut annulments: Vec<AnnulledElsewhere>) -> Vec<AnnulledElsewhere> {
+    let mut met = HashSet::new();
+    annulments.retain(|annulment| met.insert(annulment.item.clone()));
+    annulments
+}
+
+/// What was corrected since `examination`, of `organization`, or annulled in
+/// another, and is not in force there, each once: the items
+/// annulled, and then the [`NAMED`] others stored last.
+pub(super) async fn list_not_taken_over(
+    state: &ApiState,
+    organization: OrganizationId,
+    examination: &Examination,
+) -> Result<Vec<NotTakenOver>, ApiError> {
+    let Some(delivery) = &examination.delivery else {
+        return Ok(Vec::new());
+    };
+    let client = kernel::client(state, organization).await?;
+    let query = ListQuery {
+        limit: Some(NAMED),
+        cursor: None,
+    };
+    let corrected = async {
+        let corrected = client.list_corrected_content(delivery, &query).await;
+        corrected.map_err(|error| kernel::failure(&error))
+    };
+    let annulled = annulled_elsewhere::list(state, &client, organization, examination);
+    let (annulled, corrected) = tokio::try_join!(annulled, corrected)?;
+    let annulled = last_of_each(annulled)
+        .into_iter()
+        .map(|annulment| NotTakenOver {
+            id: annulment.item.to_string(),
+            kind: CorrectedKind::Item,
+            title: Some(annulment.title),
+            annulled: true,
+        });
+    let later = corrected.data.into_iter().map(|content| NotTakenOver {
+        id: content.id.to_string(),
+        kind: CorrectedKind::of(content.kind),
+        title: Some(content.title),
+        annulled: false,
+    });
+    let mut met = HashSet::new();
+    Ok(annulled
+        .chain(later)
+        .filter(|content| met.insert(content.id.clone()))
+        .collect())
+}
+
+/// Whether a later version of `item` than the one that scores it in `delivery`
+/// is stored, with another document, as `client` reads it.
+pub(super) async fn is_corrected(
+    client: &Client,
+    delivery: &DeliveryId,
+    item: &ItemId,
+) -> Result<bool, RequestError> {
+    let mut cursor = None;
+    loop {
+        let query = ListQuery {
+            limit: None,
+            cursor: cursor.as_ref(),
+        };
+        let page = client.list_corrected_content(delivery, &query).await?;
+        if (page.data.iter()).any(|content| content.id.to_string() == item.as_str()) {
+            return Ok(true);
+        }
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            return Ok(false);
+        }
+    }
 }
 
 /// Of each place of `corrected` whose version a rescoring of `examination`, of

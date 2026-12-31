@@ -61,6 +61,7 @@ use crate::marking::settings::{self, MarkingSettings, StatedSettings};
 use crate::outages::KernelOutage;
 use crate::records::AuditRecord;
 use crate::records::event_type::EventType;
+use crate::results::annulled_elsewhere::{self, AnnulledElsewhere};
 use crate::results::rescoring_changes::{EndedRescoring, load_ended};
 use crate::results::rescorings::{ReplacedItem, Rescored, load_rescored};
 use crate::results::right_answers;
@@ -214,7 +215,7 @@ pub(crate) struct ExaminationView {
     config_key: Option<String>,
     /// The outages of the kernel between its `opens_at` and its close, in
     /// which the time of every attempt stood still, the earliest first; absent
-    /// when there was none, and in a list.
+    /// when there was none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     outages: Vec<KernelOutage>,
@@ -729,9 +730,9 @@ pub(crate) struct ExaminationFilter {
     /// With `true`, only the examinations that await something of the staff
     /// that the request's scopes read: an entry that waits; a response to
     /// mark, with `marks:write`; or, with `results:read`, the release of a
-    /// closed examination whose candidates read something of their results,
-    /// or cohort scores whose last computation was refused. With `false`,
-    /// only the others.
+    /// closed examination whose candidates read something of their results, a
+    /// key in doubt, or cohort scores whose last computation was refused. With
+    /// `false`, only the others.
     #[param(value_type = Option<bool>, nullable = false)]
     awaiting: Option<String>,
     /// The order of the examinations, `oldest` first when omitted.
@@ -1078,9 +1079,9 @@ pub(crate) struct ExaminationInFull {
     #[schema(required = false, nullable = false)]
     cohort_scoring: Option<CohortScoringView>,
     /// Whether its right answers are being counted, for a request with
-    /// `results:read`, once it is closed and staff release its results: the
-    /// count of a release names no question until they are. `false` where it
-    /// would name none, as of fewer than 30 candidates.
+    /// `results:read`, once it is closed: the count of a release names no
+    /// question until they are. `false` where it would name none, as of fewer
+    /// than 30 candidates.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     counting_right_answers: Option<bool>,
@@ -1093,8 +1094,9 @@ pub(crate) struct ExaminationInFull {
     last_rescoring: Option<EndedRescoring>,
     /// The other examinations, published or closed, that can present items
     /// of its test version, whatever their test: the 20 that open last, the
-    /// last first; absent when the kernel does not describe its test version
-    /// within 1 second.
+    /// last first, after those in which an item of a draft is annulled; absent
+    /// when the kernel does not describe its test version within 1 second, or,
+    /// of a draft, does not say within another which items are annulled.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, max_items = 20)]
     shared_items: Option<Vec<SharedItems>>,
@@ -1139,6 +1141,25 @@ async fn test_description(
     }
     let (reading, settings) = (state.clone(), examination.settings.clone());
     let read = async move { read_description(&reading, organization, &settings).await };
+    soon(state, read).await
+}
+
+/// The questions of `examination`, of `organization`, that are annulled in
+/// another, or `None` when it is no draft, or the kernel does not say so
+/// [`soon`].
+async fn annulled_items(
+    state: &ApiState,
+    organization: OrganizationId,
+    examination: &Examination,
+) -> Option<Vec<AnnulledElsewhere>> {
+    if examination.state != ExaminationState::Draft {
+        return None;
+    }
+    let (reading, draft) = (state.clone(), examination.clone());
+    let read = async move {
+        let client = kernel::client(&reading, organization).await?;
+        annulled_elsewhere::list(&reading, &client, organization, &draft).await
+    };
     soon(state, read).await
 }
 
@@ -1198,10 +1219,18 @@ impl OfTest {
         transaction: &mut PgConnection,
         held: &[Scope],
         (examination, rooms): (&Examination, Option<&Coverage>),
-        described: &ContentDescription,
+        (described, annulled): (&ContentDescription, Option<&[AnnulledElsewhere]>),
     ) -> Result<Self, sqlx::Error> {
         let reads_content = held.contains(&Scope::ContentRead);
-        let shared = shared_items::list(transaction, examination, described, reads_content).await?;
+        // A draft is published on what is said of its items, which is thus said
+        // whole or not at all.
+        let is_told = examination.state != ExaminationState::Draft || annulled.is_some();
+        let shared = if is_told {
+            let named = reads_content;
+            Some(shared_items::list(transaction, examination, described, annulled, named).await?)
+        } else {
+            None
+        };
         let reads_candidates = held.contains(&Scope::CandidatesRead);
         let rooms = rooms.filter(|_| reads_candidates);
         let Told {
@@ -1211,7 +1240,7 @@ impl OfTest {
         } = entry_times::tell(transaction, examination, described, rooms).await?;
         let needs = CandidateNeeds::in_examination(transaction, examination, described).await?;
         Ok(Self {
-            shared_items: Some(shared),
+            shared_items: shared,
             maximum_seconds,
             cut_short,
             longer_times: reads_candidates.then_some(longer_times),
@@ -1298,12 +1327,19 @@ pub(crate) async fn get(
     let client = client.as_ref();
     let described = test_description(&state, organization, &found).await;
     let last_rescoring = load_ended((&state, client), organization, &held, &found).await?;
+    let annulled = annulled_items(&state, organization, &found).await;
     let of_test = match &described {
         Some(described) => {
             let mut transaction = organization_transaction(state.pool(), organization).await?;
             // Where no candidate has a room, none may take longer in one.
             let rooms = (counted.keys().any(Option::is_some)).then_some(&covered);
-            let read = OfTest::load(&mut transaction, &held, (&found, rooms), described).await?;
+            let read = OfTest::load(
+                &mut transaction,
+                &held,
+                (&found, rooms),
+                (described, annulled.as_deref()),
+            )
+            .await?;
             transaction.commit().await?;
             read
         }

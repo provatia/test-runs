@@ -69,7 +69,6 @@ preloadWhenNeared((path, language) => {
   void LOADING_THE_PLAYER.get(screenAt(path)?.screen ?? "")?.(language);
 });
 
-/** The screens of the area. */
 export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
   "/examinations": (_, { scopes }) =>
     scopes.includes("examinations:read") ? (

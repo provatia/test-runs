@@ -121,6 +121,13 @@ What a button opens over the page SHALL be seen whole wherever the window is as 
 - **WHEN** a coordinator chooses the test of an examination among ten
 - **THEN** the list ends in the middle of the eighth
 
+### Requirement: Quick answers without a flash
+Rows that are asked for anew, and a form that is being saved, SHALL fade only once their answer has been awaited for 220 milliseconds, also where the system of the staff member asks for less motion.
+
+#### Scenario: Quick answer where less motion is asked for
+- **WHEN** a staff member whose system requests reduced motion searches a list, and the answer comes within 200 milliseconds
+- **THEN** the rows shown before do not change their colours until the new ones stand in their place
+
 ### Requirement: Localisation
 The staff interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the locale the staff member chose, which it keeps with the staff member, otherwise the first language of the browser for which a locale exists, otherwise English. It SHALL state a page's language before it draws the page. Its own words inside a question, a passage, or an answer SHALL state its language, as WCAG 2.2 success criterion 3.1.2 Language of Parts requires.
 

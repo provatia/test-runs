@@ -54,9 +54,6 @@ CREATE INDEX responses_item ON responses (organization_id, examination_id, item_
 CREATE INDEX responses_unsettled ON responses (organization_id, examination_id)
     WHERE state <> 'settled';
 CREATE INDEX responses_entry ON responses (organization_id, entry_id);
--- The attempts whose result is not what the kernel holds, which are few.
-CREATE INDEX responses_reopened ON responses (organization_id, attempt_id)
-    WHERE scored AND state <> 'settled' AND state <> 'settling';
 -- The queue looks for those whose scores the kernel is to be sent.
 CREATE INDEX responses_scores_due ON responses (organization_id, scores_due_at)
     WHERE scores_due_at IS NOT NULL;

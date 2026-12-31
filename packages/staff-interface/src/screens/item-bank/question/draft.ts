@@ -66,7 +66,6 @@ export function changeKey(id: string): string {
   return `change of ${id}`;
 }
 
-/** A question as it is written. */
 export interface Draft extends Asked {
   /** What candidates read before the question, as markup; empty for none. */
   readonly instructions: string;
@@ -116,7 +115,7 @@ export function questionsIn(draft: Draft): number {
     : (draft.questions ?? 1);
 }
 
-/** The title that `question` has where its author stated none. */
+/** The title that `asked` has where its author stated none. */
 function madeTitle(asked: Asked): string | undefined {
   const [{ text }, ...parts] = textsOf(asked);
   return titleFor(
@@ -143,7 +142,7 @@ function namesIn(question: Question): readonly string[] {
 
 /** Whether nobody finds `draft` in a list, unless it was given a title. */
 function isNameless(draft: Asked): boolean {
-  // A title is made of a word, or of a picture that is described.
+  // Without a word, a picture that is described or a sign makes the title.
   return !hasWords(draft.text) && madeTitle(draft) === undefined;
 }
 

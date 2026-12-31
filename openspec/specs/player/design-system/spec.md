@@ -123,11 +123,15 @@ Every component SHALL be operable by touch and pointer, and every drag operation
 - **THEN** the two points are joined by a straight segment without any drag
 
 ### Requirement: Reduced motion
-When the candidate's system requests reduced motion, the player SHALL make no animated transition.
+When the candidate's system requests reduced motion, the player SHALL make no animated transition. The word that a part of the content is loading SHALL appear as late as without the request, so that it does not flash on a fast network.
 
 #### Scenario: Reduced motion
 - **WHEN** the candidate's system requests reduced motion and the candidate moves to the next item
 - **THEN** the player shows the next item with no animated transition
+
+#### Scenario: Word of waiting where less motion is asked for
+- **WHEN** the candidate's system requests reduced motion and the font of a formula is still loading
+- **THEN** the formula's place says so after 220 milliseconds, with no animated transition, and not before
 
 ### Requirement: Interface text in its own direction
 On a page, or in content, laid out right to left, the player SHALL show each text of its interface in the order of the language it is written in, with the number it begins with, a name of the content in it, and the punctuation it ends with in their places.

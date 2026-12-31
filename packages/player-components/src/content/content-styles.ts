@@ -44,8 +44,8 @@ export const CONTENT_STYLES = [
     .provatia-awaited {
       background: var(--provatia-semantic-color-surface-default);
       color: var(--provatia-semantic-color-text-muted);
-      animation: provatia-awaited
-        var(--provatia-semantic-motion-duration-arrival) step-end;
+      animation: var(--provatia-semantic-motion-duration-wait) provatia-awaited
+        step-end;
     }
     @keyframes provatia-awaited {
       from {

@@ -13,6 +13,10 @@ const ENGLISH = {
   toPass: "To pass, at least",
   /** A test part whose title is not known, by its place in the test. */
   part: (number: number) => `Part ${String(number)}`,
+  wrongAnswers: "Wrong answers",
+  /** What they cost, in the parts `where` if not in each. */
+  takePoints: (where: string | undefined, sparesBlanks: boolean) =>
+    `Can take points away${where === undefined ? "" : ` in ${where}`}.${sparesBlanks ? " A question left unanswered takes none." : ""}`,
   startBy: "Start by",
   attempt: "Attempt",
   attemptOf: (number: number, limit: number) =>
@@ -48,6 +52,9 @@ export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
     questions: "Soal",
     toPass: "Batas lulus",
     part: (number) => `Bagian ${String(number)}`,
+    wrongAnswers: "Jawaban salah",
+    takePoints: (where, sparesBlanks) =>
+      `Bisa mengurangi poin${where === undefined ? "" : ` di ${where}`}.${sparesBlanks ? " Soal yang tidak dijawab tidak mengurangi poin." : ""}`,
     startBy: "Mulai paling lambat",
     attempt: "Kesempatan",
     attemptOf: (number, limit) => `${String(number)} dari ${String(limit)}`,

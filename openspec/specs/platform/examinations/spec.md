@@ -398,7 +398,7 @@ With each examination it lists, and with one read alone, the assessment platform
 - **THEN** the first answer says that no access code of it was used, and the second that one was
 
 ### Requirement: What an examination awaits
-With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`); to a request with `marks:write`, that of its responses that await a mark, or, without `marks:read`, of those its marker may mark; and to one with `results:read`, that of its completed entries whose results are not released, and of those not final.
+With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`); to a request with `marks:write`, that of its responses that await a mark, or, without `marks:read`, of those its marker may mark; and to one with `results:read`, those of its completed entries not released, of those not final, and of its keys in doubt.
 
 #### Scenario: What an invigilator is told
 - **WHEN** a staff member holding only the invigilator role lists the examinations that await something in an organisation in which an entry of the first waits, a response of the second awaits a mark, and the results of the closed third are not released
@@ -452,3 +452,14 @@ With an examination read alone, the assessment platform SHALL return, for each o
 #### Scenario: Items that many examinations can present
 - **WHEN** an administrator reads an examination, and 99 others can present items of its test version
 - **THEN** it names the 20 of them that open last, the last first
+
+### Requirement: Shared items annulled in another examination
+Of a draft, each examination returned as sharing items with it SHALL say how many of these are annulled there ("Questions annulled in another examination" of `specs/platform/rescoring`), and, only to a request that also has `content:read`, their titles. Those in which one is annulled SHALL come before the others. A draft whose shared items cannot be told with this SHALL be returned without them.
+
+#### Scenario: Question annulled in the morning
+- **WHEN** an administrator annuls "Question 4" in the morning examination, and reads the draft of the afternoon examination, which shares 6 items with it
+- **THEN** the draft names the morning examination with 6 shared items, 1 of them annulled, "Question 4"
+
+#### Scenario: Annulled question read by an invigilator
+- **WHEN** a staff member holding only the invigilator role reads the same draft
+- **THEN** it names the morning examination with 1 item annulled, and no title of it

@@ -17,6 +17,7 @@ import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
 import {
   FOLLOWED_AFTER_MILLISECONDS,
+  needsKeysChecked,
   needsNobody,
   shownOpening,
   shownOpenTimes,
@@ -46,6 +47,7 @@ function Standing({
     closes_at: closes,
     entries_waiting: waiting,
     responses_to_mark: toMark = 0,
+    keys_in_doubt: doubted = 0,
     cohort_scores_refused: refused,
   } = examination;
   const when = shownOpenTimes(examination, areaStrings, language);
@@ -62,6 +64,11 @@ function Standing({
               <Highlight>{words.waiting(waiting)}</Highlight>{" "}
             </>
           )}
+          {doubted === 0 ? null : (
+            <>
+              <Highlight>{words.keysInDoubt(doubted)}</Highlight>{" "}
+            </>
+          )}
           {shownOpening(closes, areaStrings, language)}
         </>
       );
@@ -71,6 +78,8 @@ function Standing({
       return refused === undefined
         ? when
         : words.cohortRefused(areaStrings.results.cohort.refusals[refused]);
+    case "checking":
+      return <Highlight>{words.keysInDoubt(doubted)}</Highlight>;
     case "releasing":
     case "awaiting":
       return shownResults(examination, areaStrings);
@@ -137,6 +146,9 @@ function StageLink({
       if (enters && !examination.codes_used) {
         return link("/access-codes", words.shareCodes);
       }
+      if (needsKeysChecked(examination)) {
+        return link("/results", words.checkKeys);
+      }
       return needsNobody(examination)
         ? scopes.includes("results:read")
           ? link("/results", words.results, "text")
@@ -158,6 +170,8 @@ function StageLink({
       );
     case "releasing":
       return link("/results", words.release);
+    case "checking":
+      return link("/results", words.checkKeys);
     case "awaiting":
     case "done":
       return scopes.includes("results:read")
@@ -207,7 +221,6 @@ function FirstStep({
   );
 }
 
-/** The screen of the list, for a staff member whose scopes are `scopes`. */
 export function Examinations({
   scopes,
 }: {
@@ -258,11 +271,13 @@ export function Examinations({
     [...open.values()]
       .filter((examination) => stages.includes(stageOf(examination)))
       .toSorted(byOpening);
+  const isLeftAlone = (examination: ListedExamination) =>
+    needsNobody(examination) && !needsKeysChecked(examination);
   const now = [
-    ...at("running").filter((each) => !needsNobody(each)),
+    ...at("running").filter((each) => !isLeftAlone(each)),
     ...at("scoring"),
-    ...at("marking", "releasing", "awaiting", "done"),
-    ...at("running").filter(needsNobody),
+    ...at("marking", "releasing", "checking", "awaiting", "done"),
+    ...at("running").filter(isLeftAlone),
   ];
   // One button of the screen is filled: that of the first who wait.
   const job = now.find((examination) => isAwaiting(examination, scopes))?.id;

@@ -344,6 +344,10 @@ The table SHALL name an option by the label its candidate saw, where every candi
 - **WHEN** the gaps of "Mars … red and … two moons.", whose lists "is" and "are", and "have" and "has", both name their choices `A` and `B`, are answered with "is" and "has"
 - **THEN** the answer is `is; has`, also where the identifier of the second gap comes before that of the first
 
+#### Scenario: Option that holds a table
+- **WHEN** every candidate saw the options A and B of an imported question, the first of which holds a table, in one order, and one chose the first
+- **THEN** the answer is `A`
+
 #### Scenario: Answers after a correction that moves the options
 - **WHEN** a candidate chose "Saturn", which they saw as D, and the question is rescored with a version in which "Saturn" is right and stands first
 - **THEN** the answer and the right answer are both `D`

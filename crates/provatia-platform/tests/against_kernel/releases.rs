@@ -193,7 +193,8 @@ async fn a_release_is_counted_before_it_is_made() {
 
     assert_eq!(released.status(), StatusCode::OK);
     let released: Value = released.json();
-    let counts = |releasable: &Value, not_final: i32, released: i32| {
+    // Whether the answers are counted by then decides what is not checked.
+    let counts = |of: &Value, releasable: &Value, not_final: i32, released: i32| {
         json!({
             "releasable": releasable.as_array().map_or(0, Vec::len),
             "releasable_entries": releasable,
@@ -202,11 +203,15 @@ async fn a_release_is_counted_before_it_is_made() {
             "released": released,
             "results": 3,
             "not_rescored": 0,
-            "least_right": [],
+            "keys_to_check": [],
+            "keys_unchecked": of["keys_unchecked"],
+            "keys_counted": of["keys_counted"],
+            "wrong_options_lead": false,
+            "corrected_content": [],
         })
     };
-    assert_eq!(before, counts(&released["released"], 1, 0));
-    assert_eq!(after, counts(&json!([]), 1, 2));
+    assert_eq!(before, counts(&before, &released["released"], 1, 0));
+    assert_eq!(after, counts(&after, &json!([]), 1, 2));
 }
 
 /// Writes `new` in the place of `old` in each of `files` whose path begins
@@ -261,18 +266,21 @@ async fn a_wrong_key_is_named_before_the_release_until_a_rescoring_corrects_it()
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
     assert_eq!(published.close().await.status(), StatusCode::OK);
-    let least_right = async || {
+    let keys_to_check = async || {
         work_done(&published.instance, "right_answers").await;
         let path = format!("/v1/examinations/{}/release", published.examination);
-        published.instance.read(&path, &administrator).await["least_right"].clone()
+        published.instance.read(&path, &administrator).await["keys_to_check"].clone()
     };
-    let largest = |least_right: &Value, right: (&str, u32), wrong: (&str, u32)| {
+    let largest = |counted: &Value, right: (&str, u32), wrong: (&str, u32)| {
         json!({
             "number": 2,
             "opened": 30,
             "right": right.1,
+            "key_doubted": right.1 < wrong.1,
+            "corrected": false,
             "question": {
-                "item": least_right["question"]["item"],
+                "item": counted["question"]["item"],
+                "version": counted["question"]["version"],
                 "title": "Largest planet",
                 "key": { "text": right.0, "chosen": right.1 },
                 "most_chosen_wrong": { "text": wrong.0, "chosen": wrong.1 },
@@ -280,7 +288,7 @@ async fn a_wrong_key_is_named_before_the_release_until_a_rescoring_corrects_it()
         })
     };
 
-    let counted = least_right().await;
+    let counted = keys_to_check().await;
     assert_eq!(
         counted[0],
         largest(&counted[0], ("Jupiter", 1), ("Venus", 29))
@@ -291,7 +299,7 @@ async fn a_wrong_key_is_named_before_the_release_until_a_rescoring_corrects_it()
     let key = ("ChoiceC</qti-value>", "ChoiceA</qti-value>");
     replace_in(&mut files, "items/item-2.xml", key);
     rescore_with(&published, &administrator, &files, "largest-planet").await;
-    let counted = least_right().await;
+    let counted = keys_to_check().await;
     assert_eq!(counted[0]["right"], 20);
     assert_eq!(
         counted[1],
