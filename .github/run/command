@@ -1,0 +1,12 @@
+a=0
+case $SHARD in
+1) cargo clippy --locked --package provatia-kernel --package provatia-platform --all-targets -- -D warnings || a=1 ;;
+2) cargo test --locked --no-fail-fast --package provatia-kernel --package provatia-platform || a=1 ;;
+3) scripts/test-with-kernel.sh crates/provatia-platform || a=1 ;;
+4) pnpm build || a=1; pnpm check || a=1 ;;
+5) sed -i "s/if error.is_refused_with(&ProblemCode::NotFound) {/if false \&\& error.is_refused_with(\&ProblemCode::NotFound) {/" crates/provatia-platform/src/examinations/offered_test.rs
+   sed -i "s/Err(error) if error.is_refusal() => return Ok(()),/Err(error) if false \&\& error.is_refusal() => return Ok(()),/" crates/provatia-platform/src/results/rescorings.rs
+   git diff --stat
+   if scripts/test-with-kernel.sh cargo test --locked --no-fail-fast --package provatia-platform --test against_kernel -- a_test_version_that_the_item_bank_lacks a_rescoring_of_an_ability_names; then echo "PASSED WITHOUT THE MEND"; a=1; fi ;;
+esac
+exit $a
