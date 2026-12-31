@@ -155,6 +155,14 @@ async fn everyone_given_an_annulled_question_has_its_points_until_a_version_scor
     );
     ended(&rescored, 1).await;
 
+    let recorded = async || -> Vec<Value> {
+        let mut events = rescored_events(published).await;
+        (events.iter_mut())
+            .map(|event| event["accepted_rescorings"].take())
+            .collect()
+    };
+    let annulled = json!({ "item": item, "annulled": true });
+    assert_eq!(recorded().await, [json!([annulled])]);
     assert_eq!(rescored.scores().await, [(5.0, 2), (5.0, 2)]);
     assert_eq!(rescored.ranks().await, [1, 1]);
     for (entry, _) in &published.codes {
@@ -208,6 +216,12 @@ async fn everyone_given_an_annulled_question_has_its_points_until_a_version_scor
     assert_eq!(accepted.status(), StatusCode::ACCEPTED);
     ended(&rescored, 2).await;
 
+    let (_, version) = &corrected;
+    let replaced = json!({ "item": item, "version": version });
+    assert_eq!(
+        recorded().await,
+        [json!([annulled]), json!([annulled, replaced])]
+    );
     assert_eq!(rescored.scores().await, [(5.0, 3), (0.0, 3)]);
     assert_eq!(rescored.ranks().await, [1, 2]);
     for result in rescored.results().await {

@@ -168,9 +168,7 @@ const Need = memo(function Need({
       }
     >
       {reference}
-      {entry.room === null
-        ? null
-        : `, ${areaStrings.examinations.inRoom(entry.room)}`}
+      {entry.room === null ? null : `, ${entry.room}`}
       {!isOpen
         ? null
         : `, ${
@@ -245,15 +243,18 @@ export function Needs({
     [onServed],
   );
 
-  /** The control of the list used last, while the focus is not elsewhere. */
-  const used = useRef<{ readonly control: Element; readonly row: Element }>(
-    null,
-  );
+  /**
+   * The control used last, while the focus is not elsewhere, with its row,
+   * which the button that admits everyone has none of.
+   */
+  const used = useRef<{
+    readonly control: Element;
+    readonly row: Element | null;
+  }>(null);
   const use = ({ target }: SyntheticEvent) => {
     const control =
       target instanceof Element ? target.closest("a, button") : null;
-    const row = control?.closest("li") ?? null;
-    used.current = control === null || row === null ? null : { control, row };
+    used.current = control && { control, row: control.closest("li") };
   };
   // A button goes as its candidate is served, by whoever, and the focus goes
   // on to the next who needs the invigilator, but not for who has gone on

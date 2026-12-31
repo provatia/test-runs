@@ -6,6 +6,7 @@ import {
   chromiumRefusingAutoplay,
   chromiumWithMicrophone,
   everyEngine,
+  firefoxWithoutSpeakers,
 } from "@provatia/browser-testing/vitest-browser";
 import { MANAGEMENT_COMMANDS } from "@provatia/kernel-testing/commands";
 import { KERNEL_SETUP } from "@provatia/kernel-testing/setup";
@@ -86,6 +87,13 @@ export default defineConfig({
           browser: chromiumRefusingAutoplay(),
         },
       })),
+      {
+        test: {
+          name: "without-speakers",
+          include: ["test/without-speakers/*.test.ts"],
+          browser: firefoxWithoutSpeakers(),
+        },
+      },
       {
         test: {
           name: "microphone-refused",

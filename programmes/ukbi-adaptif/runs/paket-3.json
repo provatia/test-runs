@@ -19,7 +19,8 @@
       "input": { "type": "endTestPart" },
       "expect": {
         "test": {
-          "position": { "testPart": "menulis", "item": "MENULIS_1-01" }
+          "position": { "testPart": "menulis", "item": "MENULIS_1-01" },
+          "remaining": { "menulis": 2100 }
         }
       }
     },
@@ -36,7 +37,8 @@
       "input": { "type": "endTestPart" },
       "expect": {
         "test": {
-          "position": { "testPart": "berbicara", "item": "BERBICARA_1-01" }
+          "position": { "testPart": "berbicara", "item": "BERBICARA_1-01" },
+          "remaining": { "berbicara": 1500 }
         }
       }
     },

@@ -1,10 +1,9 @@
-//! Storing a package that was read in a new root, in one transaction: its
-//! documents as versions of their content objects, its parts, its assets,
-//! and what its tests pin.
+//! Storing a package that was read in a new root, in one transaction: each of
+//! its documents that is not as the tenant has it already as a version of its
+//! content object, its assets, and what its tests pin.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use axum::body::Bytes;
 use provatia_qti::Identifier;
 use provatia_qti_package::{
     MANIFEST, ModuleLocations, Package, PackagePath, PackagedFile, PackagedTest,
@@ -13,14 +12,14 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::batches;
-use super::reading::{PackagedDocument, Reached, ReadPackage};
+use super::reading::{PackagedDocument, Reached, ReadPackage, StoredText};
 use crate::api::blocking;
 use crate::api::problem::ApiError;
 use crate::content::assets::{self, NewAsset};
 use crate::content::pins::{self, PinnedItem, Pins};
 use crate::content::roots::PathHolder;
 use crate::content::versions::{self, NewObject, NewVersion, NumberedVersion};
-use crate::content::{Location, modules, parts, roots, section_files, test_content, topics};
+use crate::content::{Location, modules, roots, section_files, test_content, topics};
 use crate::database::Transaction;
 use crate::id::{ContentId, ItemId, RootId, TenantId, TestId};
 use crate::storage::AssetObject;
@@ -34,6 +33,13 @@ const MAX_STATEMENT_BYTES: u64 = 8 * 1024 * 1024;
 /// its identifiers, its digest, and its numbers together.
 const ROW_BYTES: u64 = 128;
 
+/// The version that each document of a package is, by path, and the paths of
+/// those that the import stores.
+type Stored<'p> = (
+    &'p BTreeMap<PackagePath, (Uuid, i32)>,
+    &'p BTreeSet<&'p PackagePath>,
+);
+
 /// The storing of a package in a new root.
 pub(super) struct Storing {
     pub(super) tenant: TenantId,
@@ -41,9 +47,8 @@ pub(super) struct Storing {
 }
 
 impl Storing {
-    /// Stores the package `read`: the root, its manifest, its parts, its
-    /// assets, whose bytes `objects` holds by digest, its documents, and
-    /// what its tests pin.
+    /// Stores the package `read`: the root, its manifest, its assets, whose
+    /// bytes `objects` holds by digest, its documents, and what its tests pin.
     pub(super) async fn store(
         &self,
         transaction: &mut Transaction,
@@ -52,7 +57,8 @@ impl Storing {
     ) -> Result<(), ApiError> {
         let (tenant, root) = (self.tenant, self.root);
         roots::insert(transaction, tenant, root).await?;
-        let manifest = stored_texts(&read.package, [MANIFEST]).await?.concat();
+        let manifest = StoredText::of(&read.package, MANIFEST, None)?;
+        let manifest = stored_texts(vec![manifest]).await?.concat();
         insert_import(transaction, tenant, root, &manifest).await?;
         let assets = new_assets(read, objects)?;
         let text = |asset: &NewAsset<'_>| {
@@ -62,26 +68,43 @@ impl Storing {
         for batch in statements(&assets, text) {
             assets::insert(transaction, tenant, root, batch).await?;
         }
-        let versions = self.number_documents(transaction, &read.documents).await?;
-        let parts = read
-            .parts
-            .iter()
-            .map(|(path, _)| (path.as_str(), PathHolder::Part));
+        let next = self.number_documents(transaction, &read.documents).await?;
+        let unchanged = self.unchanged(transaction, read, &next).await?;
+        let versions = next.into_iter().enumerate().map(|(place, (id, next))| {
+            let unchanged = unchanged.get(&place).copied();
+            (id, unchanged.unwrap_or(next))
+        });
+        let versions: Vec<(Uuid, i32)> = versions.collect();
         let assets = assets.iter().map(|asset| {
             (
                 asset.path,
                 PathHolder::Asset(assets::id_at(root, asset.path)),
             )
         });
-        let documents = read.documents.iter().zip(&versions);
-        let documents =
-            documents.map(|(document, (id, _))| (document.path.as_str(), PathHolder::Content(*id)));
-        let holders: Vec<(&str, PathHolder)> = parts.chain(assets).chain(documents).collect();
+        let documents = read.documents.iter().zip(&versions).enumerate();
+        let documents = documents.map(|(place, (document, (id, version)))| {
+            let holder = if unchanged.contains_key(&place) {
+                PathHolder::Unchanged(*id, *version)
+            } else {
+                PathHolder::Content(*id)
+            };
+            (document.path.as_str(), holder)
+        });
+        let holders: Vec<(&str, PathHolder)> = assets.chain(documents).collect();
         for batch in statements(&holders, |(path, _)| path.len()) {
             roots::insert_paths(transaction, tenant, root, batch).await?;
         }
-        self.store_parts(transaction, read).await?;
-        self.store_versions(transaction, read, &versions).await?;
+        let new: Vec<(&PackagedDocument, (Uuid, i32))> = read
+            .documents
+            .iter()
+            .zip(versions.iter().copied())
+            .enumerate()
+            .filter(|(place, _)| !unchanged.contains_key(place))
+            .map(|(_, stored)| stored)
+            .collect();
+        self.store_versions(transaction, &read.package, &new)
+            .await?;
+        let new: BTreeSet<&PackagePath> = new.iter().map(|(document, _)| &document.path).collect();
         let topics: Vec<(Uuid, &str)> = read
             .documents
             .iter()
@@ -94,19 +117,19 @@ impl Storing {
             .map(|document| document.path.clone())
             .zip(versions)
             .collect();
-        self.store_modules(transaction, &read.package, &stored)
+        self.store_modules(transaction, &read.package, (&stored, &new))
             .await?;
-        self.store_pins(transaction, &read.package, &stored).await?;
+        self.store_pins(transaction, &read.package, (&stored, &new))
+            .await?;
         // Last, since no other request gives a topic until this one ends.
         let batches = statements(&topics, |(_, topic)| 2 * topic.len());
         topics::give_missing(transaction, tenant, &batches).await?;
         Ok(())
     }
 
-    /// The content object and the number of the version that each of
-    /// `documents` is stored as, in their order: the next version of the
-    /// object of its kind with its QTI identifier, or the first of a new
-    /// object, which is stored.
+    /// The content object of each of `documents`, in their order, that of its
+    /// kind with its QTI identifier or a new one, which is stored, and the
+    /// number of its next version.
     async fn number_documents(
         &self,
         transaction: &mut Transaction,
@@ -133,47 +156,25 @@ impl Storing {
         Ok(versions.into_values().collect())
     }
 
-    /// Stores the parts of the package `read`, whose paths the root holds.
-    async fn store_parts(
-        &self,
-        transaction: &mut Transaction,
-        read: &ReadPackage,
-    ) -> Result<(), ApiError> {
-        let size = |(path, file): &(PackagePath, PackagedFile)| stored_size(path, file);
-        for batch in batches(&read.parts, MAX_STATEMENT_BYTES, size) {
-            let files: Vec<PackagedFile> = batch.iter().map(|(_, file)| file.clone()).collect();
-            let expanded: Vec<Bytes> =
-                blocking::run(move || Ok(files.iter().map(PackagedFile::bytes).collect())).await?;
-            let parts: Vec<(&str, Bytes)> = batch
-                .iter()
-                .map(|(path, _)| path.as_str())
-                .zip(expanded)
-                .collect();
-            parts::insert(transaction, self.tenant, self.root, &parts).await?;
-        }
-        Ok(())
-    }
-
-    /// Stores each document of the package `read` as the version of the
-    /// content object `versions` gives it, in their order.
+    /// Stores each of `documents`, of `package`, as the version of the content
+    /// object beside it.
     async fn store_versions(
         &self,
         transaction: &mut Transaction,
-        read: &ReadPackage,
-        versions: &[(Uuid, i32)],
+        package: &Package,
+        documents: &[(&PackagedDocument, (Uuid, i32))],
     ) -> Result<(), ApiError> {
-        let documents: Vec<(&PackagedDocument, (Uuid, i32))> = read
-            .documents
-            .iter()
-            .zip(versions.iter().copied())
-            .collect();
         let size = |(document, _): &(&PackagedDocument, (Uuid, i32))| {
-            let file = read.package.file(document.path.as_str());
-            file.map_or(0, |file| stored_size(&document.path, file))
+            let path = u64::try_from(document.path.as_str().len()).unwrap_or(u64::MAX);
+            let file = package.file(document.path.as_str());
+            let text = file.map_or(0, PackagedFile::size);
+            // The rules of a template make the text of an item longer.
+            let text = text.max(document.measure.text_bytes);
+            text.saturating_add(path).saturating_add(ROW_BYTES)
         };
-        for batch in batches(&documents, MAX_STATEMENT_BYTES, size) {
-            let paths = batch.iter().map(|(document, _)| document.path.as_str());
-            let texts = stored_texts(&read.package, paths).await?;
+        for batch in batches(documents, MAX_STATEMENT_BYTES, size) {
+            let texts = batch.iter().map(|(document, _)| document.text.clone());
+            let texts = stored_texts(texts.collect()).await?;
             let stored: Vec<NumberedVersion<'_>> = batch
                 .iter()
                 .zip(&texts)
@@ -187,7 +188,10 @@ impl Storing {
                         scorers: document.scorers.clone(),
                         document: text,
                         measure: document.measure,
-                        references: references(&read.package, &document.path),
+                        references: references(package, &document.path)
+                            .into_iter()
+                            .map(|path| path.as_str().to_owned())
+                            .collect(),
                         imported: true,
                     },
                 })
@@ -197,16 +201,17 @@ impl Storing {
         Ok(())
     }
 
-    /// Stores the module locations of the items of `package`, whose
-    /// versions `stored` holds by path.
+    /// Stores the module locations of the items of `package` at the paths
+    /// `new`, whose versions `stored` holds by path.
     async fn store_modules(
         &self,
         transaction: &mut Transaction,
         package: &Package,
-        stored: &BTreeMap<PackagePath, (Uuid, i32)>,
+        (stored, new): Stored<'_>,
     ) -> Result<(), ApiError> {
         let mut named = Vec::new();
-        for (path, item) in package.items() {
+        let items = package.items().iter();
+        for (path, item) in items.filter(|(path, _)| new.contains(path)) {
             let version = stored_version(stored, path)?;
             named.extend(item.modules.iter().map(|module| (version, module)));
         }
@@ -224,8 +229,8 @@ impl Storing {
         Ok(())
     }
 
-    /// Stores what each test of `package` pins among the versions `stored`
-    /// holds by path.
+    /// Stores what each test of `package` at the paths `new` pins among the
+    /// versions `stored` holds by path.
     ///
     /// # Errors
     ///
@@ -235,13 +240,14 @@ impl Storing {
         &self,
         transaction: &mut Transaction,
         package: &Package,
-        stored: &BTreeMap<PackagePath, (Uuid, i32)>,
+        (stored, new): Stored<'_>,
     ) -> Result<(), ApiError> {
         let mut tests = Vec::new();
         let mut items = Vec::new();
         let mut documents = Vec::new();
         let mut adaptive = Vec::new();
-        for packaged in package.tests() {
+        let packaged = package.tests().iter();
+        for packaged in packaged.filter(|test| new.contains(&test.source.path)) {
             let path = &packaged.source.path;
             let (id, version) = stored_version(stored, path)?;
             let test = (TestId::from(id), version);
@@ -305,13 +311,6 @@ fn new_assets<'r>(
         .collect()
 }
 
-/// What the row holding `file`, the file at `path`, takes of
-/// [`MAX_STATEMENT_BYTES`].
-fn stored_size(path: &PackagePath, file: &PackagedFile) -> u64 {
-    let path = u64::try_from(path.as_str().len()).unwrap_or(u64::MAX);
-    file.size().saturating_add(path).saturating_add(ROW_BYTES)
-}
-
 /// Records that the package whose manifest is `manifest` created `root`.
 async fn insert_import(
     transaction: &mut Transaction,
@@ -332,7 +331,7 @@ async fn insert_import(
 /// holds by path: the item of each item reference of the test and of the
 /// section documents it refers to, at any depth, those section documents,
 /// and the stimuli of the items.
-fn test_pins(
+pub(super) fn test_pins(
     package: &Package,
     packaged: &PackagedTest,
     stored: &BTreeMap<PackagePath, (Uuid, i32)>,
@@ -359,7 +358,10 @@ fn test_pins(
 /// The paths of the content that the document of `package` at `path` refers
 /// to: the stimuli of an item, and the items and sections of a section
 /// document.
-fn references(package: &Package, path: &PackagePath) -> BTreeSet<String> {
+pub(super) fn references<'p>(
+    package: &'p Package,
+    path: &PackagePath,
+) -> BTreeSet<&'p PackagePath> {
     let item = package.items().get(path);
     let section = package.sections().get(path);
     let stimuli = item
@@ -371,8 +373,7 @@ fn references(package: &Package, path: &PackagePath) -> BTreeSet<String> {
             .values()
             .chain(section.section_paths.values())
     });
-    let paths = stimuli.chain(members);
-    paths.map(|path| path.as_str().to_owned()).collect()
+    stimuli.chain(members).collect()
 }
 
 /// The content object and the version stored for the document at `path`.
@@ -388,37 +389,14 @@ fn stored_version(
     })
 }
 
-/// The text of each of `documents`, files of a package by their paths, which
-/// reading the package read as text, expanded off the asynchronous runtime's
-/// workers.
-async fn stored_texts(
-    package: &Package,
-    documents: impl IntoIterator<Item = &str>,
-) -> Result<Vec<String>, ApiError> {
-    let files: Vec<(String, Option<PackagedFile>)> = documents
-        .into_iter()
-        .map(|path| (path.to_owned(), package.file(path).cloned()))
-        .collect();
-    blocking::run(move || {
-        files
-            .into_iter()
-            .map(|(path, file)| {
-                file.and_then(|file| String::from_utf8(file.bytes().into()).ok())
-                    .ok_or_else(|| {
-                        ApiError::internal(
-                            "a file a package read as text is not text",
-                            [("file", json!(path))],
-                        )
-                    })
-            })
-            .collect()
-    })
-    .await
+/// Each of `texts`, read off the asynchronous runtime's workers.
+async fn stored_texts(texts: Vec<StoredText>) -> Result<Vec<String>, ApiError> {
+    blocking::run(move || texts.iter().map(StoredText::read).collect()).await
 }
 
 /// The slices of `rows` that one statement each stores, `text` giving the
 /// length of a row's texts.
-fn statements<T>(rows: &[T], text: impl Fn(&T) -> usize) -> Vec<&[T]> {
+pub(super) fn statements<T>(rows: &[T], text: impl Fn(&T) -> usize) -> Vec<&[T]> {
     batches(rows, MAX_STATEMENT_BYTES, |row| {
         u64::try_from(text(row))
             .unwrap_or(u64::MAX)

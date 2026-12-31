@@ -225,9 +225,8 @@ async fn an_outcome_scored_by_a_person_is_described_as_scored_externally() {
 }
 
 /// kernel/content-repository#Client reads a test's context variables
-/// kernel/content-repository#Client reads the items a test version pins
 #[tokio::test]
-async fn a_test_versions_description_lists_the_items_it_pins_and_their_interactions() {
+async fn a_test_versions_description_gives_its_sections_and_the_interactions_of_its_items() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
     let client = &tenant.client;
     let root = client.create_root().await;
@@ -307,14 +306,6 @@ async fn a_test_versions_description_lists_the_items_it_pins_and_their_interacti
             { "identifier": "SUBJECTS", "cardinality": "multiple", "base_type": "identifier" },
         ])
     );
-    // Each item is named by its own identifier, and not by its reference's.
-    assert_eq!(
-        description["items"],
-        json!([
-            { "qti_identifier": "q1", "title": "Red planet" },
-            { "qti_identifier": "q2", "title": "Moons" },
-        ])
-    );
     let description = description_of(client, &created[2]).await;
     assert_eq!(
         (
@@ -327,6 +318,49 @@ async fn a_test_versions_description_lists_the_items_it_pins_and_their_interacti
             &json!(["qti-text-entry-interaction"]),
             &adaptive_sections
         )
+    );
+}
+
+/// kernel/content-repository#Client reads the items a test version pins
+/// kernel/content-repository#Client reads which items of a test need a score from outside
+#[tokio::test]
+async fn a_test_versions_description_lists_the_items_it_pins_and_what_each_awaits() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let marked = text_entry_item("q2").replace(
+        "  <qti-item-body>",
+        r#"  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="5" external-scored="human"/>
+  <qti-outcome-declaration identifier="MOONS" cardinality="single" base-type="integer"/>
+  <qti-item-body>"#,
+    );
+    let further = section("further", "Moons", &item_ref("I2", "../items/q2.xml"));
+    let references =
+        item_ref("I1", "items/q1.xml") + &section_ref("further", "sections/further.xml");
+    let documents = [
+        ("items/q1.xml", item("q1", "Red planet", None)),
+        ("items/q2.xml", marked),
+        ("sections/further.xml", further),
+        ("test.xml", test("planets", &references)),
+    ];
+    let created = client.create_each(&root, documents).await;
+
+    let description = description_of(client, &created[3]).await;
+
+    // Each is named by its own identifier, and not by its reference's.
+    assert_eq!(
+        description["items"],
+        json!([
+            { "qti_identifier": "q1", "title": "Red planet" },
+            {
+                "qti_identifier": "q2",
+                "title": "Moons",
+                "externally_scored": [{
+                    "identifier": "SCORE", "cardinality": "single", "base_type": "float",
+                    "maximum": 5.0, "external_scored": "human"
+                }]
+            },
+        ])
     );
 }
 

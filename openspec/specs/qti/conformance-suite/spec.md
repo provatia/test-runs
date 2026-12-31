@@ -26,7 +26,7 @@ A fixture SHALL consist only of data and SHALL depend on no Provatia code. No ob
 
 #### Scenario: Fixture run from its data
 - **WHEN** the runner runs the fixture of a single-selection choice item (`Q-2`), whose steps begin, respond, submit, and respond again
-- **THEN** it opens a session from the item, the time, and the seed that the fixture states, and applies the four inputs in order, each at its timestamp
+- **THEN** it opens a session of the item in the fixture's directory, at the time and with the seed that the fixture states or, where it states none, those of every fixture, and applies the four inputs in order, each at its timestamp
 
 #### Scenario: Member written twice
 - **WHEN** a step of a fixture holds the member `expect` twice, or a definition of a schema the member `dependentRequired`
@@ -81,7 +81,7 @@ Each element and attribute the QTI 3.0.1 XSD admits in a document SHALL stand in
 - **THEN** the suite's check fails and names the attribute
 
 #### Scenario: Document that its fixture names nowhere
-- **WHEN** the directory of a runtime fixture holds an item that neither the fixture's file nor another of its documents names
+- **WHEN** the directory of a runtime fixture holds, beside its test, an item that neither the fixture's file nor another of its documents names
 - **THEN** the suite's check fails and names the item, which no implementation reads
 
 ### Requirement: Certification guide features

@@ -44,6 +44,14 @@ export const ENGLISH_LATER = {
     tooLong: "This comment is too long to save.",
     refused: "The comment could not be saved.",
   },
+  submission: {
+    check: "Check my answer",
+    left: (checks: number) => `Tries left: ${String(checks)}`,
+    /** Before the only try, or the last. */
+    last: "You can check it once. After that, your answer can no longer be changed.",
+    final: "Your answer can no longer be changed.",
+    checked: "Your answer is checked.",
+  },
   feedback: {
     label: "Feedback",
     close: "Continue",

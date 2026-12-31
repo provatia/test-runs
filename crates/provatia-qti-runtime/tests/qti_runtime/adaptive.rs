@@ -398,6 +398,46 @@ fn the_items_of_an_adaptive_section_of_a_nonlinear_part_close_as_it_ends() {
     }
 }
 
+/// qti/test-processing#Score of an ended adaptive section
+#[test]
+fn the_scores_of_an_ended_adaptive_section_count_before_its_simultaneous_part_ends() {
+    let content = test_with("adaptive-section/two-stages", |test| {
+        test.replace(r#""linear""#, r#""nonlinear""#)
+            .replace(r#""individual""#, r#""simultaneous""#)
+            .replace(
+                "<qti-test-part",
+                r#"<qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/><qti-test-part"#,
+            )
+            .replace(
+                "</qti-assessment-test>",
+                r#"<qti-outcome-processing><qti-set-outcome-value identifier="TOTAL"><qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum></qti-set-outcome-value></qti-outcome-processing></qti-assessment-test>"#,
+            )
+    });
+    let [s1, total] = ["S1", "TOTAL"].map(Identifier::from_static);
+    let scored = VariableValue::Single(Single::Float(1.0));
+    let stage = |session: &mut TestSession, items: &[&'static str]| {
+        let items = identifiers(items);
+        session
+            .stage(&content, at(0), &s1, &items, StageOutcomes::default())
+            .expect("the session awaits a stage of S1");
+    };
+    let mut session = TestSession::new(&content, at(0), 1);
+    stage(&mut session, &["q1", "q2"]);
+    session.begin(&content, at(0)).expect("q1 begins");
+    session
+        .respond(&content, at(0), &key("q1"), choice("B"))
+        .expect("q1 takes a response");
+    for left in ["q1", "q2"] {
+        session
+            .navigate(&content, at(0), Move::Next)
+            .unwrap_or_else(|error| panic!("{left}: {error}"));
+    }
+    assert_ne!(session.outcome(&total), Some(&scored));
+    stage(&mut session, &[]);
+    assert_eq!(standing(&session, &content).as_deref(), Some("z1"));
+    assert_eq!(session.outcome(&total), Some(&scored));
+}
+
 #[test]
 fn a_session_terminated_while_awaiting_a_stage_that_ends_its_part_restores() {
     let linear = ["linear", "individual"];

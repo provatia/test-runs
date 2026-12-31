@@ -45,7 +45,7 @@ pub(super) struct RecordMark {
     /// What the marker notes, of 1 to 2,000 characters, none a control
     /// character but tabs and line breaks. Its candidate may read it with
     /// their result where the response was taken with `comment_shown` true.
-    #[schema(required = false, min_length = 1, max_length = 2000)]
+    #[schema(required = false, nullable = false, min_length = 1, max_length = 2000)]
     pub(super) comment: Option<String>,
 }
 

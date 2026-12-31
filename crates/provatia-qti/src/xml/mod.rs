@@ -29,6 +29,8 @@ pub const XML: &str = "http://www.w3.org/XML/1998/namespace";
 pub const XSI: &str = "http://www.w3.org/2001/XMLSchema-instance";
 /// The XML Linking Language namespace, of `xlink:href`.
 pub(crate) const XLINK: &str = "http://www.w3.org/1999/xlink";
+/// The namespace of XInclude 1.0.
+const XINCLUDE: &str = "http://www.w3.org/2001/XInclude";
 
 /// The maximum nesting of elements [`parse`] reads, the root counted as
 /// one. The model's readers, validators, and writers recurse once per level,
@@ -180,13 +182,29 @@ impl Element {
     /// The diagnostic of the element where `parent` does not admit it.
     #[must_use]
     pub fn not_allowed_in(&self, parent: &Self) -> Diagnostic {
-        Diagnostic::new(
-            self.position,
-            format!(
-                "{} is not allowed here in {}",
-                self.qualified, parent.qualified
-            ),
-        )
+        self.inclusion_rejection().unwrap_or_else(|| {
+            Diagnostic::new(
+                self.position,
+                format!(
+                    "{} is not allowed here in {}",
+                    self.qualified, parent.qualified
+                ),
+            )
+        })
+    }
+
+    /// The diagnostic of the element where it includes a file by XInclude.
+    pub(crate) fn inclusion_rejection(&self) -> Option<Diagnostic> {
+        self.name.is(Some(XINCLUDE), "include").then(|| {
+            Diagnostic::new(
+                self.position,
+                format!(
+                    "{} includes a file, and a document holds all of its content itself: write \
+                     what the file holds in the place of {}",
+                    self.qualified, self.qualified
+                ),
+            )
+        })
     }
 
     /// The diagnostic of `attribute`, which the element carries and its

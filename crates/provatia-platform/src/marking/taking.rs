@@ -113,7 +113,9 @@ pub(crate) struct TakenResponse {
     #[schema(required = false, nullable = false)]
     last_mark: Option<LastMarkView>,
     /// Whether a mark of the response stands as it is recorded, so that its
-    /// marker cannot change it.
+    /// marker cannot change it, as in an examination that releases its results
+    /// at completion or lets its candidates cancel theirs, and in one with
+    /// cohort scores once a result of it is released.
     stands_at_once: bool,
     /// Whether the candidate may read the comment of the marker's mark with
     /// their result, as the examination's `marker_comments_shown` stated when
@@ -294,9 +296,9 @@ async fn shown(
     tag = "marking",
     summary = "Take the next response of an item",
     description = "Reserves to the marker for 30 minutes a response of the item, chosen at random among those that \
-                   await a mark from them, and returns it as the marker is shown it. \
-                   A response taken while the kernel does not answer stays reserved to the marker, whom taking \
-                   again gives it.",
+                   await a mark from them, and returns it as the marker is shown it. One that is reserved to them \
+                   already comes first, as after the kernel did not answer, and one that they have returned comes \
+                   last. None is given whose entry is withdrawn or whose candidate cancelled the result.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("item_key" = String, Path, description = "The item's key, as the examination's test names it"),

@@ -10,7 +10,7 @@ use provatia_platform::id::{EntryId, OrganizationId};
 use provatia_platform::kernel::Tenant;
 use provatia_platform::results::ranks;
 use provatia_service_testing::database_now;
-use reqwest::header::AUTHORIZATION;
+use reqwest::header::{AUTHORIZATION, IF_MATCH};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -19,6 +19,9 @@ use super::{
     open_window, organization_of, publish, signed_in_to, timed_package, within,
 };
 use crate::instance::{Answer, Instance, SendChecked};
+
+/// Why an attempt is terminated.
+pub(crate) const MISCONDUCT: &str = "A second telephone on the desk";
 
 /// A published examination, open now, with `entries` entries, as an
 /// invigilator who also imports content sees it: the instance, the staff
@@ -254,18 +257,27 @@ impl Published {
         .await;
     }
 
-    /// Waits until the assessment platform has read `revision` of the result
-    /// of the one attempt.
-    pub(crate) async fn result_read(&self, revision: i32) {
-        within(Duration::from_secs(30), || async {
-            let read: Option<i32> =
-                sqlx::query_scalar("SELECT result_revision FROM entry_attempts")
-                    .fetch_one(&self.instance.database.pool)
-                    .await
-                    .expect("the attempt");
-            read == Some(revision)
-        })
-        .await;
+    /// What the event log says of the results of attempts, in order: of each
+    /// event its type, the number of the entry, counted from 1 as `codes` holds
+    /// them, and the revision.
+    pub(crate) async fn told_of_results(&self) -> Vec<Value> {
+        let told: Vec<(String, String, Option<i32>)> = sqlx::query_as(
+            "SELECT type, state ->> 'entry', (state ->> 'revision')::integer FROM events
+             WHERE type IN ('result.finalized', 'result.revised') ORDER BY sequence",
+        )
+        .fetch_all(&self.instance.database.pool)
+        .await
+        .expect("the events");
+        let number = |entry: &str| {
+            let place = self
+                .codes
+                .iter()
+                .position(|(held, _)| held.to_string() == entry);
+            place.map(|place| place + 1)
+        };
+        told.iter()
+            .map(|(kind, entry, revision)| json!([kind, number(entry), revision]))
+            .collect()
     }
 
     /// Computes the ranks a change made due, as the queue's worker does
@@ -311,13 +323,17 @@ impl Published {
     }
 
     /// The answer to the invigilator's request that acts on the
-    /// examination, at `path` below it.
+    /// examination, at `path` below it, with the reason that a termination
+    /// asks for.
     pub(crate) async fn act(&self, path: &str) -> Answer {
+        let reason = path
+            .ends_with("/termination")
+            .then(|| json!({ "reason": MISCONDUCT }));
         self.instance
             .post(
                 &format!("/v1/examinations/{}/{path}", self.examination),
                 &self.session,
-                None,
+                reason.as_ref(),
             )
             .await
     }
@@ -399,6 +415,36 @@ impl Published {
             .header(AUTHORIZATION, format!("Bearer {token}"))
             .send_checked()
             .await
+    }
+
+    /// The answer to the choice `choice`, `kept` or `cancelled`, of the result
+    /// of `attempt`, made with the entry token `token` on the result as its
+    /// candidate reads it now, where they do.
+    pub(crate) async fn choose(&self, token: &str, attempt: &str, choice: &str) -> Answer {
+        let read = self
+            .as_candidate(Method::GET, "/v1/entry/choice", token)
+            .await;
+        self.choose_tagged((token, attempt), read.tag(), choice)
+            .await
+    }
+
+    /// As [`Self::choose`], made with `If-Match: tag` when `tag` is given.
+    pub(crate) async fn choose_tagged(
+        &self,
+        (token, attempt): (&str, &str),
+        tag: Option<&str>,
+        choice: &str,
+    ) -> Answer {
+        let path = format!("/v1/entry/attempts/{attempt}/choice");
+        let mut request = self
+            .instance
+            .request(Method::POST, &path)
+            .bearer_auth(token)
+            .json(&json!({ "choice": choice }));
+        if let Some(tag) = tag {
+            request = request.header(IF_MATCH, tag);
+        }
+        request.send_checked().await
     }
 
     /// The state of each attempt the kernel holds in the delivery, of

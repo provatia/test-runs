@@ -1,4 +1,3 @@
-import type { ExaminationInFull } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
@@ -12,29 +11,9 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { AFTERNOON } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
-
-/**
- * The draft of the afternoon examination, of 30 entries, which shares 2
- * questions with the morning examination.
- */
-const AFTERNOON: ExaminationInFull = {
-  ...DRAFT,
-  id: "exm_2",
-  title: "UTBK, afternoon",
-  entries: 30,
-  shared_items: [
-    {
-      examination: "exm_1",
-      title: "UTBK, morning",
-      same_test: false,
-      items: 2,
-      titles: ["Kinship", "Tides"],
-    },
-  ],
-};
 
 /** platform/staff-interface/examinations#Afternoon examination about to be published */
 test("the page of a draft and the confirmation of its publication name each examination it shares questions with", async () => {

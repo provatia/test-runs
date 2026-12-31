@@ -1,5 +1,5 @@
 {
-  "title": "6, 12, and 18 points so far, the least for each, open the next testlet of Mendengarkan and of Membaca; 23, 25, and 18 right answers give the sections 545, 800, and 470 and the test 605, III Unggul, as in the result in JS23",
+  "title": "6, 12, and 18 points so far, the least for each, open the next testlet of Mendengarkan and of Membaca; 23, 25, and 18 right answers give the sections 545, 800, and 470 and the test 605, III Unggul, as in the result in JS23; each testlet starts with its whole time",
   "session": { "at": "2026-12-14T08:00:00+07:00", "seed": 1 },
   "steps": [
     {
@@ -15,44 +15,88 @@
       "answers": { "DENGAR_VOKASIONAL": "ABCDABD..." }
     },
     {
+      "at": "2026-12-14T08:12:50+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "DENGAR_VOKASIONAL-01" }
+      },
+      "expect": { "test": { "remaining": { "dengar-vokasional": 510 } } }
+    },
+    {
       "at": "2026-12-14T08:21:25+07:00",
       "answers": { "DENGAR_AKADEMIK": "ABCDAC...." }
+    },
+    {
+      "at": "2026-12-14T08:21:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": { "item": "DENGAR_AKADEMIK-01" }
+      },
+      "expect": { "test": { "remaining": { "dengar-akademik": 510 } } }
     },
     {
       "at": "2026-12-14T08:30:05+07:00",
       "answers": { "KAIDAH_SINTAS": "ABCDABCDAB" }
     },
-    { "at": "2026-12-14T08:30:10+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:30:10+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "kaidah-sosial": 240 } } }
+    },
     {
       "at": "2026-12-14T08:30:15+07:00",
       "answers": { "KAIDAH_SOSIAL": "ABCDA" }
     },
-    { "at": "2026-12-14T08:30:20+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:30:20+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "kaidah-vokasional": 240 } } }
+    },
     {
       "at": "2026-12-14T08:30:25+07:00",
       "answers": { "KAIDAH_VOKASIONAL": "ABCDA" }
     },
-    { "at": "2026-12-14T08:30:30+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:30:30+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "kaidah-akademik": 240 } } }
+    },
     {
       "at": "2026-12-14T08:30:35+07:00",
       "answers": { "KAIDAH_AKADEMIK": "ABCDA" }
     },
-    { "at": "2026-12-14T08:30:40+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:30:40+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "membaca-sintas": 675 } } }
+    },
     {
       "at": "2026-12-14T08:30:45+07:00",
       "answers": { "MEMBACA_SINTAS": "ABCDABD..." }
     },
-    { "at": "2026-12-14T08:30:50+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:30:50+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "membaca-sosial": 675 } } }
+    },
     {
       "at": "2026-12-14T08:30:55+07:00",
       "answers": { "MEMBACA_SOSIAL": "ABCDABD..." }
     },
-    { "at": "2026-12-14T08:31:00+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:31:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "membaca-vokasional": 675 } } }
+    },
     {
       "at": "2026-12-14T08:31:05+07:00",
       "answers": { "MEMBACA_VOKASIONAL": "ABCDABD..." }
     },
-    { "at": "2026-12-14T08:31:10+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:31:10+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "membaca-akademik": 675 } } }
+    },
     {
       "at": "2026-12-14T08:31:15+07:00",
       "answers": { "MEMBACA_AKADEMIK": "B........." }

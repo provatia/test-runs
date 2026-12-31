@@ -791,8 +791,16 @@ async fn an_attempt_that_starts_as_the_examination_closes_keeps_its_entry_admitt
 async fn an_entry_without_an_open_attempt_is_not_intervened_in() {
     let room = Room::new().await;
 
-    for action in ["suspension", "resumption", "termination"] {
-        let refused = room.act(action).await;
+    let reason = json!({ "reason": "A second telephone" });
+    for (action, body) in [
+        ("suspension", None),
+        ("resumption", None),
+        ("termination", Some(&reason)),
+    ] {
+        let refused = room
+            .instance
+            .post(&room.path(action), &room.session, body)
+            .await;
         assert_eq!(refused.conflict(), "no_open_attempt", "{action}");
     }
     let (audited, _) = room.recorded("attempt.suspend", "attempt.suspended").await;
@@ -823,29 +831,37 @@ async fn an_admitted_entry_whose_candidate_has_not_started_is_withdrawn_and_star
 }
 
 /// The entries are numbered from the highest score down: the first is
-/// withdrawn, an invigilator terminated the attempt of the second, a move
-/// that was undone completed that of the third, and the last two, which
-/// ended as any attempt does, have one score in two floats.
+/// withdrawn, an invigilator terminated the attempt of the second, a score from
+/// elsewhere of the third is on its way to the kernel, a move that was undone
+/// completed the attempt of the fourth, and the last two, which ended as any
+/// attempt does, have one score in two floats.
 ///
 /// platform/ranks#Withdrawn entry left out
 /// platform/ranks#Entry terminated for misconduct
 /// platform/ranks#One score computed in two ways
 #[tokio::test]
-async fn a_withdrawn_and_a_terminated_entry_have_no_rank_and_one_a_move_completed_has() {
-    let (instance, organization, examination, entries) = published_entries(KERNEL, 5).await;
+async fn an_entry_withdrawn_terminated_or_awaiting_a_score_has_no_rank_and_one_a_move_completed_has()
+ {
+    let (instance, organization, examination, entries) = published_entries(KERNEL, 6).await;
     let session = instance
         .staff_session(organization, "rina@example.org", &[Role::Invigilator])
         .await;
     let pool = &instance.database.pool;
-    let scores = [430.0, 420.0, 410.0, 4.2, 4.199_999_999_999_999];
+    let scores = [430.0, 420.0, 415.0, 410.0, 4.2, 4.199_999_999_999_999];
     rank_by_scores(pool, &entries, &scores).await;
-    for ((entry, _), cause) in entries[1..].iter().zip([None, Some("move")]) {
+    sqlx::query("UPDATE entries SET outcomes_due_at = now() WHERE entry_id = $1")
+        .bind(entries[2].0.uuid())
+        .execute(pool)
+        .await
+        .expect("the score is due");
+    for ((entry, _), cause) in [(&entries[1], None), (&entries[3], Some("move"))] {
         sqlx::query(
             "INSERT INTO interventions
                  (organization_id, intervention_id, entry_id, attempt_id, kind, cause, actor,
-                  actor_id, kernel_key, asked_at, recorded_at)
+                  actor_id, stated_reason, kernel_key, asked_at, recorded_at)
              SELECT organization_id, gen_random_uuid(), entry_id, attempt_id, 'termination', $2,
-                    'staff_member', gen_random_uuid(), entry_id::text, now(), now()
+                    'staff_member', gen_random_uuid(),
+                    CASE WHEN $2 IS NULL THEN 'A second telephone' END, entry_id::text, now(), now()
              FROM entries WHERE entry_id = $1",
         )
         .bind(entry.uuid())
@@ -883,6 +899,7 @@ async fn a_withdrawn_and_a_terminated_entry_have_no_rank_and_one_a_move_complete
     assert_eq!(
         entries.iter().map(rank_of).collect::<Vec<_>>(),
         [
+            None,
             None,
             None,
             Some((1, true)),

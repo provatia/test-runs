@@ -595,20 +595,12 @@ pub(super) fn complete_words(
     }
     let mut paragraph = String::new();
     let mut responses = Vec::new();
-    for (place, (before, missing)) in words.iter().enumerate() {
-        let begun = before.rsplit(' ').next().unwrap_or_default();
-        let letters = missing.len();
-        let attributes = format!(
-            r#" data-length-hint="dashes" aria-label="{}, kata {} dari {}""#,
-            begun,
-            place + 1,
-            words.len(),
-        );
+    for ((before, missing), number) in words.iter().zip(1..) {
         let (gap, response) = typed_gap(
-            format!("G{}", place + 1),
+            format!("G{number}"),
             &[missing],
-            letters,
-            &attributes,
+            missing.len(),
+            r#" data-length-hint="dashes""#,
             scoring,
         );
         paragraph.push_str(before);
@@ -649,8 +641,7 @@ pub(super) fn complete_text(
     let mut lines = Vec::new();
     let mut responses = Vec::new();
     for ((before, answers, after), number) in gapped.iter().zip(1..) {
-        let attributes = format!(r#" aria-label="Rumpang {number}""#);
-        let (gap, response) = typed_gap(format!("G{number}"), answers, 15, &attributes, scoring);
+        let (gap, response) = typed_gap(format!("G{number}"), answers, 15, "", scoring);
         let space = if ["", "."].contains(after) { "" } else { " " };
         lines.push(line(
             "li",
@@ -1027,7 +1018,7 @@ mod tests {
                 "11",
                 vec![
                     r#"title="Soal nomor 11 sampai 20""#,
-                    r#"give bi<qti-text-entry-interaction response-identifier="G5" expected-length="3" data-length-hint="dashes" aria-label="bi, kata 5 dari 10"/> a sa<"#,
+                    r#"give bi<qti-text-entry-interaction response-identifier="G5" expected-length="3" data-length-hint="dashes"/> a sa<"#,
                 ],
             ),
             (
@@ -1035,7 +1026,7 @@ mod tests {
                 "06",
                 vec![
                     "Setiap jawaban paling banyak dua kata dan/atau satu bilangan.",
-                    r#"<strong>(2)</strong> <qti-text-entry-interaction response-identifier="G2" expected-length="15" aria-label="Rumpang 2"/>."#,
+                    r#"<strong>(2)</strong> <qti-text-entry-interaction response-identifier="G2" expected-length="15"/>."#,
                 ],
             ),
             (
@@ -1043,7 +1034,7 @@ mod tests {
                 "01",
                 vec![
                     r#"src="../images/figure.svg""#,
-                    r#"mended? <strong>(2)</strong> <qti-text-entry-interaction response-identifier="G2" expected-length="15" aria-label="Rumpang 2"/></li>"#,
+                    r#"mended? <strong>(2)</strong> <qti-text-entry-interaction response-identifier="G2" expected-length="15"/></li>"#,
                 ],
             ),
             (

@@ -3,14 +3,26 @@ import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { Popover } from "../../../src/components/index.ts";
-import { FileButton } from "../../../src/forms/file-button.tsx";
+import { FileButton, saveFile } from "../../../src/forms/file-button.tsx";
 import { ENGLISH } from "../../../src/locales/english.ts";
-import { answerRequests, shownButton, showScreen } from "../../support.tsx";
+import {
+  answerRequests,
+  savedFiles,
+  shownButton,
+  showScreen,
+} from "../../support.tsx";
 
 /** The button of a file that a `POST` asks for. */
 const REPORTS = (
   <FileButton label="Download" path="/v1/reports" body={{}} name="reports" />
 );
+
+/** platform/staff-interface/examinations#Class with a slash in its name */
+test("a file is saved with a hyphen for what its name may not hold", () => {
+  const files = savedFiles();
+  saveFile(new Blob(), "results XI/2: Kimia.xlsx");
+  expect(files.map(({ name }) => name)).toEqual(["results XI-2 - Kimia.xlsx"]);
+});
 
 /** The refusal of a download, asked for again after `seconds` where given. */
 const busy = (seconds?: number) =>

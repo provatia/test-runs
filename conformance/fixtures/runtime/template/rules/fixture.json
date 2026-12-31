@@ -34,10 +34,7 @@
     }
   ],
   "scenarios": ["qti/item-processing#Randomised operands"],
-  "subject": { "item": "item.xml" },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "item": {
         "variables": {

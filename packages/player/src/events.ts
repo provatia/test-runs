@@ -3,7 +3,6 @@ import type {
   ItemKey,
   PositionChange,
 } from "@provatia/kernel-client";
-import type { AnnouncedTool } from "@provatia/player-components";
 
 /**
  * The attempt is loaded and its first item is shown, or the attempt is
@@ -120,105 +119,11 @@ export class PlayerFailedEvent extends Event {
   }
 }
 
-/**
- * A tool the candidate may use, which the host supplies: an on-screen tool
- * the PNP document activates or offers, announced when the attempt loads,
- * or a companion material of the item shown, announced when the item is.
- * The player shows the element the host assigns to the slot
- * `tool-<name>`, by the tool's name, in its toolbar region while the tool
- * is announced, until a `ToolWithdrawnEvent` withdraws it, and implements
- * none of the tools.
- *
- * @example
- * ```ts
- * import { ToolAnnouncedEvent, ToolWithdrawnEvent } from "@provatia/player";
- *
- * const player = document.createElement("provatia-player");
- * player.addEventListener(ToolAnnouncedEvent.type, (event) => {
- *   if (event.tool.name === "calculator") {
- *     const calculator = document.createElement("button");
- *     calculator.slot = "tool-calculator";
- *     calculator.textContent = `Calculator (${event.tool.calculatorType ?? "basic"})`;
- *     player.append(calculator);
- *   }
- * });
- * player.addEventListener(ToolWithdrawnEvent.type, (event) => {
- *   player.querySelector(`[slot="tool-${event.tool.name}"]`)?.remove();
- * });
- * ```
- */
-export class ToolAnnouncedEvent extends Event {
-  static readonly type = "provatia-tool-announced";
-
-  readonly tool: AnnouncedTool;
-
-  constructor(tool: AnnouncedTool) {
-    super(ToolAnnouncedEvent.type, { bubbles: true, composed: true });
-    this.tool = tool;
-  }
-}
-
-/**
- * A tool the player announced no longer applies as it was announced: a
- * companion material of an item the candidate has left, or one the next
- * item declares otherwise, which a `ToolAnnouncedEvent` then announces
- * again. The player shows nothing in the tool's slot until it announces
- * the tool again, and the host removes the element it assigned there.
- */
-export class ToolWithdrawnEvent extends Event {
-  static readonly type = "provatia-tool-withdrawn";
-
-  readonly tool: AnnouncedTool;
-
-  constructor(tool: AnnouncedTool) {
-    super(ToolWithdrawnEvent.type, { bubbles: true, composed: true });
-    this.tool = tool;
-  }
-}
-
-/**
- * A companion material the player announced has new asset URLs: the kernel
- * renews the grant in each URL before it expires, and the tool is otherwise
- * as announced. The host keeps the element it assigned to the tool's slot
- * and points it at the files `tool.materials` now names, since the old
- * URLs stop being served.
- *
- * @example
- * ```ts
- * import { ToolRenewedEvent } from "@provatia/player";
- *
- * const player = document.createElement("provatia-player");
- * player.addEventListener(ToolRenewedEvent.type, (event) => {
- *   const material = new DOMParser().parseFromString(
- *     event.tool.materials[0] ?? "<none/>",
- *     "application/xml",
- *   );
- *   const href = material.querySelector("qti-file-href")?.textContent;
- *   player
- *     .querySelector(`[slot="tool-${event.tool.name}"]`)
- *     ?.setAttribute("href", href ?? "");
- * });
- * ```
- */
-export class ToolRenewedEvent extends Event {
-  static readonly type = "provatia-tool-renewed";
-
-  readonly tool: AnnouncedTool;
-
-  constructor(tool: AnnouncedTool) {
-    super(ToolRenewedEvent.type, { bubbles: true, composed: true });
-    this.tool = tool;
-  }
-}
-
 declare global {
   interface HTMLElementEventMap {
     "provatia-attempt-loaded": AttemptLoadedEvent;
     "provatia-position-changed": PositionChangedEvent;
     "provatia-attempt-completed": AttemptCompletedEvent;
     "provatia-player-failed": PlayerFailedEvent;
-    "provatia-tool-announced": ToolAnnouncedEvent;
-    "provatia-tool-withdrawn": ToolWithdrawnEvent;
-    "provatia-tool-renewed": ToolRenewedEvent;
   }
 }

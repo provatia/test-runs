@@ -19,6 +19,7 @@ import type {
   EndedEntryToken,
   Entered,
 } from "@provatia/platform-client";
+import type { AttemptLeft } from "@provatia/player";
 
 import { isInSafeExamBrowser } from "../page/safe-exam-browser.ts";
 import { CODE_SYMBOLS, symbolsOf } from "../page/symbols.ts";
@@ -77,6 +78,12 @@ export interface Way {
    */
   released:
     { readonly entryToken: string; readonly view: ResultView } | undefined;
+  /**
+   * Has the player of the attempt shown leave it, which is over, and answers
+   * what of its answers may not have been saved; `undefined` without a player.
+   * The pages of an accepted code give it as they load.
+   */
+  leaveAttempt?: () => Promise<AttemptLeft | undefined>;
 }
 
 /** The way of the candidates of a tab that has shown no page yet. */

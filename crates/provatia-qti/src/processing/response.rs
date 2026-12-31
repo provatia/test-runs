@@ -10,7 +10,6 @@ use crate::element::read::{self, Attributes, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::element::{Child, ElementType, element};
 use crate::expression::Expression;
-use crate::extension::{Include, is_include};
 use crate::simple_types::trimmed;
 use crate::xml::{self, Element, Name, QTI};
 
@@ -126,6 +125,29 @@ impl ResponseProcessing {
     #[must_use]
     pub fn to_xml(&self) -> String {
         Writer::document(self)
+    }
+
+    /// Writes the response processing as an element of an item, with no XML
+    /// declaration, which declares the namespace of QTI.
+    ///
+    /// ```
+    /// use provatia_qti::ResponseProcessing;
+    ///
+    /// let template = ResponseProcessing::read(r#"
+    ///     <qti-response-processing xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
+    ///       <qti-exit-response/>
+    ///     </qti-response-processing>"#)?;
+    /// assert_eq!(
+    ///     template.to_element(),
+    ///     r#"<qti-response-processing xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
+    ///   <qti-exit-response/>
+    /// </qti-response-processing>"#
+    /// );
+    /// # Ok::<(), provatia_qti::DocumentError>(())
+    /// ```
+    #[must_use]
+    pub fn to_element(&self) -> String {
+        Writer::element(self)
     }
 }
 

@@ -26,7 +26,7 @@ use crate::database::Database;
 use crate::deliveries::ends::DeliveryEnds;
 use crate::queue::{Work, Worker};
 use crate::storage::Storage;
-use crate::{collection, endpoints, expiry, metrics};
+use crate::{collection, endpoints, expiry, metrics, outages};
 
 /// The connections an instance keeps for the work that one instance does for
 /// all, apart from those of the requests, which so never wait behind it, nor
@@ -57,9 +57,9 @@ pub struct Instance {
     uploads: UploadRoom,
     /// What goes on beside the requests until the instance's last copy is
     /// dropped: listening on the database for the changes that requests wait
-    /// for, and, while the instance holds the lease on each, reading the
-    /// counts of the gauges, collecting the object store, and deleting what
-    /// has expired.
+    /// for, noting that the instance serves it, and, while the instance holds
+    /// the lease on each, reading the counts of the gauges, collecting the
+    /// object store, and deleting what has expired.
     _background: Arc<[Background]>,
     /// The workers that process the deadlines that have passed, the ends of
     /// deliveries, the bulk jobs, and the calls to CAT engines, which stop as
@@ -74,13 +74,14 @@ impl Instance {
     /// `configuration` says, its workers and tasks running. It logs a
     /// `warning` when `configuration` lets it call CAT engines at insecure and
     /// internal addresses. It returns once a connection listens for
-    /// notifications, so that a change notified while it
-    /// serves wakes the requests waiting for it.
+    /// notifications, so that a change notified while it serves wakes the
+    /// requests waiting for it, and once it has noted that it serves, so that
+    /// an outage before it is recorded.
     ///
     /// # Errors
     ///
     /// Returns why the client of CAT engines cannot be built, or the database
-    /// not be listened on.
+    /// not be listened on, or why it did not take the note.
     pub async fn new(
         database: Database,
         storage: Storage,
@@ -101,6 +102,9 @@ impl Instance {
             .listen()
             .await
             .map_err(InstanceStartError::Listen)?;
+        let noting = outages::keep_noting(&database)
+            .await
+            .map_err(InstanceStartError::Note)?;
         let content_cache = Arc::<ContentCache>::default();
         let cat_engines = Arc::new(cat_engines);
         let cat_credential_keys = configuration
@@ -136,6 +140,7 @@ impl Instance {
         let apart = database.with_own_pool(LEASED_WORK_POOL_SIZE);
         let mut background = vec![
             listening,
+            noting,
             Background::start(collection::keep_collecting(apart.clone(), storage.clone())),
             Background::start(expiry::keep_expiring(apart.clone())),
         ];
@@ -225,4 +230,7 @@ pub enum InstanceStartError {
     /// The database cannot be listened on for notifications.
     #[error("listening for notifications does not start")]
     Listen(#[source] sqlx::Error),
+    /// The database does not take the note that the instance serves.
+    #[error("the kernel's time does not start")]
+    Note(#[source] sqlx::Error),
 }

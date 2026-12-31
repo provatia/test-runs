@@ -83,7 +83,7 @@ Before a question is annulled, a request with `results:write` SHALL read how man
 - **THEN** the answer is `marked`, and no points
 
 ### Requirement: Progress of a rescoring
-An examination SHALL report the progress of a rescoring, as the kernel reports it, until every reading gives what the rescoring changed: the replacements, the version whose scoring gives the results, and the ranks computed from the new scores. Between the kernel's end of it and that moment, it SHALL report 0 attempts rescored, skipped, and remaining.
+An examination SHALL report the progress of a rescoring, as the kernel reports it, from when it is asked for until every reading gives what it changed: the replacements, the version whose scoring gives the results, and the ranks computed from the new scores. Until the kernel is known to have accepted it, and between the kernel's end of it and that moment, it SHALL report 0 attempts rescored, skipped, and remaining.
 
 #### Scenario: Results read as a rescoring ends
 - **WHEN** an examination ranks three entries of 1, 0, and 0 right answers, a rescoring with a corrected answer key gives them 0, 1, and 0, and an administrator reads its results as soon as it reports no rescoring
@@ -94,18 +94,29 @@ An examination SHALL report the progress of a rescoring, as the kernel reports i
 - **THEN** it reports a rescoring with 0 attempts remaining, and none once the events are read
 
 ### Requirement: Results while a rescoring goes on
-While a rescoring goes on, and of an attempt that one skipped (`specs/kernel/results` "Rescoring progress and replacements"), each result SHALL be returned with the labels, the maxima, and the outcomes for candidates that the version of the test declares which gave its scores: to its candidate, to staff, in a document, and in a score report.
+While a rescoring of an examination goes on ("Progress of a rescoring"), no result of it SHALL count, since some scores are those of the corrected version and others are not: each SHALL be returned without the value of an outcome and, unless it is cancelled, with the status `awaiting_rescoring`, to its candidate, to staff, and on the score board, and none SHALL be ranked, nor released, kept, or cancelled by a request.
 
 #### Scenario: Results read while a rescoring goes on
-- **WHEN** a rescoring doubles the points of a test of 2 points, and has revised the first of two results with every answer right, and not the second
-- **THEN** the first is returned with 4 of 4 and the second with 2 of 2, to their candidates and to staff
+- **WHEN** a rescoring doubles the points of a test of 2 points, and has revised the first of two released results with every answer right, and not the second
+- **THEN** both are returned with the status `awaiting_rescoring` and without a score, to their candidates and to staff, until it has ended
+
+#### Scenario: Release while a rescoring goes on
+- **WHEN** an administrator releases one of two results of a closed examination, rescores it, and asks to release every result, and then the other by its entry, before the rescoring has ended
+- **THEN** the first request releases nothing more and names the other entry with `result_not_final`, and the second is refused, until the rescoring has ended
+
+#### Scenario: Delivery deleted while a rescoring goes on
+- **WHEN** another client of the kernel deletes the delivery of an examination before a rescoring of it has ended
+- **THEN** the rescoring ends, and a release of the examination's completed entries releases them
+
+### Requirement: Version that gave a score
+Each result SHALL be returned with the labels, the maxima, and the outcomes for candidates that the version of the test declares which gave its scores, also where a rescoring skipped its attempt (`specs/kernel/results` "Rescoring progress and replacements"): to its candidate, to staff, in a document, and in a score report.
 
 #### Scenario: Result of an attempt that a rescoring skipped
 - **WHEN** a rescoring that doubles the points of a test of 2 points has ended, and skipped the second of two results with every answer right
 - **THEN** the first is returned with 4 of 4 and the second with 2 of 2
 
 ### Requirement: Replacements and the end of a rescoring
-An examination SHALL list the item versions its rescorings put in the place of those its test presents, each by the item's title, QTI identifier, and version, as the kernel lists them for its delivery, and SHALL name the version of its test whose scoring a rescoring put in place, once that rescoring has ended. When the kernel records the end of a rescoring, the assessment platform SHALL record one `examination.rescored` event, with itself as the actor, holding the examination with both.
+An examination SHALL list the item versions its rescorings put in the place of those its test presents, each by the item's title, QTI identifier, and version, as the kernel lists them for its delivery, and SHALL name the version of its test whose scoring a rescoring put in place, once that rescoring has ended. When the kernel records the end of a rescoring, the assessment platform SHALL record one `examination.rescored` event of its own, holding both and each rescoring so far.
 
 #### Scenario: Replacements listed
 - **WHEN** an administrator reads an examination rescored with version 2 of the item `q7`
@@ -124,11 +135,11 @@ An examination SHALL list the item versions its rescorings put in the place of t
 - **THEN** the log holds no `examination.rescored` event while attempts remain to be re-evaluated, and one once the rescoring has ended
 
 ### Requirement: Last rescoring named
-Once a rescoring that a request asked for has ended, an examination SHALL name it to a request with `results:read`, with who asked for it, of an annulment the reason, when it ended, and how many scores and ranks it changed, until another has ended. Where its cohort scores are computed again after the end, it SHALL name it once they are, or once the computation is refused or awaits a mark. Rescorings of which one is asked for before another is named SHALL be named and compared as one.
+Once a rescoring that a request asked for has ended, an examination SHALL name it to a request with `results:read`, with who asked for it, of an annulment the reason, when it ended, and how many scores and ranks it changed, until another has ended. Where its results then await cohort scores, it SHALL name it once they do no more (`specs/platform/cohort-scoring` "Cohort scores that count no more"). Rescorings of which one is asked for before another is named SHALL be named and compared as one.
 
 #### Scenario: Annulment named
 - **WHEN** Rina Halim annuls the question "Oxide", worth 5 points, for the reason "B and C are both right", in an examination of two candidates of whom one answered it wrong and the other never opened it, and the rescoring ends
-- **THEN** the examination names the question, Rina Halim, and the reason, and no version, with 2 scores changed
+- **THEN** the examination names the question, Rina Halim, and the reason, and no version, with 2 scores changed, and the `examination.rescored` event says that the question was annulled
 
 #### Scenario: Last rescoring and the invigilator role
 - **WHEN** a staff member holding only the invigilator role reads that examination
@@ -147,8 +158,8 @@ Once a rescoring that a request asked for has ended, an examination SHALL name i
 - **THEN** the examination names no rescoring that ended while the cohort scores are computed again, and then this one with 2 scores and 1 rank changed: the list holds the second with 400 and then 500 and the rank 2 and then 1, and the first with 600 and then 500
 
 #### Scenario: Cohort scores that await a mark
-- **WHEN** a rescoring ends while an essay of the examination with cohort scores awaits a mark, or its cohort scores are then taken from it
-- **THEN** the examination names the rescoring within a minute, with what it changed
+- **WHEN** a rescoring lets go the mark of an essay that every cohort score counts with, and three days later a marker marks it, or an administrator takes the cohort scores from the examination
+- **THEN** the examination names no rescoring that ended for those three days, and within a minute of the mark or the change this one, with what each score and rank was before it and is since
 
 #### Scenario: Second rescoring before the cohort scores are computed
 - **WHEN** a rescoring of an examination with cohort scores has ended, and the kernel accepts another before the cohort scores are computed again
@@ -159,7 +170,7 @@ Once a rescoring that a request asked for has ended, an examination SHALL name i
 - **THEN** the examination names the first once the cohort scores are computed
 
 ### Requirement: What a rescoring changed
-A request with `results:read` SHALL list each result not cancelled at the end whose score, or by which the rank of its entry, was then not what it was when the rescoring was asked for, with both: first those that got or lost a score or a rank, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a final result holds for `SCORE` and for the outcomes its candidates read. The rows of an entry SHALL go when it is withdrawn or its candidate erased.
+A request with `results:read` SHALL list each result whose score, or by which the rank of its entry, was another at the end than when the rescoring was asked for, with both, and whether it is cancelled: first those that got or lost a score or a rank, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a final result holds for `SCORE` and the outcomes its candidates read. An entry's rows SHALL go when it is withdrawn or its candidate erased.
 
 #### Scenario: Scores and ranks before and after
 - **WHEN** an examination ranks Ana with 4 points, and Budi, Citra, and Dedi with 3 each, and an administrator rescores it with a corrected answer key that gives Budi a point and takes one from Dedi
@@ -173,9 +184,9 @@ A request with `results:read` SHALL list each result not cancelled at the end wh
 - **WHEN** the result of an entry awaits a mark as the rescoring is asked for, and is final at its end
 - **THEN** the list does not hold it
 
-#### Scenario: Result cancelled while a rescoring runs
-- **WHEN** a rescoring takes a point from Ana and gives half a point to Budi, and Ana cancels their result before it ends
-- **THEN** the list holds Budi and not Ana
+#### Scenario: Cancelled result
+- **WHEN** Ana has cancelled their result, and a rescoring takes a point from it and gives half a point to Budi
+- **THEN** the list holds both, Ana's as cancelled and without a rank
 
 #### Scenario: Candidates gone since
 - **WHEN** Budi's candidate record is erased, and Citra's entry is withdrawn

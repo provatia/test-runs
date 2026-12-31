@@ -30,6 +30,7 @@ import type {
   SectionName,
 } from "./draft.ts";
 import { ItemEntry } from "./item.tsx";
+import { pointsOf } from "./paper-points.ts";
 import { NO_MEMBERS, type RefusedMembers } from "./refused.ts";
 
 /**
@@ -50,24 +51,18 @@ function nameOf(
   return contents.get(item)?.title ?? (contents.has(item) ? deleted : item);
 }
 
-/**
- * The points of `items` together, where the item bank says those of each: it
- * says them of the latest version alone.
- */
-function pointsOf(
+/** The points of `items` together, where those of each are known. */
+function pointsTogether(
   items: readonly DraftItem[],
   contents: Contents,
 ): number | undefined {
   let sum = 0;
-  for (const { item, version } of items) {
-    const content = contents.get(item);
-    if (
-      content?.points === undefined ||
-      (version !== undefined && version !== content.version)
-    ) {
+  for (const item of items) {
+    const points = pointsOf(item, contents);
+    if (points === undefined) {
       return undefined;
     }
-    sum += content.points;
+    sum += points;
   }
   return sum;
 }
@@ -311,7 +306,7 @@ export function ItemsEditor({
       )}
       {items.length > 0 ? (
         <Details
-          label={words.itemsHeld(items.length, pointsOf(items, contents))}
+          label={words.itemsHeld(items.length, pointsTogether(items, contents))}
           refusal={refusal}
           isFilled
           layout="section"

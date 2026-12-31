@@ -150,10 +150,7 @@ test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the fi
     "all scores read",
     { page: ani, code: codeOf(ANI) },
     [
-      [
-        "Perkiraan skor simulasi (simulation estimate of the score)",
-        "205 of 800",
-      ],
+      [estimate("Skor"), "205 of 800"],
       [estimate("Seksi I Mendengarkan"), "215 of 800"],
       [estimate("Seksi II Merespons Kaidah"), "200 of 800"],
       [estimate("Seksi III Membaca"), "200 of 800"],

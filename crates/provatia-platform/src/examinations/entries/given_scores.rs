@@ -9,10 +9,12 @@
 //! holds before its result is released ([`following`](crate::following)). A
 //! score that changes afterwards makes its entry due, at `outcomes_due_at`:
 //! the request that gave it sends it at once, and the queue's worker what
-//! such a request left, as when the kernel was gone. The kernel may take an
-//! earlier score after a later one, whose sender was the faster: the entry is
-//! due anew once the follower reads a result that holds another score than
-//! the entry ([`update_outcomes`](super::update_outcomes)).
+//! such a request left, as when the kernel was gone. While the entry is due,
+//! no score that the kernel holds of its results counts, nor a cohort score
+//! computed from one ([`awaits_given`](super::awaits_given)). The kernel may
+//! take an earlier score after a later one, whose sender was the faster: the
+//! entry is due anew once a result of it is kept that holds another score
+//! than the entry ([`update_outcomes`](super::update_outcomes)).
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -23,7 +25,8 @@ use axum::extract::{Path, State};
 use futures_util::{StreamExt, stream};
 use provatia_api::{IfMatch, InvalidField, Members, RequestError, from_path, json_pointer};
 use provatia_kernel_client::{
-    AttemptId, Client, QtiValue, RequestError as KernelError, SuppliedScore,
+    AttemptId, AttemptResult, Client, QtiValue, RequestError as KernelError, ScoredItem,
+    SuppliedScore,
 };
 use provatia_service::log;
 use serde::{Deserialize, Serialize};
@@ -33,12 +36,13 @@ use sqlx::types::Json as Stored;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::ReadOutcomes;
 use super::endpoints::{EntryView, entity_tag, lock_entry, read_entry};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change};
 use crate::api::problem::{ApiError, KernelProblems};
-use crate::cohort_scoring;
+use crate::cohort_scoring::standing_scale;
 use crate::examinations::endpoints::unknown;
 use crate::examinations::offered_test::read_description;
 use crate::examinations::{self, needs};
@@ -48,6 +52,7 @@ use crate::marking::corrections;
 use crate::marking::outcome_values::least;
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
+use crate::results;
 use crate::state::ApiState;
 
 /// How long the queue leaves a score that changed, or that a marker gave, to
@@ -96,9 +101,10 @@ pub(crate) fn changed(held: &GivenScores, given: &GivenScores) -> GivenScores {
         .collect()
 }
 
-/// Gives each entry of `given` the scores beside it, in the place of those of
-/// the same outcomes, and returns the entries whose completed attempts the
-/// kernel is to be sent them for, by the queue once `left` has passed.
+/// Gives each entry of `given`, all of one examination, the scores beside it,
+/// in the place of those of the same outcomes, and returns the entries whose
+/// completed attempts the kernel is to be sent them for, by the queue once
+/// `left` has passed.
 ///
 /// # Errors
 ///
@@ -114,7 +120,7 @@ pub async fn update_given_scores(
     let entries: Vec<EntryId> = given.iter().map(|(entry, _)| *entry).collect();
     let scores: Vec<Stored<&GivenScores>> =
         given.iter().map(|(_, scores)| Stored(scores)).collect();
-    let due: Vec<(EntryId, OffsetDateTime)> = sqlx::query_as(
+    let due: Vec<(EntryId, ExaminationId, OffsetDateTime)> = sqlx::query_as(
         "WITH given AS (
              UPDATE entries AS entry
              SET outcomes = entry.outcomes || given.outcomes,
@@ -124,19 +130,37 @@ pub async fn update_given_scores(
                  ) THEN clock_timestamp() + make_interval(secs => $3) END
              FROM unnest($1::uuid[], $2::jsonb[]) AS given (entry_id, outcomes)
              WHERE entry.entry_id = given.entry_id
-             RETURNING entry.entry_id, entry.outcomes_due_at
+             RETURNING entry.entry_id, entry.examination_id, entry.outcomes_due_at
          )
-         SELECT entry_id, outcomes_due_at FROM given WHERE outcomes_due_at IS NOT NULL",
+         SELECT * FROM given WHERE outcomes_due_at IS NOT NULL",
     )
     .bind(&entries)
     .bind(&scores)
     .bind(left.as_secs_f64())
     .fetch_all(&mut *transaction)
     .await?;
-    if let Some((_, due_at)) = due.first() {
+    if let Some((.., due_at)) = due.first() {
         queue::insert(transaction, Kind::GivenScores, *due_at).await?;
+        let changed: Vec<_> = due.iter().map(|(entry, of, _)| (*of, *entry)).collect();
+        standing_scale::make_due_of(transaction, &changed).await?;
     }
-    Ok(due.into_iter().map(|(entry, _)| entry).collect())
+    Ok(due.into_iter().map(|(entry, ..)| entry).collect())
+}
+
+/// Whether a score of an entry of `examination` that is not withdrawn is on
+/// its way to the kernel, of the organisation `transaction` acts for.
+pub(crate) async fn load_any_due(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM entries
+                        WHERE examination_id = $1 AND outcomes_due_at IS NOT NULL
+                          AND state <> 'withdrawn')",
+    )
+    .bind(examination)
+    .fetch_one(transaction)
+    .await
 }
 
 /// When the first entry of the organisation `transaction` acts for is due, or
@@ -220,11 +244,13 @@ async fn send(tenant: &Tenant, entry: &EntryId) -> Result<(), TenantError> {
     .fetch_all(&mut *transaction)
     .await?;
     transaction.commit().await?;
-    let attempts: Vec<AttemptId> = attempts.into_iter().map(AttemptId::from).collect();
-    for attempt in &attempts {
-        supply(client, attempt, &scores).await?;
+    let mut read = Vec::with_capacity(attempts.len());
+    for attempt in attempts {
+        let result = supply(client, &AttemptId::from(attempt), &scores).await?;
+        read.extend(result.as_ref().map(ReadOutcomes::from));
     }
     let mut transaction = tenant.begin().await?;
+    examinations::lock_shared(&mut transaction, examination).await?;
     let sent = sqlx::query(
         "UPDATE entries SET outcomes_due_at = NULL WHERE entry_id = $1 AND outcomes_due_at = $2",
     )
@@ -233,19 +259,20 @@ async fn send(tenant: &Tenant, entry: &EntryId) -> Result<(), TenantError> {
     .execute(&mut *transaction)
     .await?;
     if sent.rows_affected() == 1 {
-        for attempt in &attempts {
-            for outcome in scores.keys() {
-                super::remove_awaiting_outcome(&mut transaction, attempt, outcome).await?;
-            }
-        }
-        cohort_scoring::make_due(&mut transaction, &[examination]).await?;
+        let read: Vec<&ReadOutcomes> = read.iter().collect();
+        super::update_outcomes(&mut transaction, &read).await?;
+        standing_scale::make_due_of(&mut transaction, &[(examination, *entry)]).await?;
+        // The follower may have kept the revision before, while no score of
+        // the result counted.
+        results::propagate(&mut transaction, &[(examination, *entry)]).await?;
     }
     transaction.commit().await?;
     Ok(())
 }
 
 /// Has the kernel take each of `scores` that the result of `attempt`, which is
-/// completed, does not hold. An attempt erased in the kernel since has none.
+/// completed, does not hold, and returns the result with them. An attempt erased
+/// in the kernel since has none.
 ///
 /// # Errors
 ///
@@ -254,12 +281,9 @@ pub(crate) async fn supply(
     client: &Client,
     attempt: &AttemptId,
     scores: &GivenScores,
-) -> Result<(), KernelError> {
-    if scores.is_empty() {
-        return Ok(());
-    }
-    let Some(result) = if_held(client.get_result_scores(attempt).await)? else {
-        return Ok(());
+) -> Result<Option<AttemptResult<Vec<ScoredItem>>>, KernelError> {
+    let Some(mut result) = if_held(client.get_result_scores(attempt).await)? else {
+        return Ok(None);
     };
     for (outcome, given) in scores {
         let held = result
@@ -278,9 +302,12 @@ pub(crate) async fn supply(
         };
         let revision = result.revision.to_be_bytes();
         let by = (&*given.given_by, given.reason.as_deref());
-        supply_scores(client, attempt, &revision, by, &[score]).await?;
+        match supply_scores(client, attempt, &revision, by, &[score]).await? {
+            Some(with_score) => result = with_score,
+            None => return Ok(None),
+        }
     }
-    Ok(())
+    Ok(Some(result))
 }
 
 /// A score from elsewhere for an entry.

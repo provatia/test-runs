@@ -15,13 +15,6 @@
   ],
   "interpretations": ["INT-150"],
   "scenarios": ["qti/test-processing#Feedback of an adaptive item"],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

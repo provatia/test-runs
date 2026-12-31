@@ -33,8 +33,6 @@
       "quote": "If 'true' then a choice must be selected by the candidate in order to form a valid response to the interaction."
     }
   ],
-  "subject": { "test": "test.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {

@@ -34,12 +34,7 @@
   ],
   "interpretations": ["INT-045", "INT-049"],
   "scenarios": ["qti/item-processing#Printed template variable"],
-  "subject": {
-    "item": "item.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "item": {
         "presented": {

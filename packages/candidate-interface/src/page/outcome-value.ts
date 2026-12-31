@@ -23,6 +23,29 @@ export function outcomeLabel(
   return identifier === "PASS" ? strings.passed : strings.score;
 }
 
+/**
+ * What a value of an outcome is measured by: its maximum, or on a scale that
+ * does not begin at 0 both its ends; nothing where the test declares none.
+ */
+export function rangeOf(
+  { minimum, maximum }: Pick<CandidateOutcome, "maximum" | "minimum">,
+  language: Language,
+): string | undefined {
+  const strings = SCORE_STRINGS[language];
+  const number = new Intl.NumberFormat(language);
+  if (maximum === undefined) {
+    return undefined;
+  }
+  return minimum === undefined
+    ? strings.of(number.format(maximum))
+    : strings.onScale(number.format(minimum), number.format(maximum));
+}
+
+/** Whether `value` is NULL, that of a score which never came. */
+export function isNull(value: QtiValue | undefined): boolean {
+  return value !== undefined && "base" in value && value.base === null;
+}
+
 /** The text of the single value `value` holds, in `language`. */
 export function shownValue(value: QtiValue, language: Language): string {
   const number = numberOf(value);

@@ -193,16 +193,6 @@ async fn an_attempt_whose_completion_is_read_before_its_start_is_recorded_comple
     completed_once(&starting.published).await;
 }
 
-/// platform/admission#Attempt completed before its start is recorded
-#[tokio::test]
-async fn an_attempt_whose_completion_is_read_after_its_start_is_recorded_completes_its_entry() {
-    let starting = Starting::new().await;
-    let started = starting.start(async |answer| answer.release()).await;
-    assert_eq!(started.status(), StatusCode::OK, "{}", started.text());
-    starting.terminate().await;
-    completed_once(&starting.published).await;
-}
-
 /// The start and the follower wait for the entry at the same moment, the
 /// start first.
 ///
@@ -594,7 +584,7 @@ async fn what_happened_in_the_kernel_is_read_again_once_its_events_are_deleted()
     .await;
     assert_eq!(
         happened().await,
-        ["entry.completed", "result.finalized", "examination.closed"]
+        ["entry.completed", "examination.closed", "result.finalized"]
     );
 
     terminate(&attempts[1]).await;

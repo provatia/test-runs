@@ -61,7 +61,8 @@ pub(crate) struct CandidateRecordView {
     /// What the PNP document states besides, which stays in it when the
     /// access needs change.
     other_needs: OtherNeeds,
-    /// Whether it holds a photo, which is read only for an entry.
+    /// Whether it holds a photo, which is read only for an entry and in the
+    /// copy of what is held about the candidate.
     has_photo: bool,
     /// When it was created.
     #[serde(with = "time::serde::rfc3339")]

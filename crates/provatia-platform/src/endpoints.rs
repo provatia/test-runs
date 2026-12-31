@@ -122,8 +122,8 @@ fn router_and_description() -> (Router<ApiState>, Description) {
         (name = "candidates", description = "Candidate records, with their groups, access needs, and photos"),
         (name = "examinations", description = "Examinations, their entries, and their publication, which creates each examination's delivery in the kernel"),
         (name = "invigilation", description = "Following the attempts of an examination, intervening in them, and recording incidents"),
-        (name = "results", description = "The results of an examination, as the kernel holds them, and their release"),
-        (name = "marking", description = "Marking the responses no machine scores, blind to the candidate"),
+        (name = "results", description = "The results of an examination, as the kernel holds them, and their release. An instance answers 2 lists or exports of an organisation's results at once, so a client reads those of many examinations one after another"),
+        (name = "marking", description = "Marking the responses no machine scores, blind to the candidate, once their attempt is completed"),
         (name = "candidate", description = "A candidate's entry: entering with an access code, and following the entry with its entry token"),
         (name = "description", description = "This description of the API")
     )
@@ -350,7 +350,7 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
     OpenApiRouter::new()
         .routes(routes!(results::endpoints::list))
         .routes(routes!(results::export::export))
-        .routes(routes!(results::documents::export))
+        .routes(routes!(results::answers::export))
         .routes(routes!(crate::score_reports::downloads::download_all))
         .routes(routes!(
             results::releases::count,
@@ -363,7 +363,6 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(cohort_scoring::endpoints::compute))
         .routes(routes!(results::endpoints::list_of_candidate_record))
         .routes(routes!(results::of_attempt::get))
-        .routes(routes!(results::documents::get))
         .routes(routes!(results::of_attempt::get_item))
         .routes(routes!(crate::score_reports::downloads::download))
         .routes(routes!(results::outcomes::give))

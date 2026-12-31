@@ -3,7 +3,7 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="civil-service-job-competence-with-psychological-test" title="Civil servants: competence for the job, with a psychological test">
   <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total" cardinality="single" base-type="float" normal-maximum="500"/>
-  <qti-outcome-declaration identifier="NILAI_AKHIR" view="candidate" interpretation="Nilai akhir (jika ada psikotes: perkiraan simulasi, simulation estimate)" cardinality="single" base-type="float" normal-maximum="100"/>
+  <qti-outcome-declaration identifier="NILAI_AKHIR" view="candidate" interpretation="Nilai akhir, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="100"/>
   <qti-outcome-declaration identifier="BIDANG" cardinality="single" base-type="float" normal-maximum="500"/>
   <qti-outcome-declaration identifier="PSIKOTES" cardinality="single" base-type="float" normal-maximum="50"/>
   <qti-outcome-declaration identifier="PSIKOTES_SCALED" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="100">

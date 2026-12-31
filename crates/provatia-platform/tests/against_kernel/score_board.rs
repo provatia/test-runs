@@ -243,7 +243,7 @@ async fn a_board_after_the_close_lists_a_result_that_awaits_its_mark_last_until_
         numbers(read) == [settled.clone(), marked.clone()]
     })
     .await;
-    assert_eq!(listed["awaiting_marking"], 1);
+    assert_eq!(listed["awaiting_score"], 1);
 
     assert_eq!(published.close().await.status(), StatusCode::OK);
     let closed = board_once(&published.instance, &examination, |read| {
@@ -256,25 +256,9 @@ async fn a_board_after_the_close_lists_a_result_that_awaits_its_mark_last_until_
         let (_, read) = board(&published.instance, &examination, 1).await;
         numbers(&read) == [marked.clone(), settled.clone()]
             && read["rows"][0]["values"][0] == json!({ "base": { "float": 4.0 } })
-            && read["awaiting_marking"] == 0
+            && read["awaiting_score"] == 0
     })
     .await;
-}
-
-/// The answer to the choice `choice`, `kept` or `cancelled`, of the result
-/// of `attempt`, made with the entry token `entry_token`.
-pub(crate) async fn choose(published: &Published, entry_token: &str, attempt: &str, choice: &str) {
-    let answer = published
-        .instance
-        .request(
-            Method::POST,
-            &format!("/v1/entry/attempts/{attempt}/choice"),
-        )
-        .bearer_auth(entry_token)
-        .json(&json!({ "choice": choice }))
-        .send_checked()
-        .await;
-    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
 }
 
 /// The entry token of the entry at `position`, and its attempt, which its
@@ -331,7 +315,10 @@ async fn a_board_shows_no_cancelled_result_and_none_whose_choice_is_open() {
     for position in 0..3 {
         let (entry_token, attempt) = ended(&published, position, true).await;
         let choice = if position == 2 { "cancelled" } else { "kept" };
-        choose(&published, &entry_token, &attempt, choice).await;
+        published
+            .choose(&entry_token, &attempt, choice)
+            .await
+            .json_with(StatusCode::OK);
     }
     let one = json!({ "base": { "float": 1.0 } });
     let rows =
@@ -354,8 +341,14 @@ async fn a_board_shows_no_cancelled_result_and_none_whose_choice_is_open() {
             "before the choice"
         );
     }
-    choose(&published, &second[0].0, &second[0].1, "kept").await;
-    choose(&published, &second[1].0, &second[1].1, "cancelled").await;
+    published
+        .choose(&second[0].0, &second[0].1, "kept")
+        .await
+        .json_with(StatusCode::OK);
+    published
+        .choose(&second[1].0, &second[1].1, "cancelled")
+        .await
+        .json_with(StatusCode::OK);
 
     let zero = json!({ "base": { "float": 0.0 } });
     let kept = row_of(&published, 0, |board| {

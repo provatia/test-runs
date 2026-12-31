@@ -3,8 +3,11 @@
 //! examination.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use provatia_kernel_client::{Client, ContentDescription, RequestError};
+use provatia_service::transactions::uninterrupted;
+use tokio::time::timeout;
 
 use super::{Examination, ExaminationSettings};
 use crate::api::kernel;
@@ -12,6 +15,34 @@ use crate::api::problem::ApiError;
 use crate::id::OrganizationId;
 use crate::kernel::numbering::Numbering;
 use crate::state::ApiState;
+
+/// How long a request that can do without what the kernel tells of a test
+/// waits for it. Chosen, not measured.
+const DEADLINE: Duration = Duration::from_secs(1);
+
+/// The reads that [`soon`] lets go on at once in an instance, so that a kernel
+/// that answers nothing leaves no more of them. Chosen, not measured.
+pub(crate) const MAX_READS_GOING_ON: usize = 32;
+
+/// What `read` gives of a test within [`DEADLINE`], or `None` where it takes
+/// longer or fails. It goes on then, and the instance keeps what it reads for
+/// the next request, unless [`MAX_READS_GOING_ON`] others are at work.
+pub(crate) async fn soon<T: Send + 'static>(
+    state: &ApiState,
+    read: impl Future<Output = Result<T, ApiError>> + Send + 'static,
+) -> Option<T> {
+    let read = match Arc::clone(&state.reads_going_on).try_acquire_owned() {
+        Ok(permit) => {
+            let read = async move {
+                let _permit = permit;
+                read.await
+            };
+            timeout(DEADLINE, uninterrupted(read)).await
+        }
+        Err(_) => timeout(DEADLINE, read).await,
+    };
+    read.ok()?.ok()
+}
 
 /// The description of the version of the test `examination`, of
 /// `organization`, offers.

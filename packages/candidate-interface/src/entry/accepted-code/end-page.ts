@@ -18,7 +18,7 @@ import {
   resultOf,
   reviewButton,
 } from "./results.ts";
-import { mayLeave, whatFollows } from "./told.ts";
+import { closing, mayLeave, whatFollows } from "./told.ts";
 
 /** The styles of the choice, whose confirmation floats over the page. */
 export const END_STYLES = [
@@ -42,16 +42,19 @@ export interface EndActions {
 }
 
 /**
- * The choice to keep or cancel a result: both controls, of which Cancel
+ * The choice to keep or cancel a result, which the examination takes until it
+ * closes, at `closes`: both controls, of which Cancel
  * asks first, since it cannot be undone, in a modal alert dialog that says
  * what a cancel does and to which the focus moves; the dialog closes with
  * either of its controls, or with Escape, and the focus goes back to Cancel.
  */
 function choiceOf(
   words: Strings["choice"],
+  closes: string | undefined,
   onChoose: (chosen: Choice) => void,
 ): TemplateResult {
-  return html`<p>${words.consequence}</p>
+  return html`<p>${words.until(closes)}</p>
+    <p>${words.consequence}</p>
     <div class="choices">
       <button
         class="provatia-button"
@@ -112,13 +115,14 @@ function choiceOf(
 }
 
 /**
- * What the end page says, without its link out of Safe Exam Browser: in one
+ * What the end page says, of the answers `lost` among it, without its link out of Safe Exam Browser: in one
  * template, so that its heading keeps the focus as a result comes or goes.
  */
 function endContent(
   locale: Locale,
   view: ViewOf<"end">,
   actions: EndActions,
+  lost: readonly string[],
 ): TemplateResult {
   const { language, strings } = locale;
   const { end, allSaved, choice, chosen } = view;
@@ -129,6 +133,8 @@ function endContent(
       : allSaved
         ? words.allSaved(words[end])
         : words[end];
+  const mayChoose =
+    choice !== undefined && choice.status !== "awaiting_rescoring";
   const isAwaited = view.result === "awaited";
   const released = view.result === "awaited" ? undefined : view.result;
   // The result of the attempt that ended, after those of earlier ones.
@@ -137,6 +143,7 @@ function endContent(
   return html`<h1 tabindex="-1" aria-describedby="explanation">${heading}</h1>
     <div class="explanation" id="explanation">
       ${allSaved || end === undefined ? nothing : paragraph(words.savedKept)}
+      ${lost.map(paragraph)}
       ${end === "terminated" ? paragraph(words.askWhy) : nothing}
       ${
         // The result says so itself.
@@ -145,8 +152,13 @@ function endContent(
           : nothing
       }
       ${chosen && paragraph(strings.choice[chosen])}
+      ${
+        mayChoose && view.unsaved
+          ? html`<p class="provatia-notice">${strings.choice[view.unsaved]}</p>`
+          : nothing
+      }
       ${last && resultOf(last, language, strings.result)}
-      ${released && rankOf(released.read, language, strings.result)}
+      ${released && rankOf(released.read, view.entry?.organization_name, locale)}
       ${
         isAwaited
           ? html`<p class="beside late">${strings.reading}</p>`
@@ -155,7 +167,7 @@ function endContent(
             : nothing
       }
     </div>
-    ${choice && choiceOf(strings.choice, actions.onChoose)}
+    ${mayChoose ? choiceOf(strings.choice, closing(entryOf(view.entry), language), actions.onChoose) : nothing}
     ${
       released && last
         ? reviewButton(
@@ -175,16 +187,18 @@ function endContent(
  * result, where it is released as the attempt is completed, which
  * `actions` opens the review of where the examination allows one; and whose
  * attempt it was, at which examination of `organization`, and when it ended.
+ * `lost` says of each answer that may not have been saved that it may not.
  */
 export function endPage(
   locale: Locale,
   view: ViewOf<"end">,
   actions: EndActions,
   organization: string | undefined,
+  lost: readonly string[],
 ): TemplateResult {
   const { endedAt } = view;
   const entry = entryOf(view.entry);
-  const page = html`${endContent(locale, view, actions)}
+  const page = html`${endContent(locale, view, actions, lost)}
     <p class="beside">
       ${
         entry === undefined

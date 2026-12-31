@@ -17,6 +17,8 @@ export const INDONESIAN_RECORDING: RecordingStrings = {
     `Siapkan jawaban Anda. Perekaman dimulai dalam ${String(seconds)} detik.`,
   recording: (seconds) =>
     `Merekam. Bicaralah sekarang, paling lama ${String(seconds)} detik.`,
+  unheard:
+    "Belum ada suara yang terdengar. Bicaralah lebih keras, atau periksa mikrofon Anda. Jawaban Anda tetap direkam.",
   recorded: "Jawaban Anda sudah direkam.",
   begin: "Mulai merekam sekarang",
   end: "Selesai merekam",

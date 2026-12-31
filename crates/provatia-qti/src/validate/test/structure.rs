@@ -141,8 +141,7 @@ pub(super) struct Structure<'m> {
     open: usize,
     repeating: usize,
     /// Whether every section reference met includes a section document the
-    /// walk could read, and no `xi:include` was met among the members of a
-    /// section, so that every node of the test is known.
+    /// walk could read, so that every node of the test is known.
     pub(super) complete: bool,
 }
 
@@ -381,14 +380,6 @@ impl<'m> Structure<'m> {
             }
             SectionMember::SectionRef(section_ref) => {
                 self.section_ref(report, section_ref, part, inclusion, false);
-            }
-            // The fallback stands for the inclusion when its file cannot be
-            // found, and the file may hold other nodes.
-            SectionMember::Include(include) => {
-                self.complete = false;
-                for member in include.fallback_contents() {
-                    self.member(report, member, part, inclusion);
-                }
             }
         }
     }

@@ -29,8 +29,9 @@ provatia_api::named_values! {
     enum ReportState("a state of a score report", "Whether a score report is issued, or withdrawn since.") {
         /// It holds the values of a final released result.
         Issued = "issued",
-        /// It is withdrawn: a value it held changed, its entry was
-        /// withdrawn, or its candidate cancelled the result.
+        /// It is withdrawn: its entry was withdrawn, its candidate cancelled
+        /// the result, or a value it held changed, for which another is issued
+        /// under a number of its own.
         Withdrawn = "withdrawn",
     }
 }
@@ -39,10 +40,12 @@ provatia_api::named_values! {
     /// Why the result of an attempt has no report.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum ReportAbsence("a reason a result has no score report", "Why a released result has no score report.") {
-        /// A report is issued once the result is final.
+        /// A report is issued within a minute of the result being final.
         Pending = "pending",
         /// An invigilator terminated the attempt, which has no report.
         Terminated = "terminated",
+        /// The result has none of the scores its candidate reads.
+        NoScore = "no_score",
     }
 }
 
@@ -225,7 +228,7 @@ pub(super) async fn load_stored(
     description = "The score report of a number, read without a sign-in or a token, the number read without \
                    regard to case, spaces, or hyphens: while it is issued, the organisation's name, the \
                    examination's title, the candidate's name, the entry number, when the attempt completed, the \
-                   outcomes with their labels, values, and maxima, when it was issued, and when it was signed again \
+                   outcomes with their labels, values, and ranges, when it was issued, and when it was signed again \
                    after a revocation; once it is withdrawn, when, and nothing else. It holds no reference. A number \
                    of no report, or of one erased, is the same 404.",
     params(("report_number" = String, Path, description = "The report's number, of 16 symbols")),
@@ -269,8 +272,12 @@ pub(crate) async fn look_up(
     description = "The public parts of an organisation's report keys, read without a sign-in or a token, as a \
                    JSON Web Key Set (RFC 7517) of Ed25519 keys (RFC 8037): its current key, a key a rotation \
                    stored that signs from a minute after it, and each earlier key, not revoked, that signed a \
-                   report still issued. The signature of a report names its key by `kid`. An organisation that has \
-                   issued no report has none.",
+                   report still issued. An organisation that has issued no report has none. The QR code of a report \
+                   holds the address of its lookup page and, after a `#`, unless the two are too long for one, a JSON \
+                   Web Signature in its compact serialisation (RFC 7515, section 7.1), whose `kid` names its key, whose \
+                   `alg` is `Ed25519` (RFC 9864, section 2.2), and whose payload holds the report's `number`, \
+                   `examination`, `examination_title`, `name`, `entry_number`, `completed_at`, `issued_at`, and \
+                   `outcomes`.",
     params(("organization" = OrganizationId, Path, description = "The organisation")),
     responses(
         (status = 200, description = "The key set", body = KeySet),

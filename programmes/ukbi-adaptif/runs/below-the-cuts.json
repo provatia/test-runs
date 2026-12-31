@@ -19,7 +19,11 @@
       "at": "2026-12-14T08:06:15+07:00",
       "answers": { "KAIDAH_SOSIAL": "ABD.." }
     },
-    { "at": "2026-12-14T08:06:20+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:06:20+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "kaidah-tambahan": 240 } } }
+    },
     {
       "at": "2026-12-14T08:06:25+07:00",
       "answers": { "KAIDAH_TAMBAHAN": "ABCA." }
@@ -39,7 +43,11 @@
       "at": "2026-12-14T08:06:55+07:00",
       "answers": { "MEMBACA_VOKASIONAL": "ABCDAC...." }
     },
-    { "at": "2026-12-14T08:07:00+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:07:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "membaca-tambahan": 338 } } }
+    },
     {
       "at": "2026-12-14T08:07:05+07:00",
       "answers": { "MEMBACA_TAMBAHAN": "ABCDA" }

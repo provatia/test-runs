@@ -20,7 +20,7 @@ import { Icon } from "../components/icon.tsx";
 import { measuredAs } from "../in-place.ts";
 import { shownLanguage } from "../language/language.ts";
 import type { Language } from "../locales/locale.ts";
-import { useStrings } from "../locales/localization.tsx";
+import { useLanguage, useStrings } from "../locales/localization.tsx";
 import {
   accessNeedsStrings,
   accountStrings,
@@ -39,7 +39,7 @@ import {
   type ScreenPath,
 } from "../navigation/paths.ts";
 import { Link, preloadWhenNeared, usePath } from "../navigation/routing.tsx";
-import { localTimeZone } from "../time/time-zone.ts";
+import { timeZoneName } from "../time/time-zone.ts";
 import { Toasts } from "../toast.tsx";
 import { IdentityAsking } from "./identity/asking.tsx";
 import type { PathsOf, Screens } from "./screens.ts";
@@ -208,6 +208,7 @@ export function Shell({
   ...account
 }: AccountProps & { readonly me: Me }): ReactNode {
   const strings = useStrings();
+  const zone = timeZoneName(useLanguage());
   const areas = areasOf(me);
   const address = usePath();
   const path = shownPath(me, address);
@@ -277,9 +278,7 @@ export function Shell({
           </main>
         </MeContext>
         <IdentityAsking />
-        <footer className="staff-footer">
-          {strings.shell.timeZone(localTimeZone())}
-        </footer>
+        <footer className="staff-footer">{strings.shell.timeZone(zone)}</footer>
       </div>
     </Toasts>
   );

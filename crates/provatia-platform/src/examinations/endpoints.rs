@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
@@ -12,9 +11,8 @@ use provatia_api::member::{self, Enumeration};
 use provatia_api::{InvalidField, Members, Page, PageQuery, RequestError, parameter};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{Client, ContentDescription};
-use provatia_service::log;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -40,7 +38,8 @@ use super::supports::OfferedSupports;
 use super::window::Window;
 use super::{
     Admission, CandidatesRead, DeviceCheck, Examination, ExaminationOrder, ExaminationQuery,
-    ExaminationSettings, ExaminationState, ExaminationTitle, ResultsReleased, SolutionsShown,
+    ExaminationSettings, ExaminationState, ExaminationTitle, HeldBack, ResultsReleased,
+    SolutionsShown,
 };
 use crate::access::Scope;
 use crate::access_needs::{self, SupportNeed};
@@ -56,9 +55,10 @@ use crate::content::test_assembly::paper_points::{self, PaperPoints};
 use crate::content::test_templates::made_tests;
 use crate::content::{deletion, outlines};
 use crate::database::organization_transaction;
-use crate::examinations::offered_test::described;
+use crate::examinations::offered_test::{read_description, soon};
 use crate::id::{ExaminationId, OrganizationId, TestId};
 use crate::marking::settings::{self, MarkingSettings, StatedSettings};
+use crate::outages::KernelOutage;
 use crate::records::AuditRecord;
 use crate::records::event_type::EventType;
 use crate::results::rescoring_changes::{EndedRescoring, load_ended};
@@ -120,9 +120,6 @@ pub(crate) struct ExaminationView {
     /// Whether a candidate's end waits until every question they can still
     /// answer is answered.
     end_waits_for_answers: bool,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer, which they confirm before it is given.
-    answers_final_when_chosen: bool,
     /// The minutes that the breaks of one attempt may take together, for the
     /// candidates whose PNP document grants them, if they are limited.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -209,10 +206,18 @@ pub(crate) struct ExaminationView {
     #[schema(required = false)]
     browser_exam_keys: Vec<String>,
     /// The Config Key of its configuration of Safe Exam Browser, which its
-    /// publication writes; absent before.
+    /// publication writes; absent before. Whoever reads the configuration
+    /// computes it, while a Browser Exam Key rests on the browser's own code
+    /// too.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     config_key: Option<String>,
+    /// The outages of the kernel between its `opens_at` and its close, in
+    /// which the time of every attempt stood still, the earliest first; absent
+    /// when there was none, and in a list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    outages: Vec<KernelOutage>,
     /// Its state.
     state: ExaminationState,
     /// The identifier of its delivery in the kernel, once published.
@@ -262,7 +267,6 @@ impl ExaminationView {
             admitted_by: settings.admission,
             device_check: settings.device_check,
             end_waits_for_answers: settings.end_waits_for_answers,
-            answers_final_when_chosen: settings.answers_final_when_chosen,
             break_minutes: settings.break_minutes,
             start_code_minutes: settings.start_code_minutes,
             part_schedule: settings.part_schedule,
@@ -286,6 +290,7 @@ impl ExaminationView {
             safe_exam_browser: settings.safe_exam_browser,
             browser_exam_keys: settings.browser_exam_keys,
             config_key: examination.config_key,
+            outages: examination.outages,
             state: examination.state,
             delivery: examination.delivery.map(|delivery| delivery.to_string()),
             created_at: examination.created_at,
@@ -350,17 +355,16 @@ struct CreateExamination {
     admitted_by: Admission,
     /// What its candidates check before Start: `none`, when omitted,
     /// `sound`, that they hear a sample sound, or `sound_and_microphone`,
-    /// that they also hear a recording of their voice played back.
+    /// that they also hear a recording of their voice played back. The list
+    /// of the tests gives the one that fits each.
     #[schema(required = false)]
     device_check: DeviceCheck,
     /// Whether a candidate's end waits until every question they can still
-    /// answer is answered; `false` when omitted.
+    /// answer is answered; `false` when omitted. In a test without a time
+    /// limit, nothing but `ends_at` then ends the attempt of whoever leaves
+    /// one open.
     #[schema(required = false)]
     end_waits_for_answers: bool,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer; `false` when omitted.
-    #[schema(required = false)]
-    answers_final_when_chosen: bool,
     /// The minutes, from 0 to 1,440, that the breaks of one attempt may take
     /// together, for the candidates whose PNP document grants them; no
     /// limit when omitted.
@@ -414,7 +418,8 @@ struct CreateExamination {
     candidates_may_cancel: bool,
     /// The value of each context variable its attempts start with, by the
     /// variable's identifier, in the JSON binding of QTI values, at most
-    /// 65,536 bytes and 1,000 values in all, each a value its test takes.
+    /// 65,536 bytes and 1,000 values in all, each a value its test takes: of
+    /// a variable that chooses test parts, the identifiers of those alone.
     #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>, required = false)]
     context_values: ContextValues,
     /// The cohort scores it states, each of a test outcome of its own,
@@ -476,7 +481,6 @@ impl Requested {
         let admission = members.optional("admitted_by", member::enumerated);
         let device_check = members.optional("device_check", member::enumerated);
         let end_waits_for_answers = flag(&mut members, "end_waits_for_answers");
-        let answers_final_when_chosen = flag(&mut members, "answers_final_when_chosen");
         let break_minutes = members.optional("break_minutes", break_minutes);
         let start_code_minutes = members.optional("start_code_minutes", start_code_minutes);
         let part_schedule = part_schedule::read(&mut members);
@@ -511,7 +515,6 @@ impl Requested {
             set(&mut settings.admission, admission);
             set(&mut settings.device_check, device_check);
             settings.end_waits_for_answers = end_waits_for_answers;
-            settings.answers_final_when_chosen = answers_final_when_chosen;
             settings.break_minutes = break_minutes;
             settings.start_code_minutes = start_code_minutes;
             set(&mut settings.part_schedule, part_schedule);
@@ -726,8 +729,9 @@ pub(crate) struct ExaminationFilter {
     /// With `true`, only the examinations that await something of the staff
     /// that the request's scopes read: an entry that waits; a response to
     /// mark, with `marks:write`; or, with `results:read`, the release of a
-    /// closed examination whose candidates read something of their results.
-    /// With `false`, only the others.
+    /// closed examination whose candidates read something of their results,
+    /// or cohort scores whose last computation was refused. With `false`,
+    /// only the others.
     #[param(value_type = Option<bool>, nullable = false)]
     awaiting: Option<String>,
     /// The order of the examinations, `oldest` first when omitted.
@@ -939,10 +943,6 @@ pub(crate) fn not_published(examination: ExaminationId) -> ApiError {
     )
 }
 
-/// How long the kernel is given to describe the test of an examination,
-/// whose other members the assessment platform holds. Chosen, not measured.
-const DESCRIPTION_DEADLINE: Duration = Duration::from_secs(1);
-
 /// An examination, with what its rescorings did as the kernel holds it.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct RescoredExamination {
@@ -972,13 +972,13 @@ impl RescoredExamination {
         organization: OrganizationId,
         examination: Examination,
     ) -> Result<Self, ApiError> {
-        let client = if asks_kernel(state, organization, &examination) {
+        let client = if asks_kernel(&examination) {
             Some(kernel::client(state, organization).await?)
         } else {
             None
         };
         let client = client.as_ref();
-        let described = test_description(state, client, organization, &examination).await;
+        let described = test_description(state, organization, &examination).await;
         let described = described.as_deref();
         let mut transaction = organization_transaction(state.pool(), organization).await?;
         let counted = entries::count_by_room(&mut transaction, examination.id, None).await?;
@@ -997,16 +997,15 @@ impl RescoredExamination {
         (examination, counted): (Examination, BTreeMap<Option<String>, RoomEntries>),
         described: Option<&ContentDescription>,
     ) -> Result<Self, ApiError> {
-        let ended = examination.rescorings_ended;
         let rescored = match (&examination.delivery, client) {
-            (Some(delivery), Some(client)) if ended.is_some() => {
+            (Some(delivery), Some(client)) if examination.rescorings_ended.is_some() => {
                 load_rescored(client, &state.descriptions, organization, delivery)
                     .await
                     .map_err(|error| kernel::failure(&error))?
             }
             _ => Rescored::default(),
         };
-        let rescoring = Progress::of(&rescored, ended);
+        let rescoring = Progress::of(&rescored, &examination);
         Ok(Self {
             test_title: described.map(|described| described.title.clone()),
             examination: ExaminationView::new(examination, counted),
@@ -1086,8 +1085,8 @@ pub(crate) struct ExaminationInFull {
     #[schema(required = false, nullable = false)]
     counting_right_answers: Option<bool>,
     /// The last of its rescorings that ended, and how much it changed, for a
-    /// request with `results:read`; absent before one has, while the cohort
-    /// scores are computed after it, and once a program that is not the
+    /// request with `results:read`; absent before one has, while the results
+    /// await their cohort scores after it, and once a program that is not the
     /// assessment platform has the kernel rescore the delivery.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
@@ -1106,7 +1105,8 @@ pub(crate) struct ExaminationInFull {
     #[schema(required = false, nullable = false)]
     cut_short: Option<CutShort>,
     /// Of a draft, what the papers of its candidates are worth, where its test
-    /// is scored in points and gives them items worth different points.
+    /// is scored in points and gives them items worth different points; absent
+    /// where an item declares no maximum of its score.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     paper_points: Option<PaperPoints>,
@@ -1118,55 +1118,33 @@ pub(crate) struct ExaminationInFull {
     candidate_needs: Option<CandidateNeeds>,
 }
 
-/// Whether a read of `examination`, of `organization`, asks the kernel:
-/// for the description of its test version, which the instance does not
-/// keep yet, or for what its rescorings did.
-fn asks_kernel(state: &ApiState, organization: OrganizationId, examination: &Examination) -> bool {
-    let (test, version) = examination.settings.tested();
-    let kept = state
-        .descriptions
-        .kept_of_test(organization, (&test, version));
-    kept.is_none() || (examination.rescorings_ended.is_some() && examination.delivery.is_some())
+/// Whether a read of `examination` asks the kernel what its rescorings did.
+fn asks_kernel(examination: &Examination) -> bool {
+    examination.rescorings_ended.is_some() && examination.delivery.is_some()
 }
 
 /// The description of the version of the test `examination`, of
-/// `organization`, offers, read with `client` unless the instance keeps it,
-/// or `None` when the kernel does not answer with it within
-/// [`DESCRIPTION_DEADLINE`].
+/// `organization`, offers, or `None` when the kernel does not give it
+/// [`soon`]: the answer then holds no title and no shared items, and the
+/// examination is read whatever becomes of the kernel.
 async fn test_description(
     state: &ApiState,
-    client: Option<&Client>,
     organization: OrganizationId,
     examination: &Examination,
 ) -> Option<Arc<ContentDescription>> {
     let (test, version) = examination.settings.tested();
-    let kept = state
-        .descriptions
-        .kept_of_test(organization, (&test, version));
+    let kept = (state.descriptions).kept_of_test(organization, (&test, version));
     if kept.is_some() {
-        kept
-    } else {
-        let client = client?;
-        let read = described(state, client, organization, examination);
-        // The answer holds no title and no shared items then, and the
-        // examination is read whatever becomes of the kernel.
-        match tokio::time::timeout(DESCRIPTION_DEADLINE, read).await {
-            Ok(Ok(described)) => Some(described),
-            Ok(Err(error)) => {
-                log::warning(
-                    "the kernel did not describe the test of an examination",
-                    [("error", json!(log::chain(&error)))],
-                );
-                None
-            }
-            Err(_) => None,
-        }
+        return kept;
     }
+    let (reading, settings) = (state.clone(), examination.settings.clone());
+    let read = async move { read_description(&reading, organization, &settings).await };
+    soon(state, read).await
 }
 
-/// The progress of a rescoring, in completed attempts: 0 of each once the
-/// last is evaluated, until its ranks are computed and every reading gives
-/// what it changed.
+/// The progress of a rescoring, in completed attempts: 0 of each until the
+/// kernel is known to have accepted it, and once the last is evaluated, until
+/// its ranks are computed and every reading gives what it changed.
 #[derive(Debug, Default, Serialize, ToSchema)]
 #[schema(as = RescoringProgress)]
 #[expect(
@@ -1184,10 +1162,9 @@ struct Progress {
 }
 
 impl Progress {
-    /// That of an examination whose rescorings the kernel holds as
-    /// `rescored`, of which the assessment platform has taken in the first
-    /// `ended`; `None` when it has taken in every one.
-    fn of(rescored: &Rescored, ended: Option<i32>) -> Option<Self> {
+    /// That of `examination`, whose rescorings the kernel holds as `rescored`;
+    /// `None` when the assessment platform has taken in every one.
+    fn of(rescored: &Rescored, examination: &Examination) -> Option<Self> {
         if let Some(progress) = &rescored.progress {
             return Some(Self {
                 attempts_rescored: progress.attempts_rescored.into(),
@@ -1195,8 +1172,11 @@ impl Progress {
                 attempts_remaining: progress.attempts_remaining.into(),
             });
         }
-        let ended = usize::try_from(ended.unwrap_or(0)).unwrap_or(0);
-        (rescored.accepted > ended).then(Self::default)
+        // One that another client of the kernel asked for holds nothing back.
+        let ended = usize::try_from(examination.rescorings_ended.unwrap_or(0)).unwrap_or(0);
+        let goes_on =
+            examination.held_back == Some(HeldBack::Rescoring) || rescored.accepted.len() > ended;
+        goes_on.then(Self::default)
     }
 }
 
@@ -1309,14 +1289,14 @@ pub(crate) async fn get(
     } else {
         None
     };
-    let client = if asks_kernel(&state, organization, &found) {
+    let client = if asks_kernel(&found) {
         Some(kernel::client_in(&state, &mut transaction, organization).await?)
     } else {
         None
     };
     transaction.commit().await?;
     let client = client.as_ref();
-    let described = test_description(&state, client, organization, &found).await;
+    let described = test_description(&state, organization, &found).await;
     let last_rescoring = load_ended((&state, client), organization, &held, &found).await?;
     let of_test = match &described {
         Some(described) => {

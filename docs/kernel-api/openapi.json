@@ -31,7 +31,7 @@
           {
             "name": "path",
             "in": "query",
-            "description": "Its path within the root, in canonical form.",
+            "description": "Its path within the root, in canonical form: relative, with `/`\nbetween its segments, of at most 1,024 bytes in Unicode Normalization\nForm C, and without an empty, `.`, or `..` segment, a `\\`, a `:`, or a\ncontrol character; and not `imsmanifest.xml`, where a package holds its\nmanifest. The refusal of a path in another form names the canonical\none.",
             "required": true,
             "schema": {
               "type": "string"
@@ -2251,7 +2251,7 @@
             }
           },
           "409": {
-            "description": "The revision is not current, the item is not presented or is closed, its answer is final, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2444,7 +2444,7 @@
             }
           },
           "409": {
-            "description": "The revision is not current, the item is not presented or is closed, as when its attempts are exhausted, its answer is final, the test part submits its items together, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `simultaneous_submission`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The revision is not current, the item is not presented or is closed, as when its attempts are exhausted, the test part submits its items together, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `simultaneous_submission`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5340,7 +5340,7 @@
           "content"
         ],
         "summary": "Create a content object",
-        "description": "Creates the item, the test, the section, or the stimulus that a QTI document is, as its root element names it, with the document as its first version, at a path of a root. The version of a test pins the version that the path each of its references names within the root holds: the section documents of its section references, at any depth, the items of its item references and of those of its section documents, and the stimuli of those items.",
+        "description": "Creates the item, the test, the section, or the stimulus that a QTI document is, as its root element names it, with the document as its first version, at a path of a root. The root holds by then what the document refers to: the content that its references name, and as assets the files it shows, the modules of its portable custom interactions with their module resolution files, and the files of its adaptive sections. A document that includes a file, or an item that locates a response processing template of its own, is refused: it holds what the file does. The version of a test pins the version that the path each of its references names within the root holds: the section documents of its section references, at any depth, the items of its item references and of those of its section documents, and the stimuli of those items.",
         "operationId": "create_content",
         "parameters": [
           {
@@ -5355,7 +5355,7 @@
           {
             "name": "path",
             "in": "query",
-            "description": "Its path within the root, in canonical form.",
+            "description": "Its path within the root, in canonical form: relative, with `/`\nbetween its segments, of at most 1,024 bytes in Unicode Normalization\nForm C, and without an empty, `.`, or `..` segment, a `\\`, a `:`, or a\ncontrol character; and not `imsmanifest.xml`, where a package holds its\nmanifest. The refusal of a path in another form names the canonical\none.",
             "required": true,
             "schema": {
               "type": "string"
@@ -5706,7 +5706,7 @@
           "content"
         ],
         "summary": "Delete a content object",
-        "description": "Deletes the content object and every version of it, permanently, unless a delivery, a test version, or the latest version of another content object references one.",
+        "description": "Deletes the content object and every version of it, permanently, unless a delivery, a test version, or the latest version of another content object references one. Its paths and its QTI identifier are free again. The assets of its roots stay: a root that holds no version of any content object is deleted with them 30 days after it and its last asset were created.",
         "operationId": "delete_content",
         "parameters": [
           {
@@ -5780,7 +5780,7 @@
             }
           },
           "409": {
-            "description": "A delivery, a test version, or the latest version of another content object references a version of the content object, which `referenced_by` names: `content_in_use`",
+            "description": "A delivery, a test version, or the latest version of another content object references a version of the content object, which `referenced_by` names: `content_in_use`. It names nothing where only deliveries that are being removed reference one: the request succeeds once `delivery.removed` is recorded of each",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6248,7 +6248,7 @@
           {
             "name": "path",
             "in": "query",
-            "description": "Its path within the root, in canonical form.",
+            "description": "Its path within the root, in canonical form: relative, with `/`\nbetween its segments, of at most 1,024 bytes in Unicode Normalization\nForm C, and without an empty, `.`, or `..` segment, a `\\`, a `:`, or a\ncontrol character; and not `imsmanifest.xml`, where a package holds its\nmanifest. The refusal of a path in another form names the canonical\none.",
             "required": true,
             "schema": {
               "type": "string"
@@ -6457,7 +6457,7 @@
           "content"
         ],
         "summary": "Retrieve a version of a content object",
-        "description": "The version's QTI document, byte for byte as it was submitted, through the API or in a package, its inclusions and template location as written.",
+        "description": "The version's QTI document, byte for byte as it was submitted, through the API or in a package, but for the rules of a response processing template of the package, which stand in the place of the reference to it.",
         "operationId": "get_content_version",
         "parameters": [
           {
@@ -8730,7 +8730,7 @@
           "deliveries"
         ],
         "summary": "Rescore a delivery",
-        "description": "Scores the completed attempts of the delivery again, in the background, with what the body puts in place. The delivery lists what was put in place, and reports the progress until the rescoring ends, which the event `delivery.rescored` records. One asked for while another runs starts the count again, and each attempt is scored against both.\n\nA version of an item is accepted when it declares the response variables and the externally scored outcomes of the version that scores the item, and no others; at least that version's other outcome variables, each with the same cardinality and base type; and every other variable that the test reads of it; when it binds a portable custom interaction to each response that version binds one to; and when it refers only to stimuli that the delivery's test version pins. One with another highest score needs a version of the test that pins it, unless the test declares no highest score of its own, which may sum it.\n\nA version of the test is accepted when it differs from the version delivered, its title and tool name apart, in its scoring alone: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references. It declares each outcome of that version, with its cardinality, base type, and `external-scored` value, and an externally scored one with its range too, and no further externally scored one. Each later version of an item that it pins is put in place with it, under the conditions above but that of the highest score.\n\nAn item is annulled unless an outcome of it is externally scored or it says no highest score, which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version of the item takes the place of its annulment.\n\nWhat holds of each attempt:\n\n- One that is completed gains a result revision, `rescored`, which names the versions that scored it, also where its score stays, unless it holds nothing of what was put in place.\n- One that is open goes on with what it started with, and is scored with what was put in place once it completes. One started afterwards is presented it too.\n- What was presented stays as it was, and so does the route: a candidate who took the easier stage by a weight that was wrong keeps its items.\n- A templated item is scored by the values its candidate was shown, and a context variable by the value supplied, or else by the version's default.\n- What a CAT engine set, such as an ability, stays: the engine is asked for nothing, and the result names in `outdated_outcomes` each that it set by a score which has changed since. A last report still owed to the engine tells the scores as they become.\n- An item that the version cannot score keeps its score, and the result says why in `left_out`.\n- An external score outside the range that the version gives its outcome is let go: the outcome awaits another, and the result is not final until it has one.\n- One whose stored state cannot be used keeps its result, and counts as skipped.",
+        "description": "Scores the completed attempts of the delivery again, in the background, with what the body puts in place. The delivery lists what was put in place, and reports the progress until the rescoring ends, which the event `delivery.rescored` records. One asked for while another runs starts the count again, and each attempt is scored against both.\n\nA version of an item is accepted when it declares the response variables and the externally scored outcomes of the version that scores the item, and no others; at least that version's other outcome variables, each with the same cardinality and base type; and every other variable that the test reads of it; when it binds a portable custom interaction to each response that version binds one to; and when it refers only to stimuli that the delivery's test version pins. One with another highest score needs a version of the test that pins it, unless the test declares no highest score of its own, which may sum it.\n\nA version of the test is accepted when it differs from the version delivered, its title and tool name apart, in its scoring alone: its outcome declarations, its outcome processing, and the weights, variable mappings, and categories of its item references. It declares each outcome of that version, with its cardinality, base type, and `external-scored` value, and an externally scored one with its range too, and no further externally scored one. Each later version of an item that it pins is put in place with it, under the conditions above but that of the highest score.\n\nAn item is annulled unless an outcome of it is externally scored or it says no highest score, which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version of the item takes the place of its annulment; one with a version of the test leaves it annulled, with the points of the version that the test pins.\n\nWhat holds of each attempt:\n\n- One that is completed gains a result revision, `rescored`, which names the versions that scored it, also where its score stays, unless it holds nothing of what was put in place.\n- One that is open goes on with what it started with, and is scored with what was put in place once it completes. One started afterwards is presented it too.\n- What was presented stays as it was, and so does the route: a candidate who took the easier stage by a weight that was wrong keeps its items.\n- A templated item is scored by the values its candidate was shown, and a context variable by the value supplied, or else by the version's default.\n- What a CAT engine set, such as an ability, stays: the engine is asked for nothing, and the result names in `outdated_outcomes` each that it set by a score which has changed since. A last report still owed to the engine tells the scores as they become.\n- An item that the version cannot score keeps its score, and the result says why in `left_out`.\n- An external score outside the range that the version gives its outcome is let go: the outcome awaits another, and the result is not final until it has one.\n- One whose stored state cannot be used keeps its result, and counts as skipped.",
         "operationId": "rescore_delivery",
         "parameters": [
           {
@@ -9445,7 +9445,7 @@
           "content"
         ],
         "summary": "Export content as a package",
-        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the parts and assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in: of several, the shortest, and the first of those as short. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource.",
+        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in: of several, the shortest, and the first of those as short. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource. A document that an import found unchanged is taken from the root of that import where it stored another document of the export. Of two roots that hold different files at one path, one package cannot hold both: export the items of each root in a package of its own. Items placed in the root of a test can differ so in the modules of their portable custom interactions alone: import them again in one package whose files serve them all.",
         "operationId": "export_content",
         "requestBody": {
           "content": {
@@ -9787,7 +9787,7 @@
           "content"
         ],
         "summary": "Import a content package",
-        "description": "Creates a root holding the package's tests, sections, items, and stimuli, each as the package holds it, its parts, and its assets at their paths in the package. A document becomes a new version of the content object of its kind with its QTI identifier, or a new content object when the tenant has none. An item without a topic is given the first entry of the first classification of the purpose `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
+        "description": "Creates a root holding the package's tests, sections, items, and stimuli, each as the package holds it, and its assets, each in the media type its extension gives, at their paths in the package. An item that a response processing template of the package scores holds the template's rules in the place of its reference to it. A document becomes a new version of the content object of its kind with its QTI identifier, or a new content object when the tenant has none. One that is as the latest version is, with the files and the documents it refers to, becomes none, and the root holds that version at its path. An item without a topic is given the first entry of the first classification of the purpose `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
         "operationId": "import_package",
         "parameters": [
           {
@@ -10154,13 +10154,13 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "With a part or an asset: `sandbox`, so that one opened as a page runs in an opaque origin"
+                "description": "With an asset: `sandbox`, so that one opened as a page runs in an opaque origin"
               },
               "X-Content-Type-Options": {
                 "schema": {
                   "type": "string"
                 },
-                "description": "With a part or an asset: `nosniff`"
+                "description": "With an asset: `nosniff`"
               }
             },
             "content": {
@@ -11477,7 +11477,6 @@
           "stale_position",
           "stale_version",
           "item_not_open",
-          "answer_final",
           "move_not_available",
           "minimum_time_not_elapsed",
           "items_unanswered",
@@ -12063,14 +12062,10 @@
           "test_version"
         ],
         "properties": {
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer; `false` when omitted."
-          },
           "break_seconds": {
             "type": "integer",
             "format": "int32",
-            "description": "How many seconds the breaks of one attempt may take together, from 0,\nwhich allows none, to 86,400; limited by the attempt's end alone when\nomitted. Only a candidate whose PNP document grants breaks takes any.",
+            "description": "How many seconds the breaks of one attempt may take together, from 0,\nwhich allows none, to 86,400; limited by the attempt's end alone when\nomitted. Only a candidate whose PNP document gives `breaks` of its\n`environment` as true takes any.",
             "maximum": 86400,
             "minimum": 0
           },
@@ -12191,7 +12186,6 @@
           "state",
           "review_policy",
           "end_waits_for_answers",
-          "answers_final_when_chosen",
           "time_warning_minutes",
           "replacements",
           "accepted_rescorings",
@@ -12205,10 +12199,6 @@
               "$ref": "#/components/schemas/Rescoring"
             },
             "description": "What each rescoring accepted for it was asked for with, in the order\nthey were accepted, those replaced again since included, so that a\nclient whose request was not answered finds whether the kernel\naccepted it."
-          },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer."
           },
           "break_seconds": {
             "type": "integer",
@@ -12236,7 +12226,7 @@
           "ends_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the kernel closes it and completes every attempt of it then\nopen, by its own clock, if it has an end."
+            "description": "When the kernel closes it and completes every attempt of it then\nopen, by its own clock, if it has an end. While an attempt is open,\none that falls within an outage of the kernel, or less than 24 hours\nafter it, comes later by as long as the outage lasted."
           },
           "id": {
             "$ref": "#/components/schemas/DeliveryId",
@@ -12351,6 +12341,13 @@
           "title"
         ],
         "properties": {
+          "externally_scored": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutcomeDescription"
+            },
+            "description": "Its outcome variables that something other than response processing\ngives their values, in the order declared."
+          },
           "qti_identifier": {
             "type": "string",
             "description": "Its QTI identifier."
@@ -12533,7 +12530,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Its identifier, which a candidate's has not."
+            "description": "Its identifier, which a candidate and an outage have not."
           },
           "type": {
             "$ref": "#/components/schemas/ResourceType",
@@ -12559,7 +12556,8 @@
           "candidate.removed",
           "result.created",
           "result.revised",
-          "result.finalized"
+          "result.finalized",
+          "outage.ended"
         ]
       },
       "ExportContent": {
@@ -12662,14 +12660,16 @@
       },
       "Import": {
         "type": "object",
-        "description": "What an import placed in its root, each content object as of the version\nthe import stored.",
+        "description": "What an import placed in its root, each content object as of the version\nthe import stored, or found unchanged.",
         "required": [
           "root",
           "tests",
           "sections",
           "items",
           "stimuli",
-          "assets"
+          "assets",
+          "unchanged",
+          "restored"
         ],
         "properties": {
           "assets": {
@@ -12685,6 +12685,13 @@
               "$ref": "#/components/schemas/ContentObject"
             },
             "description": "The items, by path."
+          },
+          "restored": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Restored"
+            },
+            "description": "The content objects of which the import stored a version with the\ndocument of an earlier one, which a later version had replaced."
           },
           "root": {
             "$ref": "#/components/schemas/RootId",
@@ -12710,6 +12717,13 @@
               "$ref": "#/components/schemas/ContentObject"
             },
             "description": "The tests, by path, each with what its version pins."
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentId"
+            },
+            "description": "The content objects that the package holds as their latest version is,\nof which the import stored none."
           }
         }
       },
@@ -13040,17 +13054,13 @@
               "validate_responses",
               "submission_mode",
               "item_state",
-              "answer_final_once_chosen",
+              "submission_shows",
               "comments_allowed",
               "end_waits_for_answers",
               "test_feedback",
               "asset_urls_valid_seconds"
             ],
             "properties": {
-              "answer_final_once_chosen": {
-                "type": "boolean",
-                "description": "Whether the first option the candidate chooses is the item's final\nanswer, as the delivery makes it in a question of one choice; once\none is chosen, every save and submission of the item is refused with\n`answer_final`, and a recording beside it still plays."
-              },
               "asset_urls_valid_seconds": {
                 "type": "integer",
                 "format": "int64",
@@ -13082,7 +13092,7 @@
               },
               "item_state": {
                 "$ref": "#/components/schemas/ItemSessionState",
-                "description": "The item session's state: `closed` once its attempts are over, or\nonce its answer is final and it holds no media interaction."
+                "description": "The item session's state: `closed` once its attempts are over."
               },
               "last_number": {
                 "type": "integer",
@@ -13141,6 +13151,16 @@
               "submission_mode": {
                 "$ref": "#/components/schemas/SubmissionMode",
                 "description": "The submission mode of the item's test part: `individual` where the\ncandidate submits each item, directly or through an end-attempt\ninteraction, and `simultaneous` where the part's responses are\nprocessed together when it ends, and a submission is refused."
+              },
+              "submission_shows": {
+                "type": "boolean",
+                "description": "Whether a submission of the item now, or its last where it is closed,\ncan show the candidate something: feedback of the item or the test,\nor the next step of an adaptive item. Where it can show nothing, it\nwould only take a try, and a player offers none: the item is submitted\nas the candidate goes on. False where the test part submits its items\ntogether."
+              },
+              "submissions_left": {
+                "type": "integer",
+                "format": "int32",
+                "description": "How many more submissions of the item count, 0 once it is closed.\nAbsent where `submission_shows` is false, and where nothing limits\nthem: the item is adaptive, or its session control allows any number\nof attempts.",
+                "minimum": 0
               },
               "test_feedback": {
                 "type": "array",
@@ -13249,10 +13269,7 @@
             "minLength": 1
           },
           "item": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "With `item`: the key of the item to move to.",
             "maxLength": 1036,
             "minLength": 1
@@ -13887,7 +13904,7 @@
           },
           "referenced_by": {
             "$ref": "#/components/schemas/ReferencedBy",
-            "description": "With `content_in_use`: the deliveries and test versions that\nreference the content."
+            "description": "With `content_in_use`: what references the content; nothing where only\ndeliveries whose removal is in progress do."
           },
           "seconds_until_allowed": {
             "type": "number",
@@ -14231,7 +14248,8 @@
           "delivery",
           "attempt",
           "result",
-          "candidate"
+          "candidate",
+          "outage"
         ]
       },
       "ResponseConstraint": {
@@ -14250,6 +14268,26 @@
           "pattern_mask",
           "min_plays"
         ]
+      },
+      "Restored": {
+        "type": "object",
+        "description": "A content object that an import gave the document of an earlier version.",
+        "required": [
+          "content",
+          "version"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/ContentId",
+            "description": "The content object."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the latest earlier version with the document.",
+            "minimum": 1
+          }
+        }
       },
       "ResultId": {
         "type": "string",
@@ -14758,7 +14796,7 @@
           "closes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time, and\nby the time it was suspended or granted in the part or stayed in the\none before after `opens_at`."
+            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time, and\nby the time it was suspended or granted in the part, stood still there\nin an outage of the kernel, or stayed in the one before after\n`opens_at`."
           },
           "opens_at": {
             "type": "string",
@@ -14876,7 +14914,7 @@
         "properties": {
           "additional_seconds": {
             "type": "object",
-            "description": "Seconds added to the maximum time of each timed unit named, the test\nor a test part, section, or item reference by its identifier, in\nplace of the additional testing time of the PNP document, which\napplies to every other unit.",
+            "description": "Seconds added to the maximum time of each timed unit named, the test\nor a test part, section, or item reference by its identifier, in\nplace of the additional testing time of the PNP document, which\napplies to every other unit. Where the test shares its identifier with\none of these, both take them.",
             "additionalProperties": {
               "type": "integer",
               "format": "int32",
@@ -14910,7 +14948,8 @@
           },
           "pnp_document": {
             "type": "string",
-            "description": "The candidate's PNP document, which applies to this attempt alone:\nXML text in the QTI 3 profile of AccessForAll PNP 3.0, of at most\n65,536 bytes of UTF-8."
+            "description": "The candidate's PNP document, which applies to this attempt alone:\nXML text in the QTI 3 profile of AccessForAll PNP 3.0, of at most\n65,536 bytes of UTF-8, in the namespace that the profile's XSD\ndeclares; another, such as that of the examples in the QTI 3 Best\nPractices and Implementation Guide, is refused. Of its additional\ntesting time, `time-multiplier` multiplies each maximum time,\n`fixed-minutes` is added to each, and `unlimited` removes them, though\nthe document only offers it, unless the document prohibits it.",
+            "example": "<access-for-all-pnp xmlns=\"http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0\"><additional-testing-time><fixed-minutes>15</fixed-minutes></additional-testing-time></access-for-all-pnp>"
           },
           "preview": {
             "type": "boolean",
@@ -15136,10 +15175,11 @@
       },
       "SuspensionReason": {
         "type": "string",
-        "description": "Why an attempt was suspended, where a reason was given.\n\n- `safe_exam_browser_required`: A request of the candidate came from outside Safe Exam Browser.\n- `break`: The candidate takes a break.",
+        "description": "Why an attempt was suspended, where a reason was given.\n\n- `safe_exam_browser_required`: A request of the candidate came from outside Safe Exam Browser.\n- `break`: The candidate takes a break.\n- `outage`: No instance of the kernel served, so that nobody could send an\n  answer or be given time.",
         "enum": [
           "safe_exam_browser_required",
-          "break"
+          "break",
+          "outage"
         ]
       },
       "TakeBreak": {
@@ -15276,11 +15316,11 @@
           "occurred_at": {
             "type": "string",
             "format": "date-time",
-            "description": "The kernel's time when it occurred. The end of a timed unit, of a break\nat its limit, or of the delivery bears the moment it came, however late\nthe kernel applied it."
+            "description": "The kernel's time when it occurred. The end of a timed unit, of a break\nat its limit, or of the delivery, and the beginning and the end of an\noutage bear the moment they came, however late the kernel applied them."
           },
           "reason": {
             "$ref": "#/components/schemas/SuspensionReason",
-            "description": "Why the attempt was suspended, where a reason was given, and `break`\nfor a resumption that ended its candidate's break."
+            "description": "Why the attempt was suspended, where a reason was given, `break` for a\nresumption that ended its candidate's break, and `outage` for the one\nat the end of an outage."
           },
           "revision": {
             "type": "integer",
@@ -15307,7 +15347,7 @@
       },
       "TrailKind": {
         "type": "string",
-        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted: by the candidate, by their move to the next\n  item, or by an answer that is final once chosen, whose `revision` is\n  that of its save.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
+        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted, by the candidate or by their move to the\n  next item.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too. With the `reason` `outage`, the time of\n  the attempt, which stayed in progress, stood still from here on.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks. With the `reason`\n  `outage`, the time of the attempt ran again.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
         "enum": [
           "item_viewed",
           "response_saved",

@@ -5,11 +5,13 @@ use std::collections::BTreeMap;
 
 use axum::Json;
 use axum::extract::State;
+use provatia_api::EntityTag;
 use provatia_kernel_client::{
-    AttemptId, BaseType, Cardinality, ContentDescription, EarlierTokens, QtiIdentifier,
+    AttemptId, BaseType, Cardinality, ContentDescription, EarlierTokens, OutcomeDescription,
+    QtiIdentifier,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -63,10 +65,10 @@ pub(crate) struct CandidateResults {
     #[schema(required = false, nullable = false)]
     cut_label: Option<String>,
     /// Whether the entry's rank is still to come, in an examination whose
-    /// candidates read theirs: its result is not final or not yet compared
-    /// with the others, or a rescoring goes on. `false` where the attempt
-    /// that decides the rank was terminated, which leaves the entry without
-    /// one.
+    /// candidates read theirs: its result is not final, or not yet compared
+    /// with the others. `false` where the attempt that decides the rank was
+    /// terminated, or its final result lacks the score that the rank compares
+    /// first, which leaves the entry without one.
     rank_to_come: bool,
     /// When the rank is given for good, the examination's `closes_at`, in one
     /// whose candidates read their rank, before its close: until then `rank`
@@ -87,16 +89,18 @@ pub(crate) struct CandidateResults {
     summary = "Read the released results",
     description = "Once the entry's results are released, in an examination that lets its candidates read them, \
                    the examination's title, the time each attempt completed, where its result stands, whether \
-                   a failure ended a part of it early, and the outcomes the test declares for candidates, each with its label and declared maximum, \
+                   a failure ended a part of it early, and the outcomes the test declares for candidates, each with its label and the least, unless that is 0, and the greatest value declared for it, \
                    or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that \
-                   hold a value, and without one those that rest on a score still awaited, 20 at most, with the \
+                   hold a value, and without one those that rest on a score still awaited, 20 at most; and where \
+                   there is neither, each with the value NULL; with the \
                    comments of its markers where the examination's candidates read them; whether \
                    the candidate may review the attempts, and with the solutions; how many attempts they may still \
                    make; and, in an examination whose candidates read their rank, the entry's rank and the number \
                    ranked, before the close so far and with the time of the close, and from it with whether it is \
                    within the rank's cut and the cut's label where the rank states one, or whether the rank is \
                    still to come. Ranks are computed within 30 seconds of a result, and returned again once a \
-                   rescoring has ended; a terminated attempt leaves the entry without one.",
+                   rescoring has ended; a terminated attempt, and a final result without the score that the \
+                   rank compares first, leave the entry without one.",
     responses(
         (status = 200, description = "The results", body = CandidateResults),
         (status = 409, description = "No result of the entry is released, or the examination lets its candidates read none: `results_not_released`"),
@@ -123,11 +127,11 @@ pub(crate) async fn results(
         .filter(|rank| rank.shown_to_candidates);
     let closed = examination.state == ExaminationState::Closed;
     let deciding = DecidingAttempt::of(examination.settings.solutions_shown);
-    let is_ranked = read_rank.is_some()
-        && deciding
-            .among(&admitted)
-            .is_some_and(|attempt| !attempt.terminated);
-    let rank = if is_ranked {
+    let decides = deciding
+        .among(&admitted)
+        .filter(|attempt| read_rank.is_some() && !attempt.terminated)
+        .map(|attempt| attempt.id.clone());
+    let rank = if decides.is_some() {
         ranks::list(&mut transaction, [(entry.id, admitted.as_slice())])
             .await?
             .remove(&entry.id)
@@ -157,6 +161,13 @@ pub(crate) async fn results(
     let reader = (&state, &client);
     let (results, versions) =
         read_described(reader, organization, &examination, &with_result(&admitted)).await?;
+    let is_ranked = decides.is_some_and(|attempt| {
+        let result = results.get(&attempt);
+        let final_one = result.filter(|result| result.standing == Standing::Final);
+        final_one
+            .zip(read_rank)
+            .is_none_or(|(result, rank)| ranks::is_ranked_by(rank, &result.outcomes))
+    });
     let mut rank = rank.and_then(|computed| computed.beside(read_rank, &results));
     if let Some(rank) = rank.as_mut().filter(|_| !closed) {
         rank.cut = None;
@@ -300,8 +311,11 @@ pub(crate) struct CandidateResult {
     /// When the attempt completed.
     #[serde(with = "time::serde::rfc3339")]
     completed_at: OffsetDateTime,
-    /// Where the result stands: `final`, or `awaiting_marking` while a score
-    /// may still change it; never `cancelled`, which no candidate reads.
+    /// Where the result stands: `final`, or what it awaits: the end of a
+    /// rescoring with `awaiting_rescoring`, a mark with `awaiting_marking`,
+    /// another score, such as that of an interview, with `awaiting_outcome`,
+    /// or the scores over everyone in the examination with
+    /// `awaiting_cohort_scores`. Never `cancelled`, which no candidate reads.
     status: Standing,
     /// The outcomes the test declares for candidates, in its order, 20 at
     /// most: those that hold a value, and those that rest on a score still
@@ -321,7 +335,8 @@ pub(crate) struct CandidateResult {
     marker_comments: Vec<MarkerComment>,
     /// The number of its score report, which
     /// `POST /v1/entry/reports/{report_number}/document` downloads, in an
-    /// examination whose results are issued as reports, once one is issued.
+    /// examination whose results are issued as reports, once one is issued,
+    /// while the result is final.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     report_number: Option<String>,
@@ -330,6 +345,14 @@ pub(crate) struct CandidateResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     report_absence: Option<ReportAbsence>,
+}
+
+impl CandidateResult {
+    /// The entity tag of what the choice to keep or cancel it is made on: its
+    /// outcomes.
+    pub(super) fn entity_tag(&self) -> EntityTag {
+        EntityTag::of_value(&(&self.attempt, &self.outcomes))
+    }
 }
 
 /// The comment of a marker, which the candidate reads.
@@ -346,27 +369,48 @@ struct MarkerComment {
     score_corrected: bool,
 }
 
-/// An outcome a candidate reads.
+/// An outcome a candidate reads: one of single cardinality that the test
+/// declares for them, by a `view` that names `candidate`, or the `SCORE` of a
+/// test that declares none so.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub(crate) struct CandidateOutcome {
     /// The outcome's identifier, such as `SCORE`.
     pub(crate) identifier: String,
     /// The label the test gives it, its `interpretation`, in the language
-    /// its author writes in; absent for what the candidate's interface labels
+    /// its author writes in, or else its identifier, cut where it is longer
+    /// than 200 characters; absent for what the candidate's interface labels
     /// in its own language: the `SCORE` of a test that names no outcome for
     /// candidates, and a boolean `PASS` that the test gives none.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) label: Option<String>,
     /// Its value, in the JSON binding of QTI values; absent while it rests on
-    /// a score still awaited.
+    /// a score still awaited, and NULL in a result that has no score.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = provatia_api::QtiValue, required = false, nullable = false)]
     pub(crate) value: Option<Value>,
+    /// The least value the test declares it normally takes, if it does and that is
+    /// not 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) minimum: Option<f64>,
     /// The greatest value the test declares it normally takes, if it does.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) maximum: Option<f64>,
+}
+
+impl CandidateOutcome {
+    /// Whether it says anything of the candidate: `false` for one whose value
+    /// is NULL.
+    pub(crate) fn has_value(&self) -> bool {
+        self.value.as_ref().is_some_and(|value| *value != null())
+    }
+}
+
+/// NULL, in the JSON binding of QTI values.
+fn null() -> Value {
+    json!({ "base": null })
 }
 
 /// The outcomes a candidate reads of a result at most, which the one page of
@@ -417,6 +461,12 @@ pub(crate) fn outcomes_for_candidates(
         .collect()
 }
 
+/// The least value `declared` normally takes, where it says one that is not
+/// 0: from there on its value is no share of its maximum.
+pub(crate) fn least(declared: &OutcomeDescription) -> Option<f64> {
+    declared.minimum.filter(|least| *least != 0.0)
+}
+
 /// What a candidate reads of a result of the test `described` whose outcomes
 /// are `outcomes`, of which `unsettled` rest on a score still awaited
 /// (`specs/platform/results-release` "Scores without a value").
@@ -426,16 +476,23 @@ pub(crate) fn outcomes_read(
     unsettled: &[QtiIdentifier],
 ) -> Vec<CandidateOutcome> {
     let settled = |identifier: &_| super::settled(outcomes, unsettled, identifier);
-    outcomes_for_candidates(described)
-        .into_iter()
-        .filter(|(identifier, _)| unsettled.contains(identifier) || settled(identifier).is_some())
-        .map(|(identifier, label)| CandidateOutcome {
-            value: settled(&identifier).map(|value| value.0.clone()),
-            maximum: described
-                .outcome(identifier.as_str())
-                .and_then(|outcome| outcome.maximum),
-            identifier: identifier.as_str().to_owned(),
-            label,
+    let is_told = |identifier: &_| unsettled.contains(identifier) || settled(identifier).is_some();
+    let read = outcomes_for_candidates(described);
+    // A result without any score would say nothing of what is missing.
+    let has_none = !read.iter().any(|(identifier, _)| is_told(identifier));
+    read.into_iter()
+        .filter(|(identifier, _)| has_none || is_told(identifier))
+        .map(|(identifier, label)| {
+            let declared = described.outcome(identifier.as_str());
+            CandidateOutcome {
+                value: settled(&identifier)
+                    .map(|value| value.0.clone())
+                    .or_else(|| has_none.then(null)),
+                minimum: declared.and_then(least),
+                maximum: declared.and_then(|outcome| outcome.maximum),
+                identifier: identifier.as_str().to_owned(),
+                label,
+            }
         })
         .take(MAX_OUTCOMES_READ)
         .collect()
@@ -455,25 +512,30 @@ pub(super) fn candidate_results(
         .into_iter()
         .filter_map(|numbered| Some((numbered.attempt, numbered.result?)))
         .filter(|(_, result)| result.standing != Standing::Cancelled)
-        .map(|(attempt, result)| CandidateResult {
-            report_number: reported.and_then(|issued| issued.get(&attempt.id).cloned()),
-            report_absence: reported.and_then(|issued| {
-                if attempt.terminated {
-                    Some(ReportAbsence::Terminated)
-                } else {
-                    (!issued.contains_key(&attempt.id)).then_some(ReportAbsence::Pending)
-                }
-            }),
-            attempt: attempt.id,
-            examination_title: examination.settings.title.clone().into(),
-            completed_at: result.completed_at,
-            status: match result.standing {
-                Standing::AwaitingOutcome => Standing::AwaitingMarking,
-                standing => standing,
-            },
-            outcomes: outcomes_read(versions.of(&result), &result.outcomes, &result.unsettled),
-            cut_short: !result.sections_cut_short.is_empty(),
-            marker_comments: Vec::new(),
+        .map(|(attempt, result)| {
+            // One issued before may hold a value that counts no more.
+            let is_final = result.standing == Standing::Final;
+            let report = reported.map(|issued| issued.get(&attempt.id).filter(|_| is_final));
+            let outcomes = outcomes_read(versions.of(&result), &result.outcomes, &result.unsettled);
+            CandidateResult {
+                report_number: report.flatten().cloned(),
+                report_absence: report.and_then(|report| {
+                    if attempt.terminated {
+                        Some(ReportAbsence::Terminated)
+                    } else if is_final && !outcomes.iter().any(CandidateOutcome::has_value) {
+                        Some(ReportAbsence::NoScore)
+                    } else {
+                        report.is_none().then_some(ReportAbsence::Pending)
+                    }
+                }),
+                attempt: attempt.id,
+                examination_title: examination.settings.title.clone().into(),
+                completed_at: result.completed_at,
+                status: result.standing,
+                outcomes,
+                cut_short: !result.sections_cut_short.is_empty(),
+                marker_comments: Vec::new(),
+            }
         })
         .collect()
 }

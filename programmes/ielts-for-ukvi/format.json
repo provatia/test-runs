@@ -45,10 +45,16 @@
     "TDB": { "$ref": "../ielts-academic/format.json#/documents/TDB" },
     "CE": { "$ref": "../ielts-academic/format.json#/documents/CE" },
     "UKVI": { "$ref": "../ielts-academic/format.json#/documents/UKVI" },
-    "OSR": { "$ref": "../ielts-academic/format.json#/documents/OSR" }
+    "OSR": { "$ref": "../ielts-academic/format.json#/documents/OSR" },
+    "HOELT": {
+      "title": "IELTS withdraws from UK Home Office English Language Test tender, 17 March 2026",
+      "address": "https://ielts.org/news-and-insights/ielts-withdraws-from-uk-home-office-english-language-test-tender",
+      "read": "2026-12-31"
+    }
   },
   "edition": {
-    "edition": "IELTS for UKVI on computer, in its Academic and General Training forms, as the partners state it in December 2026",
+    "id": "IELTS for UKVI di komputer, dalam bentuk Academic atau General Training, seperti diterangkan penyelenggaranya pada Desember 2026",
+    "en": "IELTS for UKVI on computer, in its Academic or its General Training form, as the partners state it in December 2026",
     "cites": [
       {
         "document": "IGT",
@@ -59,9 +65,14 @@
         "document": "UPD",
         "at": "body",
         "quote": "the Secure English Language Test (SELT) for UK Visas & Immigration purposes will only be available in the fully digital format."
+      },
+      {
+        "document": "HOELT",
+        "at": "body",
+        "quote": "The IELTS partnership will not bid for the Home Office English Language Test (HOELT) tender."
       }
     ],
-    "note": "A candidate takes the Academic or the General Training form; the reference simulation holds both Reading and both Writing papers, each taken by a candidate who chose its form. IELTS for UKVI Life Skills is another test, of speaking and listening alone, and stays out of the sheet."
+    "note": "A candidate takes the Academic or the General Training form; the reference simulation holds both Reading and both Writing papers, each taken by a candidate who chose its form. IELTS for UKVI Life Skills is another test, of speaking and listening alone, and stays out of the sheet. The partners will not bid for the Home Office's next test, HOELT, and name no day on which it takes the place of theirs."
   },
   "differs": { "$ref": "../ielts-academic/format.json#/differs" },
   "total": {
@@ -89,46 +100,22 @@
     {
       "score": "The band scores of Listening, Reading, and Writing, and the CEFR level of each",
       "read": [
-        {
-          "outcome": "LISTENING_SCALED",
-          "label": "Listening, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "LISTENING_SCALED_LEVEL",
-          "label": "Listening, CEFR, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "READING_ACADEMIC_SCALED",
-          "label": "Reading, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "LISTENING_SCALED", "label": "Listening" },
+        { "outcome": "LISTENING_SCALED_LEVEL", "label": "Listening, CEFR" },
+        { "outcome": "READING_ACADEMIC_SCALED", "label": "Reading" },
         {
           "outcome": "READING_ACADEMIC_SCALED_LEVEL",
-          "label": "Reading, CEFR, perkiraan simulasi (simulation estimate)"
+          "label": "Reading, CEFR"
         },
-        {
-          "outcome": "READING_GENERAL_SCALED",
-          "label": "Reading, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "READING_GENERAL_SCALED_LEVEL",
-          "label": "Reading, CEFR, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "WRITING_ACADEMIC_SCALED",
-          "label": "Writing, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "READING_GENERAL_SCALED", "label": "Reading" },
+        { "outcome": "READING_GENERAL_SCALED_LEVEL", "label": "Reading, CEFR" },
+        { "outcome": "WRITING_ACADEMIC_SCALED", "label": "Writing" },
         {
           "outcome": "WRITING_ACADEMIC_SCALED_LEVEL",
-          "label": "Writing, CEFR, perkiraan simulasi (simulation estimate)"
+          "label": "Writing, CEFR"
         },
-        {
-          "outcome": "WRITING_GENERAL_SCALED",
-          "label": "Writing, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "WRITING_GENERAL_SCALED_LEVEL",
-          "label": "Writing, CEFR, perkiraan simulasi (simulation estimate)"
-        }
+        { "outcome": "WRITING_GENERAL_SCALED", "label": "Writing" },
+        { "outcome": "WRITING_GENERAL_SCALED_LEVEL", "label": "Writing, CEFR" }
       ],
       "cites": [
         { "$ref": "../ielts-academic/format.json#/reported/1/cites/0" },

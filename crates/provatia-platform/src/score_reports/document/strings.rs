@@ -35,6 +35,8 @@ pub(super) struct Words {
     /// A value with its maximum, where `{value}` and `{maximum}` stand
     /// once each: `{value} of {maximum}`.
     pub(super) value_of_maximum: &'static str,
+    /// The same on a scale that does not begin at 0, with `{minimum}`.
+    pub(super) value_on_scale: &'static str,
     /// A value that is true or false.
     pub(super) yes: &'static str,
     pub(super) no: &'static str,
@@ -62,6 +64,7 @@ pub(super) struct Words {
     pub(super) not_final: &'static str,
     pub(super) not_released: &'static str,
     pub(super) not_issued: &'static str,
+    pub(super) no_score: &'static str,
     pub(super) not_printable: &'static str,
     /// What stands between the whole part of a number and its fraction.
     pub(super) decimal_separator: &'static str,
@@ -85,6 +88,7 @@ const ENGLISH: Words = Words {
     score: "Score",
     passed: "Passed",
     value_of_maximum: "{value} of {maximum}",
+    value_on_scale: "{value} on a scale from {minimum} to {maximum}",
     yes: "Yes",
     no: "No",
     qr_code: "QR code of this report",
@@ -103,6 +107,7 @@ const ENGLISH: Words = Words {
     not_final: "Not final yet",
     not_released: "Not released",
     not_issued: "Not issued yet",
+    no_score: "Has no score",
     not_printable: "Has letters that cannot be printed",
     decimal_separator: ".",
     group_separator: ",",
@@ -136,6 +141,7 @@ const INDONESIAN: Words = Words {
     score: "Skor",
     passed: "Lulus",
     value_of_maximum: "{value} dari {maximum}",
+    value_on_scale: "{value} pada skala {minimum} sampai {maximum}",
     yes: "Ya",
     no: "Tidak",
     qr_code: "Kode QR laporan ini",
@@ -154,6 +160,7 @@ const INDONESIAN: Words = Words {
     not_final: "Belum final",
     not_released: "Belum dirilis",
     not_issued: "Belum diterbitkan",
+    no_score: "Tidak ada skornya",
     not_printable: "Ada huruf yang tidak bisa dicetak",
     decimal_separator: ",",
     group_separator: ".",

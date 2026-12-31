@@ -26,15 +26,15 @@ CREATE TABLE attempt_trail (
     -- its CAT engine failed, and the seconds granted.
     unit          text,
     seconds       integer     CHECK (seconds > 0),
-    -- Why the attempt was suspended, where a reason was given, or `break`
-    -- for a resumption that ended its candidate's break.
-    reason        text        CHECK (reason IN ('safe_exam_browser_required', 'break')),
+    -- Why the attempt was suspended, where a reason was given, or what the
+    -- resumption ended: its candidate's break, or an outage.
+    reason        text        CHECK (reason IN ('safe_exam_browser_required', 'break', 'outage')),
     occurred_at   timestamptz NOT NULL,
     PRIMARY KEY (tenant_id, attempt_id, sequence),
     FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id),
     FOREIGN KEY (tenant_id, credential_id) REFERENCES api_credentials (tenant_id, credential_id),
     CHECK ((actor = 'credential') = (credential_id IS NOT NULL)),
-    CHECK (reason IS NULL OR kind = 'suspended' OR (kind = 'resumed' AND reason = 'break'))
+    CHECK (reason IS NULL OR kind = 'suspended' OR (kind = 'resumed' AND reason IN ('break', 'outage')))
 );
 
 -- A candidate's request looks for its identifier, so that it reads no more

@@ -3,8 +3,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--provatia-semantic-space-gap-medium);
+  gap: var(--provatia-semantic-space-gap-small)
+    var(--provatia-semantic-space-gap-medium);
   padding-block: var(--provatia-semantic-space-gap-small);
   border-block-end: var(--provatia-semantic-size-border-default) solid
     var(--provatia-semantic-color-border-subtle);
@@ -20,9 +20,10 @@
   overflow-wrap: break-word;
 }
 
-/* The button stays on one line. */
+/* The button stays on one line, unless it is longer. */
 .staff-sum > :last-child {
   flex: none;
+  max-width: 100%;
 }
 
 /* In place where there is room, and over the refusal of a row. */

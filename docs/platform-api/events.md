@@ -54,6 +54,18 @@ refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/events?after=latest" \
   --cookie "__Host-provatia-staff-session=$session"
 ```
 
+## Following results
+
+Who keeps a copy of results reads one again, with `GET /v1/attempts/{attempt}/result`, after each of these events, whose `state` names its `examination`, its `entry`, and its `attempt`:
+
+| Event | The result |
+|---|---|
+| `result.finalized` | Is final, for the first time, or again after it awaited a score |
+| `result.revised` | Was final, and holds other outcomes or awaits a score again, whatever changed it, which its revisions say: a correction, a mark let go, a score from elsewhere, a rescoring, or its cohort scores computed again. The event names the `revision`, as `result.finalized` does |
+| `result.cancelled` | Is cancelled by its candidate, and has no further event |
+
+While an examination is rescored, its cohort scores are computed, or a score is on its way to the kernel, its results read as awaiting that, and the log says nothing of it. Once they count again, each that came out otherwise has its event, and one that came out as it was has none. A client that finds a result not to be `final` therefore reads it again later.
+
 ## How long events are kept
 
 An event is deleted 90 days after it was recorded, the earliest first, within the hour. A read after a position that a deleted event follows is refused with 410 and `position_expired`, as the [kernel's](../kernel-api/events.md#how-long-events-are-kept) is, and the refusal's `position` is that of the log's last event. The client takes it, reads again the resources it keeps something of, and then the events after it.

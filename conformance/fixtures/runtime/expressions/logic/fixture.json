@@ -33,8 +33,6 @@
       "quote": "This expression looks up the declaration of an item variable and returns the associated qti-default-value or NULL if no default value was declared."
     }
   ],
-  "subject": { "item": "item.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {

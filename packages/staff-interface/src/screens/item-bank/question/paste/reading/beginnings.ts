@@ -6,7 +6,7 @@
 import { EXPLANATION, isStated, NAME_ALONE } from "./answers.ts";
 import { isChosen, type Written } from "./blocks.ts";
 import { isExplanation, type Line } from "./lines.ts";
-import type { Options } from "./options.ts";
+import { FIRST_OPTION, type Options } from "./options.ts";
 import type { StatementTable } from "./statement-table.ts";
 
 /** A block as it is being read. */
@@ -20,6 +20,8 @@ export interface Reading extends Written {
   ending?: string[];
   /** The last number before a line of those, or else of its text. */
   step?: number | undefined;
+  /** Whether options begin in its text, which are not read. */
+  hasUnread?: boolean;
 }
 
 /** Where the first of `lines` from the one at `index` is that `isIt`, if any. */
@@ -126,18 +128,22 @@ function countsQuestions(
   index: number,
   isNumbered: boolean,
 ): boolean {
-  if (/\s\(?2[.)]/.test(lines[index]?.words ?? "")) {
+  const { words = "" } = lines[index] ?? {};
+  if (FIRST_OPTION.test(words)) {
+    return true;
+  }
+  if (/\s\(?2[.)]/.test(words)) {
     return false;
   }
-  const isCounted = ({ number, options }: Line) =>
-    number !== undefined || options !== undefined;
+  const isCounted = ({ number, words }: Line) =>
+    number !== undefined || FIRST_OPTION.test(words);
   let count = 1;
   let next = nextOf(lines, index + 1, isCounted);
   while (lines[next]?.number === count + 1) {
     count += 1;
     next = nextOf(lines, next + 1, isCounted);
   }
-  if (lines[next]?.options === undefined) {
+  if (!FIRST_OPTION.test(lines[next]?.words ?? "")) {
     return !isNumbered && count === 1 && next < lines.length;
   }
   const following = nextOf(
@@ -229,8 +235,8 @@ export function beginsNext(
   if (number === undefined || number === (current.step ?? NaN) + 1) {
     return false;
   }
-  // The text of a question may count lines, from 1 on.
-  const isNumbered = current.number !== undefined;
+  // The text of a question may count lines, from 1 on, before its options.
+  const isNumbered = current.number !== undefined && current.hasUnread !== true;
   return (
     (number > (current.number ?? 0) && followsBlank) ||
     number === (last ?? NaN) + 1 ||

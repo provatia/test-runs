@@ -406,6 +406,32 @@ fn each_attempt_at_an_item_that_is_not_adaptive_starts_from_the_default_outcomes
     }
 }
 
+#[test]
+fn the_submissions_left_go_down_with_each_that_counts_and_end_with_the_session() {
+    let item = support::item_with("end-attempt/response-variables", |text| {
+        hint_not_counted(&text)
+    });
+    let mut session = allowing(&item, 2);
+    let mut left = vec![session.submissions_left(&item)];
+    session.begin(&item, at(0)).expect("the attempt begins");
+    left.push(session.submissions_left(&item));
+    session
+        .end_attempt(&item, at(1_000), &Identifier::from_static("HINT"))
+        .expect("the hint is asked for");
+    left.push(session.submissions_left(&item));
+    session.submit(&item, at(2_000)).expect("the first ends");
+    left.push(session.submissions_left(&item));
+    session.begin(&item, at(3_000)).expect("the second begins");
+    left.push(session.submissions_left(&item));
+    session.submit(&item, at(4_000)).expect("the second ends");
+    left.push(session.submissions_left(&item));
+    assert_eq!(left, [2, 2, 2, 1, 1, 0].map(Some));
+
+    assert_eq!(allowing(&item, 0).submissions_left(&item), None);
+    let adaptive = support::item("end-attempt/response-variables");
+    assert_eq!(allowing(&adaptive, 2).submissions_left(&adaptive), None);
+}
+
 /// The test of interpretation INT-028 of the conformance suite.
 #[test]
 fn validate_responses_checks_an_attempt_end_that_counts_and_not_one_that_does_not() {
@@ -492,6 +518,28 @@ fn a_play_answers_an_item_only_where_it_asks_nothing_else() {
         )
         .expect("the choice is recorded");
     assert!(session.answered(&asked));
+}
+
+/// The test of interpretation INT-100 of the conformance suite.
+/// kernel/candidate-session#Hint asked for
+#[test]
+fn a_hint_asked_for_answers_an_item_only_where_it_asks_nothing_else() {
+    let asked = support::item("end-attempt/response-variables");
+    let alone = support::item_with("end-attempt/response-variables", |text| {
+        text.replace(
+            r#"<qti-text-entry-interaction response-identifier="RESPONSE"/>"#,
+            "Mars",
+        )
+    });
+    let answers = [&asked, &alone].map(|item| {
+        let mut session = allowing(item, 2);
+        session.begin(item, at(0)).expect("the attempt begins");
+        session
+            .end_attempt(item, at(1_000), &Identifier::from_static("HINT"))
+            .expect("the hint is asked for");
+        (session.responded(item), session.answered(item))
+    });
+    assert_eq!(answers, [(true, false), (true, true)]);
 }
 
 /// The test of interpretation INT-124 of the conformance suite.

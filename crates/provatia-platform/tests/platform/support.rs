@@ -261,8 +261,9 @@ pub(crate) async fn rank_by_scores(pool: &PgPool, entries: &[(EntryId, String)],
                  WHERE entry_id = $1 RETURNING organization_id, entry_id, attempt_id)
              INSERT INTO entry_attempts
                  (organization_id, attempt_id, entry_id, started_at, completed_at, finalized_at,
-                  result_revision, numeric_outcomes)
-             SELECT organization_id, attempt_id, entry_id, now(), now(), now(), 1, $2 FROM made",
+                  result_revision, numeric_outcomes, outcomes_digest)
+             SELECT organization_id, attempt_id, entry_id, now(), now(), now(), 1, $2, '\\x01'
+             FROM made",
         )
         .bind(entry.uuid())
         .bind(json!({ "SCORE": score }))

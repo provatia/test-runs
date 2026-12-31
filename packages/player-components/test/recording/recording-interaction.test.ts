@@ -351,13 +351,9 @@ test("a microphone lost during the preparation stops the countdown, and the inte
   });
   const preparing = "Prepare your answer. Recording starts in 20 seconds.";
   await waitToSay(component, preparing);
-  const page = component.shadowRoot?.querySelector("iframe")?.contentWindow as
-    (Window & typeof globalThis) | null | undefined;
-  if (!page) {
-    throw new Error("the interaction shows no frame");
-  }
   // Suspended and resumed, it asks for the microphone again.
-  const asked = vi.spyOn(page.navigator.mediaDevices, "getUserMedia");
+  const asked = vi.spyOn(navigator.mediaDevices, "getUserMedia");
+  onTestFinished(() => asked.mockRestore());
   item.readOnly = true;
   await item.updateComplete;
   item.readOnly = false;
@@ -367,7 +363,7 @@ test("a microphone lost during the preparation stops the countdown, and the inte
     Promise<MediaStream> | undefined);
   for (const track of stream?.getTracks() ?? []) {
     track.stop();
-    track.dispatchEvent(new page.Event("ended"));
+    track.dispatchEvent(new Event("ended"));
   }
   await waitToSay(component, ENGLISH_RECORDING.missing);
   expect(timer(component)).toBeUndefined();
@@ -412,6 +408,43 @@ test.each<[string, (recorder: MediaRecorder) => void]>([
     expect(item.isRecording).toBe(false);
     component.shadowRoot?.querySelector("button")?.click();
     await waitToSay(component, "Recording. Speak now, for up to 45 seconds.");
+    expect(reported.filter(({ state }) => state === "recorded")).toEqual([]);
+    item.remove();
+  },
+);
+
+/** player/rendering#Nothing recorded */
+test.each<[string, () => { mockRestore: () => void }]>([
+  [
+    "for which the browser makes no recorder",
+    () =>
+      vi.spyOn(globalThis, "MediaRecorder").mockImplementationOnce(function () {
+        throw new DOMException("There was an error.", "NotSupportedError");
+      }),
+  ],
+  [
+    "whose bytes cannot be read",
+    () =>
+      vi
+        .spyOn(Blob.prototype, "arrayBuffer")
+        .mockRejectedValueOnce(
+          new DOMException("There was an error.", "NotReadableError"),
+        ),
+  ],
+])(
+  "a recording %s gives no answer and holds the item no longer: the interaction says that nothing was recorded",
+  async (_, fail) => {
+    const { item, component, reported } = await placeRecording({
+      preparation: 1,
+      response: 2,
+    });
+    const failing = fail();
+    onTestFinished(() => {
+      failing.mockRestore();
+    });
+    await waitToSay(component, ENGLISH_RECORDING.empty);
+    expect(item.isRecording).toBe(false);
+    await item.endRecording();
     expect(reported.filter(({ state }) => state === "recorded")).toEqual([]);
     item.remove();
   },
@@ -579,28 +612,33 @@ test("suspended while it records, the interaction reports what it recorded, and 
 });
 
 /** player/rendering#Break while the microphone is asked for */
-test("taken from the page by a break while the browser asks for the microphone, the interaction asks again once it is back", async () => {
-  const frame = vi
-    .spyOn(HTMLIFrameElement.prototype, "contentWindow", "get")
-    .mockReturnValue({
-      navigator: {
-        // As one that waits for the candidate, whose frame then leaves.
-        mediaDevices: { getUserMedia: () => new Promise(() => undefined) },
-      },
-    } as unknown as Window);
-  onTestFinished(() => frame.mockRestore());
+test("taken from the page by a break while the browser asks for the microphone, the interaction asks again once it is back, and frees one allowed too late", async () => {
+  const microphone = new AudioContext().createMediaStreamDestination().stream;
+  let allow: (stream: MediaStream) => void = () => undefined;
+  const allowed = new Promise<MediaStream>((resolve) => {
+    allow = resolve;
+  });
+  // As one that waits for the candidate.
+  const asked = vi
+    .spyOn(navigator.mediaDevices, "getUserMedia")
+    .mockReturnValue(allowed);
+  onTestFinished(() => asked.mockRestore());
   const { item, component } = await placeRecording({
     preparation: 20,
     response: 40,
   });
-  await expect.poll(() => frame.mock.calls.length).toBeGreaterThan(0);
+  await expect.poll(() => asked.mock.calls.length).toBeGreaterThan(0);
   item.remove();
-  frame.mockRestore();
+  asked.mockRestore();
   document.body.append(item);
   await waitToSay(
     component,
     "Prepare your answer. Recording starts in 20 seconds.",
   );
+  allow(microphone);
+  await expect
+    .poll(() => microphone.getTracks().map(({ readyState }) => readyState))
+    .toEqual(["ended"]);
   item.remove();
 });
 
@@ -680,16 +718,14 @@ test("a portable custom interaction of the content that asks for a microphone th
   expect(outcomes["microphone"]?.outcome).toBe("failed");
 });
 
-/** player/rendering#Module the content names for the recording interaction */
-test("the recording interaction loads nothing of the module the content names for it, and its frame holds no content and runs no script", async () => {
+/**
+ * player/rendering#Module the content names for the recording interaction
+ * player/rendering#Second spoken question on an iPhone
+ */
+test("the recording interaction loads nothing of the module the content names for it, and shows no frame, as the page asks for the microphone", async () => {
   const before = (await commands.recordedRequests()).length;
   const { item, component } = await placeRecording({ isModuleNamed: true });
-  const frame = component.shadowRoot?.querySelector("iframe");
-  expect(frame?.getAttribute("sandbox")).toBe("allow-same-origin");
-  expect(frame?.getAttribute("allow")).toBe("microphone");
-  expect(frame?.hasAttribute("src")).toBe(false);
-  expect(frame?.getAttribute("srcdoc")).toBe("");
-  expect(frame?.contentDocument?.scripts.length).toBe(0);
+  expect(component.shadowRoot?.querySelector("iframe")).toBeNull();
   expect(
     bodyRoot(item).querySelector("provatia-portable-custom-interaction"),
   ).toBeNull();

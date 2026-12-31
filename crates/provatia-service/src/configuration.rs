@@ -112,19 +112,6 @@ impl Variables {
             .map(|(_, value)| value.as_str())
     }
 
-    /// The variables whose names begin with `prefix`, in order of name.
-    #[must_use]
-    pub fn with_prefix(&self, prefix: &str) -> Vec<(&str, &str)> {
-        let mut found: Vec<(&str, &str)> = self
-            .variables
-            .iter()
-            .filter(|(name, _)| name.starts_with(prefix))
-            .map(|(name, value)| (name.as_str(), value.as_str()))
-            .collect();
-        found.sort_unstable();
-        found
-    }
-
     /// The value of the variable `name`, which must be `requirement`.
     ///
     /// # Errors
@@ -480,14 +467,6 @@ mod tests {
                 "an address and port, such as 127.0.0.1:8080"
             ))
         );
-    }
-
-    #[test]
-    fn variables_of_a_prefix_are_listed_in_order_of_name() {
-        let variables: Variables = [("P_B", "2"), ("Q_A", "0"), ("P_A", "1")]
-            .into_iter()
-            .collect();
-        assert_eq!(variables.with_prefix("P_"), [("P_A", "1"), ("P_B", "2")]);
     }
 
     #[test]

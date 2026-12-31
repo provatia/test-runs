@@ -23,7 +23,13 @@ function Rows(): ReactNode {
         />
       ))}
       <output>{useChosen(choices).join(", ")}</output>
-      <button onClick={choices.clear}>None</button>
+      <button
+        onClick={() => {
+          choices.reset();
+        }}
+      >
+        None
+      </button>
     </>
   );
 }

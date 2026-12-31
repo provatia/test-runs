@@ -10,9 +10,10 @@ use crate::format_sheet::{FormatSheet, Part, Scoring, Section};
 type Name = (&'static str, &'static str);
 
 /// The directions of `section` of `part` of `sheet`, in Indonesian and in
-/// English: on a page of instructions what the part after it is, which values
-/// that a candidate meets there are the simulation's estimates, and what the
-/// sheet tells them of the real test; none where there is nothing of these.
+/// English: where a candidate may begin the test which edition it follows, on
+/// a page of instructions what the part after it is, which values that they
+/// meet there are the simulation's estimates, and what the sheet tells them
+/// of the real test; none where there is nothing of these.
 pub(super) fn directions(sheet: &FormatSheet, part: &Part, section: &Section) -> Option<Element> {
     let estimates = of_section(section).into_iter().chain(of_part(sheet, part));
     let estimates = estimates.filter_map(|(is_estimated, name)| is_estimated.then_some(name));
@@ -31,13 +32,19 @@ pub(super) fn directions(sheet: &FormatSheet, part: &Part, section: &Section) ->
     });
     let told = section.told.iter().map(|of| [of.id.clone(), of.en.clone()]);
     let next = section.is_instructions().then(|| following(sheet, part));
-    let paragraphs: Vec<Element> = next
-        .flatten()
+    let edition = sheet.edition.as_ref();
+    let edition = edition.filter(|_| begins(sheet, part, section)).map(|of| {
+        [
+            format!("Simulasi ini mengikuti {}.", of.id),
+            format!("This simulation follows {}.", of.en),
+        ]
+    });
+    let paragraphs: Vec<Element> = edition
         .into_iter()
+        .chain(next.flatten())
         .chain(estimates)
         .chain(told)
-        .flat_map(|[id, en]| [("id", id), ("en", en)])
-        .map(|(language, text)| line(format!(r#"p xml:lang="{language}""#), escape(text)))
+        .flat_map(in_both_languages)
         .collect();
     (!paragraphs.is_empty()).then(|| {
         element(
@@ -45,6 +52,23 @@ pub(super) fn directions(sheet: &FormatSheet, part: &Part, section: &Section) ->
             [element("qti-content-body", paragraphs)],
         )
     })
+}
+
+/// A paragraph in Indonesian and the same in English.
+pub(super) fn in_both_languages([id, en]: [String; 2]) -> [Element; 2] {
+    [("id", id), ("en", en)]
+        .map(|(language, text)| line(format!(r#"p xml:lang="{language}""#), escape(text)))
+}
+
+/// Whether a candidate may begin the test of `sheet` with `section` of
+/// `part`: the first of its part, before which stand only parts that they
+/// choose or leave out.
+fn begins(sheet: &FormatSheet, part: &Part, section: &Section) -> bool {
+    let first = part.sections.first();
+    let parts = sheet.parts.iter();
+    let mut before = parts.take_while(|of| of.identifier != part.identifier);
+    first.is_some_and(|first| first.identifier == section.identifier)
+        && before.all(|of| of.chosen.is_some())
 }
 
 /// `names` as a sentence lists them, with `and` before the last.
@@ -279,6 +303,29 @@ mod tests {
     use crate::package::TEST;
     use crate::test_material::{add_instructions, changed, cited, estimated, written_file};
 
+    /// The line that opens what a candidate reads above the questions of a
+    /// section.
+    const BLOCK: &str = r#"<qti-rubric-block use="instructions" view="candidate">"#;
+
+    /// What they read where they begin the test.
+    const EDITION: [&str; 2] = [
+        r#"<p xml:lang="id">Simulasi ini mengikuti Level 1 tahun 2026.</p>"#,
+        r#"<p xml:lang="en">This simulation follows Level 1 of 2026.</p>"#,
+    ];
+
+    #[test]
+    fn a_candidate_reads_the_edition_wherever_they_may_begin_the_test() {
+        // programmes/coverage#Edition before a later regulation
+        let [id, en] = EDITION;
+        assert_eq!(read_above(&changed(json!({}))), [BLOCK, id, en]);
+        let chosen = json!({
+            "/total": cited(json!({ "rule": "sum" })),
+            "/parts/0/chosen": cited(json!({})),
+            "/parts/1/chosen": cited(json!({})),
+        });
+        assert_eq!(read_above(&changed(chosen)), [BLOCK, id, en, BLOCK, id, en]);
+    }
+
     #[test]
     fn a_candidate_reads_above_the_questions_what_is_an_estimate_and_what_the_real_test_does() {
         // programmes/coverage#Time that is an estimate
@@ -292,14 +339,15 @@ mod tests {
                 { "id": "Tes aslinya <lain>.", "en": "The real test is <another>." },
             ])),
         });
-        let block = r#"<qti-rubric-block use="instructions" view="candidate">"#;
         assert_eq!(
             read_above(&changed(part_of_its_time)),
             [
-                block,
+                BLOCK,
+                EDITION[0],
+                EDITION[1],
                 r#"<p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti jumlah soal dan waktu bagian ini. Di sini dipakai perkiraan.</p>"#,
                 r#"<p xml:lang="en">The owner of the real test does not state precisely the number of questions and the time of this part. This test uses estimates.</p>"#,
-                block,
+                BLOCK,
                 r#"<p xml:lang="id">Tes aslinya &lt;lain&gt;.</p>"#,
                 r#"<p xml:lang="en">The real test is &lt;another&gt;.</p>"#,
             ]
@@ -315,13 +363,23 @@ mod tests {
             "/parts/1/sections/0/scoring": cited(json!({ "correct": 1.5, "incorrect": -0.5, "unanswered": 0 })),
         }));
         add_instructions(&mut format);
+        let page = written_file(&format, "items/BEFORE_READING-01.xml");
+        for waits in [
+            r#"<p xml:lang="id">Waktu bagian berikutnya berjalan setelah Anda melanjutkan dari halaman ini.</p>"#,
+            r#"<p xml:lang="en">The time of the next part runs once you go on from this page.</p>"#,
+        ] {
+            assert!(page.contains(waits), "{waits}: {page}");
+        }
         assert_eq!(
             read_above(&format),
             [
-                r#"<qti-rubric-block use="instructions" view="candidate">"#,
+                BLOCK,
+                EDITION[0],
+                EDITION[1],
+                BLOCK,
                 r#"<p xml:lang="id">Berikutnya: Penalaran Kuantitatif, 50 soal, 40 menit 30 detik (perkiraan). Jawaban benar bernilai 1,5, jawaban salah -0,5, dan soal tanpa jawaban 0. Di bagian itu Anda bisa kembali ke soal sebelumnya.</p>"#,
                 r#"<p xml:lang="en">Next: Penalaran Kuantitatif, 50 questions, 40 minutes 30 seconds (an estimate). A right answer gives 1.5, a wrong one -0.5, and a question left without an answer 0. In that part you can go back to an earlier question.</p>"#,
-                r#"<qti-rubric-block use="instructions" view="candidate">"#,
+                BLOCK,
                 r#"<p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti waktu bagian ini. Di sini dipakai perkiraan.</p>"#,
                 r#"<p xml:lang="en">The owner of the real test does not state precisely the time of this part. This test uses estimates.</p>"#,
             ]

@@ -23,6 +23,16 @@ export function mostOf(
     : 1;
 }
 
+/**
+ * The most choices, or hotspots, that `interaction`, an order, takes, 0 for all
+ * of them: its `max-choices`, which counts beside `min-choices` alone.
+ */
+export function mostOrdered(interaction: Element): number {
+  return interaction.hasAttribute("min-choices")
+    ? Number(interaction.getAttribute("max-choices") ?? "0")
+    : 0;
+}
+
 /** Whether `selected` holds as many choices as `most`, 0 for no limit. */
 export function isFull(selected: readonly string[], most: number): boolean {
   return most > 0 && selected.length >= most;

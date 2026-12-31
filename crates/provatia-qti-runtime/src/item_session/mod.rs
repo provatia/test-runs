@@ -38,8 +38,8 @@ use std::time::Duration;
 use interaction::Interaction;
 use labels::LabelledChoice;
 use provatia_qti::{
-    AssessmentItem, BaseType, Cardinality, ExternalScored, Identifier, InteractionKind, Single,
-    VariableValue, View, enumeration,
+    AssessmentItem, BaseType, Cardinality, ExternalScored, Identifier, Single, VariableValue, View,
+    enumeration,
 };
 use variables::CompletionStatus;
 
@@ -366,6 +366,26 @@ impl ItemSession {
         self.num_attempts
     }
 
+    /// How many more submissions of the item count, 0 once the session is
+    /// closed. `None` where nothing limits them: at an adaptive item, whose
+    /// response processing ends it, and where the session allows any number of
+    /// attempts.
+    #[must_use]
+    pub fn submissions_left(&self, content: &ItemContent) -> Option<u32> {
+        if content.item().is_adaptive() || self.max_attempts == 0 {
+            return None;
+        }
+        if self.state == ItemState::Closed {
+            return Some(0);
+        }
+        let under_way = self.num_attempts > 0 && self.ended_attempt != Some(AttemptEnd::Counted);
+        let submitted = self.num_attempts - i64::from(under_way);
+        Some(
+            self.max_attempts
+                .saturating_sub(u32::try_from(submitted).unwrap_or(u32::MAX)),
+        )
+    }
+
     /// Whether the candidate is at an item whose responses are not
     /// submitted: at an attempt that has not ended, or after one that did
     /// not count (interpretation INT-028).
@@ -640,12 +660,13 @@ impl ItemSession {
     /// Whether the candidate has given an answer that the session still
     /// holds: a response that [`ItemSession::responded`] counts, or the
     /// default of a response variable that the candidate chose, but for the
-    /// count of plays of a media interaction in an item that holds an
-    /// interaction of another kind (interpretation INT-100).
+    /// count of plays of a media interaction and the choice of an end-attempt
+    /// interaction in an item that holds an interaction of another kind
+    /// (interpretation INT-100).
     #[must_use]
     pub fn answered(&self, content: &ItemContent) -> bool {
         held(content, &self.responses)
-            .filter(|(identifier, _)| !content.counts_plays_beside_a_question(identifier))
+            .filter(|(identifier, _)| !content.stands_beside_a_question(identifier))
             .any(|(identifier, value)| {
                 self.given.contains(identifier)
                     || content.ends_attempt(identifier)
@@ -666,10 +687,7 @@ impl ItemSession {
         let mut values = 0;
         if let Some(body) = &content.item().item_body {
             body.visit(|part| {
-                let asks = part.interaction_kind().is_some_and(|kind| {
-                    !matches!(kind, InteractionKind::Media | InteractionKind::EndAttempt)
-                });
-                let response = part.response_identifier().filter(|_| asks);
+                let response = part.response_asked_for();
                 values += match response.and_then(|response| self.responses.get(response)) {
                     // The fields say one string typed.
                     Some(VariableValue::Record(_)) => 1,

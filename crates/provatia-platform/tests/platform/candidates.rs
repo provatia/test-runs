@@ -268,7 +268,10 @@ async fn an_import_with_a_corrected_record_s_earlier_reference_creates_another()
 
     assert_eq!(
         imported.json::<Value>(),
-        json!({ "created": 1, "changed": 0, "unchanged": 0, "renamed": [], "score_reports": 0 })
+        json!({
+            "created": 1, "changed": 0, "regrouped": 0,
+            "unchanged": 0, "renamed": [], "score_reports": 0,
+        })
     );
 }
 

@@ -334,8 +334,6 @@ export interface ExaminationSettings {
   readonly warningMinutes?: number;
   /** Whether every candidate may turn on contrast, larger text, and notes. */
   readonly offersSupports?: boolean;
-  /** Whether the first option a candidate confirms is their final answer. */
-  readonly finalWhenChosen?: boolean;
   /** The minutes the start code changes after, where it has one. */
   readonly startCodeMinutes?: number;
   /** What candidates check before Start, where anything. */
@@ -362,7 +360,6 @@ export async function createExamination(
     endWaits = false,
     warningMinutes,
     offersSupports = false,
-    finalWhenChosen = false,
     startCodeMinutes,
     deviceCheck,
     breakMinutes,
@@ -409,9 +406,6 @@ export async function createExamination(
   await check(invigilator, "radio", words.deviceChecks[deviceCheck ?? "none"]);
   if (warningMinutes !== undefined) {
     await fill(invigilator, words.warningMinutes, warningMinutes);
-  }
-  if (finalWhenChosen) {
-    await check(invigilator, "checkbox", words.finalWhenChosen);
   }
   if (offersSupports) {
     await invigilator
@@ -648,7 +642,7 @@ export async function observeBreak(
     invigilator
       .getByRole("list", { name: EXAMINATIONS.incidents.entryRecord })
       .getByRole("listitem")
-      .filter({ hasText: EXAMINATIONS.incidents.breaks.suspended }),
+      .filter({ hasText: EXAMINATIONS.incidents.pauses.break.suspended }),
   ).toHaveCount(1);
   await invigilator
     .getByRole("link", { name: EXAMINATIONS.invigilation.title })
@@ -665,7 +659,7 @@ export async function readBreak(
   name: string,
 ): Promise<void> {
   await administrator.goto(`/examinations/${id}/report`);
-  const breaks = administrator.getByRole("listitem").filter({
+  const breaks = administrator.getByRole("row").filter({
     hasText: EXAMINATIONS.report.happened("break.taken", [name], ""),
   });
   await expect(breaks).toHaveCount(1);
@@ -802,6 +796,26 @@ export async function markListed(
 }
 
 /**
+ * Opens the list of the questions of the examination `title`, once `count`
+ * responses to them are to be marked.
+ */
+export async function listMarking(
+  marker: Page,
+  title: string,
+  count: number,
+): Promise<void> {
+  await awaitResponses(marker, title, count);
+  await marker
+    .getByRole("button", {
+      name: EXAMINATIONS.examinations.ofExamination(
+        EXAMINATIONS.examinations.mark,
+        title,
+      ),
+    })
+    .click();
+}
+
+/**
  * The marker gives the one response of each of the `questions` of the
  * examination `title`, named as its list of questions names them, the marks
  * `marks`, as {@link markListed}.
@@ -812,15 +826,7 @@ export async function markEachQuestion(
   questions: readonly string[],
   ...marks: readonly number[]
 ): Promise<void> {
-  await awaitResponses(marker, title, questions.length);
-  await marker
-    .getByRole("button", {
-      name: EXAMINATIONS.examinations.ofExamination(
-        EXAMINATIONS.examinations.mark,
-        title,
-      ),
-    })
-    .click();
+  await listMarking(marker, title, questions.length);
   await markListed(marker, questions, ...marks);
 }
 
@@ -868,6 +874,7 @@ export async function releaseChosen(
   await administrator.goto(`/examinations/${id}/results`);
   await press(administrator, WORDS.more);
   await press(administrator, EXAMINATIONS.results.releaseSome);
+  await press(administrator, EXAMINATIONS.results.chooseNobody);
   for (const name of names) {
     await check(administrator, "checkbox", EXAMINATIONS.results.choose(name));
   }

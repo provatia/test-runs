@@ -1,6 +1,6 @@
-//! The scripts of a testing programme: each a runtime fixture without a
-//! subject, of which a step may answer whole sections, by a letter for each
-//! question, or mark several answers.
+//! The scripts of a testing programme: each a runtime fixture, of which a step
+//! may answer whole sections, by a letter for each question, or mark several
+//! answers.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;

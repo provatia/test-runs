@@ -25,8 +25,12 @@ pub(crate) struct FormatSheet {
     /// The documents of the owners that the two sheets cite, each by a key
     /// such as `K674`.
     pub(crate) documents: BTreeMap<String, Document>,
-    #[expect(dead_code, reason = "people read it")]
-    edition: Cited<Edition>,
+    /// The edition the sheet states, such as the regulation from which it
+    /// holds, in words that go on from "This simulation follows". The days on
+    /// which it is held stay out: an owner moves them, and nothing here would
+    /// notice. None in a template, whose test is its author's own.
+    #[serde(deserialize_with = "stated")]
+    pub(crate) edition: Option<Cited<Told>>,
     /// What a candidate still meets in the reference simulation otherwise than
     /// in the real test, each a clause for whoever chooses it. The coverage
     /// matrix adds the exceptions of the demands, and what holds for every
@@ -54,6 +58,13 @@ pub(crate) struct FormatSheet {
     pub(crate) needs_answers: Option<Cited<NeedsAnswers>>,
     #[serde(deserialize_with = "listed")]
     pub(crate) parts: Vec<Part>,
+}
+
+/// Reads a member that every sheet states.
+fn stated<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
 }
 
 /// A number above 0.
@@ -100,16 +111,6 @@ pub(crate) struct Document {
     /// The day it was read.
     #[expect(dead_code, reason = "people read it")]
     read: Date,
-}
-
-/// The edition the sheet states, such as the regulation from which it holds.
-/// The days on which it is held stay out: an owner moves them, and nothing here
-/// would notice.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Edition {
-    #[expect(dead_code, reason = "people read it")]
-    edition: String,
 }
 
 /// The outcomes by which the owner ranks candidates, each later one breaking
@@ -218,7 +219,8 @@ impl Reported {
 }
 
 /// An outcome of the test that a candidate reads, and the label they read it
-/// by, which the test declares as its interpretation.
+/// by, which the test declares as its interpretation, after it the words for
+/// an estimate where it is one.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CandidateScore {
@@ -331,11 +333,14 @@ pub(crate) struct StagesScale {
 /// an older scale. It is an outcome, the identifier of its score followed by
 /// `_LEVEL`, or by `_` and its own `ending`.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Levels {
     /// The scores, each by the identifier of its outcome.
     pub(crate) of: Vec<String>,
     ending: Option<String>,
+    /// Whether only a candidate who passes the test is given it.
+    #[serde(default)]
+    pub(crate) needs_pass: bool,
     /// The greatest number it can give, where it gives numbers.
     pub(crate) maximum: Option<f64>,
     pub(crate) table: Table,
@@ -595,7 +600,7 @@ pub(crate) struct Questions {
     pub(crate) count: usize,
 }
 
-/// A sentence for candidates, in Indonesian and in English.
+/// Words for candidates, in Indonesian and in English.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Told {
@@ -1070,19 +1075,18 @@ impl Scoring {
         self.traits().iter().any(|of| of.decisive)
     }
 
-    /// The most points of a question of `kind`.
+    /// The most points of a question of `kind`, of which each right answer
+    /// gives those of one.
     pub(crate) fn most(&self, kind: &QuestionKind) -> f64 {
         #[expect(
             clippy::cast_precision_loss,
             reason = "a question has far fewer than 2^52 right answers"
         )]
         let answers = kind.answers().unwrap_or(1) as f64;
+        let AnswerPoints { most, .. } = self.answer_points();
         match self {
-            Self::Answers { correct, .. } => decimal::product(&[*correct, answers]),
-            Self::Weights { weights, .. } => weights.iter().copied().fold(0.0, f64::max),
-            Self::Marked { marked_out_of } => marked_out_of.get(),
-            Self::Traits { traits } => of_traits(traits),
-            Self::Uncounted { .. } => 0.0,
+            Self::Answers { .. } => decimal::product(&[most, answers]),
+            _ => most,
         }
     }
 }

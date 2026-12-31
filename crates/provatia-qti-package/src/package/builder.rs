@@ -5,12 +5,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use bytes::Bytes;
-use provatia_qti::{Identifier, xml};
+use provatia_qti::Identifier;
 
-use super::inclusion::included_files;
+use super::Package;
 use super::memory::Memory;
 use super::reading::count_manifest;
-use super::{Package, text_of};
 use crate::archive::{Limits, PackagedFile};
 use crate::manifest::{
     Manifest, ManifestIdentifier, ManifestMetadata, PackageSchema, QtiMetadata, Resource,
@@ -18,18 +17,6 @@ use crate::manifest::{
 };
 use crate::path::PackagePath;
 use crate::rejection::{PackageError, PackageFailure, Rejections};
-
-/// The types of the resources whose documents may hold an `xi:include`.
-const INCLUDING_TYPES: [ResourceType; 8] = [
-    ResourceType::Test,
-    ResourceType::Section,
-    ResourceType::Item,
-    ResourceType::Stimulus,
-    ResourceType::Fragment,
-    ResourceType::ResponseProcessingTemplate,
-    ResourceType::ResponseProcessing,
-    ResourceType::OutcomeDeclaration,
-];
 
 /// The types of the resources a builder writes first, in the order the
 /// manifest declares them; a resource of another type follows them, in the
@@ -54,7 +41,7 @@ const RESOURCE_TYPES: [ResourceType; 9] = [
 /// resource of the package. Building makes each resource of a document
 /// depend on the resources of the documents, the templates, and the files
 /// its document refers to, the module resolution files an item's modules
-/// are resolved through and the files its document includes among them.
+/// are resolved through among them.
 /// The package and each resource carry the metadata given for them, and that
 /// of an item gains the QTI metadata which its document states and neither
 /// the resource nor external metadata of the item has.
@@ -200,13 +187,12 @@ impl PackageBuilder {
     /// # Errors
     ///
     /// Returns each file given with [`PackageBuilder::resource`] that the
-    /// resource does not declare, and reads nothing; otherwise every
-    /// problem for which [`Package::read`] rejects the package: among them
-    /// each reference of a document to a document, a part, or a file that
-    /// was not added, so that a test is written only with every item,
-    /// section, stimulus, template, fragment, and file it refers to, a file
-    /// a resource declares and whose bytes were not given, and what passes
-    /// a limit.
+    /// resource does not declare, and reads nothing; otherwise every problem
+    /// for which [`Package::read`] rejects the package: among them each
+    /// reference of a document to a document, a template, or a file that was
+    /// not added, so that a test is written only with every item, section,
+    /// stimulus, template, and file it refers to, a file a resource declares
+    /// and whose bytes were not given, and what passes a limit.
     pub fn build(&self, limits: Limits) -> Result<Bytes, PackageError> {
         let mut undeclared = Rejections::new();
         for path in self.resources.values().flat_map(|added| &added.undeclared) {
@@ -356,27 +342,7 @@ impl Package {
                     .map(move |file| (&file.path, &resource.identifier))
             })
             .collect();
-        let mut targets = self.referenced();
-        // The files each document and fragment includes, from its tree as
-        // written, which reading parsed already.
-        let included: Vec<(&PackagePath, BTreeSet<PackagePath>)> = self
-            .manifest
-            .resources
-            .iter()
-            .filter(|resource| INCLUDING_TYPES.contains(&resource.resource_type))
-            .filter_map(|resource| {
-                let path = resource.main_file()?;
-                let bytes = self.files.get(path)?.bytes();
-                let root = xml::parse(text_of(&bytes).ok()?).ok()?;
-                let files = included_files(&root, path)
-                    .into_iter()
-                    .map(|(file, _)| file);
-                Some((path, files.collect()))
-            })
-            .collect();
-        for (path, files) in &included {
-            targets.entry(path).or_default().extend(files);
-        }
+        let targets = self.referenced();
         let dependencies: Vec<Vec<ResourceIdentifier>> = self
             .manifest
             .resources

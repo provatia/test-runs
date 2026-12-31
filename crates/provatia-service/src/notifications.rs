@@ -469,7 +469,7 @@ mod tests {
     use std::io;
     use std::time::Instant;
 
-    use provatia_service_testing::{FreezingProxy, server_url};
+    use provatia_service_testing::{FreezingProxy, TestDatabase, server_url};
 
     use super::*;
     use crate::connect_options;
@@ -693,6 +693,45 @@ mod tests {
                 panic!("listening failed: {error}")
             }
         }
+    }
+
+    /// Woken before, a waiter would read what it waits on, and miss a change
+    /// notified while nobody listens.
+    #[tokio::test]
+    async fn waiters_are_woken_once_another_connection_listens_after_one_was_lost() {
+        let gone = TestDatabase::create().await;
+        let lost = pool_options().connect_lazy_with(options(gone.url()));
+        let connection = open_listener(&lost, CHANNELS)
+            .await
+            .expect("the connection listens");
+        let pool = pool_options().connect_lazy_with(options(&server_url()));
+        let waiting = Arc::new(Waiting::default());
+        let missed = waiting.wait_for(record(91));
+        let woken = missed.next_change();
+        let listening = tokio::spawn(keep_listening(
+            pool.clone(),
+            CHANNELS,
+            connection,
+            Arc::clone(&waiting),
+        ));
+        gone.allow_connections(false).await;
+        tokio::time::timeout(DEADLINE, woken)
+            .await
+            .expect("the waiter is woken");
+
+        let subject = record(92);
+        let next = waiting.wait_for(subject);
+        let notified = next.next_change();
+        sqlx::query("SELECT pg_notify($1, $2)")
+            .bind(subject.channel())
+            .bind(subject.payload())
+            .execute(&pool)
+            .await
+            .expect("the change is notified");
+        tokio::time::timeout(DEADLINE, notified)
+            .await
+            .expect("the other connection hears of the change");
+        listening.abort();
     }
 
     #[tokio::test]

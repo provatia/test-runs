@@ -321,7 +321,6 @@ async fn an_examination_keeps_everything_it_states() {
         .expect("a test");
     let mut stated = examination_members(test, &open_window());
     let first = json!({
-        "answers_final_when_chosen": true,
         "break_minutes": 20,
         "device_check": "sound",
         "end_waits_for_answers": true,
@@ -349,7 +348,6 @@ async fn an_examination_keeps_everything_it_states() {
 
     let path = format!("/v1/examinations/{}", id_of(&created));
     let restated = json!({
-        "answers_final_when_chosen": false,
         "break_minutes": 0,
         "device_check": "sound_and_microphone",
         "end_waits_for_answers": false,

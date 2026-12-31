@@ -23,7 +23,7 @@ import {
   shownDay,
   shownTime,
 } from "../../time/shown.ts";
-import { localTimeZone } from "../../time/time-zone.ts";
+import { timeZoneName } from "../../time/time-zone.ts";
 import { useToast } from "../../toast.tsx";
 import { useSectionNames } from "./invigilation/units.ts";
 import { Happenings } from "./report-happenings.tsx";
@@ -166,7 +166,7 @@ export function ReportScreen({
       lead={
         day === undefined ? undefined : (
           <p>
-            {`${shownDate(day, language)}, ${localTimeZone()}. `}
+            {`${shownDate(day, language)}, ${timeZoneName(language)}. `}
             {last === undefined
               ? null
               : words.finishedAt(shownClock(last, language))}

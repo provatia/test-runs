@@ -1,6 +1,7 @@
 /**
- * The focus on the heading of the screen shown, where a screen reader reads on
- * once the control that had the focus is gone.
+ * The focus once the control that had it is gone: on the heading of the screen
+ * shown, or on what has come in the place of the control, from where a screen
+ * reader reads on.
  */
 import { moveFocus } from "@provatia/tokens/presses";
 
@@ -54,5 +55,33 @@ export function headingAfter(): (options?: FocusOptions) => void {
     if ([held, document.body].some((each) => each === document.activeElement)) {
       focusHeading(options);
     }
+  };
+}
+
+/**
+ * The `ref` of an element that hands the focus on as it goes with the control
+ * within it that has it: to what comes to stand in its place, next to the
+ * element before it, or first of its parent's.
+ */
+export function handOver(held: HTMLElement | null): () => void {
+  return () => {
+    if (held?.contains(document.activeElement) !== true) {
+      return;
+    }
+    const { parentElement: place, previousElementSibling: before } = held;
+    queueMicrotask(() => {
+      const next =
+        before === null ? place?.firstElementChild : before.nextElementSibling;
+      if (
+        next instanceof HTMLElement &&
+        document.activeElement === document.body
+      ) {
+        if (next.tabIndex < 0) {
+          // It is no control, and takes the focus from a script alone.
+          next.tabIndex = -1;
+        }
+        next.focus({ preventScroll: true });
+      }
+    });
   };
 }

@@ -13,6 +13,7 @@ import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button, Notice } from "../../../components/index.ts";
 import { saveFile } from "../../../forms/file-button.tsx";
 import {
+  AsRead,
   asSeparatedValues,
   ListEntry,
   ListSteps,
@@ -63,14 +64,17 @@ function peopleIn(rows: readonly ListRow[]): number {
 
 /** The screen of what `list` would do, and then of the links it gave. */
 function ToEnter({
-  list: { file, rows },
+  list,
   columns,
+  rolesOf,
   parent,
   onLeave,
   onAnswer,
 }: {
   readonly list: PreviewedList<null>;
   readonly columns: readonly ListColumn[];
+  /** The roles that a cell names. */
+  readonly rolesOf: (content: string) => readonly (Role | undefined)[];
   readonly parent: Parent;
   readonly onLeave: () => void;
   readonly onAnswer: (answer: Answer<unknown> | undefined) => void;
@@ -79,6 +83,7 @@ function ToEnter({
   const { staffImport: words } = settingsStrings.useStrings();
   const language = useLanguage();
   const entering = useOperation();
+  const { file, rows } = list;
   const [invited, setInvited] = useState<readonly InvitedRow[]>();
   const linked = (invited ?? []).filter(({ link }) => link !== "");
   const waiting = (invited ?? []).filter(({ link }) => link === "");
@@ -99,10 +104,15 @@ function ToEnter({
   };
   /** Enters `entered`, and shows the links it gave after those shown. */
   const enter = async (entered: readonly ListRow[], query = "") => {
+    const focusAfter = headingAfter();
+    const named = entered.map(({ number, cells }) => ({
+      number,
+      cells: { ...cells, roles: rolesOf(cells["roles"] ?? "").join(";") },
+    }));
     const answer = await entering.sendForFile(
       "POST",
       `/v1/staff-members/import${query}`,
-      { file: asSeparatedValues(columns, entered), act: words.confirmTitle },
+      { file: asSeparatedValues(columns, named), act: words.confirmTitle },
     );
     if (answer?.ok === true) {
       renewActorNames();
@@ -112,13 +122,9 @@ function ToEnter({
         await save([...linked, ...given]);
       }
       setInvited([...linked, ...answered]);
+      focusAfter();
     }
     return answer;
-  };
-  const giveNewLinks = async () => {
-    const focusAfter = headingAfter();
-    await enter(waiting, "?new_links=true");
-    focusAfter();
   };
   return (
     <Page
@@ -133,19 +139,22 @@ function ToEnter({
       <div className="staff-section">
         <RefusalNotice refusal={entering.refusal} />
         {invited === undefined ? (
-          <div className="staff-actions">
-            <Button
-              variant="primary"
-              onPress={async () => {
-                onAnswer(await enter(rows));
-              }}
-            >
-              {words.import(rows.length)}
-            </Button>
-            <Button variant="text" onPress={onLeave}>
-              {strings.cancel}
-            </Button>
-          </div>
+          <>
+            <AsRead list={list} />
+            <div className="staff-actions">
+              <Button
+                variant="primary"
+                onPress={async () => {
+                  onAnswer(await enter(rows));
+                }}
+              >
+                {words.import(rows.length)}
+              </Button>
+              <Button variant="text" onPress={onLeave}>
+                {strings.cancel}
+              </Button>
+            </div>
+          </>
         ) : (
           <>
             <Notice>
@@ -167,7 +176,7 @@ function ToEnter({
             {waiting.length === 0 ? null : (
               <>
                 <p>{words.waiting(peopleIn(waiting))}</p>
-                <Button onPress={giveNewLinks}>
+                <Button onPress={() => enter(waiting, "?new_links=true")}>
                   {words.newLinks(peopleIn(waiting))}
                 </Button>
               </>
@@ -236,19 +245,11 @@ export function ImportStaffMembers(): ReactNode {
       parent={parent}
       columns={columns}
       check={() => Promise.resolve({ ok: true, value: null })}
-      confirm={({ rows, ...read }, leave, answered) => (
+      confirm={(list, leave, answered) => (
         <ToEnter
-          list={{
-            ...read,
-            rows: rows.map(({ number, cells }) => ({
-              number,
-              cells: {
-                ...cells,
-                roles: rolesOf(cells["roles"] ?? "").join(";"),
-              },
-            })),
-          }}
+          list={list}
           columns={columns}
+          rolesOf={rolesOf}
           parent={parent}
           onLeave={leave}
           onAnswer={answered}

@@ -108,7 +108,7 @@ test("the candidate of a released result is withdrawn with a reason, which the r
     press(buttonOf(host, words.heading("Budi Santoso")));
     await expect.poll(() => sent.length).toBe(made + 1);
   };
-  const since = WORDS.since(shownMoment("2027-02-10T04:12:00Z", "en", false));
+  const since = WORDS.since(shownMoment("2027-02-10T04:12:00Z", "en"));
   const recording = "Another person in the recording of 09:14";
   const refuted = "Identity confirmed on 14 May";
 
@@ -197,6 +197,7 @@ test("the row of a withdrawn candidate says so, and gives them no rank", async (
         ? {
             releasable: 0,
             releasable_entries: [],
+            releasable_with_incidents: [],
             not_final: 0,
             released: 0,
             results: 0,

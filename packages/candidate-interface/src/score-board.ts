@@ -28,7 +28,7 @@ import { BOARD_STRINGS } from "./locales/board.ts";
 import type { Language } from "./locales/locale.ts";
 import { SCORE_STRINGS } from "./locales/score.ts";
 import { LANGUAGE_STYLES } from "./page/language.ts";
-import { outcomeLabel, shownValue } from "./page/outcome-value.ts";
+import { outcomeLabel, rangeOf, shownValue } from "./page/outcome-value.ts";
 import { PageLanguage } from "./page/page-language.ts";
 
 /** How often the board is read while the page is shown. */
@@ -188,11 +188,11 @@ class ProvatiaScoreBoard extends LitElement {
           : nothing
       }
       ${
-        board.awaiting_marking === 0
+        board.awaiting_score === 0
           ? nothing
           : html`<p>
-              ${words.awaitingMarks(
-                new Intl.NumberFormat(language).format(board.awaiting_marking),
+              ${words.awaitingScores(
+                new Intl.NumberFormat(language).format(board.awaiting_score),
               )}
             </p>`
       }
@@ -223,6 +223,11 @@ class ProvatiaScoreBoard extends LitElement {
       },
     ).then((read) => {
       if (reading.signal.aborted) {
+        return;
+      }
+      if (read.ok && read.value.page > read.value.pages) {
+        // The board lost its last page while that was shown.
+        this.#turnTo(read.value.pages);
         return;
       }
       if (read.ok) {
@@ -258,7 +263,6 @@ class ProvatiaScoreBoard extends LitElement {
 
   /** The board's rows, a value under the label of its outcome. */
   #table(board: ScoreBoard, language: Language): TemplateResult {
-    const number = new Intl.NumberFormat(language);
     const words = SCORE_STRINGS[language];
     return html`<div
       class="provatia-table-region"
@@ -274,13 +278,7 @@ class ProvatiaScoreBoard extends LitElement {
               (outcome) =>
                 html`<th scope="col">
                   ${outcomeLabel(outcome, words)}
-                  ${
-                    outcome.maximum == null
-                      ? nothing
-                      : html`<span class="of"
-                          >${words.of(number.format(outcome.maximum))}</span
-                        >`
-                  }
+                  <span class="of">${rangeOf(outcome, language)}</span>
                 </th>`,
             )}
           </tr>

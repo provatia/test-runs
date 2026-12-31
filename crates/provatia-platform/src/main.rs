@@ -237,7 +237,7 @@ async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
             .await
             .map_err(|error| {
                 format!(
-                    "the database cannot be listened on for notifications: {}",
+                    "the database cannot be listened on for notifications, or takes no note: {}",
                     log::chain(&error)
                 )
             })?;
@@ -484,4 +484,17 @@ async fn tenant_of(
     tenant.ok_or_else(|| {
         RefusalError::new(format!("no organisation has the identifier {organization}")).into()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory as _;
+    use provatia_service_testing::assert_commands_told;
+
+    use super::Cli;
+
+    #[test]
+    fn the_guide_gives_each_command_with_its_options() {
+        assert_commands_told(&Cli::command(), include_str!("../../../docs/operating.md"));
+    }
 }

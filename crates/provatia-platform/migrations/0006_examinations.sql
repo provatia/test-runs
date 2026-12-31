@@ -27,8 +27,6 @@
 -- end_waits_for_answers says whether a candidate's end
 -- waits until every question is answered, and time_warning_minutes how
 -- many minutes before the end of a time limit a candidate is warned, and
--- answers_final_when_chosen whether the first option a candidate chooses
--- in a question of one choice is their final answer, and
 -- break_minutes how long the breaks of one attempt may take together, NULL
 -- for no limit, which its delivery is created with; part_schedule holds
 -- when each test part of its test opens and closes, as the API writes it,
@@ -81,7 +79,6 @@ CREATE TABLE examinations (
     device_check    text        NOT NULL DEFAULT 'none'
                                 CHECK (device_check IN ('none', 'sound', 'sound_and_microphone')),
     end_waits_for_answers boolean NOT NULL DEFAULT false,
-    answers_final_when_chosen boolean NOT NULL DEFAULT false,
     break_minutes   integer     CHECK (break_minutes BETWEEN 0 AND 1440),
     start_code_minutes integer CHECK (start_code_minutes BETWEEN 5 AND 120),
     part_schedule   jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(part_schedule) = 'array'),
@@ -183,7 +180,7 @@ GRANT SELECT, INSERT, DELETE,
               time_warning_minutes, offered_supports, results_released, solutions_shown,
               candidates_may_cancel, state, delivery_id, end_changes, rescorings_ended,
               scored_test_version, suspended, has_rooms, context_values, cohort_scores, rank,
-              score_board, score_reports, marker_comments_shown, answers_final_when_chosen,
+              score_board, score_reports, marker_comments_shown,
               break_minutes, part_schedule, rooms, device_check, safe_exam_browser,
               browser_exam_keys, safe_exam_browser_configuration, safe_exam_browser_config_key,
               downloaded_config_key, keys_config_key, start_code_minutes, closed_at)
@@ -233,9 +230,12 @@ GRANT SELECT, INSERT ON examination_items TO provatia_platform_organization;
 -- It holds in outcomes the scores that come from elsewhere, as that of an
 -- earlier stage, by the test outcome's identifier, each with who gave it and
 -- why; from outcomes_due_at on, the queue sends them to the kernel for its
--- completed attempts. Its candidate sits in room, as staff name it, or in none; an examination
--- one of whose entries has a room binds an invigilator or a coordinator who
--- is not an administrator to the entries their assignments cover.
+-- completed attempts. From cohort_scores_due_at on, the queue computes its own
+-- cohort scores by the scale that stands: infinity while they wait for a mark
+-- or for a score from elsewhere, and once that computation was refused. Its
+-- candidate sits in room, as staff name it, or in none; an examination one of
+-- whose entries has a room binds an invigilator or a coordinator who is not
+-- an administrator to the entries their assignments cover.
 CREATE TABLE entries (
     organization_id     uuid        NOT NULL,
     entry_id            uuid        NOT NULL,
@@ -257,6 +257,7 @@ CREATE TABLE entries (
                                     CHECK (jsonb_typeof(additional_seconds) = 'object'),
     outcomes            jsonb       NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(outcomes) = 'object'),
     outcomes_due_at     timestamptz,
+    cohort_scores_due_at timestamptz,
     starting_until      timestamptz,
     number              integer     CHECK (number BETWEEN 1 AND 999999),
     room                text        CHECK (char_length(room) BETWEEN 1 AND 100),
@@ -291,13 +292,17 @@ CREATE INDEX entries_released ON entries (organization_id, examination_id, relea
 -- to be sent.
 CREATE INDEX entries_outcomes_due ON entries (organization_id, outcomes_due_at)
     WHERE outcomes_due_at IS NOT NULL;
+-- And for those whose own cohort scores are to be computed.
+CREATE INDEX entries_cohort_scores_due
+    ON entries (organization_id, examination_id, cohort_scores_due_at)
+    WHERE cohort_scores_due_at IS NOT NULL;
 
 CALL provatia_isolate('entries');
 
 GRANT SELECT, INSERT, DELETE,
       UPDATE (state, access_code, access_code_digest, attempt_id, released_at, released_by,
               released_by_id, context_values, additional_seconds, outcomes, outcomes_due_at,
-              starting_until, number, room)
+              cohort_scores_due_at, starting_until, number, room)
     ON entries TO provatia_platform_organization;
 
 -- An assignment of a staff member to an examination, or to one room of it,
@@ -466,9 +471,9 @@ GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 -- document it was started with grants its candidate breaks, which are read
 -- from the kernel as it is completed. It is open while completed_at is NULL,
 -- which the kernel's event that it is completed sets to the moment it completed,
--- and a move of its entry to its own time. Its result awaits a score until
--- finalized_at, when the event that it is final was applied, and is NULL again
--- while a rescoring leaves it awaiting one.
+-- and a move of its entry to its own time. finalized_at is when its result was
+-- first read as final since it last awaited a score, and is NULL while it awaits
+-- one.
 -- attempt_end is how it ended, as the kernel says, where a termination may be
 -- the close of its examination, and as of the end of its examination for a move
 -- of its entry; NULL until then, and where the kernel deleted the event before
@@ -487,6 +492,10 @@ GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 -- could not score again or one that a CAT engine computed, and skipped that the
 -- last rescoring could not use what the kernel stores of the attempt, which
 -- kept its result.
+-- outcomes_digest is the SHA-256 digest of every outcome of the test and of its
+-- items as of that revision, and told_digest that of the outcomes with which
+-- the event log last said that the result is final; NULL where it never did, or
+-- has said since that the result changed and is final no more.
 CREATE TABLE entry_attempts (
     organization_id uuid        NOT NULL,
     attempt_id      text        NOT NULL,
@@ -508,10 +517,13 @@ CREATE TABLE entry_attempts (
     skipped         boolean     NOT NULL DEFAULT false,
     sections_cut_short text[]   NOT NULL DEFAULT '{}',
     not_rescored    boolean     NOT NULL GENERATED ALWAYS AS (scores_left OR skipped) STORED,
+    outcomes_digest bytea,
+    told_digest     bytea,
     PRIMARY KEY (organization_id, attempt_id),
     FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE,
     CHECK (chosen IS NULL OR completed_at IS NOT NULL),
     CHECK ((result_revision IS NULL) = (numeric_outcomes IS NULL)),
+    CHECK ((result_revision IS NULL) = (outcomes_digest IS NULL)),
     CHECK (attempt_end IS NULL OR completed_at IS NOT NULL)
 );
 
@@ -525,7 +537,7 @@ CALL provatia_isolate('entry_attempts');
 GRANT SELECT, INSERT,
       UPDATE (completed_at, attempt_end, finalized_at, chosen, result_revision,
               numeric_outcomes, awaiting_outcomes, processing_stopped, scores_left, skipped,
-              sections_cut_short)
+              sections_cut_short, outcomes_digest, told_digest)
     ON entry_attempts TO provatia_platform_organization;
 
 -- The ranks of an examination that states a rank (`specs/platform/ranks`

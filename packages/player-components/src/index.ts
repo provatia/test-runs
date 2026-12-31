@@ -21,10 +21,7 @@ export {
 } from "./accessibility/active-supports.js";
 export type { ActiveSupports } from "./accessibility/active-supports.js";
 export type { ToggledSupport } from "./accessibility/toggled-supports.js";
-export { announcedTools } from "./accessibility/tools.js";
-export type { AnnouncedTool } from "./accessibility/tools.js";
 export type { PnpDocument } from "./accessibility/pnp-document.js";
-export { withoutGrants } from "./content/content-changes.js";
 export { defaultRegistry } from "./item/default-registry.js";
 export {
   InteractionConstructionError,
@@ -65,6 +62,7 @@ export type {
   ProvatiaComment,
   ProvatiaModalFeedback,
   ProvatiaReview,
+  ProvatiaSubmission,
   ProvatiaTestFeedback,
 } from "./shell/later-components.js";
 export { loadLaterComponents } from "./shell/later-components-loading.js";

@@ -75,7 +75,7 @@ pub(crate) fn listed(pages: &[Read]) -> Vec<[String; 4]> {
 }
 
 /// An examination of 13 entries in the room "Lab 2", but for the entry 11, in
-/// "Lab 3": 5, 10, 11, and 12 have a report, 13 one with a name in letters that
+/// "Lab 3": 5, 10, and 11 have a report, 13 one with a name in letters that
 /// no font of the documents has, and each other lacks it for a reason of its
 /// own; a session of the role `results`; and the access code of the entry 13.
 async fn examined() -> (Instance, String, ExaminationId, String) {
@@ -132,9 +132,9 @@ async fn examined() -> (Instance, String, ExaminationId, String) {
                 without,
                 "INSERT INTO interventions
                             (organization_id, intervention_id, entry_id, attempt_id, kind, actor,
-                             actor_id, kernel_key, asked_at)
+                             actor_id, stated_reason, kernel_key, asked_at)
                         SELECT organization_id, entry_id, entry_id, attempt_id, 'termination',
-                               'staff_member', entry_id, 'key', now()
+                               'staff_member', entry_id, 'A second telephone', 'key', now()
                         FROM entry_attempts WHERE entry_id = $1",
             ],
         ),
@@ -159,7 +159,15 @@ async fn examined() -> (Instance, String, ExaminationId, String) {
                 "UPDATE entries SET released_at = NULL, released_by = NULL WHERE entry_id = $1",
             ],
         ),
-        (9, &[without]),
+        (
+            9,
+            &[
+                without,
+                "INSERT INTO due_reports (organization_id, entry_id)
+                        SELECT organization_id, entry_id FROM entries WHERE entry_id = $1",
+            ],
+        ),
+        (12, &[without]),
         (
             11,
             &["UPDATE entries SET room = 'Lab 3' WHERE entry_id = $1"],
@@ -216,11 +224,30 @@ async fn each_entry_has_its_page_or_a_line_that_says_why_in_the_order_of_the_num
             ["7", "Budi Santoso", "2027-0048", "Belum final"],
             ["8", "Budi Santoso", "2027-0047", "Belum dirilis"],
             ["9", "Budi Santoso", "2027-0046", "Belum diterbitkan"],
+            ["12", "Budi Santoso", "2027-0043", "Tidak ada skornya"],
             ["13", "–", "2027-0042", "Ada huruf yang tidak bisa dicetak"],
         ]
     );
-    assert_eq!(numbers(&pages), ["5", "10", "11", "12"]);
-    assert_eq!(pages.len(), 5);
+    assert_eq!(numbers(&pages), ["5", "10", "11"]);
+    assert_eq!(pages.len(), 4);
+}
+
+/// platform/score-reports#Cohort score that counts no more
+#[tokio::test]
+async fn a_released_entry_whose_cohort_score_is_awaited_is_listed_as_not_final() {
+    let (instance, results, examination, _) = examined().await;
+    sqlx::query(
+        r#"UPDATE examinations SET cohort_scores = '[{"method": "standardised",
+             "source": "SCORE", "mean": 500, "standard_deviation": 100, "target": "PU_STD"}]'"#,
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("a cohort score nothing has computed");
+
+    let answer = reports_of(&instance, &results, examination, None).await;
+
+    let of_the_ninth = ["9", "Budi Santoso", "2027-0046", "Belum final"];
+    assert!(listed(&Read::each(answer.body())).contains(&of_the_ninth.map(str::to_owned)));
 }
 
 /// platform/score-reports#Name in letters that no font has
@@ -309,7 +336,7 @@ async fn an_examination_without_reports_and_a_room_without_an_entry_have_no_docu
 async fn a_document_of_more_reports_than_one_holds_is_refused_before_it_is_begun() {
     let (instance, results, examination, _) = examined().await;
     // Of two of the entries, since as many candidates take minutes to enter.
-    // Five stand.
+    // Four stand.
     let issue_more = async |entry: i32, numbers: RangeInclusive<i32>| {
         sqlx::query(
             "INSERT INTO score_reports (organization_id, report_number, entry_id, attempt_id, held,
@@ -329,14 +356,14 @@ async fn a_document_of_more_reports_than_one_holds_is_refused_before_it_is_begun
         .expect("more reports");
     };
 
-    issue_more(5, 1..=9_995).await;
+    issue_more(5, 1..=9_996).await;
     // Left once it has begun, since its 10,000 pages take minutes to draw.
     let begun = asked_for(&instance, &results, examination, None)
         .send()
         .await;
     assert_eq!(begun.expect("an answer").status(), StatusCode::OK);
 
-    issue_more(10, 9_996..=9_996).await;
+    issue_more(10, 9_997..=9_997).await;
     let refused = reports_of(&instance, &results, examination, None).await;
     assert_eq!(
         refused.json_with(StatusCode::UNPROCESSABLE_ENTITY)["code"],

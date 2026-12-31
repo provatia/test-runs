@@ -11,6 +11,7 @@ import { ReadsOfScreen } from "../../../../src/api/reads.tsx";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { ChangeExamination } from "../../../../src/screens/examinations/change.tsx";
+import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
 import { Publication } from "../../../../src/screens/examinations/publication.tsx";
 import { FixedByPublication } from "../../../../src/screens/examinations/settings/fixed.tsx";
@@ -28,7 +29,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, refusal, roomWith } from "./support.ts";
+import { COORDINATOR, DRAFT, refusal, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -381,6 +382,52 @@ test("a time changed over a colleague's stays and says so at its field alone, be
   expect(kept.closes_at.slice(0, 10)).toBe("2027-01-13");
 });
 
+/** platform/staff-interface/examinations#Published examination put off by a day */
+test("the page of an examination whose times are changed leads to printing its slips again", async () => {
+  let kept: ExaminationInFull = {
+    ...DRAFT,
+    id: "exm_moved",
+    state: "published",
+    entries: 4,
+  };
+  answerRequests((path, body) => {
+    kept = { ...kept, ...(JSON.parse(body ?? "{}") as object) };
+    return path.startsWith("/v1/tests/tst_1") ? SIMAK : kept;
+  });
+  const { host, show } = showScreen(
+    <ChangeExamination id="exm_moved" scopes={["examinations:write"]} />,
+  );
+  await expect.poll(() => host.querySelector("form") === null).toBe(false);
+  await userEvent.fill(formOf(host).title, "Mars, again");
+  press(formOf(host).submit);
+  await expect
+    .poll(() => window.location.pathname)
+    .toBe("/examinations/exm_moved");
+  expect(window.location.search).toBe("");
+
+  show(null);
+  show(<ChangeExamination id="exm_moved" scopes={["examinations:write"]} />);
+  await expect.poll(() => host.querySelector("form") === null).toBe(false);
+  await userEvent.fill(
+    page
+      .getByRole("group", { name: WORDS.closesAt })
+      .getByLabelText(ENGLISH.time.parts.day),
+    "12",
+  );
+  press(formOf(host).submit);
+  await expect.poll(() => window.location.search).not.toBe("");
+
+  const { formerTimes, printAgain, printedBefore } = EXAMINATIONS.rooms;
+  show(<ExaminationScreen id="exm_moved" me={COORDINATOR} />);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(`${printedBefore(formerTimes)}${printAgain(4)}`);
+  const again = page.getByRole("link", { name: printAgain(4) });
+  expect(again.element().getAttribute("href")).toBe(
+    "/examinations/exm_moved/access-codes",
+  );
+});
+
 /** platform/staff-interface/actions#Topic changed by two people */
 test("a title changed over a colleague's says at its field what the colleague's was", async () => {
   let title = DRAFT.title;
@@ -414,10 +461,11 @@ test("a title changed over a colleague's says at its field what the colleague's 
 /**
  * The settings of an examination whose title is changed to "Mars, again" on a
  * platform that carries that out, while its answer is lost. Gives what saves
- * them again, and the title and the number of changes the platform holds.
+ * them again, and the title, the attempts allowed, and the number of changes
+ * the platform holds.
  */
 async function afterLostAnswer(id: string) {
-  const kept = { title: DRAFT.title, changes: 0 };
+  const kept = { title: DRAFT.title, attempt_limit: 1, changes: 0 };
   answerRequests((path, body, headers) => {
     if (path.startsWith("/v1/tests/tst_1")) {
       return SIMAK;
@@ -432,9 +480,10 @@ async function afterLostAnswer(id: string) {
         return Promise.reject(new TypeError("Failed to fetch"));
       }
     }
+    const { changes, ...settings } = kept;
     return Response.json(
-      { ...DRAFT, id, title: kept.title },
-      { headers: { ETag: `"${String(kept.changes)}"` } },
+      { ...DRAFT, id, ...settings },
+      { headers: { ETag: `"${String(changes)}"` } },
     );
   });
   const { host } = showScreen(
@@ -447,7 +496,7 @@ async function afterLostAnswer(id: string) {
   };
   await save("Mars, again");
   await expect.poll(() => host.querySelector("[role=alert]")).not.toBeNull();
-  return { kept, save };
+  return { host, kept, save };
 }
 
 /** platform/staff-interface/actions#Settings saved, and the answer lost */
@@ -457,7 +506,7 @@ test("settings whose answer was lost are saved once pressed again, and not said 
   await expect
     .poll(() => window.location.pathname)
     .toBe("/examinations/exm_lost");
-  expect(kept).toEqual({ title: "Mars, again", changes: 1 });
+  expect(kept).toMatchObject({ title: "Mars, again", changes: 1 });
 });
 
 /** platform/staff-interface/actions#Settings changed again after a lost answer */
@@ -467,7 +516,26 @@ test("settings changed again after a lost answer are saved at the first press, o
   await expect
     .poll(() => window.location.pathname)
     .toBe("/examinations/exm_again");
-  expect(kept).toEqual({ title: "Mars, at last", changes: 2 });
+  expect(kept).toMatchObject({ title: "Mars, at last", changes: 2 });
+});
+
+/** platform/staff-interface/actions#Another setting changed by a colleague after a lost answer */
+test("a setting that a colleague changed after a change whose answer was lost is told, and not put over", async () => {
+  const { host, kept, save } = await afterLostAnswer("exm_theirs");
+  Object.assign(kept, { attempt_limit: 3, changes: 2 });
+  await userEvent.fill(
+    host.querySelector("input[name=attempt_limit]") ?? host,
+    "2",
+  );
+  await save("Mars, again");
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ENGLISH.changedMeanwhile());
+  expect(kept).toEqual({ title: "Mars, again", attempt_limit: 3, changes: 2 });
+
+  // What was entered is saved over the colleague's once asked again.
+  press(formOf(host).submit);
+  await expect.poll(() => kept.attempt_limit).toBe(2);
 });
 
 /** platform/staff-interface/actions#Examination created, and the answer lost */
@@ -873,18 +941,19 @@ test.for([
     expect(choice()).toBeNull();
     press(button);
     await drawn();
-    expect(host.querySelectorAll(".staff-entry")).toHaveLength(taken);
+    const ranked = () =>
+      [...host.querySelectorAll("ol .provatia-ordered-list-content p")].map(
+        ({ textContent }) => textContent,
+      );
+    expect(ranked()).toHaveLength(taken);
 
     press(buttonOf(host, WORDS.removeRankOutcome("S1")));
-    const removals = () =>
-      [...host.querySelectorAll(".staff-entry button")]
-        .map(({ textContent }) => textContent)
-        .filter((text) => text.startsWith(WORDS.removeRankOutcome("")));
     await expect
-      .poll(removals)
+      .poll(ranked)
       .toEqual(
-        Array.from({ length: taken - 1 }, (_, index) =>
-          WORDS.removeRankOutcome(`S${String(index + 2)}`),
+        Array.from(
+          { length: taken - 1 },
+          (_, index) => `S${String(index + 2)}`,
         ),
       );
   },
@@ -1298,6 +1367,27 @@ test("the creation of an examination offers every setting that its settings do, 
   expect(host.textContent).toContain(WORDS.releasedByReleasers);
 });
 
+/** platform/staff-interface/examinations#Settings opened before a test is chosen */
+test("the rank and the times of the parts say that the test comes first until one is chosen", async () => {
+  const { needsTest, noRank, rank, scheduled } = WORDS;
+  const offered = await settingsShown(["examinations:write"]);
+  expect(offered.textContent).not.toContain(needsTest);
+  expect(offered.textContent).toContain(noRank);
+  const { host } = showScreen(
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
+  );
+  expect(host.textContent).toContain(`${rank}${needsTest}`);
+  expect(host.textContent).not.toContain(noRank);
+  const parts = page.elementLocator(host).getByLabelText(scheduled);
+  await expect.element(parts).toBeDisabled();
+  await expect
+    .element(parts)
+    .toHaveAccessibleDescription(`${needsTest} ${WORDS.scheduledDescription}`);
+});
+
 /** What each field of `host` asks, holds, and offers, in their order. */
 function fieldsOf(host: HTMLElement): readonly string[] {
   return [
@@ -1425,7 +1515,6 @@ const OTHERWISE: readonly Partial<ExaminationInFull>[] = [
   { device_check: "sound" },
   { start_code_minutes: 15 },
   { end_waits_for_answers: true },
-  { answers_final_when_chosen: true },
   { time_warning_minutes: 10 },
   { break_minutes: 10 },
   {
@@ -1510,7 +1599,6 @@ test("before its publication, a draft names each setting that then stays, and wh
         start_code_minutes: 15,
         device_check: "sound",
         end_waits_for_answers: true,
-        answers_final_when_chosen: true,
         time_warning_minutes: 10,
         marking: { markers: 2, tolerance: 1, resolution: "mean" },
       }}
@@ -1518,7 +1606,7 @@ test("before its publication, a draft names each setting that then stays, and wh
     />,
   );
   // The title of the test is absent where the kernel did not answer with it.
-  expect(lines()).toHaveLength(14);
+  expect(lines()).toHaveLength(13);
   expect(lines()).toContain(WORDS.endWaitsFixed);
 });
 

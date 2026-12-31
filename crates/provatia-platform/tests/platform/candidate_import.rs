@@ -110,7 +110,10 @@ async fn an_import_changes_the_records_it_finds_and_creates_the_others_with_thei
     assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
     assert_eq!(
         answer.json::<Value>(),
-        json!({ "created": 1, "changed": 1, "unchanged": 0, "renamed": [], "score_reports": 0 })
+        json!({
+            "created": 1, "changed": 1, "regrouped": 1,
+            "unchanged": 0, "renamed": [], "score_reports": 0,
+        })
     );
     let mut records: Vec<(Value, Value)> = listed(&instance, &session, "/v1/candidate-records")
         .await
@@ -152,6 +155,35 @@ async fn an_import_changes_the_records_it_finds_and_creates_the_others_with_thei
     assert_eq!(events, ["candidate.created", "candidate.created"]);
 }
 
+/// platform/candidates#File without groups
+#[tokio::test]
+async fn a_file_without_groups_leaves_every_record_in_its_groups() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    import(
+        &instance,
+        &session,
+        format!("{COLUMNS}2027-0042,Budi Santoso,Year 11\r\n"),
+    )
+    .await;
+
+    let answer = import(
+        &instance,
+        &session,
+        "reference,name\r\n2027-0042,Budi Santoso\r\n2027-0043,Citra Dewi\r\n",
+    )
+    .await;
+
+    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+    assert_eq!(
+        answer.json::<Value>(),
+        json!({
+            "created": 1, "changed": 0, "regrouped": 0,
+            "unchanged": 1, "renamed": [], "score_reports": 0,
+        })
+    );
+    assert_eq!(members(&instance, &session, "Year 11").await, ["2027-0042"]);
+}
+
 /// platform/api-conventions#Blank beside a reference in a list
 #[tokio::test]
 async fn a_blank_beside_a_reference_a_name_or_a_group_makes_no_other_of_it() {
@@ -170,7 +202,10 @@ async fn a_blank_beside_a_reference_a_name_or_a_group_makes_no_other_of_it() {
 
     assert_eq!(
         answer.json::<Value>(),
-        json!({ "created": 0, "changed": 1, "unchanged": 1, "renamed": [], "score_reports": 0 })
+        json!({
+            "created": 0, "changed": 1, "regrouped": 1,
+            "unchanged": 1, "renamed": [], "score_reports": 0,
+        })
     );
     assert_eq!(members(&instance, &session, "Twin").await, ["C-1", "C-2"]);
     assert_eq!(listed(&instance, &session, "/v1/groups").await.len(), 1);
@@ -206,6 +241,7 @@ async fn a_row_that_names_somebody_else_is_refused_unless_names_are_replaced() {
         json!({
             "created": 0,
             "changed": 1,
+            "regrouped": 0,
             "unchanged": 1,
             "renamed": [{ "reference": "2027-0042", "name": "Budi Santoso" }],
             "score_reports": 0,
@@ -380,7 +416,10 @@ async fn a_record_an_import_changes_is_made_a_member_meanwhile() {
     assert_eq!(added.json::<Value>()["added"], json!([budi]));
     assert_eq!(
         imported.json::<Value>(),
-        json!({ "created": 1, "changed": 0, "unchanged": 1, "renamed": [], "score_reports": 0 })
+        json!({
+            "created": 1, "changed": 0, "regrouped": 0,
+            "unchanged": 1, "renamed": [], "score_reports": 0,
+        })
     );
 }
 
@@ -406,7 +445,10 @@ async fn a_membership_an_import_changes_is_recorded_with_its_groups_alone() {
 
     assert_eq!(
         moved.json::<Value>(),
-        json!({ "created": 0, "changed": 2, "unchanged": 0, "renamed": [], "score_reports": 0 })
+        json!({
+            "created": 0, "changed": 2, "regrouped": 2,
+            "unchanged": 0, "renamed": [], "score_reports": 0,
+        })
     );
     let groups: HashMap<String, String> = listed(&instance, &session, "/v1/groups")
         .await
@@ -449,7 +491,10 @@ async fn an_import_repeated_changes_and_records_nothing() {
 
     assert_eq!(
         repeated.json::<Value>(),
-        json!({ "created": 0, "changed": 0, "unchanged": 2, "renamed": [], "score_reports": 0 })
+        json!({
+            "created": 0, "changed": 0, "regrouped": 0,
+            "unchanged": 2, "renamed": [], "score_reports": 0,
+        })
     );
     assert_eq!(recorded(&instance).await, first);
 }

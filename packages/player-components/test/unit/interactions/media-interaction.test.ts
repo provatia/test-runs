@@ -1,10 +1,12 @@
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { eventWithinWait } from "@provatia/kernel-testing/waits";
 import { activate, MODALITIES } from "@provatia/player-testing/modalities";
 import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
-import { MediaPlayedEvent } from "../../../src/index.ts";
+import { DisplayOffer } from "../../../src/accessibility/display-offer.ts";
+import { initialSupports, MediaPlayedEvent } from "../../../src/index.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
 import {
   directionOf,
@@ -69,6 +71,16 @@ function mediaEvent(media: HTMLMediaElement, type: string): Promise<void> {
   });
 }
 
+/**
+ * Waits until `media` has played a quarter of a second from where it stands:
+ * WebKit plays nothing more of media that is paused as soon as it plays, and
+ * then played again.
+ */
+async function playOn(media: HTMLMediaElement): Promise<void> {
+  const from = media.currentTime;
+  await expect.poll(() => media.currentTime).toBeGreaterThan(from + 0.25);
+}
+
 /** Activates `control` and waits for the play it starts to end. */
 async function playThrough(control: HTMLElement, media: HTMLMediaElement) {
   const ended = mediaEvent(media, "ended");
@@ -124,14 +136,12 @@ test("the control pauses the media while it plays, and shows the plays counted",
   ).toBe("Plays 1");
 });
 
-test("a play counts when it starts, and a play paused goes on from where it stopped without counting again", async () => {
+test("a play counts before it ends, and a play paused goes on from where it stopped without counting again", async () => {
   const { component, media, control, played } = await placeMedia(1, {
-    seconds: 2,
+    seconds: 5,
   });
-  const started = mediaEvent(media, "playing");
   await userEvent.click(control);
-  await started;
-  expect(played).toEqual([1]);
+  await expect.poll(() => played).toEqual([1]);
   expect(component.response).toEqual({ base: { integer: 1 } });
   await userEvent.click(control);
   expect(media.paused).toBe(true);
@@ -142,6 +152,35 @@ test("a play counts when it starts, and a play paused goes on from where it stop
   await userEvent.click(control);
   await resumed;
   expect(media.paused).toBe(false);
+  expect(played).toEqual([1]);
+});
+
+/** player/accessibility#Size chosen while a recording plays */
+test("the only play goes on as the candidate chooses a size, and as they turn on another support after it", async () => {
+  const offered = {
+    active: [],
+    offered: ["text-appearance", "line-reader"],
+    prohibited: [],
+  };
+  const given = initialSupports(
+    offered,
+    pnpDocument("<text-appearance/><line-reader/>"),
+  );
+  const { item, media, control, played } = await placeMedia(1, {
+    seconds: 30,
+    shown: { supports: given },
+  });
+  await userEvent.click(control);
+  await expect.poll(() => played).toEqual([1]);
+  const offer = new DisplayOffer(offered, given.document);
+  for (const names of [[], ["line-reader"]]) {
+    item.supports = offer.apply(new Set(names), { ...offer.given, size: 1.5 });
+    await item.updateComplete;
+    expect(getComputedStyle(item).fontSize).toBe("24px");
+    const reached = media.currentTime;
+    await expect.poll(() => media.currentTime).toBeGreaterThan(reached);
+    expect(media.isConnected).toBe(true);
+  }
   expect(played).toEqual([1]);
 });
 
@@ -157,7 +196,7 @@ test("a play counted from the host's response stands, and a play beyond max-play
 });
 
 test("a play that begins only once the attempt is suspended is stopped, and counts nothing", async () => {
-  const { component, media, played } = await placeMedia(1);
+  const { component, media, played } = await placeMedia(1, { seconds: 5 });
   await media.play();
   await expect.poll(() => played).toEqual([1]);
   const other = await placeMedia(1);
@@ -333,21 +372,42 @@ test("the controls attribute of the shared vocabulary names the controls offered
 });
 
 test("the control that rewinds returns the media to its start, which begins another play", async () => {
-  const { component, control, media, played } = await placeMedia(2, {
+  const { component, control, played } = await placeMedia(2, {
     seconds: 2,
     attributes: 'data-qti-media-player-controls="play rewind"',
   });
   const rewind =
     component.shadowRoot?.querySelector<HTMLElement>("[data-rewind]");
-  const started = mediaEvent(media, "playing");
   await userEvent.click(control);
-  await started;
-  const restarted = mediaEvent(media, "playing");
+  await expect.poll(() => played).toEqual([1]);
   await userEvent.click(rewind ?? document.body);
-  await restarted;
-  expect(played).toEqual([1, 2]);
+  await expect.poll(() => played).toEqual([1, 2]);
   await component.updateComplete;
   expect(rewind?.getAttribute("aria-disabled")).toBe("true");
+});
+
+/** player/rendering#Recording taken back by the phone's own controls */
+test("a recording whose plays are limited goes on from its place where the browser's own controls move it, and any other from where they do", async () => {
+  for (const [maxPlays, isKept] of [
+    [1, true],
+    [0, false],
+  ] as const) {
+    const { item, media, control, played } = await placeMedia(maxPlays, {
+      seconds: 4,
+    });
+    await userEvent.click(control);
+    await expect.poll(() => media.currentTime).toBeGreaterThan(1.2);
+    for (const place of [0, 3.9]) {
+      const reached = media.currentTime;
+      const moved = mediaEvent(media, "seeked");
+      media.currentTime = place;
+      await moved;
+      await expect.poll(() => media.seeking).toBe(false);
+      expect(Math.abs(media.currentTime - reached) < 1).toBe(isKept);
+    }
+    expect(played).toEqual([1]);
+    item.remove();
+  }
 });
 
 /**
@@ -366,8 +426,9 @@ test("a double click on the control that plays the media does not pause it, and 
   ] as const) {
     // As a hand does, so that the media plays before the second click.
     await userEvent.dblClick(pressed, { delay: 100 });
-    await expect.poll(() => media.currentTime).toBeGreaterThan(0.2);
-    expect(played).toEqual(plays);
+    await expect.poll(() => played).toEqual(plays);
+    expect(media.paused).toBe(false);
+    expect(media.currentTime).toBeLessThan(2);
   }
 });
 
@@ -377,9 +438,8 @@ test("a play is paused no more often than the pause count allows, and a pause en
     attributes:
       'data-qti-media-player-pause-count="1" data-qti-media-player-pause-duration="0.2"',
   });
-  const started = mediaEvent(media, "playing");
   await userEvent.click(control);
-  await started;
+  await playOn(media);
   const resumed = mediaEvent(media, "playing");
   // Within the page, so that the check does not outlast the pause.
   control.click();
@@ -413,7 +473,7 @@ test("a play the candidate starts begins after the pause delay", async () => {
 
 /** Takes `item` out of the page as it plays `media`, as a break does. */
 async function takeOut(item: HTMLElement, media: HTMLMediaElement) {
-  await expect.poll(() => media.currentTime).toBeGreaterThan(0.2);
+  await playOn(media);
   const paused = mediaEvent(media, "pause");
   item.remove();
   await paused;
@@ -426,6 +486,7 @@ test("media that played as a break took it from the page stands where it was, an
     seconds: 5,
   });
   await userEvent.click(control);
+  await expect.poll(() => played).toEqual([1]);
   const reached = await takeOut(item, media);
   document.body.append(item);
   await component.updateComplete;
@@ -473,7 +534,7 @@ test("media that the device pauses, where no control does, goes on by the contro
   expect(start.getAttribute("aria-disabled")).toBeNull();
   await userEvent.click(start);
   await expect.poll(() => media.currentTime).toBeGreaterThan(reached);
-  expect(component.response).toEqual({ base: { integer: 1 } });
+  await expect.poll(() => component.response).toEqual({ base: { integer: 1 } });
 });
 
 test("media without a control that pauses it goes on by itself after a break, or where the browser refuses, by the control that started it", async () => {
@@ -496,7 +557,7 @@ test("media without a control that pauses it goes on by itself after a break, or
   expect(start.getAttribute("aria-disabled")).toBeNull();
   await userEvent.click(start);
   await expect.poll(() => media.currentTime).toBeGreaterThan(again);
-  expect(component.response).toEqual({ base: { integer: 1 } });
+  await expect.poll(() => component.response).toEqual({ base: { integer: 1 } });
 });
 
 /**

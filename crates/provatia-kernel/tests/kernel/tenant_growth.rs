@@ -231,7 +231,7 @@ async fn work(client: &TenantClient) {
         )
         .await;
     assert_eq!(version.status, StatusCode::CREATED, "{}", version.text());
-    let rescoring = json!({ "item": scored, "version": 2 });
+    let rescoring = json!({ "item": scored, "version": version.json()["version"] });
     let erasure = json!({ "candidate": "candidate-second" });
     for (path, body) in [
         (format!("{of_delivery}/rescoring"), &rescoring),

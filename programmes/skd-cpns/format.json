@@ -12,7 +12,7 @@
     "K674": {
       "title": "Keputusan Menteri PANRB Nomor 674 Tahun 2026 tentang Mekanisme Seleksi Pengadaan Pegawai Negeri Sipil dan Nilai Ambang Batas Seleksi Kompetensi Dasar Tahun Anggaran 2026",
       "address": "https://data-jdih.menpan.go.id/dokumen/2026kepmenpanrb674.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-31"
     },
     "K683": {
       "title": "Keputusan Menteri PANRB Nomor 683 Tahun 2026 tentang Nilai Ambang Batas Seleksi Kompetensi Dasar Jabatan Dokter, Dokter Gigi, dan Dokter Pendidik Klinis pada Pengadaan Pegawai Negeri Sipil Tahun Anggaran 2026, in the copy that Kementerian Kesehatan publishes",
@@ -22,7 +22,7 @@
     "P18": {
       "title": "Peraturan Menteri PANRB Nomor 18 Tahun 2026 tentang Pengadaan Pegawai ASN",
       "address": "https://data-jdih.menpan.go.id/dokumen/2026permenpanrb018.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-31"
     },
     "M2020": {
       "title": "Apa itu CAT dalam Seleksi CPNS?",
@@ -66,7 +66,8 @@
     }
   },
   "edition": {
-    "edition": "Tahun Anggaran 2026, from Keputusan Menteri PANRB Nomor 674 Tahun 2026",
+    "id": "SKD CPNS Tahun Anggaran 2026, menurut Keputusan Menteri PANRB Nomor 674 Tahun 2026",
+    "en": "SKD CPNS of the budget year 2026, from Keputusan Menteri PANRB Nomor 674 Tahun 2026",
     "cites": [{ "document": "K674", "at": "p. 1" }]
   },
   "differs": [

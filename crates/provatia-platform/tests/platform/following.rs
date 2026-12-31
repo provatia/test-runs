@@ -31,7 +31,11 @@ use crate::instance::exports::{EXPORT_DEADLINE, collector, latest};
 use crate::instance::results::{description, final_results};
 use crate::instance::{Instance, PlatformDatabase, SendChecked, Served};
 use crate::kernel::{ATTEMPT, DELIVERY, admit, enter, refusal};
+use crate::outages::{HeldEnd, kernel_holding, state_ends};
 use crate::support::published_entries;
+
+/// When the outage began and ended that the stand-in's log tells of.
+const OUTAGE: (&str, &str) = ("2027-01-11T08:10:00Z", "2027-01-11T08:30:00Z");
 
 /// When an attempt completed that an event of the stand-in completes, 20
 /// minutes before the event was recorded.
@@ -84,6 +88,8 @@ impl Followed {
                             "reason": "time_limit_elapsed",
                             "attempt": ATTEMPT,
                             "skipped": skipped,
+                            "began_at": OUTAGE.0,
+                            "ended_at": OUTAGE.1,
                         },
                     })
                 })
@@ -147,6 +153,17 @@ impl Followed {
 /// [`DELIVERY`] as the kernel holds it while no rescoring runs.
 async fn delivery() -> Json<Value> {
     Json(answer("Delivery", json!({ "id": DELIVERY })))
+}
+
+/// The final result of `attempt`, of no item, as of its completion.
+async fn result(Path(attempt): Path<String>) -> Json<Value> {
+    Json(answer(
+        "AttemptResult",
+        json!({
+            "attempt": attempt, "delivery": DELIVERY, "status": "final", "items": [],
+            "revised_at": "2027-01-11T09:41:07Z", "completed_at": "2027-01-11T09:41:07Z",
+        }),
+    ))
 }
 
 /// The types of the events that `instance` recorded in its own name, in order.
@@ -317,6 +334,52 @@ async fn a_close_that_two_instances_find_due_and_the_log_tells_of_is_recorded_on
     assert_eq!(recorded, ["entry.completed", "examination.closed"]);
 }
 
+/// platform/outages#Outage of the kernel alone
+#[tokio::test]
+async fn an_end_that_the_kernel_moved_is_the_examinations_and_its_outage_is_told_with_it() {
+    let end = HeldEnd::default();
+    let followed = Followed::new(
+        kernel_holding(&end),
+        &[("delivery.updated", DELIVERY), ("outage.ended", DELIVERY)],
+    )
+    .await;
+    state_ends(&followed.instance.database.pool).await;
+    let session = followed
+        .instance
+        .staff_session(
+            followed.organization,
+            "sari@example.org",
+            &[Role::Invigilator],
+        )
+        .await;
+    let path = format!("/v1/examinations/{}", followed.examination);
+    let first = followed.instance.read(&path, &session).await;
+    let moved = "2999-01-11T10:00:00Z";
+    *end.lock().expect("the delivery") = json!(moved);
+
+    followed.happened.store(2, Ordering::Relaxed);
+    let after = tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            let read = followed.instance.read(&path, &session).await;
+            if read["ends_at"] == moved && read["outages"].is_array() {
+                break read;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the examination ends when its delivery does");
+
+    let (began_at, ended_at) = OUTAGE;
+    assert_eq!(first.get("outages"), None);
+    assert_eq!(
+        after["outages"],
+        json!([{ "began_at": began_at, "ended_at": ended_at }])
+    );
+    assert_eq!(after["closes_at"], first["closes_at"]);
+    assert_eq!(followed.recorded().await, ["examination.changed"]);
+}
+
 /// The log of a tenant tells of its other clients' deliveries too. The kernel
 /// fails for this one, which would hold every later event back if the platform
 /// asked about it.
@@ -464,7 +527,13 @@ async fn the_end_of_an_attempt_read_twice_leaves_the_entry_admitted_since() {
         ("attempt.completed", ATTEMPT),
         ("result.finalized", ATTEMPT),
     ];
-    let followed = Followed::new(Router::new(), events).await;
+    let kernel = Router::new()
+        .route(
+            "/v1/attempts/{attempt}/candidate-session-tokens",
+            delete(async || StatusCode::NO_CONTENT),
+        )
+        .route("/v1/attempts/{attempt}/result", get(result));
+    let followed = Followed::new(kernel, events).await;
     followed.complete(2).await;
     let ended = ["entry.completed", "result.finalized"];
     assert_eq!(followed.recorded().await, ended);
@@ -564,15 +633,6 @@ async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
             return refusal(StatusCode::SERVICE_UNAVAILABLE, "unavailable");
         }
         StatusCode::NO_CONTENT.into_response()
-    };
-    let result = async |Path(attempt): Path<String>| {
-        Json(answer(
-            "AttemptResult",
-            json!({
-                "attempt": attempt, "delivery": DELIVERY, "status": "final", "items": [],
-                "revised_at": "2027-01-11T09:41:07Z", "completed_at": "2027-01-11T09:41:07Z",
-            }),
-        ))
     };
     let none = async || Json(json!({ "data": [], "next_cursor": null }));
     let app = Router::new()

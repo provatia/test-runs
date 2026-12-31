@@ -20,7 +20,7 @@ use declarations::Declarations;
 use matching::{Captures, Location};
 use report::{FixtureVerdict, Report, Verdict};
 
-use crate::fixtures::Fixture;
+use crate::fixtures::{Fixture, subject};
 use crate::runtime::{Refusal, Runtime};
 
 /// What runs the session of a fixture: the runtime, or a stand-in whose
@@ -36,6 +36,9 @@ pub(crate) trait Engine {
     /// The state of the open session after the last request.
     fn report(&self) -> Value;
 }
+
+/// When the session of a fixture is created that gives it no other time.
+const CREATED: &str = "2026-01-05T09:00:00Z";
 
 /// A fixture that runs, which is named where the runtime panics on it.
 struct Running<'f>(&'f Fixture);
@@ -64,50 +67,40 @@ pub(crate) fn run(fixtures: &[Fixture], engine: &mut dyn Engine) -> Report {
     Report::new(fixtures, results)
 }
 
-/// The verdict on each of `scripts`, runtime fixtures that name no `subject`,
-/// run in turn on the document `test` of `directory`, which is read once.
-pub fn run_scripts(
-    scripts: impl IntoIterator<Item = Value>,
-    directory: &Path,
-    test: &str,
-) -> Vec<Verdict> {
+/// The verdict on each of `scripts`, runtime fixtures that are run in turn on
+/// the test of `directory`, which is read once.
+pub fn run_scripts(scripts: impl IntoIterator<Item = Value>, directory: &Path) -> Vec<Verdict> {
     let mut runtime = Runtime::default();
     let mut runner = Runner::new(&mut runtime);
-    let scripts = scripts.into_iter().map(|mut script| {
-        if let Some(members) = script.as_object_mut() {
-            members.insert("subject".to_owned(), json!({ "test": test }));
-        }
-        runner.verdict(&script, directory)
-    });
-    scripts.collect()
+    let scripts = scripts.into_iter();
+    scripts
+        .map(|script| runner.verdict(&script, directory))
+        .collect()
 }
 
-/// The members of a runtime fixture the runner acts on. Inputs and
-/// expectations are passed on and compared as data.
+/// A runtime fixture. Inputs and expectations are passed on and compared as
+/// data.
 #[derive(Deserialize)]
 struct RuntimeFixture {
-    subject: Subject,
+    #[serde(default)]
     session: Session,
     steps: Vec<Step>,
-}
-
-/// The documents of the session, by paths relative to the fixture file.
-#[derive(Deserialize)]
-struct Subject {
     #[serde(flatten)]
-    document: Document,
-    /// The candidate's PNP document.
-    pnp: Option<String>,
+    _described: BTreeMap<Description, Value>,
 }
 
-#[derive(Deserialize)]
+/// The members of a runtime fixture that the runner does not act on.
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "camelCase")]
-enum Document {
-    Item(String),
-    Test(String),
+enum Description {
+    Title,
+    Features,
+    Sources,
+    Interpretations,
+    Scenarios,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct Session {
     expect: Option<Value>,
     #[serde(flatten)]
@@ -115,6 +108,7 @@ struct Session {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Step {
     at: String,
     input: Value,
@@ -136,25 +130,20 @@ impl<'e> Runner<'e> {
         }
     }
 
-    /// Runs `fixture`, whose documents its file names relative to `directory`.
+    /// Runs `fixture`, whose documents are in `directory`.
     fn verdict(&mut self, fixture: &Value, directory: &Path) -> Verdict {
-        let RuntimeFixture {
-            subject,
-            session,
-            steps,
-        } = match RuntimeFixture::deserialize(fixture) {
+        let RuntimeFixture { session, steps, .. } = match RuntimeFixture::deserialize(fixture) {
             Ok(fixture) => fixture,
             Err(error) => return Verdict::Failed(format!("malformed fixture: {error}")),
         };
-        let (kind, document) = match &subject.document {
-            Document::Item(path) => ("item", directory.join(path)),
-            Document::Test(path) => ("test", directory.join(path)),
-        };
-        let mut documents = json!({ kind: document });
-        if let Some(path) = &subject.pnp {
-            documents["pnp"] = json!(directory.join(path));
+        let documents = subject(directory);
+        let document = &documents[0].1;
+        let subject: BTreeMap<_, _> = documents.iter().cloned().collect();
+        let mut creation = json!({ "at": CREATED, "seed": 1 });
+        for (member, value) in session.creation {
+            creation[member] = value;
         }
-        let request = json!({ "subject": documents, "session": session.creation });
+        let request = json!({ "subject": subject, "session": creation });
         let session_rejected = must_reject(session.expect.as_ref());
         let mut captures = Captures::default();
         match self.engine.open(&request) {
@@ -175,7 +164,7 @@ impl<'e> Runner<'e> {
         }
         // The declarations are read only to compare a report, so that a fixture
         // whose session must be rejected may name a document that does not read.
-        let declarations = match self.declarations.entry(document) {
+        let declarations = match self.declarations.entry(document.clone()) {
             Entry::Occupied(read) => read.into_mut(),
             Entry::Vacant(place) => match Declarations::read(place.key()) {
                 Ok(declarations) => place.insert(declarations),
@@ -505,14 +494,9 @@ mod tests {
         let document = json!({
             "title": "A response names the first choice presented",
             "sources": [{ "document": "QTI 3.0.1 information model", "section": "5.30 ChoiceInteraction Class Description" }],
-            "subject": { "item": "item.xml" },
-            "session": {
-                "at": "2026-01-05T09:00:00Z",
-                "seed": 3,
-                "expect": { "item": { "order": { "RESPONSE": {
-                    "$permutationOf": ["ChoiceA", "ChoiceB", "ChoiceC"],
-                } } } },
-            },
+            "session": { "expect": { "item": { "order": { "RESPONSE": {
+                "$permutationOf": ["ChoiceA", "ChoiceB", "ChoiceC"],
+            } } } } },
             "steps": [
                 {
                     "at": "2026-01-05T09:00:05Z",
@@ -593,7 +577,6 @@ mod tests {
   <qti-response-declaration identifier="PODIUM" cardinality="ordered" base-type="identifier"/>
 </qti-assessment-item>"#;
         let mut document = test_material::example();
-        document["subject"] = json!({ "test": "test.xml" });
         document["session"]["expect"] = json!({ "test": { "items": { "I1": { "variables": {
             "TALLY": { "list": { "integer": [3, 1, 3] } },
             "PODIUM": { "list": { "identifier": ["gold", "silver"] } },
@@ -668,6 +651,22 @@ mod tests {
         let mut engine = Scripted::new([rejected(Value::Null)]);
         let report = run(&example.fixtures, &mut engine);
         assert_eq!(report.verdicts[0].verdict, Verdict::Passed, "{report}");
+    }
+
+    #[test]
+    fn a_misspelt_member_of_a_fixture_fails_it() {
+        let mut document = test_material::example();
+        document["sesion"] = document["session"].take();
+        document
+            .as_object_mut()
+            .expect("an object")
+            .remove("session");
+        let example = Example::with(document, &[("item.xml", &item())]);
+        let report = run(&example.fixtures, &mut presenting(DECLARED));
+        assert!(
+            matches!(&report.verdicts[0].verdict, Verdict::Failed(reason) if reason.starts_with("malformed fixture: unknown variant `sesion`")),
+            "{report}"
+        );
     }
 
     #[test]

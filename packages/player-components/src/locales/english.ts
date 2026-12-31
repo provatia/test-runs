@@ -58,6 +58,8 @@ export const ENGLISH_STRINGS = {
       "You are offline. Keep answering this question: your answers are kept on this device, and sent when the network is back.",
     offlineUnstored:
       "You are offline, and this device could not keep your last answer. Leave this page open until it is saved.",
+    offlineTimeUp:
+      "The time is up, and you are offline. Only the answers saved before then count. Find a network now, or go on from another device: the test may be going on without this page.",
     offlineMove:
       "You are offline. The question opens by itself when the network is back. Your answers are kept on this device.",
     offlineEnd:
@@ -91,6 +93,9 @@ export const ENGLISH_STRINGS = {
         `Your last change to ${question(place)} was not saved, because the question had already closed. What was saved before is kept.`,
       ended: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} arrived after the end, and was not saved. What was saved before is kept.`,
+      /** Where the end came while the device was offline. */
+      unconfirmed: (place?: QuestionNumbers | string) =>
+        `Your last change to ${question(place)} was not confirmed as saved before the end. If it was not saved, it does not count.`,
       elsewhere: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} was not saved, because the question was also answered on another device or in another window. What was saved there is kept.`,
       other: (place?: QuestionNumbers | string) =>
@@ -100,7 +105,9 @@ export const ENGLISH_STRINGS = {
     },
     invalid:
       "This answer needs a change before you go on. What to change stands beside it.",
-    held: "You cannot go on yet. Answer this question first.",
+    held: "Answer this question first.",
+    offlineCheck:
+      "You are offline. Your answer is checked as soon as the network is back: leave the page open until then. It is kept on this device.",
     endAfterMinimumTime: (time: string) =>
       `You can end the test in ${time}, not before. Until then, you can go on with your answers.`,
     partAfterMinimumTime: (time: string) =>
@@ -126,6 +133,8 @@ export const ENGLISH_STRINGS = {
       "Part of this question cannot be shown. Check your network, and try again. If it stays so, go on, and tell whoever gave you the test.",
     retry: "Try again",
     formulaLoading: "(formula loading…)",
+    /** Stands beneath a table, a formula, or a program that is cut off. */
+    wide: "There is more to the side. Scroll sideways to read it.",
   },
   /** Shown with the fields of a text, an inline choice, and a slider. */
   answer: {
@@ -194,10 +203,10 @@ export const ENGLISH_STRINGS = {
     add: "Add",
     remove: "Remove",
     choices: "Choices",
-    answer: "Your order",
+    answer: "Order",
   },
   association: {
-    pairs: "Your pairs",
+    pairs: "Pairs",
     /**
      * Joins the two choices of a pair where it is read aloud, as "Mercury with
      * Mars", so that two names of several words stay apart.
@@ -271,8 +280,13 @@ export const ENGLISH_STRINGS = {
     captionsOff: "Off",
     /** Turns the descriptions of a video on and off, shown and announced. */
     audioDescription: "Description",
+    /** Of media that was to start by itself, and the browser refused. */
+    refused: "This did not start by itself. Press Play.",
     unloaded:
       "This could not be loaded. Check your network, and press Play again.",
+    /** Of media that is there, as where the device has nothing to hear it by. */
+    unplayable:
+      "This could not be played. Check that headphones or speakers are connected, and press Play again.",
     volume: "Volume",
   },
   portableCustom: {
@@ -341,6 +355,8 @@ export const ENGLISH_STRINGS = {
     start: "Read the question aloud",
     startFeedback: "Read the feedback aloud",
     stop: "Stop reading",
+    noVoice: (language?: string) =>
+      `This device has no voice ${language === undefined ? "to read aloud with" : `for ${language}`}. Tell whoever gave you the test.`,
   },
   masking: {
     masked: (place: number) => `Choice ${String(place)}, hidden`,

@@ -74,6 +74,9 @@ class ProvatiaVolumeControl extends LocalizedElement {
   /** The media whose volume the control sets. */
   declare media: HTMLMediaElement | undefined;
 
+  /** The volume at the last press of the range, and whether it was muted. */
+  #before = { volume: 1, muted: false };
+
   /** Keeps a volume set at the media's own controls as the last. */
   readonly #follow: (event: Event) => void;
 
@@ -95,6 +98,16 @@ class ProvatiaVolumeControl extends LocalizedElement {
         this.media.addEventListener("volumechange", this.#follow);
       }
     }
+  }
+
+  /** Sets the volume of the media, which the next media starts at too. */
+  #set({ volume, muted }: { volume: number; muted: boolean }): void {
+    keepVolume(volume);
+    if (this.media !== undefined) {
+      this.media.volume = volume;
+      this.media.muted = muted;
+    }
+    this.requestUpdate();
   }
 
   protected override render() {
@@ -120,12 +133,15 @@ class ProvatiaVolumeControl extends LocalizedElement {
           @input=${(event: Event) => {
             const volume =
               Number((event.target as HTMLInputElement).value) / 100;
-            keepVolume(volume);
-            if (this.media !== undefined) {
-              this.media.volume = volume;
-              this.media.muted = false;
-            }
-            this.requestUpdate();
+            this.#set({ volume, muted: false });
+          }}
+          @pointerdown=${() => {
+            const { volume = lastVolume(), muted = false } = this.media ?? {};
+            this.#before = { volume, muted };
+          }}
+          @pointercancel=${() => {
+            // The touch scrolls the page, and has moved the range before.
+            this.#set(this.#before);
           }} /></span
       ><span part="value" aria-hidden="true">${shown}</span>`;
   }

@@ -15,7 +15,6 @@ import { useLoaded } from "../../../api/loading.ts";
 import { type Operation, useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import { type Act, Button, Popover } from "../../../components/index.ts";
-import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
 import { headingAfter } from "../../../heading.ts";
 import { sentenceCase } from "../../../language/sentence-case.ts";
 import { useSteady } from "../../../lists/steady.tsx";
@@ -32,6 +31,7 @@ import { useToast } from "../../../toast.tsx";
 import type { Reach } from "../reach.ts";
 import { Behind } from "./behind.tsx";
 import { CommonEnd } from "./common-end.tsx";
+import { EndingButton } from "./ending.tsx";
 import { EntryRecordSection } from "./entry-record.tsx";
 import { TimeChoice } from "./give-time.tsx";
 import { IncidentForm } from "./incident-form.tsx";
@@ -245,24 +245,7 @@ function Services({
               />
             </Popover>
           )}
-          <ConfirmedButton
-            label={words.end}
-            confirmation={{
-              title: words.endTitle(name),
-              consequences: (
-                <>
-                  <p>{words.endConsequences}</p>
-                  <p>
-                    {areaStrings.moves.insteadOfEnding}{" "}
-                    <Link to={move}>{areaStrings.moves.moveInstead}</Link>.
-                  </p>
-                </>
-              ),
-            }}
-            onConfirm={() =>
-              serve("termination", words.endedOne(name), { isFinal: true })
-            }
-          />
+          <EndingButton path={path} move={move} name={name} onEnded={onDone} />
         </>
       )}
       {entry.state === "waiting" ||

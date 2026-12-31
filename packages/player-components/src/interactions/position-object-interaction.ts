@@ -8,6 +8,7 @@ import {
 } from "lit";
 
 import { followDrag, startsDrag } from "./dragging.js";
+import { renderedImage } from "./declared-shape.js";
 import {
   imageOf,
   imageSize,
@@ -101,7 +102,7 @@ class ProvatiaPositionObjectInteraction extends PointInteraction {
     const object = slotted(
       "span",
       "object",
-      (image === undefined ? undefined : this.context.renderElement(image)) ??
+      (image === undefined ? undefined : renderedImage(image, this.context)) ??
         document.createDocumentFragment(),
     );
     this.#object = object.querySelector("img") ?? undefined;

@@ -54,7 +54,8 @@
     "CAN": { "$ref": "../ielts-academic/format.json#/documents/CAN" }
   },
   "edition": {
-    "edition": "IELTS General Training on computer, the only way it is delivered from mid-2026, as ielts.org states it in December 2026",
+    "id": "IELTS General Training di komputer, seperti diterangkan ielts.org pada Desember 2026",
+    "en": "IELTS General Training on computer, as ielts.org states it in December 2026",
     "cites": [
       {
         "document": "UPD",

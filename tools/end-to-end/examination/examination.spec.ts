@@ -94,14 +94,16 @@ async function press(
 }
 
 /**
- * Puts the question `question`, which `page` shows, in a test of its own, and
- * gives that to the one candidate of `group`, each step with the keyboard and
- * from where the one before it ends.
+ * Puts the question `question`, which `page` shows, in a test of its own,
+ * whose explanations are read after each question where it is one `toPractise`,
+ * and gives that to the one candidate of `group`, each step with the keyboard
+ * and from where the one before it ends.
  */
 async function giveToClass(
   page: Page,
   question: string,
   group: string,
+  { toPractise = false } = {},
 ): Promise<{
   readonly id: string;
   readonly codes: Awaited<ReturnType<typeof publish>>;
@@ -115,6 +117,13 @@ async function giveToClass(
   );
   await page.keyboard.type(title);
   await expect(page.getByRole("main")).toContainText(question);
+  if (toPractise) {
+    const { explanationsWhen, testSettings } = ITEM_BANK.assembly;
+    await page.locator("summary", { hasText: testSettings }).press("Enter");
+    await page
+      .getByRole("radio", { name: explanationsWhen.after_each_item.label })
+      .press(" ");
+  }
   await press(page, "button", ITEM_BANK.assembly.submitNew);
   await expect(heading).toHaveText(title);
 
@@ -219,7 +228,8 @@ test(
   },
 );
 
-test("a wrong word is marked in one part of a question and corrected in the next, each for a point of its own", async ({
+/** platform/test-assembly#Explanation after each item */
+test("a wrong word is marked in one part of a question and corrected in the next, each for a point of its own, and explained once the candidate has the answer checked", async ({
   browser,
 }) => {
   const page = await newPage(browser, []);
@@ -256,9 +266,17 @@ test("a wrong word is marked in one part of a question and corrected in the next
   await page.getByLabel(QUESTION.option(1), { exact: true }).fill("orbits");
   await page.getByLabel(QUESTION.option(2), { exact: true }).fill("orbiting");
   await page.getByRole("radio").first().press(" ");
+  await page
+    .locator("summary", { hasText: QUESTION.explanation })
+    .press("Enter");
+  await page
+    .getByLabel(QUESTION.explanation, { exact: true })
+    .fill("One planet orbits.");
   await press(page, "button", QUESTION.save);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(text);
-  const { id, codes } = await giveToClass(page, text, group);
+  const { id, codes } = await giveToClass(page, text, group, {
+    toPractise: true,
+  });
 
   const candidate = await newPage(browser, []);
   await enterCode(candidate, codes.get(fajar.reference) ?? "");
@@ -269,6 +287,15 @@ test("a wrong word is marked in one part of a question and corrected in the next
   await candidate.getByRole("checkbox", { name: "orbit" }).press(" ");
   await candidate.getByRole("radio", { name: "orbits" }).press(" ");
   await expect(candidate.getByText("Saved", { exact: true })).toBeVisible();
+  await press(candidate, "button", "Check my answer");
+  await expect(
+    candidate
+      .getByRole("paragraph")
+      .filter({ hasText: /^One planet orbits\.$/ }),
+  ).toBeVisible();
+  await expect(
+    candidate.getByRole("button", { name: "Check my answer" }),
+  ).toBeFocused();
   await endTest(candidate);
   await expectPage(candidate, "Done. All your answers are saved.");
   await closeExamination(page, id);

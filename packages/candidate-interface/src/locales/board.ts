@@ -10,8 +10,8 @@ const ENGLISH = {
   explanation: "Released results, by entry number. This page updates itself.",
   number: "Entry number",
   closed: "This examination is closed.",
-  awaitingMarks: (count: string) =>
-    `Results that still await a mark, listed last: ${count}`,
+  awaitingScores: (count: string) =>
+    `Results that still await a score, listed last: ${count}`,
   empty: "No result is released yet.",
   pages: "Pages",
   page: (page: string) => `Page ${page}`,
@@ -39,8 +39,8 @@ export const BOARD_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
       "Hasil yang sudah dirilis, menurut nomor ujian. Halaman ini diperbarui sendiri.",
     number: "Nomor ujian",
     closed: "Ujian ini sudah ditutup.",
-    awaitingMarks: (count) =>
-      `Hasil yang masih menunggu penilaian, di urutan terakhir: ${count}`,
+    awaitingScores: (count) =>
+      `Hasil yang masih menunggu skor, di urutan terakhir: ${count}`,
     empty: "Belum ada hasil yang dirilis.",
     pages: "Halaman",
     page: (page) => `Halaman ${page}`,

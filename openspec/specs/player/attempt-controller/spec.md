@@ -383,6 +383,10 @@ The attempt controller SHALL remove every response held on the device for an att
 - **WHEN** the device holds a response in a form of a later version of the attempt controller and the attempt controller first uses the device's storage
 - **THEN** the attempt controller keeps that response on the device, sends nothing for it, and reports it as unreadable
 
+#### Scenario: Attempt that the host knows to be completed
+- **WHEN** the kernel refuses the candidate session token of a completed attempt whose last response the device holds, or refuses that response as the attempt is completed, and the host has the device leave the attempt
+- **THEN** the attempt controller gives the item of that response, and removes every response held on the device for the attempt
+
 ### Requirement: Change overtaken by the end is told of
 Of a response the kernel has neither acknowledged nor refused once the attempt controller learns that the attempt is completed, the attempt controller SHALL hold the identifier of its newest save, the item, and the response's identifier, without the response, until the kernel has answered it, so that the attempt opened again can tell the candidate that their last change was not saved.
 
@@ -635,7 +639,7 @@ The attempt controller SHALL expose whether the kernel lacks the response last g
 - **THEN** the attempt controller exposes that the kernel lacks a response, and the item as one that takes it again, until it is saved, and no longer
 
 #### Scenario: Response that cannot be given again
-- **WHEN** the kernel refuses a response because its item has closed, its answer is final, or the attempt awaits a test part or a stage, or the candidate leaves for good the item of a refused one
+- **WHEN** the kernel refuses a response because its item has closed, or the attempt awaits a test part or a stage, or the candidate leaves for good the item of a refused one
 - **THEN** the attempt controller exposes that the kernel lacks a response, and no item that takes it again
 
 #### Scenario: Attempt that ends past a response no longer sent

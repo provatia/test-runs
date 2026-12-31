@@ -211,6 +211,24 @@ test("without a connection, the candidate is told what becomes of what they aske
   ).toEqual([STRINGS.offlineUnstored]);
 });
 
+/** player/shell#Part of the test that ends while offline */
+test("once the time is up without a connection, the candidate is told so, and no longer to keep answering", async () => {
+  const notices = await placed();
+  const offline = { isConnected: false, isHolding: true };
+  notices.snapshot = snapshotAt("I1", {
+    ...offline,
+    timers: [left(1)],
+  });
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(told(notices)).toContain(STRINGS.offline);
+  expect(
+    await after(notices, snapshotAt("I1", { ...offline, timers: [left(0)] })),
+  ).toEqual([STRINGS.offlineTimeUp]);
+  expect(
+    await after(notices, snapshotAt("I1", { ...offline, untilDeliveryEnd: 0 })),
+  ).toEqual([STRINGS.offlineTimeUp]);
+});
+
 /** player/shell#Next on a slow network */
 test("what the candidate asked for is said to go on by itself once it has taken 3 seconds, unless the connection is gone", async () => {
   const notices = await placed();
@@ -464,12 +482,7 @@ test("an answer refused to a question that still takes one is asked for again at
 });
 
 /** player/shell#Question that closes while the candidate types */
-test.each([
-  "answer_final",
-  "awaiting_opening",
-  "awaiting_stage",
-  "item_not_open",
-] as const)(
+test.each(["awaiting_opening", "awaiting_stage", "item_not_open"] as const)(
   "an answer refused as %s is not asked for again, as its question has closed",
   async (code) => {
     const notices = await placed();

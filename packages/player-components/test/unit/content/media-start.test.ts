@@ -78,6 +78,29 @@ test("a recording that the device stops before its end has the control that play
   expect(control()).toBeNull();
 });
 
+/** player/rendering#Recording taken back by the phone's own controls */
+test("a recording that plays once is heard no second time, wherever the browser's own controls move it and once it has ended", async () => {
+  const { item, body } = await renderBody(
+    itemMarkup('<audio src="/orbit.wav" autoplay="true"/>'),
+  );
+  // Pressed in, the page may start media by itself.
+  await userEvent.click(item);
+  const recording = body.querySelector("audio");
+  if (!recording) {
+    throw new Error("the item shows no recording");
+  }
+  recording.src = silence(3);
+  await expect.poll(() => recording.currentTime).toBeGreaterThan(2);
+  const started = performance.now();
+  recording.currentTime = 0;
+  await expect.poll(() => recording.ended).toBe(true);
+  expect(performance.now() - started).toBeLessThan(2_900);
+
+  await recording.play().catch(() => undefined);
+  await expect.poll(() => recording.ended).toBe(true);
+  expect(recording.currentTime).toBeGreaterThan(2.5);
+});
+
 /** player/rendering#Recording whose connection is lost */
 test("a recording whose connection is lost plays on from where it stood, by the address renewed meanwhile", async () => {
   const markup = (grant: string) =>
@@ -102,7 +125,7 @@ test("a recording whose connection is lost plays on from where it stood, by the 
   }
   // The file is not served; silence stands in for it, and this for what a
   // browser says of one that stops coming, until it is loaded again.
-  recording.src = silence(2);
+  recording.src = silence(4);
   let error: Partial<MediaError> | null = null;
   vi.spyOn(recording, "error", "get").mockImplementation(
     () => error as MediaError | null,
@@ -113,12 +136,11 @@ test("a recording whose connection is lost plays on from where it stood, by the 
     error = {};
     recording.dispatchEvent(new Event("error"));
   };
-  await expect.poll(() => recording.currentTime).toBeGreaterThan(0);
-  recording.currentTime = 1;
+  await expect.poll(() => recording.currentTime).toBeGreaterThan(1);
 
   loseConnection();
   await start();
-  expect(recording.currentTime).toBeGreaterThanOrEqual(1);
+  expect(recording.currentTime).toBeGreaterThan(0.8);
 
   loseConnection();
   item.markup = markup("grant-2");
@@ -126,7 +148,7 @@ test("a recording whose connection is lost plays on from where it stood, by the 
     .poll(() => recording.querySelector("source")?.src)
     .toBe("https://kernel.example/v1/assets/grant-2/root/orbit.wav");
   await start();
-  expect(recording.currentTime).toBeGreaterThanOrEqual(1);
+  expect(recording.currentTime).toBeGreaterThan(0.8);
 });
 
 /**

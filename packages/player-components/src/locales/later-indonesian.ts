@@ -35,6 +35,13 @@ export const INDONESIAN_LATER: LaterStrings = {
     tooLong: "Komentar ini terlalu panjang untuk disimpan.",
     refused: "Komentar tidak dapat disimpan.",
   },
+  submission: {
+    check: "Cek jawaban saya",
+    left: (checks: number) => `Sisa kesempatan: ${String(checks)}`,
+    last: "Anda bisa mengeceknya satu kali. Setelah itu, jawaban Anda tidak bisa diubah lagi.",
+    final: "Jawaban Anda tidak bisa diubah lagi.",
+    checked: "Jawaban Anda sudah dicek.",
+  },
   feedback: {
     label: "Umpan balik",
     close: "Lanjutkan",

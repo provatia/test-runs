@@ -109,6 +109,11 @@ pub(crate) fn command(executable: &str, url: &str, kernel_url: &str) -> Command 
     command
 }
 
+/// Applies the assessment platform's migrations to the database at `url`.
+async fn migrate(url: &str) {
+    DATABASE.migrate(url).await.expect("the migrations apply");
+}
+
 impl PlatformDatabase {
     /// `organization` with its tenant in the kernel at `kernel_url`, as the
     /// worker of another instance reaches both.
@@ -117,15 +122,15 @@ impl PlatformDatabase {
         Tenant::new(database, kernel_at(kernel_url), organization)
     }
 
-    /// Creates a database and applies the assessment platform's migrations.
+    /// Creates a database with the assessment platform's migrations.
     pub(crate) async fn create() -> Self {
-        Self::on(TestDatabase::create().await, None).await
+        Self::open(TestDatabase::create_migrated(migrate).await, None).await
     }
 
     /// [`create`](Self::create), with a clock that is `shift`, as
     /// [`TestDatabase::create_with_clock_off`] takes it, off the instance's.
     pub(crate) async fn create_with_clock_off(shift: &str) -> Self {
-        Self::on(TestDatabase::create_with_clock_off(shift).await, None).await
+        Self::migrated(TestDatabase::create_with_clock_off(shift).await).await
     }
 
     /// [`create`](Self::create), as the user of an installation, who is no
@@ -133,7 +138,7 @@ impl PlatformDatabase {
     pub(crate) async fn create_as_installed() -> Self {
         // The server has the platform's roles from here on.
         drop(Self::create().await);
-        Self::on(TestDatabase::create_as_installed().await, None).await
+        Self::migrated(TestDatabase::create_as_installed().await).await
     }
 
     /// [`create`](Self::create), in the locale `C`.
@@ -142,24 +147,25 @@ impl PlatformDatabase {
     ///
     /// Panics if the database cannot be created or migrated.
     pub(crate) async fn create_in_locale_c() -> Self {
-        Self::on(TestDatabase::create_with_encoding("UTF8").await, None).await
+        Self::migrated(TestDatabase::create_with_encoding("UTF8").await).await
     }
 
-    /// Creates a database, whose statements
-    /// [`statements_of`](Self::statements_of) reads, and applies the
-    /// assessment platform's migrations.
+    /// [`create`](Self::create), of a database whose statements
+    /// [`statements_of`](Self::statements_of) reads.
     pub(crate) async fn create_logged() -> Self {
-        let database = TestDatabase::create().await;
+        let database = TestDatabase::create_migrated(migrate).await;
         let log = StatementLog::start(&database).await;
-        Self::on(database, Some(log)).await
+        Self::open(database, Some(log)).await
     }
 
-    /// `database` with the migrations applied, and `log`.
-    async fn on(database: TestDatabase, log: Option<StatementLog>) -> Self {
-        DATABASE
-            .migrate(database.url())
-            .await
-            .expect("the migrations apply");
+    /// `database` with the migrations applied.
+    async fn migrated(database: TestDatabase) -> Self {
+        migrate(database.url()).await;
+        Self::open(database, None).await
+    }
+
+    /// `database`, which has the migrations, and `log`.
+    async fn open(database: TestDatabase, log: Option<StatementLog>) -> Self {
         let pool = DATABASE
             .open(database.url())
             .await
@@ -454,6 +460,13 @@ impl Instance {
             LocalServer::serve(listener, app).await
         }
         .expect("the instance's address");
+        if test_clock {
+            // While its clock stands still, it notes nothing, which is no outage.
+            sqlx::query("DELETE FROM serving")
+                .execute(&database.pool)
+                .await
+                .expect("the note is deleted");
+        }
         Self {
             server,
             database,

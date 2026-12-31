@@ -1,9 +1,28 @@
-//! Whether the scripts of a testing programme show each score of its test to
-//! move: a score that every script finds at its least would stand there with
-//! a wrong key, sum, or table as well.
+//! Whether the scripts of a testing programme show what a wrong value would
+//! change: each score of its test above its least, where a wrong key, sum, or
+//! table would leave it as well, and what is left of each part's time.
 
 use provatia_qti::{AssessmentTest, BaseType, OutcomeDeclaration};
 use serde_json::Value;
+
+use crate::format_sheet::FormatSheet;
+
+/// Each test part of `sheet` with a time limit of which none of `scripts`, of
+/// the directory `path`, expects what is left.
+pub(crate) fn unread_limits(path: &str, sheet: &FormatSheet, scripts: &[Value]) -> Vec<String> {
+    let limited = sheet.parts.iter().filter(|part| part.time_limit.is_some());
+    let unread = limited.filter(|part| {
+        let mut steps = steps(scripts);
+        !steps.any(|step| step["expect"]["test"]["remaining"][&part.identifier].is_number())
+    });
+    let problems = unread.map(|part| {
+        format!(
+            "{path}: {}: no script expects what is left of its time",
+            part.identifier
+        )
+    });
+    problems.collect()
+}
 
 /// Each score of `test`, that of the scripts of the directory `path`, that
 /// none of `scripts` expects above its least, which is its normal minimum, or
@@ -34,14 +53,18 @@ pub(crate) fn problems(path: &str, test: &AssessmentTest, scripts: &[Value]) -> 
 /// Each value that a step of `scripts` expects of `outcome`.
 fn expected(outcome: &OutcomeDeclaration, scripts: &[Value]) -> impl Iterator<Item = f64> {
     let identifier = outcome.identifier.as_str();
-    scripts
+    steps(scripts).filter_map(move |step| {
+        let value = &step["expect"]["test"]["variables"][identifier]["base"];
+        value["float"].as_f64().or(value["integer"].as_f64())
+    })
+}
+
+/// Each step of `scripts`.
+fn steps(scripts: &[Value]) -> impl Iterator<Item = &Value> {
+    let scripts = scripts
         .iter()
-        .filter_map(|script| script["steps"].as_array())
-        .flatten()
-        .filter_map(move |step| {
-            let value = &step["expect"]["test"]["variables"][identifier]["base"];
-            value["float"].as_f64().or(value["integer"].as_f64())
-        })
+        .filter_map(|script| script["steps"].as_array());
+    scripts.flatten()
 }
 
 #[cfg(test)]
@@ -49,7 +72,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::test_material::{programme, written_file};
+    use crate::test_material::{programme, sheet, written_file};
 
     const PATH: &str = "programmes/toefl-itp/runs";
 
@@ -84,6 +107,26 @@ mod tests {
         );
         assert_eq!(
             problems_of(&document, &[script(3.0, 0.0), script(0.0, 2.0)]),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_time_limit_of_which_no_script_expects_what_is_left_is_named() {
+        // programmes/coverage#Time limit that no script reads
+        let sheet = sheet(&programme().format);
+        let entered = |part: &str| {
+            let remaining = json!({ (part): 2100 });
+            json!({ "steps": [{ "expect": { "test": { "remaining": remaining } } }] })
+        };
+        assert_eq!(
+            unread_limits(PATH, &sheet, &[entered("listening"), script(3.0, 2.0)]),
+            [format!(
+                "{PATH}: reading: no script expects what is left of its time"
+            )]
+        );
+        assert_eq!(
+            unread_limits(PATH, &sheet, &[entered("listening"), entered("reading")]),
             Vec::<String>::new()
         );
     }

@@ -56,7 +56,25 @@ Once an administrator leaves a marker out of the choice, a response reserved to 
 - **THEN** all three are chosen, and once "Dewi" is left out, naming "Dewi" again is refused with 422
 
 ### Requirement: Responses to mark
-A response to mark SHALL be one item of the result of one attempt of an examination, other than a preview attempt, that has an externally scored outcome awaiting its score. It SHALL exist from the completion of its attempt.
+A response to mark SHALL be one item of the result of one attempt of an examination, other than a preview attempt, that has an externally scored outcome awaiting its score. It SHALL exist from the completion of its attempt, and SHALL change its state only as shown:
+
+```mermaid
+stateDiagram-v2
+  state "awaiting first mark" as first
+  state "awaiting second mark" as second
+  state "awaiting adjudication" as adjudication
+  [*] --> first: the kernel completes the attempt, an outcome awaiting a score
+  first --> settling: marked, with one marker
+  first --> second: marked, with two
+  second --> settling: marked, and the two resolved
+  second --> adjudication: marked, and the two too far apart
+  adjudication --> settling: marked by a third, or one of the two marks changed, and they are resolved
+  settling --> settled: the kernel holds the scores
+  settling --> first: the kernel refuses the scores
+  settled --> settling: a mark changed, or a score corrected, or let go by a rescoring
+  settled --> adjudication: one of two marks changed, and they are too far apart
+  first --> settling: a rescoring allows again what was refused
+```
 
 #### Scenario: Essay in a completed attempt
 - **WHEN** 30 attempts of an examination whose test has one essay item and nineteen machine-scored items are completed
@@ -277,7 +295,7 @@ The assessment platform SHALL answer the marker of one of two marks, recorded or
 - **THEN** either is answered with the identifiers of the mark and of the response alone, and the response is counted to that marker as marked
 
 ### Requirement: Mark changed by its marker
-A marker SHALL replace the values and the comment of a mark of theirs that counts, until its result or, with cohort scores, the first of its examination is released, and never where results are released at completion or candidates may cancel theirs. After that, once a score of the response is corrected, or a third marker, who may change their own, takes it for adjudication, it SHALL be refused with 409 and `mark_stands`, and while the scores wait for the kernel with `response_not_settled`.
+A marker SHALL replace the values and the comment of a mark of theirs that counts, until its result is released, and never where results are released at completion or candidates may cancel theirs. After that, once a score of the response is corrected, or a third marker, who may change their own, takes it for adjudication, it SHALL be refused with 409 and `mark_stands`, and while the scores wait for the kernel with `response_not_settled`.
 
 #### Scenario: Wrong key
 - **WHEN** a marker records 3, the only mark its response awaits, and replaces it with 5 before the release
@@ -305,7 +323,7 @@ A marker SHALL replace the values and the comment of a mark of theirs that count
 
 #### Scenario: Result left out of the first release
 - **WHEN** an administrator releases two of the three results of an examination with cohort scores, and the marker of the third replaces their mark
-- **THEN** the change is refused with 409 and the code `mark_stands`, and the marking progress names no last mark
+- **THEN** the change is taken, and the cohort score of the third alone is computed again (`specs/platform/cohort-scoring` "Scale of the first release")
 
 #### Scenario: Change whose answer was lost
 - **WHEN** a marker sends the same change of 3 to 5 twice
@@ -363,7 +381,7 @@ A mark, the score that marks give, and a correction SHALL each lie in the range 
 - **THEN** the assessment platform refuses each with 422, as not from 0 to 5
 
 ### Requirement: Scores that wait for the kernel
-The assessment platform SHALL keep a mark and a correction that a request gave whether or not the kernel then answers, and SHALL supply the scores they give at once and, while the kernel does not take them, again until it does. Until then the response SHALL take no other mark, no change of one, and no correction, a release SHALL leave its entry out, and its examination's cohort scores SHALL NOT be computed; a rank and an export SHALL count its result as the kernel holds it.
+The assessment platform SHALL keep a mark and a correction that a request gave whether or not the kernel then answers, and SHALL supply the scores they give at once and, while the kernel does not take them, again until it does. Until then the response SHALL take no other mark, no change of one, and no correction, a release SHALL leave its entry out, and no cohort score that rests on it SHALL be computed; a rank and an export SHALL count its result as the kernel holds it.
 
 #### Scenario: Kernel gone once an adjudication is recorded
 - **WHEN** the kernel stops answering as a third marker's mark is recorded, and an administrator releases the results of the closed examination before it answers again, and once more after it has
@@ -397,11 +415,15 @@ Where a rescoring narrows the range of an outcome, so that the kernel lets go th
 - **THEN** the marks and the correction are returned with the reason `5 exceeds the declared maximum 4`, and the response awaits a first mark
 
 ### Requirement: Correction that the kernel refuses
-A correction that the kernel refuses for its range while it holds another score of the outcome SHALL be returned with the reason, as `refused`, and SHALL count as none under every later version too, and the outcome SHALL keep the score it has.
+A correction that the kernel refuses for its range while it holds another score of the outcome SHALL be returned with the reason, as `refused`, and SHALL count as none under every later version too, and the outcome SHALL keep the score it has. One refused while a rescoring goes on, which may widen the range, SHALL be supplied again until it has ended.
 
 #### Scenario: Correction that a rescoring has put outside the range
 - **WHEN** the kernel stops answering as a correction of the score 3 to 5 is recorded, and answers again once a rescoring has lowered the maximum of the outcome to 4
 - **THEN** the correction is returned with the reason `5 exceeds the declared maximum 4`, and the outcome still has the score 3
+
+#### Scenario: Correction sent before a rescoring widens the range
+- **WHEN** an administrator corrects a score to 5 once a rescoring that raises the maximum from 4 to 5 is accepted, and the kernel, which has not yet scored the attempt by it, refuses the 5
+- **THEN** the correction is returned without a refusal, and once the rescoring has ended the outcome has the score 5
 
 #### Scenario: Refused correction that a later version allows
 - **WHEN** a response has 3 in `SCORE` and in `STYLE`, its correction of `SCORE` to 5 is refused so, `STYLE` is then corrected to 1, a further rescoring lets go the 3, since its version allows 2, and another puts in place a version that allows 5

@@ -142,7 +142,7 @@ function bank(
   const pictures: string[] = [];
   const changes: (readonly [string, unknown])[] = [];
   let count = 0;
-  answerRequests(async (path, body) => {
+  answerRequests(async (path, body, headers) => {
     if (path.startsWith("/v1/question-files")) {
       pictures.push(path);
       const { length } = pictures;
@@ -201,8 +201,7 @@ function bank(
       );
     }
     expect(path).toBe("/v1/questions");
-    const text = body ?? "";
-    stored.set(text, JSON.parse(text));
+    stored.set(headers.get("idempotency-key") ?? "", JSON.parse(body ?? ""));
     return Response.json(
       { id: `itm_${String(stored.size)}`, version: 1, question: {} },
       { status: 201 },
@@ -426,6 +425,28 @@ test("an answer that names one letter or another is said beside its question, wh
   press(buttonOf(host, words.save(1)));
   await expect.poll(() => host.textContent).toContain(words.done(1));
   expect([...stored.values()]).toMatchObject([{ right: "B" }]);
+});
+
+/** platform/staff-interface/questions#Row with a letter forgotten */
+test("the options of a row that keep their letters are named where another has none, and one alone is an initial", async () => {
+  bank();
+  const { host, field } = open();
+  paste(
+    field,
+    [
+      "Red?\tA. Venus\tB. Mars\tJupiter\tD. Saturn\tB",
+      "Who was it?\tSoekarno\tB. J. Habibie\tMegawati\tB",
+      "Blue?\tA. Neptune\tB. Mars\tA",
+    ].join("\n"),
+  );
+  await expect
+    .poll(() => rowsOf(host).map(([, note]) => note))
+    .toEqual([
+      `${words.areRight("B", 1)} \u00b7 ${words.haveLetterTwice("A, B, and D")}`,
+      words.areRight("B", 1),
+      words.areRight("A", 1),
+    ]);
+  expect(host.textContent).toContain("B. Mars");
 });
 
 /** platform/staff-interface/questions#Explanation of a question without an answer line */
@@ -775,7 +796,7 @@ test("no mark of what was left out reaches a saved question, whatever the langua
       .poll(() => host.querySelector("h1")?.textContent)
       .toBe(inSaving.done(3));
     expect(stored.size).toBe(3);
-    const sent = [...stored.keys()].join("\n");
+    const sent = JSON.stringify([...stored.values()]);
     for (const mark of [ENGLISH, INDONESIAN].flatMap(({ paste: { marks } }) =>
       Object.values(marks),
     )) {
@@ -1140,7 +1161,7 @@ test("questions pasted from the page of a passage are each saved as one about it
   expect([...stored.values()]).toEqual(
     Array(7).fill(expect.objectContaining({ passage: "stm_1" })),
   );
-  expect([...stored.keys()].join("")).not.toContain("root_7");
+  expect(JSON.stringify([...stored.values()])).not.toContain("root_7");
   expect(
     [...host.querySelectorAll("a")]
       .filter((link) => link.getAttribute("href") === "/item-bank/stm_1")
@@ -1212,6 +1233,21 @@ test("an option left out of the points is named, and the question is saved once 
   expect([...stored.values()]).toMatchObject([
     { right: "D", options: [5, 4, 3, 7, 1].map((points) => ({ points })) },
   ]);
+});
+
+/** platform/staff-interface/questions#Points of a letter without an option */
+test("points of a letter that no option has are shown beside the question", async () => {
+  bank();
+  const { host, field } = open();
+  paste(field, ofFive("Jawaban: A5 B4 C3 D2 E1 F0"));
+  await expect
+    .poll(() => rowsOf(host))
+    .toEqual([
+      [
+        words.numbered(1),
+        `Points: A 5, B 4, C 3, D 2, E 1 \u00b7 ${words.unclearAnswer("A5 B4 C3 D2 E1 F0")}`,
+      ],
+    ]);
 });
 
 test("the first 200 questions of a paste are read, and the page says that the rest is pasted later", async () => {

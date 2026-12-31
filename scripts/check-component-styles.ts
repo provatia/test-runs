@@ -36,11 +36,11 @@ const COMMENT = /\/\*[\s\S]*?\*\//g;
 
 /**
  * The modules of the shared CSS classes of QTI 3, of the lines and alignments
- * that a formula states, and of the presentation a candidate's PNP document
- * asks for.
+ * that a formula states, of the shape that a picture declares, and of the
+ * presentation a candidate's PNP document asks for.
  */
 const DOCUMENT_STYLES =
-  /\/(?:(?:later-)?shared-css|drawn-mathml|accessibility\/pnp-presentation)\.ts$/;
+  /\/(?:(?:later-)?shared-css|drawn-mathml|declared-shape|accessibility\/pnp-presentation)\.ts$/;
 
 /** A reference to a semantic or component token; its name is the group. */
 const TOKEN = /var\(\s*(--provatia-(?:semantic|component)-[a-z0-9-]+)\s*\)/g;

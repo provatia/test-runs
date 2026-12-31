@@ -7,10 +7,13 @@ import {
   deliveryRuns,
   entriesOf,
   noQuestionBeforeStart,
+  tieRun,
 } from "../steps/delivery.ts";
 import {
   answer,
   endControl,
+  endPartOrTest,
+  estimate,
   expectPlace,
   newPage,
   open,
@@ -48,8 +51,7 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 const QUESTIONS = 100;
 
 /** What a candidate reads the final score of both stages by. */
-const FINAL_SCORE =
-  "Nilai akhir (jika ada psikotes: perkiraan simulasi, simulation estimate)";
+const FINAL_SCORE = estimate("Nilai akhir");
 
 /**
  * Answers each question on `page` from the first, with the option that
@@ -65,6 +67,26 @@ async function takeTest(
   await checkAnswers(page);
   await endControl(page).click();
   await expectPage(page, "Done. All your answers are saved.");
+}
+
+/**
+ * Gives no entry of the examination `id` an interview, which a result would
+ * await: none takes the psychological test, with which it comes.
+ */
+async function giveNoInterview(administrator: Page, id: string): Promise<void> {
+  for (const entry of await entriesOf(administrator, id)) {
+    const given = await administrator.request.put(
+      `/v1/examinations/${id}/entries/${entry.id}/outcomes/WAWANCARA`,
+      {
+        headers: {
+          Origin: new URL(administrator.url()).origin,
+          "If-Match": "*",
+        },
+        data: { value: null },
+      },
+    );
+    expect(given.status(), await given.text()).toBe(200);
+  }
 }
 
 test("a candidate of SKB CPNS enters, meets its 100 questions in an order of their own, ends, and is ranked with their SKD score, as the journey sheet says", async ({
@@ -85,21 +107,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
   // The SKD scores of the two, which the final score weighs.
   await giveNeeded(administrator, id, ANI, { scores: { "Nilai SKD": "440" } });
   await giveNeeded(administrator, id, BUDI, { scores: { "Nilai SKD": "550" } });
-  // Neither takes the psychological test, so neither has an interview, which
-  // a result would await.
-  for (const entry of await entriesOf(administrator, id)) {
-    const given = await administrator.request.put(
-      `/v1/examinations/${id}/entries/${entry.id}/outcomes/WAWANCARA`,
-      {
-        headers: {
-          Origin: new URL(administrator.url()).origin,
-          "If-Match": "*",
-        },
-        data: { value: null },
-      },
-    );
-    expect(given.status(), await given.text()).toBe(200);
-  }
+  await giveNoInterview(administrator, id);
 
   // Ani enters, admitted by her code, and starts the attempt.
   const ani = await newPage(browser);
@@ -173,6 +181,31 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
     ["report downloaded", "report verified by code"],
   );
   await deliveryRuns(runs, administrator, id, ["report of the examination"]);
+});
+
+test("of two candidates of SKB CPNS with equal final scores the one with the higher SKD ranks first, as the regulation says", async ({
+  browser,
+  runs,
+}) => {
+  /** Answers `count` questions rightly, for 5 points each, and ends the test. */
+  const takes = (count: number) => async (page: Page) => {
+    for (let number = 1; number <= count; number += 1) {
+      await open(page, number, QUESTIONS);
+      await answer(page, optionOf(await keyShown(page)));
+    }
+    await endPartOrTest(page);
+  };
+  // 40% of 473 of 550, and 40% of 440 with 60% of 20 of 500, are 34.4 each.
+  await tieRun(runs, browser, {
+    programme: "skb-cpns",
+    test: "SKB CPNS",
+    score: "34.4 of 100",
+    tied: [
+      { needed: { scores: { "Nilai SKD": "473" } }, take: takes(0) },
+      { needed: { scores: { "Nilai SKD": "440" } }, take: takes(4) },
+    ],
+    prepare: giveNoInterview,
+  });
 });
 
 takenByEachHand({

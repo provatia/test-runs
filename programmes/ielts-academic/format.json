@@ -134,7 +134,8 @@
     }
   },
   "edition": {
-    "edition": "IELTS Academic on computer, the only way it is delivered from mid-2026, as ielts.org states it in December 2026",
+    "id": "IELTS Academic di komputer, seperti diterangkan ielts.org pada Desember 2026",
+    "en": "IELTS Academic on computer, as ielts.org states it in December 2026",
     "cites": [
       {
         "document": "UPD",
@@ -181,11 +182,11 @@
       "read": [
         {
           "outcome": "SCORE",
-          "label": "Rata-rata tanpa Speaking (mean without Speaking), perkiraan simulasi (simulation estimate)"
+          "label": "Rata-rata tanpa Speaking (mean without Speaking)"
         },
         {
           "outcome": "SCORE_LEVEL",
-          "label": "CEFR, perkiraan simulasi (simulation estimate)"
+          "label": "CEFR"
         }
       ],
       "cites": [
@@ -212,15 +213,15 @@
       "read": [
         {
           "outcome": "LISTENING_SCALED",
-          "label": "Listening, perkiraan simulasi (simulation estimate)"
+          "label": "Listening"
         },
         {
           "outcome": "READING_SCALED",
-          "label": "Reading, perkiraan simulasi (simulation estimate)"
+          "label": "Reading"
         },
         {
           "outcome": "WRITING_SCALED",
-          "label": "Writing, perkiraan simulasi (simulation estimate)"
+          "label": "Writing"
         }
       ],
       "cites": [
@@ -297,7 +298,7 @@
         {
           "document": "UKVI",
           "at": "What score do I need for UKVI visa applications?",
-          "quote": "you need to get at least an IELTS score of 4.0"
+          "quote": "For visas that require CEFR level B1 in four skills, you need to get at least an IELTS score of 4.0"
         }
       ],
       "demands": ["level-from-score"],

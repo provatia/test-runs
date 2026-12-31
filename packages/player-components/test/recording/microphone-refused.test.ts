@@ -2,7 +2,7 @@
  * The recording interaction where the browser refuses the microphone, as a
  * candidate refuses it when the browser asks.
  */
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ENGLISH_RECORDING } from "../../src/locales/recording-english.ts";
@@ -36,15 +36,10 @@ test("refused the microphone, the interaction says how to allow it, starts no co
 test("where the browser finds no microphone, the interaction says to connect one", async () => {
   const { component, item } = await placeRecording();
   await waitToSay(component, REFUSED);
-  const frame = component.shadowRoot?.querySelector("iframe")?.contentWindow as
-    (Window & typeof globalThis) | null | undefined;
-  if (!frame) {
-    throw new Error("the interaction shows no frame");
-  }
-  // The browser refuses with an exception of the frame that asks.
-  vi.spyOn(frame.navigator.mediaDevices, "getUserMedia").mockRejectedValue(
-    new frame.DOMException("", "NotFoundError"),
-  );
+  const asked = vi
+    .spyOn(navigator.mediaDevices, "getUserMedia")
+    .mockRejectedValue(new DOMException("", "NotFoundError"));
+  onTestFinished(() => asked.mockRestore());
   component.shadowRoot?.querySelector("button")?.click();
   await waitToSay(component, ENGLISH_RECORDING.missing);
   item.remove();

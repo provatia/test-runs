@@ -19,7 +19,8 @@
     }
   },
   "edition": {
-    "edition": "The Tes Bakat Skolastik of Beasiswa LPDP Tahap 1 Tahun 2026",
+    "id": "Tes Bakat Skolastik Beasiswa LPDP Tahap 1 Tahun 2026",
+    "en": "the Tes Bakat Skolastik of Beasiswa LPDP Tahap 1 Tahun 2026",
     "cites": [
       {
         "document": "G26",
@@ -47,15 +48,15 @@
       "read": [
         {
           "outcome": "VERBAL",
-          "label": "Penalaran Verbal, perkiraan simulasi (simulation estimate)"
+          "label": "Penalaran Verbal"
         },
         {
           "outcome": "KUANTITATIF",
-          "label": "Penalaran Kuantitatif, perkiraan simulasi (simulation estimate)"
+          "label": "Penalaran Kuantitatif"
         },
         {
           "outcome": "MASALAH",
-          "label": "Pemecahan Masalah, perkiraan simulasi (simulation estimate)"
+          "label": "Pemecahan Masalah"
         }
       ],
       "cites": [

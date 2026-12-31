@@ -387,8 +387,8 @@ impl TestSession {
     /// test or after it has ended, and reruns outcome processing, which reads
     /// what the version declares, such as its correct responses; the items
     /// the session presents stay as they are, and so does what a CAT engine
-    /// set, which [`TestSession::outdated_outcomes`] then gives. From then on the session runs,
-    /// and restores, with content that carries the version
+    /// set, which [`TestSession::outdated_outcomes`] then gives. From then on
+    /// the session runs, and restores, with content that carries the version
     /// ([`TestContent::with_item_version`]). The other instances of an item
     /// presented more than once are re-evaluated in turn, with that content;
     /// until the last is, a session whose version declares other variables

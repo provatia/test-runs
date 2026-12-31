@@ -72,9 +72,9 @@ impl utoipa::PartialSchema for MoveCandidate {
 
         // An item reference's identifier, of at most 1,024 bytes, and
         // the number of its instance in brackets, of at most 10 digits.
-        let key = |description: &str, types: SchemaType| {
+        let key = |description: &str| {
             ObjectBuilder::new()
-                .schema_type(types)
+                .schema_type(SchemaType::Type(Type::String))
                 .min_length(Some(1))
                 .max_length(Some(1_036))
                 .description(Some(description))
@@ -95,10 +95,7 @@ impl utoipa::PartialSchema for MoveCandidate {
             .required("save")
             .property(
                 "from",
-                key(
-                    "The key of the item the candidate was at, as the item view gives it.",
-                    SchemaType::Type(Type::String),
-                ),
+                key("The key of the item the candidate was at, as the item view gives it."),
             )
             .required("from")
             .property(
@@ -110,10 +107,7 @@ impl utoipa::PartialSchema for MoveCandidate {
             .required("move")
             .property(
                 "item",
-                key(
-                    "With `item`: the key of the item to move to.",
-                    SchemaType::from_iter([Type::String, Type::Null]),
-                ),
+                key("With `item`: the key of the item to move to."),
             )
             .into()
     }
