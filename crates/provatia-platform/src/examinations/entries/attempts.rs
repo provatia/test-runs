@@ -272,16 +272,13 @@ macro_rules! admitted_columns {
             $attempt,
             ".chosen, ",
             // Compared to 8 decimals, as `decimals::settled` has it. One that
-            // awaits a score holds no value.
+            // awaits a score holds no value, and so no other.
             $attempt,
             ".chosen = 'cancelled' AND EXISTS (
                  SELECT FROM jsonb_each_text(",
             $attempt,
             ".cancelled_values) AS read (outcome, value)
-                 WHERE read.outcome <> ALL (",
-            $attempt,
-            ".awaiting_outcomes)
-                   AND round(read.value::numeric, 8)
+                 WHERE round(read.value::numeric, 8)
                        <> round((",
             $attempt,
             ".numeric_outcomes ->> read.outcome)::numeric, 8)) AS reopened, ",
