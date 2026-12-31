@@ -7,6 +7,7 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { Button } from "../../../../src/components/index.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
@@ -21,7 +22,9 @@ import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
   buttonOf,
+  cellsOf,
   press,
+  savedFiles,
   settle,
   showScreen,
 } from "../../../support.tsx";
@@ -128,7 +131,9 @@ test.for([
 
 test("the codes are saved as a workbook, each with whose it is", async () => {
   const saved = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:codes");
-  const host = showCodes({ reference: "0042", room: "Lab 1" }, {}, {}, "id");
+  const groups = ["Olimpiade", "XI IPA 2"];
+  const code = { reference: "0042", room: "Lab 1", groups };
+  const host = showCodes(code, {}, {}, "id");
   await expect.poll(() => host.textContent).toContain("Budi Santoso");
 
   press(buttonOf(host, "Unduh"));
@@ -136,9 +141,120 @@ test("the codes are saved as a workbook, each with whose it is", async () => {
   await expect.poll(() => saved.mock.calls.length).toBe(1);
   const workbook = await readWorkbook(saved.mock.calls[0]?.[0] as Blob);
   expect(workbook.rows.map(({ cells }) => cells)).toEqual([
-    ["Nomor", "Nama", "Ruang", "Nomor ujian", "Kode akses", "Tautan"],
-    ["0042", "Budi Santoso", "Lab 1", "73104", "AAAA BBBB CCCC", LINK],
+    ["Nomor", "Nama", "Ruang", "Grup", "Nomor ujian", "Kode akses", "Tautan"],
+    [
+      "0042",
+      "Budi Santoso",
+      "Lab 1",
+      "Olimpiade;XI IPA 2",
+      "73104",
+      "AAAA BBBB CCCC",
+      LINK,
+    ],
   ]);
+});
+
+/** Shows the codes of candidates who are in the groups `each` states by their names. */
+function showGroups(
+  each: Readonly<Record<string, readonly string[]>>,
+): HTMLElement {
+  const codes = Object.entries(each).map(([name, groups], index) => ({
+    ...BUDI,
+    entry: `ent_${String(index)}`,
+    reference: String(index),
+    name,
+    groups,
+  }));
+  answerRequests((path) =>
+    path.includes("/access-codes")
+      ? { data: codes }
+      : { ...DRAFT, state: "published" },
+  );
+  const me = { assignments: [], roles: [], scopes: [] };
+  return showScreen(
+    <Toasts>
+      <AccessCodeScreen id={DRAFT.id} me={me as unknown as Me} />
+    </Toasts>,
+  ).host;
+}
+
+/** platform/staff-interface/examinations#Slips of one class */
+test("the codes of one group are listed, printed, and saved alone", async () => {
+  const saved = savedFiles();
+  const host = showGroups({
+    Budi: ["XI IPA 2"],
+    Citra: ["XI IPA 1"],
+    Dimas: ["XI IPA 1"],
+  });
+  const slips = () =>
+    [...host.querySelectorAll(".staff-slips li")].map(
+      ({ textContent }) => textContent,
+    );
+  await expect.poll(slips).toHaveLength(3);
+  const choice = host.querySelector("select");
+  expect([...(choice?.options ?? [])].map(({ text }) => text)).toEqual([
+    WORDS.everyGroup,
+    "XI IPA 1",
+    "XI IPA 2",
+  ]);
+
+  await userEvent.selectOptions(choice ?? host, "XI IPA 1");
+
+  await expect.poll(slips).toHaveLength(2);
+  for (const slip of slips()) {
+    expect(slip).toContain(WORDS.slipGroups("XI IPA 1"));
+  }
+  expect(host.textContent).not.toContain("Budi");
+  buttonOf(host, WORDS.printSlips(2));
+  press(buttonOf(host, WORDS.saveAccessCodes));
+  await expect.poll(() => saved).toHaveLength(1);
+  const [file] = saved;
+  expect(file?.name).toBe(
+    `${WORDS.accessCodesFile} ${DRAFT.title} XI IPA 1.xlsx`,
+  );
+  const [, ...rows] = await cellsOf(file);
+  expect(rows.map(([, name]) => name)).toEqual(["Citra", "Dimas"]);
+});
+
+/** platform/staff-interface/examinations#Slips of those in no class */
+test("the codes of those in no group are listed, printed, and saved alone", async () => {
+  const saved = savedFiles();
+  const host = showGroups({ Dimas: [], Citra: ["XI IPA 1"], Eka: [] });
+  await expect.poll(() => host.querySelector("select")).not.toBeNull();
+  const choice = host.querySelector("select");
+  expect([...(choice?.options ?? [])].map(({ text }) => text)).toEqual([
+    WORDS.everyGroup,
+    "XI IPA 1",
+    WORDS.inNoGroup,
+  ]);
+
+  await userEvent.selectOptions(choice ?? host, WORDS.inNoGroup);
+
+  await expect
+    .poll(() => host.querySelectorAll(".staff-slips li"))
+    .toHaveLength(2);
+  press(buttonOf(host, WORDS.saveAccessCodes));
+  expect(host.textContent).not.toContain("Citra");
+  await expect.poll(() => saved).toHaveLength(1);
+  const [file] = saved;
+  expect(file?.name).toBe(
+    `${WORDS.accessCodesFile} ${DRAFT.title} ${WORDS.inNoGroup}.xlsx`,
+  );
+  const [, ...rows] = await cellsOf(file);
+  expect(rows.map(([, name]) => name)).toEqual(["Dimas", "Eka"]);
+});
+
+test("an examination whose candidates are in no group offers no choice of one", async () => {
+  const host = showGroups({ Citra: [], Dimas: [] });
+  await expect.poll(() => host.textContent).toContain("Citra");
+  expect(host.querySelector("select")).toBeNull();
+});
+
+/** platform/staff-interface/examinations#Examination of one class */
+test("an examination of one group offers no choice of a group", async () => {
+  const host = showGroups({ Citra: ["XI IPA 1"], Dimas: ["XI IPA 1"] });
+  await expect.poll(() => host.textContent).toContain("Citra");
+  expect(host.querySelector("select")).toBeNull();
 });
 
 test("a link the browser does not copy is said to be in the file", async () => {

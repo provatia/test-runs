@@ -10,6 +10,7 @@ import type * as management from "./management.ts";
 export const {
   annulItem,
   attemptResult,
+  giveBreakBack,
   issueCandidateSessionToken,
   resumeAttempt,
   startAttemptOf,

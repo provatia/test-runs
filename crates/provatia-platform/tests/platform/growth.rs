@@ -135,7 +135,7 @@ async fn a_sign_in_sends_what_its_end_needs() {
 
 /// What stores elements of a list for the organisation of an examination,
 /// the number of them `$1`.
-const ELEMENTS: [&str; 10] = [
+const ELEMENTS: [&str; 11] = [
     "INSERT INTO candidate_groups (organization_id, group_id, name)
      SELECT organization_id, gen_random_uuid(), 'Class ' || number
      FROM organizations, generate_series(1, $1) AS number",
@@ -183,6 +183,30 @@ const ELEMENTS: [&str; 10] = [
      SELECT organization_id, gen_random_uuid(), response_id, examination_id, 'staff_member',
             staff_member_id,
             '{"SCORE": {"base": {"float": 3}}}', now()
+     FROM marked JOIN staff_members USING (organization_id)
+     WHERE email_address = 'rina@example.org'"#,
+    // In each other examination, one response, which is marked.
+    r#"WITH entered AS (
+         INSERT INTO entries
+             (organization_id, entry_id, examination_id, candidate_record_id, state)
+         SELECT organization_id, gen_random_uuid(), examination_id,
+                (SELECT min(candidate_record_id::text)::uuid FROM candidate_records), 'completed'
+         FROM examinations
+         WHERE examination_id NOT IN (SELECT examination_id FROM entries) LIMIT $1
+         RETURNING organization_id, examination_id, entry_id),
+     marked AS (
+         INSERT INTO responses
+             (organization_id, response_id, examination_id, entry_id, attempt_id, item_key,
+              item_title, outcomes, state)
+         SELECT organization_id, gen_random_uuid(), examination_id, entry_id, entry_id::text,
+                'ESSAY', 'Red planet, essay', '{SCORE}', 'settled'
+         FROM entered
+         RETURNING organization_id, response_id, examination_id)
+     INSERT INTO marks
+         (organization_id, mark_id, response_id, examination_id, marked_by, marked_by_id,
+          outcome_values, marked_at)
+     SELECT organization_id, gen_random_uuid(), response_id, examination_id, 'staff_member',
+            staff_member_id, '{"SCORE": {"base": {"float": 3}}}', now()
      FROM marked JOIN staff_members USING (organization_id)
      WHERE email_address = 'rina@example.org'"#,
     "INSERT INTO audit_records
@@ -271,6 +295,18 @@ fn lists(examination: ExaminationId, group: GroupId) -> Vec<List> {
             "/v1/examinations-to-mark",
             "data",
             name,
+        ),
+        list(
+            "examinations marked",
+            "/v1/examinations-marked",
+            "data",
+            name,
+        ),
+        list(
+            "the marks of a marker",
+            &format!("/v1/examinations/{examination}/own-marks"),
+            "data",
+            4_096,
         ),
         list(
             "the progress of marking",

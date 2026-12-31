@@ -8,16 +8,16 @@ use std::collections::BTreeMap;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
     AttemptId, AttemptResult, Client, ContentDescription, ItemId, QtiIdentifier, QtiValue,
-    RequestError, RevisionChange,
+    RequestError, RevisionChange, ScoredItem,
 };
 use serde::Serialize;
-use serde::de::IgnoredAny;
 use serde_json::Value;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::annulments::{self, AnnulledItem};
-use super::candidate::outcomes_for_candidates;
+use super::candidate::{CandidateOutcome, outcomes_for_candidates};
+use super::rescored_versions::RescoringOfResult;
 use crate::cohort_scoring;
 use crate::content::outcome_labels::label_of;
 use crate::kernel::REQUESTS_AT_ONCE;
@@ -30,7 +30,7 @@ provatia_api::named_values! {
         Completion = "completion",
         /// The marks of a response settled it.
         Mark = "mark",
-        /// An administrator corrected a score of a settled response.
+        /// A score of a settled response was corrected.
         Correction = "correction",
         /// A score from outside the test was given.
         OutcomeGiven = "outcome_given",
@@ -72,6 +72,9 @@ pub(crate) struct Revision {
     changed: Vec<OutcomeChange>,
     /// Each question annulled that the candidate has the points of since.
     annulled: Vec<AnnulledItem>,
+    /// Each rescoring that put another version of a question or of the test in
+    /// place, of one that is `rescored`.
+    rescorings: Vec<RescoringOfResult>,
 }
 
 /// An outcome of the test before and after a change of a result.
@@ -98,28 +101,80 @@ pub(super) struct OutcomeChange {
 /// counts as 0 until it is given.
 type Held<'r> = BTreeMap<&'r QtiIdentifier, &'r QtiValue>;
 
-/// The revisions before `current`, the current result of `attempt`, in order.
-pub(super) async fn read_earlier<Items>(
+/// The revisions of the result of `attempt` before the one numbered `end`, in
+/// order.
+pub(super) async fn read_before(
     client: &Client,
     attempt: &AttemptId,
-    current: &AttemptResult<Items>,
-) -> Result<Vec<AttemptResult<IgnoredAny>>, RequestError> {
-    stream::iter(1..current.revision)
+    end: u32,
+) -> Result<Vec<AttemptResult<Vec<ScoredItem>>>, RequestError> {
+    stream::iter(1..end)
         .map(|number| client.get_result_revision(attempt, number))
         .buffered(REQUESTS_AT_ONCE)
         .try_collect()
         .await
 }
 
+/// What a candidate read of each score of a result, by its outcome: `None` of
+/// one that was awaited.
+type Read = BTreeMap<String, Option<CandidateOutcome>>;
+
+/// When what a candidate reads of a score, its value, its bounds, or the least
+/// that passes, last became another after `since`, by what each of `revisions`,
+/// those of a result in order, had them read from when it was made; `None`
+/// where it never did. A score that takes the place of an awaited one corrects
+/// nothing, and one that comes or goes where none was awaited does.
+pub(super) fn last_correction(
+    revisions: impl IntoIterator<Item = (OffsetDateTime, Vec<CandidateOutcome>)>,
+    since: OffsetDateTime,
+) -> Option<OffsetDateTime> {
+    let mut revisions = revisions.into_iter();
+    let (_, first) = revisions.next()?;
+    let mut stood = by_outcome(first);
+    let mut corrected = None;
+    for (revised_at, outcomes) in revisions {
+        let mut now = by_outcome(outcomes);
+        let is_corrected = stood.keys().chain(now.keys()).any(|outcome| {
+            let (before, after) = (stood.get(outcome), now.get(outcome));
+            before != after && before != Some(&None) && after != Some(&None)
+        });
+        if is_corrected && revised_at > since {
+            corrected = Some(revised_at);
+        }
+        // One that is awaited anew is compared with what it was before.
+        for (outcome, awaited) in now.iter_mut().filter(|(_, score)| score.is_none()) {
+            *awaited = stood.remove(outcome).flatten();
+        }
+        stood = now;
+    }
+    corrected
+}
+
+/// Each of `outcomes`, what a candidate reads of a result, that has a value or
+/// awaits one, without its label, which says nothing of the score.
+fn by_outcome(outcomes: Vec<CandidateOutcome>) -> Read {
+    let told = outcomes
+        .into_iter()
+        .filter(|outcome| outcome.value.is_none() || outcome.has_value());
+    told.map(|mut outcome| {
+        outcome.label = None;
+        let identifier = outcome.identifier.clone();
+        (identifier, outcome.value.is_some().then_some(outcome))
+    })
+    .collect()
+}
+
 /// Every revision of `current`, a result of the test `described` describes,
 /// whose earlier ones are `earlier`, in order, with those of `annulments`, the
-/// questions annulled in its examination, that each is the first to hold.
+/// questions annulled in its examination, that each is the first to hold, and
+/// with `rescorings`, those that each took in, by its number.
 pub(super) fn list<Items>(
-    earlier: &[AttemptResult<IgnoredAny>],
-    current: &AttemptResult<Items>,
+    (earlier, current): (&[AttemptResult<Vec<ScoredItem>>], &AttemptResult<Items>),
     described: &ContentDescription,
     annulments: &[AnnulledItem],
+    mut rescorings: BTreeMap<u32, Vec<RescoringOfResult>>,
 ) -> Vec<Revision> {
+    let mut taken_in = |number| rescorings.remove(&number).unwrap_or_default();
     let read = outcomes_for_candidates(described);
     let mut before = Held::new();
     let mut annulled: &[ItemId] = &[];
@@ -128,6 +183,7 @@ pub(super) fn list<Items>(
         let after = held(result);
         revisions.push(Revision {
             annulled: annulments::first_held(annulments, result, annulled),
+            rescorings: taken_in(result.revision),
             ..revision(result, (&before, &after), &read, described)
         });
         before = after;
@@ -135,6 +191,7 @@ pub(super) fn list<Items>(
     }
     revisions.push(Revision {
         annulled: annulments::first_held(annulments, current, annulled),
+        rescorings: taken_in(current.revision),
         ..revision(current, (&before, &held(current)), &read, described)
     });
     revisions
@@ -172,6 +229,7 @@ fn revision<Items>(
         given: Vec::new(),
         changed: Vec::new(),
         annulled: Vec::new(),
+        rescorings: Vec::new(),
     };
     match &result.change {
         None => {
@@ -213,4 +271,62 @@ fn revision<Items>(
         .map(change_of)
         .collect();
     revision
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use time::Duration;
+
+    use super::*;
+
+    /// `SCORE` as a candidate reads it where 40 is its greatest value: `value`,
+    /// NULL while it is awaited, and the least that passes.
+    fn score(value: Option<f64>, pass_score: Option<f64>) -> CandidateOutcome {
+        let read = json!({
+            "identifier": "SCORE", "value": value.map(|value| json!({ "base": { "float": value } })),
+            "maximum": 40.0, "pass_score": pass_score,
+        });
+        serde_json::from_value(read).expect("an outcome")
+    }
+
+    /// Which of `revisions`, made a minute after each other, with the release
+    /// after the first, corrected a result last.
+    fn last_corrected(revisions: &[&[CandidateOutcome]]) -> Option<i64> {
+        let minute = |place: usize| {
+            let minutes = i64::try_from(place).expect("a few");
+            OffsetDateTime::UNIX_EPOCH + Duration::minutes(minutes)
+        };
+        let made = revisions.iter().enumerate();
+        let made = made.map(|(place, read)| (minute(place), read.to_vec()));
+        last_correction(made, minute(0)).map(|at| at.unix_timestamp() / 60)
+    }
+
+    /// platform/results-release#Pass mark moved after the release
+    #[test]
+    fn a_pass_mark_that_moves_corrects_a_score_that_stays() {
+        let [of_78, of_79] = [78.0, 79.0].map(|least| [score(Some(86.29), Some(least))]);
+        let without = [score(Some(86.29), None)];
+
+        assert_eq!(last_corrected(&[&of_78, &of_79]), Some(1));
+        assert_eq!(last_corrected(&[&without, &of_78]), Some(1));
+        assert_eq!(last_corrected(&[&of_78, &of_79, &of_79]), Some(1));
+        assert_eq!(last_corrected(&[&of_78, &of_78]), None);
+    }
+
+    /// platform/results-release#Mark that comes after the release
+    /// platform/results-release#Score that nobody awaited
+    #[test]
+    fn a_score_corrects_a_result_where_it_comes_or_goes_unless_it_was_awaited() {
+        let [awaited, three, four] = [None, Some(3.0), Some(4.0)].map(|value| [score(value, None)]);
+        let none: [CandidateOutcome; 0] = [];
+
+        assert_eq!(last_corrected(&[&awaited, &three]), None);
+        assert_eq!(last_corrected(&[&awaited, &none]), None);
+        assert_eq!(last_corrected(&[&none, &awaited, &three]), None);
+        assert_eq!(last_corrected(&[&none, &three]), Some(1));
+        assert_eq!(last_corrected(&[&three, &none]), Some(1));
+        assert_eq!(last_corrected(&[&three, &awaited, &three]), None);
+        assert_eq!(last_corrected(&[&three, &awaited, &four]), Some(2));
+    }
 }

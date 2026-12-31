@@ -464,18 +464,21 @@ export function CandidateOfExamination({
   const { state, candidate_needs: needs } = examination.value;
   const reference = entry.reference ?? entry.candidate_record;
   const name = entry.name ?? reference;
-  const act = async (method: "DELETE" | "POST", of: string, said: string) => {
-    const done = await acting.send(method, `${path}${of}`, { isAnew: true });
+  const act = async (of: string, said: string) => {
+    const done = await acting.send("POST", `${path}${of}`, { isAnew: true });
     if (done !== undefined) {
       say(said);
     }
-    return done !== undefined;
   };
   const leave = async () => {
     if (state !== "draft") {
-      await act("POST", "/withdrawal", words.withdrawn(name));
+      await act("/withdrawal", words.withdrawn(name));
       loaded.reload();
-    } else if (await act("DELETE", "", words.removed(name))) {
+      return;
+    }
+    const left = await acting.send("DELETE", path, { changes: loaded });
+    if (left !== undefined) {
+      say(words.removed(name));
       setRemoved(entry);
     }
   };
@@ -557,7 +560,7 @@ export function CandidateOfExamination({
               if (removed !== undefined) {
                 await enterAgain(removed);
               } else {
-                await act("POST", "/reinstatement", words.reinstated(name));
+                await act("/reinstatement", words.reinstated(name));
                 loaded.reload();
               }
             }}
@@ -571,7 +574,10 @@ export function CandidateOfExamination({
         ) : undefined
       }
     >
-      <RefusalNotice refusal={acting.refusal} />
+      <RefusalNotice
+        refusal={acting.refusal}
+        rules={{ precondition_failed: words.changedBeforeRemoval }}
+      />
       {needs === undefined ? (
         <>
           <p>{words.needsUnread}</p>

@@ -40,7 +40,7 @@ tower.workspace = true
 unicode-normalization.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
-uuid = { workspace = true, features = ["v4"] }
+uuid.workspace = true
 
 [dev-dependencies]
 peak_alloc.workspace = true

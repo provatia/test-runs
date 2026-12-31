@@ -22,6 +22,7 @@ use crate::instance::{SendChecked, Served, sealing_key};
 use crate::lost_key::run;
 use crate::moves::move_entry;
 use crate::organizations::{rename, the_organization};
+use crate::rescoring::rescore_essay;
 use crate::score_board::{board, ended};
 use crate::support::{EXECUTABLE, OTHER_KEY};
 use crate::support::{
@@ -312,6 +313,7 @@ fn assert_signed(published: &Published, statement: &str, looked_up: &Value, keys
         assert_eq!(stated[member], looked_up[member], "{member}");
     }
     assert_eq!(stated["examination"], published.examination.as_str());
+    assert_eq!(keys["organization_name"], looked_up["organization_name"]);
 
     let (header, rest) = statement.split_once('.').expect("a header");
     let (_, signature) = rest.split_once('.').expect("a payload");
@@ -450,6 +452,8 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
 
     let statement = statement_of(&published.instance.database.pool, &number).await;
     assert_signed(&published, &statement, &looked_up, &keys);
+    let organization = published.organization().await.to_string();
+    assert_eq!(payload(&statement)["organization"], organization);
 
     assert_key_sealed(&published).await;
 
@@ -469,6 +473,7 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
 /// platform/score-reports#Report replaced after a correction
 /// platform/score-reports#Withdrawn report
 /// platform/results#Report replaced after a correction
+/// platform/results-release#Mark that comes after the release
 #[tokio::test]
 async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected() {
     let mut members = with_reports();
@@ -482,10 +487,13 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
         published.responses().await == 1
     })
     .await;
-    let result: Value = published
-        .as_candidate(Method::GET, "/v1/entry/results", &entry_token)
-        .await
-        .json();
+    let read = async || -> Value {
+        published
+            .as_candidate(Method::GET, "/v1/entry/results", &entry_token)
+            .await
+            .json()
+    };
+    let result = read().await;
     assert_eq!(result["results"][0]["status"], "awaiting_marking");
     assert_eq!(result["results"][0]["report_absence"], "pending");
     assert!(result["results"][0].get("report_number").is_none());
@@ -495,11 +503,16 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     published.mark_essays(1).await;
     let first = issued(&published, &administrator, entry).await;
 
-    crate::rescoring::rescore_essay(&published, &administrator, 10).await;
+    rescore_essay(&published, &administrator, 10).await;
     all_checked(&published).await;
     let kept = listed(&published, &administrator).await;
     assert_eq!(kept[0].1.as_array().map(Vec::len), Some(1));
     assert_eq!(kept[0].1[0]["number"], first.as_str());
+    let result = read().await;
+    assert_eq!(result["results"][0]["status"], "final");
+    assert_eq!(result["results"][0].get("corrected_at"), None, "{result}");
+    let (_, only) = look_up(&published, &first).await;
+    assert_eq!(only.get("replaces"), None);
     let results = published
         .instance
         .read(
@@ -544,13 +557,22 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     let (_, withdrawn) = look_up(&published, &first).await;
     assert_eq!(
         withdrawn,
-        json!({ "number": first, "state": "withdrawn", "withdrawn_at": reports[0]["withdrawn_at"] })
+        json!({
+            "number": first, "state": "withdrawn", "withdrawn_at": reports[0]["withdrawn_at"],
+            "replaced": true,
+        })
     );
     let (_, replaced) = look_up(&published, &second).await;
     assert_eq!(
         replaced["outcomes"][0]["value"],
         json!({ "base": { "float": 3.0 } })
     );
+    assert_eq!(
+        replaced["replaces"],
+        json!({ "number": first, "withdrawn_at": reports[0]["withdrawn_at"] })
+    );
+    let result = read().await;
+    assert!(result["results"][0]["corrected_at"].is_string(), "{result}");
 }
 
 /// platform/score-reports#Name corrected after the report
@@ -623,7 +645,7 @@ async fn a_reference_corrected_on_the_record_withdraws_the_report_and_issues_ano
 
 /// Turns the reports of the examination of `published` on or off, which
 /// has each entry's reports checked, and returns once they are.
-async fn checked_with(published: &Published, score_reports: bool) {
+pub(crate) async fn checked_with(published: &Published, score_reports: bool) {
     let changed = published
         .change(&json!({ "score_reports": score_reports }))
         .await;
@@ -973,6 +995,7 @@ async fn moved(published: &Published, position: usize, to: &str, reason: &str) -
 
 /// platform/score-reports#Entry moved after its report
 /// platform/score-reports#Reports of a withdrawn entry
+/// platform/score-reports#First report withdrawn without another
 #[tokio::test]
 async fn a_report_is_withdrawn_once_its_entry_is_moved() {
     let published = Published::by_administrator((&content::files(), 2), &with_reports()).await;
@@ -999,6 +1022,82 @@ async fn a_report_is_withdrawn_once_its_entry_is_moved() {
     assert_eq!(reports.len(), 1);
     let (_, looked_up) = look_up(&published, &number).await;
     assert_eq!(looked_up["state"], "withdrawn");
+    assert_eq!(looked_up["replaced"], false);
+}
+
+/// Waits until the report `number` of the first entry of `published` is
+/// withdrawn, and returns when it was.
+async fn withdrawn(published: &Published, number: &str) -> Value {
+    let entry = published.entry();
+    let reports = reports_once(published, &published.session, entry, |reports| {
+        reports
+            .iter()
+            .any(|report| report["number"] == number && report["state"] == "withdrawn")
+    })
+    .await;
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    let (_, looked_up) = look_up(published, number).await;
+    looked_up["withdrawn_at"].clone()
+}
+
+/// The only result that the candidate of `entry_token` reads.
+async fn read_by_candidate(published: &Published, entry_token: &str) -> Value {
+    let read: Value = published
+        .as_candidate(Method::GET, "/v1/entry/results", entry_token)
+        .await
+        .json();
+    read["results"][0].clone()
+}
+
+/// platform/score-reports#Mark given again alike
+#[tokio::test]
+async fn a_report_issued_again_as_a_mark_counts_again_alike_names_the_first_to_its_candidate() {
+    let published = Published::by_administrator((&essay_package(), 1), &with_reports()).await;
+    let administrator = published.session.clone();
+    let entry_token = published.enter(published.entry()).await;
+    write_essay_and_end(&published, &entry_token).await;
+    published.mark_essays(1).await;
+    let first = issued(&published, &administrator, published.entry()).await;
+    let before = read_by_candidate(&published, &entry_token).await;
+
+    rescore_essay(&published, &administrator, 3).await;
+    let withdrawn_at = withdrawn(&published, &first).await;
+    rescore_essay(&published, &administrator, 5).await;
+
+    let second = issued(&published, &administrator, published.entry()).await;
+    let after = read_by_candidate(&published, &entry_token).await;
+    assert_eq!(before["report_number"], json!(first));
+    assert!(before.get("report_replaces").is_none(), "{before}");
+    assert_eq!(after["outcomes"], before["outcomes"]);
+    assert!(after.get("corrected_at").is_none(), "{after}");
+    assert_eq!(after["report_number"], json!(second));
+    let replaced = json!({ "number": first, "withdrawn_at": withdrawn_at });
+    assert_eq!(after["report_replaces"], replaced);
+}
+
+/// platform/score-reports#Reinstated after its report
+#[tokio::test]
+async fn a_report_issued_again_after_a_reinstatement_names_the_first_to_its_candidate() {
+    let published = Published::by_administrator((&content::files(), 1), &with_reports()).await;
+    let administrator = published.session.clone();
+    let entry = published.entry();
+    taken_and_ended(&published, 0).await;
+    let first = issued(&published, &administrator, entry).await;
+
+    let act = async |action: &str| {
+        let made = published.act(&format!("entries/{entry}/{action}")).await;
+        assert_eq!(made.status(), StatusCode::OK, "{}", made.text());
+    };
+    act("withdrawal").await;
+    let withdrawn_at = withdrawn(&published, &first).await;
+    act("reinstatement").await;
+
+    let second = issued(&published, &administrator, entry).await;
+    let entry_token = published.enter(entry).await;
+    let read = read_by_candidate(&published, &entry_token).await;
+    assert_eq!(read["report_number"], json!(second));
+    let replaced = json!({ "number": first, "withdrawn_at": withdrawn_at });
+    assert_eq!(read["report_replaces"], replaced);
 }
 
 /// platform/score-reports#Candidate taken ill
@@ -1053,6 +1152,7 @@ async fn a_candidate_moved_while_ill_has_a_report_of_the_make_up_attempt_alone()
 }
 
 /// platform/score-reports#Reports turned off
+/// platform/results#Export once score reports are turned off
 #[tokio::test]
 async fn a_report_stays_once_reports_are_turned_off_until_its_values_change() {
     let published = Published::by_administrator((&content::files(), 1), &with_reports()).await;
@@ -1084,6 +1184,10 @@ async fn a_report_stays_once_reports_are_turned_off_until_its_values_change() {
         .await
         .expect("the reports");
     assert_eq!(issued, 1);
+    let path = format!("/v1/examinations/{}/results/export", published.examination);
+    let export = published.instance.get(&path, &administrator).await;
+    let numbers = export.columns(["report_number", "withdrawn_report_numbers"]);
+    assert_eq!(numbers, [[String::new(), number]]);
 }
 
 /// platform/score-reports#Second attempt before its choice

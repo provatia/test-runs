@@ -82,16 +82,40 @@ impl SuspendAttempt {
     }
 }
 
+/// A request to resume an attempt; a request without a body keeps no break.
+#[derive(Debug, ToSchema)]
+struct ResumeAttempt {
+    /// Whether a break of its candidate that the suspension took over goes on:
+    /// the attempt is then on that break again, with the time of breaks that
+    /// was left at the suspension, and one that is on a break already is
+    /// refused. `false` when omitted.
+    #[schema(value_type = bool, required = false)]
+    keeps_break: bool,
+}
+
+impl ResumeAttempt {
+    fn read(body: Result<Option<Members>, ApiError>) -> Result<Self, ApiError> {
+        let Some(mut members) = body? else {
+            return Ok(Self { keeps_break: false });
+        };
+        let keeps_break = members.optional("keeps_break", member::boolean);
+        members.finish(Some(Self {
+            keeps_break: keeps_break.unwrap_or_default(),
+        }))
+    }
+}
+
 #[utoipa::path(
     post,
     path = "/attempts/{attempt}/suspension",
     operation_id = "suspend_attempt",
     tag = "attempts",
     summary = "Suspend an attempt",
-    description = "Suspends the attempt in progress: its time stops, and it refuses every request of the candidate \
-                   but reading its state until it is resumed. The suspension of an attempt on its candidate's \
-                   break ends the break, and the candidate waits for a client to resume the attempt. A request \
-                   may send no body, or give the reason of the suspension.",
+    description = "Suspends the attempt in progress: its time stops, and until it is resumed it refuses every \
+                   request of the candidate but reading its state and, for 90 seconds unless a reason is given, a \
+                   change that they made to an item before, such as a save. The suspension of an attempt on its candidate's break takes the \
+                   break over: the time from then on counts as no break, and the candidate waits for a client to \
+                   resume the attempt. A request may send no body, or give the reason of the suspension.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
@@ -124,9 +148,7 @@ pub(crate) async fn suspend(
     };
     intervention
         .apply((&credential, &cache), idempotency_key, id, |attempt| {
-            // The suspension of an attempt on a break takes it over: the
-            // break ends, and the attempt stays suspended.
-            if !attempt.record.breaks.end(attempt.record.now) {
+            if !attempt.record.breaks.hold(attempt.record.now) {
                 attempt.require_in_progress()?;
                 attempt.suspend()?;
             }
@@ -141,16 +163,19 @@ pub(crate) async fn suspend(
     operation_id = "resume_attempt",
     tag = "attempts",
     summary = "Resume an attempt",
-    description = "Resumes the suspended attempt, which ends a break of its candidate: its time runs again from where it stopped, and the candidate \
-                   continues at the same item, or awaits the stage of an adaptive section it awaited, or \
-                   continues at the stage that arrived meanwhile.",
+    description = "Resumes the suspended attempt, which ends a break of its candidate: its time runs again from where \
+                   it stopped, and the candidate continues at the same item, or awaits the stage of an adaptive \
+                   section it awaited, or continues at the stage that arrived meanwhile. With `keeps_break`, an \
+                   attempt whose candidate was on a break as it was suspended is on that break again instead, \
+                   until they return or the limit of breaks ends it.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
     ),
+    request_body(content = Option<ResumeAttempt>, content_type = "application/json"),
     responses(
-        (status = 200, description = "The attempt, in progress, or as it stands for a repeated request", body = Attempt),
-        (status = 409, description = "The attempt is in progress, or completed: `attempt_not_suspended`, `attempt_not_in_progress`"),
+        (status = 200, description = "The attempt, in progress, on the break it keeps, or as it stands for a repeated request", body = Attempt),
+        (status = 409, description = "The attempt is in progress, or on a break that the request keeps, or completed: `attempt_not_suspended`, `attempt_not_in_progress`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),
@@ -160,12 +185,17 @@ pub(crate) async fn resume(
     State(cache): State<Arc<ContentCache>>,
     idempotency_key: IdempotencyKey,
     attempt: Result<Path<String>, PathRejection>,
+    body: Result<Option<Members>, ApiError>,
 ) -> Result<Json<Attempt>, ApiError> {
     credential.require(Scope::AttemptsWrite)?;
     let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
+    let ResumeAttempt { keeps_break } = ResumeAttempt::read(body)?;
     let intervention = Intervention {
         operation: "resume attempt",
-        request: Vec::new(),
+        request: keeps_break
+            .then(|| b"keeps_break".to_vec())
+            .into_iter()
+            .collect(),
         restore: Restore::Resumed,
     };
     intervention
@@ -178,6 +208,15 @@ pub(crate) async fn resume(
                 ));
             }
             let on_break = attempt.record.breaks.is_running();
+            if keeps_break && on_break {
+                return Err(ApiError::new(
+                    Code::AttemptNotSuspended,
+                    "the attempt is on a break of its candidate, which goes on",
+                ));
+            }
+            if keeps_break && attempt.record.breaks.give_back(attempt.record.now) {
+                return Ok(Effect::BreakTaken);
+            }
             attempt.resume()?;
             Ok(Effect::Resumed(on_break.then_some(SuspensionReason::Break)))
         })

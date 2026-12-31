@@ -32,6 +32,13 @@ The attempt controller SHALL obtain everything it exposes and submit everything 
 - **WHEN** a candidate completes an attempt through the attempt controller
 - **THEN** every request made to the kernel was to a documented candidate endpoint
 
+### Requirement: One trip for a change
+The attempt controller SHALL send a save and a move so that the browser can use the answer to an earlier preflight for the same address again, which the kernel lets it keep. The request then reaches the kernel in one round trip.
+
+#### Scenario: Answer changed on a page of another origin
+- **WHEN** a candidate answers a question in Chrome and changes the answer, on a page of another origin than the kernel's
+- **THEN** the browser sends one preflight and two saves
+
 ### Requirement: Immediate acceptance
 The attempt controller SHALL accept a response and reflect it in its state without waiting for the kernel.
 
@@ -59,19 +66,31 @@ The attempt controller SHALL accept and hold a response for the item on screen, 
 - **THEN** the attempt controller sends it and exposes the kernel's refusal, with the item and the response
 
 ### Requirement: Response during a suspension
-While a client has the attempt suspended, the attempt controller SHALL hold each response it is given, whether an item is on screen or, as after a break, none is. It SHALL send no change while it knows of a suspension or a break, which the kernel would refuse, and SHALL send what it holds at once as the attempt goes on.
+While a client has the attempt suspended, the attempt controller SHALL send each change it holds or is given at once, whether an item is on screen or, as after a break, none is, since the kernel takes one given before (`specs/kernel/attempts` "Changes given before a suspension"). Once the kernel has refused one for that suspension, and in a break, it SHALL hold them all, and SHALL send what it holds at once as the attempt goes on.
 
 #### Scenario: Answer given as a client suspends the attempt
-- **WHEN** a client suspends the attempt, the answer given just before is reported only then, the page is closed, and the attempt is opened again and resumes
+- **WHEN** a client suspends the attempt, and the answer given just before is reported only then
+- **THEN** the attempt controller sends it at once, and exposes it as saved and the attempt as suspended
+
+#### Scenario: Answer given too long after a suspension
+- **WHEN** the page learns of a client's suspension more than 90 seconds after it began, the answer given just before is reported only then, the page is closed, and the attempt is opened again and resumes
 - **THEN** the answer is on the item, and the kernel has it
 
 #### Scenario: Long suspension
-- **WHEN** a client suspends the attempt as an answer is sent, which the kernel refuses, and resumes it 10 minutes later
-- **THEN** the attempt controller sends the answer once more, as the attempt resumes, and not before
+- **WHEN** an answer reaches the kernel more than 90 seconds after a client suspended the attempt, the kernel refuses it, and the client resumes the attempt 10 minutes later
+- **THEN** the attempt controller sends the answer again as it learns of the suspension at the latest, no more while that lasts, and at once as the attempt resumes
 
 #### Scenario: Answer given as a client suspends the attempt in a break
-- **WHEN** a client suspends an attempt on a break, the answer given as the break started is reported only then, and the attempt resumes later
-- **THEN** the answer is on the item once the attempt resumes, and the kernel has it
+- **WHEN** the answer given as a break started is reported during the break, which a client's suspension then ends, or only after the suspension
+- **THEN** the attempt controller sends it once the client has suspended the attempt and not before, and it is on the item once the attempt resumes
+
+#### Scenario: Move asked for as a client suspends the attempt
+- **WHEN** the host asks for the next item while an answer is on its way, a client suspends the attempt before the kernel has either, and resumes it later
+- **THEN** the kernel has the answer, the attempt controller rejects the move with the kernel's refusal, and exposes the same item with its answer as the attempt resumes
+
+#### Scenario: Answer given in another window before a pause
+- **WHEN** a page without a connection holds an answer, the candidate gives a later one in another window, a client suspends the attempt, and the connection of the first page returns
+- **THEN** the later answer stays, and the attempt controller tells that the first gave way to it
 
 ### Requirement: Durable holding
 The attempt controller SHALL store a response durably on the device, in the device's store, before reporting it as held, and held responses SHALL survive the page or application being closed and the device losing its power. Without storage on the device, the attempt controller SHALL refuse to open unless the host names a store, which holds responses for as long as it keeps them, as one in memory does for the life of the process.
@@ -201,11 +220,31 @@ The attempt controller SHALL send the newest version of an answer first: those b
 - **THEN** the attempt controller sends the last alone, exposes its refusal, and holds none
 
 ### Requirement: State without a response
-The attempt controller SHALL take the state of a portable custom interaction without a response, and send it with the response given before it in the same page where the kernel has not acknowledged that, and alone otherwise. A state sent alone takes the place of no response: one that another page gave before it SHALL be sent first, and SHALL stay held until the kernel has answered it. One that the kernel refused before it SHALL stay exposed as refused.
+The attempt controller SHALL take the state of a portable custom interaction without a response, and send it with the response given before it in the same page where the kernel has not acknowledged that, and alone otherwise. A state sent alone SHALL NOT be exposed as a response held, saved, or refused. A response that another page gave before it SHALL be sent first, and SHALL stay held until the kernel has answered it. One that the kernel refused before it SHALL stay exposed as refused.
 
 #### Scenario: State without a response
 - **WHEN** a host gives a portable custom interaction's state without a response, while the response given before it is not yet acknowledged
 - **THEN** the kernel receives the state with that response; without one before it, it receives the state alone
+
+#### Scenario: State without a response is no response held
+- **WHEN** a host gives a portable custom interaction's state without a response, and none was given before it
+- **THEN** the attempt controller exposes no response as held or saved, before the kernel has acknowledged the state and after
+
+#### Scenario: State without a response, refused
+- **WHEN** the time of a question ends as its portable custom interaction gives the state it starts in, and the kernel refuses that state
+- **THEN** the attempt controller exposes no response as refused
+
+#### Scenario: Refused answer before a state without a response
+- **WHEN** the device holds an answer of one page and a later state without a response of another, and the kernel refuses both, as the question has closed
+- **THEN** the attempt controller exposes the refusal of the answer, and that alone
+
+#### Scenario: State without a response gives way
+- **WHEN** a device comes back online with a state that was given without a response, after the question was answered on another device
+- **THEN** the attempt controller shows that answer, and tells of none that gave way
+
+#### Scenario: Attempt left with a state without a response
+- **WHEN** a host leaves an attempt that is over while the device holds a state given without a response
+- **THEN** the attempt controller names no item for it, and the device holds nothing of it
 
 #### Scenario: State without a response in a second page
 - **WHEN** a candidate answers a portable custom interaction in one page of a device while offline, a second page then gives its state without a response, both are closed, and the attempt is opened again with a connection
@@ -222,6 +261,10 @@ The attempt controller SHALL take the state of a portable custom interaction wit
 #### Scenario: State without a response before the store answers
 - **WHEN** the store lists the answer it holds to a portable custom interaction only once the kernel has saved the state that the interaction starts in
 - **THEN** the attempt controller sends the answer
+
+#### Scenario: State without a response that an intermediary refuses
+- **WHEN** an intermediary refuses the state that a portable custom interaction starts in, which nobody has answered, and the candidate ends the attempt
+- **THEN** the attempt controller has the kernel end it, and asks for no answer again
 
 #### Scenario: State without a response after an answer that an intermediary refuses
 - **WHEN** the attempt is opened again while the device holds an answer of one page and a later state without a response of another, and an intermediary refuses the answer and passes on the state
@@ -344,6 +387,13 @@ While a time limit or the delivery's end is ahead, the attempt controller SHALL 
 #### Scenario: Connection back shortly before the time ends
 - **WHEN** a candidate answers without a connection, which returns 12 seconds before the item's time ends, and the device says nothing of it
 - **THEN** the attempt controller sends the answer before the time ends
+
+### Requirement: Pauses after the time ran out
+Once a time limit or the delivery's end has passed by the device's clock, and no response of the kernel has told of it, the attempt controller SHALL draw each pause from a ceiling of at most 16 seconds after the time of a `Retry-After`, since the kernel gives the time of an outage back from its end on.
+
+#### Scenario: Outage across the end of the time
+- **WHEN** the kernel is lost 31 seconds before the delivery's end, the candidate answers then, and the kernel is back 68 seconds later, with the end put off by as long
+- **THEN** the attempt controller sends the answer at most 16 seconds after the kernel is back, and exposes the 15 seconds or more left then
 
 ### Requirement: Tenant suspended during an attempt
 While the operator suspends the tenant, for which the kernel refuses every request with `tenant_suspended`, the attempt controller SHALL hold the responses given, SHALL send each request again as "Pauses between retries" states, and SHALL expose that the tenant is suspended, and no refusal.
@@ -537,7 +587,7 @@ While the attempt is open, the attempt controller SHALL keep a waiting request f
 - **THEN** the attempt controller exposes the attempt as in progress at most 32 seconds after the client resumed it
 
 ### Requirement: Timers between responses
-The attempt controller SHALL count each active timer that runs, and the time until the delivery's end, down by the device's clock from what a response of the kernel reports. A later response under the same version of the attempt SHALL only lower a timer: one that reports more took longer to arrive, and time that is granted raises the version. The time until the delivery's end, which no version tells of, SHALL go up only by more than the 30 seconds after which a request is given up.
+The attempt controller SHALL count each active timer that runs, and the time until the delivery's end, down by the device's clock from what a response of the kernel reports. A later response under the same version of the attempt SHALL only lower a timer: one that reports more took longer to arrive, and granted time raises the version.
 
 #### Scenario: Countdown corrected by the kernel
 - **WHEN** the kernel reports 120 seconds remaining, 30 seconds pass with no response from the kernel, and the kernel's next response reports 85 seconds remaining
@@ -551,10 +601,6 @@ The attempt controller SHALL count each active timer that runs, and the time unt
 - **WHEN** 120 seconds are left in a section, and the CAT engine takes a minute to choose the next question
 - **THEN** the attempt controller exposes 120 seconds until the question arrives, and counts them down from then on
 
-#### Scenario: Delivery put off
-- **WHEN** the kernel reports 1,200 seconds until the delivery's end, 10 seconds pass, a response reports 1,199, and the next, once a client has put the end off by 5 minutes, 1,490
-- **THEN** the attempt controller exposes 1,190 seconds until the end with the first response, and 1,490 with the second
-
 #### Scenario: Time until the delivery's end
 - **WHEN** the kernel reports 1,200 seconds until the delivery's end and 60 seconds pass with no response from the kernel
 - **THEN** the attempt controller exposes 1,140 seconds until the delivery's end
@@ -562,6 +608,28 @@ The attempt controller SHALL count each active timer that runs, and the time unt
 #### Scenario: Delivery without an end
 - **WHEN** the kernel's responses carry no time until a delivery's end
 - **THEN** the attempt controller exposes none
+
+### Requirement: Delivery's end put off between responses
+The time until the delivery's end, which no version of the attempt tells of, and that until a test part opens SHALL go up only where a response reports more than the attempt controller counts, and that by over a second more than the response can have been on its way: the time since its request was sent, without the wait of a waiting request that elapsed, and at most 30 seconds where a change ended the wait.
+
+#### Scenario: Delivery put off
+- **WHEN** the kernel reports 1,200 seconds until the delivery's end, 10 seconds pass, a response reports 1,199, and the next, once a client has put the end off by 5 minutes, 1,490
+- **THEN** the attempt controller exposes 1,190 seconds until the end with the first response, and 1,490 with the second
+
+#### Scenario: Outage of 24 seconds
+- **WHEN** the kernel is lost 35 seconds before the delivery's end, and is back 24 seconds later, with the end put off by as long
+- **THEN** the attempt controller exposes the time that the kernel has left once a request is answered, and not 24 seconds less
+
+#### Scenario: End put off while the candidate reads
+- **WHEN** nothing but waiting requests is sent, and the delivery's end is put off by 24 seconds during one of them
+- **THEN** the attempt controller exposes the time that the kernel has left once the wait elapses
+
+### Requirement: Whether the delivery's end comes first
+Beside the time until the delivery's end the attempt controller SHALL expose whether that end comes first (`specs/kernel/candidate-session` "Delivery's end that comes first"), as the kernel's last response has it.
+
+#### Scenario: Time limits that end the attempt before the delivery's end
+- **WHEN** the kernel reports 36,000 seconds until the delivery's end, first that it does not come first, and in the next response that it does
+- **THEN** the attempt controller exposes both as they arrive
 
 ### Requirement: Asset URLs renewed before expiry
 While an item is on screen, the attempt controller SHALL retrieve it again once half the time its asset URLs remain valid has passed, counted from the arrival of the item view, or as the attempt goes on where it is suspended then. It SHALL send a failed retrieval again as "Pauses between retries" states, and SHALL expose the new URLs.

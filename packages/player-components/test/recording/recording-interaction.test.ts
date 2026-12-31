@@ -719,7 +719,37 @@ test("asked to end the recording, the item reports what was recorded before it r
 });
 
 /** player/rendering#Page reloaded while recording */
-test("shown again with the state of a recording that was not saved, the interaction says the recording was lost and starts again with the preparation", async () => {
+test("shown again with the state of a recording that was not saved, the interaction announces that the recording was lost before it asks for the microphone, and starts again with the preparation", async () => {
+  // What the first status of the interaction holds, as it changes, and once
+  // the browser is asked.
+  const announced: (string | undefined)[] = [];
+  const look = () => {
+    const shown = document.querySelector("provatia-item");
+    const status =
+      shown?.renderRoot === undefined
+        ? undefined
+        : bodyRoot(shown)
+            .querySelector("provatia-recording-interaction")
+            ?.shadowRoot?.querySelector('[role="status"]')
+            ?.textContent.trim();
+    if (announced.at(-1) !== status) {
+      announced.push(status);
+    }
+  };
+  const looking = setInterval(look, 5);
+  const { mediaDevices } = navigator;
+  const ask = mediaDevices.getUserMedia.bind(mediaDevices);
+  const asked = vi
+    .spyOn(mediaDevices, "getUserMedia")
+    .mockImplementation((constraints) => {
+      look();
+      announced.push("asked");
+      return ask(constraints);
+    });
+  onTestFinished(() => {
+    clearInterval(looking);
+    asked.mockRestore();
+  });
   const { component, item } = await placeRecording({
     preparation: 20,
     response: 40,
@@ -729,9 +759,12 @@ test("shown again with the state of a recording that was not saved, the interact
     component,
     "Prepare your answer. Recording starts in 20 seconds.",
   );
-  expect(
-    component.shadowRoot?.querySelector(".notice")?.textContent.trim(),
-  ).toBe("Your earlier recording was not saved, so you record again.");
+  expect(announced.slice(announced.indexOf(""))).toEqual([
+    "",
+    "Your earlier recording was not saved, so you record again.",
+    "asked",
+    "Your earlier recording was not saved, so you record again.",
+  ]);
   item.remove();
 });
 

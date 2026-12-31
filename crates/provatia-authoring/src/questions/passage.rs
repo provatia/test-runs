@@ -1,7 +1,7 @@
 //! Passages: texts that several questions are about, as stimuli, and the
 //! reference of a question to one.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::{AssessmentStimulus, Identifier, Language};
 use serde::Serialize;
@@ -79,6 +79,24 @@ impl Passage {
         tree::written(&self.stimulus(identifier), |document| {
             AssessmentStimulus::read(document).map(|stimulus| stimulus.to_xml())
         })
+    }
+
+    /// The passage with its files renamed, as [`Question::with_files`] does it.
+    ///
+    /// [`Question::with_files`]: super::Question::with_files
+    ///
+    /// # Errors
+    ///
+    /// As [`Passage::read`], of a passage that it could not read before.
+    pub fn with_files(self, renamed: &BTreeMap<String, String>) -> Result<Self, Vec<Obstacle>> {
+        if renamed.is_empty() {
+            return Ok(self);
+        }
+        let document = self.document(&Identifier::from_static("passage"));
+        let read = AssessmentStimulus::read(&document);
+        let mut stimulus = read.map_err(|error| vec![error.into()])?;
+        stimulus.rewrite_asset_references(tree::renamed(renamed));
+        Self::read(&stimulus.to_xml())
     }
 
     /// The help that its text names.

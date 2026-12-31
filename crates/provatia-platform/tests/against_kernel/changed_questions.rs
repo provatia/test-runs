@@ -14,6 +14,8 @@ use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::pass_marks::take;
+use crate::passages::{rivers, test_of_questions};
+use crate::question_files::{MARS, place, store};
 use crate::questions::{created, recorded, red_planet, test_of};
 use crate::support::{
     PreviewAttempt, Published, examination_of, import_package, open_window, package_of, publish,
@@ -151,12 +153,10 @@ pub(crate) async fn document(
     number: u32,
 ) -> String {
     let item = question["id"].as_str().expect("an identifier");
-    let document = crate::support::kernel(credential)
+    crate::support::kernel(credential)
         .read_content_version(&ItemId::from(item.to_owned()), number)
         .await
         .expect("the version")
-        .expect("a document of at most 2 MiB");
-    String::from_utf8(document).expect("a document is UTF-8")
 }
 
 #[tokio::test]
@@ -225,7 +225,7 @@ async fn a_correction_reaches_an_examination_by_a_rescoring_alone() {
     assert_eq!(score().await, 0.0);
 
     let path = format!("/v1/examinations/{}/rescoring", published.examination);
-    let version = json!({ "item": question["id"], "version": 2 });
+    let version = json!({ "item": question["id"], "version": 2, "reason": "Wrong key" });
     instance
         .post(path.as_str(), &administrator, &version)
         .await
@@ -263,6 +263,24 @@ fn imported(more: &str) -> Vec<(String, Vec<u8>)> {
 </qti-assessment-item>"#
     );
     package_of("planets", &[("items/planet.xml".to_owned(), item)])
+}
+
+/// [`imported`], of the item about a passage that states the year of Mars as
+/// `year`.
+fn about_passage(year: &str) -> Vec<(String, Vec<u8>)> {
+    let mut files =
+        imported(r#"<qti-assessment-stimulus-ref identifier="passage" href="passage.xml"/>"#);
+    let (_, manifest) = files.last_mut().expect("the manifest");
+    let listed = String::from_utf8(manifest.clone()).expect("a manifest is UTF-8");
+    let resource = r#"<resource identifier="passage" type="imsqti_stimulus_xmlv3p0" href="items/passage.xml"><file href="items/passage.xml"/></resource></resources>"#;
+    *manifest = listed.replace("</resources>", resource).into_bytes();
+    let passage = format!(
+        r#"<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="passage" title="Mars" xml:lang="en">
+  <qti-stimulus-body><p>Mars orbits the Sun in {year}.</p></qti-stimulus-body>
+</qti-assessment-stimulus>"#
+    );
+    files.push(("items/passage.xml".to_owned(), passage.into_bytes()));
+    files
 }
 
 /// platform/questions#Setting without a member
@@ -354,6 +372,150 @@ async fn an_imported_choice_item_is_previewed_and_changed_as_a_question() {
         (&json!(2), &held["path"])
     );
     assert_eq!(latest["question"], question);
+}
+
+/// platform/questions#Question changed while a later one was imported
+/// platform/questions#Passage changed while a later one was imported
+#[tokio::test]
+async fn a_change_begun_before_an_import_is_stored_where_candidates_are_shown_it() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let first = imported_item(&instance, &session, &about_passage("687 days")).await;
+    let begun = version(&instance, &session, &first, 1).await;
+    let passages = instance.read("/v1/content?kind=stimulus", &session).await;
+    let passage = passages["data"][0]["id"].as_str().expect("an identifier");
+    let item = imported_item(&instance, &session, &about_passage("687 Earth days")).await;
+    assert_eq!(item, first);
+    let shown = async || {
+        let questions = [json!({ "id": item })];
+        let test = test_of_questions(&instance, &session, &questions).await;
+        let attempt = PreviewAttempt::start(&instance, &session, &test, 1).await;
+        attempt.item().await.to_string()
+    };
+
+    // The author adds a picture to each, in the root they began in.
+    let in_root = format!("?root={}", begun["root"].as_str().expect("a root"));
+    let picture = async |key: &str| {
+        let stored = store(&instance, &session, &in_root, MARS, key).await;
+        place(&stored).1
+    };
+    let is_there = async |changed: &Value, picture: &str| {
+        let root = changed["root"].as_str().expect("a root");
+        let path = format!("/v1/question-files/{root}/{picture}");
+        instance.get(&path, &session).await.status() == StatusCode::OK
+    };
+
+    let mars = picture("mars").await;
+    let mut question = begun["question"].clone();
+    question["text"] = json!(format!(
+        r#"<p>Which planet is the red one? <img src="../{mars}" alt="Mars"/></p>"#
+    ));
+    let changed = change(&instance, &session, (&item, 1), &question, "question").await;
+    let changed: Value = changed.json_with(StatusCode::CREATED);
+    assert!(is_there(&changed, &mars).await, "{changed}");
+    assert_eq!(
+        (&changed["version"], &changed["passage"]),
+        (&json!(3), &json!(passage))
+    );
+    let read = shown().await;
+    assert!(read.contains("the red one?"), "{read}");
+    assert!(read.contains("687 Earth days"), "{read}");
+
+    let orbit = picture("orbit").await;
+    let corrected =
+        format!(r#"Mars orbits the Sun in 686.98 days. <img src="../{orbit}" alt="Mars"/>"#);
+    let mut corrected = rivers(&corrected);
+    corrected["version"] = json!(1);
+    let path = format!("/v1/passages/{passage}/versions");
+    let changed = instance.post(&path, &session, &corrected).await;
+    let changed: Value = changed.json_with(StatusCode::CREATED);
+    assert_eq!(changed["version"], 3);
+    assert!(is_there(&changed, &orbit).await, "{changed}");
+    let read = shown().await;
+    assert!(read.contains("686.98 days"), "{read}");
+}
+
+/// [`about_passage`], where the question and the passage each show the picture
+/// `image1.png`, of `drawn`, and the question a logo besides.
+fn with_picture(drawn: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut files = about_passage("687 days");
+    let pictures = r#"<file href="items/image1.png"/><file href="items/logo.png"/>"#;
+    for (path, file) in &mut files {
+        let text = String::from_utf8(file.clone()).expect("each file is UTF-8");
+        let (before, more) = match path.as_str() {
+            "items/planet.xml" => (
+                "</qti-prompt>",
+                r#"<img src="image1.png" alt="Map"/><img src="logo.png" alt=""/>"#,
+            ),
+            "items/passage.xml" => ("</p>", r#"<img src="image1.png" alt="Map"/>"#),
+            _ => ("</resource>", pictures),
+        };
+        *file = text
+            .replace(before, &format!("{more}{before}"))
+            .into_bytes();
+    }
+    files.push(("items/image1.png".to_owned(), drawn.to_vec()));
+    files.push(("items/logo.png".to_owned(), MARS.to_vec()));
+    files
+}
+
+/// platform/questions#Another picture imported under the same name
+#[tokio::test]
+async fn a_change_shows_its_own_picture_where_an_import_put_another_in_its_place() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let moon = [MARS, b"moon"].concat();
+    let item = imported_item(&instance, &session, &with_picture(MARS)).await;
+    assert_eq!(
+        imported_item(&instance, &session, &with_picture(&moon)).await,
+        item
+    );
+    let listed = instance.read("/v1/content?kind=stimulus", &session).await;
+    let passage = listed["data"][0]["id"].as_str().expect("an identifier");
+    // The name and the bytes of each picture of what `of` names in `held`.
+    let pictures = async |held: &Value, of: &str| {
+        let root = held["root"].as_str().expect("a root");
+        let text = held[of]["text"].as_str().expect("a text");
+        let names = text.split("src=\"").skip(1);
+        let mut shown = Vec::new();
+        for name in names.filter_map(|rest| rest.split('"').next()) {
+            let path = format!("/v1/question-files/{root}/items/{name}");
+            let file = instance.get(&path, &session).await;
+            assert_eq!(file.status(), StatusCode::OK, "{path}");
+            shown.push((name.to_owned(), file.body().to_vec()));
+        }
+        shown
+    };
+
+    let begun = version(&instance, &session, &item, 1).await;
+    let mut question = begun["question"].clone();
+    question["title"] = json!("Mars, on a map");
+    let changed = change(&instance, &session, (&item, 1), &question, "question").await;
+    let changed: Value = changed.json_with(StatusCode::CREATED);
+    let path = format!("/v1/passages/{passage}");
+    let mut other = instance.read(&format!("{path}?version=1"), &session).await["passage"].take();
+    other["title"] = json!("The year of Mars");
+    other["version"] = json!(1);
+    let versions = format!("{path}/versions");
+    let answer = instance.post(&versions, &session, &other).await;
+    let answer: Value = answer.json_with(StatusCode::CREATED);
+
+    let read = [
+        version(&instance, &session, &item, 2).await,
+        version(&instance, &session, &item, 3).await,
+    ];
+    assert_eq!(read[1]["question"], changed["question"]);
+    let [imported, stored] = [
+        pictures(&read[0], "question").await,
+        pictures(&read[1], "question").await,
+    ];
+    let logo = ("logo.png".to_owned(), MARS.to_vec());
+    assert_eq!(imported, [("image1.png".to_owned(), moon), logo.clone()]);
+    assert_eq!((&stored[0].1[..], &stored[1]), (MARS, &logo));
+    let read = instance.read(&path, &session).await;
+    assert_eq!(
+        (&read["version"], &read["passage"]),
+        (&json!(3), &answer["passage"])
+    );
+    assert_eq!(pictures(&read, "passage").await[0].1, MARS);
 }
 
 /// platform/questions#Slider item

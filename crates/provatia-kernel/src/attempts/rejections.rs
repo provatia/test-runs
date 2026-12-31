@@ -38,6 +38,8 @@ pub(super) fn input_rejected(input: Input<'_>, rejection: &TestInputError) -> Ap
         }
         (_, TestInputError::AwaitingStage) => awaiting_stage(),
         (_, TestInputError::AwaitingOpening) => awaiting_opening(),
+        // It is at no item, as while it awaits a stage too.
+        (Input::Save(_), TestInputError::Suspended) => suspended(),
         (Input::Begin, _) => ApiError::internal("the current item cannot begin", reason()),
         (_, TestInputError::Closed) => {
             ApiError::new(Code::AttemptNotInProgress, "the test has ended")

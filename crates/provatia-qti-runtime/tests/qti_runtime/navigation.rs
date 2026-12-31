@@ -192,9 +192,9 @@ fn a_pre_condition_is_evaluated_once_where_the_session_enters_what_declares_it()
             "I1",
         ),
         (
-            "a pre-condition that is NULL does not skip",
+            "a pre-condition that is NULL skips",
             vec![test_part("P1", LINEAR, &(first("") + &two(&null)))],
-            "I1 I2 I3",
+            "I1",
         ),
         (
             "a part reads the outcomes of a part that submitted its items together",

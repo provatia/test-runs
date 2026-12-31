@@ -79,9 +79,12 @@ if [[ $PROVATIA_S3_ENDPOINT == http://127.0.0.1:8334 && $PROVATIA_OBJECT_STORE_U
   # Refused where the bucket is there.
   probe --request PUT "$PROVATIA_S3_ENDPOINT/${PROVATIA_OBJECT_STORE_URL#s3://}"
 fi
+# The first compilation says nothing for minutes.
+echo "building the kernel and the assessment platform, which takes some minutes the first time" >&2
 cargo build --quiet --locked --package provatia-kernel --package provatia-platform
 crates/provatia-platform/fonts/fetch-fonts.sh >/dev/null
 pnpm --silent install --frozen-lockfile
+echo "building the staff interface and the candidate interface" >&2
 pnpm --silent --filter "@provatia/staff-interface..." --filter "@provatia/candidate-interface..." build >/dev/null
 target/debug/provatia-kernel migrate >/dev/null
 target/debug/provatia-platform migrate >/dev/null

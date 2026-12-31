@@ -12,7 +12,9 @@ use serde_json::{Value, json};
 
 use crate::changed_questions::change;
 use crate::instance::{Answer, Instance, SendChecked};
-use crate::support::{PreviewAttempt, Unserved, kernel, signed_in, signed_in_to, within, work_due};
+use crate::support::{
+    PreviewAttempt, Unserved, asked_earlier, kernel, signed_in, signed_in_to, within, work_due,
+};
 
 /// The question of the red planet, as a request states it.
 pub(crate) fn red_planet() -> Value {
@@ -227,12 +229,7 @@ async fn a_question_whose_record_failed_is_stored_once_and_recorded_as_asked() {
     assert_eq!(items(&instance, &session).await.len(), 1);
 
     fail("lost").await;
-    // A record left 2 minutes ago, which no test may wait for.
-    sqlx::query("UPDATE unconfirmed_records SET recorded_at = recorded_at - interval '2 minutes'")
-        .execute(&instance.database.pool)
-        .await
-        .expect("the record of 2 minutes ago");
-    work_due(&instance, "unconfirmed_records").await;
+    asked_earlier(&instance, 2).await;
     within(Duration::from_secs(60), || async {
         recorded(&instance, &session).await.len() == 2
     })

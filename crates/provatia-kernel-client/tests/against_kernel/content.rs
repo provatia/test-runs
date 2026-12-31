@@ -225,8 +225,7 @@ async fn a_root_holds_a_section_of_another_in_the_version_it_had() {
     for version in [1, 2] {
         if version == 2 {
             let document = client.read_content_version(&test.id, 1).await;
-            let same = document.expect("the test").expect("a short document");
-            let same = String::from_utf8(same).expect("a document is UTF-8");
+            let same = document.expect("the test");
             let after_first = (&test.id, Some(1));
             client
                 .create_content_version(after_first, place, same.clone(), &key("again"))

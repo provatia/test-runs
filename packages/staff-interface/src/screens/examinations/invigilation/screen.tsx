@@ -250,7 +250,7 @@ function Room({
   /** Acts on every attempt of the room `of`, or `""` for every room. */
   const intervene = async (
     operation: "suspension" | "resumption" | "time",
-    said: (count: number) => string,
+    said: (count: number, onBreak: number) => string,
     {
       body,
       undo,
@@ -273,7 +273,7 @@ function Room({
       },
     );
     if (done !== undefined) {
-      say(said(done.value.changed), undo);
+      say(said(done.value.changed, done.value.on_break), undo);
       setUnchanged(done.value.not_changed);
     }
     onChanged();
@@ -447,8 +447,8 @@ function Room({
                 variant="text"
                 onPress={() =>
                   intervene("suspension", words.pausedCount, {
-                    // It would let one go on who was paused, or on a break.
-                    undo: paused + onBreak === 0 ? resumeEveryone : undefined,
+                    // It would let one go on who was paused before.
+                    undo: paused === 0 ? resumeEveryone : undefined,
                   })
                 }
               >

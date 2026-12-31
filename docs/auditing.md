@@ -25,7 +25,12 @@ An audit that mended a harmful finding is followed by another, of what it change
 | Does each statement of a spec, a guide, and a comment hold, and each value of a testing programme in its owner's document as it stands today? | The statement beside the code or the source |
 | What happens at the smallest, the largest, and the oddest value; twice, at once, taken back, half-way, and in each state of what it acts on? What is accepted, and cannot be finished later? | A failing test |
 | Is a released score computed again, from what is stored, to the same number, and can it be explained to whoever contests it? | An answer whose score comes out otherwise |
-| What was computed, shown, signed, or sent from a fact that then changed, and who still believes the old one? | The place or the person that keeps it |
+| What was computed, shown, copied, signed, or sent from a fact that then changed, and who still believes the old one? | The place or the person that keeps it |
+| What is called final, saved, right, or unknown, and what can still make that untrue? | The step after which it is |
+| Which rule harms somebody when it is kept? What does an act on everyone do to who is away, late, or done? | The day of that person, step by step |
+| Which states and kinds are nearly the same, such as a pause and a break, and does each rule hold in all of them? | The one that the rule leaves out |
+| What can somebody say of a change a year later: what stood there before, who changed it, when, and why? | The change beside what its records say of it |
+| What does it drop, or take another way, of what a person typed, pasted, or gave in a file, as their keyboard and programs make it, and where does it say so? | What was given beside what is held |
 | Who can reach, read, or change it that should not? What does a log, an address, or a message tell of a person? | A request that shows it, or the line that was written |
 | What goes wrong without each clause of a statement, each index, and each entry of a list, and with the bound of each range moved by one? | The wrong result, or the removal with every check passing |
 | What does a person read when it loads late, fails, or a service is gone, with a keyboard, a screen reader, and a small screen, in either language? | The steps that show it |
@@ -41,7 +46,8 @@ An audit that mended a harmful finding is followed by another, of what it change
 | Do | It shows |
 |---|---|
 | The work of a role to its end, with the amounts of a large customer: menus of one, 40, and 400 entries, the 200th essay, a class that is missing on the day | What a screen hides that is looked at by itself |
-| The same with the real thing: a phone, Word and Excel, Safe Exam Browser, a screen reader that is heard, a learning platform, an institution's own certificate | What a stand-in cannot, since whoever wrote the code wrote it |
+| The same with the real thing: a phone, Word and Excel, Safe Exam Browser, a screen reader that is heard, a learning platform, an institution's own certificate, a machine installed today | What a stand-in cannot, since whoever wrote the code wrote it |
+| Everything a person hears and reads, and everything the page does by itself, on one line of time | Two things that are each right and come at the same moment |
 | Random orders of what several people do, with faults of the network and of each service between them, and at the end a comparison of every place that shows the fact | What two changes do to one another |
 | Each score computed again by a second program, from what is stored | A wrong score that looks right |
 | Each service, its database, and its disk stopped, frozen, and cut at each step | What was called saved and is not |

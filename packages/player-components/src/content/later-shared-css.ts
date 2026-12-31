@@ -146,6 +146,8 @@ const STACKED_COLUMNS = `
  * - A declaration prefixed `-webkit-`, `-moz-`, or `-ms-` is left out, as
  *   the standard declaration after it replaces it, and so is one whose
  *   name starts with `*`, which is no property name, so a browser drops it.
+ * - `qti-underline` has its line low enough to be whole beneath a comma, where
+ *   a browser otherwise breaks it off and shows none.
  * - The classes that hide a text come after every other, where the document
  *   has them after those of a display alone: a text hidden from sight keeps
  *   the size of a pixel, whatever `qti-width-<n>` or `qti-height-<n>` it names.

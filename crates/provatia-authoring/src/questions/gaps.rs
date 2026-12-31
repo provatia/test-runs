@@ -184,8 +184,8 @@ impl TypedGap {
     /// The gap as an interaction, which shows `dashes` or none.
     fn interaction(&self, dashes: bool) -> Element {
         let (attribute, value) = DASHES;
-        Element::new(typed::INTERACTION)
-            .with("response-identifier", &self.id)
+        self.accepted
+            .field(self.id.as_str())
             .with_optional("expected-length", self.width)
             .with_optional(attribute, dashes.then_some(value))
     }

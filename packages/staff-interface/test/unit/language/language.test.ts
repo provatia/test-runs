@@ -62,7 +62,7 @@ test("a question stands in quotation marks in what is said of it, in either lang
       assembly.added(title),
       assembly.movedToSection(title, 1, "Planets"),
       question.likeness(title),
-      words.results.changed.by.item(title, 2, "09:00"),
+      words.results.changed.by.item(title, 2, "B and C", "09:00"),
       words.results.changed.annulled(title, "B and C", "09:00"),
       words.newTest.template.refused(title),
     ]) {

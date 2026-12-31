@@ -11,7 +11,7 @@ The staff interface SHALL have four areas, examinations, the item bank, candidat
 
 #### Scenario: Marker signed in
 - **WHEN** a staff member holding only the marker role signs in
-- **THEN** the interface shows the examinations that have responses to mark, and no link to candidates, results, the item bank, or settings
+- **THEN** the interface shows the examinations that have responses to mark or marks of theirs to change, and no link to candidates, results, the item bank, or settings
 
 #### Scenario: Only the results
 - **WHEN** a staff member holding only the results role signs in, and opens a closed examination with 2 final results, one of a marked essay
@@ -128,10 +128,10 @@ On a device used by touch, which cannot scan its own screen, the page of a sign-
 - **THEN** the page says so, and where the key stands to be typed
 
 ### Requirement: Enrolment that is confirmed twice
-When a sign-in link is refused for a code sent again after one that got no answer, the staff interface SHALL go on as if that answer had come, since the link ended with the enrolment that code confirmed, and SHALL ask for a sign-in where the staff session was lost with the answer.
+When a sign-in link is refused for a code sent again after one that got no answer, or a failure for an answer, the staff interface SHALL go on as if its answer had come, since the link ended with the enrolment that code confirmed, and SHALL ask for a sign-in where the staff session was lost with the answer.
 
 #### Scenario: Enrolment whose answer is lost
-- **WHEN** a staff member enters the code of their authenticator, the enrolment completes, its answer is lost, and they send the code again
+- **WHEN** a staff member enters the code of their authenticator, the enrolment completes, its answer is lost, once with the connection and once behind a proxy that answers 502 in its place, and they send the code again
 - **THEN** the interface asks them to sign in, and does not say that their link cannot be used
 
 ### Requirement: Ended staff session
