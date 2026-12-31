@@ -264,6 +264,10 @@ pub(crate) struct AttemptResult {
     /// The number of the revision, counted from 1.
     #[schema(minimum = 1)]
     revision: i32,
+    /// The entity tag of the revision, as the `ETag` of the result: scores
+    /// are supplied on it with `If-Match`.
+    #[schema(value_type = String)]
+    etag: EntityTag,
     /// Why the revision was made.
     reason: RevisionReason,
     /// What the revision changed, null for the first.
@@ -292,7 +296,8 @@ pub(crate) struct AttemptResult {
     /// declared otherwise, so a total that counts it is no result yet. An
     /// item whose processing stopped awaits its scores, and where outcome
     /// processing stopped, every outcome does. One that reads an answer that
-    /// the kernel could not read is among them until the item is annulled.
+    /// the kernel could not read, or what only a CAT engine may have given
+    /// its item, is among them until the item is annulled.
     #[schema(value_type = Vec<String>)]
     unsettled_outcomes: Vec<Identifier>,
     /// The test's outcomes that hold what a CAT engine set, or a scorer gave
@@ -341,7 +346,7 @@ pub(crate) struct AttemptResult {
 impl AttemptResult {
     /// The result with the entity tag of its revision.
     pub(super) fn tagged(self) -> Tagged<Self> {
-        Tagged::new(entity_tag(self.attempt, self.revision), self)
+        Tagged::new(self.etag.clone(), self)
     }
 }
 
