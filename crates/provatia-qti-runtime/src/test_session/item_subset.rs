@@ -238,7 +238,7 @@ fn values(
 ) -> VariableValue {
     let values = selected(session, content, items).filter_map(|(_, item, place)| {
         let variable = mapped(place, variable);
-        if item.is_unsettled(&place.item, variable) {
+        if item.is_unsettled(&place.item, content.in_adaptive(place), variable) {
             reads_unsettled.set(true);
         }
         let value = item.submitted(variable);

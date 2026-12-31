@@ -129,6 +129,48 @@ test("the wait for a turn goes down each minute while the page is open, by the p
   await expect(retry).toBeFocused();
 });
 
+/** platform/candidate-interface#Clock set right before a turn */
+test("the wait for a turn stays as it was once the device's clock is set, until the platform has told its time", async ({
+  page,
+}) => {
+  // The device's clock is 3 hours behind the platform's, and then right.
+  await page.clock.install({ time: "2027-01-16T03:25:20+07:00" });
+  await answerWith(page, {});
+  await page.route("**/v1/entry", (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: "application/problem+json",
+      headers: { Date: "Fri, 15 Jan 2027 22:25:20 GMT" },
+      json: refusal(409, "examination_not_open", {
+        opens_at: "2027-01-16T07:00:00+07:00",
+      }),
+    }),
+  );
+  await page.goto(WITH_CODE);
+  const line = page.locator("#ahead");
+  const { begins } = ENGLISH.entry;
+  await expect(line).toHaveText(begins("in 1 hour 35 minutes"));
+
+  const heads: string[] = [];
+  let isAway = true;
+  await page.route(PAGES, (route, request) => {
+    heads.push(request.method());
+    return isAway
+      ? route.abort()
+      : route.fulfill({ headers: { Date: "Fri, 15 Jan 2027 22:27:20 GMT" } });
+  });
+  await page.clock.setSystemTime("2027-01-16T06:25:20+07:00");
+  await page.clock.runFor(60_000);
+  await expect.poll(() => heads).toEqual(["HEAD"]);
+  await expect(line).toHaveText(begins("in 1 hour 35 minutes"));
+  isAway = false;
+  await page.clock.runFor(60_000);
+  await expect(line).toHaveText(begins("in 1 hour 33 minutes"));
+  await page.clock.runFor(60_000);
+  await expect(line).toHaveText(begins("in 1 hour 32 minutes"));
+  expect(heads).toEqual(["HEAD", "HEAD"]);
+});
+
 /** platform/candidate-interface#Code that could not be checked */
 test("a code that could not be checked stands in its field, not marked as wrong, with why above Try again", async ({
   page,

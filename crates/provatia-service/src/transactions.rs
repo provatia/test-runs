@@ -23,6 +23,8 @@ use std::time::Duration;
 use axum::extract::Request;
 use axum::middleware::Next;
 use axum::response::Response;
+use futures_util::StreamExt;
+use futures_util::stream::FuturesUnordered;
 use opentelemetry::context::FutureExt;
 use sqlx::pool::PoolConnection;
 use sqlx::{PgConnection, PgPool, Postgres, SqlSafeStr};
@@ -294,8 +296,8 @@ pub async fn end_silent(
 /// What `work` comes to, or a failure of the database once it has held a
 /// connection for [`LONGEST_SILENCE`] and heard nothing, as [`end_silent`]
 /// gives up a request. A loop that never ends gives each round to it, so that
-/// the next one begins anew; and what runs beside other work runs in a task
-/// of its own, since what either hears puts the end of the silence off.
+/// the next one begins anew. What runs beside it, as a timer that renews its
+/// claim, puts the end of the silence off only from within `work`.
 ///
 /// # Errors
 ///
@@ -303,8 +305,10 @@ pub async fn end_silent(
 pub async fn unless_server_gone<T, E: From<sqlx::Error>>(
     work: impl Future<Output = Result<T, E>>,
 ) -> Result<T, E> {
-    // Boxed, so that a task that gives its work up holds it once.
-    let done = unless_silent(Connections::default(), Box::pin(work)).await;
+    // Boxed, so that a task that gives its work up holds it once, and polled
+    // only when it is woken itself, as each poll counts as something heard.
+    let work = unless_silent(Connections::default(), Box::pin(work));
+    let done = FuturesUnordered::from_iter([work]).select_next_some().await;
     done.unwrap_or_else(|| {
         let silence = io::Error::new(
             io::ErrorKind::TimedOut,
@@ -415,6 +419,25 @@ mod tests {
             let limit = Duration::from_secs(20) + LONGEST_SILENCE;
             assert_eq!(started.elapsed().as_secs(), limit.as_secs());
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn work_in_silence_fails_at_the_limit_though_a_timer_runs_beside_it() {
+        let started = Instant::now();
+        let work = async {
+            let _held = Held::count();
+            pending::<Result<(), sqlx::Error>>().await
+        };
+        let timer = async {
+            for _ in 0..20 {
+                sleep(Duration::from_secs(5)).await;
+            }
+        };
+        tokio::select! {
+            done = unless_server_gone(work) => drop(done.expect_err("its server is silent")),
+            () = timer => panic!("the timer puts the end of the silence off"),
+        }
+        assert_eq!(started.elapsed().as_secs(), LONGEST_SILENCE.as_secs());
     }
 
     #[tokio::test(start_paused = true)]

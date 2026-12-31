@@ -168,7 +168,8 @@ pub(crate) async fn hold_after_insertion(
     database: &PgPool,
     table: &str,
 ) -> Transaction<'static, Postgres> {
-    hold_statements(database, &format!("AFTER INSERT ON {table}")).await
+    let trigger = format!("TRIGGER test_wait AFTER INSERT ON {table} FOR EACH STATEMENT");
+    hold_at(database, &trigger).await
 }
 
 /// Has each deletion from `table` of `database` wait before it runs, with
@@ -177,28 +178,8 @@ pub(crate) async fn hold_before_deletion(
     database: &PgPool,
     table: &str,
 ) -> Transaction<'static, Postgres> {
-    hold_statements(database, &format!("BEFORE DELETE ON {table}")).await
-}
-
-/// Has each statement of `database` that is `at`, such as `AFTER INSERT ON
-/// topics`, wait there until the transaction returned ends.
-async fn hold_statements(database: &PgPool, at: &str) -> Transaction<'static, Postgres> {
-    // The table is one of the kernel's, which the test names.
-    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-        "CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$
-         BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NULL; END $$;
-         CREATE TRIGGER test_wait {at}
-             FOR EACH STATEMENT EXECUTE FUNCTION test_wait();"
-    )))
-    .execute(database)
-    .await
-    .expect("the trigger is created");
-    let mut transaction = database.begin().await.expect("the transaction opens");
-    sqlx::query("SELECT pg_advisory_xact_lock(1)")
-        .execute(&mut *transaction)
-        .await
-        .expect("the lock is taken");
-    transaction
+    let trigger = format!("TRIGGER test_wait BEFORE DELETE ON {table} FOR EACH STATEMENT");
+    hold_at(database, &trigger).await
 }
 
 /// Has each commit of `change` in `database`, such as `INSERT ON attempts`,
@@ -207,12 +188,22 @@ pub(crate) async fn hold_commits(
     database: &PgPool,
     change: &str,
 ) -> Transaction<'static, Postgres> {
-    // The change is one the test names.
+    // A deferred constraint trigger runs at the commit, after every
+    // statement of the transaction.
+    let trigger = format!(
+        "CONSTRAINT TRIGGER test_wait AFTER {change} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW"
+    );
+    hold_at(database, &trigger).await
+}
+
+/// Creates `trigger` in `database`, and has whatever fires it wait until the
+/// transaction returned ends.
+async fn hold_at(database: &PgPool, trigger: &str) -> Transaction<'static, Postgres> {
+    // The table is one of the kernel's, which the test names.
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-        "CREATE FUNCTION test_commit_wait() RETURNS trigger LANGUAGE plpgsql AS $$
+        "CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$
          BEGIN PERFORM pg_advisory_xact_lock_shared(1); RETURN NULL; END $$;
-         CREATE CONSTRAINT TRIGGER test_commit_wait AFTER {change} DEFERRABLE INITIALLY DEFERRED
-             FOR EACH ROW EXECUTE FUNCTION test_commit_wait();"
+         CREATE {trigger} EXECUTE FUNCTION test_wait();"
     )))
     .execute(database)
     .await

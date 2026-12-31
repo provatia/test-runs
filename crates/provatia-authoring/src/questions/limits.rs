@@ -22,7 +22,7 @@ pub(crate) const MAX_ANSWERS: usize = 20;
 
 /// The digits of the numbers that a question compares by patterns, together.
 /// The patterns of an item may cost the runtime 4 MiB, and none cost it more
-/// for each digit than that of `-1`, 1,920 bytes, but that of 0, which stands
+/// for each digit than that of `-1`, 1,880 bytes, but that of 0, which stands
 /// beside a number with decimals, whose digits cost half as much.
 pub(crate) const MAX_PATTERN_DIGITS: usize = 2_000;
 

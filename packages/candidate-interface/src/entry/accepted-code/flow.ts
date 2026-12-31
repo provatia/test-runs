@@ -38,6 +38,7 @@ import {
   type StartRefusal,
   type View,
 } from "../views.ts";
+import { askTime } from "./ask-time.ts";
 
 /** The longest that a `Retry-After` adds to a pause, as in the player. */
 const MAX_RETRY_AFTER_SECONDS = 60;
@@ -113,7 +114,12 @@ export async function followOpening(
   signal: AbortSignal,
 ): Promise<void> {
   await pause(way, signal, DAY_MILLISECONDS);
-  if (signal.aborted || platformNow() >= Date.parse(opensAt)) {
+  const hasOpened = () => platformNow() >= Date.parse(opensAt);
+  if (!signal.aborted && hasOpened()) {
+    // The device's clock may have been set meanwhile.
+    await askTime();
+  }
+  if (signal.aborted || hasOpened()) {
     return;
   }
   const answer = await way.options.endpoints.enter(accessCode, signal);
@@ -528,10 +534,10 @@ async function offer(
 }
 
 /**
- * Goes on from `end`, the page shown of the attempt of `entry` that was
+ * Goes on from the page of `endNow`, shown of the attempt of `entry` that was
  * completed, once the assessment platform has learnt of the completion: to
  * the result to keep or cancel, where the examination offers the choice, to
- * the result it released, or to `end` alone. It then says how the attempt
+ * the result it released, or to that page alone. It then says how the attempt
  * ended as the assessment platform does, which tells a termination by staff
  * from one by the close of the examination, and what follows by the hours that
  * the entry has now.
@@ -540,7 +546,7 @@ async function awaitCompletion(
   way: Way,
   entryToken: string,
   entry: CandidateEntry,
-  end: EndView,
+  endNow: () => EndView,
   signal: AbortSignal,
 ): Promise<void> {
   // A close may be told before how it ended the attempt.
@@ -559,8 +565,7 @@ async function awaitCompletion(
   // The hours may have been moved since the attempt began.
   way.entry = completed;
   const told = {
-    ...end,
-    entry: completed,
+    ...endNow(),
     ...(read?.attempt_end === undefined ? {} : { end: lastEndOf(read) }),
     ...moveOf(read),
   };
@@ -771,13 +776,20 @@ export async function complete(
   if (signal.aborted) {
     return;
   }
-  const end = {
+  const now = Date.now();
+  // The hour is that of the platform's last answer and what has passed since,
+  // which may be an hour and more in which the device's clock was set, so it is
+  // told anew once the platform has answered.
+  const endNow = () => ({
     ...endView(way, endOf(change), allSaved),
     ...left,
     // Of another end the page may learn long after it, as once it wakes.
     endedAt:
-      change === "ended" ? new Date(platformNow()).toISOString() : undefined,
-  };
+      change === "ended"
+        ? new Date(platformNow() - Date.now() + now).toISOString()
+        : undefined,
+  });
+  const end = endNow();
   const entry = entryOf(way.entry);
   const hasResult =
     entry !== undefined &&
@@ -790,7 +802,7 @@ export async function complete(
     leave(way, end);
   }
   if (entry !== undefined && entryToken !== null) {
-    await awaitCompletion(way, entryToken, entry, end, signal);
+    await awaitCompletion(way, entryToken, entry, endNow, signal);
   }
 }
 

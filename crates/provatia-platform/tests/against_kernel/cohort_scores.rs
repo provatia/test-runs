@@ -7,14 +7,17 @@ use std::time::Duration;
 use provatia_kernel_testing::recording::{Held, RecordingProxy};
 use provatia_platform::access::Role;
 use provatia_platform::cohort_scoring;
-use provatia_platform::database::organization_transaction;
+use provatia_platform::database::{Database, organization_transaction};
 use provatia_platform::id::{EntryId, ExaminationId, ResponseToMarkId};
+use provatia_platform::kernel::Tenant;
+use provatia_service_testing::{Cut, CuttingProxy};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use sqlx::PgPool;
 
 use crate::following::attempt_of_no_entry;
 use crate::given_scores::give;
-use crate::instance::{PlatformDatabase, SendChecked};
+use crate::instance::{PlatformDatabase, SendChecked, kernel_at};
 use crate::release_at_completion::answer;
 use crate::rescoring::rescore_with;
 use crate::score_reports::{all_checked, issued, listed, reports_once};
@@ -1810,6 +1813,52 @@ async fn a_computation_made_due_while_one_is_at_work_is_made_after_it() {
         computations(&proxy) == 2
     })
     .await;
+}
+
+/// The connection to the database is lost as a computation keeps the results
+/// that hold its scores, and then as the next one, which finds them written,
+/// ends.
+///
+/// platform/cohort-scoring#Database that does not answer during a computation
+#[tokio::test]
+async fn a_computation_made_again_after_a_lost_connection_gives_each_score_once() {
+    let (proxy, published, _first) = computation_at_work(PlatformDatabase::create().await).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let url = published.instance.database.url();
+    let (cutting, through) = CuttingProxy::before(url, "BEGIN").await;
+    let pool = PgPool::connect(&through).await.expect("the pool opens");
+    let tenant = Tenant::new(
+        Database::open(pool).await.expect("an outbox"),
+        kernel_at(proxy.url().as_str()),
+        published.organization().await,
+    );
+
+    for held in ["/result/scores", "/results"] {
+        let held = proxy.hold(held);
+        let cut = async {
+            held.arrived().await;
+            cutting.cut(Cut::Before(1));
+            held.release();
+        };
+        let (computed, ()) = tokio::join!(cohort_scoring::compute_due(&tenant), cut);
+        assert!(cutting.stop(), "the connection is lost");
+        computed.expect_err("the computation is due still");
+    }
+    cohort_scoring::compute_due(&tenant)
+        .await
+        .expect("the computation");
+
+    assert_eq!(
+        results(&published, &administrator).await,
+        written(&[600.0, 400.0])
+    );
+    let recorded = proxy.recorded();
+    let given = recorded
+        .iter()
+        .filter(|request| request.path.ends_with("/result/scores"));
+    assert_eq!(given.count(), 2, "one of each attempt");
 }
 
 /// Cohort scores changed while a computation of the earlier ones is at
