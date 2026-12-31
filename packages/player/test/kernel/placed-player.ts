@@ -111,6 +111,14 @@ export async function moveTo(
   });
 }
 
+/** The field of the comment that `element` shows, once shown. */
+export async function commentField(
+  element: HTMLElement,
+): Promise<HTMLTextAreaElement> {
+  const comment = await whenShown(element, "provatia-comment");
+  return (await whenShown(comment, '[part="field"]')) as HTMLTextAreaElement;
+}
+
 /**
  * The text `element` shows of the first element `selector` finds in it,
  * through shadow roots, with each run of whitespace read as one space.
