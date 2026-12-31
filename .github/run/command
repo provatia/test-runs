@@ -1,0 +1,1 @@
+scripts/test-with-kernel.sh cargo test --locked --no-fail-fast --package provatia-platform --test against_kernel -- a_score_changed_after_the_release_moves_that_of_no_other_candidate each_revision_names pass_mark
