@@ -39,12 +39,14 @@ const REFUSED = {
       standard_deviation: 100,
     },
   ],
-  cohort_scores_refused: "score_out_of_range",
+  cohort_scores_refused: "source_missing",
   cohort_scoring: {
     computing: false,
     last_computation: {
       ended_at: "2027-01-12T08:00:00Z",
-      refusal: { code: "score_out_of_range", attempt: "att_3" },
+      bounded: 0,
+      compared: [],
+      refusal: { code: "source_missing", attempt: "att_3" },
     },
   },
   replacements: [
@@ -94,7 +96,7 @@ async function shown(
 /** platform/staff-interface/examinations#Refused cohort scores that another must mend */
 test("cohort scores refused are explained to the results role, which is offered no filled button and no computation", async () => {
   const why = EXAMINATIONS.examinations.cohortRefused(
-    EXAMINATIONS.results.cohort.refusals.score_out_of_range,
+    EXAMINATIONS.results.cohort.refusals.source_missing,
   );
   const address = "/examinations/exm_1/cohort-scores";
 
@@ -110,7 +112,7 @@ test("cohort scores refused are explained to the results role, which is offered 
     expect(links).toContain(address);
   }
   expect(scores.text).toContain(
-    EXAMINATIONS.results.cohort.refusals.score_out_of_range,
+    EXAMINATIONS.results.cohort.refusals.source_missing,
   );
   expect(scores.text).not.toContain(EXAMINATIONS.results.cohort.computeAgain);
 });
@@ -129,8 +131,8 @@ test("the results of an examination whose cohort scores were refused say that th
   );
 
   expect(results.links).toContain("/examinations/exm_1/cohort-scores");
-  expect(scores.text).toContain(cohort.refusals.score_out_of_range);
-  expect(scores.text).toContain(cohort.mend);
+  expect(scores.text).toContain(cohort.refusals.source_missing);
+  expect(scores.text).toContain(cohort.give);
   expect(scores.links).toContain("/examinations/exm_1/results/att_3");
 });
 
