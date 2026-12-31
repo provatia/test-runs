@@ -36,6 +36,8 @@ export const ENGLISH = {
   toImport: (count: number) => `${counted(count, "candidate")} to enter`,
   import: (count: number) => `Enter ${counted(count, "candidate")}`,
   notYet: (file: string) => `Nothing of ${file} has been entered yet.`,
+  changedSince:
+    "Someone changed a candidate of this list after you opened it, so nothing is entered. Check what the list would change now, then go on.",
   wouldImport: {
     created: (count: number) => `${shown(count)} new.`,
     renamed: (count: number) =>

@@ -943,7 +943,9 @@ async fn an_author_reads_the_test_at_the_path_its_creation_names() {
         (&test["title"], &test["version"]),
         (&json!("Algebra 1"), &json!(1))
     );
-    let listed = instance.read("/v1/tests?title=algebra", &session).await;
+    let listed = instance
+        .read("/v1/tests?title=alge%C2%ADbra", &session)
+        .await;
     assert_eq!(listed["data"], json!([test]));
 }
 

@@ -2,7 +2,6 @@
  * The page of pasted questions: what was read of them is shown before any is
  * saved.
  */
-import { focusHeading } from "../../../../heading.ts";
 import "../question.css";
 import { directionOf } from "@provatia/player-components/direction";
 import {
@@ -15,11 +14,19 @@ import {
 } from "react";
 
 import { RefusalNotice } from "../../../../api/refusal.tsx";
-import { Notice, Row, Table, TextField } from "../../../../components/index.ts";
+import {
+  CopyField,
+  Notice,
+  Row,
+  Table,
+  TextField,
+} from "../../../../components/index.ts";
 import { useDrafts } from "../../../../forms/draft-store.tsx";
 import { Restorable, useDraft } from "../../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../../forms/form.tsx";
+import { focusHeading } from "../../../../heading.ts";
 import { writtenDecimal } from "../../../../language/entered-number.ts";
+import { useStrings } from "../../../../locales/localization.tsx";
 import {
   itemBankStrings,
   newTestStrings,
@@ -53,6 +60,7 @@ import {
   PICTURE,
 } from "./plain-question.ts";
 import { blocksOf, MAX_BLOCKS } from "./reading/reading.ts";
+import { RightAnswers } from "./right-answers.tsx";
 import { type Pasted, Saving } from "./saving.tsx";
 
 /** The lines shown of the text. */
@@ -252,6 +260,7 @@ function PasteForm({
   const editor = questionStrings.useStrings();
   const { paste: words, rules } = editor;
   const { itemBank } = itemBankStrings.useStrings();
+  const { handover } = useStrings();
   const first = useFirstLanguage();
   const query = useQuery();
   // What one answer gives in the section that opened the page, if one did.
@@ -422,12 +431,27 @@ function PasteForm({
       {unread.length === 0 ? null : (
         <section className="staff-section">
           <h2>{words.unread}</h2>
-          <p>{words.unreadPurpose}</p>
-          <ul className="provatia-rows">
-            {unread.map(({ start }, index) => (
-              <Row key={index} title={start} />
-            ))}
-          </ul>
+          {unread.some(({ lacksHeadings }) => lacksHeadings) ? (
+            <>
+              <p>{words.withoutHeadings}</p>
+              <CopyField
+                label={words.headings}
+                value={words.headingsToCopy}
+                copyLabel={words.copyHeadings}
+                copiedText={handover.copied}
+                notCopiedText={handover.notCopied}
+              />
+            </>
+          ) : (
+            <>
+              <p>{words.unreadPurpose}</p>
+              <ul className="provatia-rows">
+                {unread.map(({ start }, index) => (
+                  <Row key={index} title={start} />
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       )}
       {blocks.length > MAX_BLOCKS ? (
@@ -475,6 +499,7 @@ function PasteForm({
               onChange={(chosen) => change({ language: chosen })}
             />
           </div>
+          <RightAnswers found={found} />
           <Saving
             draftKey={draftKey}
             pasted={pasted}

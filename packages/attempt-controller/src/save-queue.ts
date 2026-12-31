@@ -50,10 +50,10 @@ export interface Answer {
   readonly response: ResponseId;
   /** The order of the version given last. */
   order: number;
-  /** How far that version has come. */
+  /** That of the response given last, none where only states were given. */
+  responseOrder?: number;
+  /** How far that response has come. */
   state: SaveState;
-  /** Whether the kernel refused the response last given. */
-  isRefused?: boolean;
   /** The versions not settled, in the order they were given. */
   versions: readonly Version[];
 }
@@ -75,6 +75,11 @@ function isStateAlone({ value, state }: HeldSave): boolean {
   return value === undefined && state !== undefined;
 }
 
+/** Those of `versions` that hold a response, and not a state alone. */
+export function responsesOf(versions: readonly Version[]): readonly Version[] {
+  return versions.filter(({ save }) => !isStateAlone(save));
+}
+
 /**
  * The version of `answer` to send: the newest, but for those no longer sent.
  * The kernel keeps the last it takes, so that those before the newest would
@@ -83,7 +88,7 @@ function isStateAlone({ value, state }: HeldSave): boolean {
  */
 export function newest({ versions }: Answer): Version | undefined {
   const sent = versions.filter(({ isUnsent }) => !isUnsent);
-  return sent.findLast(({ save }) => !isStateAlone(save)) ?? sent.at(-1);
+  return responsesOf(sent).at(-1) ?? sent.at(-1);
 }
 
 /**
@@ -169,18 +174,26 @@ export class SaveQueue {
     }
   }
 
-  /** What a snapshot with `item` on screen shows of the saves. */
+  /**
+   * What a snapshot with `item` on screen shows of the saves: nothing of a
+   * state given alone, which is no answer of the candidate's.
+   */
   shown(item: ItemKey | undefined) {
     const { answers } = this;
-    const waiting = answers.flatMap(({ versions }) => versions);
-    const unsent = answers.filter(({ order, versions }) =>
-      versions.some(({ save, isUnsent }) => isUnsent && save.order === order),
+    const waiting = answers.flatMap(({ versions }) => responsesOf(versions));
+    const unsent = answers.filter(({ responseOrder, versions }) =>
+      versions.some(
+        ({ save, isUnsent }) => isUnsent && save.order === responseOrder,
+      ),
     );
     const refused = answers.filter(({ state }) => state === "refused");
     return {
       saves: Object.fromEntries(
         answers
-          .filter((answer) => answer.item === item)
+          .filter(
+            (answer) =>
+              answer.item === item && answer.responseOrder !== undefined,
+          )
           .map(({ response, state }) => [response, state]),
       ),
       isHolding: waiting.length > 0,
@@ -200,7 +213,8 @@ export class SaveQueue {
   /** The items with an answer that the kernel has not acknowledged. */
   get unconfirmedItems(): readonly ItemKey[] {
     const unconfirmed = this.answers.filter(
-      ({ state, versions }) => state === "refused" || versions.length > 0,
+      ({ state, versions }) =>
+        state === "refused" || responsesOf(versions).length > 0,
     );
     return [...new Set(unconfirmed.map(({ item }) => item))];
   }
@@ -353,16 +367,16 @@ export class SaveQueue {
 
   /**
    * Removes what the store holds for the attempt, once it is completed. The
-   * newest version of each answer, if any is not settled, leaves its
+   * newest response of each answer, if any is not settled, leaves its
    * identifier, by which the attempt opened again learns whether the kernel
    * took it.
    */
   async clear(): Promise<void> {
     await this.#isDone(this.#store.clear(this.#attempt));
     for (const { versions } of [...this.answers]) {
-      const newest = versions.at(-1);
-      if (newest !== undefined) {
-        await this.#isDone(this.#store.put(emptied(newest.save)));
+      const last = responsesOf(versions).at(-1);
+      if (last !== undefined) {
+        await this.#isDone(this.#store.put(emptied(last.save)));
       }
     }
   }
@@ -463,20 +477,19 @@ export class SaveQueue {
     answer.versions = [...answer.versions, version].toSorted(
       (one, other) => one.save.order - other.save.order,
     );
-    answer.order = Math.max(answer.order, version.save.order);
+    const { order } = version.save;
+    answer.order = Math.max(answer.order, order);
+    if (!isStateAlone(version.save)) {
+      answer.responseOrder = Math.max(answer.responseOrder ?? order, order);
+    }
     this.#mark(answer, version.save, state);
     return answer;
   }
 
-  /**
-   * Notes how far a save has come, if no later version of `answer` is given. A
-   * state given alone leaves a response before it refused.
-   */
-  #mark(answer: Answer, save: HeldSave, state: SaveState): void {
-    const isState = isStateAlone(save);
-    if (save.order === answer.order && !(isState && answer.isRefused)) {
+  /** Notes how far `save` has come, if it holds the last response given. */
+  #mark(answer: Answer, { order }: HeldSave, state: SaveState): void {
+    if (order === answer.responseOrder) {
       answer.state = state;
-      answer.isRefused = !isState && state === "refused";
     }
   }
 

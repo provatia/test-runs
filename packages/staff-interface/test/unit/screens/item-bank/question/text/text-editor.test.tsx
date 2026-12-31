@@ -60,6 +60,7 @@ function pictureFile(): DataTransfer {
 
 test.for([
   "<p>Which <strong>red</strong> planet, H<sub>2</sub>O?</p><p>a &lt; b</p>",
+  '<p>The <strong>word <span class="qti-underline">rapid</span></strong> is <span xml:lang="fr">un <span class="qti-underline">mot</span></span></p>',
   "<ul><li>one</li><li>two<ol><li>three</li></ol></li></ul>",
   "<table><tbody><tr><th>Planet</th></tr><tr><td>Mars</td></tr></tbody></table>",
   "<p>one<br />two</p>",
@@ -70,7 +71,8 @@ test.for([
 });
 
 test("a line is written as it was read", () => {
-  const line = "10 m/s<sup>2</sup> &amp; <em>more</em>";
+  const line =
+    '10 m/s<sup>2</sup> &amp; <em>more</em> <span class="qti-underline">now</span>';
   expect(writeMarkup(readMarkup(LINE_SCHEMA, line))).toBe(line);
 });
 
@@ -138,6 +140,60 @@ test("a paragraph of a word processor keeps its bold word and no colour, and its
   await expect.poll(() => status?.textContent).toBe(ENGLISH.leftOut.picture);
   paste(field, "<p>It is small.</p>");
   await expect.poll(() => status?.textContent).toBe("");
+});
+
+/** platform/staff-interface/questions#Underlined word and one in red */
+test.for([
+  ["an element", "<u>rapid</u>", '<span style="color:red">slow</span>'],
+  [
+    "a style",
+    '<span style="text-decoration:underline">rapid</span>',
+    '<span style="background-color:#ffff00">slow</span>',
+  ],
+  [
+    "a class of a style sheet",
+    '<style>.font5 {color:black; text-decoration:underline;}</style><font class="font5">rapid</font>',
+    "<style>.font6 {color:#FF0000; text-decoration:none;}</style><font class=font6>slow</font>",
+  ],
+] as const)(
+  "a word that another program underlines by %s stays underlined, and one in a colour loses it, which is said",
+  async ([, underlined, colored]) => {
+    const { host, field, value } = show();
+    const status = () => host.querySelector("[role=status]")?.textContent;
+    field.focus();
+    paste(field, `<p>the word ${underlined}</p>`);
+    await expect
+      .poll(value)
+      .toBe('<p>the word <span class="qti-underline">rapid</span></p>');
+    const word = field.querySelector(".qti-underline") ?? field;
+    expect(getComputedStyle(word).textDecorationLine).toBe("underline");
+    expect(getComputedStyle(word).textUnderlinePosition).toBe("under");
+    expect(status()).toBe("");
+    paste(field, `<p>, the word ${colored}</p>`);
+    await expect.poll(status).toBe(ENGLISH.leftOut.color);
+    expect(value()).toContain("the word slow");
+  },
+);
+
+test("the words of a link that another program underlines and colours stay plain", async () => {
+  const { host, field, value } = show();
+  field.focus();
+  paste(
+    field,
+    '<p>see <a href="https://a.example/"><u><span style="color:#0563C1">this</span></u></a></p>',
+  );
+  await expect.poll(value).toBe("<p>see this</p>");
+  expect(host.querySelector("[role=status]")?.textContent).toBe("");
+});
+
+test("the button and the key of an underline set what is typed next, and take it away again", async () => {
+  const { host, field, value } = show();
+  field.focus();
+  press(buttonOf(host, ENGLISH.styles.underline));
+  await userEvent.keyboard("rapid{ControlOrMeta>}u{/ControlOrMeta} now");
+  await expect
+    .poll(value)
+    .toBe('<p><span class="qti-underline">rapid</span> now</p>');
 });
 
 test("a text that takes no pictures offers none among what it inserts", async () => {
@@ -352,7 +408,7 @@ test("the buttons are one stop of the Tab key, and what one of them turns on is 
   const bold = buttonOf(host, ENGLISH.styles.strong);
   const superscript = buttonOf(host, ENGLISH.styles.sup);
   bold.focus();
-  await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+  await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
   expect(document.activeElement).toBe(superscript);
   await userEvent.keyboard("{Tab}");
   expect(document.activeElement).toBe(field);
@@ -754,6 +810,7 @@ test("the buttons of a text keep the axe-core rules of WCAG 2.2 level AA, and th
 test("what no button makes is kept as it is written, in a text and in a line", () => {
   const text = [
     '<p>Which <span class="term">planet</span> is <a href="mars.html">this</a>?</p>',
+    '<p>Is <span class="qti-underline qti-italic">Mars</span> red?</p>',
     '<div class="columns"><div>One</div><div>Two</div></div>',
     '<audio src="a.mp3"></audio>',
     '<p><img src="b.png" alt="Mars" width="40"/></p>',

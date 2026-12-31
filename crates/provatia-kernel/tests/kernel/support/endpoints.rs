@@ -371,7 +371,7 @@ impl<'a> EveryEndpoint<'a> {
             "create_root" => json!({ "items": [{ "item": resources["itm"] }] }),
             "create_delivery" => json!({ "test": resources["tst"], "test_version": 1 }),
             "start_attempt" | "erase_candidate" => json!({ "candidate": "cand-other" }),
-            "issue_candidate_session_token" | "suspend_attempt" => json!({}),
+            "issue_candidate_session_token" | "suspend_attempt" | "resume_attempt" => json!({}),
             "grant_time" => json!({ "unit": "test", "seconds": 60 }),
             "rescore_delivery" => json!({ "item": resources["itm"], "version": 1 }),
             "supply_external_scores" => {

@@ -14,7 +14,8 @@ CREATE TABLE interventions (
     entry_id        uuid        NOT NULL,
     attempt_id      text        NOT NULL,
     kind            text        NOT NULL CHECK (kind IN (
-                                    'suspension', 'resumption', 'time_grant', 'termination')),
+                                    'suspension', 'resumption', 'resumption_keeping_break',
+                                    'time_grant', 'termination')),
     unit            text,
     seconds         integer,
     -- What the assessment platform makes it for, where no one asked: it

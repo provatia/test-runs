@@ -1,4 +1,4 @@
-import { ProblemError } from "@provatia/kernel-client";
+import { ProblemError, UnexpectedResponseError } from "@provatia/kernel-client";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { isRefusal, RepeatedRequests } from "../src/repeated-requests.ts";
@@ -85,7 +85,12 @@ test("no pause takes more than half the time left, nor, for that, less than a se
   const all = new RepeatedRequests(
     new AbortController().signal,
     () => undefined,
-    () => (end - Date.now()) / 1000,
+    {
+      secondsLeft: Infinity,
+      get untilNextZero() {
+        return (end - Date.now()) / 1000;
+      },
+    },
   );
   const times: number[] = [];
   const sending = all.send(
@@ -101,6 +106,42 @@ test("no pause takes more than half the time left, nor, for that, less than a se
   await sending;
   expect(pauses(times)).toEqual([
     1000, 2000, 4000, 8000, 8000, 4000, 2000, 1000, 1000,
+  ]);
+});
+
+test("once a time is up by the page's clock, no pause but for the time that an answer asks for takes more than 16 seconds, nor more than half the next time left", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const nextEnd = Date.now() + 90_000;
+  const all = new RepeatedRequests(
+    new AbortController().signal,
+    () => undefined,
+    {
+      secondsLeft: 0,
+      get untilNextZero() {
+        const left = (nextEnd - Date.now()) / 1000;
+        return left > 0 ? left : Infinity;
+      },
+    },
+  );
+  const times: number[] = [];
+  const busy = new UnexpectedResponseError(503, "text/html", 40);
+  const sending = all.send(
+    () => {
+      times.push(Date.now());
+      return times.length <= 14
+        ? Promise.reject(
+            times.length <= 13 ? new TypeError("Failed to fetch") : busy,
+          )
+        : Promise.resolve();
+    },
+    () => false,
+  );
+  await vi.runAllTimersAsync();
+  await sending;
+  expect(pauses(times)).toEqual([
+    1000, 2000, 4000, 8000, 16_000, 16_000, 16_000, 13_500, 6750, 3375, 1687,
+    1000, 1000, 56_000,
   ]);
 });
 

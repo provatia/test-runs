@@ -266,15 +266,17 @@ async fn previewed(instance: &Instance, session: &str, question: &Value) -> Stri
 }
 
 /// platform/questions#Quotation in a box
+/// platform/questions#Underlined words
 /// platform/questions#Instructions read
 /// platform/questions#Options in two columns with letters
 /// platform/questions#Two of five
 #[tokio::test]
-async fn a_question_is_shown_with_its_box_its_instructions_its_look_and_how_many_to_choose() {
+async fn a_question_is_shown_with_its_box_its_underlines_its_instructions_and_its_look() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let underlined = |words: &str| format!(r#"<span class="qti-underline">{words}</span>"#);
     let options: Vec<Value> = ["A", "B", "C", "D", "E"]
         .iter()
-        .map(|id| json!({ "id": id, "text": format!("Moon {id}") }))
+        .map(|id| json!({ "id": id, "text": format!("Moon {}", underlined(id)) }))
         .collect();
     let mut question = question(
         "several_answers",
@@ -286,19 +288,22 @@ async fn a_question_is_shown_with_its_box_its_instructions_its_look_and_how_many
         }),
     );
     let quotation = r#"<blockquote class="qti-bordered">Mars has two moons.</blockquote>"#;
-    question["text"] = json!(format!("{quotation}<p>Which are they?</p>"));
+    let two = underlined("two");
+    question["text"] = json!(format!("{quotation}<p>Which {two} are they?</p>"));
     question["instructions"] = json!("<p>Use a pencil and paper for your working.</p>");
 
     let stored = create(&instance, &session, &question, "boxed").await;
     assert_eq!(stored.status(), StatusCode::CREATED, "{}", stored.text());
     let stored: Value = stored.json();
-    for name in ["text", "instructions", "look", "choose"] {
+    for name in ["text", "options", "instructions", "look", "choose"] {
         assert_eq!(stored["question"][name], question[name], "{name}");
     }
 
     let markup = previewed(&instance, &session, &question).await;
     for shown in [
         r#"class="qti-bordered""#,
+        &format!("Which {two} are"),
+        &format!("Moon {}", underlined("E")),
         "qti-labels-upper-alpha",
         "qti-choices-stacking-2",
         r#"max-choices="2""#,

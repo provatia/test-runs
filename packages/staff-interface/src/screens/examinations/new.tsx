@@ -207,6 +207,44 @@ function Ending({
   );
 }
 
+/**
+ * Which version of its test an examination made like `model` has, where the
+ * test was changed since that one, and the way to the other version.
+ */
+function VersionOfLike({
+  model: { examination, test },
+  settings,
+  onChange,
+}: {
+  readonly model: Model;
+  readonly settings: Settings;
+  readonly onChange: (settings: Settings) => void;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const { test_version: former } = examination;
+  const { version: latest } = test;
+  if (settings.test !== examination.test || latest === former) {
+    return null;
+  }
+  const isLatest = settings.version === latest;
+  const other = isLatest ? former : latest;
+  return (
+    <div>
+      <p role="status">
+        {isLatest
+          ? words.likeLatest(latest)
+          : words.earlierVersion(settings.version, latest)}
+      </p>
+      <Button
+        variant="text"
+        onPress={() => onChange({ ...settings, version: other })}
+      >
+        {words.useTestVersion(other)}
+      </Button>
+    </div>
+  );
+}
+
 /** The sentence and what waits under it. */
 function NewExaminationForm({
   model,
@@ -236,7 +274,11 @@ function NewExaminationForm({
         ? offered === undefined
           ? NEW_SETTINGS
           : offering(NEW_SETTINGS, NEW_SETTINGS, offered, false)
-        : likenessOf(model.examination, scopes),
+        : // Of the test as it was corrected since.
+          {
+            ...likenessOf(model.examination, scopes),
+            version: model.test.version,
+          },
     ),
     test: offered,
     takers: model?.isForAbsent === true ? "later" : undefined,
@@ -365,6 +407,13 @@ function NewExaminationForm({
           });
         }}
       />
+      {model === undefined ? null : (
+        <VersionOfLike
+          model={model}
+          settings={settings}
+          onChange={fields.onChange}
+        />
+      )}
       <LostWithTest before={usual.settings} test={settings.test} />
       <EachNeeds needs={outlined.test?.candidate_needs} />
       <NoSolutions settings={settings} offered={outlined.test} isDraft />

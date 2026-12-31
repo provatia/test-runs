@@ -7,6 +7,7 @@ import { AttemptResult } from "../../../../../src/screens/examinations/results/a
 import { ExaminationResults } from "../../../../../src/screens/examinations/results/examination-results.tsx";
 import { WithdrawalScreen } from "../../../../../src/screens/examinations/results/withdrawal.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
+import { NO_RESULT } from "../../../../release-counts.ts";
 import {
   answerRequests,
   buttonOf,
@@ -15,7 +16,7 @@ import {
   typeAtOnce,
 } from "../../../../support.tsx";
 
-const WORDS = EXAMINATIONS.withdrawals;
+const { withdrawals: WORDS, results: RESULT_WORDS } = EXAMINATIONS;
 
 /** The scopes of the role "Results". */
 const RESULTS: readonly Scope[] = [
@@ -52,6 +53,52 @@ const RESULT: ResultOfOneAttempt = {
 
 /** Where the result leads to its withdrawal, or to the way back. */
 const LEADS = 'a[href="/examinations/exm_1/results/att_1/withdrawal"]';
+
+/**
+ * platform/staff-interface/results#Scores of a withdrawn candidate
+ * platform/staff-interface/results#Result of a candidate who was moved
+ */
+test("the result of a withdrawn candidate says what their code tells them, and not that they read the scores", async () => {
+  const total = { identifier: "SCORE", value: { base: { float: 13 } } };
+  const sectionsOf = async (members: Partial<ResultOfOneAttempt>) => {
+    answerRequests((path) =>
+      path.startsWith("/v1/attempts/")
+        ? {
+            ...RESULT,
+            candidate_outcomes: [{ ...total, maximum: 13 }],
+            outcomes: [total],
+            ...members,
+          }
+        : { id: "exm_1", candidates_read: "score" },
+    );
+    const { host } = showScreen(
+      <AttemptResult examination="exm_1" id="att_1" scopes={RESULTS} />,
+    );
+    await expect.poll(() => host.textContent).toContain("13 of 13");
+    return [...host.querySelectorAll("section")]
+      .slice(0, 2)
+      .map((section) => section.textContent);
+  };
+  const { candidateReads, readsMove, readsWithdrawal } = RESULT_WORDS;
+  const { scores, total: name } = RESULT_WORDS;
+
+  expect((await sectionsOf({}))[0]).toBe(`${candidateReads}${name}13 of 13`);
+  const unread = `${scores}${name}13 of 13`;
+  const withdrawal = {
+    type: "entry.withdrawn",
+    actor: "stf_tuti",
+    occurred_at: "2027-02-10T04:12:00Z",
+    reason: "Someone else sat for them",
+  };
+  expect(
+    await sectionsOf({ withdrawn: true, withdrawals: [withdrawal] }),
+  ).toEqual([`${candidateReads}${readsWithdrawal}`, unread]);
+  // A move is no withdrawal that a request asked for.
+  expect(await sectionsOf({ withdrawn: true })).toEqual([
+    `${candidateReads}${readsMove}`,
+    unread,
+  ]);
+});
 
 /** platform/staff-interface/results#Result withdrawn and given back */
 test("the candidate of a released result is withdrawn with a reason, which the result then says, and reinstated with another", async () => {
@@ -196,19 +243,7 @@ test("the row of a withdrawn candidate says so, and gives them no rank", async (
     path.endsWith("/results")
       ? { data: [entry] }
       : path.endsWith("/release")
-        ? {
-            releasable: 0,
-            releasable_entries: [],
-            releasable_with_incidents: [],
-            not_final: 0,
-            released: 0,
-            results: 0,
-            not_rescored: 0,
-            keys_to_check: [],
-            keys_unchecked: [],
-            keys_counted: true,
-            wrong_options_lead: false,
-          }
+        ? NO_RESULT
         : {
             id: "exm_1",
             title: "Tryout SKD 3",

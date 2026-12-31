@@ -111,15 +111,31 @@ function scoredAs(text: string): string {
     .replaceAll(/[^\u0131]+/g, (part) => part.toLowerCase().toUpperCase());
 }
 
+/** The dashes, and the minus sign, that the platform takes for a hyphen. */
+const DASHES = Array.from("\u2010\u2011\u2012\u2013\u2014\u2015\u2212\uff0d");
+
+/** The marks that the platform takes for an apostrophe wherever it stands. */
+const APOSTROPHES = Array.from(
+  "\u2018\u2019\u201b\u02bb\u02bc\u02be\u02bf\u2032\uff07",
+);
+
 /**
- * What the platform scores as `text`: itself, and the forms that it adds, as a
- * keyboard types an apostrophe, straight or curly, and a dash.
+ * What the platform scores as `text`: itself, and the forms that it adds, with
+ * a straight or a curly apostrophe and any dash, or with a hyphen and any
+ * apostrophe.
  */
 function scoredWith(text: string): readonly string[] {
-  const straight = text
-    .replaceAll(/[\u2018\u2019]/g, "'")
-    .replaceAll(/[\u2010\u2011\u2013\u2014\u2212]/g, "-");
-  return [text, straight, straight.replaceAll("'", "\u2019")].map(scoredAs);
+  const typed = text
+    .replaceAll(new RegExp(`[${APOSTROPHES.join("")}]`, "g"), "'")
+    .replaceAll(new RegExp(`[${DASHES.join("")}]`, "g"), "-");
+  const dashed = [typed, typed.replaceAll("'", "\u2019")].flatMap((form) =>
+    ["-", ...DASHES].flatMap((dash) => [
+      form.replaceAll("-", dash),
+      form.replaceAll(/(?<=\s)-(?=\s)/g, dash),
+    ]),
+  );
+  const marked = APOSTROPHES.map((mark) => typed.replaceAll("'", mark));
+  return [text, ...dashed, ...marked].map(scoredAs);
 }
 
 /** `accepted` without each that is scored with one before it. */

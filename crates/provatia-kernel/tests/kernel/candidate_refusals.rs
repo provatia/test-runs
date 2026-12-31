@@ -3,6 +3,8 @@
 //! or is over, of an item that is not open, and of an earlier revision.
 //! Those of a break are in `breaks`.
 
+use std::time::Duration;
+
 use provatia_test_cat_engine::{Operation, TestCatEngine};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -95,8 +97,9 @@ async fn everything_conflicts(attempt: &CandidateAttempt, item: (&str, i64, &str
 }
 
 /// An attempt at an item that plays a recording, asks a choice, and takes a
-/// file and a comment.
-async fn answering() -> CandidateAttempt {
+/// file and a comment, of a kernel whose clock [`CandidateAttempt::pass`]
+/// moves.
+pub(crate) async fn answering() -> CandidateAttempt {
     let mut files = item_package(
         r#"<qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>
            <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/>
@@ -119,7 +122,7 @@ async fn answering() -> CandidateAttempt {
         .expect("the test is UTF-8")
         .replacen("<qti-assessment-item-ref", commented, 1)
         .into_bytes();
-    let attempt = CandidateAttempt::start_of_package(&files).await;
+    let attempt = CandidateAttempt::start_with_own_clock(&files).await;
     assert_eq!(attempt.item().await.status, StatusCode::OK);
     attempt
 }
@@ -150,7 +153,53 @@ async fn a_suspended_attempt_takes_nothing_of_its_candidate() {
     let attempt = answering().await;
     let suspended = intervene(&attempt.tenant.client, &attempt.id, "suspension", None).await;
     assert_eq!(suspended.status, StatusCode::OK, "{}", suspended.text());
+    attempt.pass(Duration::from_secs(91)).await;
     everything_conflicts(&attempt, ("I1", 0, "CHOICE"), "attempt_suspended").await;
+}
+
+/// What a candidate does at an item before a pause arrives after it, and is
+/// taken. What leads from the item is not, since the page asks for that anew.
+///
+/// kernel/attempts#Submission as the examination is paused
+#[tokio::test]
+async fn an_attempt_just_suspended_takes_what_its_candidate_did_at_an_item_and_no_more() {
+    let attempt = answering().await;
+    let suspended = intervene(&attempt.tenant.client, &attempt.id, "suspension", None).await;
+    assert_eq!(suspended.status, StatusCode::OK, "{}", suspended.text());
+    attempt.pass(Duration::from_secs(80)).await;
+    let answer = json!({ "CHOICE": choice("ChoiceA")["RESPONSE"] });
+    let file = ("report.pdf", "application/pdf");
+    for (sent, taken) in [
+        (
+            "a save",
+            attempt.save_responses("I1", "late-1", 0, &answer).await,
+        ),
+        ("a play", attempt.play("I1", "late-2", 1, "PLAYS").await),
+        (
+            "an upload",
+            attempt
+                .upload("I1", ("late-3", 2), file, PDF.to_vec())
+                .await,
+        ),
+        (
+            "a comment",
+            attempt.comment("I1", "late-4", 3, "Which planet?").await,
+        ),
+    ] {
+        assert_eq!(taken.status, StatusCode::OK, "{sent}: {}", taken.text());
+        assert_eq!(taken.json()["state"], "suspended", "{sent}");
+    }
+    let before = stored_rows(&attempt).await;
+    all_conflict(
+        &[
+            ("a submission", attempt.submit("I1", 4).await),
+            ("a view", attempt.item().await),
+            ("a move", attempt.move_from("I1", "next").await),
+            ("the end", attempt.end().await),
+        ],
+        "attempt_suspended",
+    );
+    assert_eq!(stored_rows(&attempt).await, before);
 }
 
 #[tokio::test]

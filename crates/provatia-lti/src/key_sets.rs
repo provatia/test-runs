@@ -29,8 +29,8 @@ const MAX_LIFETIME: Duration = Duration::from_hours(24);
 /// cause fetches without limit. Also the shortest lifetime of a key set.
 const REFETCH_INTERVAL: Duration = Duration::from_secs(30);
 
-/// The clock skew allowed when checking `exp` and `nbf`.
-const LEEWAY_SECONDS: u64 = 60;
+/// The clock skew allowed when checking `exp`, `nbf`, and `iat`.
+pub(crate) const LEEWAY_SECONDS: u64 = 60;
 
 /// Maximum key set read, in bytes: room for about a hundred RSA keys, where a
 /// learning platform publishes a few.

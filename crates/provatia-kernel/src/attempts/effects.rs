@@ -24,7 +24,8 @@ use crate::id::{AttemptId, TenantId};
 pub(super) enum Effect<'a> {
     /// It suspended the attempt, for the reason given, if one was.
     Suspended(Option<SuspensionReason>),
-    /// It suspended the attempt for a break of its candidate.
+    /// It suspended the attempt for a break of its candidate, or gave back one
+    /// that a suspension took over.
     BreakTaken,
     /// It resumed the attempt, for [`SuspensionReason::Break`] where that
     /// ended a break.

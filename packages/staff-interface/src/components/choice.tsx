@@ -127,8 +127,10 @@ export function ChoiceGroup<Value extends string>({
         {label}
       </span>
       <div className={isRow ? "provatia-choice-row" : undefined}>
-        {options.map((option) => {
-          const meaning = `${ids.control}-${option.value}`;
+        {options.map((option, index) => {
+          // A value, such as the name of a room, may hold a space, at which
+          // `aria-describedby` would divide it.
+          const meaning = `${ids.control}-${String(index)}`;
           return (
             <div key={option.value}>
               <Choice

@@ -29,6 +29,7 @@ import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link } from "../../navigation/routing.tsx";
 import { faultsOf } from "./description.tsx";
+import { passedOn } from "./passed-on.ts";
 
 /**
  * Content of an import, under `heading`, each object a link to its version,
@@ -133,7 +134,7 @@ export function ImportPackage(): ReactNode {
     const stored = await importing.send<ImportedPackage>(
       "POST",
       "/v1/packages",
-      { file: { content: file, mediaType: "application/zip" } },
+      passedOn({ content: file, mediaType: "application/zip" }),
     );
     if (stored !== undefined) {
       setImported(stored.value);

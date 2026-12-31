@@ -9,10 +9,11 @@ use thiserror::Error;
 use utoipa::ToSchema;
 
 use super::tree::Element;
+use super::typed::TAKES_NUMBER;
 
 /// The classes and settings that the kind of a question gives its
 /// interaction, which are no look.
-const OF_KINDS: [&str; 11] = [
+const OF_KINDS: [&str; 12] = [
     "qti-match-tabular",
     "qti-counter-up",
     "data-counter-unit",
@@ -24,6 +25,7 @@ const OF_KINDS: [&str; 11] = [
     "data-playback",
     "data-min-selections-message",
     "data-max-selections-message",
+    TAKES_NUMBER.0,
 ];
 
 /// The class of the columns of options, before their number.

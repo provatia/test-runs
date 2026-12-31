@@ -100,26 +100,23 @@ class ProvatiaAssociateInteraction extends InteractionElement {
     const associations = this.#pairing.associations;
     return html` ${this.promptTemplate()}
       <div class="choices">
-        ${[...this.#pairing.choices.values()].map(
-          (choice, index) =>
-            html`<button
-              class="provatia-pick"
-              data-choice-identifier=${choice.identifier}
-              aria-label=${this.nameOf?.(choice.element) ?? nothing}
-              aria-pressed=${String(this.#pairing.picked === choice)}
-              aria-disabled=${
-                this.readOnly || associations.refusalOf(choice) !== undefined
-                  ? "true"
-                  : nothing
-              }
-              ${onRender((button) => {
-                exposeAria(choice.element, button, this, CHOICE_STATES);
-              })}
-              @click=${() => this.#pairing.press(choice)}
-            >
-              <slot name=${`choice-${String(index)}`}></slot>
-            </button>`,
-        )}
+        ${[...this.#pairing.choices.values()].map((choice, index) => {
+          const isRefused = associations.refusalOf(choice) !== undefined;
+          return html`<button
+            class="provatia-pick"
+            data-choice-identifier=${choice.identifier}
+            aria-label=${this.nameOf?.(choice.element) ?? nothing}
+            aria-pressed=${String(this.#pairing.picked === choice)}
+            ?data-refused=${isRefused}
+            aria-disabled=${this.readOnly || isRefused ? "true" : nothing}
+            ${onRender((button) => {
+              exposeAria(choice.element, button, this, CHOICE_STATES);
+            })}
+            @click=${() => this.#pairing.press(choice)}
+          >
+            <slot name=${`choice-${String(index)}`}></slot>
+          </button>`;
+        })}
       </div>
       ${this.#pairing.pairsTemplate(
         (_, index, place) =>

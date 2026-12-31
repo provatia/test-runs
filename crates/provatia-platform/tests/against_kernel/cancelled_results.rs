@@ -11,6 +11,7 @@ use provatia_platform::results::releases;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::release_at_completion::{answer, started};
 use crate::support::{
     Published, Unserved, access_codes, end, hold_next_page, open_window, publish, taken_attempt,
     within, work_done,
@@ -86,7 +87,7 @@ pub(crate) async fn as_candidate(
 
 /// The events of the organisation of `published` of the type `kind`, as
 /// `session` reads them.
-async fn events_of(published: &Published, session: &str, kind: &str) -> Vec<Value> {
+pub(crate) async fn events_of(published: &Published, session: &str, kind: &str) -> Vec<Value> {
     let events = published.instance.read("/v1/events", session).await;
     events["data"]
         .as_array()
@@ -252,6 +253,49 @@ async fn a_result_is_kept_or_cancelled_once_after_its_outcomes_are_read() {
     assert_eq!(status, StatusCode::CONFLICT);
 }
 
+/// Staff release the results once the examination is closed. The one candidate
+/// who has ended opened a single question, and cancelled the result: it is
+/// counted, as one whose item declares no greatest score.
+///
+/// platform/results-release#Wrong key where candidates may cancel a result
+#[tokio::test]
+async fn the_keys_are_checked_a_day_after_a_candidate_has_ended_who_may_cancel_the_result() {
+    let published = planets(2, "by_staff").await;
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
+    let (entry, token, attempt) = started(&published, 0).await;
+    answer(&token, &attempt, "I1", "ChoiceB").await;
+    end(&token, &attempt).await;
+    within(Duration::from_secs(30), || async {
+        followed(&published, &entry).await["state"] == "completed"
+    })
+    .await;
+    let (status, _) = choose(&published, &entry, &attempt, "cancelled").await;
+    assert_eq!(status, StatusCode::OK);
+
+    let brought_forward = sqlx::query(
+        "UPDATE right_answers SET due_at = now()
+         WHERE due_at BETWEEN now() + interval '23 hours' AND now() + interval '1 day'",
+    )
+    .execute(&published.instance.database.pool)
+    .await
+    .expect("the day has passed");
+    assert_eq!(brought_forward.rows_affected(), 1);
+    work_done(&published.instance, "right_answers").await;
+
+    assert_eq!(published.read().await["state"], "published");
+    let path = format!("/v1/examinations/{}/release", published.examination);
+    let counts = published.instance.read(&path, &administrator).await;
+    assert_eq!(
+        (&counts["keys_counted"], &counts["keys_unchecked"]),
+        (
+            &json!(true),
+            &json!([{ "reason": "no_greatest_score", "questions": 1 }])
+        )
+    );
+}
+
 /// platform/results-release#Choice made in another browser
 /// platform/results-release#Outcomes before the choice
 /// platform/results-release#Counted with a cancelled result
@@ -331,6 +375,7 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
             "not_final": 0,
             "released": 0,
             "results": 2,
+            "to_rank": 0,
             "not_rescored": 0,
             "keys_to_check": [],
             // By then the answers may be counted or not.

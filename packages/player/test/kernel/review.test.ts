@@ -141,7 +141,7 @@ test("under the review policy responses_and_solutions, the player shows a choice
   const scores = [
     ...(review.shadowRoot?.querySelectorAll('[part="score"]') ?? []),
   ].map((score) => score.textContent.replace(/\s+/g, " ").trim());
-  expect(scores.at(-1)).toBe(ENGLISH_LATER.review.score(0));
+  expect(scores.at(-1)).toBe(ENGLISH_LATER.review.score(0, 1));
 });
 
 /** player/shell#Annulled question reviewed */
@@ -173,7 +173,9 @@ test("the review says of a question annulled since that everyone has its points,
   const answered = reviewedItems(review).at(-1);
   await answered?.updateComplete;
   expect(checkedChoice(answered)).toBe("ChoiceA");
-  expect(textOf(review, '[part="score"]')).toBe(ENGLISH_LATER.review.score(1));
+  expect(textOf(review, '[part="score"]')).toBe(
+    ENGLISH_LATER.review.score(1, 1),
+  );
   const said = [review, ...reviewedItems(review)]
     .map((shown) => shown.shadowRoot?.textContent)
     .join();

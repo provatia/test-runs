@@ -1,6 +1,6 @@
-//! Results: the kernel's results of the attempts entries were admitted to.
-//! The module owns the tables of `ranks`, `rescorings`, `rescoring_changes`,
-//! and `right_answers`, and no other.
+//! Results: the kernel's results of the attempts that entries made. The module
+//! owns the tables of `ranks`, `rescorings`, `rescoring_changes`, and
+//! `right_answers`, and no other.
 
 pub(crate) mod annulled_elsewhere;
 pub(crate) mod annulments;
@@ -16,6 +16,7 @@ pub(crate) mod of_attempt;
 pub(crate) mod outcomes;
 pub mod ranks;
 pub mod releases;
+mod rescored_versions;
 pub mod rescoring_changes;
 pub mod rescorings;
 mod revisions;
@@ -36,7 +37,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 
 pub use self::standing::Standing;
-pub(crate) use self::standing::settle;
+pub(crate) use self::standing::{Rules, settle};
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::examinations::Examination;
@@ -155,6 +156,9 @@ pub(crate) struct TestResult<Outcomes = Values> {
     pub(crate) standing: Standing,
     /// When the attempt completed.
     pub(crate) completed_at: OffsetDateTime,
+    /// Its last revision, and when that was made.
+    pub(crate) revision: u32,
+    pub(crate) revised_at: OffsetDateTime,
     /// The version of the test that scored it.
     pub(crate) scored_test_version: u32,
     /// The test's outcomes.
@@ -276,7 +280,29 @@ pub(crate) struct ScoringVersions(HashMap<u32, Arc<ContentDescription>>);
 impl ScoringVersions {
     /// The one that scored `result`.
     pub(crate) fn of<Outcomes>(&self, result: &TestResult<Outcomes>) -> &ContentDescription {
-        &self.0[&result.scored_test_version]
+        self.numbered(result.scored_test_version)
+    }
+
+    /// The one numbered `version`.
+    fn numbered(&self, version: u32) -> &ContentDescription {
+        &self.0[&version]
+    }
+
+    /// Those numbered `scored_by`, of the test of `examination`, which is of
+    /// `organization`.
+    async fn describe(
+        (state, client): (&ApiState, &Client),
+        organization: OrganizationId,
+        examination: &Examination,
+        scored_by: BTreeSet<u32>,
+    ) -> Result<Self, RequestError> {
+        let (test, _) = examination.settings.tested();
+        let mut versions = HashMap::new();
+        for version in scored_by {
+            let described = (state.descriptions).of_test(client, organization, (&test, version));
+            versions.insert(version, described.await?);
+        }
+        Ok(Self(versions))
     }
 
     /// Whether any of them lets a review show a solution.
@@ -288,32 +314,28 @@ impl ScoringVersions {
 /// The result of each of `named`, as [`read`] gives it, with the versions of the
 /// test that scored them.
 pub(crate) async fn read_described(
-    (state, client): (&ApiState, &Client),
+    reader: (&ApiState, &Client),
     organization: OrganizationId,
     examination: &Examination,
     named: &[&AdmittedAttempt],
 ) -> Result<(Results, ScoringVersions), ApiError> {
     let failed = |error| kernel::failure(&error);
-    let read = read(client, examination, named, |values| values).await;
+    let rules = reader.0.kernel.rules(reader.1, organization);
+    let read = read(rules, examination, named, |values| values).await;
     let results = read.map_err(failed)?;
-    let (test, _) = examination.settings.tested();
-    let scored_by: BTreeSet<u32> = results
+    let scored_by = results
         .values()
         .map(|result| result.scored_test_version)
         .collect();
-    let mut versions = HashMap::new();
-    for version in scored_by {
-        let described = (state.descriptions).of_test(client, organization, (&test, version));
-        versions.insert(version, described.await.map_err(failed)?);
-    }
-    Ok((results, ScoringVersions(versions)))
+    let versions = ScoringVersions::describe(reader, organization, examination, scored_by).await;
+    Ok((results, versions.map_err(failed)?))
 }
 
 /// The result of each of `named`, attempts of `examination`, that has one, as
-/// the kernel holds it now, with what `keep` gives of its outcomes, read as many
-/// as a request may name at a time.
+/// the kernel that `rules` ask holds it now, with what `keep` gives of its
+/// outcomes, read as many as a request may name at a time.
 pub(crate) async fn read<Outcomes>(
-    client: &Client,
+    rules: Rules<'_>,
     examination: &Examination,
     named: &[&AdmittedAttempt],
     keep: impl Fn(Values) -> Outcomes,
@@ -326,22 +348,24 @@ pub(crate) async fn read<Outcomes>(
     for attempts in named.chunks(ATTEMPTS_A_REQUEST) {
         let named: Vec<AttemptId> = attempts.iter().map(|attempt| attempt.id.clone()).collect();
         // The delivery is gone where the examination is being deleted.
-        let read = if_held(read_pages(client, delivery, &named).await)?;
-        let read = read.into_iter().flatten();
-        results.extend(read.filter_map(|mut result| {
-            let attempt = attempts
-                .iter()
-                .find(|attempt| attempt.id == result.attempt)?;
+        let read = if_held(read_pages(rules.client, delivery, &named).await)?;
+        for mut result in read.into_iter().flatten() {
+            let mut attempts = attempts.iter();
+            let Some(attempt) = attempts.find(|attempt| attempt.id == result.attempt) else {
+                continue;
+            };
             let kept = TestResult {
-                standing: settle(&mut result, examination, attempt),
+                standing: settle(&mut result, examination, attempt, rules).await?,
                 completed_at: result.completed_at,
+                revision: result.revision,
+                revised_at: result.revised_at,
                 scored_test_version: result.scored_test_version,
                 outcomes: keep(result.test_outcomes),
                 unsettled: result.unsettled_outcomes,
                 sections_cut_short: result.sections_cut_short,
             };
-            Some((result.attempt, kept))
-        }));
+            results.insert(result.attempt, kept);
+        }
     }
     Ok(results)
 }

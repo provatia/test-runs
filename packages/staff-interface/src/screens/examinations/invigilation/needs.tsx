@@ -13,6 +13,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
   useCallback,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -113,6 +114,8 @@ const Need = memo(function Need({
   const isWaiting = entry.state === "waiting";
   const isWithoutEngine = minutesWithoutEngine(entry) !== undefined;
   const unheardSince = cutOffSince(entry);
+  const warning = useId();
+  const endsBreak = !isWaiting && entry.attempt?.break_held === true;
 
   const serve = async (service: Service) => {
     const done = await serving.send(
@@ -135,6 +138,7 @@ const Need = memo(function Need({
     <Button
       label={words.forCandidate(text, name, reference)}
       variant={variant}
+      describedBy={endsBreak ? warning : undefined}
       onPress={() => serve(service)}
     >
       {text}
@@ -193,6 +197,7 @@ const Need = memo(function Need({
       {isOpen && isWaiting && entry.attempt !== undefined ? (
         <p>{words.isMoving}</p>
       ) : null}
+      {isOpen && endsBreak ? <p id={warning}>{words.breakHeld}</p> : null}
       {/* That an attempt is open is said already. */}
       {isOpen && reason !== undefined && reason.reason !== "attempt_open" ? (
         <Reason refusal={reason} />

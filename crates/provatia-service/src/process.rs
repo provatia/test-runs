@@ -30,8 +30,9 @@ pub trait Service: Clone + Send + Sync + 'static {
     /// The pool of connections to the database, for the requests.
     fn pool(&self) -> PgPool;
 
-    /// Whether what the instance depends on besides its database answers
-    /// it, asked as [`health::reachable`] does.
+    /// Whether the instance can serve, once its database answers it: what else
+    /// it depends on answers too, asked as [`health::reachable`] does, and its
+    /// last note [holds](crate::outages::Noting::holds), where it makes any.
     fn ready(&self) -> impl Future<Output = bool> + Send {
         async { true }
     }

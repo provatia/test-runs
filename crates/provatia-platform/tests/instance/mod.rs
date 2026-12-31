@@ -290,6 +290,12 @@ impl PlatformDatabase {
         self.database.allow_connections(allowed).await;
     }
 
+    /// Leaves the database room on the disk or none, as
+    /// [`TestDatabase::leave_room`] does.
+    pub(crate) async fn leave_room(&self, room: bool) {
+        self.database.leave_room(room).await;
+    }
+
     /// Makes every transaction that inserts, updates, or deletes a row of
     /// `table` fail at its commit, until [`Self::allow_commits_writing`]:
     /// a request that asks the kernel and then commits its own change

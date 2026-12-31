@@ -20,7 +20,7 @@ impl IntoResponses for KernelProblems {
     fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
         BTreeMap::from([described(
             StatusCode::SERVICE_UNAVAILABLE,
-            "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: \
+            "The kernel did not answer, or failed: `kernel_unavailable`; or the database was unavailable: \
              `temporarily_unavailable`; the request may be repeated",
         )])
     }
@@ -34,7 +34,7 @@ impl IntoResponses for ReadingProblems {
     fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
         BTreeMap::from([described(
             StatusCode::SERVICE_UNAVAILABLE,
-            "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or \
+            "The kernel did not answer, or failed: `kernel_unavailable`; or the database was unavailable, or \
              others leave no turn to read results: `temporarily_unavailable`; the request may be repeated",
         )])
     }
@@ -82,7 +82,7 @@ pub(crate) fn describe_problems(description: &mut OpenApi) {
                 ),
                 described(
                     StatusCode::SERVICE_UNAVAILABLE,
-                    "The database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+                    "The database was unavailable; the request may be repeated: `temporarily_unavailable`",
                 ),
             ] {
                 responses.entry(status).or_insert(response);

@@ -37,7 +37,7 @@ services:
       PROVATIA_KERNEL_DATABASE_PASSWORD: ${PROVATIA_KERNEL_DATABASE_PASSWORD:?set the password of the kernel's role provatia}
       PROVATIA_PLATFORM_DATABASE_PASSWORD: ${PROVATIA_PLATFORM_DATABASE_PASSWORD:?set the password of the assessment platform's role provatia_platform}
     volumes:
-      - ./create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
+      - ${PROVATIA_CONTAINER_FILES:?set the directory that holds create-databases.sh and proxy/}/create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
       - postgres:/var/lib/postgresql/data
     # The server's socket and lock files, and the temporary files of its
     # entrypoint.

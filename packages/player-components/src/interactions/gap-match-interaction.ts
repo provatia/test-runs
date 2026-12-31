@@ -5,6 +5,7 @@ import { activates } from "./activation.js";
 import { referencedElements } from "./aria.js";
 import { associable, type Associable } from "./associations.js";
 import { CHOICES_POSITION_STYLES } from "./choices-position-styles.js";
+import { answerLabel } from "./field-interaction.js";
 import { GAP_FILLING_STYLES, GapFilling } from "./gap-filling.js";
 import {
   INTERACTION_STYLES,
@@ -15,6 +16,8 @@ import { slotted, slottedContent } from "./slotted.js";
 /** A gap of the passage, with the element that shows it. */
 interface Gap extends Associable {
   readonly shown: HTMLElement;
+  /** The hidden element that says the gap's place among those of the item. */
+  readonly place: HTMLElement;
   /** Whether content names the gap, which keeps that name when empty. */
   readonly isNamed: boolean;
 }
@@ -47,9 +50,8 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
   /** The gaps of the passage, by identifier, in the order of the text. */
   #gaps: ReadonlyMap<string, Gap> = new Map();
   /**
-   * An element of the locale's name of an empty gap, which names each; it
-   * is a child of the component, in the tree of the gaps, which an element
-   * reference reaches, and hidden.
+   * The hidden element that says of each empty gap that it is, beside its
+   * place.
    */
   #emptyLabel: HTMLElement = document.createElement("span");
   #filling: GapFilling = new GapFilling(this, [], []);
@@ -96,11 +98,7 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
             );
       }),
     );
-    this.#emptyLabel = document.createElement("span");
-    this.#emptyLabel.slot = "empty";
-    this.#emptyLabel.hidden = true;
-    this.#emptyLabel.lang = this.locale.language;
-    this.#emptyLabel.textContent = this.locale.strings.gapMatch.empty;
+    this.#emptyLabel = this.#label(this.locale.strings.gapMatch.empty);
     this.#filling = new GapFilling(
       this,
       [...this.#choices.values()],
@@ -117,6 +115,7 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
         ),
       ),
       passage,
+      ...[...this.#gaps.values()].map(({ place }) => place),
       this.#emptyLabel,
     );
     this.groupHost("group");
@@ -145,6 +144,20 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
   }
 
   /**
+   * A hidden element that says `words` in the locale's language. It is to be a
+   * child of the component, in the tree of the gaps, which an element
+   * reference reaches.
+   */
+  #label(words: string): HTMLElement {
+    const label = document.createElement("span");
+    label.slot = "labels";
+    label.hidden = true;
+    label.lang = this.locale.language;
+    label.textContent = words;
+    return label;
+  }
+
+  /**
    * The gap `element` declares, shown by `shown`: a control taking one
    * choice, whatever its `match-max`, and the choices its match group
    * names.
@@ -156,6 +169,7 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
       ...associable(this, element),
       matchMax: 1,
       shown,
+      place: this.#label(answerLabel(element, this.locale.strings)),
       isNamed:
         shown.hasAttribute("aria-label") ||
         shown.hasAttribute("aria-labelledby"),
@@ -170,10 +184,11 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
   }
 
   /**
-   * Shows in each gap the content of the choice it holds, if any; an empty
-   * gap content does not name is named by the locale's `gapMatch.empty`, and
-   * one that content names is described by the choice it holds. A choice with
-   * a formula is said by its name, which the gap holds hidden.
+   * Shows in each gap the content of the choice it holds, if any. A gap that
+   * content does not name is named by its place and that choice, or the
+   * locale's `gapMatch.empty`, and one that content names is described by the
+   * choice. A choice with a formula is said by its name, which the gap holds
+   * hidden.
    */
   #fillGaps(): void {
     const held = new Map(
@@ -205,8 +220,10 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
           ...(choice === undefined ? [] : [said]),
         ];
       } else {
-        const label = choice === undefined ? this.#emptyLabel : said;
-        gap.shown.ariaLabelledByElements = label === content ? null : [label];
+        gap.shown.ariaLabelledByElements = [
+          gap.place,
+          choice === undefined ? this.#emptyLabel : said,
+        ];
       }
     }
   }
@@ -233,7 +250,7 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
           <slot name="passage"></slot>
         </div>
       </div>
-      <slot name="empty"></slot>
+      <slot name="labels"></slot>
       ${this.messagesTemplate()}`;
   }
 }

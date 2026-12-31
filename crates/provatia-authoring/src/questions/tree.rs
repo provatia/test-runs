@@ -10,7 +10,7 @@ use provatia_qti::{DocumentError, StandardTemplate, as_seen, case_folded, parse_
 use thiserror::Error;
 
 use super::direction::is_right_to_left;
-use super::typed::as_typed;
+use super::typed::{TAKES_NUMBER, as_typed, without_stop};
 use super::{catalogs, spoken};
 
 /// The namespace of the documents.
@@ -403,7 +403,8 @@ pub(super) fn unless_lost<T>(
 /// it, does not hold, and what it holds beside it, each once.
 ///
 /// `platform/questions` lists what makes no difference, under "Documents
-/// that say the same" and "What an item need not state".
+/// that say the same", "What an item need not state", and "Field for a number
+/// with decimals".
 fn obstacles(held: &Element, written: &Element) -> Vec<Obstacle> {
     let [mut held, mut written] = [held, written].map(Element::clone);
     for item in [&mut held, &mut written] {
@@ -490,7 +491,7 @@ fn simplify(element: &mut Element) {
                 .filter_map(Node::element_mut)
                 .flat_map(|entry| &mut entry.attributes);
             for (_, key) in attributes.filter(|(name, _)| name == "map-key") {
-                *key = case_folded(&as_typed(key));
+                *key = case_folded(without_stop(&as_typed(key)));
             }
         }
         "qti-mapping" => {
@@ -671,6 +672,8 @@ fn compare_attributes(held: &Element, written: &Element, found: &mut Vec<Obstacl
         if held.attribute(name).is_some()
             || default(name).is_some_and(|default| same_value(value, default))
             || (held.name == "qti-outcome-declaration" && name == "normal-maximum")
+            // The patterns that score its response say the same.
+            || name == TAKES_NUMBER.0
         {
             continue;
         }

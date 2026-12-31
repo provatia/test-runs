@@ -5,6 +5,7 @@ import {
 } from "@provatia/browser-testing/shadow-roots";
 import type { ResponseId, SaveId } from "@provatia/kernel-client";
 import {
+  giveBreakBack,
   resumeAttempt,
   suspendAttempt,
 } from "@provatia/kernel-testing/management";
@@ -36,6 +37,8 @@ import {
 const ANSWER = "Twenty-two kilometres";
 
 const ON_BREAK = "You are on a break. Your time stands still.";
+
+const OVER = "Your break is over. The time of the test is running.";
 
 /** Presses the control of `element` that takes a break, once it is shown. */
 async function takeBreak(element: HTMLElement): Promise<void> {
@@ -109,8 +112,11 @@ test("a candidate who is granted no breaks meets no control and no text of one",
   expect(held(element)).not.toMatch(/break/i);
 });
 
-/** player/shell#Attempt suspended by the invigilator during a break */
-test("a client that suspends an attempt on a break takes it over: the player shows it suspended, offers no return, and shows the question once it resumes", async () => {
+/**
+ * player/shell#Attempt suspended by the invigilator during a break
+ * player/shell#Break that a pause ended
+ */
+test("a client that suspends an attempt on a break takes it over: the player shows it suspended, offers no return, and says that the break is over once it resumes, the question hidden until the candidate asks for it", async () => {
   const { attempt, candidateSessionToken } =
     await commands.startAttemptWithBreaks();
   const element = placePlayer(candidateSessionToken);
@@ -121,9 +127,42 @@ test("a client that suspends an attempt on a break takes it over: the player sho
     .poll(() => noticesOf(element))
     .toEqual([ENGLISH.strings.notices.suspended]);
   expect(offersReturn(element)).toBe(false);
+  expect(headingOf(element)).toBeUndefined();
+  expect(held(element)).not.toContain("volcano");
   await resumeAttempt(attempt);
+  await expect.poll(() => headingOf(element)).toBe(OVER);
+  await expect.poll(() => focusedElement()?.localName).toBe("h2");
+  // It would stand for 6 seconds.
+  expect(noticesOf(element)).toEqual([]);
+  expect(held(element)).not.toContain("volcano");
+  (await whenShown(element, '[part="return"]')).click();
   await whenShown(element, "textarea");
   expect(offersReturn(element)).toBe(false);
+  expect(noticesOf(element)).toEqual([]);
+});
+
+/** player/shell#Break given back after a pause */
+test("a break given back after a pause stands there again, from which the candidate returns, and no notice says that they can go on", async () => {
+  const { attempt, candidateSessionToken } =
+    await commands.startAttemptWithBreaks(600);
+  const element = placePlayer(candidateSessionToken);
+  await takeBreak(element);
+  await expect.poll(() => headingOf(element)).toBe(ON_BREAK);
+  await suspendAttempt(attempt);
+  await expect
+    .poll(() => noticesOf(element))
+    .toEqual([ENGLISH.strings.notices.suspended]);
+  await giveBreakBack(attempt);
+  await expect.poll(() => headingOf(element)).toBe(ON_BREAK);
+  await expect.poll(() => focusedElement()?.localName).toBe("h2");
+  expect(onScreen(element, ".left")).toMatch(
+    /^(10:00|09:[45]\d) of break time left$/,
+  );
+  // Each notice would stand for 6 seconds.
+  expect(noticesOf(element)).toEqual([]);
+  (await whenShown(element, '[part="return"]')).click();
+  await whenShown(element, "textarea");
+  expect(noticesOf(element)).toEqual([]);
 });
 
 /** player/shell#Limit reached with the candidate away */
@@ -131,7 +170,8 @@ test(
   "at the limit the player says that the break is over and the time runs, and shows the question once the candidate asks for it",
   { timeout: LIMIT_TEST_MILLISECONDS },
   async () => {
-    const { candidateSessionToken } = await commands.startAttemptWithBreaks(4);
+    const { attempt, candidateSessionToken } =
+      await commands.startAttemptWithBreaks(4);
     let questions = 0;
     interceptRequests(isForItem, async (send) => {
       const answer = await send();
@@ -146,7 +186,7 @@ test(
       .toContain("The last minute of your break time has begun.");
     await expect
       .poll(() => headingOf(element), { timeout: LIMIT_WAIT_MILLISECONDS })
-      .toBe("Your break is over. The time of the test is running.");
+      .toBe(OVER);
     await expect
       .poll(() => onScreen(element, ".left") ?? "", {
         timeout: LIMIT_WAIT_MILLISECONDS,
@@ -157,6 +197,18 @@ test(
     // The question has come again, and waits for the candidate.
     await expect.poll(() => questions).toBe(2);
     await new Promise(requestAnimationFrame);
+    expect(held(element)).not.toContain("volcano");
+
+    // So it does through a pause that comes meanwhile.
+    await suspendAttempt(attempt);
+    await expect
+      .poll(() => noticesOf(element))
+      .toEqual([ENGLISH.strings.notices.suspended]);
+    expect(held(element)).not.toContain("volcano");
+    expect(offersReturn(element)).toBe(false);
+    await resumeAttempt(attempt);
+    await expect.poll(() => headingOf(element)).toBe(OVER);
+    expect(noticesOf(element)).toEqual([]);
     expect(held(element)).not.toContain("volcano");
     (await whenShown(element, '[part="return"]')).click();
     await whenShown(element, "textarea");
@@ -177,9 +229,7 @@ test("a break that a client ends leaves the question hidden until the candidate 
   await takeBreak(element);
   await expect.poll(() => headingOf(element)).toBe(ON_BREAK);
   await resumeAttempt(attempt);
-  await expect
-    .poll(() => headingOf(element))
-    .toBe("Your break is over. The time of the test is running.");
+  await expect.poll(() => headingOf(element)).toBe(OVER);
   expect(held(element)).not.toContain("volcano");
   (await whenShown(element, '[part="return"]')).click();
   await whenShown(element, "textarea");
@@ -226,6 +276,34 @@ test("a break asked for without a connection is told as not started and the time
   const client = await candidateClient(candidateSessionToken);
   expect((await client.state()).state).toBe("in_progress");
   expect(breaks).toBe(0);
+});
+
+/** player/shell#Break asked for that a pause came before */
+test("a break asked for that a pause comes before does not start, which the control says, with the question still there", async () => {
+  const { attempt, candidateSessionToken } =
+    await commands.startAttemptWithBreaks();
+  const element = placePlayer(candidateSessionToken);
+  await whenShown(element, '[part="break"]');
+  interceptRequests(
+    ({ url }) => url.endsWith("/break"),
+    () => Promise.reject(new TypeError("Failed to fetch")),
+  );
+  await takeBreak(element);
+  await expect
+    .poll(() => textOf(element, '[part="break"]'))
+    .toBe("Cancel the break");
+  await suspendAttempt(attempt);
+  const told = () => textOf(element, '[data-notice="overtaken"]');
+  await expect.poll(told).toContain("Your break did not start");
+  await resumeAttempt(attempt);
+  await expect
+    .poll(() => noticesOf(element))
+    .toContain(ENGLISH.strings.notices.resumed);
+  expect(told()).toContain("Your break did not start");
+  await whenShown(element, "textarea");
+  expect(textOf(element, '[part="break"]')).toBe("Take a break");
+  const client = await candidateClient(candidateSessionToken);
+  expect((await client.state()).state).toBe("in_progress");
 });
 
 /** player/shell#Return asked for without a connection */
@@ -314,6 +392,43 @@ test("a recording played once goes on from where a break stopped it, and counts 
     PLAYS: { base: { integer: 1 } },
   });
 });
+
+/** player/rendering#Pause during the break of a recording played once */
+test.each([
+  { back: "gives the break back", goOn: giveBreakBack, heading: ON_BREAK },
+  { back: "ends the break", goOn: resumeAttempt, heading: OVER },
+])(
+  "a recording played once goes on from where a break stopped it, and counts one play, where a pause comes into the break and $back",
+  async ({ goOn, heading }) => {
+    const { attempt, candidateSessionToken } =
+      await commands.startAttemptWithBreaks(600);
+    await moveTo(candidateSessionToken, "ONCE");
+    const element = placePlayer(candidateSessionToken);
+    const media = (await whenShown(element, "audio")) as HTMLAudioElement;
+    await userEvent.click(await whenShown(element, "[data-play]"));
+    await expect.poll(() => media.currentTime).toBeGreaterThan(1);
+    await takeBreak(element);
+    await expect.poll(() => headingOf(element)).toBe(ON_BREAK);
+    await expect.poll(() => media.paused).toBe(true);
+    const reached = media.currentTime;
+
+    await suspendAttempt(attempt);
+    await expect
+      .poll(() => noticesOf(element))
+      .toEqual([ENGLISH.strings.notices.suspended]);
+    await goOn(attempt);
+    await expect.poll(() => headingOf(element)).toBe(heading);
+    (await whenShown(element, '[part="return"]')).click();
+    const back = (await whenShown(element, "audio")) as HTMLAudioElement;
+    await expect.poll(() => back.currentTime).toBeCloseTo(reached, 1);
+    await userEvent.click(await whenShown(element, "[data-play]"));
+    await expect.poll(() => back.currentTime).toBeGreaterThan(reached + 0.2);
+    const client = await candidateClient(candidateSessionToken);
+    expect((await client.item()).responses).toMatchObject({
+      PLAYS: { base: { integer: 1 } },
+    });
+  },
+);
 
 /** player/rendering#Page loaded anew during a break */
 test.each([

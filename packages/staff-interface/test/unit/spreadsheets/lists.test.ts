@@ -7,7 +7,7 @@ import {
   readList,
 } from "../../../src/spreadsheets/lists.ts";
 import { writeWorkbook } from "../../../src/spreadsheets/workbook.ts";
-import { savedWorkbook } from "./saved.ts";
+import { MAIN, savedWorkbook } from "./saved.ts";
 
 const COLUMNS: readonly ListColumn[] = [
   {
@@ -18,12 +18,14 @@ const COLUMNS: readonly ListColumn[] = [
     isAccepted: (content) => content !== "",
     isRequired: true,
   },
+  { id: "name", headings: ["Nama"], rule: "a name" },
   { id: "score", headings: ["Nilai SKD"], rule: "0 to 550" },
   {
     id: "groups",
     headings: ["Groups", "Grup"],
     otherHeadings: ["Kelas"],
     rule: "names",
+    isOfSeveral: true,
   },
 ];
 
@@ -31,6 +33,10 @@ const WORDS: ListWords = {
   missing: "needed",
   once: "once",
   alsoAt: (row) => `also in ${String(row)}`,
+  shortened: "shortened",
+  formulaError: "no error",
+  date: "no date",
+  broken: "broken",
   quote: "quoted",
 };
 
@@ -183,7 +189,10 @@ test("the sheets beside the first are not read either", async () => {
   expect(unread).toEqual([{ kind: "sheet", name: "X-2" }]);
 });
 
-/** platform/staff-interface/actions#One heading twice */
+/**
+ * platform/staff-interface/actions#One heading twice
+ * platform/staff-interface/actions#Long number in separated values
+ */
 describe("a list is refused, by its place, what stands there, and what may, for", () => {
   test.each([
     [
@@ -202,6 +211,27 @@ describe("a list is refused, by its place, what stands there, and what may, for"
       ],
     ],
     [
+      "a number that a spreadsheet shortened, in English or Indonesian",
+      'Nomor\n3.27301E+15\n"3,27301E+15"\n3273010101010001\n',
+      [
+        [2, "Nomor", "3.27301E+15", "shortened"],
+        [3, "Nomor", "3,27301E+15", "shortened"],
+      ],
+    ],
+    [
+      "the error of a formula, and nothing else that begins as one",
+      "Nomor,Grup\n#N/A,\nP001,#REF!\n#DIV/0!,\n#1,#JUARA!\nP002,Err:502\nP003,#ERROR!\nP004,#SPILL!\nP005,#GETTING_DATA\n",
+      [
+        [2, "Nomor", "#N/A", "no error"],
+        [3, "Grup", "#REF!", "no error"],
+        [4, "Nomor", "#DIV/0!", "no error"],
+        [6, "Grup", "Err:502", "no error"],
+        [7, "Grup", "#ERROR!", "no error"],
+        [8, "Grup", "#SPILL!", "no error"],
+        [9, "Grup", "#GETTING_DATA", "no error"],
+      ],
+    ],
+    [
       "a double quote out of its place",
       'Nomor\nP001\n"P0"02\n',
       [[3, "", '"', "quoted"]],
@@ -216,6 +246,119 @@ describe("a list is refused, by its place, what stands there, and what may, for"
       ]),
     ).toEqual(faults);
   });
+});
+
+/** platform/staff-interface/actions#Long number in a workbook */
+test("a number of more digits than a spreadsheet keeps is refused where it stands, and not one of as many", async () => {
+  const workbook = await savedWorkbook(
+    '<row r="1"><c r="A1" t="inlineStr"><is><t>Nomor</t></is></c></row><row r="2"><c r="A2"><v>327301010101000</v></c></row><row r="3"><c r="A3"><v>3273010101010000</v></c></row><row r="4"><c r="A4" t="inlineStr"><is><t>3273010101010001</t></is></c></row>',
+    {},
+  );
+  const { rows, faults } = await readList(
+    workbook,
+    COLUMNS,
+    "reference",
+    WORDS,
+  );
+  expect(rows.map(({ cells }) => cells["reference"])).toEqual([
+    "327301010101000",
+    "3.27301E+15",
+    "3273010101010001",
+  ]);
+  expect(faults.map(({ row, accepted }) => [row, accepted])).toEqual([
+    [3, "shortened"],
+  ]);
+});
+
+/** platform/staff-interface/actions#Error of a formula in a workbook */
+test("the error of a formula in a workbook is refused in any column that is read", async () => {
+  const text = (at: string, words: string) =>
+    `<c r="${at}" t="inlineStr"><is><t>${words}</t></is></c>`;
+  const error = (at: string, shown: string) =>
+    `<c r="${at}" t="e"><f>A9</f><v>${shown}</v></c>`;
+  const workbook = await savedWorkbook(
+    `<row r="1">${text("A1", "Nomor")}${text("B1", "Grup")}${text("C1", "Paraf")}</row><row r="2">${error("A2", "#N/A")}</row><row r="3">${text("A3", "P002")}${error("B3", "#REF!")}</row><row r="4">${text("A4", "P003")}${error("C4", "#SPILL!")}</row>`,
+    {},
+  );
+  const { faults } = await readList(workbook, COLUMNS, "reference", WORDS);
+  expect(faults).toEqual([
+    { row: 2, column: "Nomor", content: "#N/A", accepted: "no error" },
+    { row: 3, column: "Grup", content: "#REF!", accepted: "no error" },
+  ]);
+});
+
+/** platform/staff-interface/actions#Two numbers that look the same */
+test("a cell is read as a reader sees it, and two numbers that look the same are one", async () => {
+  const { rows, faults } = await read(
+    "Nomor;Nilai\u{A0}SKD;Grup\n8002;39\u{200B}8;Kelas\u{A0}12\n80\u{200B}02;;\n80\u{200E}02;;\n",
+  );
+  expect(rows[0]?.cells).toEqual({
+    reference: "8002",
+    score: "398",
+    groups: "Kelas 12",
+  });
+  expect(faults.map(({ row, accepted }) => [row, accepted])).toEqual([
+    [3, "also in 2"],
+    [4, "also in 2"],
+  ]);
+});
+
+/** platform/staff-interface/actions#Lines within a cell */
+test("lines within a cell are read as one, but among groups, whose bounds they leave open", async () => {
+  const { rows, faults } = await read(
+    'Nomor,Nama,Grup\n8002,"Siti\r\nAminah","Kelas 12;\nPagi\n"\n8003,"Dewi \tLestari\n","XII IPA 1\nPagi"\n8004,Ani,"Pagi; XII\tIPA 1"\n',
+  );
+  expect(rows.map(({ cells }) => [cells["name"], cells["groups"]])).toEqual([
+    ["Siti Aminah", "Kelas 12; Pagi"],
+    ["Dewi Lestari", "XII IPA 1 Pagi"],
+    ["Ani", "Pagi; XII IPA 1"],
+  ]);
+  expect(faults).toEqual([
+    { row: 3, column: "Grup", content: "XII IPA 1 Pagi", accepted: "broken" },
+    { row: 4, column: "Grup", content: "Pagi; XII IPA 1", accepted: "broken" },
+  ]);
+});
+
+/** platform/staff-interface/actions#Class that a spreadsheet took for a date */
+test("a date of a workbook is refused in any column that is read, whatever program wrote it", async () => {
+  const text = (at: string, words: string) =>
+    `<c r="${at}" t="inlineStr" s="1"><is><t>${words}</t></is></c>`;
+  // The styles by their places: a date by its number, or as other programs
+  // spell it; a duration; what looks like one; and none.
+  const formats = [
+    [16, undefined],
+    [164, "[$-421]dd\\/mm\\/yy;@"],
+    [165, "[h]:mm"],
+    [166, '"day "0'],
+    [0, undefined],
+  ] as const;
+  const styles = `<styleSheet ${MAIN}><numFmts>${formats
+    .map(([id, code]) =>
+      code === undefined
+        ? ""
+        : `<numFmt numFmtId="${String(id)}" formatCode="${code.replaceAll('"', "&quot;")}"/>`,
+    )
+    .join(
+      "",
+    )}</numFmts><cellXfs>${formats.map(([id]) => `<xf numFmtId="${String(id)}"/>`).join("")}</cellXfs></styleSheet>`;
+  const cells = [
+    ...formats.map((_, style) => `s="${String(style)}"><v>46029</v>`),
+    `t="d"><v>2026-01-07</v>`,
+    `s="0">`,
+  ];
+  const workbook = await savedWorkbook(
+    `<row r="1">${text("A1", "Nomor")}${text("B1", "Grup")}${text("C1", "Lahir")}</row>${cells
+      .map((cell, place) => {
+        const row = String(place + 2);
+        return `<row r="${row}">${text(`A${row}`, `P${row}`)}<c r="B${row}" ${cell}</c><c r="C${row}" s="0"><v>39000</v></c></row>`;
+      })
+      .join("")}`,
+    { "xl/styles.xml": styles },
+  );
+  const { faults } = await readList(workbook, COLUMNS, "reference", WORDS);
+  expect(
+    faults.map(({ row, column, accepted }) => [row, column, accepted]),
+  ).toEqual([2, 3, 4, 7].map((row) => [row, "Grup", "no date"]));
 });
 
 test.each([

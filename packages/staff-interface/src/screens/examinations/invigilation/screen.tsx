@@ -28,7 +28,7 @@ import {
 import { byName } from "../../../language/by-name.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
-import { Page, UnreadPage } from "../../../navigation/page.tsx";
+import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { currentTime } from "../../../time/current.ts";
 import { shownEnd, shownRemaining, shownWindow } from "../../../time/shown.ts";
@@ -38,7 +38,7 @@ import { OutagesNotice } from "../outages.tsx";
 import { QuitPassword } from "../quit-password.tsx";
 import { isUnassigned, type Reach } from "../reach.ts";
 import { filled, hoursOf, reportOf } from "../rooms/rooms.ts";
-import { Behind } from "./behind.tsx";
+import { Behind, UnreadObservation } from "./behind.tsx";
 import { CommonEnd } from "./common-end.tsx";
 import { Everyone } from "./everyone.tsx";
 import { TimeChoice } from "./give-time.tsx";
@@ -250,7 +250,7 @@ function Room({
   /** Acts on every attempt of the room `of`, or `""` for every room. */
   const intervene = async (
     operation: "suspension" | "resumption" | "time",
-    said: (count: number) => string,
+    said: (count: number, onBreak: number) => string,
     {
       body,
       undo,
@@ -273,7 +273,7 @@ function Room({
       },
     );
     if (done !== undefined) {
-      say(said(done.value.changed), undo);
+      say(said(done.value.changed, done.value.on_break), undo);
       setUnchanged(done.value.not_changed);
     }
     onChanged();
@@ -447,8 +447,8 @@ function Room({
                 variant="text"
                 onPress={() =>
                   intervene("suspension", words.pausedCount, {
-                    // It would let one go on who was paused, or on a break.
-                    undo: paused + onBreak === 0 ? resumeEveryone : undefined,
+                    // It would let one go on who was paused before.
+                    undo: paused === 0 ? resumeEveryone : undefined,
                   })
                 }
               >
@@ -636,7 +636,7 @@ export function Invigilation({
   const observed = useObservedRoom(id, room === "" ? undefined : room);
   if (examination.value === undefined || observed.value === undefined) {
     return (
-      <UnreadPage
+      <UnreadObservation
         title={areaStrings.invigilation.title}
         parent={{
           to: `/examinations/${id}`,

@@ -4,7 +4,7 @@ Fixtures, written from public 1EdTech documents only, against which Provatia's r
 
 ## Commands
 
-`check`, `run`, and `report` are commands of `cargo run --package provatia-conformance --`. Each reads the repository from its root and exits with status 1 when it fails.
+`check`, `run`, and `report` are commands of `cargo run --package provatia-conformance --`. Each reads the repository from its root and exits with status 1 when it fails. `scripts/check.sh` runs none of them, since `check` reads the [fetched sources](#fetched-sources), which a fresh clone lacks: whoever changes `conformance/`, [its interpretations](interpretations.md) included, runs `check` and `run` before handing over, as CI does after.
 
 | Command | Does | Fails when |
 |---|---|---|
@@ -114,6 +114,7 @@ An item may carry these beside what QTI defines. Each is an extension the XSD ad
 |---|---|---|---|---|
 | `data-questions` | `qti-assessment-item` | How many questions the item stands for, 0 to 999 | Counts the item as one question | INT-124 |
 | `data-length-hint` | `qti-text-entry-interaction` with an `expected-length` of 1 to 20 | `dashes` | Shows no dashes for the characters missing | INT-123 |
+| `data-takes` | `qti-text-entry-interaction` bound to a string | `number` | Records any text, and says of none that it is no number | INT-161 |
 | `data-counter-unit` | `qti-extended-text-interaction` of the class `qti-counter-up` | `words` | Counts characters | INT-098 |
 | `data-clipboard` | `qti-extended-text-interaction` | `interaction` | Lets text be pasted into the answer from outside, and copied out of it | INT-098 |
 | `data-least-words`, `data-greatest-words` | `qti-extended-text-interaction` | A whole number of words | Shows the same: Provatia's player shows neither | INT-120 |
@@ -412,6 +413,8 @@ A fixture counts at the lowest level that requires every feature it carries, and
 `report` writes the same report of a player's verdicts on the rendering fixtures. The rendering fixtures' run writes the verdicts with the reporter `packages/player-components/test/rendering/conformance-verdicts.ts`, beside Vitest's default reporter, which shows each failure in full: a line for each rendering fixture, as passed, or as failed with the first line of the first failure of its tests in any modality.
 
 CI writes both reports of Provatia's own, and fails unless every fixture passed. That is not the whole of the Advanced level, which Provatia does not claim: the level requires `I-19`, the shared interaction vocabulary, in full, and the player leaves out what [Shared vocabulary](../docs/player.md#shared-vocabulary) names, each with its reason. No fixture asks for it, nor for the labels of choices, such as those of `qti-labels-upper-alpha`.
+
+Nor does Provatia do what section 3 of the guide asks of every certified application, "to ignore or remove the unsupported data": it refuses a package with a part that it does not support whole, with the file and the reason, since a question without that part would be another question.
 
 `S-0`, which the Basic level requires, counts at the Advanced one, since a section document reaches a session through a reference, `S-9`. `P-7`, which the Advanced level requires, counts at none, since the fields of its metadata are elective, `M-1` to `M-10`.
 

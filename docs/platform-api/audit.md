@@ -14,7 +14,9 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?action=examination.publish" | jq 
 { "action": "examination.publish", "resource": "exm_01mabnsjkre4ws4yawmnfhkjm9" }
 ```
 
-A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for an outcome a CAT engine left out, and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, so a client that follows the trail reads those minutes again.
+A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for an outcome a CAT engine left out, and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, and that of an import 12 to 13, so a client that follows the trail reads those minutes again.
+
+The records `examination.update`, `entry.set_additional_time`, `entry.set_context`, `staff.update`, `organization.set_photo_retention`, and `organization.set_examination_retention` have `changes` too: each field changed, as a JSON Pointer, and of a time, a number, or a choice its value `before` and `after`, either left out where there was none. An end moved by half an hour is `{"field": "/ends_at", "before": "2027-01-11T03:00:00Z", "after": "2027-01-11T03:30:00Z"}`, and twice the time of an hour for one candidate `{"field": "/additional_seconds/P1", "after": 3600}`. A title, the name of a room, a context variable, and any other text are named alone, since a person may be named in them, and so is any list but the rooms and the scheduled test parts. Of these, one that is gone stands at its place before the change, `{"field": "/rooms/0", "before": {"opens_at": …, "closes_at": …}}`, one that is new at its place after it, with `after`, either without times where it has none of its own, and what changed of one that stayed at its place after, `{"field": "/rooms/1/closes_at", …}`, whatever its place was. A room renamed stayed, and `{"field": "/rooms"}` alone says that only their order changed. A score from elsewhere that an entry is given is named by its outcome alone, as `{"field": "/outcomes/SKD"}`: the [record of the entry](events.md) holds what it was, and goes with the entry. Of a staff member the roles alone are told, `{"field": "/roles", "before": ["invigilator"], "after": ["administrator", "invigilator"]}`, and not the display name, nor what they are assigned to. The record `content.delete` has the QTI identifier of what is gone, as `{"field": "/qti_identifier", "before": "mars"}`.
 
 `actor`, `action`, and `resource` limit the list to the records with that value, and `from` and `to`, each an RFC 3339 time, to those recorded at `from` or later and before `to`. Rina's records of the last hour:
 
@@ -75,7 +77,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Examination closed | `examination.close`, when a request asked for it | `examination.closed`, and `entry.refused` or `entry.completed` for each entry that waits, or is admitted with no open attempt |
 | End of admission | | `entry.refused` for each entry that waits, or is admitted, with no open attempt |
 | Examination rescored | `examination.rescore`, when the kernel accepts it; `examination.annul_item`, of the examination and of the question, for one annulled | `examination.rescored`, when it has ended, with each rescoring so far |
-| Key in doubt said to be right | `examination.confirm_key`, of the examination and of the question | |
+| Key in doubt said to be right | `examination.confirm_key`, of the examination and of the version of the question | |
 | Cohort scores computed again on request | `examination.compute_cohort_scores` | |
 | Access codes disclosed, or one replaced | `examination.disclose_access_codes`, `entry.replace_access_code` | `entry.refused` when the replacement changed the entry's state |
 | Start code released, the first time or after the loss of the key | `examination.release_start_code` | |
@@ -89,7 +91,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Entry withdrawn, reinstated | `entry.withdraw`, `entry.reinstate` | `entry.withdrawn`, `entry.reinstated` |
 | Entry moved to another examination | `entry.move` | `entry.withdrawn`, and `entry.added` for the entry added |
 | Report of an examination signed | `examination.sign_report` | |
-| Context values, additional seconds, or room of an entry changed | `entry.update` | |
+| Context values, additional seconds, or room of an entry changed | `entry.set_context`, `entry.set_additional_time`, `entry.set_room`, one for each of them that changed | |
 | Examination suspended until it is resumed, and resumed, whether anybody writes or not | `examination.suspend`, `examination.resume` | |
 | Attempt | `attempt.suspend`, `attempt.resume`, `attempt.grant_time` | `attempt.suspended`, `attempt.resumed`, `attempt.time_granted` |
 | Attempt terminated | `attempt.terminate` | `attempt.terminated`, and `entry.completed`, as for any attempt completed |

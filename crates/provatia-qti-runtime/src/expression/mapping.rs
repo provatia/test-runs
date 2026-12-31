@@ -76,7 +76,8 @@ impl Mapping {
         }
     }
 
-    /// The index of the first entry whose key matches `single`.
+    /// The index of the first entry whose key matches `single` (interpretation
+    /// INT-159).
     fn entry(&self, single: &Single) -> Option<usize> {
         let exact = single.match_key();
         let folded = match single {

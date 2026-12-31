@@ -180,7 +180,7 @@ async fn a_draft_counts_a_candidate_who_loses_additional_time_at_its_end() {
 #[tokio::test]
 async fn a_draft_counts_additional_time_by_the_test_parts_each_candidate_takes() {
     let (instance, session, _) = signed_in(&[Role::Administrator]).await;
-    let (path, records) = draft(&instance, &session, &subjects(true), 4).await;
+    let (path, records) = draft(&instance, &session, &subjects(&[]), 4).await;
     for (record, factor) in records.iter().zip([2.0, 1.5]) {
         give(&instance, &session, record, &multiplying(factor)).await;
     }
@@ -464,7 +464,7 @@ async fn a_resumption_of_everyone_leaves_a_candidate_on_their_break() {
 
 /// platform/invigilation#Fire alarm during a break
 #[tokio::test]
-async fn a_suspension_of_everyone_holds_a_candidate_on_a_break_until_the_resumption() {
+async fn a_resumption_of_everyone_gives_back_the_break_that_their_suspension_took_over() {
     let (published, away) = writing(3).await;
     away.leave("break-1").await;
 
@@ -474,17 +474,40 @@ async fn a_suspension_of_everyone_holds_a_candidate_on_a_break_until_the_resumpt
         (status, code),
         (StatusCode::CONFLICT, json!("attempt_suspended"))
     );
-    assert_eq!(first_attempt(&published).await.get("break"), None);
+    let held = first_attempt(&published).await;
+    assert_eq!(
+        (held.get("break"), &held["break_held"]),
+        (None, &json!(true))
+    );
+    let seconds = |attempt: &Value| attempt["remaining_times"][0]["seconds"].as_f64();
+    // A second suspension finds everyone suspended.
+    assert_eq!(changed(&published, "suspension").await, json!(0));
     // Time that the kernel would count, whose clock the suite cannot move.
     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    assert_eq!(changed(&published, "resumption").await, json!(3));
+    let resumed: Value = published.act("resumption").await.json();
+    assert_eq!(
+        resumed,
+        json!({ "changed": 3, "on_break": 1, "not_changed": [] })
+    );
 
-    assert_eq!(first_attempt(&published).await["state"], "in_progress");
-    let left = away.leave("break-2").await["breaks"]["seconds_left"].as_f64();
+    let given_back = first_attempt(&published).await;
+    assert_eq!(
+        (&given_back["suspension_reason"], &given_back["break_held"]),
+        (&json!("break"), &json!(false))
+    );
+    assert_eq!(seconds(&given_back), seconds(&held));
+    let left = given_back["break"]["seconds_left"].as_f64();
     assert!(
         left.is_some_and(|left| left > 358.0),
         "the 2 seconds of the suspension count as no break: {left:?}"
     );
+    let again: Value = published.act("resumption").await.json();
+    assert_eq!(
+        again,
+        json!({ "changed": 0, "on_break": 0, "not_changed": [] })
+    );
+    assert_eq!(away.come_back("break-1").await.0, StatusCode::OK);
+    assert_eq!(first_attempt(&published).await["state"], "in_progress");
 }
 
 /// platform/invigilation#Candidate held after a break
@@ -505,7 +528,10 @@ async fn an_invigilator_ends_a_break_or_holds_the_candidate_after_it() {
     );
     let attempt = first_attempt(&published).await;
     assert_eq!(attempt["state"], "suspended");
-    assert_eq!(attempt.get("break"), None);
+    assert_eq!(
+        (attempt.get("break"), &attempt["break_held"]),
+        (None, &json!(true))
+    );
     assert_eq!(time_left(&attempt), at_the_start);
     published.act(&format!("{entry}/resumption")).await;
     assert_eq!(first_attempt(&published).await["state"], "in_progress");
