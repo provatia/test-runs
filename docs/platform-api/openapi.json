@@ -28535,7 +28535,7 @@
           },
           "penalty": {
             "$ref": "#/components/schemas/CandidatePenalty",
-            "description": "Where a wrong answer can take points away, by the version of the test\nthat gives the results; absent where the documents of the questions show\nthat none does, or the kernel does not describe the test within 1\nsecond."
+            "description": "Where a wrong answer can take points away, and whether a question left\nunanswered can, by the version of the test that gives the results, with\nthe questions that it holds: one that a rescoring corrected alone is told\nas it was. Absent where the test and its questions show that neither\ndoes, or the kernel does not describe the test within 1 second."
           },
           "questions": {
             "type": "integer",
@@ -28732,22 +28732,27 @@
       },
       "CandidatePenalty": {
         "type": "object",
-        "description": "Where a wrong answer to a question of an attempt can take points away.",
+        "description": "Where a wrong answer to a question of an attempt can take points away, and\nwhether a question left unanswered can.",
         "required": [
+          "wrong_answer",
           "sections",
-          "spares_blanks"
+          "no_answer"
         ],
         "properties": {
+          "no_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a question left unanswered takes."
+          },
           "sections": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The titles of the test parts, and of the sections of others, that hold\nsuch a question; none where each one with a question does, where the\nrules of a question do not show what a wrong answer costs, and where\ncandidates see no title of a place that holds one."
+            "description": "The titles of the test parts, and of the sections of others, that hold\na question of which a wrong answer takes points; that of a section whose\ntitle another has too, with the title of its part. None where each one\nwith a question holds such a question, where `wrong_answer` is not\n`points`, and where candidates see no title that tells a place from the\nothers."
           },
-          "spares_blanks": {
-            "type": "boolean",
-            "description": "Whether a question left without an answer takes none away."
+          "wrong_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a wrong answer takes."
           }
         }
       },
@@ -29724,6 +29729,15 @@
         "type": "string",
         "description": "The identifier of a correction.",
         "pattern": "^cor_[0-7][0-9a-hjkmnp-tv-z]{25}$"
+      },
+      "Cost": {
+        "type": "string",
+        "description": "What an answer takes from the score.\n\n- `nothing`: Nothing.\n- `not_shown`: Perhaps points: the rules of a question or of the test hold what\n  can take some, and do not show when they do.\n- `points`: Points.",
+        "enum": [
+          "nothing",
+          "not_shown",
+          "points"
+        ]
       },
       "CountedOption": {
         "type": "object",
