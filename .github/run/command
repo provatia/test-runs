@@ -1,0 +1,52 @@
+plain() { sed 's/\x1b\[[0-9;]*m//g'; }
+if [ "$SHARD" = 1 ]; then
+  cargo clippy --locked -p provatia-platform --all-targets -- -D warnings > /tmp/clippy.log 2>&1; echo "clippy ended with $?"; grep -E "^(error|warning)" -A4 /tmp/clippy.log | head -20
+  cargo run --locked --package provatia-platform -- openapi > /tmp/generated.json 2>/tmp/generated.log || tail -5 /tmp/generated.log
+  diff /tmp/generated.json docs/platform-api/openapi.json && echo "the description is the generated one"
+  cargo test --locked -p provatia-platform --lib -- access_needs supports 2>&1 | grep -E "^test |^test result|^error|panicked" | cut -c1-200
+  cargo test --locked -p provatia-platform --test platform -- openapi candidates:: examinations::supports examinations::offered 2>&1 | grep -E "FAILED|^test result|^error|panicked|supports|access_needs|description" | cut -c1-200
+  python3 -I - <<'PY'
+p="crates/provatia-platform/src/examinations/supports.rs"
+t=open(p).read(); o=".filter(|member| !named.contains(&member.to_string()))"; assert t.count(o)==1
+open(p,"w").write(t.replace(o,".filter(|member| !named.contains(&member.to_string()) || member.to_string() == \"spoken\")"))
+PY
+  echo "== an offer is added beside the candidate's own"
+  cargo test --locked -p provatia-platform --lib -- supports 2>&1 | grep -E "FAILED|^test result|^error"
+elif [ "$SHARD" = 2 ]; then
+  scripts/check.sh code > /tmp/code.log 2>&1; echo "check.sh code ended with $?"
+  plain < /tmp/code.log | grep -E "budget|ELIFECYCLE|✖|error|FAIL|Tests |Totals" | grep -v "^the part" | cut -c1-220 | tail -40
+  scripts/test-with-kernel.sh pnpm --filter ./packages/player exec playwright test --project=code-budget 2>&1 | plain | grep -E "bytes compressed|passed|failed" | cut -c1-200
+else
+  { sudo apt-get install --yes --no-install-recommends pulseaudio && pulseaudio --start --exit-idle-time=-1; } > /tmp/sound.log 2>&1 && pulseaudio --check && echo "a sound device is there" || tail -5 /tmp/sound.log
+  pnpm --filter '@provatia/player...' build 2>&1 | grep -iE " error |failed" | head
+  V="pnpm --filter ./packages/player-components exec vitest run"
+  $V test/unit/content test/unit/accessibility test/unit/interactions/media-interaction.test.ts test/unit/shell/modal-feedback.test.ts test/recording 2>&1 | plain | grep -E "×|FAIL|Test Files|Tests |Error:" | cut -c1-220 | tail -40
+  scripts/test-with-kernel.sh pnpm --filter ./packages/player exec vitest run --project=kernel test/kernel/supports.test.ts test/kernel/recordings.test.ts test/kernel/breaks.test.ts 2>&1 | plain | grep -E "×|FAIL|Test Files|Tests |Error:" | cut -c1-220 | tail -20
+  cat > /tmp/breaks.py <<'PY'
+import re, subprocess, sys
+S="packages/player-components/src/content/media-start.ts"; R="packages/player-components/src/content/registry.ts"
+BREAKS=[
+("the only play may be started again","packages/player-components/src/interactions/media-interaction.ts","(this.#maxPlays === 0 || this.#plays < this.#maxPlays)","this.#maxPlays >= 0"),
+("the focus is passed on as a held recording plays",S,"      if (!isHeld) {\n","      if (true) {\n"),
+("the control goes as a held recording plays",S,"        this.#isShown\n","        this.#isWaiting\n"),
+("a press gives the control no focus",S,"(currentTarget as HTMLElement).focus();","void currentTarget;"),
+("the control stays once the focus left it",S,"@blur=${() => this.requestUpdate()}","@blur=${() => undefined}"),
+("the focus is lost as the recording ends",S,"        if (media.ended) {\n","        if (media.ended && !isHeld) {\n"),
+("a held recording with the browser's controls starts",R,"  if (isHeld) {\n","  if (isHeld && !media.controls) {\n"),
+]
+for name,path,old,new in BREAKS:
+    kept=open(path,encoding="utf-8").read()
+    assert kept.count(old)==1,(name,kept.count(old))
+    open(path,"w",encoding="utf-8").write(kept.replace(old,new))
+    try:
+        out=subprocess.run(["pnpm","exec","vitest","run","test/unit/content/held-recordings.test.ts"],cwd="packages/player-components",stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True).stdout
+    finally:
+        open(path,"w",encoding="utf-8").write(kept)
+    out=re.sub(r"\x1b\[[0-9;]*m","",out)
+    print("==",name)
+    for line in sorted(set(re.findall(r"^ FAIL .*|^ +Tests .*",out,re.M))): print(line[:210])
+    sys.stdout.flush()
+PY
+  python3 -I /tmp/breaks.py
+fi
+true
