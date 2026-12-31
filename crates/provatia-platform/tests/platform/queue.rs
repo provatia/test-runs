@@ -27,9 +27,11 @@ use provatia_platform::results::rescorings::{self, Replacement};
 use provatia_platform::results::{ranks, right_answers};
 use provatia_platform::staff::{self, NewStaffMember};
 use provatia_platform::worker::process_due;
-use provatia_service::Background;
 use provatia_service::transactions::Transaction;
-use provatia_service_testing::{FreezingProxy, StandIn, database_now, pass_time};
+use provatia_service::{Background, open_pool};
+use provatia_service_testing::{
+    Cut, CuttingProxy, FreezingProxy, StandIn, database_now, pass_time,
+};
 use reqwest::StatusCode;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
@@ -893,6 +895,25 @@ async fn a_claim_renewed_holds_its_row_for_as_long_again() {
     assert!(next().await.is_some(), "no worker claims the row");
 }
 
+#[tokio::test]
+async fn a_claim_is_renewed_after_a_renewal_whose_answer_was_lost() {
+    let database = PlatformDatabase::create().await;
+    let organization = database.store_organization("Northfield").await;
+    queue_now(&database.pool, organization, Kind::CohortScores).await;
+    let mut claim = claimed(&database.pool).await;
+    let (proxy, through) = CuttingProxy::before(database.url(), "BEGIN").await;
+    let pool = PgPool::connect(&through).await.expect("the pool opens");
+
+    for _ in 0..2 {
+        proxy.cut(Cut::AfterCommit);
+        let lost = queue::renew(&pool, &mut claim).await;
+        assert!(proxy.stop(), "the connection is lost");
+        lost.expect_err("the answer is lost");
+    }
+
+    assert!(queue::renew(&pool, &mut claim).await.expect("the row"));
+}
+
 /// platform/cohort-scoring#Mark during a computation that takes minutes
 #[tokio::test]
 async fn cohort_scores_hold_up_no_other_work_of_their_organisation() {
@@ -1169,6 +1190,46 @@ async fn queued_work_and_the_following_go_on_after_a_server_gone_without_closing
     })
     .await
     .expect("the work is processed and the event log followed within 2 minutes");
+}
+
+/// The database server goes as a computation waits on it. Another connection
+/// then renews its claim, for up to 30 minutes.
+///
+/// platform/operations#Database server replaced
+#[tokio::test]
+async fn a_computation_whose_server_went_without_closing_leaves_its_row_within_2_minutes() {
+    let database = PlatformDatabase::create().await;
+    let organization = database.store_organization("Northfield").await;
+    queue_now(&database.pool, organization, Kind::CohortScores).await;
+    let (proxy, url) = FreezingProxy::before(database.url()).await;
+    let mut holder = database.pool.begin().await.expect("the transaction opens");
+    sqlx::query("LOCK TABLE cohort_computations")
+        .execute(&mut *holder)
+        .await
+        .expect("the table is locked");
+    let pool = open_pool(&url, 8).await.expect("the pool opens");
+    let outbox = Database::open(pool).await.expect("an outbox");
+    let _worker = Background::start(process_due(outbox, kernel_at(KERNEL)));
+    wait_for_locks(&database.pool, 1).await;
+    proxy.freeze();
+    holder.rollback().await.expect("the table is released");
+    proxy.thaw();
+
+    tokio::time::timeout(Duration::from_secs(120), async {
+        let mut held = true;
+        while held {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            held = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT FROM queued_work
+                                WHERE kind = 'cohort_scores' AND failures = 0)",
+            )
+            .fetch_one(&database.pool)
+            .await
+            .expect("the row is read");
+        }
+    })
+    .await
+    .expect("the row is free for another try");
 }
 
 /// Four workers look 1,000 times each for a row of 10 organisations, hold what

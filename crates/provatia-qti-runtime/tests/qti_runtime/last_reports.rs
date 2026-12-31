@@ -568,3 +568,90 @@ fn a_last_report_answered_late_changes_no_outcome_a_later_section_has_set() {
         .expect("the report of A1 is owed");
     assert_eq!(estimate(&session, &content), (Some(0.9), false));
 }
+
+/// `adaptive-section/two-stages`, whose items have response processing where
+/// `processed`, and whose outcome processing sets `SUM` to the `POINTS` of its
+/// items, which none declares: the engine gave `q1` and `q2` 3 each, and the
+/// candidate answered both and `z1`, of the section after.
+fn with_points_of_the_engine(processed: bool) -> (TestContent, TestSession) {
+    let edited = test_with("adaptive-section/two-stages", |test| {
+        test.replace(
+            "<qti-test-part ",
+            r#"<qti-outcome-declaration identifier="SUM" cardinality="single" base-type="float"/>
+               <qti-test-part "#,
+        )
+        .replace(
+            "</qti-test-part>",
+            r#"</qti-test-part>
+               <qti-outcome-processing>
+                 <qti-set-outcome-value identifier="SUM">
+                   <qti-sum><qti-test-variables variable-identifier="POINTS"/></qti-sum>
+                 </qti-set-outcome-value>
+               </qti-outcome-processing>"#,
+        )
+    });
+    let item = item_with("adaptive-section/two-stages", |item| {
+        if processed {
+            return item;
+        }
+        let (before, _) = item
+            .split_once("<qti-response-processing")
+            .expect("the item has response processing");
+        format!("{before}</qti-assessment-item>")
+    });
+    let test = edited.test().clone();
+    let items = test
+        .item_refs()
+        .map(|reference| (reference.identifier.clone(), item.item().clone()))
+        .collect();
+    let content = TestContent::new(test, &BTreeMap::new(), items).expect("the test takes the item");
+
+    let points = |item| StageOutcomes {
+        items: BTreeMap::from([(
+            Identifier::from_static(item),
+            BTreeMap::from([(
+                Identifier::from_static("POINTS"),
+                VariableValue::Single(Single::Float(3.0)),
+            )]),
+        )]),
+        ..theta(0.4)
+    };
+    let s1 = Identifier::from_static("S1");
+    let mut session = TestSession::new(&content, at(0), 1);
+    session
+        .stage(&content, at(0), &s1, &identifiers(&["q1"]), theta(0.1))
+        .expect("q1 is in the pool");
+    answer(&mut session, &content, "q1");
+    session
+        .stage(&content, at(0), &s1, &identifiers(&["q2"]), points("q1"))
+        .expect("q2 is in the pool");
+    answer(&mut session, &content, "q2");
+    session
+        .stage(&content, at(0), &s1, &[], points("q2"))
+        .expect("the engine ends the section");
+    answer(&mut session, &content, "z1");
+    (content, session)
+}
+
+/// qti/test-processing#Lost outcome of a CAT engine
+#[test]
+fn a_sum_of_what_an_engine_gave_an_item_is_awaited_where_the_item_is_lost() {
+    let sum = Identifier::from_static("SUM");
+    for processed in [true, false] {
+        let (content, session) = with_points_of_the_engine(processed);
+        assert_eq!(unsettled(&session, &content), Vec::<&str>::new());
+        for (position, points, awaited) in [(0, 3.0, vec!["SUM"]), (2, 6.0, vec![])] {
+            let mut saved = session.save();
+            let item = saved.items.get_mut(&position).expect("the item is held");
+            item.session = Some(json!({ "version": 0 }));
+            let (ended, lost) =
+                TestSession::restore_ended(&content, &saved).expect("the test session restores");
+            assert_eq!(lost.len(), 1);
+            assert_eq!(
+                (ended.outcome(&sum), unsettled(&ended, &content)),
+                (Some(&VariableValue::Single(Single::Float(points))), awaited),
+                "the item at {position}, processed: {processed}"
+            );
+        }
+    }
+}
