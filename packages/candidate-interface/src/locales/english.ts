@@ -199,6 +199,7 @@ export const ENGLISH = {
     heading: (time: string) => `Your result of ${time}`,
     completedAt: (time: string) => `Completed on ${time}`,
     /** In the place of a value that rests on a score still awaited. */
+    corrected: (time: string) => `This result was corrected on ${time}.`,
     awaitsMark: "Awaiting a mark",
     awaitingMarks:
       "Some answers are still to be marked, so this result may change. The same code shows it later.",

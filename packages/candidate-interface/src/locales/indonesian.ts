@@ -175,6 +175,7 @@ export const INDONESIAN: Strings = {
     title: "Hasil Anda",
     heading: (time) => `Hasil Anda pada ${time}`,
     completedAt: (time) => `Selesai pada ${time}`,
+    corrected: (time) => `Hasil ini dikoreksi pada ${time}.`,
     awaitsMark: "Menunggu penilaian",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",

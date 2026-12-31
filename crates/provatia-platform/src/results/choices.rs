@@ -138,7 +138,9 @@ async fn offered(
         identifiers.contains(outcome)
             && (result.unsettled.iter()).all(|unsettled| unsettled.as_str() != outcome)
     });
-    let read = candidate_results(examination, (&versions, results), (vec![attempt], None)).pop();
+    // The scale of the cohort scores was computed without it.
+    let of = (vec![attempt], None);
+    let read = candidate_results(examination, (&versions, results), of, &[]).pop();
     Ok((read.ok_or_else(gone)?, scores))
 }
 

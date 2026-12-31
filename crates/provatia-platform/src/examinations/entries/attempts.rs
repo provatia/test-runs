@@ -228,6 +228,10 @@ pub(crate) struct CompletedAttempt {
     pub(crate) attempt: AttemptId,
     /// When the kernel started it.
     pub(crate) started_at: OffsetDateTime,
+    /// Whether a request terminated it, the measure for misconduct.
+    pub(crate) terminated: bool,
+    /// Whether the entry's results are released.
+    pub(crate) released: bool,
 }
 
 /// Every completed attempt the entries of `examination` that are not
@@ -238,14 +242,16 @@ pub(crate) async fn list_completed_attempts(
     examination: ExaminationId,
     entry: Option<EntryId>,
 ) -> Result<Vec<CompletedAttempt>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT attempt.entry_id, attempt.attempt_id, attempt.started_at
+    sqlx::query_as(concat!(
+        "SELECT attempt.entry_id, attempt.attempt_id, attempt.started_at, ",
+        terminated!("attempt"),
+        " AS terminated, entry.released_at IS NOT NULL AS released
          FROM entry_attempts AS attempt JOIN entries AS entry USING (organization_id, entry_id)
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
            AND attempt.completed_at IS NOT NULL
            AND attempt.chosen IS DISTINCT FROM 'cancelled'
            AND ($2 IS NULL OR entry.entry_id = $2)",
-    )
+    ))
     .bind(examination)
     .bind(entry)
     .fetch_all(transaction)
@@ -384,6 +390,22 @@ pub(crate) async fn list_answered_attempts(
     ))
     .bind(examination)
     .fetch_all(transaction)
+    .await
+}
+
+/// Whether an attempt of an entry of `examination`, of the organisation
+/// `transaction` acts for, has started.
+pub(crate) async fn load_any_started(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM entry_attempts
+                        JOIN entries USING (organization_id, entry_id)
+                        WHERE examination_id = $1)",
+    )
+    .bind(examination)
+    .fetch_one(transaction)
     .await
 }
 

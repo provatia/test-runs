@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use super::{
     AttemptResult, ItemProcessing, ItemResult, OutcomeScore, ResultStatus, RevisionChange,
-    RevisionReason,
+    RevisionReason, entity_tag,
 };
 use crate::api::problem::ApiError;
 use crate::attempts::recorded;
@@ -144,7 +144,7 @@ pub(super) fn recorded_of(
         .cloned()
         .collect();
     let outcome_processing_stopped = attempt.session.outcome_processing_stopped();
-    // An outcome may rest on a lost answer of an item that awaits nothing.
+    // An outcome may rest on the lost answer of an item that awaits nothing.
     let mut pending = !unsettled_outcomes.is_empty() || outcome_processing_stopped;
     let given = attempt.session.question_numbers(&attempt.record.content);
     let mut items = Scorings::new();
@@ -239,9 +239,8 @@ pub(super) enum StoredChange {
         explanation: Option<String>,
         scores: Vec<StoredScore>,
     },
-    /// The item versions a rescoring re-evaluated the item sessions against,
-    /// and the version of the test whose scoring the test, absent where that
-    /// stayed.
+    /// The versions of items that a rescoring put in place, and that of the
+    /// test, absent where the test's scoring stayed.
     Rescoring {
         replacements: Vec<StoredVersion>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -432,6 +431,7 @@ impl ResultRow {
             .transpose()?;
         let (items, unopened_items) = items.unzip();
         Ok(AttemptResult {
+            etag: entity_tag(self.attempt, self.revision),
             id: self.id,
             attempt: self.attempt,
             delivery: self.delivery,
