@@ -1,0 +1,1 @@
+if [ "$SHARD" = 1 ]; then cargo clippy --locked --all-targets --package provatia-platform --package provatia-kernel-client -- -D warnings; elif [ "$SHARD" = 2 ]; then cargo test --locked --no-fail-fast --package provatia-platform; else cargo test --locked --no-fail-fast --package provatia-kernel-client; fi
