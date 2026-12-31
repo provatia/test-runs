@@ -32,11 +32,11 @@ import { LocalizedElement } from "../localized-element.js";
 const TOLD_MILLISECONDS = 3_000;
 
 /**
- * How long the candidate is told that the connection is back. Chosen: time to
- * read one sentence unhurried, after which the save indicator still says
- * whether the answers are saved.
+ * How long the candidate is told that the connection is back, or a pause over.
+ * Chosen: time to read one sentence unhurried, after which the save indicator
+ * still says whether the answers are saved, and the clock that the time runs.
  */
-const ONLINE_MILLISECONDS = 6_000;
+const PASSED_MILLISECONDS = 6_000;
 
 /**
  * How long after the seconds of a minimum time the candidate is told that it
@@ -68,6 +68,21 @@ interface Notice {
  * kernel, and less than anybody grants.
  */
 const CHANGED_SECONDS = 30;
+
+/** A day, from which on a pause says nothing of the delivery's end. */
+const DAY_MINUTES = 1440;
+
+/**
+ * The minutes until the delivery's end, `seconds` away, that a pause says:
+ * above an hour in whole hours, above 10 minutes by five, and then each. It is
+ * announced as often as it changes, and never more than there is. Chosen, not
+ * measured.
+ */
+function minutesToClose(seconds: number): number {
+  const minutes = Math.ceil(seconds / MINUTE_SECONDS);
+  const step = minutes > 60 ? 60 : minutes > 10 ? 5 : 1;
+  return minutes - (minutes % step);
+}
 
 /** The minutes from which on the seconds of a time that changed are left out. */
 const ROUNDED_MINUTES = 10;
@@ -148,6 +163,8 @@ export interface LostComment {
  * - that the connection is gone, once it has been for 3 seconds, what becomes
  *   of their answers and of what they asked for, or that the time is up
  *   without it, and that it is back;
+ * - that the test is too busy to take a request, or the service behind it is
+ *   suspended, for as long as either lasts;
  * - that what they asked for goes on by itself, once it has taken 3 seconds,
  *   and to load the page again where a page of the player has not loaded
  *   within 30;
@@ -164,7 +181,8 @@ export interface LostComment {
  *   comment not taken by it, as the host says;
  * - that an answer must be given before going on, to which questions one must
  *   be given again, when what a minimum time holds back is allowed, and once it
- *   is, and that the attempt is suspended.
+ *   is, and that the attempt is suspended, with the time until the test closes
+ *   for everyone, which goes on, and for 6 seconds that it no longer is.
  *
  * The screen of a break says that the attempt stands still for it, and whether
  * the connection is gone meanwhile.
@@ -272,6 +290,10 @@ export class ProvatiaNotices extends LocalizedElement {
    * longer that it is back.
    */
   #connectionTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the candidate is told that a pause is over. */
+  #isResumed = false;
+  /** Waits before they no longer are. */
+  #resumedTimer: ReturnType<typeof setTimeout> | undefined;
   /** What is told of the time that what the candidate asked for has taken. */
   #late: "slow" | "unloaded" | undefined;
   /** Waits before the candidate is told that it has. */
@@ -343,6 +365,20 @@ export class ProvatiaNotices extends LocalizedElement {
       }
       for (const numbered of questionsOf(items, first, [], questions, titles)) {
         this.#places.set(numbered.item, numbered.title ?? numbered);
+      }
+    }
+    if (snapshot.state !== before?.state) {
+      clearTimeout(this.#resumedTimer);
+      // The end of a break is told in the place of its screen.
+      this.#isResumed =
+        before?.state === "suspended" &&
+        before.breaks?.state !== "running" &&
+        snapshot.state === "in_progress";
+      if (this.#isResumed) {
+        this.#resumedTimer = setTimeout(() => {
+          this.#isResumed = false;
+          this.requestUpdate();
+        }, PASSED_MILLISECONDS);
       }
     }
     this.#followRefusals(before, snapshot);
@@ -499,7 +535,7 @@ export class ProvatiaNotices extends LocalizedElement {
       }
     } else if (!snapshot.isHolding && this.comments !== "saving") {
       this.#connection = "online";
-      this.#tellAfter(ONLINE_MILLISECONDS, undefined);
+      this.#tellAfter(PASSED_MILLISECONDS, undefined);
     } else {
       // What to do about an answer that could not be sent is told by itself.
       this.#connection =
@@ -610,6 +646,7 @@ export class ProvatiaNotices extends LocalizedElement {
   #notices(snapshot: Snapshot): Notice[] {
     const { language } = this.locale;
     const { notices } = this.locale.strings;
+    const closing = minutesToClose(snapshot.untilDeliveryEnd ?? 0);
     return [
       ...(this.oneWay ? [{ key: "one-way", text: notices.noReturn }] : []),
       ...(this.#elapsed.length === 0
@@ -723,6 +760,7 @@ export class ProvatiaNotices extends LocalizedElement {
         text: notices.unsent(this.#places.get(item)),
         isError: true,
       })),
+      ...(this.#isResumed ? [{ key: "resumed", text: notices.resumed }] : []),
       ...(snapshot.state === "suspended" && snapshot.breaks?.state !== "running"
         ? [
             this.#keptNotice(
@@ -730,6 +768,14 @@ export class ProvatiaNotices extends LocalizedElement {
               notices.suspended,
               notices.suspendedUnstored,
             ),
+            ...(closing > 0 && closing < DAY_MINUTES
+              ? [
+                  {
+                    key: "closes",
+                    text: notices.closes(duration(language, closing, 0)),
+                  },
+                ]
+              : []),
           ]
         : []),
     ];

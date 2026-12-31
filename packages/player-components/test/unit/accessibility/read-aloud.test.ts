@@ -592,6 +592,20 @@ test("read-aloud speaks each choice of an order, an associate, and a match inter
   }
 });
 
+/** player/accessibility#Option named with its letter */
+test("read-aloud speaks the letter before a choice, and the place of a choice in an order, with the choice", async () => {
+  for (const [kind, texts] of [
+    ["choice", ["A. Mars", "B. Venus"]],
+    ["order", ["A. Mars", "B. Venus"]],
+  ] as const) {
+    const { spoken } = await readItem(
+      `<qti-${kind}-interaction class="qti-labels-upper-alpha" response-identifier="RESPONSE"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-${kind}-interaction>`,
+      READS_ALOUD,
+    );
+    expect(spoken.map(({ text }) => text)).toEqual(texts);
+  }
+});
+
 /** player/accessibility#Table of statements read aloud */
 test.each([
   ["", "qti-match-tabular"],

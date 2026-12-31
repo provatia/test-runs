@@ -996,6 +996,10 @@ The player SHALL draw what MathML 3 has and browsers leave out, or draw each oth
 - **WHEN** content holds the letter v and the letter R in an `mi`, once plain, and once with the `mathvariant` `bold` and `double-struck`
 - **THEN** the player shows "v" and "R", and "𝐯" and "ℝ"
 
+#### Scenario: Letters of every alphabet of mathematics
+- **WHEN** content holds each Latin and Greek letter and each digit in an `mi` of each `mathvariant`
+- **THEN** the player shows the one that Unicode has for it in that alphabet, such as "𝓛" and "𝟙", and the plain one where Unicode has none
+
 #### Scenario: Vector and operator outside an identifier
 - **WHEN** content holds, with the `mathvariant` `bold`, the letter v in an `mtext`, the operator ∇ in an `mo`, and the word "jika" in an `mtext`
 - **THEN** the player shows "𝐯", "𝛁", and "jika" in bold type
@@ -1017,6 +1021,10 @@ The player SHALL give the attempt controller at once the text it has not given w
 
 #### Scenario: Page reloaded while typing
 - **WHEN** a candidate types a sentence and reloads the page at once, confirming that they leave it
+- **THEN** the player shows the sentence in the field
+
+#### Scenario: Page left by Back while typing
+- **WHEN** a candidate types a sentence, leaves the page at once with the browser's Back, and opens the attempt there again
 - **THEN** the player shows the sentence in the field
 
 #### Scenario: Line still being drawn

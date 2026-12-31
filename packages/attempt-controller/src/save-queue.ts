@@ -369,7 +369,10 @@ export class SaveQueue {
 
   /** Takes up the saves listed, but for those removed since they were read. */
   #takeUp({ saves, unreadable }: HeldSaves): void {
-    for (const save of saves) {
+    // The store lists them in any order.
+    for (const save of saves.toSorted(
+      (one, other) => one.order - other.order,
+    )) {
       if (!this.#removed?.some((isOver) => isOver(save))) {
         this.#add({ save, isFromEarlierPage: true }, "held");
       }

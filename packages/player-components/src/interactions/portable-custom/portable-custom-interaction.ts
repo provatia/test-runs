@@ -73,6 +73,20 @@ const THEME_MEDIA = [
   "(prefers-contrast: more)",
 ];
 
+/**
+ * The values that `held`, a response or a part of one, holds: a file by its
+ * name, or its media type without one, and a field of a record without the name
+ * that content gave it. Of its form, which content's code chooses, only the
+ * outermost member is certain.
+ */
+function valuesIn(held: unknown): unknown[] {
+  if (typeof held !== "object") {
+    return [held];
+  }
+  const { mime, name, ...parts } = { ...held } as Record<string, unknown>;
+  return mime ? [name ?? mime] : Object.values(parts).flatMap(valuesIn);
+}
+
 /** A question the component asks the frame, by the type of its message. */
 type Question = "validate" | "read" | "complete";
 
@@ -474,6 +488,20 @@ class ProvatiaPortableCustomInteraction
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.has("status")) {
+      // A closed interaction is hidden from a screen reader.
+      this.tell(({ strings: { answer, portableCustom } }) => {
+        const given = valuesIn(this.response).join(", ");
+        return this.status !== "closed"
+          ? ""
+          : given
+            ? portableCustom.answer(given)
+            : answer.none;
+      });
+      // From the frame to what stands around it: a field would take keys on.
+      const { activeElement } = this.renderRoot as ShadowRoot;
+      activeElement?.parentElement?.focus();
+    }
     if (this.#frame === undefined) {
       this.#own = [this.response, this.state];
       this.#told = JSON.stringify(this.#renderingProperties);
@@ -830,7 +858,7 @@ class ProvatiaPortableCustomInteraction
     ${
       frame === undefined
         ? nothing
-        : html`<div part="frame">
+        : html`<div part="frame" tabindex="-1">
             <svg width="0" height=${this.#height ?? nothing}></svg>
             <iframe
               sandbox="allow-scripts"

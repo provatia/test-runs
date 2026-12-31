@@ -650,8 +650,8 @@ export class ProvatiaItem extends LocalizedElement {
         (portable) =>
           portable.response_identifier === component.responseIdentifier,
       );
-      // The frame takes the candidate's input itself, and refuses it once
-      // told that the item is closed.
+      // The frame takes the candidate's input itself, which the component keeps
+      // from it once the item is closed.
       component.status =
         this.readOnly && this.status === "interacting" ? "closed" : this.status;
       component.state = heldFor(this.states, component.responseIdentifier);
