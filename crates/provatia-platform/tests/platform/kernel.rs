@@ -539,6 +539,66 @@ async fn an_export_gives_no_rank_beside_a_result_that_it_was_not_computed_from()
     );
 }
 
+/// Of five entries, the first has an attempt, and the last was withdrawn
+/// before it had one.
+///
+/// platform/results#Candidates who made no attempt in an export
+#[tokio::test]
+async fn an_export_has_a_row_for_a_candidate_without_an_attempt_where_it_is_asked_for() {
+    let results = async |query| final_results(query, |_| 3.0);
+    let kernel = LocalServer::start(std::future::ready(kernel_with_results(get(results)))).await;
+    let (instance, organization, examination, entries) =
+        published_entries(kernel.url().as_str(), 5).await;
+    let pool = &instance.database.pool;
+    rank_by_scores(pool, &entries[..1], &[3.0]).await;
+    for ((entry, _), state) in
+        entries
+            .iter()
+            .zip(["completed", "absent", "refused", "waiting", "withdrawn"])
+    {
+        sqlx::query("UPDATE entries SET state = $2, room = 'Lab ' || number WHERE entry_id = $1")
+            .bind(entry)
+            .bind(state)
+            .execute(pool)
+            .await
+            .expect("the state of the entry");
+    }
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{examination}/results/export");
+
+    let attempted = instance.get(&path, &session).await;
+    let all = instance
+        .get(&format!("{path}?without_attempt=true"), &session)
+        .await;
+
+    assert_eq!(attempted.columns(["status"]), [["final"]]);
+    let columns = [
+        "status",
+        "attempt",
+        "withdrawn",
+        "started_at",
+        "rank",
+        "within_cut",
+        "SCORE",
+    ];
+    let rows = all.columns(columns);
+    let of_attempt = &rows[0];
+    assert_eq!(of_attempt[..3], ["final", "1", "false"]);
+    assert!(
+        of_attempt[3..].iter().all(|cell| !cell.is_empty()),
+        "{of_attempt:?}"
+    );
+    let others = ["absent", "refused", "waiting"].map(|state| [state, "", "false", "", "", "", ""]);
+    assert_eq!(rows[1..], others);
+    let rooms = all.columns(["room"]);
+    assert!(
+        rooms.iter().flatten().all(|room| room.starts_with("Lab ")),
+        "{rooms:?}"
+    );
+}
+
 /// The entries are ranked in the order of the rows; while the kernel is asked
 /// for the results of the first hundred, they are ranked in the opposite one,
 /// released, withdrawn, terminated, and cancelled.
