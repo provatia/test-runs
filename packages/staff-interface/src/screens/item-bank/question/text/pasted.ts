@@ -7,6 +7,7 @@ import {
 } from "prosemirror-model";
 
 import { onlyPresenting } from "../formula/mathml.ts";
+import { looksWithin, settleStyles } from "../looks.ts";
 import { NAMED_BY, type PlaceKind } from "../words.ts";
 import {
   HELD,
@@ -18,7 +19,8 @@ import {
 } from "./markup.ts";
 
 /** What of a pasted text has no place in the text it is pasted into. */
-export type LeftOut = "picture" | "table" | "media" | "kept";
+export type LeftOut =
+  "picture" | "table" | "media" | "kept" | "strike" | "color";
 
 /** What a text knows of what was cut or copied from it. */
 export interface Known {
@@ -103,6 +105,13 @@ export class PastedParser extends MarkupParser {
     }
     if (!strange.every(isMedia)) {
       leftOut.push("kept");
+    }
+    if (!isOwn) {
+      settleStyles(pasted);
+      const lost = looksWithin(pasted);
+      leftOut.push(
+        ...(["strike", "color"] as const).filter((look) => lost.includes(look)),
+      );
     }
     if (this.#isLine) {
       if (pasted.querySelector("table") !== null) {

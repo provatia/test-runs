@@ -5,7 +5,7 @@
  */
 import { asRead } from "../../answers/asked.ts";
 import { MAX_COLUMNS } from "../../answers/statements.ts";
-import { ANSWER, ANSWER_COLUMN, EXPLANATION } from "./answers.ts";
+import { ANSWER, ANSWER_COLUMN, EXPLANATION, STATED } from "./answers.ts";
 import { headsAnswers } from "./keys.ts";
 import { BOXES, CROSSES, LETTERED, TICKS } from "./options.ts";
 import {
@@ -135,6 +135,21 @@ function namesAnswer(words: string): boolean {
 /** Whether `cells` hold options, and head no table: `A. Venus`, `B. Mars`. */
 function areOptions(cells: Cells): boolean {
   return cells.filter((cell) => LETTERED.test(cell)).length > 1;
+}
+
+/**
+ * Whether one of `columns` states the letters of those before it, or their
+ * points: the row is a question with its options, and with its answer.
+ */
+function haveAnswer(columns: Cells): boolean {
+  return columns.some((column, place) => {
+    const letters = column.toUpperCase().match(/(?<!\p{L})\p{L}(?!\p{L})/gu);
+    return (
+      place > 1 &&
+      STATED.test(column) &&
+      letters?.every((letter) => letter.charCodeAt(0) - 65 < place) === true
+    );
+  });
 }
 
 /** Where the cells of a table stand in the rows that hold it. */
@@ -310,6 +325,7 @@ function openingAt(rows: readonly Cells[], start: number): Opening | undefined {
     new Set(columns.map((column) => column.toLowerCase())).size <
       columns.length ||
     !columns.every((column) => /\p{L}/u.test(column) && !isTick(column)) ||
+    haveAnswer(columns) ||
     (isCounted && !isStatement)
   ) {
     return undefined;
