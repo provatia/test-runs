@@ -644,7 +644,7 @@ async fn refuse_unfit(
     request_body(content = RescoreExamination, content_type = "application/json"),
     responses(
         (status = 202, description = "The rescoring is accepted: the examination, with its progress", body = RescoredExamination),
-        (status = 409, description = "The examination is a draft: `examination_not_published`; or a released entry lacks the outcome that a cohort score standardises, so that the new scale would move the scores of all others, and `attempts` names its attempt, to be given the score, or its entry withdrawn, first: `source_missing`"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`; or an entry that is released or holds a cohort score lacks the outcome that one standardises, so that the new scale would move the scores of all others, and `attempts` names its attempt, to be given the score, or its entry withdrawn, first: `source_missing`"),
         (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one of an item that declares another response, one worth other points than the test counts, or one of the test that changes more than its scoring, or the item cannot be annulled, which `GET /v1/examinations/{examination}/annulments/{item}` says before: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`"),
         KernelProblems,
     ),

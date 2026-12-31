@@ -138,7 +138,7 @@ pub(crate) async fn view(
     params(("examination" = ExaminationId, Path, description = "The examination, closed"), IdempotencyKey),
     responses(
         (status = 202, description = "A computation is due", body = CohortScoringView),
-        (status = 409, description = "The examination is not closed: `examination_not_closed`; an attempt awaits a mark, which `attempts` names: `result_not_final`; a released entry lacks the outcome that a score standardises, so that a new scale would move the scores of all others, and `attempts` names its attempt, to be given the score, or its entry withdrawn, first: `source_missing`; a computation of its cohort scores is at work: `cohort_scoring_in_progress`; or it states no cohort scores: `no_cohort_scores`"),
+        (status = 409, description = "The examination is not closed: `examination_not_closed`; an attempt awaits a mark, which `attempts` names: `result_not_final`; an entry that is released or holds a cohort score lacks the outcome that one standardises, so that a new scale would move the scores of all others, and `attempts` names its attempt, to be given the score, or its entry withdrawn, first: `source_missing`; a computation of its cohort scores is at work: `cohort_scoring_in_progress`; or it states no cohort scores: `no_cohort_scores`"),
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
 )]
@@ -188,7 +188,7 @@ pub(crate) async fn compute(
 /// Refuses to compute again the cohort scores of `examination`, which
 /// `transaction` has locked, unless it is closed, states some, has no
 /// attempt that awaits a mark, no computation of it is at work, and a new
-/// scale would leave out nobody whose results are released.
+/// scale would leave out nobody whom the last counted.
 async fn refuse(transaction: &mut PgConnection, examination: &Examination) -> Result<(), ApiError> {
     let id = examination.id;
     if examination.state != ExaminationState::Closed {
@@ -225,9 +225,9 @@ async fn refuse(transaction: &mut PgConnection, examination: &Examination) -> Re
 }
 
 /// Refuses a new scale of the cohort scores of `examination`, which
-/// `transaction` has locked, while it would leave out a released result, and so
-/// move those of all others (`specs/platform/cohort-scoring` "New scale while a
-/// released result lacks a score").
+/// `transaction` has locked, while it would leave out a result that the last
+/// counted, and so move those of all others (`specs/platform/cohort-scoring`
+/// "New scale while a counted result lacks a score").
 pub(crate) async fn refuse_leaving_out(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -239,8 +239,8 @@ pub(crate) async fn refuse_leaving_out(
     Err(ApiError::new(
         Code::SourceMissing,
         format!(
-            "{} attempts of released entries of the examination {examination}, which attempts \
-             names, lack the outcome that a cohort score standardises: give each its score, or \
+            "{} attempts of the examination {examination}, which attempts names and whose cohort \
+             scores counted, lack the outcome that one standardises: give each its score, or \
              withdraw its entry",
             lacking.len()
         ),

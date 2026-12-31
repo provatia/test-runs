@@ -1,9 +1,9 @@
 /**
- * The way to the released result for which a new scale of the cohort scores was
+ * The way to the result for which a new scale of the cohort scores was
  * refused, that of a rescoring included, by the name of its candidate: there
  * it is given the score that it lacks, or its candidate withdrawn
  * (`specs/platform/staff-interface/examinations` "New scale refused for a
- * released result").
+ * result").
  */
 import type { ResultOfOneAttempt } from "@provatia/platform-client";
 import type { ReactNode } from "react";

@@ -165,6 +165,12 @@ impl Attempt {
             _ => None,
         })
     }
+
+    /// Whether its result holds a score that an earlier computation wrote: a
+    /// target that awaits one holds the value it starts with.
+    fn holds_score(&self) -> bool {
+        (self.of_scores.iter()).any(|read| read.held.is_some() && !read.awaits)
+    }
 }
 
 /// What one cohort score reads of a completed attempt.
@@ -230,14 +236,15 @@ impl<'a> Cohort<'a> {
     }
 
     /// Leaves out each entry with an attempt that a score would be refused
-    /// for and that `may_wait`, and returns them with the refusal for the first
-    /// such attempt; `None` where there is none, or nobody would be left.
+    /// for, that `may_wait` and holds no score, and returns them with the
+    /// refusal for the first such attempt; `None` where there is none, or
+    /// nobody would be left.
     pub(super) fn leave_out_refused(
         &mut self,
         may_wait: impl Fn(&AttemptId) -> bool,
     ) -> Option<(Vec<EntryId>, Refused)> {
         let refused: Vec<(&Attempt, &Refused)> = (self.attempts.iter())
-            .filter(|attempt| may_wait(&attempt.id))
+            .filter(|attempt| may_wait(&attempt.id) && !attempt.holds_score())
             .filter_map(|attempt| Some((attempt, attempt.refused()?)))
             .collect();
         let (_, first) = refused.iter().min_by_key(|(attempt, _)| &attempt.id)?;
@@ -625,20 +632,24 @@ mod tests {
     #[test]
     fn everybody_waits_for_a_source_that_an_entry_may_not_wait_for_alone() {
         let scores = [standardised_score()];
-        let mut cohort = Cohort::new(&scores, None);
-        for completed in [
-            raw(1, 1, None),
-            raw(2, 1, Some(10.0)),
-            raw(3, 1, Some(20.0)),
-            raw(4, 1, None),
-        ] {
-            cohort.add(completed, &Items::default());
+        let mut scored = raw(4, 1, None);
+        scored.result.awaiting_scores.clear();
+        for (fourth, may_all_wait) in [(raw(4, 1, None), false), (scored, true)] {
+            let mut cohort = Cohort::new(&scores, None);
+            let others = [
+                raw(1, 1, None),
+                raw(2, 1, Some(10.0)),
+                raw(3, 1, Some(20.0)),
+            ];
+            for completed in others.into_iter().chain([fourth]) {
+                cohort.add(completed, &Items::default());
+            }
+            let may_wait = |attempt: &AttemptId| may_all_wait || attempt.as_str() == "att_1_1";
+            let (entries, _) = (cohort.leave_out_refused(may_wait)).expect("the first is left out");
+            assert_eq!(entries, [EntryId::from(uuid::Uuid::from_u128(1))]);
+            let refused = cohort.compute(&[(None, None)], None).expect_err("refused");
+            assert_eq!(refused.attempt.expect("it").as_str(), "att_4_1");
         }
-        let (entries, _) = (cohort.leave_out_refused(|attempt| attempt.as_str() == "att_1_1"))
-            .expect("the first is left out");
-        assert_eq!(entries, [EntryId::from(uuid::Uuid::from_u128(1))]);
-        let refused = cohort.compute(&[(None, None)], None).expect_err("refused");
-        assert_eq!(refused.attempt.expect("it").as_str(), "att_4_1");
     }
 
     // platform/cohort-scoring#Entry of two attempts counted once

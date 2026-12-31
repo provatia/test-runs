@@ -174,7 +174,7 @@ export const ENGLISH = {
     results_released:
       "Results were released, so what candidates see stays as it is.",
     source_missing:
-      "Someone whose result is released lacks a score that cohort scores are computed from, so computing them again would change those of everyone else. First give them that score, or withdraw them.",
+      "Someone who had a cohort score lacks a score that it is computed from, so computing the cohort scores again would change those of everyone else. First give them that score, or withdraw them.",
     temporarily_unavailable: "It is too busy to answer now. Try again.",
     test_not_assembled:
       "This test was not assembled here. Only its questions can be exchanged.",
