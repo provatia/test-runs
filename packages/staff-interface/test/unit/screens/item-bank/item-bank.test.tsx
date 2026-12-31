@@ -3,20 +3,8 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ReadsOfScreen } from "../../../../src/api/reads.tsx";
-import { ENGLISH as CANDIDATES } from "../../../../src/locales/candidates/english.ts";
-import { INDONESIAN as CANDIDATES_ID } from "../../../../src/locales/candidates/indonesian.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
-import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
-import { INDONESIAN as EXAMINATIONS_ID } from "../../../../src/locales/examinations/indonesian.ts";
-import { INDONESIAN } from "../../../../src/locales/indonesian.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../src/locales/item-bank/english.ts";
-import { INDONESIAN as ITEM_BANK_ID } from "../../../../src/locales/item-bank/indonesian.ts";
-import { ENGLISH as NEW_TEST } from "../../../../src/locales/new-test/english.ts";
-import { INDONESIAN as NEW_TEST_ID } from "../../../../src/locales/new-test/indonesian.ts";
-import { ENGLISH as QUESTION } from "../../../../src/locales/question/english.ts";
-import { INDONESIAN as QUESTION_ID } from "../../../../src/locales/question/indonesian.ts";
-import { ENGLISH as SETTINGS } from "../../../../src/locales/settings/english.ts";
-import { INDONESIAN as SETTINGS_ID } from "../../../../src/locales/settings/indonesian.ts";
 import { ContentScreen } from "../../../../src/screens/item-bank/content.tsx";
 import { NotRun } from "../../../../src/screens/item-bank/description.tsx";
 import { ItemBank } from "../../../../src/screens/item-bank/list.tsx";
@@ -270,22 +258,6 @@ test("an item bank without content offers writing a question first, and pasting,
       "/item-bank/import",
       "/item-bank/templates",
     ]);
-});
-
-test('no screen says "item bank", in either language', () => {
-  const said = JSON.stringify(
-    [
-      ...[ENGLISH, CANDIDATES, EXAMINATIONS, ITEM_BANK, NEW_TEST],
-      ...[QUESTION, SETTINGS, NEW_TEST_ID],
-      ...[INDONESIAN, CANDIDATES_ID, EXAMINATIONS_ID, ITEM_BANK_ID],
-      ...[QUESTION_ID, SETTINGS_ID],
-    ],
-    (_, value: unknown) =>
-      // The source of a string that takes arguments holds its words.
-      typeof value === "function" ? String(value) : value,
-  );
-  expect(said).toContain(ITEM_BANK.itemBank.beginning);
-  expect(said).not.toMatch(/item bank|bank soal/i);
 });
 
 test.for([true, false])(

@@ -215,6 +215,7 @@ export function ImportStaffMembers(): ReactNode {
       headings: [headings.name],
       rule: words.rules.name,
       isRequired: true,
+      isOfPerson: true,
     },
     {
       id: "email_address",

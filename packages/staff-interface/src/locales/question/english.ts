@@ -506,27 +506,33 @@ export const ENGLISH = {
     fromSpreadsheet:
       "From a spreadsheet, each row holds a question, its options, the letter of the right one, and an explanation if you have one.",
     exampleOfSeveral:
-      'Where several options are right, name them all, such as "Answer: A, C".',
+      "Where several options are right, name them all, such as \u201cAnswer: A, C\u201d.",
     exampleOfStatements:
       "In place of its answer line, a table may have a tick in the right cell of each statement.",
     exampleOfExplanation:
       "An explanation may be left out, stand before the answer, and take several lines. It ends at the next number, or at an empty line where questions have no numbers.",
     exampleOfKeys:
-      'The answers may also stand together after the questions, each with its number, such as "Answers: 1. B 2. A".',
+      "The answers may also stand together after the questions, each with its number, such as \u201cAnswers: 1. B 2. A\u201d.",
     ownPoints: (least: number, most: number) =>
       `In this section each option gives points of its own, from ${shown(least)} to ${shown(most)}.`,
     scoresOtherwise: (must: string) =>
       `Scores another way than its section: ${must}. Change its answer line above, or take the question out`,
     exampleOfPoints:
-      'Where each option gives points of its own, end with a line such as "Answer: A5 B4 C3".',
+      "Where each option gives points of its own, end with a line such as \u201cAnswer: A5 B4 C3\u201d.",
     exampleOfEssay:
-      'A question without options is an essay. Write its model answer in place of the letter, such as "Answer: Its dust holds iron oxide." Only markers read it.',
+      "A question without options is an essay. Write its model answer in place of the letter, such as \u201cAnswer: Its dust holds iron oxide.\u201d Only markers read it.",
     points: "Points for each question",
     /**
      * What stands in the text for what was left out of it, and, with a number,
      * for a picture that came along.
      */
-    marks: { picture: "[picture]", formula: "[formula]", table: "[table]" },
+    marks: {
+      picture: "[picture]",
+      formula: "[formula]",
+      table: "[table]",
+      strike: "strike",
+      color: "colour",
+    },
     found: (count: number) => `${counted(count, "question")} found`,
     asSeen: "As candidates see them.",
     numbered: (number: number) => `Question ${String(number)}`,
@@ -554,6 +560,10 @@ export const ENGLISH = {
       picture: "A picture was left out",
       formula: "A formula stands as plain text",
       table: "A table was left out",
+      strike: "A strike-through was left out",
+      color: "A colour or a highlight was left out",
+      look: "Bold, italic, or underlined words stand plain",
+      marked: "Nothing shows which words the letters mark",
     },
     losses: "Saved without a part",
     lossesPurpose:

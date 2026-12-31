@@ -1264,6 +1264,26 @@
         {
           "identifier": "READING_SEVERAL",
           "title": "Multiple Choice, Multiple Answers",
+          "told": [
+            {
+              "id": "Pada tes aslinya dan di sini, setiap pilihan salah yang Anda pilih mengurangi satu poin dari soal ini. Nilai soal ini tidak pernah kurang dari 0.",
+              "en": "In the real test and here, each wrong option you choose takes one point back from this question. The question never gives less than 0.",
+              "cites": [
+                {
+                  "document": "SG",
+                  "at": "p. 40",
+                  "quote": "Points deducted for incorrect options chosen"
+                },
+                { "document": "SG", "at": "p. 40", "quote": "0 Minimum score" },
+                {
+                  "document": "RT",
+                  "at": "p. 7",
+                  "quote": "You will score marks for any correct options but you will lose score points for any incorrect options."
+                }
+              ],
+              "note": "RT, p. 6, and LT, p. 11, picture the screens of the two question types, whose instructions do not say so."
+            }
+          ],
           "questions": {
             "count": 2,
             "cites": [{ "document": "SG", "at": "p. 40", "quote": "2-3" }]
@@ -1575,6 +1595,7 @@
         {
           "identifier": "LISTENING_SEVERAL",
           "title": "Multiple Choice, Multiple Answers",
+          "told": [{ "$ref": "#/parts/2/sections/1/told/0" }],
           "questions": {
             "count": 2,
             "cites": [{ "document": "SG", "at": "p. 44", "quote": "2-3" }]
@@ -1821,6 +1842,26 @@
         {
           "identifier": "WRONG_WORDS",
           "title": "Highlight Incorrect Words",
+          "told": [
+            {
+              "id": "Pada tes aslinya dan di sini, setiap kata yang Anda tandai padahal sama dengan rekaman mengurangi satu poin dari soal ini. Nilai soal ini tidak pernah kurang dari 0.",
+              "en": "In the real test and here, each word you mark that is the same in the recording takes one point back from this question. The question never gives less than 0.",
+              "cites": [
+                {
+                  "document": "SG",
+                  "at": "p. 44",
+                  "quote": "Points deducted for incorrect options chosen"
+                },
+                { "document": "SG", "at": "p. 44", "quote": "0 Minimum score" },
+                {
+                  "document": "FL",
+                  "at": "Highlight Incorrect Words, How this question is scored",
+                  "quote": "For any wrong options chosen, one point is deducted, while correct options are given one point."
+                }
+              ],
+              "note": "LT, p. 24, pictures the screen, whose instructions do not say so."
+            }
+          ],
           "questions": {
             "count": 2,
             "cites": [{ "document": "SG", "at": "p. 44", "quote": "2-3" }]

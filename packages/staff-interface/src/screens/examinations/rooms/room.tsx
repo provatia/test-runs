@@ -25,6 +25,7 @@ import {
 import { Restored, useEnteredDraft } from "../../../forms/drafts.tsx";
 import { Form } from "../../../forms/form.tsx";
 import { byName } from "../../../language/by-name.ts";
+import { asSeen } from "../../../language/entered-text.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
@@ -116,7 +117,7 @@ function RoomForm({
   });
   const { entered, changed } = draft;
   const { opens, closes, staff } = entered;
-  const name = entered.name.trim();
+  const name = asSeen(entered.name);
   // The change gives the rooms in the order they are read, which a refusal
   // names one by.
   const at = `/rooms/${String(rooms.indexOf(room))}`;

@@ -573,6 +573,36 @@ test("an end that is moved, or set where there was none, is told of with the min
   expect(await after(limited, at(3_600, 899), 1)).toEqual([]);
 });
 
+/** player/shell#End moved past the time of the last test part */
+test("an end that is moved past the time of the last part is told of with the minutes of the part", async () => {
+  const at = (seconds: number, untilDeliveryEnd: number, isFirst: boolean) =>
+    snapshotAt("I1", {
+      timers: [left(seconds, "section")],
+      untilDeliveryEnd,
+      deliveryEndComesFirst: isFirst,
+    });
+  const notices = await placed(at(1_200, 300, true));
+  expect(told(notices)).toEqual([STRINGS.timeLeft("5 minutes")]);
+  expect(await after(notices, at(1_199, 11_099, false), 1)).toEqual([
+    `${STRINGS.moreTime} ${STRINGS.timeLeftFor("19 minutes", "Warm-up")}`,
+  ]);
+  // The end comes nearer, and nobody comes to it.
+  const second = await placed(at(1_200, 11_099, false));
+  expect(await after(second, at(1_199, 1_800, false), 1)).toEqual([]);
+});
+
+/** player/shell#Test without a time limit days before the delivery's end */
+test("an end that comes within a day by passing is no change, and one moved there is", async () => {
+  const at = (untilDeliveryEnd: number) =>
+    snapshotAt("I1", { untilDeliveryEnd });
+  const notices = await placed(at(86_401));
+  expect(await after(notices, at(86_399))).toEqual([]);
+  const moved = await placed(at(259_200));
+  expect(await after(moved, at(3_600), 1)).toEqual([
+    `${STRINGS.lessTime} ${STRINGS.timeLeft("1 hour")}`,
+  ]);
+});
+
 test("what the network adds to a time, a time that stands still, and one that passed while the device slept are no change", async () => {
   const at = (seconds: number, running = true) =>
     snapshotAt("I1", { timers: [{ ...left(seconds), running }] });

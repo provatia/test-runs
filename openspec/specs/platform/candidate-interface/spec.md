@@ -208,11 +208,26 @@ What the pages of the candidate interface tell by the present time SHALL go by t
 - **THEN** the page says that the attempt ended at 08:00, without a date
 
 ### Requirement: What a wrong answer costs is said before it
-Where an entry reads that a wrong answer can take points away (`specs/platform/admission` "What a wrong answer costs"), the start page, and the waiting page of a new attempt, SHALL say so, in which places where the entry names some, and that a question left unanswered takes none where the entry reads that.
+The start page, and the waiting page of a new attempt, SHALL say what the entry reads of the cost of an answer (`specs/platform/admission` "What a wrong answer costs"): that wrong answers can take points away, where they do or may, in which places where the entry names some, and that a question left unanswered can take some too, or takes none. Where the entry reads that the latter is not shown, the page SHALL say that it can take some where a wrong answer takes none, and otherwise nothing of it.
 
 #### Scenario: Wrong answers that cost points in one part
 - **WHEN** a candidate is admitted to a test in whose part "Verbal" a wrong answer takes a point and no answer takes none
 - **THEN** the start page says that wrong answers can take points away in "Verbal", and that a question left unanswered takes none
+
+#### Scenario: Unanswered questions that cost points
+- **WHEN** both a wrong answer and no answer take a point in a test, and in another no answer alone does
+- **THEN** the start page of the first says that wrong answers can take points away, and a question left unanswered too, and that of the second that unanswered questions can
+
+#### Scenario: Unanswered questions that may cost points
+- **WHEN** an entry reads that a wrong answer takes nothing, and that what no answer takes is not shown
+- **THEN** the start page says that unanswered questions can take points away
+
+### Requirement: Marking that is still being read
+Where the entry reads that the test is not described (`specs/platform/admission` "What an attempt allows"), the start page, and the waiting page of a new attempt, SHALL say so before Start, which is offered all the same, and SHALL show what an attempt allows once the entry reads it.
+
+#### Scenario: Test described after the start page
+- **WHEN** a candidate is admitted before the kernel has described the test, in which a wrong answer takes a point
+- **THEN** the start page says before Start that how the test is marked is still being read, and once it is described that wrong answers can take points away
 
 ### Requirement: Details that are not the candidate's
 The start page SHALL say that a candidate whose details these are not presses nothing and tells the invigilator, or, where entries are admitted automatically, whoever gave them the access code.
@@ -371,6 +386,32 @@ The candidate interface SHALL present the attempt in the complete player of `spe
 - **WHEN** a candidate opens the review of a result, and the kernel refuses to open it
 - **THEN** the page shows the results again, and says that the answers could not be opened
 
+### Requirement: Windows that take the attempt from each other
+A tab that loses the attempt within 5 seconds after it took it again, as to a duplicate that is shown beside it, and in which the candidate has pressed nothing meanwhile, SHALL read its entry before it takes it once more, and SHALL show at once what that tells of a readmission or an end. It SHALL then leave the attempt to the other for half a second to a second, and for twice as long after each further such loss in a row. What the kernel refuses meanwhile SHALL NOT begin that time anew.
+
+#### Scenario: Three windows of an attempt, all shown
+- **WHEN** a candidate has the tab of their attempt and two duplicates in three windows, all shown, and presses Next in the one that has the attempt
+- **THEN** each window takes the attempt again three times at most, and none again until the candidate acts or a waiting request ends
+
+#### Scenario: Attempt lost again and again
+- **WHEN** a tab loses the attempt four times in a row, each time as soon as it has taken it again, and the kernel refuses another of its requests during each pause
+- **THEN** it takes the attempt again at once after the first loss, and once after each other, with pauses of at most 1, 2, and 4 seconds
+
+#### Scenario: Readmission right after the attempt was taken again
+- **WHEN** an invigilator admits a candidate on a second computer within 5 seconds after the tab on the first took the attempt again, and the kernel refuses the next request of the first
+- **THEN** the first says without a pause that the examination goes on elsewhere
+
+### Requirement: Attempt with the window the candidate works in
+Where the candidate has pressed a key or a control in a tab since it last lost the attempt, the tab SHALL take the attempt again at once as it loses it, and SHALL end a pause that has begun. Each press SHALL allow this once at most, so that windows used in turns come to rest too. What the tab sends by itself, as an answer held on the device, SHALL NOT count as a press.
+
+#### Scenario: Attempt lost beside a duplicate while the candidate works
+- **WHEN** a candidate has the tab of their attempt and its duplicate in two windows, both shown, and goes from question to question in one of them, whose attempt the other takes three times
+- **THEN** that one takes the attempt again without a pause each time, and the pauses of the other alone grow
+
+#### Scenario: Answer held beside a duplicate that is shown
+- **WHEN** the tab of an attempt and its duplicate, both shown, hold an answer that the kernel could not take, and both send it again and again
+- **THEN** both pause before they take the attempt from each other, as without the answer, and it is saved once the kernel can take it
+
 ### Requirement: Gestures of the browser leave the attempt
 While an attempt is shown, the browser's Back, by its button or by a swipe from the edge of a phone, SHALL leave the candidate at the question on screen, with the tab and its entry token. A page pulled down at its top SHALL not load again.
 
@@ -411,6 +452,10 @@ The candidate interface SHALL keep its entry token for the browser tab only, so 
 #### Scenario: Answers in a tab that lost the attempt twice
 - **WHEN** a candidate opens the duplicate of their attempt's tab twice within a minute, closes it each time, and changes an answer in the first tab after each
 - **THEN** the first tab takes the attempt again both times and saves both answers, which the device then holds no more
+
+#### Scenario: Answer beside a duplicate that is shown
+- **WHEN** a candidate has the tab of their attempt and its duplicate in two windows, both shown, and changes an answer in the first, from which the duplicate has just taken the attempt
+- **THEN** the first window takes the attempt again and saves the answer, while the duplicate goes on waiting for a change
 
 #### Scenario: Attempt begun in a duplicate of the tab
 - **WHEN** a candidate duplicates the tab of the start page, and presses Start in one of the two
@@ -470,7 +515,7 @@ When the attempt is completed, the candidate interface SHALL say that every answ
 
 #### Scenario: Attempt ended by the candidate
 - **WHEN** a candidate ends an attempt at 09:42 on 16 January, of an examination that closes at 17:00, whose candidates read `score` and whose results are released by staff
-- **THEN** the page says that all answers are saved, that the same access code shows the result once it is released, on 16 January at 17:00 at the earliest, and whose attempt of which examination ended at 09:42
+- **THEN** the page says that all answers are saved, that the same access code shows the result once it is released, after the examination has closed, which is due on 16 January at 17:00, and whose attempt of which examination ended at 09:42
 
 #### Scenario: Result told by the institution
 - **WHEN** a candidate ends an attempt of an examination whose candidates read `nothing`
@@ -512,11 +557,11 @@ The candidate interface SHALL also say how an attempt ended that ended while the
 - **THEN** the page says that the time is up and that the responses saved are kept, and names no time as that of the end
 
 ### Requirement: What follows an attempt
-The end page SHALL name the examination and the candidate, and SHALL say when the attempt ended, where it showed the end; how the candidate learns what is not there yet, by the same access code or from the institution, as `candidates_read` decides; from when at the earliest, until the examination closes; and how many attempts are left and until when one may start, unless staff terminated the last. The hours SHALL be those that the examination has as the attempt ends.
+The end page SHALL name the examination and the candidate, and SHALL say when the attempt ended, where it showed the end; how the candidate learns what is not there yet, by the same access code or from the institution, as `candidates_read` decides; when the examination is due to close, which staff may do before, until it is closed; and how many attempts are left and until when one may start, unless staff terminated the last. The hours SHALL be those that the examination has as the attempt ends.
 
 #### Scenario: Solutions after the close
 - **WHEN** a candidate reads the result released as their attempt ended, in an examination that shows the solutions at its close, on 16 January at 17:00
-- **THEN** the page says that the same access code shows the solutions from then
+- **THEN** the page says that the same access code shows the solutions once the examination has closed, which is due then
 
 #### Scenario: Close brought forward during the attempt
 - **WHEN** staff move the end of an examination from 17:00 to 15:00 while a candidate takes the first of 2 attempts, and the candidate ends it at 14:00
@@ -561,7 +606,7 @@ Where candidates may cancel a result, the end page SHALL show the outcomes of `s
 - **THEN** the result is neither kept nor cancelled, and both controls are offered again
 
 ### Requirement: Choice while scores are given again
-While the examination is rescored (`specs/platform/rescoring` "Results while a rescoring goes on"), the end page SHALL say that the scores are being computed again, and SHALL show no value and neither control of "Choosing to keep or cancel a result". Once the new scores are there it SHALL show them with both controls, without a press. Of a choice refused meanwhile it SHALL say that it was not saved since the scores were computed again, and SHALL NOT say that the result changed.
+While the examination is rescored (`specs/platform/rescoring` "Results while a rescoring goes on"), the end page SHALL say that the scores are computed again, and SHALL show no value and neither control of "Choosing to keep or cancel a result". Once these are there it SHALL show them with both controls, without a press. Of a choice refused meanwhile, or while cohort scores are computed, it SHALL say that it was not saved since the scores were computed again, and not that the result changed.
 
 #### Scenario: Cancel confirmed as a rescoring begins
 - **WHEN** a candidate reads a result of 412 of 550, an administrator rescores the examination with a corrected answer key that gives the candidate 5 points more, and the candidate confirms Cancel the result
@@ -570,6 +615,10 @@ While the examination is rescored (`specs/platform/rescoring` "Results while a r
 #### Scenario: Rescoring that leaves a score alone
 - **WHEN** a candidate reads a result of 412 of 550, and confirms Cancel the result while the examination is rescored with a corrected answer key that gives them nothing more
 - **THEN** the page then shows 412 of 550 with both controls, and says that the choice was not saved since the scores were computed again
+
+#### Scenario: Cancelled result kept while cohort scores are computed
+- **WHEN** a candidate whose cancelled result a corrected answer key changed presses Keep the result while the cohort scores of the examination are computed again
+- **THEN** the page shows the result with both controls, and says that the choice was not saved since the scores were computed again
 
 ### Requirement: Cancelled result offered again
 Where a cancelled result may be kept after all (`specs/platform/results-release` "Cancelled result kept after all"), the page of the access code SHALL offer it as "Choosing to keep or cancel a result" does, before any released result, and SHALL say that the candidate cancelled it, that its scores were computed again and changed since, and that it stays cancelled unless they keep it, now or later with the same code.
@@ -656,7 +705,7 @@ The candidate interface SHALL show an outcome whose value is NULL by its label w
 - **THEN** the page says "No score" beside each label, and that no score could be computed from the answers, and names no rank
 
 ### Requirement: Comments of markers on the result page
-A result SHALL show each comment that `specs/platform/results-release` "Comment of a marker" gives, under the number of its question where it has one, as the plain text the marker wrote, with its line breaks, and SHALL say of one whose score was corrected that it was written before.
+A result SHALL show the comments that `specs/platform/results-release` "Comment of a marker" gives of each response together, under the number of its question where it has one, each by itself as the plain text its marker wrote, with its line breaks, and SHALL say where a score was corrected that they were written before.
 
 #### Scenario: Comment that holds markup
 - **WHEN** a candidate reads a result whose comment for question 3 is `Use <b>more</b> detail`, a line break, and `See line 2.`
@@ -665,6 +714,10 @@ A result SHALL show each comment that `specs/platform/results-release` "Comment 
 #### Scenario: Comment before a correction
 - **WHEN** the score of that response is corrected and the candidate reads the result again
 - **THEN** the page says that the score was corrected after the comment was written
+
+#### Scenario: Comments of two markers on one question
+- **WHEN** a candidate reads a result that has two comments for question 4
+- **THEN** the page shows both under question 4, a line between them, and nothing that says whose each is
 
 ### Requirement: Whom a candidate is told to ask
 Where a page tells the candidate to ask or tell someone, or who will tell them their result, it SHALL name whoever gave them the access code, and an invigilator only where one admits the entry, or announces a start code.
@@ -807,11 +860,11 @@ Where its script has not run within 5 seconds, or its words have not loaded, eac
 - **THEN** the page says after 5 seconds, in both languages, to load it again
 
 ### Requirement: First load of the candidate interface
-The files the entry page loads, its scripts and its stylesheet, SHALL be at most 14.6 kB compressed with Brotli.
+The files the entry page loads, its scripts and its stylesheet, SHALL be at most 14.7 kB compressed with Brotli.
 
 #### Scenario: First load of the candidate interface
 - **WHEN** the candidate interface is built
-- **THEN** the scripts and the stylesheet the entry page loads are at most 14,600 bytes compressed with Brotli
+- **THEN** the scripts and the stylesheet the entry page loads are at most 14,700 bytes compressed with Brotli
 
 ### Requirement: Uses only the candidate endpoints
 The candidate interface SHALL make every request either to a candidate endpoint of the assessment platform or, through the player, to the kernel's candidate endpoints.

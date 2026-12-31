@@ -69,7 +69,8 @@ impl Outage {
 }
 
 /// Notes in `transaction` that an instance serves, and returns the outage that
-/// this ends, if one does, for the transaction to record.
+/// this ends, if one does, for the transaction to record. A database's clock
+/// that was set forward since the last note looks the same, and is one too.
 ///
 /// # Errors
 ///

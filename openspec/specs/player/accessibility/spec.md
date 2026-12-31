@@ -553,6 +553,10 @@ Read-aloud is active while `spoken` is active with the `reading-type` `computer-
 - **WHEN** the PNP document activates `spoken` with no `reading-type`
 - **THEN** the player offers no read-aloud control and passes no text to speech synthesis
 
+#### Scenario: Screen reader offered as an option
+- **WHEN** the PNP document offers `spoken` with no `reading-type` as an option, and the candidate turns on "Start recordings myself"
+- **THEN** the recordings of the questions they reach from then on wait, as "Recordings that wait for a screen reader" of `specs/player/rendering` states
+
 ### Requirement: Voice for the language read aloud
 Where the device lists voices and none in the language of a text, read-aloud SHALL NOT have the text read by a voice of another, and SHALL say beside its control that the device has no voice for that language, by its name in the language of the interface, and to tell whoever gave the test. It SHALL say so too where speech synthesis reports that it has no voice, and SHALL go on with the texts it has a voice for.
 

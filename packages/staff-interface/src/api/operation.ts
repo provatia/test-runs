@@ -37,7 +37,10 @@ export interface Read {
   readonly renew: () => Promise<void>;
 }
 
-type Sent = Pick<RequestOptions, "body" | "mediaType" | "file"> & {
+type Sent = Pick<
+  RequestOptions,
+  "body" | "mediaType" | "file" | "timeoutMilliseconds"
+> & {
   /**
    * What a `PATCH` changes, a signature is of, a score is replaced on, or
    * rooms are given on, as the screen read it: its tag is sent as `If-Match`,

@@ -1,21 +1,24 @@
 //! The comments of markers that candidates read with their released results,
-//! in an examination that shows them: the last of the marks that made each
-//! score, where its marker was told that the candidate may read it.
+//! in an examination that shows them: those of the marks that each score rests
+//! on, where their markers were told that the candidate may read them.
 
 use std::time::Duration;
 
 use provatia_platform::access::Role;
+use provatia_platform::id::ResponseToMarkId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::Answer;
+use crate::marking::essay_scored_for;
 use crate::practice_examinations::practice;
 use crate::release_at_completion::read_results;
+use crate::rescoring::rescore_essay;
 use crate::score_reports::{issued, look_up};
 use crate::support::{
     Published, essay_package, marked_by_one, names_any, within, write_essay_and_end,
 };
-use crate::two_markers::{SCORE, essay_of_two_markers, take_adjudication};
+use crate::two_markers::{SCORE, essay_of_package, essay_of_two_markers, state, take_adjudication};
 
 const COMMENT: &str = "Names the oxide, not how it formed.";
 
@@ -34,15 +37,17 @@ fn held(taken: &Answer) -> Value {
 }
 
 /// Records `score` and `comment` for the response `taken`, as `marker`.
-async fn mark(published: &Published, marker: &str, taken: &Value, given: (f64, &str)) {
+async fn mark(published: &Published, marker: &str, taken: &Value, (score, comment): (f64, &str)) {
+    let mark = json!({ "values": { "SCORE": score }, "comment": comment });
+    record(published, marker, taken, &mark).await;
+}
+
+/// Records `mark` for the response `taken`, as `marker`.
+async fn record(published: &Published, marker: &str, taken: &Value, mark: &Value) {
     let response = taken["id"].as_str().expect("an identifier");
     let recorded = published
         .instance
-        .post(
-            &format!("/v1/responses/{response}/marks"),
-            marker,
-            &json!({ "values": { "SCORE": given.0 }, "comment": given.1 }),
-        )
+        .post(&format!("/v1/responses/{response}/marks"), marker, mark)
         .await;
     assert_eq!(
         recorded.status(),
@@ -90,7 +95,7 @@ async fn a_candidate_reads_the_comment_of_their_marker_with_their_released_resul
 
     let entry_token = published.enter(published.entry()).await;
     let results = read_results(&published, &entry_token).await;
-    let expected = json!([{ "number": 3, "comment": COMMENT, "score_corrected": false }]);
+    let expected = json!([{ "number": 3, "comments": [COMMENT], "score_corrected": false }]);
     assert_eq!(results["results"][0]["marker_comments"], expected);
     assert!(!names_any(&results.to_string(), "stf_"), "{results}");
 
@@ -102,7 +107,7 @@ async fn a_candidate_reads_the_comment_of_their_marker_with_their_released_resul
         .await;
     assert_eq!(corrected.status(), StatusCode::CREATED);
     let results = read_results(&published, &entry_token).await;
-    let expected = json!([{ "number": 3, "comment": COMMENT, "score_corrected": true }]);
+    let expected = json!([{ "number": 3, "comments": [COMMENT], "score_corrected": true }]);
     assert_eq!(results["results"][0]["marker_comments"], expected);
     assert!(!results.to_string().contains("Appeal"), "{results}");
 
@@ -168,7 +173,7 @@ async fn a_candidate_reads_the_comment_of_the_adjudicator_alone() {
     .expect("the last mark has the lowest identifier");
     released(&published).await;
 
-    let expected = json!([{ "number": 3, "comment": COMMENT, "score_corrected": false }]);
+    let expected = json!([{ "number": 3, "comments": [COMMENT], "score_corrected": false }]);
     assert_eq!(comments_read(&published).await, [expected]);
 }
 
@@ -201,8 +206,143 @@ async fn a_candidate_reads_the_comment_of_the_first_marker_where_the_second_wrot
     assert_eq!(recorded.status(), StatusCode::CREATED);
     released(&published).await;
 
-    let expected = json!([{ "number": 3, "comment": COMMENT, "score_corrected": false }]);
+    let expected = json!([{ "number": 3, "comments": [COMMENT], "score_corrected": false }]);
     assert_eq!(comments_read(&published).await, [expected]);
+}
+
+/// The comment of the first of two markers, and that of the second.
+const BOTH: [&str; 2] = ["Names the oxide.", "Clear, but short."];
+
+/// An essay whose outcomes to mark are `SCORE` and `further`, marked by two
+/// markers under `resolution`, whose tolerance is 1, with `marks`, the first
+/// marker's first; with the staff sessions of the markers.
+async fn marked_by_two(
+    further: &[&str],
+    resolution: &str,
+    marks: [Value; 2],
+) -> (Published, [String; 2]) {
+    let further: Vec<String> = further.iter().copied().map(str::to_owned).collect();
+    let files = essay_scored_for(&further);
+    let (published, markers) = essay_of_package(&files, 1.0, resolution).await;
+    show_comments(&published).await;
+    for (marker, mark) in markers.iter().zip(&marks) {
+        let taken = held(&published.take(marker).await);
+        record(&published, marker, &taken, mark).await;
+    }
+    (published, markers)
+}
+
+/// The comments that the candidate reads of the only response of `published`.
+async fn read_together(published: &Published) -> Vec<String> {
+    let [read] = &comments_read(published).await[..] else {
+        panic!("one entry");
+    };
+    if read.is_null() {
+        return Vec::new();
+    }
+    assert_eq!(read.as_array().map(Vec::len), Some(1), "{read}");
+    serde_json::from_value(read[0]["comments"].clone()).expect("the comments")
+}
+
+/// Two marks of `scores`, each with its comment of [`BOTH`].
+fn commented(scores: [f64; 2]) -> [Value; 2] {
+    [0, 1].map(|place| json!({ "values": { "SCORE": scores[place] }, "comment": BOTH[place] }))
+}
+
+/// platform/results-release#Higher of two marks, each with a comment
+/// platform/results-release#Mean of two marks, each with a comment
+/// platform/results-release#Equal marks, each with a comment
+#[tokio::test]
+async fn a_candidate_reads_the_comments_of_the_marks_that_their_score_rests_on() {
+    for (resolution, scores, read) in [
+        ("higher", [4.0, 3.0], &BOTH[..1]),
+        ("higher", [3.0, 4.0], &BOTH[1..]),
+        ("higher", [4.0, 4.0], &BOTH[..]),
+        ("mean", [3.0, 4.0], &BOTH[..]),
+    ] {
+        let (published, _) = marked_by_two(&[], resolution, commented(scores)).await;
+        released(&published).await;
+
+        assert_eq!(
+            read_together(&published).await,
+            read,
+            "the {resolution} of {scores:?}"
+        );
+    }
+}
+
+/// platform/results-release#Higher mark without a comment
+#[tokio::test]
+async fn a_candidate_reads_no_comment_where_the_higher_mark_has_none() {
+    let [_, lower] = commented([4.0, 3.0]);
+    let higher = json!({ "values": { "SCORE": 4 } });
+    let (published, _) = marked_by_two(&[], "higher", [higher, lower]).await;
+    released(&published).await;
+
+    assert_eq!(comments_read(&published).await, [Value::Null]);
+}
+
+/// platform/results-release#Two outcomes of two marks
+#[tokio::test]
+async fn a_candidate_reads_the_comment_of_each_mark_that_gives_an_outcome_its_score() {
+    for (first, second, read) in [([4, 2], [3, 3], &BOTH[..]), ([4, 3], [3, 2], &BOTH[..1])] {
+        let mark = |[score, style]: [i32; 2], comment| json!({ "values": { "SCORE": score, "STYLE": style }, "comment": comment });
+        let marks = [mark(first, BOTH[0]), mark(second, BOTH[1])];
+        let (published, _) = marked_by_two(&["STYLE"], "higher", marks).await;
+        released(&published).await;
+
+        assert_eq!(
+            read_together(&published).await,
+            read,
+            "{first:?} and {second:?}"
+        );
+    }
+}
+
+/// platform/results-release#Higher mark changed before the release
+#[tokio::test]
+async fn a_mark_changed_to_the_lower_loses_its_comment_to_the_other() {
+    let (published, [first, _]) = marked_by_two(&[], "higher", commented([4.0, 3.0])).await;
+    let response: ResponseToMarkId = sqlx::query_scalar("SELECT response_id FROM responses")
+        .fetch_one(&published.instance.database.pool)
+        .await
+        .expect("the response");
+    let path = format!("/v1/responses/{response}");
+    let tag = published.instance.tag_of(&path, &first).await;
+    let changed = published
+        .instance
+        .replace(
+            (Method::PUT, &format!("{path}/own-mark")),
+            &first,
+            tag.as_deref(),
+            &json!({ "values": { "SCORE": 2 }, "comment": BOTH[0] }),
+        )
+        .await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    released(&published).await;
+
+    assert_eq!(read_together(&published).await, &BOTH[1..]);
+}
+
+/// platform/results-release#Higher mark refused by a rescoring
+#[tokio::test]
+async fn a_comment_goes_with_the_mark_that_a_rescoring_refuses() {
+    let (published, markers) = marked_by_two(&[], "higher", commented([4.0, 3.0])).await;
+    let administrator = released(&published).await;
+    assert_eq!(read_together(&published).await, &BOTH[..1]);
+
+    rescore_essay(&published, &administrator, 3).await;
+    within(Duration::from_secs(30), async || {
+        state(&published).await == "awaiting_first"
+    })
+    .await;
+    assert_eq!(comments_read(&published).await, [Value::Null]);
+
+    for (marker, mark) in markers.iter().zip(commented([2.0, 3.0])) {
+        let taken = held(&published.take(marker).await);
+        record(&published, marker, &taken, &mark).await;
+    }
+    assert_eq!(read_together(&published).await, &BOTH[1..]);
 }
 
 /// platform/results-release#Comment written before the choice
@@ -220,7 +360,7 @@ async fn a_comment_written_before_the_choice_stays_with_staff() {
     let mut read = comments_read(&published).await;
     // The first essay a marker takes is one of the two at random.
     read.sort_by_key(Value::is_array);
-    let shown = json!([{ "number": 3, "comment": COMMENT, "score_corrected": false }]);
+    let shown = json!([{ "number": 3, "comments": [COMMENT], "score_corrected": false }]);
     assert_eq!(read, [Value::Null, shown]);
 }
 
@@ -275,7 +415,8 @@ async fn a_comment_stays_away_from_a_result_that_its_candidate_has_still_to_keep
     let comments = async |entry_token: &str| -> Vec<bool> {
         let read = read_results(&published, entry_token).await;
         let results = read["results"].as_array().expect("the results");
-        let has_comment = |result: &Value| result["marker_comments"][0]["comment"] == COMMENT;
+        let has_comment =
+            |result: &Value| result["marker_comments"][0]["comments"] == json!([COMMENT]);
         results.iter().map(has_comment).collect()
     };
     let mut read = Vec::new();
@@ -333,6 +474,6 @@ async fn a_comment_of_a_practice_essay_is_read_once_its_mark_is_recorded() {
     mark(&published, &marker, &taken, (4.0, COMMENT)).await;
 
     let after = read_results(&published, &entry_token).await;
-    let expected = json!([{ "number": 3, "comment": COMMENT, "score_corrected": false }]);
+    let expected = json!([{ "number": 3, "comments": [COMMENT], "score_corrected": false }]);
     assert_eq!(after["results"][0]["marker_comments"], expected);
 }

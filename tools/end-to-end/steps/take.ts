@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
 
 import { checkDevice } from "./candidate.ts";
 import type { Hand } from "./hands.ts";
@@ -121,9 +122,11 @@ async function move(page: Page, hand: Hand, control: Locator): Promise<void> {
   const before = await fingerprint(page);
   const moved = async () => (await fingerprint(page)) !== before;
   const held = page.locator('[data-notice="minimum-time"]');
+  let pressedAt = -Infinity;
   const press = async () => {
     try {
       await hand.press(control);
+      pressedAt = Date.now();
     } catch (error) {
       // A question whose time is up takes its control with it before the
       // press.
@@ -148,6 +151,11 @@ async function move(page: Page, hand: Hand, control: Locator): Promise<void> {
     }
   }
   await expect.poll(moved).toBe(true);
+  // The player takes no press for as long on a question that comes later than
+  // that, or by itself (`docs/player.md`). A press is noted after it is made.
+  if (Date.now() - pressedAt > DOUBLE_CLICK_MILLISECONDS / 2) {
+    await page.waitForTimeout(DOUBLE_CLICK_MILLISECONDS);
+  }
   await hand.expectFocusShown();
 }
 

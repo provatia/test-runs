@@ -851,7 +851,8 @@ export async function closeExamination(
       administrator.getByRole("link", {
         name: EXAMINATIONS.examinations.lookAndRelease,
       }),
-    ).toBeVisible();
+      // Cohort scores may take 60 seconds, and the page looks every 10.
+    ).toBeVisible({ timeout: 70_000 });
   }
 }
 

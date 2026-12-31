@@ -67,7 +67,7 @@ An examination MAY state as `offered_supports` a PNP document of at most 8,192 b
 - **THEN** that attempt offers no high contrast, and an attempt started at 10:05 offers it
 
 ### Requirement: Supports offered as access needs
-An examination SHALL return the access needs its `offered_supports` offer, and SHALL take a change of them, as `specs/platform/candidates` "Access needs of a candidate record" and "Change of access needs" say of a candidate record. Stated with `offered_supports`, they SHALL be written into those.
+An examination SHALL return the access needs its `offered_supports` offer, and SHALL take a change of them, as `specs/platform/candidates` "Access needs of a candidate record", "Reading aloud or a screen reader", and "Change of access needs" say of a candidate record. Stated with `offered_supports`, they SHALL be written into those.
 
 #### Scenario: Supports offered without a document
 - **WHEN** an administrator states high contrast and text at 24 points as the supports an examination offers, whose `offered_supports` also offer `braille`

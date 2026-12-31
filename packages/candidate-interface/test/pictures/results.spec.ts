@@ -34,20 +34,25 @@ const buttonOf = (page: Page, name: string) =>
 /**
  * platform/candidate-interface#Comment that holds markup
  * platform/candidate-interface#Comment before a correction
+ * platform/candidate-interface#Comments of two markers on one question
  */
-test("a marker's comment stands as it was typed under its question, and says when the score was corrected after it", async ({
+test("the comments of markers stand as they were typed under their question, and say when the score was corrected after them", async ({
   page,
 }) => {
   await answerWith(page, released([COMMENTED]));
   await page.goto(WITH_CODE);
-  const { commentOn: labelOf, correctedSince } = COMMENT_STRINGS.en;
-  const commentOn = (question: string) =>
-    page.locator(".comment").filter({ hasText: labelOf(question) });
-  const written = commentOn("3").locator("[lang]");
+  const { commentsOn, correctedSince } = COMMENT_STRINGS.en;
+  const of = (count: number, question: string) =>
+    page.locator(".comments").filter({ hasText: commentsOn(count, question) });
+  const [one, two] = [of(1, "3"), of(2, "4")];
+  const written = one.locator("[lang]");
   await expect(written).toBeVisible();
   expect(await written.innerText()).toBe("Use <b>more</b> detail\nSee line 2.");
-  await expect(commentOn("3")).not.toContainText(correctedSince);
-  await expect(commentOn("4")).toContainText(correctedSince);
+  await expect(one).not.toContainText("corrected");
+  await expect(two.locator("[lang]")).toHaveText(
+    COMMENTED.marker_comments?.[1]?.comments ?? [],
+  );
+  await expect(two).toContainText(correctedSince(2));
 });
 
 /** platform/candidate-interface#Engine that failed during a section */
