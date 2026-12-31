@@ -642,7 +642,7 @@ async fn count_standings(
     push_standings(&mut statement, examination, attempts);
     statement
         .push(", ")
-        .push_bind(examination.suspended && examination.state == ExaminationState::Published)
+        .push_bind(examination.holds_starts())
         .push(
             " AS examination_suspended,
                     (SELECT max(timed.seconds) FROM unnest(",

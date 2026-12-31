@@ -28053,6 +28053,7 @@
           "state",
           "attempt_open",
           "examination_state",
+          "examination_suspended",
           "admission_closed",
           "results_readable",
           "candidates_read",
@@ -28141,6 +28142,10 @@
           "examination_state": {
             "$ref": "#/components/schemas/ExaminationState",
             "description": "The examination's state: once it is `closed`, the candidate takes\nno attempt and may read only released results."
+          },
+          "examination_suspended": {
+            "type": "boolean",
+            "description": "Whether the examination is suspended, and starts no attempt until an\ninvigilator resumes it."
           },
           "examination_title": {
             "type": "string",

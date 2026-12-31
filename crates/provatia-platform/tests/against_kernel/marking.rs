@@ -33,7 +33,7 @@ async fn a_taken_essay_shows_its_rubric_its_text_and_its_range() {
     assert!(
         taken["markup"]
             .as_str()
-            .is_some_and(|markup| markup.contains("Give 5 for iron oxide")),
+            .is_some_and(|markup| markup.contains("Give 5 for rust, or iron oxide")),
         "{taken}"
     );
     assert_eq!(

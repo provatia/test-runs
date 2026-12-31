@@ -38,17 +38,17 @@ Kartu login Anda memuat nama dan nomor Anda, ujian dan waktunya, ruang Anda, kod
 ## Masuk
 
 1. Buka alamat di kartu login, atau pindai kode QR-nya, yang mengisikan kodenya.
-2. Ketik kodenya di **Kode di kartu login Anda**: 12 huruf dan angka. Begitu kodenya lengkap, Anda langsung masuk. **Masuk** juga memasukkan Anda.
+2. Ketik kodenya di **Kode di kartu login Anda**: 12 huruf dan angka. Begitu kodenya lengkap, Anda langsung masuk.
 
 Memuat ulang halaman tidak mengubah tempat Anda. Tab atau browser baru meminta kodenya lagi.
 
 ## Mulai
 
-1. "Anda sudah masuk, …." menampilkan nama, nomor, dan ujian Anda, serta siapa penyelenggaranya. Periksa. Bila itu bukan Anda, jangan tekan apa pun, dan beri tahu pengawas.
+1. "Tunggu sampai diterima, …." menampilkan nama, nomor, dan ujian Anda, serta siapa penyelenggaranya. Periksa. Bila itu bukan Anda, jangan tekan apa pun, dan beri tahu pengawas.
 2. Tunggu. Waktu Anda belum berjalan. Saat pengawas menerima Anda, halamannya berganti sendiri: "Anda boleh mulai, …."
 3. Bila halaman meminta **Token**, ketik token yang diumumkan pengawas di ruangan.
 4. Bila diminta, lakukan [uji perangkat](#uji-perangkat).
-5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, batas lulus tiap skor, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti.
+5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, batas lulus tiap skor, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti. Setiap jam disertai zona waktunya, misalnya WIB, yaitu zona waktu perangkat Anda.
 6. Tekan **Mulai ujian**. Waktu yang tertulis di halamannya berjalan sejak itu, kecuali tertulis bahwa setiap bagian menurut jam.
 
 Bila ujiannya menerima Anda hanya dengan kode, Anda langsung ke langkah 3, dan beri tahu pemberi kode bila ada masalah.
@@ -173,12 +173,14 @@ Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 | "Sudah lebih dari 12 jam sejak kode Anda dimasukkan di sini. Masukkan lagi untuk melanjutkan." | Masukkan kodenya lagi. Ujian yang Anda tinggalkan berlanjut dari tempat terakhir, dan waktunya terus berjalan |
 | **Anda tidak diterima masuk** | Tanya pemberi kode. **Masukkan kode lagi** mencoba sekali lagi |
 | **Anda tidak lagi menunggu di sini** | Kode Anda sudah diganti, atau dimasukkan di tempat lain. Bila Anda punya kode baru, tekan **Masukkan kode lagi**. Bila bukan Anda yang memasukkannya, beri tahu pemberi kode |
+| **… sedang memakai halaman ini** | Anda membuka kode di tab yang sedang dipakai peserta lain. Bila nama itu nama Anda, tekan **Lanjutkan sebagai …**. Bila bukan, tutup tabnya, lalu buka lagi kode Anda |
 | **Ujian Anda berlanjut di tempat lain** | Kode Anda sudah diganti, atau dimasukkan di tempat lain. Bila Anda punya kode baru, tekan **Masukkan kode lagi**. Bila bukan Anda yang memasukkannya, segera beri tahu pemberi kode |
 | "Token belum dirilis. Tunggu sampai pengawas mengumumkannya." | Tunggu pengumumannya |
 | "Token ini bukan yang diumumkan. Periksa lagi, atau tanya pengawas." | Ketik tokennya lagi: mungkin sudah berganti |
-| "Ujian sedang dijeda. Tekan Mulai ujian setelah ujian dilanjutkan." | Tunggu, lalu tekan **Mulai ujian** |
+| **Mohon tunggu, ….** | Ujian sedang dijeda. Biarkan halamannya terbuka: saat ujian dilanjutkan, tertulis **Anda boleh mulai, ….** Setelah itu tekan **Mulai ujian** |
 | "Ujian belum bisa dimulai. …" | Beri tahu pengawas, atau pemberi kode, lalu tekan **Mulai ujian** lagi |
 | **Layanan dihentikan sementara** | Tanyakan kepada pemberi kode apa yang harus dilakukan. Semua jawaban yang sudah tersimpan tetap ada |
+| "Belum ada yang mengerjakannya dengan kode ini, jadi tidak ada hasilnya. …" | Tanyakan kepada pemberi kode apa yang bisa dilakukan sekarang |
 | **Ujian ini sudah tidak dibuka** | Bila Anda sudah mengerjakannya, jawaban Anda tersimpan. Bila belum, hubungi pemberi kode |
 | **Ujian Anda dihentikan.** | Tanyakan alasannya kepada pemberi kode |
 | "Jika halaman ini tidak terbuka, muat ulang. …" | Muat ulang halamannya. Bila pesannya muncul lagi, perbarui browser Anda, atau pakai perangkat lain |

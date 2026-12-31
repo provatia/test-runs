@@ -8,7 +8,7 @@
   <qti-item-body>
     <qti-rubric-block view="scorer" use="scoring">
       <qti-content-body>
-        <p>Give 5 for iron oxide in the dust and rocks of its surface, 3 for rust alone, and 0 otherwise.</p>
+        <p>Give 5 for rust, or iron oxide, on the surface of Mars, 3 for iron or rust without where it lies, and 0 otherwise.</p>
       </qti-content-body>
     </qti-rubric-block>
     <qti-extended-text-interaction response-identifier="RESPONSE">
