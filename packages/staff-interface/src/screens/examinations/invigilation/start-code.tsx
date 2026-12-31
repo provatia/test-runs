@@ -1,8 +1,8 @@
 /**
  * The start code of an examination that asks for one, as the invigilator
- * announces it to the room: large, with when it changes, read again as it
- * changes; and, before it is released, who releases it, with the control
- * that does to a staff member who may.
+ * announces it to the room: large, with when it changes; and, before it is
+ * released, who releases it, with the control that does to a staff member who
+ * may.
  */
 import type { StartCode } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -17,7 +17,6 @@ import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { shownClock } from "../../../time/shown.ts";
 import { OBSERVED_AFTER_MILLISECONDS } from "./observation.ts";
 
-/** The path of the start code of the examination `id`. */
 function pathOf(id: string): string {
   return `/v1/examinations/${id}/start-code`;
 }

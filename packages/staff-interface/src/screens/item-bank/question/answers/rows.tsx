@@ -257,7 +257,6 @@ export function Shown({
   onOrder,
 }: {
   readonly label: string;
-  /** The language of `lines`. */
   readonly language: string;
   readonly lines: readonly DraftOption[];
   readonly shown: readonly string[];

@@ -124,19 +124,15 @@ GRANT SELECT, INSERT, DELETE,
 -- the delivery and their subject claim; with what else the start of another
 -- attempt needs, as launch_starts holds it, and the language of the page. The
 -- tool deletes the expired rows once a minute.
---
--- started_attempt_id: the attempt that the choice started, which it shows
--- when it is posted again.
 CREATE TABLE launch_choices (
-    choice_id          text        PRIMARY KEY,
-    registration_id    bigint      NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
-    attempt_id         text        NOT NULL REFERENCES attempts (attempt_id) ON DELETE CASCADE,
-    attempt_limit      integer     CHECK (attempt_limit >= 1),
-    deployment_id      text        NOT NULL,
-    line_item          text,
-    locale             text        NOT NULL CHECK (locale IN ('en', 'id')),
-    started_attempt_id text,
-    created_at         timestamptz NOT NULL DEFAULT now()
+    choice_id       text        PRIMARY KEY,
+    registration_id bigint      NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
+    attempt_id      text        NOT NULL REFERENCES attempts (attempt_id) ON DELETE CASCADE,
+    attempt_limit   integer     CHECK (attempt_limit >= 1),
+    deployment_id   text        NOT NULL,
+    line_item       text,
+    locale          text        NOT NULL CHECK (locale IN ('en', 'id')),
+    created_at      timestamptz NOT NULL DEFAULT now()
 );
 
 -- The expired choices are deleted by their age.
@@ -154,7 +150,7 @@ CREATE POLICY directory_deletion ON launch_choices FOR DELETE TO provatia_lti_di
     USING (true);
 
 GRANT SELECT (choice_id, registration_id, created_at), DELETE ON launch_choices TO provatia_lti_directory;
-GRANT SELECT, INSERT, UPDATE (started_attempt_id) ON launch_choices TO provatia_lti_registration;
+GRANT SELECT, INSERT ON launch_choices TO provatia_lti_registration;
 
 -- For each learning platform, the position in its tenant's event log after
 -- which the tool reads next.

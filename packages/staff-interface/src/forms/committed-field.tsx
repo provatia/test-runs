@@ -12,7 +12,6 @@ import { useStrings } from "../locales/localization.tsx";
 /** How a date and a time of the day that exist are given. */
 const WHOLE = /^(\d{4}-\d{2}-\d{2}|\d{2}:\d{2})$/;
 
-/** The field. */
 export function CommittedField({
   alone,
   label,

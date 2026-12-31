@@ -38,7 +38,7 @@ The kernel SHALL create a delivery from any valid test, whatever QTI 3.0.1 featu
 
 #### Scenario: Response pattern beyond the runtime's bounds
 - **WHEN** a client creates a delivery from a test whose item `q3` has a `pattern-mask` longer than 1,024 characters
-- **THEN** the kernel refuses, identifying `q3` and reporting that the pattern is longer than the runtime compiles
+- **THEN** the kernel refuses, naming the item's reference in the test and reporting that the pattern is longer than the runtime compiles
 
 ### Requirement: Delivery title
 A delivery SHALL have a title, which is its test's title when the client creating the delivery gives none.

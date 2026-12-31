@@ -9,7 +9,6 @@ const GENERIC_FONT_FACES = [
   "fantasy",
 ] as const;
 
-/** A generic font face of a PNP document's `font-face`. */
 export type GenericFontFace = (typeof GENERIC_FONT_FACES)[number];
 
 /** The default of `font-size`, in points, the size the theme shows. */

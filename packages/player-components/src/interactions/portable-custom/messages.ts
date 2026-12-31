@@ -225,7 +225,6 @@ const MAX_NAMED_MODULES = 16;
  */
 const MAX_HEIGHT = 100_000;
 
-/** Whether `value` is an array of strings. */
 function isStrings(value: unknown): value is readonly string[] {
   return (
     Array.isArray(value) &&

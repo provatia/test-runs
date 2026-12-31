@@ -46,7 +46,6 @@ export function usePlaceRows(place: Place): PlaceRows {
   };
 }
 
-/** The properties of the fields of a text. */
 interface TextFieldsProps<Each extends Sound> {
   readonly label: string;
   readonly description?: string;
@@ -69,7 +68,6 @@ interface TextFieldsProps<Each extends Sound> {
   readonly handle: RefObject<PlacesHandle | null>;
 }
 
-/** The fields of a text. */
 export function TextFields<Each extends Sound | PlayedSound>({
   label,
   description,

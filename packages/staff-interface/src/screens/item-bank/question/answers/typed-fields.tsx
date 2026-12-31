@@ -58,9 +58,9 @@ export function TypedAnswer({
               label={words.accepted(index + 1)}
               isLabelHidden={index > 0}
               autoComplete="off"
-              {...(answer === "number"
-                ? { inputMode: "decimal" }
-                : { lang: language, dir: directionOf(language) })}
+              {...(answer === "text"
+                ? { lang: language, dir: directionOf(language) }
+                : {})}
               value={text}
               {...readAs(text)}
               onChange={(typed) => {

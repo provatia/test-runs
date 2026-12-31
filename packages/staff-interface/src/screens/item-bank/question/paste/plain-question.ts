@@ -75,7 +75,6 @@ export interface PlainQuestion {
   readonly explanation?: string | undefined;
 }
 
-/** Whether `question` is an essay. */
 export function isEssay({ options, judged }: PlainQuestion): boolean {
   return options.length === 0 && judged === undefined;
 }

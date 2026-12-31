@@ -1,7 +1,7 @@
 /**
  * The parts of the staff interface that load when they are first shown, or
- * before, when a staff member is about to open one: each area, the screens
- * that show the player, and the screen of a sign-in link.
+ * before, when a staff member is about to open one, such as an area, a screen
+ * that shows the player, or the editor of formulas.
  */
 import { Component, type ComponentType, type ReactNode, Suspense } from "react";
 

@@ -1,10 +1,12 @@
 //! The variables that the expressions of a test name: those it declares, the
 //! durations of its parts and sections, and those of its items.
 
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use super::structure::{Named, NodeKind, Structure};
 use crate::diagnostics::Location;
+use crate::expression;
 use crate::simple_types::Identifier;
 use crate::test::{AssessmentItemRef, AssessmentTest, ItemVariableName};
 use crate::validate::expressions::{self, Resolution, Scope};
@@ -51,6 +53,11 @@ pub(crate) type ItemDocuments<'m> = &'m dyn Fn(Option<&str>, &str) -> Option<&'m
 const DURATION_OUTSIDE_OUTCOME_PROCESSING: &str = "a duration, which only outcome processing \
      reads (QTI 3.0.1 information model, section 2.8.5; interpretation INT-090)";
 
+/// How many variables of items are looked up at most to tell the types of what
+/// the `qti-test-variables` of one test collect, each of which asks every item:
+/// ten names in a test of 10,000 items. Nothing is told of a name past it.
+const MAX_LOOKUPS: usize = 100_000;
+
 /// The variables of a test, those it declares and the built-in ones, with
 /// the structure through whose items and sections its expressions name
 /// variables, and the variables of each item it is given, by the
@@ -59,6 +66,34 @@ pub(super) struct TestVariables<'m, 's> {
     declared: Declared<'m>,
     structure: &'s Structure<'m>,
     items: HashMap<&'m str, ReferencedItem<'m>>,
+    /// What the items declare by each name that a `qti-test-variables` has
+    /// asked for, or `None` where it cannot be told.
+    numbers: RefCell<HashMap<Identifier, Option<Numbers>>>,
+    /// How many variables of items were looked up for them.
+    lookups: Cell<usize>,
+}
+
+/// The items that declare a variable of one name as a single integer or
+/// float, in the order of the test: the number of each in the walk, and how
+/// many up to it declare an integer.
+struct Numbers(Vec<(usize, usize)>);
+
+impl Numbers {
+    /// The base type that every item from the number `first` to `last`
+    /// declares, if there is one.
+    fn shared(&self, (first, last): (usize, usize)) -> Option<BaseType> {
+        let (before, from) = self
+            .0
+            .split_at(self.0.partition_point(|(item, _)| *item < first));
+        let within = &from[..from.partition_point(|(item, _)| *item <= last)];
+        let up_to = |items: &[(usize, usize)]| items.last().map_or(0, |(_, integers)| *integers);
+        let (_, integers) = within.last()?;
+        match integers - up_to(before) {
+            0 => Some(BaseType::Float),
+            integers if integers == within.len() => Some(BaseType::Integer),
+            _ => None,
+        }
+    }
 }
 
 /// An item a test refers to, as the test's expressions read its variables.
@@ -68,6 +103,17 @@ struct ReferencedItem<'m> {
     /// The item's variable each variable mapping of the reference names, by
     /// the name the mapping gives it.
     mapped: HashMap<&'m str, &'m str>,
+}
+
+impl<'m> ReferencedItem<'m> {
+    /// The name in the item of the variable that outcome processing names
+    /// `variable`.
+    fn mapped<'n>(&self, variable: &'n str) -> &'n str
+    where
+        'm: 'n,
+    {
+        self.mapped.get(variable).copied().unwrap_or(variable)
+    }
 }
 
 impl<'m, 's> TestVariables<'m, 's> {
@@ -125,7 +171,37 @@ impl<'m, 's> TestVariables<'m, 's> {
             declared,
             structure,
             items,
+            numbers: RefCell::default(),
+            lookups: Cell::default(),
         }
+    }
+
+    /// What the items declare as `name`, where the test is read with each.
+    fn numbers(&self, name: &str) -> Option<Numbers> {
+        let references = &self.structure.item_refs;
+        let lookups = self.lookups.get() + references.len();
+        if !self.structure.complete || lookups > MAX_LOOKUPS {
+            return None;
+        }
+        self.lookups.set(lookups);
+        let mut numbers = Vec::new();
+        let mut integers = 0;
+        for (_, reference) in references {
+            let identifier = reference.identifier.as_str();
+            let (Named::Node(node), Some(item)) =
+                (self.structure.named(identifier), self.items.get(identifier))
+            else {
+                return None;
+            };
+            let declared = item.variables.get(item.mapped(name));
+            match declared.map(|variable| (variable.cardinality, variable.base_type)) {
+                Some((Cardinality::Single, Some(BaseType::Integer))) => integers += 1,
+                Some((Cardinality::Single, Some(BaseType::Float))) => {}
+                _ => continue,
+            }
+            numbers.push((node.start, integers));
+        }
+        Some(Numbers(numbers))
     }
 
     /// Reports each template default of `reference` that names no template
@@ -218,11 +294,11 @@ impl<'m, 's> TestVariables<'m, 's> {
         let Some((reference, item)) = self.items.get_key_value(named.reference) else {
             return Resolution::Unseen;
         };
-        let mapped = item
-            .mapped
-            .get(named.variable)
-            .filter(|_| outcome_processing)
-            .map_or(named.variable, |source| *source);
+        let mapped = if outcome_processing {
+            item.mapped(named.variable)
+        } else {
+            named.variable
+        };
         match item.variables.resolve(mapped) {
             Resolution::Undeclared => Resolution::UndeclaredByItem(reference),
             resolution => resolution,
@@ -270,6 +346,25 @@ impl Scope for InContext<'_, '_, '_> {
                 format!("{element} names the section {section}, which the test does not contain"),
             );
         }
+    }
+
+    /// The categories that `read` includes and excludes are not asked: what
+    /// all items of a section declare, those of a category do.
+    fn collected(&self, read: &expression::TestVariables) -> Option<BaseType> {
+        let variables = self.variables;
+        let within = match &read.items.section_identifier {
+            None => (0, usize::MAX),
+            Some(section) => match variables.structure.named(section.as_str()) {
+                Named::Node(node) => (node.start, node.end),
+                Named::Several | Named::Nothing => return None,
+            },
+        };
+        let mut told = variables.numbers.borrow_mut();
+        let name = &read.variable_identifier;
+        let numbers = told
+            .entry(name.clone())
+            .or_insert_with(|| variables.numbers(name.as_str()));
+        numbers.as_ref()?.shared(within)
     }
 }
 

@@ -21,7 +21,6 @@ export function useFirstLanguage(): string {
   return lastLanguage ?? shown;
 }
 
-/** The field of the language `value`. */
 export function LanguageField({
   value,
   onChange,

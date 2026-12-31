@@ -5,19 +5,23 @@
 
 /**
  * The signs of Symbol from each code on, by the table of Unicode
- * (`MAPPINGS/VENDORS/ADOBE/symbol.txt`). The codes that are left out draw a
- * piece of a sign, such as the upper half of a bracket.
+ * (`MAPPINGS/VENDORS/ADOBE/symbol.txt`). The codes of it that are left out,
+ * but for the space, draw a piece of a sign, such as the upper half of a
+ * bracket.
  */
 const SYMBOL = [
   [0x21, "!∀#∃%&∋()∗+,−./0123456789:;<=>?≅ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ[∴]⊥_"],
   [0x61, "αβχδεφγηιϕκλμνοπθρστυϖωξψζ{|}∼"],
-  [0xa1, "ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…"],
+  [0xa0, "€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…"],
   [0xbf, "↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓◊⟨®©™∑"],
   [0xf1, "⟩∫⌠"],
   [0xf5, "⌡"],
 ] as const;
 
-/** The signs of the other fonts that a paper has: ticks, boxes, and arrows. */
+/**
+ * The signs of the other fonts that a paper has: ticks, boxes, bullets, and
+ * arrows.
+ */
 const DRAWN = {
   wingdings: {
     ...{ 0x6c: "●", 0x6e: "■", 0x6f: "□", 0x70: "□", 0x71: "□", 0x72: "□" },
@@ -59,6 +63,9 @@ const FONTS: ReadonlyMap<string, ReadonlyMap<number, string>> = new Map([
 /** Where the codes of such a font stand that a document keeps from letters. */
 const PRIVATE = 0xf000;
 
+/** The space of each such font, where a document keeps it from letters. */
+export const SPACE = "\uf020";
+
 /**
  * What `words` show in the font `family`. A sign that Unicode has no character
  * for keeps a private one, by which the reader knows that something is there.
@@ -66,9 +73,10 @@ const PRIVATE = 0xf000;
 export function shownIn(words: string, family: string): string {
   const [first = ""] = family.split(",", 1);
   const signs = FONTS.get(first.replaceAll(/["']/g, "").trim().toLowerCase());
+  const spaced = words.replaceAll(SPACE, " ");
   return signs === undefined
-    ? words
-    : words.replaceAll(/[!-~\u00a1-\u00ff\uf020-\uf0ff]/g, (character) => {
+    ? spaced
+    : spaced.replaceAll(/[!-~\u00a1-\u00ff\uf021-\uf0ff]/g, (character) => {
         const code = character.charCodeAt(0) % 0x100;
         return signs.get(code) ?? String.fromCharCode(PRIVATE + code);
       });

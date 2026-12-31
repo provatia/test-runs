@@ -473,8 +473,8 @@ pub(crate) async fn choose(
 }
 
 /// The page of the choice `id`: the latest attempt for review, or, when
-/// `is_again`, the one that the choice started before, or starts now; or the
-/// page of `pages` that refuses the choice.
+/// `is_again`, the one that the choice starts, or that the learner has started
+/// since it was offered; or the page of `pages` that refuses the choice.
 async fn show_choice(
     state: &ToolState,
     pages: Pages<'_>,
@@ -508,21 +508,17 @@ async fn show_choice(
         &choice.launch.launched.subject,
     );
     let kernel = state.kernel(registration.api_credential);
-    let chosen = if is_again {
-        choice.started.as_ref()
-    } else {
-        Some(&choice.attempt)
-    };
-    let Some(attempt) = chosen else {
+    if is_again {
         // An erased learner has no attempt left, and a start would give them
         // one.
         if !is_held(&kernel, &choice.attempt).await.map_err(refuse)? {
             return Err(expired(pages));
         }
-        return show_learner(state, pages, kernel, (choice.launch, candidate), Some(id)).await;
-    };
+        let learner = (choice.launch, candidate);
+        return show_learner(state, pages, kernel, learner, Some(choice.attempt)).await;
+    }
     let token = kernel
-        .issue_candidate_session_token(attempt, EarlierTokens::Kept)
+        .issue_candidate_session_token(&choice.attempt, EarlierTokens::Kept)
         .await
         .map_err(refuse)?;
     let kernel_url = state.configuration.kernel_url.as_url();
@@ -540,15 +536,15 @@ struct LearnerLaunch {
 }
 
 /// The page of what `admission` admits `candidate`, the learner of `launch`,
-/// to, who has chosen a further attempt by `choice`, if they were asked: the
-/// player, or how they stand, with the choice of a further attempt where one
-/// is left; or the page that refuses the launch.
+/// to, who has chosen a further attempt after `chosen_after`, if they were
+/// asked: the player, or how they stand, with the choice of a further attempt
+/// where one is left; or the page that refuses the launch.
 async fn show_learner(
     state: &ToolState,
     pages: Pages<'_>,
     kernel: Client,
     (launch, candidate): (LearnerLaunch, CandidateId),
-    choice: Option<String>,
+    chosen_after: Option<AttemptId>,
 ) -> Result<Response, Response> {
     let fail = |context: &str, error: &(dyn std::error::Error + 'static)| {
         pages.failure(Step::Launch, context, error)
@@ -560,7 +556,7 @@ async fn show_learner(
         Arc::clone(&kernel),
         launch.clone(),
         candidate,
-        choice,
+        chosen_after,
     );
     let admitted = uninterrupted(starting).await.map_err(|error| match error {
         StartError::Database(error) => fail("an attempt cannot be recorded", &error),
@@ -626,8 +622,8 @@ enum StartError {
 }
 
 /// What `admission` admits `candidate`, the learner of `launch`, to, its
-/// attempt recorded, and kept with the choice `choice`, if they chose a
-/// further attempt by one. The launch is kept in `starts` from before the
+/// attempt recorded, where they chose a further one after `chosen_after`, if
+/// they were asked. The launch is kept in `starts` from before the
 /// first request to the kernel until the attempt is recorded, and the score
 /// of its result added where the followers may have passed it over; or until
 /// the kernel is known to have started none.
@@ -636,7 +632,7 @@ async fn start(
     kernel: Arc<Client>,
     launch: LearnerLaunch,
     candidate: CandidateId,
-    choice: Option<String>,
+    chosen_after: Option<AttemptId>,
 ) -> Result<Admitted, StartError> {
     let LearnerLaunch {
         registration_id,
@@ -644,7 +640,7 @@ async fn start(
         launched,
     } = launch;
     let learner = (&binding.delivery, &candidate);
-    let admit = || admission::admit(&kernel, &binding, &candidate, choice.is_some());
+    let admit = || admission::admit(&kernel, &binding, &candidate, chosen_after.as_ref());
     let mut launching = starts::insert(&pool, registration_id, learner, &launched).await?;
     let mut held = None;
     loop {
@@ -662,16 +658,12 @@ async fn start(
             },
         };
         let attempt = &admitted.attempt;
-        let choice = choice
-            .as_deref()
-            .filter(|_| matches!(admitted.shown, Shown::Player(_)));
         let recording = recording::record(
             &pool,
             registration_id,
             (&binding.delivery, attempt),
             &launched,
             launching,
-            choice,
         )
         .await?;
         match recording {

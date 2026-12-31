@@ -46,10 +46,7 @@ type Standing =
   | "refused"
   | "completed";
 
-/**
- * The standings, in the order a candidate goes through them, each as the
- * API names it.
- */
+/** The standings, those with an open attempt first, as the API names each. */
 const STANDINGS: readonly (readonly [Standing, EntryStanding])[] = [
   ["writing", "writing"],
   ["paused", "suspended"],

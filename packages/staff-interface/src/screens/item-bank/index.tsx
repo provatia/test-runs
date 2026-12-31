@@ -2,7 +2,7 @@
  * The item bank area: the content of the organisation, writing a question or a
  * passage, importing a package, making a question set, making a test from a
  * template or assembling one, and the screen of a content object, from which a
- * version is read, changed, previewed, exported, and deleted.
+ * version is read, changed, previewed, and exported, and the whole is deleted.
  */
 import type { ComponentType } from "react";
 

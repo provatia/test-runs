@@ -187,6 +187,10 @@ The result of an attempt SHALL list each question under the number the candidate
 - **WHEN** an administrator opens the result of a candidate who answered the first of three questions, worth 5 points each, right, chose B in the second, where C is right, and never opened the third
 - **THEN** "1 of 3 right. 1 was never opened, worth 5 points." stands above "5 of 5", "Answered B. C is right." with "0 of 5", and "Never opened." with "0 of 5"
 
+#### Scenario: Essay of two criteria
+- **WHEN** an administrator opens the result of a candidate whose third question, an essay, was marked 3 on "Content" and 2 on "Language", and whose language was then corrected to 4
+- **THEN** the marks stand under "Content" and "Language", and the history says "Question 3 marked 3 (Content) + 2 (Language)" and "Question 3: Language corrected to 4"
+
 #### Scenario: Pairs that a candidate left out
 - **WHEN** an administrator opens the result of a candidate who opened a question of pairs worth 5 points, and answered nothing
 - **THEN** its row says "Not answered." with "0 of 5", and not that it is not right
@@ -207,12 +211,16 @@ The result of an attempt SHALL list each question under the number the candidate
 - **WHEN** an administrator opens the result of a candidate whose essay, the third question, was marked 4 of 5
 - **THEN** "Question 3" stands with the essay's question, the candidate's text, and the score 4 of 5, without the item's key
 
-### Requirement: Decimals of an answer
-A number that was answered or is right, and one that traces a score, SHALL be shown in a result with each of its decimals.
+### Requirement: Digits of an answer
+A number that was answered or is right, and one that traces a score, SHALL be shown in a result with each of its decimals, and a whole number with each of its digits.
 
 #### Scenario: Answer wrong in the fourth decimal
 - **WHEN** an administrator opens the result of a candidate who answered 0.0823 where 0.0821 is right
 - **THEN** its row says "Answered 0.0823. 0.0821 is right."
+
+#### Scenario: Long number wrong in its last digit
+- **WHEN** an administrator opens the result of a candidate who answered 3273012345670002 where 3273012345670001 is right
+- **THEN** its row says "Answered 3,273,012,345,670,002. 3,273,012,345,670,001 is right."
 
 ### Requirement: How a result came about
 The result of an attempt SHALL say how it came about, the latest first: when it was completed, and with which version of a test, who gave each mark, who corrected one, annulled a question, or gave a score from outside the test, each with the reason, when it was rescored, and who released it; and SHALL lead who has `invigilation:read` to what happened while the candidate wrote. A change of a score SHALL name the value before and after, and those of the scores candidates read that it changed.
@@ -312,11 +320,15 @@ As soon as a rescoring of an examination has ended, its results SHALL say how ma
 - **THEN** its results say that the cohort scores are being computed, and once they are, without being loaded again, how many scores and ranks changed
 
 ### Requirement: Rows of what a rescoring changed
-Each row of what a rescoring changed SHALL hold the candidate, the total before and after, or the one that stayed, both ranks, and each other score that changed, SHALL say where the candidate cancelled the result, and SHALL lead to it. The page SHALL offer the whole list as a workbook.
+Each row of what a rescoring changed SHALL hold the candidate, the total before and after, or the one that stayed, both ranks, and by its name each other score that changed, SHALL say where the candidate cancelled the result, and SHALL lead to it. The page SHALL offer the whole list as a workbook.
 
 #### Scenario: Scores and ranks after a corrected key
 - **WHEN** an administrator opens what a rescoring changed that Citra Dewi asked for with version 3 of "Public policy cycle", and that moved one candidate from 3 to 4 points and from rank 2 to 1, and another, whose 3 points stayed, from rank 2 to 3
 - **THEN** the page is headed "1 score and 2 ranks changed", names the question, the version, and Citra Dewi with the time, and lists the first with "3 to 4" and "rank 2 to 1", and the second with "Still 3" and "rank 2 to 3"
+
+#### Scenario: Rescored test without a total
+- **WHEN** an administrator opens what a rescoring changed of a test that has the scores "TPS" and "Literasi" and no total, and that moved the "TPS" of one candidate from 612 to 640
+- **THEN** the row of the candidate says "TPS: 612 to 640"
 
 #### Scenario: Cancelled result among those that changed
 - **WHEN** a rescoring gives a point to a candidate who had read 3 points at the end of the attempt and cancelled the result
@@ -423,6 +435,10 @@ The table that the results of an examination offer for download SHALL be an Exce
 #### Scenario: Results opened in a spreadsheet
 - **WHEN** an administrator downloads in Indonesian the results of an examination in which the candidate `0042`, in the room "Lab 1", has 32.0909 in the outcome labelled "Nilai akhir", on a computer in the time zone `Asia/Jayapura`
 - **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (WIT)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
+
+#### Scenario: Grade with a sign
+- **WHEN** an administrator saves the results of a test that gives one candidate the grades "-" and "+1", and the two fields "A" and "B" in one outcome
+- **THEN** the cells of the workbook hold the texts "-", "+1", and "A, B"
 
 ### Requirement: Questions and answers in the workbook
 The workbook SHALL also hold a sheet with a row for each question, how many opened it, how many were right, how often each answer was given, and the share of the points of the other questions that those who were right have on average, and that of the rest; and a sheet with a row for each answer. A candidate SHALL count by their last attempt. What was asked and answered SHALL be left out for whoever may not read it.

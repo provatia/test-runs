@@ -289,7 +289,7 @@ export type Problem = Schemas.Problem;
  * The kind of a problem, which a client acts on rather than on its
  * `detail`.
  */
-export type ProblemCode = Schemas.Code;
+export type ProblemCode = Schemas.ProblemCode;
 
 /**
  * The constraint an interaction declares that a refused response breaks,

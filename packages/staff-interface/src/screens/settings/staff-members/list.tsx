@@ -49,7 +49,6 @@ export function signInState(
     : strings.staffMembers.signInExpired;
 }
 
-/** The screen of the list. */
 export function StaffMembers(): ReactNode {
   const strings = useStrings();
   const areaStrings = settingsStrings.useStrings();

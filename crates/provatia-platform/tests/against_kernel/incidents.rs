@@ -349,6 +349,20 @@ async fn an_incident_of_a_closed_examination_is_recorded_and_goes_with_the_exami
     assert!(!every_row(&published.instance).await.contains("notes found"));
 }
 
+/// platform/invigilation#Incident after the end of the attempt
+#[tokio::test]
+async fn an_incident_after_the_end_of_the_attempt_names_none() {
+    let (published, _) = one_admitted(1).await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    published.completed(1).await;
+
+    let found = json!({ "text": "Question paper found in the corridor" });
+    let recorded = record(&published, published.entry(), &found).await;
+
+    let recorded = recorded.json_with(StatusCode::CREATED);
+    assert_eq!(recorded.get("attempt"), None, "{recorded}");
+}
+
 /// The erasure of a candidate record removes the incidents of its entries,
 /// and a cursor that names one of them is refused, not read as the end.
 #[tokio::test]

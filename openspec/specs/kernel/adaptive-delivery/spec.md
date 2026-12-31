@@ -341,6 +341,13 @@ When an End Session or End Section call fails, the kernel SHALL send it again wi
 - **WHEN** a client terminates an attempt inside an adaptive section and the engine answers the first End Session call with an error and the second with success
 - **THEN** the kernel sends End Session again 1 second after the failure, the attempt is completed, and nothing is logged as an `error`
 
+### Requirement: Creation that outlasts its client
+The kernel SHALL carry the creation of a delivery to its end though its client leaves, since each call to a CAT engine may take 30 seconds and a test may hold several adaptive sections, so that a repeat with the same idempotency key is answered with the delivery.
+
+#### Scenario: Client that leaves while an engine is at work
+- **WHEN** a client creates a delivery with an adaptive section, leaves before the engine has reported the section, and sends the request again with the same idempotency key once the engine has
+- **THEN** the repeat is answered with the one delivery created, and the engine has created one section
+
 ### Requirement: Section of a delivery never stored
 The kernel SHALL end on its engine a section it created for a delivery that a stop of the instance kept it from storing, within 2 minutes of the stop while another instance serves, and one it created for a request that repeats another still at work. A section whose identifier had not reached the kernel is not known to it, and stays on the engine.
 

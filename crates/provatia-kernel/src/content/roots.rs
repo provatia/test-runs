@@ -365,9 +365,9 @@ pub(crate) struct FileQuery {
     operation_id = "get_root_file",
     tag = "content",
     summary = "Retrieve the file at a path of a root",
-    description = "Returns the document, part, or asset at the path: a document's latest version in the root, or the \
-                   version of an item or a section placed at the path, as stored, or a part's or an asset's bytes, in the media \
-                   type its extension gives a part.",
+    description = "Returns the document or the asset at the path: a document's latest version in the root, or the \
+                   version of an item or a section placed at the path, as stored, or an asset's bytes, in its media \
+                   type.",
     params(("root" = RootId, Path, description = "The root"), FileQuery),
     responses(
         (

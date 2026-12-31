@@ -42,7 +42,6 @@ export interface PlacedSet {
   readonly version: number | undefined;
 }
 
-/** A section. */
 export interface DraftSection {
   readonly key: string;
   /**
@@ -191,7 +190,6 @@ export function partsOf(
   return parts;
 }
 
-/** Whether `section` is a question set. */
 function isSet({ questionSet }: DraftSection): boolean {
   return questionSet !== undefined;
 }
@@ -283,7 +281,6 @@ export interface Place {
   readonly item: number;
 }
 
-/** A change of a draft. */
 export type Change =
   | {
       readonly kind: "settings";

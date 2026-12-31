@@ -944,7 +944,7 @@ In a delivery with a `part_schedule`, the kernel SHALL end each test part at its
 - **THEN** the attempt is completed, with the position change `time_limit_elapsed`
 
 ### Requirement: Test part closed later for lost or granted time
-In a delivery with a `part_schedule`, a test part SHALL close for an attempt later by each second the attempt was suspended, or stood still in an outage, while in the part, and by each second granted to the test or to that part while the attempt was in it (`specs/kernel/attempts` "Granting time"), so that each keeps the candidate's time as it does in a test without a schedule.
+In a delivery with a `part_schedule`, a test part SHALL close for an attempt later by each second the attempt was suspended, or stood still in an outage, while in the part, and by each second granted to that part, or to the test while the attempt was in the part (`specs/kernel/attempts` "Granting time"), so that each keeps the candidate's time as it does in a test without a schedule.
 
 #### Scenario: Suspended across the close
 - **WHEN** an attempt in `math`, scheduled from 02:00:00Z to 02:25:00Z, is suspended at 02:20:00Z and resumed at 02:30:00Z, `english` being scheduled from 02:25:00Z to 02:55:00Z

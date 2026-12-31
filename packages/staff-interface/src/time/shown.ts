@@ -66,8 +66,8 @@ function daysUntil(instant: string): number {
 }
 
 /**
- * The day of `instant`: `today`, `tomorrow`, or `Wed 16 Dec`. What begins with
- * a day, a moment, or a window is written with `sentenceCase`.
+ * The day of `instant`: `yesterday`, `today`, `tomorrow`, or `Wed 16 Dec`. What
+ * begins with a day, a moment, or a window is written with `sentenceCase`.
  */
 export function shownDay(instant: string, language: Language): string {
   const days = daysUntil(instant);

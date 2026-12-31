@@ -10,7 +10,7 @@ import { LETTERED, NUMBERED, piecesOf } from "../reading/options.ts";
 import { behindHead } from "./heads.ts";
 import { type Loss, LOSS, readHtml } from "./html.ts";
 import { picturesIn } from "./rtf.ts";
-import { shownIn } from "./signs.ts";
+import { shownIn, SPACE } from "./signs.ts";
 
 /** What stands in the text for each thing that is no text. */
 export type Marks = Readonly<Record<LeftOut, string>>;
@@ -24,7 +24,6 @@ export interface Brought {
   readonly alt: string | null;
 }
 
-/** What is pasted. */
 export interface Pasted {
   readonly text: string;
   readonly pictures: readonly Brought[];
@@ -95,13 +94,15 @@ function placed(text: string): string {
 
 /**
  * The plain text `copied`, with the signs that Word sets in fonts of their own,
- * of which only a tick, a cross, and a bullet are certain without the font.
+ * of which only a tick, a cross, a bullet, and the space are certain without
+ * the font.
  */
 function plain(copied: string, marks: Marks): string {
   return copied
     .replaceAll("\uFFFC", marks.picture)
     .replaceAll(/[\uf0fb-\uf0fe]/g, (sign) => shownIn(sign, "Wingdings"))
-    .replaceAll("\uf0b7", "\u2022");
+    .replaceAll("\uf0b7", "\u2022")
+    .replaceAll(SPACE, " ");
 }
 
 /**

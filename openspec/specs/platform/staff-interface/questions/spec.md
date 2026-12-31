@@ -128,6 +128,10 @@ Every kind that marks places on a picture SHALL do so in one way: the author dra
 - **WHEN** an author on a phone enters 40, 25, 10, and 10 percent for the left, the top, the width, and the height of a place
 - **THEN** the place stands there on the picture
 
+#### Scenario: Circle on a low picture
+- **WHEN** an author sizes a circle by the keyboard on a picture 600 pixels wide and 140 high, with Shift and the arrow down, and then with Shift and the arrow up
+- **THEN** each press makes the circle larger, and then smaller
+
 ### Requirement: Right answers that are numbers
 The interface SHALL save a right answer that is a number with every digit its author wrote but zeros that say nothing, and SHALL read the minus sign of a word processor as a hyphen. Of a whole number with more than 15 digits, which the assessment platform refuses, it SHALL say to accept it as a text.
 
@@ -493,6 +497,13 @@ Beside each examination that somebody has started, the page of a question SHALL 
 #### Scenario: Question that a marker scores
 - **WHEN** an administrator wants to give everyone the points of an essay
 - **THEN** the interface says that a marker gives its points, and that each mark is corrected in the results
+
+### Requirement: Points of parts given together
+A saved question in parts whose points are for all of them together SHALL open for a change without points for any option. Once its author has each part give its own, a part SHALL give 1 point until they enter others.
+
+#### Scenario: Parts that are to give points of their own
+- **WHEN** an author opens a question of two parts with 2 points for both together, and has each part give points of its own
+- **THEN** each part gives 1 point, and the question can be saved without points for an option
 
 ### Requirement: Change of what holds a question
 Beside each test and each question set that holds an earlier version of a question, the interface SHALL lead an author to changing it. A test that holds the question through a set whose latest version holds an earlier one SHALL name that set, and SHALL be offered once the set holds the latest, since a test takes from a set what the set holds.

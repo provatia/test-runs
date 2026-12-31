@@ -74,7 +74,6 @@ export const SCREEN_PATHS = [
   "/settings/photos",
 ] as const;
 
-/** The path of a screen. */
 export type ScreenPath = (typeof SCREEN_PATHS)[number];
 
 /** The first segment of `Path`, which an area's paths share. */

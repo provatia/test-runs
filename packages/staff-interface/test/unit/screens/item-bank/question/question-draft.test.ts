@@ -1900,6 +1900,17 @@ test("parts whose points are for all together state none of their own, and have 
   expect(each?.title).toBe("How many?");
 });
 
+/** platform/staff-interface/questions#Parts that are to give points of their own */
+test("a part read back whose points are for all together has no points for each option", () => {
+  const saved = changeOf("parts that are right together");
+  expect(saved.pointsFor).toBe("all");
+  const each: Draft = { ...saved, pointsFor: "each" };
+  expect(faultsOf(each)).toEqual([]);
+  expect(questionOf(each)).toMatchObject({
+    parts: [{ points: 1 }, { points: 1 }],
+  });
+});
+
 /** platform/questions#Right option that gives fewer points */
 test("the option marked right is to give the most points, where each gives its own", () => {
   const marked = (right: string) =>

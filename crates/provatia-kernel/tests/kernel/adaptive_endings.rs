@@ -444,6 +444,39 @@ async fn a_creation_repeated_while_the_first_waits_for_the_engine_ends_the_secti
     assert_eq!(presented(&attempt, None).await["position"], "Q1");
 }
 
+/// kernel/adaptive-delivery#Client that leaves while an engine is at work
+#[tokio::test]
+async fn a_delivery_whose_client_leaves_while_its_engine_works_is_created() {
+    let engine = TestCatEngine::start().await;
+    let tenant = adaptive_tenant().await;
+    let reference = engine.url().as_str();
+    let section = adaptive_section("S1", reference, &["Q1", "Q2"]);
+    let test = imported_test(&tenant.client, &[section]).await;
+    let request = delivery_request(&test, &[engine_credentials(reference, &engine)]);
+    let create = || {
+        tenant
+            .client
+            .post_json("/v1/deliveries", &request, Some("create-1"))
+    };
+    engine.hold(Operation::GetSection);
+    tokio::select! {
+        answer = create() => panic!("answered before the engine: {}", answer.text()),
+        _ = engine.received_until(Operation::GetSection, 1) => {}
+    }
+
+    engine.release(Operation::GetSection);
+
+    let stored = poll(
+        async || tenant.client.get("/v1/deliveries").await.json()["data"].take(),
+        |listed| listed.as_array().is_some_and(|listed| !listed.is_empty()),
+    )
+    .await;
+    let repeated = create().await;
+    assert_eq!(repeated.status, StatusCode::CREATED, "{}", repeated.text());
+    assert_eq!(repeated.json()["id"], stored[0]["id"]);
+    assert_eq!(engine.received_for(Operation::CreateSection).len(), 1);
+}
+
 /// kernel/adaptive-delivery#Engine that refuses End Section
 #[tokio::test]
 async fn an_end_section_refused_for_the_retry_period_is_given_up_and_logged() {

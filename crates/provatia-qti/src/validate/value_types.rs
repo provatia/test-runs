@@ -4,7 +4,8 @@
 use std::fmt;
 
 use crate::expression::{
-    BinaryOperator, ContainerOperator, Expression, MathFunction, UnaryOperator, VariadicOperator,
+    BinaryOperator, ContainerOperator, Expression, MathFunction, TestVariables, UnaryOperator,
+    VariadicOperator,
 };
 use crate::simple_types::Identifier;
 use crate::variables::{BaseType, Cardinality, ValueType};
@@ -21,14 +22,16 @@ pub(super) fn differ<T: Copy + PartialEq>(declared: Option<T>, given: Option<T>)
 }
 
 /// The type of every value of `expression` but NULL, as far as the
-/// expression and `types`, which gives the type of a variable, tell it (QTI
-/// 3.0.1 information model, section 2.11): nothing of a custom operator, and
-/// not the base type of a field of a record.
+/// expression, `types`, which gives the type of a variable, and `collected`,
+/// which gives the base type of the numbers a `qti-test-variables` reads of
+/// the items, tell it (QTI 3.0.1 information model, section 2.11): nothing of
+/// a custom operator, and not the base type of a field of a record.
 pub(super) fn value_type(
     expression: &Expression,
     types: &impl Fn(&Identifier) -> Option<ValueType>,
+    collected: &impl Fn(&TestVariables) -> Option<BaseType>,
 ) -> ValueType {
-    let of = |operand: &Expression| value_type(operand, types);
+    let of = |operand: &Expression| value_type(operand, types, collected);
     let values = |cardinality, base_type| ValueType {
         cardinality: Some(cardinality),
         base_type,
@@ -53,9 +56,7 @@ pub(super) fn value_type(
             return known(types(&read.identifier));
         }
         Expression::TestVariables(read) => {
-            // A weight makes the values floats.
-            let base_type = read.base_type.filter(|_| read.weight_identifier.is_none());
-            return values(Cardinality::Multiple, base_type);
+            return values(Cardinality::Multiple, of_test_variables(read, collected));
         }
         Expression::OutcomeMaximum(_) | Expression::OutcomeMinimum(_) => {
             return values(Cardinality::Multiple, Some(BaseType::Float));
@@ -129,6 +130,20 @@ pub(super) fn value_type(
         | Expression::Substring(_) => Some(BaseType::Boolean),
     };
     values(Cardinality::Single, base_type)
+}
+
+/// The base type of the numbers that `read` reads of the items, which
+/// `collected` gives as their items declare it.
+fn of_test_variables(
+    read: &TestVariables,
+    collected: &impl Fn(&TestVariables) -> Option<BaseType>,
+) -> Option<BaseType> {
+    match read.base_type {
+        // A weight makes a float of each number.
+        None | Some(BaseType::Integer) if read.weight_identifier.is_some() => Some(BaseType::Float),
+        None => collected(read),
+        stated => stated,
+    }
 }
 
 /// The values that an operator, a condition, or a lookup table takes.

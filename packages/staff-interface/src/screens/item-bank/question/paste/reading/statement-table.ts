@@ -14,7 +14,6 @@ export interface Stated {
   readonly ticked: readonly number[];
 }
 
-/** A table of statements. */
 export interface StatementTable {
   /** The heading of each column in which a statement may belong. */
   readonly columns: readonly string[];
@@ -118,7 +117,6 @@ export function isTicked({ statements }: StatementTable): boolean {
   return statements.every(({ ticked }) => ticked.length > 0);
 }
 
-/** Whether `words` name a column of `table`. */
 export function namesColumn(
   words: string,
   { columns }: StatementTable,

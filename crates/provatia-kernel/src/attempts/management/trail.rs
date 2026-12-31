@@ -51,8 +51,8 @@ pub(crate) struct TrailEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     revision: Option<i32>,
-    /// The QTI identifier of the timed unit granted time or whose maximum
-    /// time elapsed, or of the adaptive section a stage was received for or
+    /// The QTI identifier of the timed unit granted time or ended by its
+    /// time, or of the adaptive section a stage was received for or
     /// whose CAT engine failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]

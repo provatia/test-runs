@@ -867,6 +867,48 @@ async fn claimed(pool: &PgPool) -> Claim {
 }
 
 #[tokio::test]
+async fn a_claim_renewed_holds_its_row_for_as_long_again() {
+    let database = PlatformDatabase::create_with_clock_off("0 s").await;
+    let organization = database.store_organization("Northfield").await;
+    let pool = &database.pool;
+    queue_now(pool, organization, Kind::CohortScores).await;
+    let mut claim = claimed(pool).await;
+    let next = async || {
+        let mut transaction = directory_transaction(pool).await.expect("a transaction");
+        let next = queue::update_claim(&mut transaction, false).await;
+        next.expect("the queue is read")
+    };
+
+    pass_time(pool, Duration::from_secs(50)).await;
+    assert!(queue::renew(pool, &mut claim).await.expect("the row"));
+
+    pass_time(pool, Duration::from_secs(50)).await;
+    assert!(next().await.is_none(), "another worker claims the row");
+    assert!(queue::renew(pool, &mut claim).await.expect("the row"));
+    pass_time(pool, LEASE).await;
+    assert!(!queue::renew(pool, &mut claim).await.expect("the row"));
+    assert!(next().await.is_some(), "no worker claims the row");
+}
+
+/// platform/cohort-scoring#Mark during a computation that takes minutes
+#[tokio::test]
+async fn cohort_scores_hold_up_no_other_work_of_their_organisation() {
+    let database = PlatformDatabase::create().await;
+    let organization = database.store_organization("Northfield").await;
+    let pool = &database.pool;
+    queue_now(pool, organization, Kind::CohortScores).await;
+    claimed(pool).await;
+
+    queue_now(pool, organization, Kind::Marks).await;
+    claimed(pool).await;
+
+    queue_now(pool, organization, Kind::Reports).await;
+    let mut transaction = directory_transaction(pool).await.expect("a transaction");
+    let next = queue::update_claim(&mut transaction, false).await;
+    assert!(next.expect("the queue is read").is_none());
+}
+
+#[tokio::test]
 async fn work_due_later_puts_off_none_that_is_due_now() {
     let database = PlatformDatabase::create().await;
     let organization = database.store_organization("Northfield").await;

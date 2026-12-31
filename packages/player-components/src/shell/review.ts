@@ -14,17 +14,18 @@ import type { ProvatiaTestFeedback } from "./test-feedback.js";
 import { TEXT_STYLES } from "./text-styles.js";
 
 /**
- * The review of a completed attempt, from what the kernel returns for it:
- * the test feedback shown at its end, and each item the review policy lets
- * the candidate review, under its number and read-only, with the
- * candidate's responses and the inline and modal feedback the kernel shows
- * with them, and, where the kernel returns solutions, the item again with
- * its correct responses, the item's `SCORE`, and, last, the feedback blocks
- * the kernel shows, under the heading of its explanation. A question the
- * candidate did not open, or that the review may not show, is named as such,
- * and so is a score that is still awaited, of which a notice tells first.
- * Under a review policy that lets the candidate review no item, it shows the
- * test feedback alone.
+ * The review of a completed attempt, from what the kernel returns for it: the
+ * test feedback shown at its end, and each item the review policy lets the
+ * candidate review, under its number and read-only, with the candidate's
+ * responses and the inline and modal feedback the kernel shows with them, and,
+ * where the kernel returns solutions, the correct ones: written beneath the
+ * choices where all of them are of choice interactions, or else, unless the
+ * candidate's are correct, in the item shown again with them; the item's
+ * `SCORE`, and, last, the feedback blocks the kernel shows, under the heading
+ * of its explanation. A question the candidate did not open, or that the review
+ * may not show, is named as such, and so is a score that is still awaited, of
+ * which a notice tells first. Under a review policy that lets the candidate
+ * review no item, it shows the test feedback alone.
  *
  * A portable custom interaction is constructed with the status `review` and
  * the state it last reported, and beside the correct responses with the status

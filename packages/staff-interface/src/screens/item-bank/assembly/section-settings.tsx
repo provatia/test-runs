@@ -1,4 +1,4 @@
-/** What few sections need of a section, behind one row that says what holds. */
+/** What few tests need of a section, behind one row that says what holds. */
 import { type ReactNode, useState } from "react";
 
 import type { Refusal } from "../../../api/refusal.tsx";
@@ -13,7 +13,6 @@ import { InstructionsField } from "./instructions.tsx";
 import { RulesFields } from "./rules.tsx";
 import { saidOfSection } from "./said.ts";
 
-/** The settings of `section`. */
 export function SectionSettings({
   section,
   rules,
@@ -99,7 +98,6 @@ export function SectionSettings({
           label={words.sectionPassScore}
           description={words.sectionPassScoreDescription}
           name={`section-pass-score-${name}`}
-          inputMode="decimal"
           autoComplete="off"
           value={section.passScore}
           onChange={(passScore) => onChange({ passScore })}
