@@ -561,7 +561,7 @@ Where candidates may cancel a result, the end page SHALL show the outcomes of `s
 - **THEN** the result is neither kept nor cancelled, and both controls are offered again
 
 ### Requirement: Choice while scores are given again
-While the examination is rescored (`specs/platform/rescoring` "Results while a rescoring goes on"), the end page SHALL say that the scores are being computed again, and SHALL show no value and neither control of "Choosing to keep or cancel a result". Once the new scores are there it SHALL show them with both controls, without a press. Of a choice refused meanwhile it SHALL say that it was not saved since the scores were computed again, and SHALL NOT say that the result changed.
+While the examination is rescored (`specs/platform/rescoring` "Results while a rescoring goes on"), the end page SHALL say that the scores are computed again, and SHALL show no value and neither control of "Choosing to keep or cancel a result". Once these are there it SHALL show them with both controls, without a press. Of a choice refused meanwhile, or while cohort scores are computed, it SHALL say that it was not saved since the scores were computed again, and not that the result changed.
 
 #### Scenario: Cancel confirmed as a rescoring begins
 - **WHEN** a candidate reads a result of 412 of 550, an administrator rescores the examination with a corrected answer key that gives the candidate 5 points more, and the candidate confirms Cancel the result
@@ -570,6 +570,10 @@ While the examination is rescored (`specs/platform/rescoring` "Results while a r
 #### Scenario: Rescoring that leaves a score alone
 - **WHEN** a candidate reads a result of 412 of 550, and confirms Cancel the result while the examination is rescored with a corrected answer key that gives them nothing more
 - **THEN** the page then shows 412 of 550 with both controls, and says that the choice was not saved since the scores were computed again
+
+#### Scenario: Cancelled result kept while cohort scores are computed
+- **WHEN** a candidate whose cancelled result a corrected answer key changed presses Keep the result while the cohort scores of the examination are computed again
+- **THEN** the page shows the result with both controls, and says that the choice was not saved since the scores were computed again
 
 ### Requirement: Cancelled result offered again
 Where a cancelled result may be kept after all (`specs/platform/results-release` "Cancelled result kept after all"), the page of the access code SHALL offer it as "Choosing to keep or cancel a result" does, before any released result, and SHALL say that the candidate cancelled it, that its scores were computed again and changed since, and that it stays cancelled unless they keep it, now or later with the same code.
