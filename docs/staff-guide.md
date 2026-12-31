@@ -832,7 +832,7 @@ A candidate whose score stayed may have another rank, because others moved. A ca
 
 Until then its results say "Waits for the cohort scores", and still have no score. That lasts while an answer waits for a marker again, or where the scores could not be computed: **Cohort scores** on the examination's page says why, and what to do.
 
-Neither **Rescore** nor **Compute them again** is taken while someone whose result is released has no score that the cohort scores are computed from, such as an interview set to **No …** since: everyone else's cohort score would change with it. The page leads to that result. Give the score, or [withdraw the candidate](#withdraw-a-result), and repeat it.
+Neither **Rescore** nor **Compute them again** is taken while someone who had a cohort score after the first release has no score that it is computed from, such as an interview set to **No …** since: everyone else's cohort score would change with it. The page leads to that result. Give the score, or [withdraw the candidate](#withdraw-a-result), and repeat it.
 
 Some imported questions keep an old score, and so does [what a CAT engine computed](#when-a-score-comes-from-a-cat-engine). **Results** then says "The rescoring left an old score in … results."
 
