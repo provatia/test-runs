@@ -1,0 +1,4 @@
+cargo run --locked --package provatia-platform -- openapi > /tmp/generated.json 2>/tmp/generated.log || tail -5 /tmp/generated.log
+diff /tmp/generated.json docs/platform-api/openapi.json && echo "the description is the generated one"
+cargo test --locked -p provatia-platform --test platform -- openapi 2>&1 | grep -E "^test |^test result|^error|panicked" | cut -c1-200
+cargo clippy --locked -p provatia-platform --all-targets -- -D warnings 2>&1 | tail -4
