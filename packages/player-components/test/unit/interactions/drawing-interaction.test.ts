@@ -200,6 +200,74 @@ function isDrawnAtCentre(canvas: HTMLCanvasElement): boolean {
   return alphaAt(canvas, 150, 100) === 255;
 }
 
+/** player/rendering#Line drawn by a swipe */
+test("the last line is taken back by itself, and with the only one the answer", async () => {
+  const { component, canvas, reported } = await placeCanvas(
+    canvasOf("canvas.png"),
+  );
+  const takeBack = partOf(component, ".take-back", "control of the last line");
+  expect(takeBack.getAttribute("aria-disabled")).toBe("true");
+  for (const y of [40, 100]) {
+    await draw(
+      canvas,
+      [
+        [100, y],
+        [200, y],
+      ],
+      "touch",
+    );
+  }
+  canvas.focus();
+  // A line of points that has not ended is the last.
+  await userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{/Shift} ");
+  const drawn = (from: HTMLCanvasElement | undefined) =>
+    [40, 100, 120].map((y) => alphaAt(from, 150, y));
+  expect(drawn(canvas)).toEqual([255, 255, 255]);
+  takeBack.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(drawn(canvas)).toEqual([255, 255, 0]);
+  await userEvent.keyboard("{Enter}");
+  expect(drawn(canvas)).toEqual([255, 0, 0]);
+  const { context } = await imageOf(reported.get("RESPONSE"));
+  expect(drawn(context?.canvas)).toEqual([255, 0, 0]);
+  await expect
+    .poll(() => component.shadowRoot?.querySelector(".told")?.textContent)
+    .toBe(ENGLISH.strings.drawing.takenBack);
+  await userEvent.keyboard("{Enter}");
+  await component.updateComplete;
+  expect(drawn(canvas)).toEqual([0, 0, 0]);
+  expect(reported.get("RESPONSE")).toEqual({ base: null });
+  expect(takeBack.getAttribute("aria-disabled")).toBe("true");
+  expect(component.shadowRoot?.activeElement).toBe(takeBack);
+});
+
+test("the last line drawn over a drawing of before is taken back, and the drawing stays", async () => {
+  const { component, canvas, reported } = await placeCanvas(
+    canvasOf("canvas.png"),
+    {
+      responses: {
+        ["RESPONSE" as ResponseId]: await fileValue(await pointAtCentre()),
+      },
+    },
+  );
+  await expect.poll(() => isDrawnAtCentre(canvas)).toBe(true);
+  await draw(
+    canvas,
+    [
+      [100, 40],
+      [200, 40],
+    ],
+    "pointer",
+  );
+  await userEvent.click(
+    partOf(component, ".take-back", "control of the last line"),
+  );
+  const { context } = await imageOf(reported.get("RESPONSE"));
+  expect([40, 100].map((y) => alphaAt(context?.canvas, 150, y))).toEqual([
+    0, 255,
+  ]);
+});
+
 /** What `component` says of a drawing that the canvas does not show, if it does. */
 function saidOf(component: Element): string {
   return ["status", "alert"]
@@ -526,24 +594,50 @@ test("a line dragged draws its new end at each move, and the canvas whole once i
   expect(clearing).toHaveBeenCalledTimes(1);
 });
 
-test("a line that ends once the canvas became read-only is recorded", async () => {
+/** player/rendering#Line drawn as the time ends */
+test("a line under way as the canvas becomes read-only is recorded as far as it was drawn, and goes no further", async () => {
+  const { item, canvas, reported } = await placeCanvas(canvasOf("canvas.png"));
+  // Heard at the window, once the canvas has drawn as far as this.
+  const close = () => {
+    item.readOnly ||= alphaAt(canvas, 75, 100) === 255;
+  };
+  window.addEventListener("pointermove", close);
+  onTestFinished(() => {
+    window.removeEventListener("pointermove", close);
+  });
+  await draw(
+    canvas,
+    [
+      [50, 100],
+      [100, 100],
+      [200, 100],
+    ],
+    "pointer",
+  );
+  const drawn = (from: HTMLCanvasElement | undefined) =>
+    [75, 150].map((x) => alphaAt(from, x, 100));
+  expect(drawn(canvas)).toEqual([255, 0]);
+  const { context } = await imageOf(reported.get("RESPONSE"));
+  expect(drawn(context?.canvas)).toEqual([255, 0]);
+  // The kernel has refused it as late, and holds the drawing of before.
+  item.responses = {
+    ["RESPONSE" as ResponseId]: await fileValue(await pointAtCentre()),
+  };
+  await expect.poll(() => drawn(canvas)).toEqual([0, 255]);
+});
+
+test("a press lifted once the canvas became read-only adds no point", async () => {
   const { item, canvas, reported } = await placeCanvas(canvasOf("canvas.png"));
   canvas.addEventListener(
-    "pointermove",
+    "pointerdown",
     () => {
       item.readOnly = true;
     },
     { once: true },
   );
-  await draw(
-    canvas,
-    [
-      [60, 40],
-      [200, 140],
-    ],
-    "pointer",
-  );
-  expect((await imageOf(reported.get("RESPONSE"))).file.mime).toBe("image/png");
+  await userEvent.click(canvas, { delay: 50 });
+  await item.readResponses();
+  expect(reported).toEqual(new Map());
 });
 
 test("read-only, the canvas draws nothing by the pointer, touch, the keyboard, or tapping, and nothing ends its line or clears it", async () => {
@@ -565,10 +659,11 @@ test("read-only, the canvas draws nothing by the pointer, touch, the keyboard, o
   }
   expect(alphaAt(canvas, 125, 80)).toBe(0);
   expect(isDrawnAtCentre(canvas)).toBe(true);
-  const [end, ...others] =
-    component.shadowRoot?.querySelectorAll("button") ?? [];
-  expect(end?.getAttribute("aria-disabled")).toBe("true");
-  expect(others).toEqual([]);
+  expect(
+    [...(component.shadowRoot?.querySelectorAll("button") ?? [])].map(
+      (button) => button.getAttribute("aria-disabled"),
+    ),
+  ).toEqual(["true", "true"]);
   expect(component.response).toEqual(drawn);
   expect(reported).toEqual(new Map());
 });

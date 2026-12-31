@@ -3,6 +3,7 @@ import {
   AttemptController,
   ControllerClosedError,
   type ItemKey,
+  ItemNotOnScreenError,
   type Move,
   type ResponseId,
   type Snapshot,
@@ -18,6 +19,7 @@ import {
   loadLaterComponents,
   loadLocale,
   type Locale,
+  type LostComment,
   MediaPlayedEvent,
   type MinimumTimeHold,
   NavigateEvent,
@@ -100,6 +102,28 @@ const UNSEEN_SUPPORTS: ReadonlySet<string> = new Set([
   "language-of-interface",
   "additional-testing-time",
 ]);
+
+/** A comment that the kernel has neither saved nor refused. */
+interface UnsavedComment {
+  readonly comment: string;
+  /** What the kernel had before it, or was sent since, as the page knows. */
+  readonly before: readonly string[];
+}
+
+/** The comments not saved, by their items. */
+type UnsavedComments = Map<ItemKey, UnsavedComment>;
+
+/**
+ * What the attempt that a player of this page closed last, before its end, has
+ * nowhere but here. The next player of the attempt goes on with it, as this one
+ * does once it is given a new candidate session token.
+ */
+let leftBehind:
+  | {
+      readonly controller: AttemptController;
+      readonly comments: UnsavedComments;
+    }
+  | undefined;
 
 /** What an attempt that ended out of sight of its page leaves to be told. */
 export interface AttemptLeft {
@@ -258,10 +282,12 @@ export class ProvatiaPlayer extends LitElement {
   #checkedBefore: ItemKey | undefined;
   /** How many comments the candidate asked to save are not saved. */
   #unsavedComments = 0;
+  /** What they say, for whoever opens the attempt next. */
+  #comments: UnsavedComments = new Map();
   /** The items left with an answer that was not given to the kernel. */
   #lostAnswers: readonly ItemKey[] = [];
-  /** The items left whose comment the kernel did not take. */
-  #lostComments: readonly ItemKey[] = [];
+  /** The comments that were not saved, but for one that its field tells of. */
+  #lostComments: readonly LostComment[] = [];
   /**
    * The interactions of the item on screen that delay the report of a
    * change, as a field of text does while the candidate types: the response
@@ -643,7 +669,7 @@ export class ProvatiaPlayer extends LitElement {
     try {
       controller = await AttemptController.open(
         { baseUrl, candidateSessionToken },
-        { signal },
+        { signal, previous: leftBehind?.controller },
       );
     } catch (error) {
       clearTimeout(telling);
@@ -676,6 +702,23 @@ export class ProvatiaPlayer extends LitElement {
     this.#controller = controller;
     this.#flagged = this.#kept?.read("flags") ?? [];
     this.#show(controller.snapshot);
+    const before = leftBehind;
+    leftBehind = undefined;
+    if (before?.controller.snapshot.attempt === controller.snapshot.attempt) {
+      const { item: shown, comment: saved = "" } = controller.snapshot;
+      for (const [item, unsaved] of before.comments) {
+        if (
+          item === shown?.item &&
+          ![...unsaved.before, unsaved.comment].includes(saved)
+        ) {
+          // Written elsewhere since, on another device or in another page.
+          this.#lostComments = [{ item, isElsewhere: true }];
+        } else {
+          // It handles the save's failures.
+          void this.#saveComment(item, unsaved.comment, unsaved.before);
+        }
+      }
+    }
     // The highlights the device holds, and the parts that no question needs to
     // be shown, load at the frame that first shows the item, as their code is
     // no part of what loads before it. A failure of the highlights is the
@@ -716,6 +759,14 @@ export class ProvatiaPlayer extends LitElement {
     // Text is reported before the call returns; the answer of a portable
     // custom interaction would come too late for the controller.
     void this.#itemRenderer()?.readResponses();
+    if (this.#controller !== undefined) {
+      this.#takeComment(this.#shownItem);
+      leftBehind =
+        this.#controller.snapshot.state === "completed"
+          ? undefined
+          : { controller: this.#controller, comments: this.#comments };
+      this.#comments = new Map();
+    }
     this.#unsubscribe?.();
     this.#closing.abort();
     this.#closing = new AbortController();
@@ -835,11 +886,7 @@ export class ProvatiaPlayer extends LitElement {
       // It delays its response at once, which #tellEnd and #settleDelay below
       // wait for.
       recorded = this.#itemRenderer()?.endRecording();
-      const comment = this.#commentField()?.take();
-      if (comment !== undefined) {
-        // #saveComment handles the save's failures.
-        void this.#saveComment(left, comment);
-      }
+      this.#takeComment(left);
       this.#checking = undefined;
       this.#isHeld = false;
       this.#minimumTimeHold = undefined;
@@ -1089,30 +1136,64 @@ export class ProvatiaPlayer extends LitElement {
     }
   }
 
+  /** Saves what is typed in the comment on `item`, which leaves the screen. */
+  #takeComment(item: ItemKey | undefined): void {
+    const comment = this.#commentField()?.take();
+    if (comment !== undefined) {
+      // It handles the save's failures.
+      void this.#saveComment(item, comment);
+    }
+  }
+
   /**
    * Saves `comment` on `item`, until which the page is left only once
    * confirmed. The comment tells of a refusal while its item is on screen, and
-   * a notice does once it has left.
+   * a notice does once it has left. `before` is what the kernel may have in its
+   * place, which the page knows by itself of an item that it has shown.
    */
   async #saveComment(
     item: ItemKey | undefined,
     comment: string,
+    before?: readonly string[],
   ): Promise<void> {
     const controller = this.#controller;
     if (item === undefined || controller === undefined) {
       return;
     }
+    const last = this.#comments.get(item);
+    const unsaved = {
+      comment,
+      before: before ?? [
+        ...(last?.before ?? [this.#commentField()?.comment ?? ""]),
+        ...(last === undefined ? [] : [last.comment]),
+      ],
+    };
+    const settle = () => {
+      if (this.#comments.get(item) === unsaved) {
+        this.#comments.delete(item);
+      }
+    };
+    this.#comments.set(item, unsaved);
     this.#unsavedComments += 1;
     this.#watchLeaving();
     try {
       await controller.comment(item, comment);
+      settle();
+      this.#lostComments = this.#lostComments.filter(
+        (lost) => lost.item !== item,
+      );
     } catch (error) {
-      if (isRefusal(error)) {
+      // One of the attempt opened before may be on an item not shown since.
+      if (isRefusal(error) || error instanceof ItemNotOnScreenError) {
+        settle();
         if (item === this.#shownItem) {
           this.#isCommentRefused = true;
         } else {
           this.#hasLost = true;
-          this.#lostComments = [...this.#lostComments, item];
+          this.#lostComments = [
+            ...this.#lostComments,
+            { item, isElsewhere: false },
+          ];
         }
       } else if (!isLateInput(error)) {
         this.#fail(error);
@@ -1370,7 +1451,8 @@ export class ProvatiaPlayer extends LitElement {
    * the item's time, since it would leave an item they have not seen. It lasts
    * as long as the kernel does not answer, of which the notices tell the
    * candidate. Its failure is reported with a `PlayerFailedEvent`, unless the
-   * player closed the attempt or the attempt ended meanwhile.
+   * player tells the candidate why it waits, the player closed the attempt, or
+   * the attempt ended meanwhile.
    */
   async #navigate(
     asked: "move" | "end" | "submission",
@@ -1860,6 +1942,13 @@ export class ProvatiaPlayer extends LitElement {
               }
               .lostAnswers=${this.#lostAnswers}
               .lostComments=${this.#lostComments}
+              .comments=${
+                this.#unsavedComments > 0
+                  ? "saving"
+                  : this.#hasLost || this.#isCommentRefused
+                    ? "unsaved"
+                    : undefined
+              }
               .locale=${locale}
             ></provatia-notices>
           </slot>

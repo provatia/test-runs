@@ -29,6 +29,23 @@ function isAccepted(type: string, accepted: readonly string[]): boolean {
 }
 
 /**
+ * `file` with the type among `accepted` that is called after the extension of
+ * its name, as `application/x-ipynb+json` is, where the browser knows none for
+ * it, as for ".ipynb" on macOS; otherwise as it is.
+ */
+function typed(file: File, accepted: readonly string[]): File {
+  const extension = /\.([\w-]+)$/.exec(file.name)?.[1]?.toLowerCase();
+  const type =
+    file.type === "" && extension !== undefined
+      ? accepted.find(
+          (named) =>
+            /\/(?:x-)?([^+]+)/.exec(named.toLowerCase())?.[1] === extension,
+        )
+      : undefined;
+  return type === undefined ? file : new File([file], file.name, { type });
+}
+
+/**
  * Why a file chosen is refused: its media type, its size, or a failure to
  * read it.
  */
@@ -124,11 +141,12 @@ class ProvatiaUploadInteraction extends InteractionElement {
    * bytes are read, if no file was chosen meanwhile.
    */
   async #choose(input: HTMLInputElement): Promise<void> {
-    const [file] = input.files ?? [];
+    const [chosen] = input.files ?? [];
     input.value = "";
-    if (file === undefined) {
+    if (chosen === undefined) {
       return;
     }
+    const file = typed(chosen, this.#accepted);
     this.#refusal = !isAccepted(file.type, this.#accepted)
       ? "type"
       : file.size > MAX_FILE_BYTES

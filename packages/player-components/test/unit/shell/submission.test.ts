@@ -88,6 +88,32 @@ test("the control says how many checks are left, that the last makes the answer 
   ]);
 });
 
+/** player/shell#Answer checked */
+test("while the answer that stands is checked, the control says that it waits for another, and how often that can be checked", async () => {
+  const submission = await placeSubmission({ submissions: 1, isChecked: true });
+  const shown = [];
+  for (const given of [
+    { left: undefined },
+    { left: 2 },
+    { left: 1 },
+    // The candidate changes the answer.
+    { isChecked: false },
+    { left: 0, isChecked: true, isClosed: true },
+  ]) {
+    Object.assign(submission, given);
+    await submission.updateComplete;
+    const { isOffered, described } = control(submission);
+    shown.push([isOffered, described]);
+  }
+  expect(shown).toEqual([
+    [false, "Change your answer to check it again."],
+    [false, "Change your answer to check it again. Tries left: 2"],
+    [false, WORDS.lastAgain],
+    [true, WORDS.last],
+    [false, WORDS.final],
+  ]);
+});
+
 test("a check that can show nothing has no control and no count, and a final answer is still said to be final", async () => {
   const submission = await placeSubmission({ shows: false, left: 1 });
   const says = () => submission.shadowRoot?.querySelector("#left")?.textContent;
@@ -137,7 +163,9 @@ test("the status says that the answer is checked with the feedback in the questi
   });
   await expect
     .poll(() => said(submission))
-    .toBe(`${WORDS.checked} Read it twice. Not yet: it is x². ${WORDS.last}`);
+    .toBe(
+      `${WORDS.checked} Read it twice. Not yet: it is x². ${WORDS.lastAgain}`,
+    );
   submission.isChecked = false;
   await submission.updateComplete;
   expect(said(submission)).toBe("");
@@ -156,7 +184,7 @@ test("a check that brings the feedback of the check before it tells it again", a
     Object.assign(submission, { submissions, left, isChecked: true });
     await expect
       .poll(() => said(submission))
-      .toBe(`${WORDS.checked} Not right. ${WORDS.left(left)}`);
+      .toBe(`${WORDS.checked} Not right. ${WORDS.again(left)}`);
     submission.isChecked = false;
     await submission.updateComplete;
     expect(said(submission)).toBe("");

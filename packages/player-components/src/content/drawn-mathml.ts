@@ -7,7 +7,7 @@
  */
 import { MATHML_NAMESPACE } from "./content-document.js";
 import { fenced } from "./fences.js";
-import { lettersOf } from "./math-letters.js";
+import { isBoldWord, lettersOf } from "./math-letters.js";
 
 /** An element of MathML named `name` that holds `content`. */
 function mathml(
@@ -207,7 +207,18 @@ export function drawn(
       );
     case "mi":
     case "mn":
-      return mathml(name, lettersOf(source));
+    case "mo":
+    case "ms":
+    case "mtext": {
+      if (children.length > 0) {
+        break;
+      }
+      const token = mathml(name, lettersOf(source));
+      if (isBoldWord(source)) {
+        token.style.fontWeight = "bold";
+      }
+      return token;
+    }
     case "msrow":
       return mathml("mrow", content);
     case "msgroup": {

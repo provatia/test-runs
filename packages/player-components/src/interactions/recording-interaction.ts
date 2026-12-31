@@ -32,7 +32,7 @@ import type {
 type Phase =
   /** It asks the browser for the microphone, and says what for. */
   | "asking"
-  /** The page's permissions policy gives it no microphone. */
+  /** The page gives it no microphone, or the content no time to speak. */
   | "impossible"
   /** The candidate or the browser refused the microphone. */
   | "refused"
@@ -450,6 +450,7 @@ class ProvatiaRecordingInteraction
     if (
       mediaDevices === undefined ||
       typeof MediaRecorder === "undefined" ||
+      secondsOf(this.interaction, "data-response-seconds") === 0 ||
       featurePolicy?.allowsFeature("microphone") === false
     ) {
       this.#show("impossible");

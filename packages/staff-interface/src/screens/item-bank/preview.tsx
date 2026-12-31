@@ -266,7 +266,12 @@ export function Preview({
   return (
     <>
       {stage === "starting" ? <Notice>{words.previewStarting}</Notice> : null}
-      {stage === "completed" ? <Notice>{words.previewCompleted}</Notice> : null}
+      {stage === "completed" ? (
+        <Notice>
+          {words.previewCompleted}
+          {"test" in content ? ` ${words.previewTestEnd}` : null}
+        </Notice>
+      ) : null}
       {stage === "deleted" ? <Notice>{words.previewDeleted}</Notice> : null}
       {stage === "options" ? (
         <Form

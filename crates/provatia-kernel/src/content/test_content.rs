@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use provatia_qti::content::PortableCustomInteraction;
 use provatia_qti::{
     AdaptiveRef, AdaptiveSelection, AssessmentItem, AssessmentSection, AssessmentSectionRef,
     AssessmentTest, Identifier, ResolvedTest, ScoringComparison, SectionAssembly, TestPartSection,
@@ -13,8 +14,8 @@ use provatia_qti::{
 };
 use provatia_qti_package::resolve_href;
 use provatia_qti_runtime::{
-    ImageFile, ImageSize, ItemContent, ItemImages, ItemSupportError, TestContent, TestContentError,
-    TestSupportError, image_files,
+    ImageFile, ImageSize, ItemContent, ItemImages, ItemSupportError, RECORDING_INTERACTION,
+    TestContent, TestContentError, TestSupportError, image_files,
 };
 use provatia_service::log;
 use tokio::sync::OwnedSemaphorePermit;
@@ -870,6 +871,37 @@ pub(super) fn image_problem(
         _ => return None,
     };
     Some(Invalid::file(path, None, detail))
+}
+
+/// The problem of each recording interaction of `item`, the document at
+/// `path`, that nobody could answer: the player records for the seconds of its
+/// `data-response-seconds`, and so not at all without a number above 0.
+pub(super) fn recording_problems(path: &str, item: &AssessmentItem) -> Vec<Invalid> {
+    let has_length = |interaction: &PortableCustomInteraction| {
+        interaction
+            .properties()
+            .get("responseSeconds")
+            .and_then(|seconds| seconds.trim().parse().ok())
+            .is_some_and(|seconds: f64| seconds.is_finite() && seconds > 0.0)
+    };
+    item.portable_custom_interactions()
+        .into_iter()
+        .filter(|interaction| {
+            interaction.custom_interaction_type_identifier == RECORDING_INTERACTION
+                && !has_length(interaction)
+        })
+        .map(|interaction| {
+            Invalid::file(
+                path,
+                interaction.location.position(),
+                format!(
+                    "the recording interaction bound to {} records nothing, as its \
+                     data-response-seconds is no number above 0",
+                    interaction.response_identifier
+                ),
+            )
+        })
+        .collect()
 }
 
 /// Whether `unsupported` is a pattern of the test or one of its items

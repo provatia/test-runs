@@ -20,6 +20,20 @@ interface ReadAloudHost extends ReactiveControllerHost, HTMLElement {
 /** Stops the reading last started, as speech synthesis speaks one at a time. */
 let stopReading: (() => void) | undefined;
 
+/** Whether the browser was asked for its voices. */
+let hasAskedForVoices = false;
+
+/**
+ * Has the browser look for the voices of the device, which it does once asked
+ * for them, so that they are there at the first press and the first echo.
+ */
+function askForVoices(): void {
+  if (!hasAskedForVoices) {
+    hasAskedForVoices = true;
+    speechSynthesis.getVoices();
+  }
+}
+
 /**
  * The control of a component that reads its content aloud, and stops it,
  * while the supports turn read-aloud on. Reading ends as another control
@@ -49,6 +63,8 @@ export class ReadAloudControl implements ReactiveController {
   hostUpdate(): void {
     if (readAloudElement(this.#host.supports) === undefined) {
       this.stop();
+    } else {
+      askForVoices();
     }
   }
 

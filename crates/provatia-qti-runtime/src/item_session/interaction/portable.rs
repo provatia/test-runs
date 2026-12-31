@@ -13,7 +13,7 @@ use super::file::FileUpload;
 use super::{Bound, Interaction};
 
 /// The type identifier of the recording interaction.
-const RECORDING_INTERACTION: &str = "urn:provatia:interaction:recording";
+pub const RECORDING_INTERACTION: &str = "urn:provatia:interaction:recording";
 
 impl Bound for PortableCustomInteraction {
     fn bound(&self) -> (&Identifier, Interaction) {

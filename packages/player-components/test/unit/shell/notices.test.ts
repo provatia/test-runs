@@ -36,11 +36,26 @@ function told(notices: ProvatiaNotices): string[] {
   );
 }
 
-/** What `notices` tells once it has shown `snapshot`. */
+/** How long the times of `before` took to fall to those of `next`. */
+function secondsBetween(before: Snapshot | undefined, next: Snapshot): number {
+  const fallen = (before?.timers ?? []).map(({ identifier, seconds }) => {
+    const left = next.timers.find((timer) => timer.identifier === identifier);
+    return seconds - (left?.seconds ?? seconds);
+  });
+  const untilEnd = before?.untilDeliveryEnd ?? 0;
+  return Math.max(0, untilEnd - (next.untilDeliveryEnd ?? untilEnd), ...fallen);
+}
+
+/**
+ * What `notices` tells once it has shown `snapshot`, `seconds` after the one
+ * before: as long as its times took to pass, unless given.
+ */
 async function after(
   notices: ProvatiaNotices,
   snapshot: Snapshot,
+  seconds = secondsBetween(notices.snapshot, snapshot),
 ): Promise<string[]> {
+  vi.advanceTimersByTime(seconds * 1_000);
   notices.snapshot = snapshot;
   await notices.updateComplete;
   return told(notices);
@@ -237,6 +252,28 @@ test("without a connection, the candidate is told what becomes of what they aske
   ).toEqual([STRINGS.offlineUnstored]);
 });
 
+/**
+ * player/shell#Test busy while the storage of the device is full
+ * player/shell#Attempt suspended while the storage of the device is full
+ */
+test.each([
+  ["busy", { isUnavailable: true }, "unavailable"],
+  ["of a suspended service", { isTenantSuspended: true }, "tenantSuspended"],
+  ["paused", { state: "suspended" }, "suspended"],
+] as const)(
+  "while the test is %s, nobody is told that an answer is kept which the device did not take",
+  async (_, state, notice) => {
+    const notices = await placed();
+    const holding = { ...state, isHolding: true };
+    expect(await after(notices, snapshotAt("I1", holding))).toEqual([
+      STRINGS[notice],
+    ]);
+    expect(
+      await after(notices, snapshotAt("I1", { ...holding, hasUnstored: true })),
+    ).toEqual([STRINGS[`${notice}Unstored`]]);
+  },
+);
+
 /** player/shell#Part of the test that ends while offline */
 test("once the time is up without a connection, the candidate is told so, and no longer to keep answering", async () => {
   const notices = await placed();
@@ -271,6 +308,27 @@ test("what the candidate asked for is said to go on by itself once it has taken 
   expect(told(notices)).toEqual([STRINGS.offlineMove]);
   notices.asked = undefined;
   expect(await after(notices, snapshotAt("I2"))).toEqual([STRINGS.online]);
+});
+
+/** player/shell#Comment on its way as the connection is back */
+test("everything is said to be saved once the comments are too, and is not where one was lost", async () => {
+  const notices = await placed();
+  const offline = snapshotAt("I1", { isConnected: false });
+  notices.comments = "saving";
+  await after(notices, offline);
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(await after(notices, snapshotAt("I1"))).toEqual([]);
+  notices.comments = undefined;
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([STRINGS.online]);
+
+  notices.comments = "saving";
+  await after(notices, offline);
+  await vi.advanceTimersByTimeAsync(3_000);
+  await after(notices, snapshotAt("I1"));
+  notices.comments = "unsaved";
+  await notices.updateComplete;
+  expect(told(notices)).toEqual([STRINGS.onlineUnsaved]);
 });
 
 test("what waits to be told is told also where the notices have moved in the page meanwhile", async () => {
@@ -320,16 +378,6 @@ test("5 minutes left in the test are told once, for a minute", async () => {
   expect(await at(200)).toEqual([]);
 });
 
-/** player/shell#Time granted while a time is told */
-test("a time that staff grant more of is told anew", async () => {
-  const notices = await placed(snapshotAt("I1", { timers: [left(120)] }));
-  const at = (seconds: number) =>
-    after(notices, snapshotAt("I1", { timers: [left(seconds)] }));
-  expect(await at(110)).toEqual([STRINGS.timeLeft("2 minutes")]);
-  expect(await at(230)).toEqual([STRINGS.timeLeft("3 minutes, 50 seconds")]);
-  expect(await at(170)).toEqual([]);
-});
-
 /**
  * player/shell#Minute the delivery states
  * platform/attempt-settings#Warning one minute before the end
@@ -362,15 +410,13 @@ test("a part entered with less than 5 minutes is told with the minutes it has", 
 /** player/shell#Entering with less than a minute */
 test("a time that appears with less than a minute, or between two minutes, is told to the second, until half of it has gone", async () => {
   const notices = await placed(snapshotAt("I1", { timers: [left(12)] }));
-  const at = (item: string, seconds: number) =>
-    after(notices, snapshotAt(item, { timers: [left(seconds)] }));
+  const at = (seconds: number) =>
+    after(notices, snapshotAt("I1", { timers: [left(seconds)] }));
   expect(told(notices)).toEqual([STRINGS.timeLeft("12 seconds")]);
-  expect(await at("I1", 7)).toEqual([STRINGS.timeLeft("12 seconds")]);
-  expect(await at("I1", 6)).toEqual([]);
-  await after(notices, snapshotAt("I2"));
-  expect(await at("I2", 89.2)).toEqual([
-    STRINGS.timeLeft("1 minute, 30 seconds"),
-  ]);
+  expect(await at(7)).toEqual([STRINGS.timeLeft("12 seconds")]);
+  expect(await at(6)).toEqual([]);
+  const between = await placed(snapshotAt("I2", { timers: [left(89.2)] }));
+  expect(told(between)).toEqual([STRINGS.timeLeft("1 minute, 30 seconds")]);
 });
 
 test("the minutes of each part are told where another of its title was told before, or holds it", async () => {
@@ -398,7 +444,9 @@ test("5 minutes until the delivery's end are told, and again when they come a se
   const at = (untilDeliveryEnd: number) =>
     after(notices, snapshotAt("I1", { timers, untilDeliveryEnd }));
   expect(await at(300)).toEqual([STRINGS.timeLeft("5 minutes")]);
-  expect(await at(1200)).toEqual([]);
+  expect(await at(1200)).toEqual([
+    `${STRINGS.moreTime} ${STRINGS.timeLeft("20 minutes")}`,
+  ]);
   expect(await at(300)).toEqual([STRINGS.timeLeft("5 minutes")]);
 });
 
@@ -418,6 +466,87 @@ test("the end of a part's time is told by its title until the candidate moves on
   ).toEqual([]);
 });
 
+/** player/shell#Time granted within the warning minutes */
+test("a grant of time within the warning minutes is told of in the place of what was left before", async () => {
+  const at = (seconds: number) => snapshotAt("I1", { timers: [left(seconds)] });
+  const notices = await placed(at(120));
+  expect(told(notices)).toEqual([STRINGS.timeLeft("2 minutes")]);
+  expect(await after(notices, at(110))).toEqual([
+    STRINGS.timeLeft("2 minutes"),
+  ]);
+  const granted = [
+    `${STRINGS.moreTime} ${STRINGS.timeLeft("3 minutes, 50 seconds")}`,
+  ];
+  expect(await after(notices, at(230), 0)).toEqual(granted);
+  expect(await after(notices, at(171))).toEqual(granted);
+  expect(await after(notices, at(170))).toEqual([]);
+});
+
+/** player/shell#End moved earlier */
+test("an end that is moved, or set where there was none, is told of with the minutes left", async () => {
+  const at = (untilDeliveryEnd: number | undefined, seconds?: number) =>
+    snapshotAt("I1", {
+      untilDeliveryEnd,
+      timers: seconds === undefined ? [] : [left(seconds)],
+    });
+  const notices = await placed(at(7_200));
+  expect(await after(notices, at(7_140))).toEqual([]);
+  expect(await after(notices, at(2_370), 1)).toEqual([
+    `${STRINGS.lessTime} ${STRINGS.timeLeft("39 minutes")}`,
+  ]);
+  notices.locale = INDONESIAN;
+  expect(await after(notices, at(6_310), 1)).toEqual([
+    "Waktu Anda bertambah. Tinggal 1 jam, 45 menit. Saat waktu habis, Anda tidak perlu menekan apa pun: semua jawaban yang sudah tersimpan tetap ada.",
+  ]);
+
+  const endless = await placed(at(undefined));
+  expect(await after(endless, at(600))).toEqual([
+    `${STRINGS.lessTime} ${STRINGS.timeLeft("10 minutes")}`,
+  ]);
+  // The test's own time ends it first, whatever becomes of the end.
+  const limited = await placed(at(7_200, 900));
+  expect(await after(limited, at(3_600, 899), 1)).toEqual([]);
+});
+
+test("what the network adds to a time, a time that stands still, and one that passed while the device slept are no change", async () => {
+  const at = (seconds: number, running = true) =>
+    snapshotAt("I1", { timers: [{ ...left(seconds), running }] });
+  const notices = await placed(at(3_600));
+  expect(await after(notices, at(3_625), 4)).toEqual([]);
+  expect(await after(notices, at(3_624, false), 1)).toEqual([]);
+  expect(await after(notices, at(3_624), 600)).toEqual([]);
+  // The clock of the wall alone goes on in a device that sleeps.
+  vi.setSystemTime(Date.now() + 900_000);
+  expect(await after(notices, at(2_723), 1)).toEqual([]);
+});
+
+/** player/shell#Timer of a test part without a title */
+test("a test part without a title is told of by its number, in the locale's words", async () => {
+  const part = (number: number, seconds: number): RemainingTime => ({
+    unit: "test_part",
+    identifier: `TP${String(number)}`,
+    number,
+    seconds,
+    running: true,
+  });
+  const notices = await placed(
+    snapshotAt("I1", { timers: [left(1800), part(1, 45)] }),
+  );
+  expect(told(notices)).toEqual(["45 seconds left for Part 1."]);
+  notices.locale = INDONESIAN;
+  expect(
+    await after(
+      notices,
+      snapshotAt("I2", {
+        timers: [left(1755), part(2, 900)],
+        positionChange: "time_limit_elapsed",
+      }),
+    ),
+  ).toEqual([
+    "Waktu untuk Bagian 1 habis. Jawaban Anda yang sudah tersimpan di sana tetap ada.",
+  ]);
+});
+
 /** player/shell#Question closed by the end of a time */
 test("the end of a time that leaves the candidate at a question it closed is told while that question is on screen", async () => {
   const at = (item: string, state: ItemView["item_state"], seconds: number) =>
@@ -430,10 +559,11 @@ test("the end of a time that leaves the candidate at a question it closed is tol
   // The time runs out on the device before the kernel has said so.
   expect(await after(notices, at("I1", "interacting", 0))).toEqual([]);
   expect(await after(notices, at("I1", "closed", 0))).toEqual(ended);
-  expect(await after(notices, snapshotAt("I3"))).toEqual([]);
+  const elsewhere = snapshotAt("I3", { timers: [left(1800)] });
+  expect(await after(notices, elsewhere)).toEqual([]);
   expect(await after(notices, at("I2", "closed", 0))).toEqual(ended);
   // A question closed by its last submission has had time enough.
-  expect(await after(notices, at("I4", "closed", 900))).toEqual([]);
+  expect(told(await placed(at("I4", "closed", 900)))).toEqual([]);
 });
 
 test("the minutes and the end of a question's own time are told by its number, in the locale's words", async () => {
@@ -814,15 +944,21 @@ test("an answer refused to a question of a linear part is asked for again by its
   ]);
 });
 
-test("a comment not saved is told by the number of its question", async () => {
-  const notices = await placed();
-  notices.lostComments = ["I1" as ItemKey];
-  notices.locale = INDONESIAN;
-  await notices.updateComplete;
-  expect(told(notices)).toEqual([
-    INDONESIAN.strings.notices.unsaved.comment({ first: 1, last: 1 }),
-  ]);
-});
+test.each([
+  ["comment", false],
+  ["commentElsewhere", true],
+] as const)(
+  "a comment not saved is told by the number of its question, with the string %s",
+  async (string, isElsewhere) => {
+    const notices = await placed();
+    notices.lostComments = [{ item: "I1" as ItemKey, isElsewhere }];
+    notices.locale = INDONESIAN;
+    await notices.updateComplete;
+    expect(told(notices)).toEqual([
+      INDONESIAN.strings.notices.unsaved[string]({ first: 1, last: 1 }),
+    ]);
+  },
+);
 
 test("an answer not given before its question closed is told by the number of that question", async () => {
   const notices = await placed();

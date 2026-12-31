@@ -438,6 +438,13 @@ Where a preview is refused, the interface SHALL say why. It SHALL ask for contex
 - **WHEN** an author previews an essay that declares no context variable, and then a test with an item that declares `COHORT`
 - **THEN** the first preview offers to start again, and the second to set the context too
 
+### Requirement: End of the preview of a test
+At the end of the preview of a test the interface SHALL say that candidates read what the test itself says there above their answers, and only where the examination lets them read these.
+
+#### Scenario: Test that says at its end who has passed
+- **WHEN** an author comes to the end of the preview of a test, and of one of a question
+- **THEN** the first says when candidates read what the test says there, and the second says only that the end is reached
+
 ### Requirement: Preview of a test whose parts are chosen
 The interface SHALL begin the preview of a test with every part that candidates choose among, which would otherwise be left out, and SHALL offer the author the context variables that name them, with these parts entered, so that the author can take some out.
 

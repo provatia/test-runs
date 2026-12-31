@@ -1059,6 +1059,68 @@ test("responses the device keeps failing to hold are reported as the failure and
   }
 });
 
+/** player/attempt-controller#Store slow to take a response */
+test("a response that the device has not taken within a second is not said to be held until it has", async () => {
+  const kernel = new ScriptedKernel();
+  const memory = memoryStore();
+  const writing = Promise.withResolvers<undefined>();
+  const controller = await kernel.open({
+    ...memory,
+    async put(save) {
+      await writing.promise;
+      return memory.put(save);
+    },
+  });
+  try {
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    expect(controller.snapshot.hasUnstored).toBe(false);
+    await firstSnapshot(controller, (snapshot) => snapshot.hasUnstored);
+    writing.resolve(undefined);
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.saves[RESPONSE] === "held",
+    );
+    expect(controller.snapshot.hasUnstored).toBe(false);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#New candidate session token on a device that is full */
+test("a response that the device did not take is saved by the controller opened after the one it was given to, and by no other", async () => {
+  const kernel = new ScriptedKernel();
+  const memory = memoryStore();
+  const store: SaveStore = {
+    ...memory,
+    put: () => Promise.reject(new Error("the device's quota is exceeded")),
+  };
+  const before = await kernel.open(store);
+  kernel.hold();
+  before.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+  await firstSnapshot(before, (snapshot) => snapshot.hasUnstored);
+  before.close();
+
+  const alone = await kernel.open(store);
+  expect(alone.snapshot.isHolding).toBe(false);
+  alone.close();
+
+  const after = await kernel.open(store, undefined, before);
+  try {
+    expect(after.snapshot.responses).toEqual({ RESPONSE: CHOICE_B });
+    await firstSnapshot(after, (snapshot) => snapshot.hasUnstored);
+    kernel.release();
+    await firstSnapshot(
+      after,
+      (snapshot) => snapshot.saves[RESPONSE] === "saved",
+    );
+    expect(after.snapshot.hasUnstored).toBe(false);
+    expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_B });
+  } finally {
+    after.close();
+  }
+});
+
 /** player/attempt-controller#Response before an item is shown */
 test("a response given while no item is on screen is refused, and nothing is held or sent", async () => {
   const kernel = new ScriptedKernel();
