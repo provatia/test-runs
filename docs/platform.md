@@ -205,9 +205,9 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 | Any, before its own | 5, which authenticate it and read its scopes | None |
 | A page of a list, members added to a group, the markers of an examination chosen, candidate records or staff members imported, what there is to mark | Constant | None |
 | Candidate records entered | Constant | None, or 1 for the test version's description, as below, where they take along what the entries of an examination of another test state |
-| A publication | Constant | 1 for the delivery, 1 for the test version's description, 1 for the versions of its items, and, the first time an instance reads them, 1 for the description of each |
+| A publication | Constant | 1 for the delivery, 1 for the test version's description, 1 for the versions of its items, and, the first time an instance reads them, 1 for the description of each. Where a cohort score is an ability, 1 for the document of each item, and 1 for the test's where the score names `items_of`; and once it is published, for 1 second, those of what was corrected since an examination |
 | A change of an entry's settings, or of an examination's context or test | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps, and 1 where the kernel did not answer the entry's start |
-| An examination read alone | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps; of a draft, those that tell of questions annulled elsewhere, for 1 second; and once it was rescored, 1 for its delivery, and 1 for each question annulled by its last rescoring |
+| An examination read alone | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps; of a draft, those that tell what became of its test elsewhere, for 1 second; and once it was rescored, 1 for its delivery, and 1 for each question annulled by its last rescoring |
 | An observation of an examination, or its counts | Constant | Its open attempts, 100 a request, for all the observations of 2 seconds |
 | An access code | Constant | None |
 | A candidate's read of their entry | Constant, in one transaction | None |
@@ -236,9 +236,10 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 | The tests and examinations that hold a content object, or the examinations that hold a question | Constant, however many they are | 1 |
 | What was corrected since an examination | Constant, one of which reads the marks of its settled responses | 1, and those that tell of questions annulled elsewhere, below; and once it has a settled response, 1 for what its test holds, and 1 for each version corrected, the first time an instance reads it, whose description it keeps |
 | The count of a release | Constant, and one that reads the entries with an attempt | None; and of a closed examination with a result to release, 1 for what was corrected, and those that tell of questions annulled elsewhere, for 1 second |
+| What became of the test of a draft elsewhere | Constant | 1 for its latest version, those that tell of questions annulled elsewhere, below, and 1 for the delivery of each other examination that can present one of its questions and was rescored with a later version of one, or with its test, 100 at most: those that open last |
 | Which questions of an examination are annulled in another | Constant | 1 for what its test holds; and for each such question, 1 for each 100 of its deliveries, the latest first, until those of the examinations concerned are met, and 1 for its description, the first time an instance reads it |
 | Whom annulling a question reaches | Constant | 1 |
-| A rescoring | Constant, one of which copies the score and the rank of each completed attempt | 1 |
+| A rescoring | Constant, one of which copies the score and the rank of each completed attempt | 1; and where a cohort score is an ability, 1 for the delivery and, but for an annulment, those by which a publication reads its items |
 | A page of what a rescoring changed | Constant | 1 for the test version's description, as above |
 | A question or a passage read | Constant | 1 for its document, 1 for its version, and, of a question about a passage, 1 for the passage |
 | A question or a passage created | Constant | 1 for its root where it brings none, 1 for its document, 1 for the module where it is spoken, and 1 for the passage it is about |
@@ -257,7 +258,7 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 | A queued row | As many for each thing due | As many for each thing due |
 | A check of the score reports of up to 100 queued entries | Constant for each examination they enter | 1 for the test's description and 1 for each 100 completed attempts, for each examination |
 | A computation of the ranks of an examination | Constant, and they read every attempt of it | None |
-| A computation of cohort scores, or of the abilities of one attempt as it is completed or its scores change | Constant, and after a rescoring 2 more for each 20 attempts | 1 for each page of results, of up to 20 attempts, twice after a rescoring; 1 for the test's description, and 1 for its document where a score names `items_of`; and 1 for each attempt written to, or for each 100 scores of one |
+| A computation of cohort scores, or of the abilities of one attempt as it is completed or its scores change | Constant, and after a rescoring 2 more for each 20 attempts | 1 for each page of results, of up to 20 attempts, twice after a rescoring; 1 for the test's description, and 1 for its document where a score names `items_of`; for an ability, the first time an instance reads them, 1 for the description of each item version, and 1 for the versions of the test's items where one is annulled; and 1 for each attempt written to, or for each 100 scores of one |
 | A count of the right answers of an examination | 2 for each 100 candidates, and constant beside them | 1 for each 100 candidates, 2 for the test's description and its document, 1 for the description of each question, and 1 for the document of each that 30 candidates opened and the platform scores |
 
 ## Memory

@@ -5,7 +5,7 @@
 
 use axum::body::Body;
 use axum::http::HeaderMap;
-use provatia_api::text::trimmed;
+use provatia_api::text::as_seen;
 use provatia_api::{InvalidField, RequestError, parameter, read_document, require_media_type};
 use thiserror::Error;
 
@@ -116,12 +116,12 @@ pub(crate) fn read<T, const COLUMNS: usize>(
     }
 }
 
-/// The names a field holds between semicolons, each [`trimmed`], without an
+/// The names a field holds between semicolons, each [`as_seen`], without an
 /// empty one.
-pub(crate) fn names(field: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn names(field: &str) -> impl Iterator<Item = String> {
     field
         .split(';')
-        .map(trimmed)
+        .map(as_seen)
         .filter(|name| !name.is_empty())
 }
 

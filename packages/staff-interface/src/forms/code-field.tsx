@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 
 import { type Act, TextField } from "../components/index.ts";
+import { plain } from "../language/entered-text.ts";
 import { useStrings } from "../locales/localization.tsx";
 
 /** The digits of a code. */
@@ -33,8 +34,9 @@ export function CodeField({
       isRequired
       value={value}
       onChange={(typed) => {
-        // An app may show a space between its halves, which a paste keeps.
-        const code = typed.replace(/\s/g, "").slice(0, CODE_LENGTH);
+        // An app may show a space between its halves, which a paste keeps, as
+        // it does what a page holds and does not show.
+        const code = plain(typed).replaceAll(" ", "").slice(0, CODE_LENGTH);
         onChange(code);
         if (/^\d+$/.test(code) && code.length === CODE_LENGTH) {
           onWhole?.(code);

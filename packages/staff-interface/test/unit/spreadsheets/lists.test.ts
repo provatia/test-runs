@@ -17,6 +17,7 @@ const COLUMNS: readonly ListColumn[] = [
     rule: "a number",
     isAccepted: (content) => content !== "",
     isRequired: true,
+    isOfPerson: true,
   },
   { id: "score", headings: ["Nilai SKD"], rule: "0 to 550" },
   {
@@ -31,6 +32,8 @@ const WORDS: ListWords = {
   missing: "needed",
   once: "once",
   alsoAt: (row) => `also in ${String(row)}`,
+  shortened: "shortened",
+  formulaError: "no error",
   quote: "quoted",
 };
 
@@ -183,7 +186,10 @@ test("the sheets beside the first are not read either", async () => {
   expect(unread).toEqual([{ kind: "sheet", name: "X-2" }]);
 });
 
-/** platform/staff-interface/actions#One heading twice */
+/**
+ * platform/staff-interface/actions#One heading twice
+ * platform/staff-interface/actions#Long number in separated values
+ */
 describe("a list is refused, by its place, what stands there, and what may, for", () => {
   test.each([
     [
@@ -202,6 +208,22 @@ describe("a list is refused, by its place, what stands there, and what may, for"
       ],
     ],
     [
+      "a number that a spreadsheet shortened, in English or Indonesian",
+      'Nomor\n3.27301E+15\n"3,27301E+15"\n3273010101010001\n',
+      [
+        [2, "Nomor", "3.27301E+15", "shortened"],
+        [3, "Nomor", "3,27301E+15", "shortened"],
+      ],
+    ],
+    [
+      "the error of a formula in the place of a number, and of nothing else",
+      "Nomor,Grup\n#N/A,\nP001,#N/A\n#DIV/0!,\n#1,\n",
+      [
+        [2, "Nomor", "#N/A", "no error"],
+        [4, "Nomor", "#DIV/0!", "no error"],
+      ],
+    ],
+    [
       "a double quote out of its place",
       'Nomor\nP001\n"P0"02\n',
       [[3, "", '"', "quoted"]],
@@ -216,6 +238,61 @@ describe("a list is refused, by its place, what stands there, and what may, for"
       ]),
     ).toEqual(faults);
   });
+});
+
+/** platform/staff-interface/actions#Long number in a workbook */
+test("a number of more digits than a spreadsheet keeps is refused where it stands, and not one of as many", async () => {
+  const workbook = await savedWorkbook(
+    '<row r="1"><c r="A1" t="inlineStr"><is><t>Nomor</t></is></c></row><row r="2"><c r="A2"><v>327301010101000</v></c></row><row r="3"><c r="A3"><v>3273010101010000</v></c></row><row r="4"><c r="A4" t="inlineStr"><is><t>3273010101010001</t></is></c></row>',
+    {},
+  );
+  const { rows, faults } = await readList(
+    workbook,
+    COLUMNS,
+    "reference",
+    WORDS,
+  );
+  expect(rows.map(({ cells }) => cells["reference"])).toEqual([
+    "327301010101000",
+    "3.27301E+15",
+    "3273010101010001",
+  ]);
+  expect(faults.map(({ row, accepted }) => [row, accepted])).toEqual([
+    [3, "shortened"],
+  ]);
+});
+
+/** platform/staff-interface/actions#Error of a formula in a workbook */
+test("the error of a formula in a workbook is refused in any column that is read", async () => {
+  const text = (at: string, words: string) =>
+    `<c r="${at}" t="inlineStr"><is><t>${words}</t></is></c>`;
+  const error = (at: string, shown: string) =>
+    `<c r="${at}" t="e"><f>A9</f><v>${shown}</v></c>`;
+  const workbook = await savedWorkbook(
+    `<row r="1">${text("A1", "Nomor")}${text("B1", "Grup")}${text("C1", "Paraf")}</row><row r="2">${error("A2", "#N/A")}</row><row r="3">${text("A3", "P002")}${error("B3", "#REF!")}</row><row r="4">${text("A4", "P003")}${error("C4", "#SPILL!")}</row>`,
+    {},
+  );
+  const { faults } = await readList(workbook, COLUMNS, "reference", WORDS);
+  expect(faults).toEqual([
+    { row: 2, column: "Nomor", content: "#N/A", accepted: "no error" },
+    { row: 3, column: "Grup", content: "#REF!", accepted: "no error" },
+  ]);
+});
+
+/** platform/staff-interface/actions#Two numbers that look the same */
+test("a cell is read as a reader sees it, and two numbers that look the same are one", async () => {
+  const { rows, faults } = await read(
+    "Nomor;Nilai\u{A0}SKD;Grup\n8002;39\u{200B}8;Kelas\u{A0}12\n80\u{200B}02;;\n80\u{200E}02;;\n",
+  );
+  expect(rows[0]?.cells).toEqual({
+    reference: "8002",
+    score: "398",
+    groups: "Kelas 12",
+  });
+  expect(faults.map(({ row, accepted }) => [row, accepted])).toEqual([
+    [3, "also in 2"],
+    [4, "also in 2"],
+  ]);
 });
 
 test.each([

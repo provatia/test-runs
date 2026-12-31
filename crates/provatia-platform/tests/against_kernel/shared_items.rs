@@ -66,6 +66,7 @@ async fn a_draft_names_each_published_examination_that_shares_items_with_it() {
         .staff_session(organization.into(), "eka@example.org", &[Role::Invigilator])
         .await;
     let path = format!("/v1/examinations/{afternoon}");
+    let window = written_window();
 
     let read_by_administrator = instance.read(&path, &administrator).await;
     let read_by_invigilator = instance.read(&path, &invigilator).await;
@@ -73,15 +74,16 @@ async fn a_draft_names_each_published_examination_that_shares_items_with_it() {
     assert_eq!(
         read_by_administrator["shared_items"],
         json!([{
-            "examination": morning, "title": "Planets, January", "same_test": false, "items": 6,
+            "examination": morning, "title": "Planets, January", "opens_at": window["opens_at"], "same_test": false, "items": 6,
             "titles": ["Question 3", "Question 4", "Question 5"], "annulled": 0, "annulled_titles": [],
+            "corrected_items": [],
         }])
     );
     assert_eq!(
         read_by_invigilator["shared_items"],
         json!([{
-            "examination": morning, "title": "Planets, January", "same_test": false, "items": 6,
-            "annulled": 0,
+            "examination": morning, "title": "Planets, January", "opens_at": window["opens_at"], "same_test": false, "items": 6,
+            "annulled": 0, "corrected_items": [],
         }])
     );
     // A draft can present nothing yet, so the morning examination is told
@@ -109,6 +111,7 @@ async fn an_examination_names_another_of_another_test_that_can_present_its_items
     )
     .await;
     let examination = draft(&instance, &administrator, &tryout_3).await;
+    let window = written_window();
 
     let read = instance
         .read(&format!("/v1/examinations/{examination}"), &administrator)
@@ -117,8 +120,9 @@ async fn an_examination_names_another_of_another_test_that_can_present_its_items
     assert_eq!(
         read["shared_items"],
         json!([{
-            "examination": tryout_2, "title": "Planets, January", "same_test": false, "items": 3,
+            "examination": tryout_2, "title": "Planets, January", "opens_at": window["opens_at"], "same_test": false, "items": 3,
             "titles": ["Question 3", "Question 4", "Question 5"], "annulled": 0, "annulled_titles": [],
+            "corrected_items": [],
         }])
     );
 }
@@ -134,6 +138,7 @@ async fn a_draft_names_a_published_examination_of_the_same_version_of_its_test_a
         .await;
     let test = json!({ "id": offered["test"], "version": offered["test_version"] });
     let session_b = draft(&instance, &administrator, &test).await;
+    let window = written_window();
 
     let read = instance
         .read(&format!("/v1/examinations/{session_b}"), &administrator)
@@ -142,8 +147,9 @@ async fn a_draft_names_a_published_examination_of_the_same_version_of_its_test_a
     assert_eq!(
         read["shared_items"],
         json!([{
-            "examination": session_a, "title": "Planets, January", "same_test": true, "items": 2,
+            "examination": session_a, "title": "Planets, January", "opens_at": window["opens_at"], "same_test": true, "items": 2,
             "titles": ["Question 1", "Question 2"], "annulled": 0, "annulled_titles": [],
+            "corrected_items": [],
         }])
     );
 }

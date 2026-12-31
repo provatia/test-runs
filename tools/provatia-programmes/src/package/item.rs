@@ -57,7 +57,7 @@ pub(super) fn item(
     let Some(question) = question(identifier, number, placed, section)? else {
         return Ok(instructions(identifier));
     };
-    let mut held = declarations(&question, section, kind);
+    let mut held = declarations(&question, section, kind, estimated);
     if estimated {
         held.extend(item_parameters(index));
     }
@@ -297,7 +297,10 @@ fn refusal(placed: &Item<'_>, section: &Section, estimated: bool) -> Option<&'st
             "several questions of an item each give points for a correct answer alone",
         ),
         (
-            estimated && (several_answers || several_questions),
+            estimated
+                && (several_answers
+                    || several_questions
+                    || matches!(**scoring, Scoring::Weights { .. })),
             "an ability is estimated from items of one question with one right answer",
         ),
     ];
@@ -307,8 +310,14 @@ fn refusal(placed: &Item<'_>, section: &Section, estimated: bool) -> Option<&'st
 
 /// The declarations of the responses of `question`, of `kind`, with the plays
 /// of its recording, which the media interaction counts, and of the scores
-/// that `section` gives it, where it counts.
-fn declarations(question: &Question, section: &Section, kind: &QuestionKind) -> Vec<Element> {
+/// that `section` gives it, where it counts: with the greatest where an ability
+/// is `estimated` from it, which that makes a right answer.
+fn declarations(
+    question: &Question,
+    section: &Section,
+    kind: &QuestionKind,
+    estimated: bool,
+) -> Vec<Element> {
     let scoring = &section.scoring;
     let is_scored = section.counted() && !scoring.is_marked();
     let responses = question.responses.iter();
@@ -327,7 +336,9 @@ fn declarations(question: &Question, section: &Section, kind: &QuestionKind) -> 
         outcome(identifier, "float", &attributes)
     };
     if is_scored {
-        declared.push(outcome("SCORE", "float", ""));
+        let greatest = estimated.then(|| scoring.of_answers().0);
+        let greatest = greatest.map(|points| format!(r#" normal-maximum="{points}""#));
+        declared.push(outcome("SCORE", "float", &greatest.unwrap_or_default()));
     } else if let Scoring::Marked { marked_out_of } = **scoring {
         declared.push(marked("SCORE", "human", marked_out_of));
     }

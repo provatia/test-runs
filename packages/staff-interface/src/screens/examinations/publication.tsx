@@ -3,9 +3,11 @@
  * candidates, with the credentials of the CAT engines of a test with
  * adaptive sections once the kernel asks for them, and what the kernel
  * finds that keeps the test from being delivered. While the draft has no
- * candidate, the button stands second to adding them. A draft that shares
- * questions with another examination is published once the staff member
- * confirms it, having been told which.
+ * candidate, the button stands second to adding them, and while a question of
+ * it is corrected in another examination alone, to taking the correction. A
+ * draft that shares questions with another examination, or whose test has a
+ * later version, is published once the staff member confirms it, having been
+ * told so.
  */
 import type {
   Examination,
@@ -34,7 +36,7 @@ import { calledOf } from "./needs.tsx";
 import { offeredPath } from "./offered.ts";
 import { FixedByPublication } from "./settings/fixed.tsx";
 import { KEYS } from "./settings/rules.ts";
-import { SharedItems } from "./shared-items.tsx";
+import { correctedOf, hasSaid, SaidOfTest } from "./shared-items.tsx";
 
 /**
  * Who lacks a score that the test needs, or a part where it has no other than
@@ -95,7 +97,7 @@ export function Publication({
   const publishing = useOperation();
   const [engines, setEngines] = useState<readonly CatEngine[]>([]);
   const [asking, setAsking] = useState(false);
-  const shared = examination.shared_items ?? [];
+  const isUncorrected = correctedOf(examination).size > 0;
   const isForNobody = examination.entries === 0;
   const { refusal } = publishing;
   const rules = {
@@ -146,7 +148,7 @@ export function Publication({
         operation={publishing}
         rules={rules}
         onSubmit={async () => {
-          if (shared.length > 0) {
+          if (hasSaid(examination)) {
             setAsking(true);
             return;
           }
@@ -164,7 +166,10 @@ export function Publication({
         {keysRefused === undefined ? null : (
           <RefusedGroup>{keysRefused}</RefusedGroup>
         )}
-        <Button variant={isForNobody ? "secondary" : "primary"} type="submit">
+        <Button
+          variant={isForNobody || isUncorrected ? "secondary" : "primary"}
+          type="submit"
+        >
           {words.publish(examination.entries)}
         </Button>
       </Form>
@@ -172,7 +177,11 @@ export function Publication({
       {asking ? (
         <Dialog
           title={words.publishTitle(examination.title)}
-          confirmLabel={words.publish(examination.entries)}
+          confirmLabel={
+            isUncorrected
+              ? words.publishUncorrected
+              : words.publish(examination.entries)
+          }
           onConfirm={async () => {
             // The focus is back on the button before the publication starts.
             flushSync(() => setAsking(false));
@@ -181,7 +190,7 @@ export function Publication({
           cancelLabel={strings.cancel}
           onCancel={() => setAsking(false)}
         >
-          <SharedItems shared={shared} />
+          <SaidOfTest examination={examination} />
         </Dialog>
       ) : null}
     </>

@@ -1,3 +1,4 @@
+import type { Snapshot } from "@provatia/attempt-controller";
 import type { RemainingTime } from "@provatia/kernel-client";
 
 import type { QuestionNumbers, Strings } from "../locales/locale.js";
@@ -8,6 +9,9 @@ export const MINUTE_SECONDS = 60;
 /** The minutes and the seconds of an hour. */
 const HOUR_MINUTES = 60;
 const HOUR_SECONDS = HOUR_MINUTES * MINUTE_SECONDS;
+
+/** The hours before the delivery's end in which the candidate is told of it. */
+const TOLD_HOURS = 24;
 
 /**
  * `seconds` as the clock shows them, with `separator` between their parts,
@@ -91,6 +95,27 @@ export function placeName(
     : "part" in place
       ? timers.part(place.part)
       : question(place);
+}
+
+/** Whether the delivery's end, `seconds` away, is near enough to tell of. */
+export function isDeliveryEndNear(seconds: number): boolean {
+  return seconds < TOLD_HOURS * HOUR_SECONDS;
+}
+
+/**
+ * The seconds until the delivery's end where the candidate can come to it: it
+ * is near, and comes before the attempt's own time limits can have ended it.
+ */
+export function deliveryEndAhead({
+  untilDeliveryEnd,
+  deliveryEndComesFirst,
+}: Pick<Snapshot, "untilDeliveryEnd" | "deliveryEndComesFirst">):
+  number | undefined {
+  return untilDeliveryEnd !== undefined &&
+    deliveryEndComesFirst &&
+    isDeliveryEndNear(untilDeliveryEnd)
+    ? untilDeliveryEnd
+    : undefined;
 }
 
 /** A time left that ends something: a part of the test, or all of it. */

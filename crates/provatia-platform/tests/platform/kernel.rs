@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use axum::body::Body;
-use axum::extract::RawQuery;
-use axum::response::Response;
+use axum::extract::{Path, RawQuery};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{any, delete, get, post};
 use axum::{Json, Router};
 use futures_util::{FutureExt, Stream, StreamExt, stream};
@@ -248,6 +248,56 @@ async fn what_the_kernel_tells_of_a_test_after_1_second_is_left_out_until_the_ne
     assert_eq!(asked_again, None, "the kernel was asked once more");
 }
 
+/// The kernel describes the test only once a request waits, which asks again.
+///
+/// platform/admission#Test described while a candidate waits
+#[tokio::test]
+async fn a_waiting_request_ends_once_the_kernel_has_described_the_test() {
+    let (asked, is_up) = (Arc::new(Notify::new()), Arc::new(AtomicBool::new(false)));
+    let (asks, describes) = (Arc::clone(&asked), Arc::clone(&is_up));
+    let describe = async move || {
+        let is_described = describes.load(Ordering::SeqCst);
+        asks.notify_one();
+        if is_described {
+            Json(answer("ContentDescription", json!({ "title": "Planets" }))).into_response()
+        } else {
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
+    };
+    let document = r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets"><qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S" title="S" visible="true"/></qti-test-part></qti-assessment-test>"#;
+    let version = "/v1/content/{test}/versions/{version}";
+    let app = Router::new()
+        .route(&format!("{version}/description"), get(describe))
+        .route(version, get(async move || document));
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let (instance, _, _, entries) = published_entries(kernel.url().as_str(), 1).await;
+    let entered = (instance.enter(&entries[0].1).await).json_with(StatusCode::CREATED);
+    assert_eq!(entered["candidate_entry"]["test_described"], false);
+    let token = entered["entry_token"].as_str().expect("an entry token");
+    // Of the requests that were answered before.
+    let _earlier = asked.notified().now_or_never();
+
+    let waiting = instance
+        .request(
+            Method::GET,
+            "/v1/entry?seen=waiting&described=false&wait=55",
+        )
+        .header(AUTHORIZATION, format!("Bearer {token}"))
+        .send_checked();
+    let (followed, ()) = tokio::join!(
+        tokio::time::timeout(Duration::from_secs(30), waiting),
+        async {
+            asked.notified().await;
+            is_up.store(true, Ordering::SeqCst);
+        }
+    );
+
+    let followed: Value = followed.expect("an answer before the wait is over").json();
+    assert_eq!(followed["state"], "waiting");
+    assert_eq!(followed["test_described"], true, "{followed}");
+    assert_eq!(followed["questions"], 0);
+}
+
 /// platform/api-conventions#Admission while the kernel is down
 #[tokio::test]
 async fn an_admission_while_the_kernel_accepts_no_connection_is_made_and_its_start_refused() {
@@ -452,6 +502,17 @@ fn number_of(attempt: &str) -> f64 {
     number.parse().expect("a number")
 }
 
+/// Makes the ranks of the one examination due, as a change of a result does.
+async fn ranks_due(pool: &PgPool) {
+    sqlx::query(
+        "INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
+         SELECT organization_id, examination_id, 0, now() FROM examinations",
+    )
+    .execute(pool)
+    .await
+    .expect("the ranks are due");
+}
+
 /// The third of three ranked entries holds the highest score in the kernel by
 /// now, whose event the assessment platform has not read.
 ///
@@ -469,12 +530,7 @@ async fn an_export_gives_no_rank_beside_a_result_that_it_was_not_computed_from()
         published_entries(kernel.url().as_str(), 3).await;
     let pool = &instance.database.pool;
     rank_by_scores(pool, &entries, &[3.0, 2.0, 1.0]).await;
-    let ranks_due = "INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
-                     SELECT organization_id, examination_id, 0, now() FROM examinations";
-    sqlx::query(ranks_due)
-        .execute(pool)
-        .await
-        .expect("the ranks are due");
+    ranks_due(pool).await;
     let session = instance
         .staff_session(organization, "ani@example.org", &[Role::Administrator])
         .await;
@@ -486,6 +542,67 @@ async fn an_export_gives_no_rank_beside_a_result_that_it_was_not_computed_from()
     assert_eq!(
         export.columns(["rank", "within_cut"]),
         [["1", "true"], ["2", "false"], ["", ""]]
+    );
+}
+
+/// Of five entries, the first has an attempt, and the last was withdrawn
+/// before it had one.
+///
+/// platform/results#Candidates who made no attempt in an export
+#[tokio::test]
+async fn an_export_has_a_row_for_a_candidate_without_an_attempt_where_it_is_asked_for() {
+    let results = async |query| final_results(query, |_| 3.0);
+    let kernel = LocalServer::start(std::future::ready(kernel_with_results(get(results)))).await;
+    let (instance, organization, examination, entries) =
+        published_entries(kernel.url().as_str(), 5).await;
+    let pool = &instance.database.pool;
+    rank_by_scores(pool, &entries[..1], &[3.0]).await;
+    ranks_due(pool).await;
+    for ((entry, _), state) in
+        entries
+            .iter()
+            .zip(["completed", "absent", "refused", "waiting", "withdrawn"])
+    {
+        sqlx::query("UPDATE entries SET state = $2, room = 'Lab ' || number WHERE entry_id = $1")
+            .bind(entry)
+            .bind(state)
+            .execute(pool)
+            .await
+            .expect("the state of the entry");
+    }
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{examination}/results/export");
+
+    let attempted = instance.get(&path, &session).await;
+    let all = instance
+        .get(&format!("{path}?without_attempt=true"), &session)
+        .await;
+
+    assert_eq!(attempted.columns(["status"]), [["final"]]);
+    let columns = [
+        "status",
+        "attempt",
+        "withdrawn",
+        "started_at",
+        "rank",
+        "within_cut",
+        "SCORE",
+    ];
+    let rows = all.columns(columns);
+    let of_attempt = &rows[0];
+    assert_eq!(of_attempt[..3], ["final", "1", "false"]);
+    assert!(
+        of_attempt[3..].iter().all(|cell| !cell.is_empty()),
+        "{of_attempt:?}"
+    );
+    let others = ["absent", "refused", "waiting"].map(|state| [state, "", "false", "", "", "", ""]);
+    assert_eq!(rows[1..], others);
+    let rooms = all.columns(["room"]);
+    assert!(
+        rooms.iter().flatten().all(|room| room.starts_with("Lab ")),
+        "{rooms:?}"
     );
 }
 
@@ -509,12 +626,7 @@ async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
     let pool = &instance.database.pool;
     let scores: Vec<f64> = (0_u8..101).rev().map(f64::from).collect();
     rank_by_scores(pool, &entries, &scores).await;
-    let ranks_due = "INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
-                     SELECT organization_id, examination_id, 0, now() FROM examinations";
-    sqlx::query(ranks_due)
-        .execute(pool)
-        .await
-        .expect("the ranks are due");
+    ranks_due(pool).await;
     let session = instance
         .staff_session(organization, "ani@example.org", &[Role::Administrator])
         .await;
@@ -724,14 +836,13 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
     }
 }
 
-/// A package can bring a test and an item of more than the 2 MiB the kernel
-/// takes of a document alone, such as an item that holds its pictures, or one
-/// that declares thousands of outcomes. The kernel has no item to give here:
-/// none is asked for.
+/// The longest responses, to an item that declares thousands of outcomes, in a
+/// test of the longest document. No length of the item's document matters: the
+/// kernel refuses it here, and the response is to mark without it.
 ///
 /// platform/operations#Long responses to a long item
 #[tokio::test]
-async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
+async fn the_longest_responses_item_and_test_leave_a_response_to_mark() {
     let revoked = delete(async || StatusCode::NO_CONTENT);
     let result = async || {
         let essay = json!({
@@ -759,6 +870,15 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
             json!({ "title": "Red planet, essay", "outcomes": outcomes }),
         ))
     };
+    let test = r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
+      <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
+        <qti-assessment-section identifier="S" title="Planets" visible="true">
+          <qti-assessment-item-ref identifier="ESSAY" href="essay.xml"/>
+        </qti-assessment-section>
+      </qti-test-part>
+    </qti-assessment-test>"#;
+    // The kernel stores documents of at most 2 MiB.
+    let test = test.to_owned() + &" ".repeat(2 * 1024 * 1024 - test.len());
     let app = Router::new()
         .route(
             &format!("/v1/attempts/{ATTEMPT}/candidate-session-tokens"),
@@ -767,7 +887,13 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
         .route(&format!("/v1/attempts/{ATTEMPT}/result"), get(result))
         .route(
             "/v1/content/{content}/versions/1",
-            get(async || " ".repeat(2 * 1024 * 1024 + 1)),
+            get(async move |Path(content): Path<String>| {
+                if content == ITEM {
+                    Err(StatusCode::NOT_FOUND)
+                } else {
+                    Ok(test.clone())
+                }
+            }),
         )
         .route(
             "/v1/content/{content}/versions/1/description",
@@ -781,7 +907,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
             .fetch_one(&instance.database.pool)
             .await
             .expect("a response to mark");
-    assert_eq!(held, ("Red planet, essay".to_owned(), None));
+    assert_eq!(held, ("Red planet, essay".to_owned(), Some(1)));
 }
 
 /// A kernel that has done two deletions of content, and answers what it is

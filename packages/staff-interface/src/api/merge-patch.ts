@@ -3,6 +3,8 @@
  * how a change stands to another of the same made meanwhile.
  */
 
+import { asSeen } from "../language/entered-text.ts";
+
 /** The members of a request, those that are `undefined` left out of it. */
 export type Members = Readonly<Record<string, unknown>>;
 
@@ -37,10 +39,10 @@ export function mergePatch(held: object, given: object): Members {
   );
 }
 
-/** `value` as the platform gives it back: a name trimmed, a time cut short. */
+/** `value` as the platform gives it back: a name as seen, a time cut short. */
 function asGivenBack(value: unknown): unknown {
   return typeof value === "string"
-    ? value.trim().normalize().replace(".000Z", "Z")
+    ? asSeen(value).replace(".000Z", "Z")
     : (value ?? null);
 }
 

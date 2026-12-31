@@ -151,12 +151,10 @@ pub(crate) async fn document(
     number: u32,
 ) -> String {
     let item = question["id"].as_str().expect("an identifier");
-    let document = crate::support::kernel(credential)
+    crate::support::kernel(credential)
         .read_content_version(&ItemId::from(item.to_owned()), number)
         .await
         .expect("the version")
-        .expect("a document of at most 2 MiB");
-    String::from_utf8(document).expect("a document is UTF-8")
 }
 
 #[tokio::test]

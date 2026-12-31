@@ -7,7 +7,6 @@
  */
 import type {
   AssembledTest,
-  Examination,
   ExaminationInFull,
   Test,
 } from "@provatia/platform-client";
@@ -19,6 +18,7 @@ import { Button, Notice } from "../../components/index.ts";
 import { UnequalPapers } from "../../forms/unequal-papers.tsx";
 import { useStrings } from "../../locales/localization.tsx";
 import { useNavigate } from "../../navigation/routing.tsx";
+import { giveVersion } from "./next-version.ts";
 import { offeredPath } from "./offered.ts";
 import { hasPassMark } from "./outcomes.ts";
 
@@ -51,7 +51,7 @@ export function UnequalPapersNotice({
   // began again would take the version stored for that of a colleague. What
   // was done of another test, which the draft had before, counts no more.
   const done = useRef<{ test?: string; body?: object; version?: number }>({});
-  const { id, test, test_version: offered, paper_points: points } = examination;
+  const { test, test_version: offered, paper_points: points } = examination;
   const { value: outline, refusal: unread } = useLoaded<Test>(
     offeredPath(test, offered),
     { isAside: true },
@@ -101,16 +101,10 @@ export function UnequalPapersNotice({
       }
       begun.version = stored.value.version;
     }
-    const given = await evening.send<Examination>(
-      "PATCH",
-      `/v1/examinations/${id}`,
-      {
-        body: { test_version: begun.version },
-        mediaType: "application/merge-patch+json",
-        changes: read,
-      },
-    );
-    if (given !== undefined) {
+    if (
+      (await giveVersion(evening, examination, read, begun.version)) !==
+      undefined
+    ) {
       onEvened();
     }
   };

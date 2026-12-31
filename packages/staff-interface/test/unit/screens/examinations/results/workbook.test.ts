@@ -1,9 +1,16 @@
 /** The workbook of an examination's results, made of what is exported. */
 import { expect, test } from "vitest";
 
+import type { DeclaredOutcome } from "@provatia/platform-client";
+
 import { INDONESIAN as WORDS } from "../../../../../src/locales/examinations/indonesian.ts";
+import { INDONESIAN } from "../../../../../src/locales/indonesian.ts";
 import { INDONESIAN as LIST } from "../../../../../src/locales/list-entry/indonesian.ts";
-import { resultsWorkbook } from "../../../../../src/screens/examinations/results/workbook.ts";
+import { namedOutcomes } from "../../../../../src/screens/examinations/outcomes.ts";
+import {
+  type OfExamination,
+  resultsWorkbook,
+} from "../../../../../src/screens/examinations/results/workbook.ts";
 import { readWorkbook } from "../../../../../src/spreadsheets/workbook.ts";
 import { openArchive } from "../../../../../src/spreadsheets/zip.ts";
 import { timeZoneName } from "@provatia/player-components/time-zone";
@@ -11,17 +18,27 @@ import { timeZoneName } from "@provatia/player-components/time-zone";
 /** The counts of an examination without a key to check. */
 const COUNTS = { keys_to_check: [], keys_counted: true };
 
-/** The rows of the workbook of `exported`, as a spreadsheet's text. */
-async function rowsOf(...exported: readonly string[]) {
+/** A closed examination of a test that whoever saves its results may not read. */
+const CLOSED: OfExamination = { state: "closed", outcomes: [], counts: COUNTS };
+
+/** The words of a workbook. */
+const STRINGS = { examinations: WORDS, list: LIST, scores: INDONESIAN.scores };
+
+/** The rows of the workbook of `exported`, `of` its examination, as a spreadsheet's text. */
+async function rowsIn(of: OfExamination, ...exported: readonly string[]) {
   const workbook = await resultsWorkbook(
     new Blob([exported.join("\r\n")]),
     new Blob(),
-    COUNTS,
-    WORDS.results,
-    LIST,
+    of,
+    STRINGS,
     "id",
   );
   return (await readWorkbook(workbook)).rows.map(({ cells }) => cells);
+}
+
+/** The rows of the workbook of `exported`, as a spreadsheet's text. */
+function rowsOf(...exported: readonly string[]) {
+  return rowsIn(CLOSED, ...exported);
 }
 
 /** `moment` as a spreadsheet counts a date by the clock here. */
@@ -100,6 +117,106 @@ test("shows an outcome that the platform writes in the binding of QTI as a perso
   expect(row).toEqual(["0042", "-", "+1", "A, B"]);
 });
 
+// platform/staff-interface/results#Class of which two did not sit
+test.for([
+  ["closed", "Tidak hadir"],
+  ["published", "Belum datang"],
+] as const)(
+  "says of a candidate without an attempt in an examination that is %s that they are: %s",
+  async ([state, said]) => {
+    const rows = await rowsIn(
+      { ...CLOSED, state },
+      "reference,name,attempt,status,Total",
+      "0041,Ani,1,final,80",
+      "0042,Budi,,absent,",
+      "0043,Citra,,refused,",
+    );
+    expect(rows.slice(1)).toEqual([
+      ["0041", "Ani", "1", "Final", "80"],
+      ["0042", "Budi", "", said],
+      ["0043", "Citra", "", "Ditolak"],
+    ]);
+  },
+);
+
+/** An outcome that candidates do not read. */
+function unread(
+  identifier: string,
+  type: DeclaredOutcome["base_type"] = "float",
+): DeclaredOutcome {
+  return { identifier, cardinality: "single", base_type: type };
+}
+
+/** The examination of a test of one part `P1`, with a section of each title of `sections`. */
+function ofOnePart(...sections: readonly string[]): OfExamination {
+  const held = sections.map((title, index) => ({
+    identifier: `S${String(index + 1)}`,
+    title,
+  }));
+  const outcomes = namedOutcomes(
+    {
+      outcomes: [
+        unread("SCORE"),
+        unread("PASS", "boolean"),
+        unread("P1"),
+        ...held.map(({ identifier }) => unread(identifier)),
+      ],
+      parts: [{ identifier: "P1", title: sections.join(", "), sections: held }],
+    },
+    INDONESIAN.scores,
+  );
+  return { ...CLOSED, outcomes };
+}
+
+// platform/staff-interface/results#Workbook of a test of one section that nobody named
+test("holds the total of a test of one section once, and says who passed", async () => {
+  const rows = await rowsIn(
+    ofOnePart("Biologi"),
+    "reference,SCORE,PASS,P1,S1",
+    "0041,12,true,12,12",
+    "0042,9,false,9,9",
+  );
+  expect(rows).toEqual([
+    ["Nomor", "Total", "Lulus"],
+    ["0041", "12", "Ya"],
+    ["0042", "9", "Tidak"],
+  ]);
+});
+
+// platform/staff-interface/results#Workbook with points beside a score out of 100
+test("holds the points beside a total out of 100, once", async () => {
+  const rows = await rowsIn(
+    ofOnePart("Biologi"),
+    "reference,SCORE,P1,S1",
+    "0041,74.29,26,26",
+    "0042,,,",
+  );
+  expect(rows).toEqual([
+    ["Nomor", "Total", "Poin"],
+    ["0041", "74.29", "26"],
+    ["0042"],
+  ]);
+});
+
+// platform/staff-interface/results#Workbook of a test of two sections
+test("heads the score of a section by its title", async () => {
+  const [headings] = await rowsIn(
+    ofOnePart("Membaca", "Menulis"),
+    "reference,SCORE,P1,S1,S2",
+    "0041,12,12,8,4",
+  );
+  expect(headings).toEqual(["Nomor", "Total", "Membaca", "Menulis"]);
+});
+
+// platform/staff-interface/results#Workbook for the results role
+test("heads each score it has no title for as the platform does, but the total and the pass", async () => {
+  const [headings] = await rowsOf(
+    "reference,SCORE,PASS,P1,S1",
+    "0041,12,true,12,12",
+  );
+  expect(headings).toEqual(["Nomor", "Total", "Lulus", "P1", "S1"]);
+});
+
 const ANSWERS = [
   "reference,name,attempt,attempt_id,question,last_question,title,item,version,opened,annulled,answer,right_answer,correct,score,maximum",
   "0042,Budi,1,att_01,1,,Planet merah,itm_1,1,true,false,B,C,false,0,1",
@@ -113,9 +230,8 @@ async function sheetsOf(answers: readonly string[], counts = COUNTS) {
   const workbook = await resultsWorkbook(
     new Blob(["reference,name\r\n0042,Budi"]),
     new Blob([answers.join("\r\n")]),
-    counts,
-    WORDS.results,
-    LIST,
+    { ...CLOSED, counts },
+    STRINGS,
     "id",
   );
   const archive = await openArchive(workbook, 1_000_000);
