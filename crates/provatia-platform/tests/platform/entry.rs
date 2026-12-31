@@ -500,7 +500,7 @@ async fn a_cancelled_result_is_offered_again_on_another_score_and_keeps_nobody_f
     let with_one_left = entered().await;
     run(
         &instance,
-        "UPDATE entry_attempts SET awaiting_outcomes = '{READING}'",
+        "UPDATE entry_attempts SET awaiting_outcomes = '{READING}', numeric_outcomes = '{}'",
     )
     .await;
     let awaiting = entered().await;
