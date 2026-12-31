@@ -1,9 +1,10 @@
 /** An access code entered, and the entry token the tab keeps for it. */
 import type { Entered } from "@provatia/platform-client";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 import { expect, test, vi } from "vitest";
 
+import { shownSoon, shownWait } from "../../../src/entry/accepted-code/turn.ts";
 import { enter } from "../../../src/entry/api.ts";
-import { shownSoon, shownWait } from "../../../src/entry/pages.ts";
 import { ENGLISH } from "../../../src/locales/first/english.ts";
 import { INDONESIAN } from "../../../src/locales/first/indonesian.ts";
 import {
@@ -151,12 +152,25 @@ test("whoever enters the code of a later session reads when it begins, and in wh
     ENGLISH.entry.notOpen(shownSoon(opensAt, "en"), "Bandung 2"),
     INDONESIAN.entry.notOpen(shownSoon(opensAt, "id"), "Bandung 2"),
   ]).toEqual([
-    "Your turn is from 13:00, in the room Bandung 2. Enter the code again then.",
-    "Giliran Anda mulai 13.00, di ruang Bandung 2. Masukkan kodenya lagi saat itu.",
+    `Your turn is from 13:00 ${timeZoneName("en")}, in the room Bandung 2. Enter the code again then.`,
+    `Giliran Anda mulai 13.00 ${timeZoneName("id")}, di ruang Bandung 2. Masukkan kodenya lagi saat itu.`,
   ]);
   expect(shownSoon(new Date(2027, 0, 17, 9).toISOString(), "en")).toBe(
-    "Jan 17, 2027, 09:00",
+    `Jan 17, 2027, 09:00 ${timeZoneName("en")}`,
   );
+});
+
+test("a code for a later turn, whose next steps do not load, can be tried again", async () => {
+  const { flow, endpoints, loadEntered, views } = tab();
+  loadEntered.mockResolvedValue(undefined);
+  endpoints.enter.mockResolvedValueOnce(
+    refused(409, "examination_not_open", { opens_at: "2027-01-16T06:00:00Z" }),
+  );
+  await flow.enter("7K3M-9QX2-T4HW");
+  expect(views).toEqual([
+    CHECKING,
+    { ...ASKING, refusal: { reason: "unavailable" } },
+  ]);
 });
 
 test("the wait for a turn is told in its two longest units, in both languages", () => {

@@ -1,5 +1,5 @@
 /** Start, and what refuses it. */
-import type { AttemptAccess } from "@provatia/platform-client";
+import type { AttemptAccess, CandidateEntry } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
 import {
@@ -59,16 +59,56 @@ test("a Start after the end of admission says that the examination no longer adm
 });
 
 /** platform/candidate-interface#Start during a suspension of the examination */
-test("a Start during a suspension says so, and starts the attempt once pressed after the resumption", async () => {
+test("a Start during a suspension says so until the entry reads that the examination goes on, and starts the attempt then", async () => {
   const { flow, views, endpoints } = await admitted();
   endpoints.start
     .mockResolvedValueOnce(refused(409, "examination_suspended"))
     .mockResolvedValueOnce(ok(ACCESS));
-  void flow.startAttempt();
+  const resumed = later<CandidateEntry>();
+  endpoints.follow.mockReturnValueOnce(resumed.answer);
+  void flow.startAttempt("K7M2QY");
   await settle();
-  expect(views.at(-1)).toEqual({ ...startOf(ADMITTED), refusal: "suspended" });
-  await flow.startAttempt();
+  const typed = { ...startOf(ADMITTED), startCode: "K7M2QY" };
+  expect(views.at(-1)).toEqual({
+    ...typed,
+    entry: { ...ADMITTED, examination_suspended: true },
+  });
+  resumed.give(ok(ADMITTED));
+  await settle();
+  expect(views.at(-1)).toEqual(typed);
+  await flow.startAttempt("K7M2QY");
   expect(views.at(-1)).toEqual({ page: "attempt", access: ACCESS });
+});
+
+test("a Start during a suspension takes back the refusal of the start code typed before", async () => {
+  const { flow, views, endpoints } = await admitted();
+  endpoints.start
+    .mockResolvedValueOnce(refused(422, "start_code_wrong"))
+    .mockResolvedValueOnce(refused(409, "examination_suspended"));
+  void flow.startAttempt("K7M2QX");
+  await settle();
+  expect(views.at(-1)).toMatchObject({ refusal: "startCodeWrong" });
+  void flow.startAttempt("K7M2QY");
+  await settle();
+  expect(views.at(-1)).toMatchObject({
+    entry: { examination_suspended: true },
+    startCode: "K7M2QY",
+    refusal: undefined,
+  });
+});
+
+/** platform/candidate-interface#Entry changed beside a typed start code */
+test("a start code typed stays as the entry changes around it", async () => {
+  const { flow, views, endpoints } = await admitted();
+  const changed = later<CandidateEntry>();
+  endpoints.start.mockResolvedValueOnce(refused(422, "start_code_wrong"));
+  endpoints.follow.mockReturnValueOnce(changed.answer);
+  void flow.startAttempt("K7M2QY");
+  await settle();
+  const moved = { ...ADMITTED, room: "Bandung 2" };
+  changed.give(ok(moved));
+  await settle();
+  expect(views.at(-1)).toEqual({ ...startOf(moved), startCode: "K7M2QY" });
 });
 
 /**

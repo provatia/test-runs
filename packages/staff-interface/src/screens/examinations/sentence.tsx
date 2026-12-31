@@ -39,7 +39,7 @@ import {
   shownEnd,
   shownMinutes,
 } from "../../time/shown.ts";
-import { localTimeZone } from "../../time/time-zone.ts";
+import { localTimeZone } from "@provatia/player-components/time-zone";
 import { MINUTE_MILLISECONDS } from "../../time/units.ts";
 import {
   instantOf,

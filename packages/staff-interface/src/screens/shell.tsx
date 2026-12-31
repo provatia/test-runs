@@ -39,7 +39,7 @@ import {
   type ScreenPath,
 } from "../navigation/paths.ts";
 import { Link, preloadWhenNeared, usePath } from "../navigation/routing.tsx";
-import { timeZoneName } from "../time/time-zone.ts";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 import { Toasts } from "../toast.tsx";
 import { IdentityAsking } from "./identity/asking.tsx";
 import type { PathsOf, Screens } from "./screens.ts";

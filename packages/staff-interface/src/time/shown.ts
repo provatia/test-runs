@@ -6,7 +6,10 @@
  */
 
 import type { Language } from "../locales/locale.ts";
-import { localTimeZone, timeZoneName } from "./time-zone.ts";
+import {
+  localTimeZone,
+  timeZoneName,
+} from "@provatia/player-components/time-zone";
 import {
   DAY_MILLISECONDS,
   HOUR_SECONDS,

@@ -16,12 +16,13 @@ import {
 } from "lit";
 
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
-import { retry, show, type Way } from "../flow.ts";
+import { ENTRY_TOKEN_KEY, retry, show, type Way } from "../flow.ts";
 import { messagePage } from "../pages.ts";
-import type { EnteredView } from "../views.ts";
+import { type EnteredView, entryOf } from "../views.ts";
 import { BEFORE_START_STYLES, startPage, waitingPage } from "./before-start.ts";
 import { END_STYLES, endPage } from "./end-page.ts";
 import * as steps from "./flow.ts";
+import { otherCodeDialog } from "./other-code.ts";
 import {
   attemptPage,
   PLAYER_STYLES,
@@ -37,6 +38,7 @@ import {
   type ResultActions,
   resultPage,
 } from "./results.ts";
+import { tellTurn } from "./turn.ts";
 
 /** What is said of a refused download beyond that it failed, by its code. */
 const REFUSED: Partial<Record<ProblemCode, Download>> = {
@@ -100,6 +102,9 @@ function keepTab(): void {
 export class EnteredPages {
   /** The steps that lead to these pages. */
   readonly steps = steps;
+
+  /** Tells the entry page of a turn that is still to come. */
+  readonly tellTurn = tellTurn;
 
   /** The element that shows them. */
   readonly #page: LitElement;
@@ -182,8 +187,39 @@ export class EnteredPages {
     return titleOf(strings, view);
   }
 
-  /** The page `view`, in `locale`. */
-  page(
+  /** The page `view`, in `locale`, and what is said over it. */
+  page(view: EnteredView, locale: Locale): TemplateResult {
+    return html`${this.#pageOf(view, locale)} ${this.#otherCode(locale)}`;
+  }
+
+  /**
+   * What is said over a page to whoever opened another access code in the tab
+   * while it holds an entry, until they go on with that entry.
+   */
+  #otherCode({ strings }: Locale): TemplateResult | typeof nothing {
+    const way = this.#way;
+    const page = this.#page;
+    const entry = entryOf(way.entry);
+    if (
+      !way.isOtherCodeOpened ||
+      entry === undefined ||
+      way.options.storage.getItem(ENTRY_TOKEN_KEY) === null
+    ) {
+      return nothing;
+    }
+    void page.updateComplete.then(() => {
+      page.renderRoot
+        .querySelector<HTMLDialogElement>("#other-code:not([open])")
+        ?.showModal();
+    });
+    return otherCodeDialog(strings.otherCode, entry.name, () => {
+      way.isOtherCodeOpened = false;
+      page.requestUpdate();
+    });
+  }
+
+  /** The page `view`, in `locale`, alone. */
+  #pageOf(
     view: EnteredView,
     locale: Locale,
   ): TemplateResult | typeof nothing | undefined {
@@ -219,9 +255,11 @@ export class EnteredPages {
       case "closed":
         return mayEnterAgain(
           strings.closed.title,
-          view.candidatesRead === "nothing"
-            ? strings.closed.notShown
-            : strings.closed.notReleased,
+          !view.isTaken
+            ? strings.closed.notTaken
+            : view.candidatesRead === "nothing"
+              ? strings.closed.notShown
+              : strings.closed.notReleased,
         );
       case "waiting":
         return html`<main>${waitingPage(locale, view, actions)}</main>`;

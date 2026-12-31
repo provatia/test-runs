@@ -240,7 +240,7 @@ const PRESSES: Readonly<Record<string, readonly Press[]>> = {
     {
       key: "Tab",
       spoken: new RegExp(
-        `^${ENGLISH.strings.answer.none} About how many moons larger than 1,000 km across orbit Saturn\\? slider`,
+        `^${ENGLISH.strings.answer.none} How many moons larger than 1,000 km across orbit Saturn\\? slider`,
       ),
     },
     { key: "ArrowRight" },
@@ -248,7 +248,7 @@ const PRESSES: Readonly<Record<string, readonly Press[]>> = {
     {
       key: "Shift+Tab",
       spoken:
-        /^2 About how many moons larger than 1,000 km across orbit Saturn\? slider/,
+        /^1 How many moons larger than 1,000 km across orbit Saturn\? slider/,
     },
   ],
   DRAWING: [

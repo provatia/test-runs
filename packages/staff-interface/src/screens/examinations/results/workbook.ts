@@ -20,7 +20,7 @@ import {
   type Sheet,
   writeSheets,
 } from "../../../spreadsheets/workbook.ts";
-import { timeZoneName } from "../../../time/time-zone.ts";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 import {
   type GivenAnswer,
   judge,

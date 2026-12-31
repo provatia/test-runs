@@ -6,7 +6,7 @@ import { INDONESIAN as LIST } from "../../../../../src/locales/list-entry/indone
 import { resultsWorkbook } from "../../../../../src/screens/examinations/results/workbook.ts";
 import { readWorkbook } from "../../../../../src/spreadsheets/workbook.ts";
 import { openArchive } from "../../../../../src/spreadsheets/zip.ts";
-import { timeZoneName } from "../../../../../src/time/time-zone.ts";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 
 /** The rows of the workbook of `exported`, as a spreadsheet's text. */
 async function rowsOf(...exported: readonly string[]) {

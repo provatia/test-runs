@@ -15,7 +15,7 @@
 import "./date-time-field.css";
 import { type ReactNode, useState } from "react";
 
-import { localTimeZone } from "../time/time-zone.ts";
+import { localTimeZone } from "@provatia/player-components/time-zone";
 import { instantOf, type WallClock, wallClockOf } from "../time/wall-clock.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 

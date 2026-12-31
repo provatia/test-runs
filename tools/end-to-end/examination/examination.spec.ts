@@ -205,7 +205,7 @@ test(
     const examination = `/examinations/${id}`;
     const candidate = await newPage(browser, []);
     await enterCode(candidate, codes.get(eka.reference) ?? "");
-    await expectPage(candidate, `You are in, ${eka.name}.`);
+    await expectPage(candidate, `Wait to be let in, ${eka.name}.`);
     await page.goto(`${examination}/invigilation`);
     await admit(page, eka);
     await startAttempt(candidate, eka.name);
@@ -280,7 +280,7 @@ test("a wrong word is marked in one part of a question and corrected in the next
 
   const candidate = await newPage(browser, []);
   await enterCode(candidate, codes.get(fajar.reference) ?? "");
-  await expectPage(candidate, `You are in, ${fajar.name}.`);
+  await expectPage(candidate, `Wait to be let in, ${fajar.name}.`);
   await page.goto(`/examinations/${id}/invigilation`);
   await admit(page, fajar);
   await startAttempt(candidate, fajar.name);
@@ -346,7 +346,7 @@ test("a spoken answer is asked for, begun early and heard by its candidate, and 
   const candidate = await newPage(browser, []);
   const code = codes.get(gita.reference) ?? "";
   await enterCode(candidate, code);
-  await expectPage(candidate, `You are in, ${gita.name}.`);
+  await expectPage(candidate, `Wait to be let in, ${gita.name}.`);
   await page.goto(`/examinations/${id}/invigilation`);
   await admit(page, gita);
   await checkDevice(candidate);
@@ -444,7 +444,7 @@ test("an examination is held by its staff and taken by 3 candidates through both
     [citra, CITRA],
   ] as const) {
     await enterCode(page, codeOf(candidate));
-    await expectPage(page, `You are in, ${candidate.name}.`);
+    await expectPage(page, `Wait to be let in, ${candidate.name}.`);
     await expect(page.getByText(title)).toBeVisible();
     await admit(invigilator, candidate);
     await startAttempt(page, candidate.name);
@@ -482,7 +482,7 @@ test("an examination is held by its staff and taken by 3 candidates through both
   // Budi's computer fails him, and he goes on at another with his answer.
   const budiElsewhere = await candidatePage();
   await enterCode(budiElsewhere, codeOf(BUDI));
-  await expectPage(budiElsewhere, `You are in, ${BUDI.name}.`);
+  await expectPage(budiElsewhere, `Wait to be let in, ${BUDI.name}.`);
   await admit(invigilator, BUDI);
   await expect(budiElsewhere.getByRole("radio", { name: "Two" })).toBeChecked();
   await budi.locator('[part="next"]').click();

@@ -347,7 +347,10 @@ async fn an_item_of_a_result_is_read_as_it_was_asked_and_answered_with_its_great
     assert_eq!(essay["title"], "Red planet, essay");
     let markup = essay["markup"].as_str().expect("the item");
     assert!(markup.contains("Why is Mars red?"), "{markup}");
-    assert!(markup.contains("Give 5 for iron oxide"), "{markup}");
+    assert!(
+        markup.contains("Give 5 for rust, or iron oxide"),
+        "{markup}"
+    );
     assert_eq!(
         essay["responses"]["RESPONSE"],
         json!({ "base": { "string": "Iron oxide in its dust" } })
