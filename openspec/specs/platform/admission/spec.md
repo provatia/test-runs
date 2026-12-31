@@ -146,7 +146,7 @@ The entry SHALL also read, for its candidate, its room, until when it may start 
 - **THEN** the entry waits, and reads until when it may start, and neither a time nor a number of questions
 
 ### Requirement: What a wrong answer costs
-Where a wrong answer to a question of its attempt takes points away, or may (`specs/qti/content-inspection` "Wrong answers that cost points"), by the version whose scoring gives the results, and the kernel describes the test within 1 second, an entry SHALL read so, for its candidate, and whether each such question shows that no answer takes none.
+Where a wrong answer in its attempt, or a question left unanswered, takes points away, or may (`specs/qti/content-inspection` "Wrong answers that cost points"), by the rules of the question or of the test, an entry SHALL read, for its candidate, what each of the two takes: points, nothing, or that it is not shown. It SHALL read so where the kernel describes the test within 1 second.
 
 #### Scenario: Points taken everywhere
 - **WHEN** each question of a test takes a point for a wrong answer
@@ -154,10 +154,29 @@ Where a wrong answer to a question of its attempt takes points away, or may (`sp
 
 #### Scenario: Points that may be taken in another section
 - **WHEN** a part has the sections "Words", whose question takes a point for a wrong answer, and "Passages", whose question subtracts one by a rule that is not read
-- **THEN** the entry reads that a wrong answer takes points away, and names no section
+- **THEN** the entry reads that it is not shown what a wrong answer takes, and names no section
+
+#### Scenario: Points that the test itself takes
+- **WHEN** a test gives the sum of its scores less a quarter of the number of wrong answers, and an attempt opens its two questions and leaves both unanswered
+- **THEN** the entry read, without a place, that a wrong answer may take points away, and that a question left unanswered does, and the attempt has -0.5
+
+#### Scenario: Points taken for no answer alone
+- **WHEN** a question of a test takes a point where it is left unanswered, and none for a wrong answer
+- **THEN** the entry reads that a question left unanswered takes points away, and that a wrong answer takes nothing
+
+### Requirement: Cost by the version that gives the results
+An entry SHALL read these costs by the version of the test whose scoring gives the results, with the questions that this version holds. What a rescoring by a corrected question alone changes of them, it SHALL NOT read.
+
+#### Scenario: Cost corrected before another candidate enters
+- **WHEN** a version of a test is stored that takes a quarter of a point for each wrong answer, which the version offered does not, the examination is rescored by it, and another candidate enters
+- **THEN** their entry reads that a wrong answer may take points away
 
 ### Requirement: Where a wrong answer costs points
-Where every such question shows its cost, and others of the attempt take no points, that entry SHALL name each test part whose questions all take them, and the sections of others with such a question: each by the outermost section around it that candidates see, or the part where they see none, and by the title that this has. Where candidates see no title of one, it SHALL name none.
+Where every question with such a cost shows it, and others of the attempt take no points, that entry SHALL name each test part whose questions all take them for a wrong answer, and the sections of others with such a question: each by the outermost section around it that candidates see, or the part where they see none, and by the title that this has, with that of its part where another section has the same. Where no title that candidates see tells one from the others, it SHALL name none.
+
+#### Scenario: Sections of one title in two parts
+- **WHEN** the parts "Mathematics" and "Physics" each have the sections "Choices" and "Essays", and a wrong answer takes a point in "Choices" of "Mathematics" alone
+- **THEN** the entry reads "Choices (Mathematics)"
 
 #### Scenario: Points taken in two of three parts
 - **WHEN** a test of the parts "Verbal" and "Logic", whose questions take a point for a wrong answer and none for no answer, and "English", whose questions take none, is entered
