@@ -898,13 +898,6 @@ impl<P: Following> AttemptSession<P> {
         scoring.unwrap_or(self.record.test.1)
     }
 
-    /// Whether the end of the attempt could not read the session of the item
-    /// at the plan index `index`, so that it holds no answer the candidate
-    /// gave.
-    pub(super) fn was_unreadable(&self, index: usize) -> bool {
-        self.unreadable.items.contains(&index)
-    }
-
     /// The last rescoring of the item `planned`, where its sessions refused
     /// it.
     pub(super) fn left_out(&self, planned: &PlannedItem) -> Option<LeftOut> {

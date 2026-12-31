@@ -204,7 +204,7 @@ While an examination is suspended as a whole (`specs/platform/invigilation` "Att
 - **THEN** it says that nobody can start, and that an administrator or whoever is assigned to every room can resume it, and offers no control that does
 
 ### Requirement: What more time is added to
-The invigilation screen and that of a candidate SHALL add the time given to the whole test where that has a limit, and otherwise to the test part, the section, or the question whose time runs. Where the time of several runs, they SHALL offer each, and that of the candidate SHALL show what is left of each. They SHALL name a unit by the title the test gives it.
+The invigilation screen and that of a candidate SHALL add the time given to the whole test where that has a limit, and otherwise to the test part, the section, or the question whose time runs. Where the time of several runs, they SHALL offer each, and that of the candidate SHALL show what is left of each. They SHALL name a unit by the title the test gives it. They SHALL offer to add time also while whoever it is for is paused.
 
 #### Scenario: Test whose parts alone have a limit
 - **WHEN** an invigilator gives 5 minutes to a candidate, or to everyone, in a test that limits the time of each part and not of the whole
@@ -213,6 +213,10 @@ The invigilation screen and that of a candidate SHALL add the time given to the 
 #### Scenario: Time of the whole test and of a section
 - **WHEN** an invigilator opens what gives more time while the time of the test "Physics" and that of its section "Mechanics" both run
 - **THEN** the screen offers "Physics" and "Mechanics", and adds the minutes to "Physics" unless "Mechanics" is chosen
+
+#### Scenario: More time while everyone is paused
+- **WHEN** an invigilator has paused all 3 candidates after a power cut, and gives everyone 5 minutes before anybody goes on
+- **THEN** each has 5 minutes more, and all 3 are still paused
 
 ### Requirement: Time given told as it was given
 The record of an entry and the report of its examination SHALL say in minutes how much time was given, to the second, and alike.
@@ -266,11 +270,15 @@ The confirmation of a termination (`specs/platform/invigilation` "Terminating an
 - **THEN** the confirmation says that termination is for misconduct and gives no report and no rank, and offers to move the entry to a make-up examination, which the invigilator chooses in its place
 
 ### Requirement: Who took the examination
-The report of an examination SHALL begin with how many of its candidates did not take it, or that all did, and SHALL count among them nobody who was withdrawn, or moved to another examination, before they began. The attendance list SHALL hold each of these too.
+The report of an examination SHALL begin with how many of its candidates did not take it, or that all did, and SHALL count among them nobody who was withdrawn, or moved to another examination, before they began. The attendance list SHALL hold each of these too. Both SHALL say "Refused" only of whom an invigilator refused last, and of one who waited until admission ended that they had not started.
 
 #### Scenario: Candidate withdrawn before the examination
 - **WHEN** one of 40 candidates is withdrawn the day before, and the others take the examination
 - **THEN** its report says that 39 of 39 took it, and its attendance list holds 40, one as withdrawn
+
+#### Scenario: Nobody there to admit
+- **WHEN** an invigilator has refused Ani, and Budi still waits to be admitted as the examination closes
+- **THEN** its report says of Ani "Refused" and of Budi "Had not started", among those who did not take it and in the attendance list
 
 ### Requirement: Failures of a CAT engine in the report read
 The report SHALL say, before what else happened, which sections a failure of their CAT engine cut short, and for which candidates.
@@ -293,6 +301,13 @@ The report of an examination on the screen SHALL name who did each thing that ha
 #### Scenario: Record of a candidate cut off by the close
 - **WHEN** an invigilator ends one attempt for misconduct, an administrator closes the examination while a second candidate writes, and staff read both records
 - **THEN** the first says that the attempt was ended for misconduct, with the invigilator, and the second that the examination was closed, with the administrator
+
+### Requirement: Lines of the report
+What a staff member did to a candidate a second time within a minute SHALL be a line of the report of its own, after the first. The line of a termination SHALL give its reason.
+
+#### Scenario: Done again within a minute
+- **WHEN** an invigilator gives Ani 5 minutes twice, pauses and resumes Ani, and then pauses Ani and Budi, all within one minute
+- **THEN** the report says twice that Ani was given 5 minutes, then that Ani was paused, that Ani went on, and that 2 people were paused
 
 ### Requirement: Report signed as it was read
 Where a report has changed since the screen read it, the control that signs it SHALL sign nothing, and the screen SHALL show the report as it is now and say so. The next press SHALL sign that.

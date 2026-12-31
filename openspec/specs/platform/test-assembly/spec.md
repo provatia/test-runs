@@ -371,11 +371,23 @@ An assembly SHALL be able to state the QTI identifier of the test, of each test 
 - **THEN** the assessment platform refuses with 422, naming `/parts/0/sections/0/qti_identifier`
 
 ### Requirement: Generated identifiers across versions
-An identifier that the assessment platform generates for a test part or a section SHALL be none that an earlier version of the test had, so that an examination that names a score by its identifier never names another's.
+An identifier that the assessment platform generates for a test part, a section, or the score of a topic SHALL be none that an earlier version of the test had, so that an examination that names a score by its identifier never names another's. The score of a topic, and that of the items without one, SHALL keep the identifier that an earlier version gave it, unless the assembly gives that identifier to a test part or a section.
 
 #### Scenario: Section replaced by another
 - **WHEN** a test has a section of the generated identifier `S1`, and an author revises it with another section, stated without an identifier, in its place
 - **THEN** the other section receives an identifier other than `S1`
+
+#### Scenario: Topics in another order
+- **WHEN** a test scores the topic `Ratios` as `T1` and `Percentages` as `T2`, and an author revises it with an item of `Algebra` and those of `Percentages` before those of `Ratios`
+- **THEN** the next version scores `Ratios` as `T1`, `Percentages` as `T2`, and `Algebra` as `T3`, and a draft examination that ranks by `T1` still ranks by `Ratios` once it offers that version
+
+#### Scenario: Topic that returns
+- **WHEN** a version of that test holds no item of `Ratios`, and the version after it holds one again
+- **THEN** that version scores `Ratios` as `T1`
+
+#### Scenario: Identifier of a topic given to a section
+- **WHEN** an author gives the identifier `T1` to the section of the next version of that test
+- **THEN** that version scores `Ratios` as an identifier that no version had
 
 ### Requirement: Refused tests
 When the kernel refuses the test of an assembly, the assessment platform SHALL create nothing and SHALL return the kernel's code and diagnostics.

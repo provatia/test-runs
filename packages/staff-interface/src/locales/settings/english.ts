@@ -313,6 +313,7 @@ export const ENGLISH = {
       "outcome.supply": "Gave a score from outside the test",
       "outcome.supply_unconfirmed":
         "Asked to give a score from outside the test, outcome unknown",
+      "outcome.remove": "Removed a score from outside the test",
       "results.release": "Released results",
       "examination.export_results": "Downloaded the results",
       "examination.rescore": "Rescored an examination",

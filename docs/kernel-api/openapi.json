@@ -131,7 +131,7 @@
             }
           },
           "409": {
-            "description": "The path holds a content object or another asset: `path_in_use`",
+            "description": "The path holds a content object or another asset, or lies in the directory of a placed item or section: `path_in_use`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6372,7 +6372,7 @@
             }
           },
           "409": {
-            "description": "The path holds another content object or an asset: `path_in_use`; or the content object has a later version than the one `follows` names: `stale_version`",
+            "description": "The path holds another content object or an asset, or lies in the directory of a placed item or section: `path_in_use`; or the content object has a later version than the one `follows` names: `stale_version`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9959,7 +9959,7 @@
           "content"
         ],
         "summary": "Create a root",
-        "description": "Creates a root, in which documents and assets are then created at paths: an empty one, or one that holds versions of items and sections stored in other roots, each at the path the response gives. A reference to that path resolves to that version, whatever versions the item or the section gains, and its own references resolve in the root that stored it. A request may send no body.",
+        "description": "Creates a root, in which documents and assets are then created at paths: an empty one, or one that holds versions of items and sections stored in other roots, each at the path the response gives, in a directory that takes nothing else. A reference to that path resolves to that version, whatever versions the item or the section gains, and its own references resolve in the root that stored it. A request may send no body.",
         "operationId": "create_root",
         "parameters": [
           {

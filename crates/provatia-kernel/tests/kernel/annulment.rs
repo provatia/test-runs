@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::rescoring::{
     branching, delivery, reader, rescore_accepted, rescored, result, revise_item_of,
 };
-use crate::results::labelled_choice;
+use crate::results::{labelled_choice, scorer, supply};
 use crate::support::documents::{
     ESSAY, ITEM_TYPE, TEST_TYPE, item, item_ref, package, templated_item, test,
 };
@@ -301,6 +301,47 @@ async fn an_item_whose_answer_could_not_be_read_awaits_its_score_until_it_is_ann
     rescore_accepted(&attempt, &item, version).await;
     rescored(&reader, 3).await;
     assert_eq!(read().await, json!(["final", null, float(4.0), left_out]));
+}
+
+/// kernel/attempts#Score given beside an answer that could not be read
+#[tokio::test]
+async fn a_mark_settles_only_what_an_answer_that_could_not_be_read_does_not_score() {
+    let marked = |rule: &str| {
+        labelled_choice("faulty", 5)
+            .replace(
+                "<qti-item-body>",
+                r#"<qti-outcome-declaration identifier="ESSAY" cardinality="single" base-type="float" external-scored="human" normal-maximum="3"/><qti-item-body>"#,
+            )
+            .replace(r#"<qti-map-response identifier="RESPONSE"/>"#, rule)
+    };
+    let mark = r#"<qti-variable identifier="ESSAY"/>"#;
+    let both = format!(r#"<qti-sum><qti-map-response identifier="RESPONSE"/>{mark}</qti-sum>"#);
+    let first = CandidateAttempt::start_of_package(&package_of(&[marked(&both)])).await;
+    let of_the_mark = CandidateAttempt::start_of_package(&package_of(&[marked(mark)])).await;
+    let unsettled = json!([
+        "pending_external_scoring",
+        "response",
+        float(0.0),
+        ["SCORE"]
+    ]);
+    let settled = json!(["final", null, float(3.0), []]);
+    for (attempt, expected) in [(first, unsettled), (of_the_mark, settled)] {
+        answer(&attempt, &[Some("Mars")]).await;
+        terminated_with(&attempt, "session = '{}'").await;
+        let client = scorer(&attempt).await;
+        let result = supply(&client, &attempt, "ESSAY", float(3.0)).await.json();
+        let item = &result["items"][0];
+        assert_eq!(
+            json!([
+                result["status"],
+                item["stopped_processing"],
+                item["outcomes"]["SCORE"],
+                item["unsettled_outcomes"]
+            ]),
+            expected,
+            "{result}"
+        );
+    }
 }
 
 /// Terminates `attempt`, the only open one, once `spoilt`, an assignment to a

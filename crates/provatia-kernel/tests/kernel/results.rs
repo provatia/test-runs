@@ -90,7 +90,7 @@ async fn completed(
 
 /// A client of the tenant of `attempt` with the scope `results:score`, and
 /// the scopes to read results and events.
-async fn scorer(attempt: &CandidateAttempt) -> TenantClient {
+pub(crate) async fn scorer(attempt: &CandidateAttempt) -> TenantClient {
     attempt
         .tenant
         .client_with(&["results:read", "results:score", "events:read"])

@@ -896,6 +896,7 @@ export function underWay({ searchParams: sought }: URL): object {
 /** How many entries stand where. */
 const COUNTS: ObservationCounts = {
   waiting: 2,
+  waiting_to_go_on: 0,
   writing: 1,
   suspended: 0,
   on_break: 0,

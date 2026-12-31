@@ -2,6 +2,7 @@
 //! when an item's content is built, from the item's own rules, the standard
 //! template it names, or the template document supplied with it.
 
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use provatia_qti::expression::{
@@ -13,7 +14,9 @@ use provatia_qti::{
 };
 
 use super::lookup::LookupTable;
-use super::variables::{COMPLETION_STATUS, CompletionStatus, SCORE, SessionVariables};
+use super::variables::{
+    COMPLETION_STATUS, CompletionStatus, DURATION, NUM_ATTEMPTS, SCORE, SessionVariables,
+};
 use super::{ItemContent, ItemSession, StoppedProcessing};
 use crate::expression::{Expression, ItemScope, Patterns, Work};
 use crate::processing::{self, Rule, set_outcome};
@@ -53,7 +56,8 @@ pub(crate) fn rules(
 /// NULL otherwise. A run that spends its work ([`Work`]) leaves the session
 /// as it was, but for saying that it stopped (interpretation INT-054). An
 /// annulled item runs none of its rules, and its score rests on no processing
-/// that stopped.
+/// that stopped. Nor does one that scores responses which are lost, since its
+/// rules would score that nothing was answered.
 pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
     if let Some(highest) = content.annulled_score() {
         session.outcomes = session.outcome_defaults(content);
@@ -62,6 +66,9 @@ pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
         }
         session.completion_status = session.starting_status();
         session.stopped_processing = None;
+        return;
+    }
+    if session.responses_lost && scores_responses(content) {
         return;
     }
     let (outcomes, completion_status) = (session.outcomes.clone(), session.completion_status);
@@ -104,6 +111,19 @@ pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
             .stopped_processing
             .take_if(|stopped| *stopped == StoppedProcessing::Response);
     }
+}
+
+/// Whether the response processing of `content` sets an outcome by what the
+/// candidate answered, or by how often or how long they tried.
+fn scores_responses(content: &ItemContent) -> bool {
+    let declared = content.item().response_declarations.iter();
+    let mut lost: BTreeSet<&Identifier> = declared
+        .map(|response| &response.identifier)
+        .chain([&*NUM_ATTEMPTS, &*DURATION])
+        .collect();
+    let read = lost.len();
+    Rule::follow(content.rules(), &mut lost, false);
+    lost.len() > read
 }
 
 /// `rules` in the form the runtime runs them, each variable they name

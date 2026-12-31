@@ -30,7 +30,7 @@ The staff interface SHALL say that something was done only once the assessment p
 - **THEN** the three are entered
 
 ### Requirement: What was entered is kept
-What a staff member entered and has not sent of a test, of an examination or its settings, of a mark and its comment, of an incident, and of a correction SHALL be there when they return to its screen, for as long as the page is open. The browser SHALL ask before a page that alone holds any is closed, and the staff interface before its staff member signs out.
+What a staff member entered and has not sent of a test, of an examination, its settings, or a room of it, of a mark and its comment, of an incident, and of a correction SHALL be there when they return to its screen, for as long as the page is open. The browser SHALL ask before a page that alone holds any is closed, and the staff interface before its staff member signs out.
 
 #### Scenario: Comment half written
 - **WHEN** a marker leaves a response with a comment half written, by the browser's back button, and returns to it
@@ -355,8 +355,8 @@ Before it terminates an attempt, closes an examination, releases results, erases
 - **THEN** the interface states that 29 results will be released, that 1 will not, and that they cannot be taken back, and releases only when the administrator confirms
 
 #### Scenario: Closing while candidates write
-- **WHEN** an administrator chooses to close an examination in which 38 candidates write, 1 is on a break, 1 is paused, and the 3 of "Lab 3" may start from 13:00, and again once nobody has the test open, 4 are still to come, and 2 may take it again
-- **THEN** the interface says first that 40 are taking it, and that it ends for them at once with their saved answers, and that 3 may still start it, who cannot once it is closed, and then that nobody is taking it, and that 9 may still start it
+- **WHEN** an administrator chooses to close an examination in which 36 candidates write, 1 is on a break, 1 is paused, 1 waits for a CAT engine that fails, 1, whose attempt is open, waits to be admitted at another computer, 2 wait to begin, and the 3 of "Lab 3" may start from 13:00, and again once nobody has the test open, 4 are still to come, and 2 may take it again
+- **THEN** the interface says first that 40 are taking it, and that it ends for them at once with their saved answers, and that 5 may still start it, who cannot once it is closed, and then that nobody is taking it, and that 9 may still start it
 
 #### Scenario: Deleting an examination with score reports
 - **WHEN** an administrator chooses to delete a closed examination of whose results 28 are issued as score reports

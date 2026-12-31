@@ -567,6 +567,13 @@ While only a preview holds up the deletion of a question or a test, its page SHA
 - **WHEN** a preview still holds up a deletion after 15 seconds
 - **THEN** the page says that the question is not deleted yet, and asks for no more deletion by itself
 
+### Requirement: Topic of a question
+The editor of a question SHALL file the question, as it is saved, under the topic entered, and under none where the topic it had was emptied.
+
+#### Scenario: Topic taken off a question
+- **WHEN** an author changes a question filed under "Algebra", empties the topic, and saves the question
+- **THEN** the question is stored and filed under no topic
+
 ### Requirement: Another like a question
 The page of a question that can be changed SHALL offer to make another like it, which opens a new question with everything the first holds, its files, its topic, and its passage included, and says which question it starts from. What is saved SHALL be a question of its own, which a change of the first leaves as it is.
 

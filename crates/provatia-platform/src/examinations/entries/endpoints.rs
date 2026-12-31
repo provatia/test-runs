@@ -40,10 +40,12 @@ use crate::candidates::{self, CandidateQuery, CandidateRecord, groups, photos};
 use crate::examinations::context::{self, ContextError, ContextValues, values_patch_schema};
 use crate::examinations::endpoints::{filter_state, refuse_closed, unknown};
 use crate::examinations::moves::no_other;
-use crate::examinations::offered_test::read_description;
+use crate::examinations::offered_test::{read_description, refuse_changed};
 use crate::examinations::publication::{Issued, issue_codes};
 use crate::examinations::taken_along::{self, LeftOut, ReadTest};
-use crate::examinations::{self, Examination, ExaminationState, closing, held};
+use crate::examinations::{
+    self, Examination, ExaminationSettings, ExaminationState, closing, held,
+};
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, GroupId, OrganizationId};
 use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
@@ -1051,15 +1053,14 @@ impl EntryChange {
 /// Asks the kernel for what the change `asked` of the settings of `entry`, of
 /// `examination`, rests on, before the change, which holds no transaction
 /// meanwhile: whether an unanswered start made the attempt, and the
-/// description of the test version, or `None` where the change gives nothing
-/// that the test must hold. A draft's test changed meanwhile is checked when
-/// it is published.
+/// description of the test version with the settings that name it, or `None`
+/// where the change gives nothing that the test must hold.
 async fn ask_kernel(
     state: &ApiState,
     (organization, actor): (OrganizationId, Actor),
     (examination, entry): (ExaminationId, EntryId),
     asked: &EntryChange,
-) -> Result<Option<Arc<ContentDescription>>, ApiError> {
+) -> Result<Option<(ExaminationSettings, Arc<ContentDescription>)>, ApiError> {
     let (mut transaction, _) =
         authorized(state.pool(), organization, actor, Scope::EntriesWrite).await?;
     let read = examinations::load(&mut transaction, examination)
@@ -1075,7 +1076,8 @@ async fn ask_kernel(
     if !asked.gives_settings(&current)? {
         return Ok(None);
     }
-    (read_description(state, organization, &read.settings).await).map(Some)
+    let described = read_description(state, organization, &read.settings).await?;
+    Ok(Some((read.settings, described)))
 }
 
 #[utoipa::path(
@@ -1101,7 +1103,7 @@ async fn ask_kernel(
             ("ETag" = String, description = "The entity tag of what a change of the entry changes"),
         )),
         (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
-        (status = 409, description = "The examination is closed: `examination_closed`; or the context values or the additional seconds change once an attempt of the entry has started, also where the kernel's answer to its start was lost, or while its start waits for the kernel: `attempt_started`"),
+        (status = 409, description = "The examination is closed: `examination_closed`; or the context values or the additional seconds change once an attempt of the entry has started, also where the kernel's answer to its start was lost, or while its start waits for the kernel: `attempt_started`; or the test that the change was checked against was changed meanwhile: `examination_changed`"),
         (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or the examination's test does not declare a variable, holds no such unit or gives it no time limit, or declares the variable otherwise than the value is, named as `/context_values/COHRT` or `/additional_seconds/P3`: `invalid_request`"),
         KernelProblems,
     ),
@@ -1138,6 +1140,9 @@ pub(crate) async fn update(
             };
             let held = held.ok_or_else(|| unknown(examination))?;
             refuse_closed(&held)?;
+            if let Some((read, _)) = &described {
+                refuse_changed(&held, read)?;
+            }
             let locked = lock_entry(transaction, actor, examination, entry).await?;
             if let Some(room) = &asked.room {
                 assignments::require_room(transaction, actor, &locked, room.value()).await?;
@@ -1166,13 +1171,13 @@ pub(crate) async fn update(
                 ));
             }
             if let Some(values) = values {
-                if let Some(described) = described.as_deref() {
+                if let Some((_, described)) = &described {
                     faults.extend(held::undeclared(described, &values, &[]));
                 }
                 changed |= super::update_context_values(transaction, entry, &values).await?;
             }
             if let Some(seconds) = seconds {
-                if let Some(described) = described.as_deref() {
+                if let Some((_, described)) = &described {
                     faults.extend(held::untimed(described, &seconds, &[]));
                 }
                 changed |= super::update_additional_seconds(transaction, entry, &seconds).await?;

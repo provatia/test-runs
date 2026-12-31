@@ -34,7 +34,7 @@ const TO_SEVERAL: ReadonlySet<string> = new Set([
 ]);
 
 /** What `happening` is called: the end of admission refuses nobody. */
-function kindOf({ type, actor }: Occurrence): string {
+export function kindOf({ type, actor }: Occurrence): string {
   return type === "entry.refused" && actor === "assessment_platform"
     ? "entry.unstarted"
     : type;
@@ -47,39 +47,45 @@ function minuteOf(instant: string): number {
 
 /**
  * The lines of `happenings`: what one person did to several within a minute
- * is one, and the close is told with whom it found writing, if anybody.
+ * is one, what they did to one of them again begins another, and the close is
+ * told with whom it found writing, if anybody.
  */
 function linesOf(happenings: readonly Occurrence[]): readonly Line[] {
-  const lines = new Map<string, [Occurrence, ...Occurrence[]]>();
+  const lines: [Occurrence, ...Occurrence[]][] = [];
+  /** The last line of each act, with the entries it has. */
+  const last = new Map<
+    string,
+    {
+      readonly line: Occurrence[];
+      readonly entries: Set<string | undefined>;
+    }
+  >();
   const isWritingClosed = happenings.some(
     ({ type, entry }) => type === "examination.closed" && entry !== undefined,
   );
-  for (const [place, happening] of happenings.entries()) {
+  for (const happening of happenings) {
     const { type, entry, actor, unit, seconds, occurred_at: at } = happening;
-    const kind = kindOf(happening);
-    if (type === "examination.closed" && entry === undefined) {
-      if (!isWritingClosed) {
-        lines.set(kind, [happening]);
-      }
+    const isClose = type === "examination.closed";
+    if (isClose && entry === undefined && isWritingClosed) {
       continue;
     }
-    const key = TO_SEVERAL.has(kind)
-      ? [
-          kind,
-          // One close ends every attempt, however long that takes.
-          ...(type === "examination.closed"
-            ? []
-            : [minuteOf(at), actor, unit, seconds]),
-        ].join(" ")
-      : String(place);
-    const line = lines.get(key);
-    if (line === undefined) {
-      lines.set(key, [happening]);
+    const kind = kindOf(happening);
+    // One close ends every attempt, however long that takes.
+    const act = [
+      kind,
+      ...(isClose ? [] : [minuteOf(at), actor, unit, seconds]),
+    ].join(" ");
+    const before = TO_SEVERAL.has(kind) ? last.get(act) : undefined;
+    if (before === undefined || before.entries.has(entry)) {
+      const line: [Occurrence, ...Occurrence[]] = [happening];
+      lines.push(line);
+      last.set(act, { line, entries: new Set([entry]) });
     } else {
-      line.push(happening);
+      before.line.push(happening);
+      before.entries.add(entry);
     }
   }
-  return [...lines.values()];
+  return lines;
 }
 
 /** What `happening` is told with besides whom it happened to. */

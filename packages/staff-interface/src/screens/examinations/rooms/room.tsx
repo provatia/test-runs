@@ -22,14 +22,14 @@ import {
   DateTimeField,
   TextField,
 } from "../../../components/index.ts";
-import { useDraft } from "../../../forms/drafts.tsx";
+import { Restored, useEnteredDraft } from "../../../forms/drafts.tsx";
 import { Form } from "../../../forms/form.tsx";
 import { byName } from "../../../language/by-name.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../../navigation/routing.tsx";
-import { shownWindow } from "../../../time/shown.ts";
+import { shownTime, shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { OutagesNotice } from "../outages.tsx";
 import type { Reach } from "../reach.ts";
@@ -52,8 +52,8 @@ interface EnteredRoom {
   /** As a date and time field gives them, both empty for the examination's. */
   readonly opens: string;
   readonly closes: string;
-  /** The staff members assigned to it. */
-  readonly staff: readonly string[];
+  /** Whether each staff member who can be assigned to it is, by identifier. */
+  readonly staff: Readonly<Record<string, boolean>>;
 }
 
 /** Whether `entered` is an instant, and not empty or the parts of a time begun. */
@@ -103,17 +103,19 @@ function RoomForm({
   const saving = useOperation();
   const { id, rooms } = examination;
   const { opens_at: opensAt = "", closes_at: closesAt = "" } = room;
-  const [entered, setEntered, discard] = useDraft<EnteredRoom>(
-    `room ${id} ${room.name}`,
-    {
-      name: room.name,
-      opens: opensAt,
-      closes: closesAt,
-      staff: members
-        .filter((member) => isAssigned(member, id, room.name))
-        .map((member) => member.id),
-    },
+  const everywhere = assignedToWhole(members, id);
+  const assignable = members.filter(
+    (each) => watches(each) && !everywhere.includes(each),
   );
+  const draft = useEnteredDraft<EnteredRoom>(`room ${id} ${room.name}`, {
+    name: room.name,
+    opens: opensAt,
+    closes: closesAt,
+    staff: Object.fromEntries(
+      assignable.map((each) => [each.id, isAssigned(each, id, room.name)]),
+    ),
+  });
+  const { entered, changed } = draft;
   const { opens, closes, staff } = entered;
   const name = entered.name.trim();
   // The change gives the rooms in the order they are read, which a refusal
@@ -127,11 +129,21 @@ function RoomForm({
     [`${at}/opens_at`]: times,
     [`${at}/closes_at`]: times,
   };
-  const change = (changed: Partial<EnteredRoom>) => {
-    setEntered((before) => ({ ...before, ...changed }));
+  const enter = (some: Partial<EnteredRoom>) => {
+    draft.change((before) => ({ ...before, ...some }));
   };
-  const watching = members.filter(watches);
-  const everywhere = assignedToWhole(members, id);
+  /** What the field of the time `member` says, which the room has as `now`. */
+  const errorOf = (member: "opens" | "closes", now: string) =>
+    errorAt(
+      saving.refusal,
+      rules,
+      `${at}/${member}_at`,
+      changed.includes(`/${member}`) && entered[member] !== now
+        ? strings.changedMeanwhile(
+            now === "" ? undefined : shownTime(now, language),
+          )
+        : undefined,
+    );
 
   const save = async () => {
     const isRenamed = name !== room.name;
@@ -147,8 +159,8 @@ function RoomForm({
       return;
     }
     // Assigned by the name it has, which they follow as it is given another.
-    for (const { id: member } of watching.filter(
-      (each) => isAssigned(each, id, room.name) !== staff.includes(each.id),
+    for (const { id: member } of assignable.filter(
+      (each) => isAssigned(each, id, room.name) !== staff[each.id],
     )) {
       const path = `/v1/staff-members/${member}`;
       const found = await saving.send<StaffMember>("GET", path);
@@ -160,7 +172,7 @@ function RoomForm({
               found.value,
               id,
               room.name,
-              staff.includes(member),
+              staff[member] === true,
             ),
           },
           mediaType: "application/merge-patch+json",
@@ -196,7 +208,7 @@ function RoomForm({
         return;
       }
     }
-    discard();
+    draft.discard();
     onSaved(name, [
       ...(isRenamed ? [room.name] : []),
       ...(isMoved
@@ -206,67 +218,77 @@ function RoomForm({
   };
 
   return (
-    <Form operation={saving} rules={rules} onSubmit={save}>
-      <TextField
-        label={words.name}
-        autoComplete="off"
-        isRequired
-        value={entered.name}
-        onChange={(typed) => change({ name: typed })}
-        {...errorAt(saving.refusal, rules, `${at}/name`)}
-      />
-      <div className="provatia-field">
-        <div className="staff-room-hours">
-          <DateTimeField
-            label={words.opens}
-            partLabels={strings.time.parts}
-            value={opens}
-            onChange={(instant) => change({ opens: instant })}
-            {...errorAt(saving.refusal, rules, `${at}/opens_at`)}
-          />
-          <DateTimeField
-            label={words.closes}
-            partLabels={strings.time.parts}
-            value={closes}
-            onChange={(instant) => change({ closes: instant })}
-            {...errorAt(saving.refusal, rules, `${at}/closes_at`)}
-          />
+    <>
+      {draft.isRestored ? <Restored onStartOver={draft.startOver} /> : null}
+      <Form operation={saving} rules={rules} onSubmit={save}>
+        <TextField
+          label={words.name}
+          autoComplete="off"
+          isRequired
+          value={entered.name}
+          onChange={(typed) => enter({ name: typed })}
+          {...errorAt(saving.refusal, rules, `${at}/name`)}
+        />
+        <div className="provatia-field">
+          <div className="staff-room-hours">
+            <DateTimeField
+              label={words.opens}
+              partLabels={strings.time.parts}
+              value={opens}
+              onChange={(instant) => enter({ opens: instant })}
+              {...errorOf("opens", opensAt)}
+            />
+            <DateTimeField
+              label={words.closes}
+              partLabels={strings.time.parts}
+              value={closes}
+              onChange={(instant) => enter({ closes: instant })}
+              {...errorOf("closes", closesAt)}
+            />
+          </div>
+          <p className="provatia-field-description">
+            <RoomTime
+              examination={examination}
+              name={room.name}
+              closes={isInstant(closes) ? closes : examination.closes_at}
+            />
+            {words.asExamination}
+          </p>
         </div>
-        <p className="provatia-field-description">
-          <RoomTime
-            examination={examination}
-            name={room.name}
-            closes={isInstant(closes) ? closes : examination.closes_at}
-          />
-          {words.asExamination}
-        </p>
-      </div>
-      {watching.length === 0 ? null : (
-        <CheckboxGroup
-          label={words.staff}
-          {...(everywhere.length === 0
-            ? {}
-            : {
-                description: words.watchEverywhere(
-                  names.format(
-                    everywhere.map((each) => staffMemberName(each, strings)),
+        {members.some(watches) ? (
+          <CheckboxGroup
+            label={words.staff}
+            {...(everywhere.length === 0
+              ? {}
+              : {
+                  description: words.watchEverywhere(
+                    names.format(
+                      everywhere.map((each) => staffMemberName(each, strings)),
+                    ),
                   ),
-                ),
-              })}
-          options={watching
-            .filter((each) => !everywhere.includes(each))
-            .map((each) => ({
+                })}
+            options={assignable.map((each) => ({
               value: each.id,
               label: staffMemberName(each, strings),
             }))}
-          value={staff}
-          onChange={(chosen) => change({ staff: chosen })}
-        />
-      )}
-      <Button variant="primary" type="submit">
-        {strings.save}
-      </Button>
-    </Form>
+            value={Object.keys(staff).filter((each) => staff[each] === true)}
+            onChange={(chosen) =>
+              enter({
+                staff: Object.fromEntries(
+                  Object.keys(staff).map((each) => [
+                    each,
+                    chosen.includes(each),
+                  ]),
+                ),
+              })
+            }
+          />
+        ) : null}
+        <Button variant="primary" type="submit">
+          {strings.save}
+        </Button>
+      </Form>
+    </>
   );
 }
 
@@ -339,7 +361,14 @@ export function RoomScreen({
       <OutagesNotice examination={examination} />
       <RoomForm
         examination={examination}
-        read={{ value: examination, tag, renew }}
+        read={{
+          value: examination,
+          tag,
+          renew: () => {
+            members.reload();
+            return renew();
+          },
+        }}
         room={room}
         members={byName(
           members.entries,

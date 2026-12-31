@@ -32,9 +32,11 @@ use crate::candidates::{
 };
 use crate::examinations::context::{self, ContextValues};
 use crate::examinations::endpoints::{refuse_closed, unknown};
-use crate::examinations::offered_test::read_description;
+use crate::examinations::offered_test::{read_description, refuse_changed};
 use crate::examinations::publication::issue_codes;
-use crate::examinations::{self, Examination, ExaminationState, closing, held, needs};
+use crate::examinations::{
+    self, Examination, ExaminationSettings, ExaminationState, closing, held, needs,
+};
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::marking::corrections;
 use crate::records::event_type::EventType;
@@ -204,7 +206,7 @@ fn refuse(faults: Vec<InvalidField>) -> Result<(), ApiError> {
     responses(
         (status = 200, description = "What the list did, or would do", body = TakenList),
         (status = 403, description = "the staff session or the platform credential lacks `candidates:write` or `entries:write`, or, to give a score, `results:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`"),
-        (status = 409, description = "The examination is closed, and the list enters a candidate or changes a room or a value of a context variable: `examination_closed`"),
+        (status = 409, description = "The examination is closed, and the list enters a candidate or changes a room or a value of a context variable: `examination_closed`; or the test or the cohort scores that the list was checked against were changed meanwhile: `examination_changed`"),
         (status = 422, description = "The list names a reference twice, a candidate by another name than their candidate record holds, or one without a candidate record by none, or gives a value that a change of the entry is refused for, one of a context variable once an attempt of the entry has started included, each named by its place, such as `/candidates/2/outcomes/SKD`; or it replaces a score of an entry whose results are released, and states no reason: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
         KernelProblems,
     ),
@@ -248,8 +250,9 @@ pub(crate) async fn import(
         unanswered_starts::settle(&state, organization, &listed).await?;
     }
     // Read before the change, which holds no transaction while the kernel is
-    // asked; a draft's test changed meanwhile is checked when it is published.
-    let scores = if gives_scores || gives_values {
+    // asked.
+    let is_checked = gives_scores || gives_values;
+    let scores = if is_checked {
         let described = read_description(&state, organization, &read.settings).await?;
         let given_by = authenticated.staff_actor().to_string();
         list.check(&described, &read.settings.cohort_scores, &given_by)?
@@ -261,7 +264,7 @@ pub(crate) async fn import(
             transaction,
             &state,
             (organization, actor),
-            examination,
+            (examination, is_checked.then_some(&read.settings)),
             &list,
             &scores,
         )
@@ -466,18 +469,22 @@ fn entries_of(examination: ExaminationId, records: &[CandidateRecordId]) -> Entr
 
 /// Gives `examination`, of the organisation `organization`, which
 /// `transaction` acts for, the candidates of `list`, each with the scores at
-/// their place of `scores`.
+/// their place of `scores`. Where the list was checked against a test, the
+/// settings that named it stand beside the examination.
 async fn take(
     transaction: &mut PgConnection,
     state: &ApiState,
     (organization, actor): (OrganizationId, Actor),
-    examination: ExaminationId,
+    (examination, checked): (ExaminationId, Option<&ExaminationSettings>),
     list: &CandidateList,
     scores: &[GivenScores],
 ) -> Result<Changed<Json<TakenList>>, ApiError> {
     let examination = examinations::lock(transaction, examination)
         .await?
         .ok_or_else(|| unknown(examination))?;
+    if let Some(checked) = checked {
+        refuse_changed(&examination, checked)?;
+    }
     let entered = enter(
         transaction,
         state,

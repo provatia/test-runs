@@ -44,7 +44,7 @@ use crate::api::change::{Access, Changed, authorized, change};
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::cohort_scoring::standing_scale;
 use crate::examinations::endpoints::unknown;
-use crate::examinations::offered_test::read_description;
+use crate::examinations::offered_test::{read_description, refuse_changed};
 use crate::examinations::{self, needs};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held, supply_scores};
@@ -145,6 +145,37 @@ pub async fn update_given_scores(
         standing_scale::make_due_of(transaction, &changed).await?;
     }
     Ok(due.into_iter().map(|(entry, ..)| entry).collect())
+}
+
+/// Takes from the entries of `examination`, of the organisation `transaction`
+/// acts for, the score that each holds of one of `outcomes`, and returns those
+/// entries, in no order. One whose scores were on their way to the kernel is
+/// due anew: a request that still sends the score ends before the entry's
+/// results count again.
+pub(crate) async fn remove_scores(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    outcomes: &[&str],
+) -> Result<Vec<EntryId>, sqlx::Error> {
+    if outcomes.is_empty() {
+        return Ok(Vec::new());
+    }
+    sqlx::query_scalar(
+        "WITH held AS (
+             SELECT entry_id FROM entries WHERE examination_id = $1 AND outcomes ?| $2
+             ORDER BY entry_id FOR UPDATE
+         )
+         UPDATE entries AS entry
+         SET outcomes = entry.outcomes - $2,
+             outcomes_due_at = CASE WHEN entry.outcomes_due_at IS NOT NULL
+                                    THEN clock_timestamp() END
+         FROM held WHERE entry.entry_id = held.entry_id
+         RETURNING entry.entry_id",
+    )
+    .bind(examination)
+    .bind(outcomes)
+    .fetch_all(transaction)
+    .await
 }
 
 /// Whether a score of an entry of `examination` that is not withdrawn is on
@@ -356,6 +387,7 @@ pub(crate) fn no_reason() -> InvalidField {
     responses(
         (status = 200, description = "The entry with its scores", body = EntryView),
         (status = 404, description = "The examination has no such entry, or its test needs no such score from elsewhere: `not_found`"),
+        (status = 409, description = "The test or the cohort scores that the score was checked against were changed meanwhile: `examination_changed`"),
         (status = 422, description = "The value is neither a number of the outcome's type within its range nor `null`, or it replaces a score of an entry whose results are released, and no reason is given: `invalid_request`"),
         KernelProblems,
     ),
@@ -407,6 +439,10 @@ pub(crate) async fn give(
         actor,
         Access::Scope(Scope::ResultsWrite),
         async |transaction| {
+            let held = examinations::lock_shared(transaction, examination)
+                .await?
+                .ok_or_else(|| unknown(examination))?;
+            refuse_changed(&held, &read.settings)?;
             let locked = lock_entry(transaction, actor, examination, entry).await?;
             let scores = changed(&locked.outcomes, &given);
             let read = EntryView::new(locked.clone(), None);

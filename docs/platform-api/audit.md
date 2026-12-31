@@ -98,6 +98,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Mark let go by a rescoring, and none left that counts | | `response.reopened` |
 | Score corrected | `score.correct` | `score.corrected` |
 | Score from outside the test given | `outcome.supply`; `outcome.supply_unconfirmed`, with the time it was asked for, when what came of it is not known | |
+| Score from outside the test removed, as a cohort score came to stand for its outcome | `outcome.remove`, of each entry that held one | |
 | Result final, as at the last score of its responses, or again | | `result.finalized` |
 | Final result changed, or awaiting a score again, [whatever changed it](events.md#following-results) | | `result.revised` |
 | Results | `results.release`, `examination.export_results` | `results.released`, with the entries |

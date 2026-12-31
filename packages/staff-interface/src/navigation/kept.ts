@@ -5,7 +5,7 @@
  * Any other way to the screen is a new entry, with nothing kept. The browser
  * is given a number of the entry alone, since what is sought may be a name.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** What each entry keeps by name, by the number that is its state. */
 const entries = new Map<unknown, Readonly<Record<string, unknown>>>();
@@ -39,9 +39,18 @@ export function keep(name: string, value: unknown): void {
   entries.set(window.history.state, { ...kept, [name]: value });
 }
 
+/** Gives up what is kept under `name` with the entry shown. */
+function giveUp(name: string): void {
+  const kept = entries.get(window.history.state);
+  if (kept !== undefined) {
+    entries.set(window.history.state, { ...kept, [name]: undefined });
+  }
+}
+
 /**
  * A state of a screen that is kept under `name`, which no other of the screen
- * has, and begins as `initial`; another name begins anew.
+ * has, and begins as `initial`. Another name begins anew, and so does an
+ * earlier one that comes again.
  */
 export function useKept<Value>(
   name: string,
@@ -51,8 +60,19 @@ export function useKept<Value>(
     name,
     value: (keptOf(name) as Value | undefined) ?? initial,
   }));
+  const isAnother = held.name !== name;
+  if (isAnother) {
+    setHeld({ name, value: initial });
+  }
+  const shown = useRef(name);
+  useEffect(() => {
+    if (shown.current !== name) {
+      giveUp(shown.current);
+      shown.current = name;
+    }
+  }, [name]);
   return [
-    held.name === name ? held.value : initial,
+    isAnother ? initial : held.value,
     (value) => {
       keep(name, value);
       setHeld({ name, value });

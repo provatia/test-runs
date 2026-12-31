@@ -962,11 +962,26 @@ Asked to restore a session as ended, the library SHALL put another in the place 
 
 #### Scenario: Session of an item that does not restore
 - **WHEN** a candidate has answered both items of a test right, and the saved session of the first is of a version no library writes
-- **THEN** the session restored as ended scores the second item alone, names the first item's response processing as stopped, and settles its outcomes once the first item is re-evaluated against a version
+- **THEN** the session restored as ended scores the second item alone, names the first item's response processing as stopped, and refuses to re-evaluate that item against a version
 
 #### Scenario: Test-level part that does not restore
 - **WHEN** a candidate has answered both items of a test right, and the test-level part of the saved session names a section the test lacks
 - **THEN** the session restored as ended scores both items, and says that outcome processing stopped until the outcomes are processed again
+
+### Requirement: Item whose responses are lost
+The library SHALL run no response processing that scores a response of an item whose session does not restore, and SHALL reject a version of that item that is not annulled: either would score that nothing was answered. Until the item is annulled or, where no response counts, has its external scores, each test outcome read from its responses or its built-in variables, or from a count of items that may hold it, SHALL rest on an awaited score.
+
+#### Scenario: Counts of an item whose responses are lost
+- **WHEN** a candidate has answered right both items of a test that sums their scores and has an outcome for each `qti-number-*` count, the session restored as ended lacks that of the first, and that item is then annulled
+- **THEN** the sum and each count but `qti-number-selected` rest on an awaited score before the annulment and none does after it, and both items count as right
+
+#### Scenario: Mark beside a lost answer
+- **WHEN** the `SCORE` of that first item adds the mapped points of its choice to the `ESSAY` that a person gives, and `ESSAY` is given 3
+- **THEN** the item's response processing stays named as stopped, and its `SCORE` and the test's sum rest on an awaited score
+
+#### Scenario: Lost essay that a person marks
+- **WHEN** the `SCORE` of that first item is `ESSAY` alone, and `ESSAY` is given 3
+- **THEN** its `SCORE` is 3, and no outcome of the test rests on an awaited score
 
 ### Requirement: Deterministic execution
 Test processing SHALL be a pure function of the test and its items, the sequence of inputs, and the supplied timestamps, context, additional testing time, and random seed: the same inputs SHALL produce the same session state and outcomes.

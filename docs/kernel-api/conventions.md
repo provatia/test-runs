@@ -293,7 +293,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 404 | `not_found` | No endpoint or resource at the path, or an identifier of another type, whose expected type `detail` states |
 | 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
 | 408 | `request_timeout` | Nothing of the body arrived for 1 minute, or a JSON body or a QTI document was not whole within 1 minute; the request may be sent again |
-| 409 | `path_in_use` | The path of the root already holds another content object or an asset |
+| 409 | `path_in_use` | The path of the root already holds another content object or an asset, or lies in the directory of an item or a section placed there |
 | 409 | `qti_identifier_in_use` | Content of the same kind already has the QTI identifier |
 | 409 | `content_in_use` | A delivery, a test version, or the latest version of other content references the content to delete, which `referenced_by` lists, or a delivery whose removal is in progress does |
 | 409 | `delivery_closed` | The delivery is closed, so it starts no new attempt, and its end and its keys of Safe Exam Browser do not change; or the last of its scheduled test parts has closed, so it starts none either |

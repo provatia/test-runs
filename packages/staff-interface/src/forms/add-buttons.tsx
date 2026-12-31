@@ -12,12 +12,18 @@ import { type ButtonVariant, pressedOnce } from "../components/button.tsx";
 /** The buttons that add to a list. */
 export function AddButtons({
   full,
+  awaited,
   variant = "text",
   isDisabled = false,
   buttons,
 }: {
   /** How many there may be, as a sentence, once there are as many. */
   readonly full: string | undefined;
+  /**
+   * What is chosen and not added yet, as a sentence. A form is not sent
+   * meanwhile, and gives the focus to the button.
+   */
+  readonly awaited?: string | undefined;
   readonly variant?: ButtonVariant;
   /** Whether nothing can be added yet, for another reason. */
   readonly isDisabled?: boolean;
@@ -29,8 +35,13 @@ export function AddButtons({
 }): ReactNode {
   const id = useId();
   const isFull = full !== undefined;
+  const said = full ?? awaited;
   return (
-    <div className="staff-adding" data-stays-open={isFull || undefined}>
+    <div
+      className="staff-adding"
+      data-stays-open={isFull || undefined}
+      data-uncounted={(!isFull && awaited !== undefined) || undefined}
+    >
       {buttons.map(({ label, onPress }) => (
         <button
           key={label}
@@ -39,7 +50,7 @@ export function AddButtons({
           type="button"
           disabled={isDisabled}
           aria-disabled={isFull || undefined}
-          aria-describedby={isFull ? id : undefined}
+          aria-describedby={said === undefined ? undefined : id}
           onKeyDown={pressedOnce}
           onClick={isFull ? undefined : onPress}
         >
@@ -47,7 +58,7 @@ export function AddButtons({
         </button>
       ))}
       <span id={id} role="status" className="provatia-field-description">
-        {full}
+        {said}
       </span>
     </div>
   );

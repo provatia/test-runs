@@ -60,7 +60,7 @@ An observation SHALL be read a page at a time, filterable by room, by the start 
 - **THEN** the entry of `2027-0043` alone is returned
 
 ### Requirement: Candidates still to come
-The counts of an observation SHALL say how many of the absent are still to come: those whose access code is accepted as they are counted, by the hours of their room where it has its own. They SHALL say in the same way how many of the completed may start a further attempt.
+The counts of an observation SHALL say how many of the absent are still to come: those whose access code is accepted as they are counted, by the hours of their room where it has its own. They SHALL say in the same way how many of the completed may start a further attempt. They SHALL say too how many of the waiting have an attempt open.
 
 #### Scenario: Rooms one after the other
 - **WHEN** an examination that is open for 4 hours has 1 absent entry in "Lab 2", whose hours are the first, 2 in "Lab 3", whose hours are the second, and 1 in "Lab 4", which has none of its own
@@ -69,6 +69,10 @@ The counts of an observation SHALL say how many of the absent are still to come:
 #### Scenario: Second attempt left
 - **WHEN** an examination that allows 2 attempts and is open for 4 hours has 3 completed entries, of which one has made 1 attempt, one 2, and one an attempt that an invigilator terminated
 - **THEN** 1 may start again, and none once the 4 hours are over
+
+#### Scenario: Attempt open at another computer
+- **WHEN** of 3 candidates one writes, one, whose attempt is open, waits at another computer, and one waits who has made none
+- **THEN** 1 writes and 2 wait, of whom 1 has an attempt open
 
 ### Requirement: Breaks observed
 An observation SHALL give an entry whose attempt is on a candidate's break as `on_break`, apart from those that stand `suspended`, with the time the break started and, where breaks are limited, the time left of them, and SHALL be filterable by it and count it. It SHALL give no other support of the candidate's PNP document.

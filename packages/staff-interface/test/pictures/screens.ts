@@ -691,6 +691,7 @@ export function screens(
           [`GET /v1${AT.practice}/observation`]: EMPTY,
           [`GET /v1${AT.practice}/observation/counts`]: {
             waiting: 0,
+            waiting_to_go_on: 0,
             writing: 0,
             suspended: 0,
             on_break: 0,

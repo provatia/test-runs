@@ -7676,7 +7676,7 @@
             }
           },
           "409": {
-            "description": "The examination is closed, and the list enters a candidate or changes a room or a value of a context variable: `examination_closed`",
+            "description": "The examination is closed, and the list enters a candidate or changes a room or a value of a context variable: `examination_closed`; or the test or the cohort scores that the list was checked against were changed meanwhile: `examination_changed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8181,7 +8181,7 @@
             }
           },
           "409": {
-            "description": "The examination is closed: `examination_closed`; or the context values or the additional seconds change once an attempt of the entry has started, also where the kernel's answer to its start was lost, or while its start waits for the kernel: `attempt_started`",
+            "description": "The examination is closed: `examination_closed`; or the context values or the additional seconds change once an attempt of the entry has started, also where the kernel's answer to its start was lost, or while its start waits for the kernel: `attempt_started`; or the test that the change was checked against was changed meanwhile: `examination_changed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9277,6 +9277,16 @@
           },
           "408": {
             "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The test or the cohort scores that the score was checked against were changed meanwhile: `examination_changed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33102,6 +33112,7 @@
         "description": "How many entries of an examination stand each way, and what the open\nattempts of those admitted give every one of them at once.",
         "required": [
           "waiting",
+          "waiting_to_go_on",
           "suspended",
           "on_break",
           "awaiting_engine",
@@ -33192,6 +33203,12 @@
             "type": "integer",
             "format": "int64",
             "description": "Those that wait for admission.",
+            "minimum": 0
+          },
+          "waiting_to_go_on": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Those of the `waiting` whose attempt is open: candidates who entered\ntheir access code again, such as at another computer, and go on with it\nonce they are admitted.",
             "minimum": 0
           },
           "withdrawn": {
@@ -38869,7 +38886,7 @@
             "items": {
               "$ref": "#/components/schemas/CohortScore"
             },
-            "description": "The cohort scores it states, each of a test outcome of its own, in the\nplace of those it stated, until the first release."
+            "description": "The cohort scores it states, each of a test outcome of its own, in the\nplace of those it stated, until the first release. The score from\nelsewhere that an entry holds of a `target` they add is removed."
           },
           "context_values": {
             "type": [

@@ -1,6 +1,7 @@
 //! What an entry states of its own, taken along to another examination by a
 //! move, and by an addition that names the examination to take it from.
 
+use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -9,8 +10,8 @@ use crate::given_scores::give;
 use crate::instance::Answer;
 use crate::moves::{make_up, move_entry};
 use crate::support::{
-    Published, access_codes, examination_with_entries, left, open_window, publish,
-    second_stage_package,
+    Published, access_codes, examination_of, examination_with_entries, import_package, left,
+    open_window, publish, second_stage_package, signed_in,
 };
 
 /// Additional time in each part of [`two_parts`], and a value of the context
@@ -203,4 +204,48 @@ async fn a_preview_names_what_the_other_test_does_not_take_and_enters_nobody() {
     let listed = format!("/v1/examinations/{other}/entries");
     let listed = published.instance.read(&listed, &published.session).await;
     assert_eq!(listed["data"], json!([]));
+}
+
+/// platform/entries#Earlier examination a draft whose test was changed
+#[tokio::test]
+async fn an_addition_leaves_out_the_time_that_the_changed_test_of_a_draft_does_not_limit() {
+    let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let draft =
+        examination_with_entries(&instance, &session, (&two_parts(), 1), &open_window()).await;
+    let listed = format!("/v1/examinations/{draft}/entries");
+    let listed = instance.read(&listed, &session).await;
+    let entry = &listed["data"][0];
+    let path = format!(
+        "/v1/examinations/{draft}/entries/{}",
+        entry["id"].as_str().expect("an entry")
+    );
+    let changed = instance.patch(&path, &session, &stated()).await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    let second: Value = import_package(&instance, &session, &context_package())
+        .await
+        .json();
+    let test = &second["content"][0];
+    assert_eq!(test["version"], 2, "{second}");
+    let path = format!("/v1/examinations/{draft}");
+    let changed = instance
+        .patch(&path, &session, &json!({ "test_version": 2 }))
+        .await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    let other = examination_of(&instance, &session, (test, 0), &open_window()).await;
+    let answer = publish(&instance, &session, &other).await;
+
+    let entered: Value = instance
+        .post(
+            &format!("/v1/examinations/{other}/entries"),
+            &session,
+            &json!({ "candidate_records": [entry["candidate_record"]], "take_along_from": draft }),
+        )
+        .await
+        .json_with(StatusCode::OK);
+
+    assert_eq!(entered["left_out"], times_left_out());
+    let mut published =
+        Published::conducted((instance, session, credential), other.clone(), &answer).await;
+    published.codes = access_codes(&published.instance, &published.session, &other).await;
+    published.started(published.entry()).await;
 }

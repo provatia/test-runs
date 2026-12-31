@@ -103,10 +103,11 @@ impl TestSession {
     /// Each part that does not restore is returned beside the session, which
     /// has in the place of an item's session one that closed after an attempt
     /// without responses, whose response processing stopped
-    /// ([`ItemSession::stopped_processing`]), and in the place of the
+    /// ([`ItemSession::stopped_processing`]) and whose responses are lost
+    /// ([`ItemSession::responses_lost`]), and in the place of the
     /// test-level part one that gave the candidate every item, whose outcome
-    /// processing stopped ([`TestSession::outcome_processing_stopped`]): a
-    /// version of the item, or of the test, scores it from what is known.
+    /// processing stopped ([`TestSession::outcome_processing_stopped`]) until
+    /// the outcomes are processed again.
     ///
     /// # Errors
     ///

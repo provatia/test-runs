@@ -13,10 +13,11 @@ use crate::expression::{Pattern, Variables, Work};
 use crate::random::Random;
 
 /// The built-in variable `numAttempts`.
-static NUM_ATTEMPTS: LazyLock<Identifier> =
+pub(super) static NUM_ATTEMPTS: LazyLock<Identifier> =
     LazyLock::new(|| Identifier::from_static("numAttempts"));
 /// The built-in variable `duration`.
-static DURATION: LazyLock<Identifier> = LazyLock::new(|| Identifier::from_static("duration"));
+pub(super) static DURATION: LazyLock<Identifier> =
+    LazyLock::new(|| Identifier::from_static("duration"));
 /// The built-in variable `completionStatus`.
 pub(super) static COMPLETION_STATUS: LazyLock<Identifier> =
     LazyLock::new(|| Identifier::from_static("completionStatus"));

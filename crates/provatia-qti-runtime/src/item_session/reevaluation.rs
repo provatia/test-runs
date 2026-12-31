@@ -91,10 +91,11 @@ impl ItemSession {
     ///
     /// # Errors
     ///
-    /// Rejects an adaptive version once the candidate made several attempts,
-    /// counted or not, each of which it would evaluate from the outcomes of
-    /// the one before, and a version that shows the candidate other values
-    /// nonetheless.
+    /// Rejects any version but an annulled one where the responses are lost
+    /// ([`ItemSession::responses_lost`]), an adaptive version once the
+    /// candidate made several attempts, counted or not, each of which it would
+    /// evaluate from the outcomes of the one before, and a version that shows
+    /// the candidate other values nonetheless.
     pub fn check_version(
         &self,
         delivered: &ItemContent,
@@ -112,6 +113,9 @@ impl ItemSession {
         delivered: &ItemContent,
         version: &ItemContent,
     ) -> Result<Self, ItemInputError> {
+        if self.responses_lost && !version.is_annulled() {
+            return Err(ItemInputError::LostResponses);
+        }
         if version.item().is_adaptive() && !version.is_annulled() && self.further_attempts > 0 {
             return Err(ItemInputError::EarlierAttempts);
         }
@@ -142,6 +146,7 @@ impl ItemSession {
             );
             session.choice_orders.clone_from(&self.choice_orders);
             session.responses.clone_from(&self.responses);
+            session.responses_lost = self.responses_lost;
             session.num_attempts = self.num_attempts;
             session.completion_status = session.starting_status();
             session.further_attempts = self.further_attempts;

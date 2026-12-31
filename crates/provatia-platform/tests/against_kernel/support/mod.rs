@@ -33,7 +33,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, kernel_at};
+use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, kernel_at, wait_for_locks};
 
 pub(crate) use packages::{
     SUBJECTS_TAKEN, adaptive_package, chosen_subjects, essay_package, essay_worth,
@@ -874,6 +874,28 @@ async fn follower(instance: &Instance, kernel_url: Url) -> Background {
         numberings: Arc::default(),
         lags: Lags::default(),
     }))
+}
+
+/// The answer to `request` of `instance`, whose one examination `change`, a
+/// statement, changes after the request has read it. The statement stands for
+/// another request, which none can be timed to follow a read.
+pub(crate) async fn overtaken_by(
+    instance: &Instance,
+    change: &'static str,
+    request: impl Future<Output = Answer>,
+) -> Answer {
+    let pool = &instance.database.pool;
+    let mut changing = pool.begin().await.expect("a transaction");
+    sqlx::query(change)
+        .execute(&mut *changing)
+        .await
+        .expect("the examination changed");
+    let commit = async {
+        wait_for_locks(pool, 1).await;
+        changing.commit().await.expect("the change commits");
+    };
+    let (answer, ()) = tokio::join!(request, commit);
+    answer
 }
 
 /// Returns once `done` holds, which it must within `deadline`.

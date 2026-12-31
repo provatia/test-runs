@@ -100,7 +100,7 @@ const INTERFACES: readonly Interface[] = [
     name: "staff interface",
     directory: new URL("../packages/staff-interface/dist/", import.meta.url),
     firstParts: ["src/locales/english.ts", "src/locales/indonesian.ts"],
-    budgetBytes: 79_300,
+    budgetBytes: 79_500,
   },
   {
     name: "candidate interface",
