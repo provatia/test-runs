@@ -64,6 +64,8 @@ struct Kept {
     corrected: Option<usize>,
     /// Whether a CAT engine chooses the questions.
     is_adaptive: bool,
+    /// Whether another client of the tenant deleted the delivery.
+    is_deleted: bool,
     /// How many more results it reads before it fails once.
     fails_after: Option<usize>,
     /// The attempts of each request for results, and what else was read.
@@ -158,6 +160,9 @@ async fn kernel(kept: Kernel) -> LocalServer {
                 .flat_map(|(_, named)| named.split(',').map(str::to_owned).collect::<Vec<_>>())
                 .collect();
             let mut kept = kept.lock().expect("what is kept");
+            if kept.is_deleted {
+                return refusal(StatusCode::NOT_FOUND, "not_found");
+            }
             if kept.fails_after == Some(0) {
                 kept.fails_after = None;
                 return refusal(StatusCode::CONFLICT, "tenant_changed");
@@ -183,9 +188,12 @@ async fn kernel(kept: Kernel) -> LocalServer {
     let corrected = {
         let kept = Arc::clone(&kept);
         async move || {
-            let corrected = kept.lock().expect("what is kept").corrected;
-            let listed: Vec<Value> = corrected.map(corrected_item).into_iter().collect();
-            Json(json!({ "data": listed, "next_cursor": null }))
+            let kept = kept.lock().expect("what is kept");
+            if kept.is_deleted {
+                return refusal(StatusCode::NOT_FOUND, "not_found");
+            }
+            let listed: Vec<Value> = kept.corrected.map(corrected_item).into_iter().collect();
+            Json(json!({ "data": listed, "next_cursor": null })).into_response()
         }
     };
     let document = async move |Path((content, version)): Path<(String, u32)>| {
@@ -1185,4 +1193,24 @@ async fn a_key_found_right_before_the_release_makes_place_for_the_next() {
     let next = [COUNTS[1], COUNTS[2], (Some(1), 40, 36)];
     assert_eq!(counts(&sat.read(&session).await), next);
     assert_eq!(sat.awaited(&session).await, Some(0), "a release is awaited");
+}
+
+/// platform/results-release#Counted after the delivery is deleted
+#[tokio::test]
+async fn a_count_ends_once_another_client_has_deleted_the_delivery() {
+    let sat = Sat::by(40, paper()).await;
+    let session = sat.session(Role::Administrator).await;
+    sat.close().await;
+    assert!(sat.count().await);
+    assert_eq!(sat.awaited(&session).await, Some(1));
+
+    sat.keep(|kept| kept.is_deleted = true);
+    assert_eq!(sat.confirm(&session, (2, 1)).await, StatusCode::OK);
+    assert_eq!(sat.awaited(&session).await, Some(0));
+
+    sat.make_due().await;
+    assert!(sat.count().await);
+    assert!(!sat.is_due().await, "no answer is left to count");
+    assert_eq!(sat.is_counting(&session).await, false);
+    assert_eq!(sat.read(&session).await, json!([]));
 }
