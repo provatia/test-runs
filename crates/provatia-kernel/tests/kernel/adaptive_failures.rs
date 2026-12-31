@@ -10,12 +10,17 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::delivery_ends::written;
+use crate::outages::{assert_left, outage};
 use crate::support::adaptive::{
-    AdaptiveSection, CatKernel, adaptive_attempt, adaptive_delivery, adaptive_section,
-    adaptive_tenant, answer_and_move, awaiting_second_stage, due_now, presented, two_stages,
+    AdaptiveSection, CAT_ENGINE_VARIABLES, CatKernel, adaptive_attempt, adaptive_delivery,
+    adaptive_section, adaptive_tenant, answer_and_move, awaiting_second_stage, due_now, presented,
+    two_stages,
 };
+use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, WAIT_SECONDS, attempt_uuid, poll, poll_within, seconds_left,
+    CANDIDATE, CandidateAttempt, Tenant, WAIT_SECONDS, attempt_uuid, kernel_time, pass_time, poll,
+    poll_within, seconds_left,
 };
 
 /// The call the attempt `attempt` awaits a stage from, once it has failed
@@ -43,6 +48,22 @@ async fn stage_call(attempt: &CandidateAttempt) -> Option<(i32, OffsetDateTime, 
     .fetch_optional(&attempt.tenant.database())
     .await
     .expect("the call is read")
+}
+
+/// Has the call the attempt `attempt` awaits a stage from, due now, have failed
+/// for `minutes`, as the clock would have it.
+async fn failing_for(attempt: &CandidateAttempt, minutes: i32) {
+    sqlx::query(
+        "UPDATE cat_engine_calls
+         SET first_failed_at = $3 - make_interval(mins => $2), due_at = $3
+         WHERE attempt_id = $1",
+    )
+    .bind(attempt_uuid(&attempt.id))
+    .bind(minutes)
+    .bind(OffsetDateTime::now_utc())
+    .execute(&attempt.tenant.database())
+    .await
+    .expect("the call is moved back");
 }
 
 /// The time of the last `cat_engine_failure` entry of the trail of
@@ -386,25 +407,11 @@ async fn an_engine_down_for_the_whole_retry_period_cuts_its_section_short_and_th
     assert_eq!(presented(&attempt, None).await["position"], "Q1");
     answer_and_move(&attempt, "Q1").await;
     failed_call(&attempt, 1).await.expect("the call failed");
-    // The time since the first failure, as the clock would have it.
-    let passes = async |minutes: i32| {
-        sqlx::query(
-            "UPDATE cat_engine_calls
-             SET first_failed_at = $3 - make_interval(mins => $2), due_at = $3
-             WHERE attempt_id = $1",
-        )
-        .bind(attempt_uuid(&attempt.id))
-        .bind(minutes)
-        .bind(OffsetDateTime::now_utc())
-        .execute(&attempt.tenant.database())
-        .await
-        .expect("the call is moved back");
-    };
-    passes(9).await;
+    failing_for(&attempt, 9).await;
     failed_call(&attempt, 2)
         .await
         .expect("the call is made again within the period");
-    passes(10).await;
+    failing_for(&attempt, 10).await;
 
     let next = presented(&attempt, Some("Q1")).await;
     assert_eq!(
@@ -430,6 +437,62 @@ async fn an_engine_down_for_the_whole_retry_period_cuts_its_section_short_and_th
         .map(|item| &item["key"])
         .collect();
     assert_eq!(keys, [&json!("Q1"), &json!("R1")], "the items presented");
+}
+
+/// The time of the section rests while the stage is awaited, and that of the
+/// scheduled part, which runs, during the outage alone.
+///
+/// kernel/outages#Stage awaited during an outage
+#[tokio::test]
+async fn an_outage_while_a_stage_is_awaited_takes_neither_time_nor_the_retry_period() {
+    let engine = TestCatEngine::start().await;
+    let section = AdaptiveSection {
+        max_time: Some(1_200),
+        ..adaptive_section("S1", engine.url().as_str(), &["Q1", "Q2", "Q3"])
+    };
+    engine.inject_always(
+        Operation::SubmitResults,
+        Injection::Status(StatusCode::SERVICE_UNAVAILABLE),
+    );
+    let tenant = Tenant::with_own_clock(&EVERY_SCOPE, &CAT_ENGINE_VARIABLES).await;
+    let database = tenant.database();
+    let delivery = adaptive_delivery(&tenant.client, &[&engine], &[section]).await;
+    let now = kernel_time(&database).await;
+    let (opens_at, closes_at) = (written(now), written(now + Duration::from_hours(1)));
+    let hours = json!([{ "test_part": "P1", "opens_at": opens_at, "closes_at": closes_at }]);
+    let path = format!("/v1/deliveries/{delivery}");
+    let scheduled = json!({ "part_schedule": hours });
+    let scheduled = tenant.client.merge_patch(&path, &scheduled).await;
+    assert_eq!(scheduled.status, StatusCode::OK, "{}", scheduled.text());
+    let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
+    presented(&attempt, None).await;
+    let waiting = answer_and_move(&attempt, "Q1").await;
+    failed_call(&attempt, 1).await.expect("the call failed");
+
+    pass_time(&database, Duration::from_mins(4)).await;
+    outage(&database, Duration::from_mins(30)).await;
+    pass_time(&database, Duration::from_mins(5)).await;
+    let since = kernel_time(&database).await;
+    let failed_at = poll(async || last_failure(&attempt).await, |at| *at >= since).await;
+    assert!(failed_at >= since, "the call is made again");
+    let state = attempt.follow(None, 0).await;
+    assert_eq!(
+        (&state["state"], &state["awaiting_stage"]),
+        (&json!("in_progress"), &json!(true))
+    );
+    assert_eq!(seconds_left(&state, "S1"), seconds_left(&waiting, "S1"));
+    assert_left(&state, "P1", seconds_left(&waiting, "P1") - 540.0);
+
+    pass_time(&database, Duration::from_mins(2)).await;
+    let ended = poll(
+        async || attempt.follow(None, 0).await,
+        |state| state["state"] == "completed",
+    )
+    .await;
+    assert_eq!(ended["state"], "completed");
+    let path = format!("/v1/attempts/{}/result", attempt.id);
+    let result = attempt.tenant.client.get(&path).await;
+    assert_eq!(result.json()["sections_cut_short"], json!(["S1"]));
 }
 
 /// kernel/adaptive-delivery#Two engines, one silent

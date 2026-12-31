@@ -22,12 +22,9 @@ import {
 /** The directory of the bundle the host page loads. */
 const BUNDLE = new URL("../../dist/bundle/", import.meta.url);
 
-/**
- * The PNP document of the example's attempt, which activates the
- * calculator and offers the line reader.
- */
+/** The PNP document of the example's attempt, which offers the line reader. */
 const PNP_DOCUMENT = pnpDocument(
-  "<line-reader/><calculator-on-screen/><activate-as-option-set><line-reader/></activate-as-option-set><activate-at-initialization-set><calculator-on-screen/></activate-at-initialization-set>",
+  "<line-reader/><activate-as-option-set><line-reader/></activate-as-option-set>",
 );
 
 /**
@@ -103,7 +100,7 @@ async function answerPlanets(page: Page): Promise<void> {
 }
 
 /** player/composition#Embedding in a plain page */
-test("the example page of the player guide runs the planets test in Indonesian, in the host's colours, with its calculator and the line reader the PNP document offers", async ({
+test("the example page of the player guide runs the planets test in Indonesian, in the host's colours, with the line reader the PNP document offers", async ({
   page,
 }) => {
   const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS, {
@@ -111,10 +108,6 @@ test("the example page of the player guide runs the planets test in Indonesian, 
   });
   await openHostPage(page, candidateSessionToken);
   const { navigation } = await indonesianStrings(page);
-  await page.getByRole("textbox", { name: "Kalkulator" }).fill("687 + 365");
-  await expect(page.locator('[slot="tool-calculator"] output')).toHaveText(
-    "1.052",
-  );
   await expect(
     page.getByRole("button", { name: "Penanda baris" }),
   ).toHaveAttribute("aria-pressed", "false");

@@ -1,5 +1,5 @@
 {
-  "programme": "JLPT",
+  "programme": "JLPT N5",
   "owners": [
     {
       "name": "The Japan Foundation and Japan Educational Exchanges and Services",
@@ -87,7 +87,8 @@
     }
   },
   "edition": {
-    "edition": "N5 of the JLPT as it is held from December 2026",
+    "id": "JLPT tingkat N5, seperti diterangkan penyelenggaranya pada Desember 2026",
+    "en": "the JLPT at level N5, as its owners describe it in December 2026",
     "cites": [
       { "document": "TEST", "at": "2. Levels, Test Sections and Test Hours" }
     ],
@@ -95,7 +96,7 @@
   },
   "differs": [
     "it is taken on a screen, and the real test on paper and a mark sheet, with breaks between its sections",
-    "N5 is the only level",
+    "N5 is the only level simulated",
     "the score rises evenly with the right answers, while the real one follows which questions were answered right",
     "a section left empty gives 0 points, while whoever misses one of the real test gets no score",
     "the examples that open each kind of question in Listening are left out"
@@ -175,7 +176,7 @@
       "read": [
         {
           "outcome": "SCORE",
-          "label": "Total, perkiraan simulasi (simulation estimate)"
+          "label": "Total"
         }
       ],
       "cites": [
@@ -196,7 +197,7 @@
       "read": [
         {
           "outcome": "PASS",
-          "label": "Lulus N5, A1 CEFR (passed N5, CEFR A1), perkiraan simulasi (simulation estimate)"
+          "label": "Lulus N5, A1 CEFR (passed N5, CEFR A1)"
         }
       ],
       "cites": [
@@ -218,11 +219,11 @@
       "read": [
         {
           "outcome": "KNOWLEDGE_SCALED",
-          "label": "Language Knowledge (Vocabulary/Grammar)・Reading, perkiraan simulasi (simulation estimate)"
+          "label": "Language Knowledge (Vocabulary/Grammar)・Reading"
         },
         {
           "outcome": "LISTENING_SCALED",
-          "label": "Listening, perkiraan simulasi (simulation estimate)"
+          "label": "Listening"
         }
       ],
       "cites": [
@@ -238,15 +239,15 @@
       "read": [
         {
           "outcome": "VOCABULARY_LEVEL",
-          "label": "Vocabulary, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)"
+          "label": "Vocabulary, correct responses (A from 67%, B from 34%)"
         },
         {
           "outcome": "GRAMMAR_LEVEL",
-          "label": "Grammar, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)"
+          "label": "Grammar, correct responses (A from 67%, B from 34%)"
         },
         {
           "outcome": "READING_LEVEL",
-          "label": "Reading, correct responses (A from 67%, B from 34%), perkiraan simulasi (simulation estimate)"
+          "label": "Reading, correct responses (A from 67%, B from 34%)"
         }
       ],
       "cites": [
@@ -262,7 +263,7 @@
       "read": [
         {
           "outcome": "SCORE_RANK",
-          "label": "Percentile rank, for who passes, perkiraan simulasi (simulation estimate)"
+          "label": "Percentile rank"
         }
       ],
       "cites": [
@@ -325,13 +326,7 @@
         [6, "B"],
         [0, "C"]
       ],
-      "cites": [
-        {
-          "document": "USR",
-          "at": "3. Reference Information, Percentage of Correct Responses",
-          "quote": "A percentage of correct responses is indicated for each area within the same scoring section"
-        }
-      ],
+      "cites": { "$ref": "#/levels/0/cites" },
       "demands": ["level-from-score"],
       "note": "67% and 34% of the 17 questions, each of 1 point, rounded up: 12 and 6."
     },
@@ -342,19 +337,14 @@
         [2, "B"],
         [0, "C"]
       ],
-      "cites": [
-        {
-          "document": "USR",
-          "at": "3. Reference Information, Percentage of Correct Responses",
-          "quote": "A percentage of correct responses is indicated for each area within the same scoring section"
-        }
-      ],
+      "cites": { "$ref": "#/levels/0/cites" },
       "demands": ["level-from-score"],
       "note": "67% and 34% of the 5 questions, each of 1 point, rounded up: 4 and 2."
     },
     {
       "of": ["SCORE"],
       "ending": "RANK",
+      "needsPass": true,
       "maximum": 100,
       "table": [
         [180, 99.7],
@@ -385,6 +375,11 @@
           "document": "USR",
           "at": "3. Reference Information, Percentile Rank",
           "quote": "Examinees can also find out their percentile rank using the graph called \"cumulative distribution of scaled scores.\""
+        },
+        {
+          "document": "USR",
+          "at": "3. Reference Information, Percentile Rank",
+          "quote": "The percentile rank is not shown for those who failed"
         }
       ],
       "demands": ["level-from-score"],

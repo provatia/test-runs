@@ -18,7 +18,7 @@ A request with `content:write` SHALL create a question by stating its kind, its 
 - **THEN** the item bank holds the question once, and both answers name it
 
 ### Requirement: Title and identifier of a question
-The title of a question SHALL be the first words of its text, cut after a word at 100 characters at most, unless the request states a title of 1 to 200 characters. A formula, a superscript, and a subscript SHALL stand in it as an option of a list shows them (`specs/player/rendering` "Options that text alone shows"). A question whose text holds no word SHALL state one. The assessment platform SHALL generate the QTI identifier.
+The title of a question SHALL be the first words of its text, cut after a word at 100 characters at most, unless the request states a title of 1 to 200 characters. A formula, a superscript, and a subscript SHALL stand in it as an option of a list shows them (`specs/player/rendering` "Options that text alone shows"), and a gap as "…". A question whose text holds no word SHALL state one. The assessment platform SHALL generate the QTI identifier.
 
 #### Scenario: Title from the text
 - **WHEN** an author creates a question whose text is "Which planet is known as the red planet?" and states no title
@@ -31,6 +31,10 @@ The title of a question SHALL be the first words of its text, cut after a word a
 #### Scenario: Power in the title
 - **WHEN** an author creates a question whose text is "How many metres are 10<sup>2</sup> cm?", and states no title
 - **THEN** the item bank lists it under "How many metres are 10² cm?"
+
+#### Scenario: Gap in the title
+- **WHEN** an author creates a question whose text is "Water boils at", a gap, "and freezes at", and another gap, and states no title
+- **THEN** the item bank lists it under "Water boils at … and freezes at …."
 
 #### Scenario: Picture alone
 - **WHEN** an author creates a question whose text is one picture, without a title
@@ -135,7 +139,7 @@ A question of the kind `statements` SHALL be able to state that it is shown as p
 - **THEN** the candidate scores the question's points, and was offered no second use of a city
 
 ### Requirement: Places in a text
-A question SHALL be able to mark 1 to 50 places in its text, for one of these kinds:
+A question SHALL be able to mark 1 to 50 gaps or 1 to 300 words of its text:
 
 | Kind | What it states | A candidate |
 |---|---|---|
@@ -155,6 +159,10 @@ A question SHALL be able to mark 1 to 50 places in its text, for one of these ki
 #### Scenario: Wrong word in a sentence
 - **WHEN** an author marks four words of a sentence, one of them right, and a candidate marks that one
 - **THEN** the candidate scores the question's points
+
+#### Scenario: Every word of a transcript to mark
+- **WHEN** an author marks each of the 300 words of a transcript, five of them right, and stores one question with them and another with one word more
+- **THEN** the first is stored, and the second is refused with 422, naming the text
 
 #### Scenario: Gap that no answer names
 - **WHEN** a client creates a question whose text holds the gap `g3` and whose answers name none for it

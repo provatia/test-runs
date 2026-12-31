@@ -289,11 +289,9 @@ async fn topic_scores(
 /// they read.
 fn scores_beyond(assembly: &Assembly, topics: Option<&TopicScores>) -> Option<InvalidField> {
     assembly.scores_shown.as_ref()?;
-    let of_sections = if assembly.shows(ShownEach::Section) {
-        assembly.sections().count()
-    } else {
-        0
-    };
+    let of_sections = (assembly.sections())
+        .filter(|section| assembly.shows_score_of(section))
+        .count();
     let of_topics = topics.map_or(0, TopicScores::count);
     let read = 1 + usize::from(assembly.has_pass_mark()) + of_sections + of_topics;
     (read > MAX_OUTCOMES_READ).then(|| {

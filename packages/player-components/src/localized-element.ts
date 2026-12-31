@@ -10,6 +10,10 @@ import type { Locale } from "./locales/locale.js";
  * A component whose words come from the locale its host gives it, so that
  * the code a page loads first holds no locale it does not show: it renders
  * nothing until it has one, and marks its text with the locale's language.
+ *
+ * A text that changes while the candidate reads it, such as a time, is bound
+ * to the `textContent` of its element: the translation of a browser puts
+ * elements in the place of text nodes, and what is written to those is lost.
  */
 export abstract class LocalizedElement extends LitElement {
   static override properties: PropertyDeclarations = {

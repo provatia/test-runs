@@ -68,6 +68,12 @@ One reading of QTI holds throughout, and a wrong one is mended in one place. Any
 
 *Alternative: what the certification guide asks at the Advanced level.* Valid content would be refused at its delivery, and what is supported would follow whichever client is in view.
 
+#### A document holds all of its content itself
+
+An `xi:include` is refused, and an import writes the rules of a package's own response processing template into each item that names it.
+
+*Alternative: read both from files beside the document, each time.* What a candidate is shown, and how an answer is scored, would hang on files that no version names, and whoever reads a stored document would have to find them.
+
 #### Reading a document validates it
 
 The types of `provatia-qti` follow the XSD, so a document that was read is valid but for what `specs/qti/content-model` "What reading leaves to a validator" names, and each fault has its line and column. The XSD serves the tests alone.
@@ -182,7 +188,6 @@ One package then serves examinations that differ in them. QTI comes near each ru
 
 | Rule | In the QTI 3.0.1 information model | What that leaves open |
 |---|---|---|
-| An answer is final once chosen | `max-attempts`, in a part that submits each question by itself (2.2.1, 7.19.1) | The question closes with its answer, and its recording with it, which EPS-TOPIK plays twice (`programmes/eps-topik/format.json`) |
 | The end waits until every question is answered | `allow-skipping`, in such a part too (7.19.6) | The candidate can end the part while questions are neither submitted nor answered |
 | A test part opens and closes at a time of day | Time limits, which count how long a part takes (7.40) | When it begins |
 
@@ -195,6 +200,12 @@ One package then serves examinations that differ in them. QTI comes near each ru
 A selection draws each item as likely as any other, so an author who wants fewer candidates to see an item writes more of them.
 
 *Alternative: a limit on the share of attempts that may draw an item.* Where each of 1,000 candidates draws 4 of 10 items, no limit can go below 40 per cent, and without one the item drawn most reached 42.6 on average in 200 simulated deliveries. It would count every item, and each start would wait for the one before it.
+
+#### Time stands still while the kernel does not serve
+
+Each instance notes in the database every 5 seconds that it serves, and the first note after a gap records it (`specs/kernel/outages`). The database holds the last note, so that a restored backup tells how long it was away. The assessment platform keeps notes of its own (`specs/platform/outages`): while it alone is away, attempts go on, and those it would have let in lose the time.
+
+*Alternative: staff give everyone more time.* They cannot give it to whoever's time was up meanwhile, whose attempt the first instance to come back completes.
 
 #### A break is a suspension that its candidate starts and ends
 
@@ -318,6 +329,12 @@ QTI lets a key name an option that the question does not have, and an item ask f
 
 *Alternative: refuse the package.* Such a document is valid QTI, the package may come whole from elsewhere, and the rest of it is wanted.
 
+#### An import stores no version of what did not change
+
+A package holds a whole test, and is imported again for one corrected question. A version for each document would name every question corrected, and each examination would be offered them all. A document that is as the latest version is, with all it refers to, therefore gains none, and the import's root holds that version at its path. An older package still stores what differs, and the answer names what it put back.
+
+*Alternative: refuse a package that would bring an earlier document back.* Whoever wants the earlier question again could not import it.
+
 #### A question has one topic, held by the kernel
 
 A content package has a place for it, so the topic survives an export, and the kernel narrows its pages by it.
@@ -364,6 +381,12 @@ The [QTI 3 Conformance Certification Guide](https://www.imsglobal.org/spec/qti/v
 An item in which one of them says something is imported, previewed, and delivered, and is not opened as a question. An assessor who holds the editor to section 3.1.1 finds them missing.
 
 *Alternative: a member for each.* Every author would meet them, and no demand of a testing programme needs one.
+
+#### An import without groups leaves them
+
+The import of candidate records takes a file without the column `groups`, and then changes no membership.
+
+*Alternative: read a missing column as an empty one.* It would take everyone in the file out of all their groups.
 
 ### Examinations
 
@@ -465,21 +488,53 @@ An engine hears of a stage once all of it is answered, so an attempt that ends w
 
 #### An ability counts every question given, by the parameters the items state
 
-[Cohort scores](../../../../docs/platform-api/results.md#cohort-scores) says how one is estimated.
+`specs/platform/cohort-scoring` "Ability from a two-parameter logistic model" says how one is estimated.
 
 *Alternative: leave out what was never opened, as what a rule passed over is left out.* The rule is the same for every candidate. Here each would choose, and do best to open no question they cannot answer: the score of a candidate of TKA who opened one of 30, and answered it rightly, was 510.83 from that one alone, and 235.55 with the other 29.
 
 *Alternative: parameters fitted from the cohort.* They need a cohort far larger than a simulation has, and the owners do not publish how they fit theirs.
 
+#### A cohort score counts only with the computation of everybody's
+
+A score over the cohort compares with the scores of the same computation and with no other. So from the moment another is due, as after a corrected key, none of those written before counts, though the kernel still holds them (`specs/platform/cohort-scoring` "Cohort scores that count no more").
+
+*Alternative: take the scores back in the kernel.* An external score can be replaced there and not taken back, and a request for each attempt, which may fail half-way, would say what one row says of the examination.
+
+#### A cancelled result is kept after all once its score is another
+
+A candidate cancels on the score they read. A wrong key makes that score wrong, and the correction may come after the close. The platform keeps the scores a result was cancelled on beside it, and compares them with those it holds: no deadline, no flag that a rescoring would have to set, and nothing to offer where a further rescoring takes the change back.
+
+*Alternative: the choice opens again by itself, and the close keeps a result not chosen.* A result that its candidate cancelled would be released to them, and to whoever reads the examination, without their asking.
+
+*Alternative: staff put it back.* They would decide on a result that is the candidate's to withhold.
+
+#### The scale of the first release stands
+
+Once a result is released, a score that staff correct or give changes the cohort score of its own candidate alone, by the means and spreads of the last computation, which the examination keeps (`specs/platform/cohort-scoring` "Scale of the first release"). One interview put right would otherwise move the score, the rank, and the report of everybody by an amount that says nothing of them. A rescoring changes the points of many for one reason, and computes a new scale.
+
+*Alternative: a new scale with each change.* Two reports of one candidate would differ though nothing of theirs was put right, and each change would hold back the results of all until it is computed.
+
+#### A score that decides is read by its candidate
+
+Where a section has a least score of its own, its candidates read that section's score, whatever else the author shows them, and each score with a least one says it, before the test and beside the result (`specs/platform/test-assembly` "Least score that candidates read"). "75 of 100, Passed: No" beside another's "60 of 100, Passed: Yes" reads as an error otherwise, and nobody whom the candidate asks could explain it.
+
+*Alternative: name the section that failed the test, and no score of it.* The candidate would learn that a mark was missed, and neither which nor by how much.
+
+#### No result counts while its examination is rescored
+
+From the request until the rescoring has ended, each result awaits it and shows no score, one that was released before included (`specs/platform/rescoring` "Results while a rescoring goes on"). Staff have just found the scores wrong, and until the last is given again no two of them compare.
+
+*Alternative: every result as it was until the end.* Nobody would read of a released score that it is in question: a candidate would cancel a result, or show it to a school, by a score that staff know to be wrong.
+
 #### What a rescoring changed is compared once, as it ends
 
-The score and the rank of each result are copied with the request, before the kernel is asked, and compared once the rescoring has ended and the ranks are computed. The kernel announces one end for rescorings of which one began before another had ended, so these are compared as one.
+The score and the rank of each result are copied with the request, before the kernel is asked, and compared once the rescoring has ended and the cohort scores and the ranks are computed. The kernel announces one end for rescorings of which one began before another had ended, so these are compared as one.
 
 *Alternative: the revisions that the kernel keeps.* A list of 500 results would take 500 requests, and would miss whoever kept a score and lost a place to another.
 
 #### A score from elsewhere is held with the entry
 
-SKB CPNS weighs the score of SKD, which its candidates took months before ([Scores from elsewhere](../../../../docs/platform-api/results.md#scores-from-elsewhere)).
+SKB CPNS weighs the score of SKD, which its candidates took months before (`specs/platform/entries` "Score from elsewhere").
 
 *Alternative: a context value of the entry.* An attempt reads its context as it starts, so a score that came late or was mistyped could not be put right, and a candidate without one would count as having 0.
 
@@ -489,9 +544,15 @@ One result can move every rank, so a computation reads every attempt of the exam
 
 *Alternative: a computation with every page of events.* The results of 100,000 entries come in 1,000 pages, each of which would hold the organisation's other events until every rank is computed.
 
+#### A wrong key is found by who answered right
+
+A sheet names a question whose right answers came from those with the lower share of the other points. In simulated tests of 40 questions with two wrong keys, it named 54 % of them with 30 candidates, 86 % with 60, and 97 % with 100, beside 4 %, 1.5 %, and 0.5 % of the right ones. The browser counts it from the table of the answers, so no server holds a cohort.
+
+*Alternative: a coefficient of discrimination, with a bound.* A teacher would read a number whose error at 30 candidates is as large as itself.
+
 #### Reading many results takes turns
 
-2,000 exports of 1,000 results at once took more than the 256 MiB of an instance within 2 seconds, while 2,000 of any other list were answered within 123 MiB. The 4 that an instance answers at once ([Readings at once](../../../../docs/platform-api/results.md#readings-at-once)) come from readings without a pause beside 500 saves a second of another organisation, budgeted at 30 ms, within the limits of the reference environment on a machine of GitHub's:
+2,000 exports of 1,000 results at once took more than the 256 MiB of an instance within 2 seconds, while 2,000 of any other list were answered within 123 MiB. The 4 that an instance answers at once (`specs/platform/results` "Turns of reading results") come from readings without a pause beside 500 saves a second of another organisation, budgeted at 30 ms, within the limits of the reference environment on a machine of GitHub's:
 
 | At once, half of them exports | Answered in a minute | 99th percentile of the saves |
 |---|---|---|
@@ -510,6 +571,24 @@ One result can move every rank, so a computation reads every attempt of the exam
 A school's list is an Excel file, and Excel in Indonesian writes CSV with semicolons. The staff interface turns both into what the API takes from any program, so no file of a person's is unpacked on a server. In Chromium on a MacBook, on 2026-12-25, 5,000 rows of 200 columns were read in 2.1 s.
 
 *Alternative: on the server, with `rust_xlsxwriter` 0.107.0 and `calamine` 0.41.0.* It reads that list in 0.2 s, takes 71 MB for each file at once of an instance's 256 MiB, and needs an endpoint for people beside the one for programs.
+
+#### A list is read by the headings that schools give it
+
+Schools call the same columns by a few names, which the interface holds in both languages. A list of a school also holds the gender, the date of birth, or the address, which Provatia does not keep. The page before the entry shows what each column was taken for, and names each that it left out, so that a misspelt heading is seen before anything is entered.
+
+*Alternative: ask what each column holds, or refuse a list with another.* It is a step more for everyone, with every list, for what the heading says.
+
+#### The first sheet of a workbook alone is read
+
+A workbook of a school may hold a sheet for each class, and also last year's, or one that sums them up. The page names each that it did not read, and whoever wants it moves it to the first place.
+
+*Alternative: read every sheet that has the columns.* Whoever means one class would enter the whole school.
+
+#### The number that a school gives comes first, as the spreadsheet shows it
+
+Of several numbers in a list, the school's own is read before the national one, and both before that of one examination, which is another at the next. One that counts the lines is read last. Excel holds a national number typed as `0051234567` as 51234567, and shows its zeros where the format is made of them; it is read as it is shown.
+
+*Alternative: the first number in the file, and every number as its format shows it.* Two lists of one class whose columns stand otherwise would register everyone twice, and rounded scores would be entered as such.
 
 #### The same behaviour, not the same look
 

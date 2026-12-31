@@ -4,7 +4,10 @@ import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import {
   closeExamination,
   giveNeeded,
+  listMarking,
+  markListed,
   releaseOthers,
+  signInStaff,
 } from "../../steps/staff.ts";
 import {
   answer,
@@ -13,6 +16,7 @@ import {
   estimate,
   expectPlace,
   newPage,
+  open,
   place,
   publishExamination,
   question,
@@ -22,6 +26,7 @@ import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   reportRuns,
   resultLaterRun,
+  scoresReadRun,
   terminatedRuns,
 } from "../steps/results.ts";
 import {
@@ -44,7 +49,7 @@ const MARK = crypto.randomUUID().slice(0, 8);
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 
-test("a candidate of TOEIC Listening and Reading hears each recording once, goes on once the time of a question is over, and hides the time, and one of Speaking and Writing checks their microphone and meets the preparation and the writing box, as the journey sheet says", async ({
+test("a candidate of TOEIC Listening and Reading hears each recording once, goes on once the time of a question is over, and hides the time, and one of Speaking and Writing checks their microphone and meets the preparation and the writing box, and each reads the scores of the parts they took, as the journey sheet says", async ({
   browser,
   runs,
 }) => {
@@ -56,6 +61,12 @@ test("a candidate of TOEIC Listening and Reading hears each recording once, goes
     deviceCheck: "sound_and_microphone",
     scoreReports: true,
   });
+  const markers = await signInStaff(
+    administrator,
+    ["marker", "marker"] as const,
+    () => newPage(browser),
+    MARK,
+  );
   await giveNeeded(administrator, id, ANI, { parts: ["Listening", "Reading"] });
   await giveNeeded(administrator, id, BUDI, {
     parts: [
@@ -106,6 +117,11 @@ test("a candidate of TOEIC Listening and Reading hears each recording once, goes
     await ani.keyboard.press("Escape");
   });
   await flagRun(runs, ani, 101);
+  // Three right answers give 15.
+  await open(ani, 102, 200);
+  await answer(ani, "B");
+  await open(ani, 103, 200);
+  await answer(ani, "C");
   // Speaking and Writing follow for nobody who did not choose them, so the
   // page before the end offers the end of the part.
   await endPartOrTest(ani);
@@ -133,7 +149,7 @@ test("a candidate of TOEIC Listening and Reading hears each recording once, goes
   // The schedule stands 45 seconds before the first question on it sounds.
   await through(budi, question(budi, 8));
   await silenceRun(runs, budi, 45);
-  await through(budi, question(budi, 12));
+  await endPart(budi);
 
   // Writing: the box counts the words, and offers its own editing.
   await wordCountRun(runs, budi);
@@ -149,27 +165,47 @@ test("a candidate of TOEIC Listening and Reading hears each recording once, goes
   // the end page says.
   await expect(budi.getByRole("heading", { level: 1 })).toHaveText(/^Done\./);
 
-  await closeExamination(administrator, id, true);
+  // Two markers give a 3 to each question that Budi was shown: the first
+  // eight of Speaking, the first of Writing, and its last three. A text read
+  // aloud has two marks.
+  const named = (numbers: readonly number[]) =>
+    numbers.map((number) => `Soal nomor ${String(200 + number)}`);
+  for (const marker of markers) {
+    await listMarking(marker, `TOEIC, ${MARK}`, 12);
+    await markListed(marker, named([1, 2]), 3, 3);
+    await markListed(marker, named([3, 4, 5, 6, 7, 8, 12, 17, 18, 19]), 3);
+  }
+
+  await closeExamination(administrator, id);
   await resultLaterRun(runs, ani, codeOf(ANI));
-  await releaseOthers(administrator, id, 1);
+  await releaseOthers(administrator, id, 2);
   await runs.run("result after release", async () => {
-    await expectResult(ani, codeOf(ANI), "20 of 990");
+    await expectResult(ani, codeOf(ANI), "25 on a scale from 10 to 990");
   });
-  // Listening and Reading, which Ani took, each with its score, and no
-  // row of Speaking or Writing, which she did not.
-  await runs.run("section scores read", async () => {
-    const rows = ani.locator(".values > div");
-    for (const part of ["Listening", "Reading"].map(estimate)) {
-      await expect(
-        rows
-          .filter({ has: ani.getByText(part, { exact: true }) })
-          .locator("dd"),
-      ).toHaveText(/^\s*10\s+of 495\s*$/);
-    }
-    await expect(ani.locator(".values dt")).toHaveText(
-      ["Listening", "Reading"].map(estimate),
-    );
-  });
+  // A score of each part taken, none of one not chosen, and no CEFR level of
+  // a score below the least.
+  await scoresReadRun(
+    runs,
+    "section scores read",
+    { page: ani, code: codeOf(ANI) },
+    [
+      [estimate("Total"), "25 on a scale from 10 to 990"],
+      [estimate("Listening"), "10 on a scale from 5 to 495"],
+      [estimate("Reading"), "15 on a scale from 5 to 495"],
+    ],
+  );
+  // 7 of the 24 marks of Speaking, and 15.6 of the 26 of Writing.
+  await scoresReadRun(
+    runs,
+    "speaking and writing scores read",
+    { page: budi, code: codeOf(BUDI) },
+    [
+      [estimate("Speaking"), "50 of 200"],
+      [estimate("Speaking, CEFR"), "A1"],
+      [estimate("Writing"), "130 of 200"],
+      [estimate("Writing, CEFR"), "B1"],
+    ],
+  );
   await reportRuns(
     runs,
     browser,

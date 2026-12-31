@@ -1,6 +1,6 @@
 # Player
 
-How a page embeds the player, changes it, and supplies its tools; how it keeps a candidate's answers; and how it runs code that content carries. What the player does is in `specs/player/`, and each component with its states in the [gallery](../packages/player-components/README.md#how-it-works).
+How a page embeds the player and changes it; how it keeps a candidate's answers; and how it runs code that content carries. What the player does is in `specs/player/`, and each component with its states in the [gallery](../packages/player-components/README.md#how-it-works).
 
 ```mermaid
 flowchart LR
@@ -27,6 +27,8 @@ flowchart LR
 | The bundle | Built by `pnpm build` into `packages/player/dist/bundle/`, and served whole from one directory, as `provatia-player.js` loads the code of each interaction from beside it when an item first uses it |
 | The browser | Chrome or Edge from 135, Firefox from 136, or Safari from 16.4, the first that let a control name itself by an element outside its shadow root (`ariaLabelledByElements`) |
 | A content security policy | None is needed to run the player. One whose `style-src`, `img-src`, `media-src`, and `font-src` name the kernel and the page's own origin alone is a second hold on what a stylesheet loads, which the player cannot see: the kernel refuses a stylesheet that names another site. One that restricts styles allows inline ones (`'unsafe-inline'`), which show the highlights; one that restricts scripts or frames allows what [Portable custom interactions](#portable-custom-interactions) lists |
+| A translation by the browser | Offered on a phone in another language than the page, unless its head holds `<meta name="google" content="notranslate">`: it turns the passage of a reading test into the language of the phone |
+| Pulling the page down on a phone | Loads it again, and stops a recording that may be heard once, unless the page has `overscroll-behavior-y: contain` on its root element |
 | Safe Exam Browser | Nothing of the page: where the browser's JavaScript API is present, each request to the kernel carries what it gives, with the address the page was loaded from ([Safe Exam Browser](kernel-api/candidate.md#safe-exam-browser)) |
 
 A page with no build of its own reaches everything below from the bundle, which exports what `@provatia/player-components` and `@provatia/attempt-controller` do. It never loads those packages beside the bundle: the components would be defined twice.
@@ -35,10 +37,9 @@ The player tells the page what happens through events, which [`@provatia/player`
 
 | On | The page |
 |---|---|
-| `provatia-player-failed` with status 401 | Sets `token` to a new candidate session token of the same attempt. Answers on the device are sent with it |
+| `provatia-player-failed` with status 401 | Sets `token` to a new candidate session token of the same attempt. Answers on the device are sent with it. Where its server says that the attempt is over, it calls the player's `leaveEnded()` instead, which removes from the device what it holds of the attempt, and says whether every answer is saved and which questions' last change the kernel may not have |
 | `provatia-player-failed` with `isOpening` | Says that the test cannot be shown, as the kernel refused it and the player shows nothing. Without a connection there is no such event: the player says that the test is opening, and goes on trying |
 | `provatia-attempt-completed` | Goes on, as to a page of the course. Its `change` says what ended the attempt, and its `allSaved` whether the kernel took every answer, so that the page promises no more than that. It comes once the kernel has answered for the last one |
-| `provatia-tool-announced` | [Supplies the tool](#tools), or does nothing |
 
 ## The life of an answer
 
@@ -128,7 +129,7 @@ The kernel decides every one of them, and the player follows with a request that
 | For 500 milliseconds after the player moves the focus by itself to what a second press would undo, remove, or answer with, as to the next pair once one is undone or to a masked choice once revealed, Enter, the space bar, and a tap at the same place do nothing there, nor does the second click of a double click; nor do they after a press that plays, pauses, or rewinds media, clears an answer, or submits an item | The second of two presses would otherwise undo that pair too, choose what nobody has read, or use up a play. The browser counts the clicks of a mouse by the time the person has set, while WebKit on iOS counts every tap as a first one. A range and a canvas are answered as a button or a finger goes down, before the click, so what goes down does nothing either. Any other key ends it. A control that moves a choice up, and a highlight just made, whose note the next Enter opens, take each press |
 | A lost connection is told after 3 seconds, and so is a move that is not answered yet | Most are back before the candidate could do anything |
 | A page shown again asks the kernel for the time left | The clock of a phone may stand still while it sleeps |
-| The time left goes up only where time is granted | An answer of the kernel that a stalled network brings late reports more than there is |
+| The time left goes up only where time is granted, or after an [outage](kernel.md#outages) of the kernel | An answer of the kernel that a stalled network brings late reports more than there is |
 | A hidden page keeps its waiting request, one a minute | A suspension, the end of a break, and that of the attempt stand there as the candidate comes back |
 | Code of a question that did not load is told in its place, with "Try again" | The question would otherwise be missing without a word |
 | Code loaded later that has several files runs once links have brought them all, and a page that builds the player itself does the same or shows such a question in Safari only once it loads anew | WebKit, measured in 27.2, asks again for a module whose `import()` failed, but keeps the failure of one that it imports |
@@ -216,7 +217,6 @@ Each region is a slot, whose content an element of yours replaces, and a part of
 | `saves` | Whether the answers are saved |
 | `timers` | The time left |
 | `toolbar` | "Highlight", "Display" for size and colours, a toggle for each other support, "Take a break" for a candidate who is granted breaks, and your controls of the slot `tools`, while each can act: the page before the end has nothing to highlight. An element in `toolbar` replaces them all |
-| `tool-<name>`, a slot alone | An announced tool, under the bar |
 | `item` | The question, its test feedback, and its comment; in its place a break, the test part not yet open, or that the question is handed in and may not be reviewed; the review at the end |
 | `check` | The page before the end, in place of the question. The page that asks before a question of a linear part is passed over is the player's own |
 | `notices` | What the candidate has to know besides |
@@ -257,7 +257,7 @@ The component is given what a built-in one is, an [`InteractionComponent`](../pa
 
 ### Components
 
-The player is made of these and no others. `packages/player/test/kernel/host-shell.test.ts` builds another player from two of them. No first question needs `<provatia-answer-check>`, `<provatia-comment>`, `<provatia-modal-feedback>`, `<provatia-review>`, and `<provatia-test-feedback>`, nor the list `<provatia-progress>` opens: `loadLaterComponents(locale)` defines them and loads their words and the list, which the player calls as it shows the first question, so that they are there without a connection too.
+The player is made of these and no others. `packages/player/test/kernel/host-shell.test.ts` builds another player from two of them. No first question needs `<provatia-answer-check>`, `<provatia-comment>`, `<provatia-modal-feedback>`, `<provatia-review>`, `<provatia-submission>`, and `<provatia-test-feedback>`, nor the list `<provatia-progress>` opens: `loadLaterComponents(locale)` defines them and loads their words and the list, which the player calls as it shows the first question, so that they are there without a connection too.
 
 | Element | Dispatches |
 |---|---|
@@ -267,11 +267,12 @@ The player is made of these and no others. `packages/player/test/kernel/host-she
 | `<provatia-progress>` | The same, and `provatia-flag-item` |
 | `<provatia-answer-check>` | `provatia-navigate`, `provatia-end-test` |
 | `<provatia-comment>` | `provatia-save-comment` |
+| `<provatia-submission>`, which the player places in `<provatia-item>`, where it stands beneath the question | `provatia-submit-item` |
 | `<provatia-display>` and `<provatia-support-toggle>`, which `@provatia/player-components/supports` defines and the player loads with the first attempt whose candidate has a support | `provatia-choose-display`, `provatia-toggle-support` |
 | `<provatia-break-control>` and `<provatia-break>`, which `@provatia/player-components/breaks` defines and the player loads with the first attempt that grants breaks | `provatia-take-break`, `provatia-return-from-break` |
 | `<provatia-modal-feedback>`, `<provatia-test-feedback>` | `provatia-rendering-failed` |
 | `<provatia-review>` | The same, and `provatia-retrieve-file` |
-| `<provatia-notices>`, `<provatia-timers>`, `<provatia-toolbar>`, `<provatia-save-indicator>`, `<provatia-volume-control>`, `<provatia-media-start>`, and `<provatia-part-schedule>`, which `@provatia/player-components/part-schedule` defines and the player loads with the first attempt that has a test part not yet open or closed before its start | Nothing |
+| `<provatia-notices>`, `<provatia-timers>`, `<provatia-toolbar>`, `<provatia-save-indicator>`, `<provatia-volume-control>`, `<provatia-media-start>`, `<provatia-wide-content>`, and `<provatia-part-schedule>`, which `@provatia/player-components/part-schedule` defines and the player loads with the first attempt that has a test part not yet open or closed before its start | Nothing |
 
 Inside the item renderer, each interaction has a component: `<provatia-associate-interaction>`, `<provatia-choice-interaction>`, `<provatia-drawing-interaction>`, `<provatia-end-attempt-interaction>`, `<provatia-extended-text-interaction>`, `<provatia-gap-match-interaction>`, `<provatia-graphic-associate-interaction>`, `<provatia-graphic-gap-match-interaction>`, `<provatia-graphic-order-interaction>`, `<provatia-hotspot-interaction>`, `<provatia-hottext-interaction>`, `<provatia-inline-choice-interaction>`, `<provatia-match-interaction>`, `<provatia-media-interaction>`, `<provatia-order-interaction>`, `<provatia-portable-custom-interaction>`, `<provatia-position-object-interaction>`, `<provatia-recording-interaction>`, `<provatia-select-point-interaction>`, `<provatia-slider-interaction>`, `<provatia-text-entry-interaction>`, and `<provatia-upload-interaction>`.
 
@@ -303,7 +304,7 @@ The player shows its words in English or Indonesian, as the page names them:
 | In the first of the browser's preferred languages the player ships | None of these, or, on a page that names no language, while an opening of more than 1 second is told before the PNP document is read |
 | English | None of these |
 
-Each language comes with a part of its own, which loads as the player first asks for it, so that a candidate loads the words of their language alone. The player shows nothing in a language until its part has loaded: a page that names Indonesian shows the player once its words have come, and the first item of a PNP document that asks for Indonesian waits for them, so that no word gives way to another. Where the part does not load, as without a connection, the player asks for it again with the next change it shows. The words of what no first question needs load with its code: those of the page before the end, the comment, the feedback, and the review, of highlights, of a final answer, of the schedule of test parts, and of the recording interaction. `loadLocale` gives a page the locale the player would show, and `@provatia/player-components/locales` both whole, for code that runs without a DOM or a build that holds one in its first code.
+Each language comes with a part of its own, which loads as the player first asks for it, so that a candidate loads the words of their language alone. The player shows nothing in a language until its part has loaded: a page that names Indonesian shows the player once its words have come, and the first item of a PNP document that asks for Indonesian waits for them, so that no word gives way to another. Where the part does not load, as without a connection, the player asks for it again with the next change it shows. The words of what no first question needs load with its code: those of the page before the end, the comment, the feedback, and the review, of highlights, of the schedule of test parts, and of the recording interaction. `loadLocale` gives a page the locale the player would show, and `@provatia/player-components/locales` both whole, for code that runs without a DOM or a build that holds one in its first code.
 
 Each component takes its words from the `locale` its host gives it, and shows nothing until it has one: the player gives every component its own.
 
@@ -311,7 +312,7 @@ A `Locale` of your own adds a language or other words. A string that holds a val
 
 ## Supports
 
-The kernel returns the candidate's PNP document with the attempt ([Accommodations](kernel-api/accommodations.md)). What it activates, or assigns and names in no support set, is on from the start, and what it prohibits is never offered. The candidate chooses the size and the colours under one control of the toolbar, "Display", and turns each other support on and off with a toggle beside it. What they choose stays so on the device over a reload, until the attempt ends.
+The kernel returns the candidate's PNP document with the attempt, as the client that started it sent it. What it activates, or assigns and names in no support set, is on from the start, and what it prohibits is never offered. The candidate chooses the size and the colours under one control of the toolbar, "Display", and turns each other support on and off with a toggle beside it. What they choose stays so on the device over a reload, until the attempt ends.
 
 | Support | Applied as |
 |---|---|
@@ -336,49 +337,8 @@ These change nothing the player shows, and stay in the document for whoever star
 | `keyword-emphasis`, `item-translation`, `encouragement`, `replace-access-mode-*` | They need content written for them, and no catalog card serves them |
 | `link-indication`, and each `restriction-type` of `spoken` but `skip-math-equations` | Read-aloud does not apply them |
 | The settings of `braille` | Its card is shown as the content it holds |
+| Every other `*-on-screen`, such as `calculator-on-screen` or `dictionary-on-screen` | The player has no such tool, nor shows what an item declares as its companion materials. A page that has one puts it in the slot `tools` |
 | `hazard-avoidance`, `input-requirements`, `environment` | They concern the choice of content, the device, and the room |
-
-### Tools
-
-The page supplies the tools, and the player says when each applies and where it goes:
-
-```mermaid
-sequenceDiagram
-  participant P as player
-  participant H as page
-  P->>H: provatia-tool-announced, calculator
-  H->>P: an element in the slot tool-calculator
-  Note over P,H: the asset URLs are renewed
-  P->>H: provatia-tool-renewed, with the new URLs
-  Note over P,H: the candidate leaves the item
-  P->>H: provatia-tool-withdrawn
-  H->>P: removes the element
-```
-
-| Tools of | Announced |
-|---|---|
-| The PNP document: each `<name>-on-screen` it activates or offers, but the glossary and notes, which the player supplies | For the whole attempt |
-| An item's companion materials: `calculator`, `rule`, `protractor`, `digital-material`, `physical-material` | While the item is shown |
-
-```html
-<script type="module">
-  import { ToolAnnouncedEvent, ToolWithdrawnEvent } from "/provatia-player.js";
-
-  const player = document.querySelector("provatia-player");
-  player.addEventListener(ToolAnnouncedEvent.type, (event) => {
-    if (event.tool.name === "calculator") {
-      const calculator = document.createElement("school-calculator");
-      calculator.slot = "tool-calculator";
-      player.append(calculator);
-    }
-  });
-  player.addEventListener(ToolWithdrawnEvent.type, (event) => {
-    player.querySelector(`[slot="tool-${event.tool.name}"]`)?.remove();
-  });
-</script>
-```
-
-An item whose tool the page supplies nothing for is shown without it.
 
 ### Highlights and notes
 
@@ -426,7 +386,6 @@ Where QTI leaves the presentation open:
 | Any whose item's `time-dependent` is true | Has a sentence above its question, while it takes an answer, that the time spent on it counts towards the score | QTI 3 Best Practices and Implementation Guide, 4.3 |
 | Portable custom | Is left at the second press of Next where it answers nothing | Its script may have failed, and the candidate could not go on |
 | Choice | Describes a checkbox by its place, "1 of 4" | WAI-ARIA 1.2 gives a checkbox no `aria-posinset` |
-| Choice of one option, where the item view's `answer_final_once_chosen` is true | Says at the question that the first answer confirmed is final, gives an option chosen only once the candidate confirms it with the control below the options that names it, and then shows it chosen, every other option unavailable, and says that the answer is final where the focus moves from the control, while a recording beside the options still plays; it offers the confirmation only while the attempt takes answers, and the confirmation loads with the first such item | WCAG 2.2, 3.3.4 Error Prevention (Legal, Financial, Data): a response that cannot be changed is confirmed first, where EPS-TOPIK locks it at the touch |
 | Order | Has no answer until a choice is first moved | The order shown first is the author's, as QTI 3.0.1, 2.4.1.2, notes |
 | Order of the class `qti-orientation-horizontal`, or of that `orientation` without a class of one | Has its choices side by side while all have room on one line, with "Left" and "Right" in the place of "Up" and "Down", and one under another elsewhere | On a second line, the place after the last of the first would be to neither side (INT-154) |
 | Match | Is a row for each choice of the first set: radio buttons where it takes one match, and a control for each match where it takes several | A candidate answers each as a question of its own |
@@ -443,7 +402,7 @@ Where QTI leaves the presentation open:
 | Select point, position object, drawing | Show a cursor only while the keyboard operates them | The pointer is a cursor already |
 | Every graphic one | Draws nothing over an image that did not load, reports it, and asks for it again once the connection is back | A point would be recorded against a picture nobody saw |
 | Media | Counts a play once it is heard or seen, and starts by itself only where the candidate can pause it | A play left early would go uncounted; WCAG 2.2, 1.4.2 and 2.2.2 |
-| Media | Shows none of the browser's controls | They would let a candidate seek past a play limit |
+| Media | Shows none of the browser's controls | They would let a candidate seek past a play limit. A phone and a browser put controls of their own over what plays, so that a recording with a play limit goes on from its place wherever they move it |
 | Audio or video of content | Has the browser's controls where content gives it `controls`, or no `autoplay`; with `autoplay` alone it plays once, and wherever it stands still before its end, as where the browser refuses to start it, it does not load, or a call stops it, a Play control plays it on (INT-105) | A recording that serves several questions, which a stimulus holds without a media interaction, is heard once where content asks for that |
 | The same, as the candidate returns to it | Goes on from where it stopped in a stimulus or a rubric block, and plays once more in a question's own body | What is to be heard once in all, also after a reload, belongs in a media interaction with `max-plays`, whose plays the kernel counts |
 | Every audio and video | Has a control of its volume beside its controls, from 0 to 100% in steps of 10%, which shows 0% while content mutes it, and starts at the volume set last, there, at the browser's own controls, or in the device check of the start page | A recording of a test of listening is heard at one volume throughout, and the browser's own control has neither those steps nor a name with its value |
@@ -558,19 +517,20 @@ stateDiagram-v2
   recording --> asking: a time limit, a break, or a suspension<br/>stops it with nothing recorded
   empty --> asking: Ask again
   [*] --> recorded: the response holds a recording
-  [*] --> impossible: the page cannot delegate the microphone
+  [*] --> impossible: the page may not ask for the microphone
 ```
 
 | What | Is |
 |---|---|
-| The microphone | Asked for through a frame of the page's origin that holds no content and runs no script, to which `allow="microphone"` delegates it. A frame of the content has an opaque origin, to which no browser grants a microphone. A page that sets a permissions policy allows `microphone=(self)` |
+| The microphone | Asked for by the page itself, as the device check does: Safari on an iPhone asks the candidate anew for each frame that asks. A frame of the content has an opaque origin, to which no browser grants a microphone. A page that sets a permissions policy allows `microphone=(self)` |
 | What is heard first | Where a media interaction of the item starts by itself, the preparation starts once it has played to its end, with the plays that `loop` adds up to `max-plays`; or once it has stood still for 20 seconds, as where it does not load or is paused, so that no candidate waits for ever. The time limits run on meanwhile |
 | The times | Multiplied by the `time-multiplier` of the PNP document's additional testing time; additional minutes leave them as stated |
 | `data-begin-early` of `true` | Gives the candidate a control, while they prepare, that starts the recording at once. Without it the preparation runs to its end |
 | `data-playback` of `true` | Gives the candidate a control that ends the recording, and once it is recorded one that plays it and stops it, with the volume, as often as they like. It records no other. The bytes are those just recorded, or come from the kernel; a page whose content security policy restricts `media-src` allows `blob:` for it |
 | A time limit that ends first | Ends the recording as early as the kernel needs to have it in time: 3 seconds, and as long as an upload of 750 kbit/s takes, which is 5 seconds before for 45 seconds of speech and 21 for 7 minutes. The interaction says and counts the seconds that are left to speak. A time limit that leaves the whole response time is that much longer than the preparation and the response |
 | What is said | Each phase once, as it starts, through a status; the time left shows in a timer, which a screen reader reads when asked |
-| The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, since one kept on the device would forbid a second try, and leave the voice of its candidate on a shared computer. A reload, which the browser asks to confirm, loses it, after which the interaction says so and starts again; once it has ended, it is held on the device as any answer until the kernel has it. One that holds nothing, as where its recorder was stopped within its first 0.1 seconds, is no answer |
+| The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, since one kept on the device would forbid a second try, and leave the voice of its candidate on a shared computer. A reload, which the browser asks to confirm, loses it, after which the interaction says so and starts again; once it has ended, it is held on the device as any answer until the kernel has it. One that holds nothing, as where its recorder was stopped within its first 0.1 seconds, or where the microphone gave no sound at all, is no answer |
+| A microphone that hears nobody | Said beside the recording, which goes on, after 5 seconds in which nothing louder than -60 dB came, until something does. The page measures it with an audio context and keeps nothing of it. Where the browser runs none, as it may before the first press on the page, nothing is said |
 | Leaving the item, or ending the test | Stops the recording and gives what was recorded before the kernel is asked, which takes none for a closed item; left before it records, or during a break then, the preparation starts again |
 
 [`content/moons/`](../content/moons/) is a package with such an interaction, which a test of `@provatia/player` answers against a kernel:
@@ -583,7 +543,7 @@ stateDiagram-v2
 
 ## The example page
 
-`packages/player/example/index.html` embeds the player in a school's green and in Indonesian, with a calculator of its own as the tool `calculator`. The [local start](../README.md#run-the-whole-system-locally), `pnpm serve-local`, serves it with the sample test, and prints its address.
+`packages/player/example/index.html` embeds the player in a school's green and in Indonesian. The [local start](../README.md#run-the-whole-system-locally), `pnpm serve-local`, serves it with the sample test, and prints its address.
 
 ## Growth
 
@@ -606,7 +566,6 @@ A question is loaded as the candidate comes to it, and takes the place of the on
 | A canvas is written as PNG where the browser does not support the type asked for | HTML Living Standard, `toDataURL()` of the `canvas` element |
 | The browsers that have `@scope` | MDN, [`@scope`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@scope#browser_compatibility) |
 | A browser grants no microphone to a frame of an opaque origin | Chromium refuses it as of an invalid origin, `components/webrtc/media_stream_devices_controller.cc`, and WebKit as not allowed, which a request in each showed |
-| `allow` without an allowlist delegates a feature to the frame's own origin | Permissions Policy, "Process permissions policy attributes" |
 | Safari 16.4 records MP4 with AAC alone; Chrome records MP4 since 126, with AAC on Windows, macOS, and Android | WebKit, `MediaRecorderProvider.cpp`; Chrome Platform Status, "MP4 container support for MediaRecorder" |
 | Safari plays Opus in WebM from 17.4 | caniuse, `opus` |
 | A `srcdoc` document keeps the policy of the page around it | HTML Living Standard, "determine navigation params policy container" |

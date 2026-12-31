@@ -3,7 +3,7 @@ import { onUnloaded, playMedia } from "../content/play-media.js";
 import type { InteractionComponent } from "../interactions/renderer.js";
 import { textAlternativeOf } from "../interactions/text-alternative.js";
 import { languageOf } from "./languages.js";
-import { speak } from "./speech.js";
+import { speak, voices } from "./speech.js";
 import { spokenIn, withNamedLetters } from "./spoken-formula.js";
 import { type SpokenSettings, spokenSettings } from "./spoken-settings.js";
 
@@ -321,21 +321,30 @@ function play(
  * browser's speech synthesis at the settings of `element`, the `spoken` of a
  * PNP document, and playing each recording, or speaking the text it stands for
  * where it does not play; resolves once all are read or `signal` aborts the
- * reading, as its caller does at the end too.
+ * reading, as its caller does at the end too. A text in a language that the
+ * device has no voice for is not read in another: `onVoiceless` is told of it.
  */
 export async function readAloud(
   roots: readonly ParentNode[],
   element: Element,
   signal: AbortSignal,
+  onVoiceless: (language: string | undefined) => void,
 ): Promise<void> {
   const spoken = spokenSettings(element);
+  const hasVoice = await voices(signal);
   const read = async (segments: readonly ReadSegment[]): Promise<void> => {
     for (const segment of segments) {
       if (signal.aborted) {
         return;
       }
       if ("text" in segment) {
-        await speak(segment.text, segment.language, spoken, signal);
+        const { text, language } = segment;
+        if (
+          !hasVoice(language) ||
+          !(await speak(text, language, spoken, signal))
+        ) {
+          onVoiceless(language);
+        }
       } else if (!(await play(segment.recording, signal))) {
         await read(
           readSegments([segment.shown], spoken, "[data-download], audio"),

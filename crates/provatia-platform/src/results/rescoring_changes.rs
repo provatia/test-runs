@@ -1,12 +1,13 @@
 //! What the last rescoring of an examination that ended changed
 //! (`specs/platform/rescoring` "What a rescoring changed"): each result whose
 //! score, or by which the rank of its entry, is not what it was when the
-//! rescoring was asked for, but for those cancelled meanwhile. What stands is
-//! copied before the kernel is asked ([`begin`]), and compared once, when the
-//! follower takes in the end and has computed the ranks ([`end`]), or when the
-//! cohort scores are computed again after it ([`end_computed`]); rescorings of
-//! which one is asked for before another has ended are compared as one (design
-//! decision "What a rescoring changed is compared once, as it ends").
+//! rescoring was asked for. What stands is copied before the kernel is asked
+//! ([`begin`]), and compared once, when the follower has taken in the end
+//! ([`end`]) and the results count again: at once, or when their cohort scores
+//! are computed, or a further rescoring is refused ([`end_held_back`]).
+//! Rescorings of which one is asked for before another has ended are compared
+//! as one (design decision "What a rescoring changed is compared once, as it
+//! ends").
 //!
 //! Each holds the ranks of the examination against every change of them, and
 //! an entry that leaves its examination, or whose candidate is erased, takes
@@ -41,9 +42,9 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::organization_transaction;
-use crate::examinations::Examination;
-use crate::examinations::entries::{self, AdmittedAttempt, is_final};
+use crate::examinations::entries::{self, AdmittedAttempt, Choice, is_final};
 use crate::examinations::offered_test::described_scoring;
+use crate::examinations::{Examination, held_back};
 use crate::id::{AttemptId, EntryId, ExaminationId, ItemId, OrganizationId, RescoringId};
 use crate::state::ApiState;
 
@@ -76,9 +77,9 @@ pub(crate) fn score_identifiers(described: &ContentDescription) -> Vec<String> {
 }
 
 /// Copies what the results of `examination`, of the organisation
-/// `transaction` acts for, hold, for `rescoring`, which it has stored and the
-/// kernel is not asked for yet. What was copied for another stays while that
-/// one has not ended, or is not compared yet.
+/// `transaction` acts for, hold, for `rescoring`, which it is about to store
+/// and the kernel is not asked for yet. What was copied for another stays while
+/// that one has not ended, or is not compared yet.
 ///
 /// # Errors
 ///
@@ -126,9 +127,7 @@ pub(super) async fn begin(
                 ON ranked.organization_id = attempt.organization_id
                AND ranked.entry_id = attempt.entry_id
                AND ranked.attempt_id = attempt.attempt_id
-         WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
-           AND attempt.chosen IS DISTINCT FROM 'cancelled'
-           AND (",
+         WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn' AND (",
         is_final!("attempt"),
         " OR attempt.processing_stopped)"
     ))
@@ -138,11 +137,10 @@ pub(super) async fn begin(
     Ok(())
 }
 
-/// Compares the values of `outcomes`, and the ranks, of the results of
-/// `examination`, of the organisation `transaction` acts for, with what
-/// [`begin`] copied, once the last of its rescorings has ended and the ranks
-/// are computed: at once, or where its cohort scores are to be computed
-/// again, by that computation ([`end_computed`]).
+/// Records that the last rescoring of `examination`, of the organisation
+/// `transaction` acts for, has ended, and that the values of `outcomes`, and the
+/// ranks, of its results are to be compared with what [`begin`] copied, once the
+/// results count ([`end_held_back`]).
 ///
 /// # Errors
 ///
@@ -161,35 +159,25 @@ pub async fn end(
     )
     .bind(examination)
     .bind(outcomes)
-    .execute(&mut *transaction)
+    .execute(transaction)
     .await?;
-    compare(transaction, examination).await
+    Ok(())
 }
 
-/// Whether a rescoring of `examination`, of the organisation `transaction`
-/// acts for, has ended and is compared only once its cohort scores are
-/// computed.
-pub(crate) async fn load_awaiting(
+/// Makes the comparison that [`end`] left, if it did, now that `transaction`
+/// may have the results of `examination` count.
+pub(super) async fn end_held_back(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
+) -> Result<(), sqlx::Error> {
+    let is_left: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM rescoring_comparisons
                         WHERE examination_id = $1 AND to_compare IS NOT NULL)",
     )
     .bind(examination)
-    .fetch_one(transaction)
-    .await
-}
-
-/// Makes the comparison that [`end`] left to a computation of the cohort
-/// scores of `examination`, if it did, now that `transaction` has ended that
-/// computation, or found that none is to come.
-pub(crate) async fn end_computed(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<(), sqlx::Error> {
-    if load_awaiting(transaction, examination).await? {
+    .fetch_one(&mut *transaction)
+    .await?;
+    if is_left {
         ranks::update(transaction, examination).await?;
         compare(transaction, examination).await?;
     }
@@ -198,10 +186,10 @@ pub(crate) async fn end_computed(
 
 /// Compares the results of `examination`, whose ranks `transaction` has
 /// computed, and keeps what differs in the place of what the rescoring before
-/// changed. While a computation of its cohort scores is due, or a further
-/// rescoring runs that the kernel accepted after the end, it waits for the end
-/// of that. A rescoring that nothing was copied for, as one that another client
-/// of the kernel asked for, leaves nothing to say.
+/// changed. It waits while no result counts, as by a further rescoring, or by
+/// cohort scores that are awaited, without which each score and rank would be
+/// said to have gone. A rescoring that nothing was copied for, as one that
+/// another client of the kernel asked for, leaves nothing to say.
 async fn compare(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -209,19 +197,16 @@ async fn compare(
     // Of two asked for since the results were copied, the kernel may say of
     // each that it has ended: what stood before the first is held until the
     // next is asked for.
-    let ended: Option<(Vec<String>, bool, bool)> = sqlx::query_as(
+    let ended: Option<(Vec<String>, bool, bool)> = sqlx::query_as(concat!(
         "SELECT to_compare, cardinality(rescorings) > 0,
                 (SELECT count(*) > 1 FROM rescorings AS asked
                  WHERE asked.rescoring_id = ANY (comparison.held_for))
          FROM rescoring_comparisons AS comparison
-         WHERE examination_id = $1 AND to_compare IS NOT NULL
-           AND NOT EXISTS (SELECT FROM cohort_computations AS computation
-                           WHERE computation.examination_id = $1 AND computation.due_at IS NOT NULL)
-           AND NOT EXISTS (SELECT FROM rescorings AS asked
-                           WHERE asked.rescoring_id = ANY (comparison.held_for)
-                             AND asked.rescoring_id <> ALL (comparison.rescorings)
-                             AND asked.recorded_at IS NOT NULL)",
-    )
+         JOIN examinations AS examination USING (organization_id, examination_id)
+         WHERE examination_id = $1 AND to_compare IS NOT NULL AND ",
+        held_back!("examination"),
+        " IS NULL"
+    ))
     .bind(examination)
     .fetch_optional(&mut *transaction)
     .await?;
@@ -259,7 +244,7 @@ async fn compare(
              FROM results_before_rescoring AS held
              JOIN entry_attempts AS attempt USING (organization_id, entry_id, attempt_id)
              LEFT JOIN entry_ranks AS ranked USING (organization_id, entry_id)
-             WHERE held.examination_id = $1 AND attempt.chosen IS DISTINCT FROM 'cancelled'),
+             WHERE held.examination_id = $1),
          changed AS (
              INSERT INTO rescoring_changes (organization_id, examination_id, position, attempt_id,
                                             entry_id, scores_before, scores_after, rank_before,
@@ -526,6 +511,9 @@ pub(crate) struct RescoringChange {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1)]
     attempt_number: Option<usize>,
+    /// Whether the candidate has cancelled the result, which stays so unless
+    /// they keep it after all.
+    cancelled: bool,
     /// Each score that the result held before or after, whether it changed or
     /// not: `SCORE` first, and then the outcomes candidates read.
     scores: Vec<OutcomeChange>,
@@ -584,7 +572,7 @@ impl ChangeRow {
             })
             .filter(|score| score.before.is_some() || score.after.is_some())
             .collect();
-        let number = made
+        let index = made
             .iter()
             .position(|attempt| attempt.id.as_str() == self.attempt_id);
         RescoringChange {
@@ -592,7 +580,8 @@ impl ChangeRow {
             name: self.name,
             reference: self.reference,
             attempt: self.attempt_id,
-            attempt_number: number.filter(|_| made.len() > 1).map(|index| index + 1),
+            attempt_number: index.filter(|_| made.len() > 1).map(|index| index + 1),
+            cancelled: index.is_some_and(|index| made[index].chosen == Some(Choice::Cancelled)),
             scores,
             rank: (self.rank_before != self.rank_after).then_some(RankChange {
                 before: self.rank_before,
@@ -605,10 +594,14 @@ impl ChangeRow {
 /// `value`, as `entry_attempts` keeps that of an outcome of the type
 /// `base_type`, in the JSON binding of QTI values.
 fn in_binding(value: f64, base_type: Option<BaseType>) -> Value {
-    if base_type == Some(BaseType::Boolean) {
-        json!({ "base": { "boolean": value != 0.0 } })
-    } else {
-        json!({ "base": { "float": value } })
+    match base_type {
+        Some(BaseType::Boolean) => json!({ "base": { "boolean": value != 0.0 } }),
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "it was kept from an integer"
+        )]
+        Some(BaseType::Integer) => json!({ "base": { "integer": value as i64 } }),
+        _ => json!({ "base": { "float": value } }),
     }
 }
 
@@ -625,9 +618,9 @@ fn in_binding(value: f64, base_type: Option<BaseType>) -> Value {
                    the rescoring ran is among the changes. Rescorings of which one was asked for before another had \
                    ended, or before the cohort scores were computed after it, are compared as one. The list is \
                    empty before a rescoring has ended, and once a program that is not the assessment platform has \
-                   the kernel rescore the delivery; while the cohort scores are computed after one, it is that of \
-                   the rescoring before. A result cancelled before the rescoring had ended, an entry \
-                   withdrawn since, and one whose candidate is erased are left out.",
+                   the kernel rescore the delivery; while the results await their cohort scores after one, it is \
+                   that of the rescoring before. An entry withdrawn since, and one whose candidate is erased, are \
+                   left out.",
     params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
     responses(
         (status = 200, description = "A page of the changes", body = Page<RescoringChange>),
@@ -690,4 +683,23 @@ async fn list_page(
     .bind(page.rows_to_fetch())
     .fetch_all(transaction)
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_score_is_given_in_the_type_its_outcome_declares() {
+        let given = |base_type| in_binding(1.0, Some(base_type));
+        assert_eq!(
+            given(BaseType::Integer),
+            json!({ "base": { "integer": 1 } })
+        );
+        assert_eq!(
+            given(BaseType::Boolean),
+            json!({ "base": { "boolean": true } })
+        );
+        assert_eq!(given(BaseType::Float), json!({ "base": { "float": 1.0 } }));
+    }
 }

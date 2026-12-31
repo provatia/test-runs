@@ -23,13 +23,13 @@ console.log(view.item, view.markup);
 
 ```mermaid
 flowchart LR
-  description["docs/kernel-api/openapi.json"] -- "openapi-typescript" --> generated["src/openapi.ts"]
+  description["docs/kernel-api/openapi.json"] -- "scripts/generate-api-types.ts" --> generated["src/openapi.ts"]
   generated --> types["src/types.ts<br/>identifiers of their own"]
   types --> client["CandidateClient"]
   client -- "candidate endpoints" --> kernel[("kernel")]
 ```
 
-The build writes the types from the description of the API, and they are not committed, so a change of the API that the client does not follow fails its type check. Every member is `readonly`, and an object schema without properties holds any object, as JSON Schema reads it.
+The build writes the types from the description of the API, and they are not committed, so a change of a schema that the client does not follow fails its type check. The query of an upload is no schema: `src/types.ts` states its members, and the kernel suite of `@provatia/attempt-controller` that no request has another. Every member is `readonly`, and an object schema without properties holds any object, as JSON Schema reads it.
 
 ## Tests
 

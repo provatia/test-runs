@@ -95,7 +95,7 @@ export function start(
   return request("POST", "/v1/entry/attempts", {
     bearer: entryToken,
     signal,
-    ...(startCode === undefined ? {} : { body: { start_code: startCode } }),
+    body: startCode === undefined ? undefined : { start_code: startCode },
   });
 }
 
@@ -156,15 +156,19 @@ export function choice(
   return request("GET", "/v1/entry/choice", { bearer: entryToken, signal });
 }
 
-/** Keeps or cancels, as `chosen` says, the result of the attempt `attempt`. */
+/**
+ * Keeps or cancels, as `chosen` says, the result of the attempt `attempt`, if
+ * it holds the outcomes that were read with `tag`.
+ */
 export function choose(
   entryToken: string,
-  [attempt, chosen]: readonly [string, Choice],
+  [attempt, chosen, tag]: readonly [string, Choice, string | undefined],
   signal: AbortSignal,
 ): Promise<Answer<ChosenResult>> {
   return request("POST", `/v1/entry/attempts/${attempt}/choice`, {
     bearer: entryToken,
     body: { choice: chosen },
+    ifMatch: tag,
     signal,
   });
 }

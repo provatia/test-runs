@@ -15,11 +15,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "openapi-typescript \"../../docs/platform-api/openapi.json\" --immutable --root-types --root-types-keep-casing --root-types-no-schema-prefix --output src/openapi.ts && tsc --project tsconfig.build.json",
+    "build": "node ../../scripts/generate-api-types.ts ../../docs/platform-api/openapi.json > src/openapi.ts && tsc --project tsconfig.build.json",
     "check-types": "tsc",
     "test": "vitest run"
-  },
-  "devDependencies": {
-    "openapi-typescript": "catalog:"
   }
 }

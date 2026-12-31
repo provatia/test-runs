@@ -195,16 +195,6 @@ async function answer(
         .or(interaction.getByRole("checkbox"))
         .first();
       await hand.press(choice, "Space");
-      // A final answer is given once it is confirmed.
-      const confirm = page.locator('[part="final-answer"] button');
-      await expect
-        .poll(
-          async () => (await confirm.isVisible()) || (await choice.isChecked()),
-        )
-        .toBe(true);
-      if (await confirm.isVisible()) {
-        await hand.press(confirm);
-      }
       await expect(choice).toBeChecked();
       return;
     }

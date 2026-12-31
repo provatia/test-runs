@@ -21,6 +21,6 @@ pub(crate) fn script_results(
     package::write_simulation(programme, simulation.path())?;
     let package = simulation.path().join(package::PACKAGE);
     let (names, scripts): (Vec<_>, Vec<_>) = scripts.into_iter().unzip();
-    let verdicts = provatia_conformance::run_scripts(scripts, &package, package::TEST);
+    let verdicts = provatia_conformance::run_scripts(scripts, &package);
     Ok(names.into_iter().zip(verdicts).collect())
 }

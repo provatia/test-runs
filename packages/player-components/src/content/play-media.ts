@@ -28,6 +28,68 @@ export function onUnloaded(
   );
 }
 
+/**
+ * How far from its place media may be found, in seconds, as a browser goes on
+ * from what has been heard, a tenth of a second behind.
+ */
+const PLACE_SECONDS = 0.5;
+
+/**
+ * Has `media` go on from the place that it has reached, wherever it is moved
+ * to by the controls that a phone and a browser put over what plays, which no
+ * page can take away: they would have it heard again without a play that
+ * counts. Returns what lets it be played from its start.
+ */
+export function keepPlace(media: HTMLMediaElement): () => void {
+  let reached = 0;
+  media.addEventListener("timeupdate", () => {
+    if (!media.seeking) {
+      reached = Math.max(reached, media.currentTime);
+    }
+  });
+  media.addEventListener("seeking", () => {
+    if (Math.abs(media.currentTime - reached) > PLACE_SECONDS) {
+      media.currentTime = reached;
+    }
+  });
+  return () => {
+    reached = 0;
+  };
+}
+
+/**
+ * Settles once the browser has answered for the microphone of each recording
+ * interaction of the question that `element`, media of its content or of its
+ * stimulus, stands at; `undefined` where it has none. A phone lays its own
+ * question over the page, and a recording that is heard once would play under
+ * it.
+ */
+export function microphoneAnswered(
+  element: Element,
+): Promise<unknown> | undefined {
+  const root = element.getRootNode() as Document | ShadowRoot;
+  const item = root instanceof ShadowRoot ? root.host.getRootNode() : root;
+  const recordings = (item as ParentNode)
+    .querySelector('[part="body"]')
+    ?.shadowRoot?.querySelectorAll("provatia-recording-interaction");
+  return recordings === undefined || recordings.length === 0
+    ? undefined
+    : Promise.all(
+        Array.from(recordings, async (recording) => {
+          await customElements.whenDefined(recording.localName);
+          await recording.answered;
+        }),
+      );
+}
+
+/**
+ * Whether `error`, with which a play was rejected, says that the browser
+ * starts no media that no person started.
+ */
+export function isRefusal(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "NotAllowedError";
+}
+
 /** Loads `media` anew, at the place it has reached. */
 export function loadAnew(media: HTMLMediaElement): void {
   const reached = media.currentTime;

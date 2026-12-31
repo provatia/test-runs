@@ -84,12 +84,10 @@ export const PLAYER_STYLES: CSSResultGroup = [
     /* Above what content may lay over the question, with its own styles. */
     [part="header"],
     .bar > [part="toolbar"],
-    .panels,
     [part="footer"] {
       z-index: 1;
     }
-    .bar:not(.top) > [part="toolbar"],
-    .panels {
+    .bar:not(.top) > [part="toolbar"] {
       padding-inline: var(--provatia-semantic-space-inset-region);
     }
     [part="item"],

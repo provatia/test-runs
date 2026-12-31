@@ -11,7 +11,7 @@ On a valid resource link launch by a learner, a user whose roles include the con
 
 #### Scenario: First launch
 - **WHEN** a learner launches a resource link for the first time
-- **THEN** the tool starts an attempt and shows the first item in the player
+- **THEN** the tool starts an attempt and shows the first item in the player, on a page that asks the browser to offer no translation
 
 #### Scenario: Relaunch mid-attempt
 - **WHEN** a learner launches the same resource link while an attempt is open

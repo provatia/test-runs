@@ -7,8 +7,9 @@ use std::time::Duration;
 
 use reqwest::Url;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{AssertSqlSafe, ConnectOptions, PgConnection, PgPool};
+use sqlx::{AssertSqlSafe, ConnectOptions, PgConnection, PgExecutor, PgPool};
 use time::OffsetDateTime;
+use tokio::sync::OnceCell;
 use tokio::time::timeout;
 
 use crate::test_run::TestRun;
@@ -70,6 +71,26 @@ impl TestDatabase {
     /// database cannot be created within the timeouts.
     pub async fn create() -> Self {
         Self::create_owned(false, "").await
+    }
+
+    /// Creates a database with the migrations of the service that this process
+    /// tests, which `migrate` applies to the database at a URL: a copy of one
+    /// that the first test migrates, made in 50 ms where the migrations of the
+    /// assessment platform take 270. That one serves the process to its end,
+    /// and the next run removes it.
+    ///
+    /// # Panics
+    ///
+    /// Panics as [`create`](Self::create) does.
+    pub async fn create_migrated(migrate: impl AsyncFnOnce(&str)) -> Self {
+        static MIGRATED: OnceCell<TestDatabase> = OnceCell::const_new();
+        let migrated = MIGRATED.get_or_init(async || {
+            let database = Self::create().await;
+            migrate(&database.url).await;
+            database
+        });
+        let options = format!(" TEMPLATE {}", migrated.await.name);
+        Self::create_owned(false, &options).await
     }
 
     /// Creates an empty database of `encoding`, PostgreSQL's name of it, and
@@ -393,7 +414,7 @@ pub async fn database_now(pool: &PgPool) -> OffsetDateTime {
         .expect("the database tells the time")
 }
 
-/// Lets `by` pass at once by the clock of the database of `pool`, which
+/// Lets `by` pass at once by the clock of `database`, which
 /// [`TestDatabase::create_with_clock_off`] gave one of its own: for every
 /// session, those that are open and a statement that waits included, while
 /// `now()` of a transaction that is open stays when that began. What a
@@ -403,13 +424,13 @@ pub async fn database_now(pool: &PgPool) -> OffsetDateTime {
 /// # Panics
 ///
 /// Panics if the database has no clock of its own.
-pub async fn pass_time(pool: &PgPool, by: Duration) {
+pub async fn pass_time(database: impl PgExecutor<'_>, by: Duration) {
     let moved = sqlx::query(
         "INSERT INTO test.clock
          SELECT pg_catalog.clock_timestamp(), shift + $1 FROM test.clock ORDER BY since DESC LIMIT 1",
     )
     .bind(by)
-    .execute(pool)
+    .execute(database)
     .await
     .expect("the database has a clock of its own");
     assert_eq!(moved.rows_affected(), 1);

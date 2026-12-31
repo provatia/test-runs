@@ -5,7 +5,7 @@
 
 use provatia_qti::AssessmentTest;
 
-use crate::format_sheet::{CandidateScore, FormatSheet, Reported};
+use crate::format_sheet::{FormatSheet, Reported};
 use crate::package::{COHORT, SCALED};
 
 /// Each outcome of `test`, written from `sheet`, the format sheet at `path`,
@@ -49,19 +49,17 @@ pub(crate) fn problems(path: &str, sheet: &FormatSheet, test: &AssessmentTest) -
     unaccounted.chain(twice).chain(unknown).collect()
 }
 
-/// Each score that a candidate reads by `sheet`, with its JSON Pointer.
-pub(crate) fn read(sheet: &FormatSheet) -> impl Iterator<Item = (String, &CandidateScore)> {
-    let reported = sheet.reported.iter().enumerate();
-    reported.flat_map(|(entry, reported)| {
-        let read = reported.read().iter().enumerate();
-        read.map(move |(index, read)| (format!("/reported/{entry}/read/{index}"), read))
-    })
-}
-
 /// Each outcome that `sheet` names as read, left out, or not reported, with
 /// the JSON Pointer of its name.
 fn named(sheet: &FormatSheet) -> Vec<(String, &str)> {
-    let read = read(sheet).map(|(at, read)| (format!("{at}/outcome"), read.outcome.as_str()));
+    let reported = sheet.reported.iter().enumerate();
+    let read = reported.flat_map(|(entry, reported)| {
+        let read = reported.read().iter().enumerate();
+        read.map(move |(index, read)| {
+            let at = format!("/reported/{entry}/read/{index}/outcome");
+            (at, read.outcome.as_str())
+        })
+    });
     let left_out = sheet.reported.iter().map(|reported| match &**reported {
         Reported::Read { .. } => &[][..],
         Reported::LeftOut { outcomes, .. } => outcomes,

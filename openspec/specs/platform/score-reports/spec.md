@@ -29,7 +29,7 @@ Once `score_reports` is set to `false`, the assessment platform SHALL issue no f
 - **THEN** the report stays issued for the day, is withdrawn within 60 seconds of the correction, and none is issued in its place
 
 ### Requirement: Issuing a report
-In an examination whose `score_reports` is true, the assessment platform SHALL issue one report for each completed attempt of a released entry that is not withdrawn, whose result is `final` and neither cancelled nor open to a choice to cancel it (`specs/platform/results-release` "Cancelling a result"), within 60 seconds of the latest of the release, the result becoming `final`, the end of that choice, and the entry's reinstatement, except for an attempt of "No report of a terminated attempt".
+In an examination whose `score_reports` is true, the assessment platform SHALL issue one report for each completed attempt of a released entry not withdrawn, whose result is `final` and neither cancelled nor open to a choice to cancel it (`specs/platform/results-release` "Cancelling a result"), within 60 seconds of the latest of its release, its becoming `final`, the end of that choice, and the entry's reinstatement, but for "No report of a terminated attempt" and "No report without a score".
 
 #### Scenario: Result released before its mark
 - **WHEN** an entry is released at completion while its essay awaits a mark, and the essay is marked 2 hours later
@@ -53,6 +53,13 @@ A report SHALL hold its number, the organisation's name, the examination's title
 #### Scenario: Report of the subjects a candidate chose
 - **WHEN** a test declares 23 scores for candidates, and a report is issued of a candidate who took 5 of its subjects
 - **THEN** the report holds those five scores, and no line for the other 18
+
+### Requirement: No report without a score
+The assessment platform SHALL issue no report of a result that has a value for none of the outcomes its candidate reads, and SHALL say to the candidate that none is issued for want of a score.
+
+#### Scenario: Report of a result without a score
+- **WHEN** staff go without the ability of a CAT engine from which a released result computes every outcome that its candidate reads
+- **THEN** no report is issued, the candidate reads that none is issued without a score, and the document of the examination's reports lists the entry with "Has no score"
 
 ### Requirement: No report of a terminated attempt
 The assessment platform SHALL issue no report for an attempt that a request of `specs/platform/invigilation` "Terminating an attempt" completed, whatever its release.
@@ -81,7 +88,7 @@ A report number SHALL be 16 symbols of the alphabet of access codes (`specs/plat
 - **THEN** the lookup returns that report
 
 ### Requirement: Signed statement of a report
-Each report SHALL carry a JSON Web Signature in its compact serialisation (RFC 7515, section 7.1), with the algorithm `Ed25519` (RFC 9864, section 2.2), under the organisation's current report key, whose `kid` header names that key and whose payload holds the report's number, the examination's identifier and title, the candidate's name, the entry number, the completion date, the time of issue, and the identifier, label, value, and maximum of each outcome the report shows.
+Each report SHALL carry a JSON Web Signature in its compact serialisation (RFC 7515, section 7.1), with the algorithm `Ed25519` (RFC 9864, section 2.2), under the organisation's current report key, whose `kid` header names that key and whose payload holds the report's number, the examination's identifier and title, the candidate's name, the entry number, the completion date, the time of issue, and the identifier, label, value, and range of each outcome the report shows.
 
 #### Scenario: Value changed in the statement
 - **WHEN** a person changes, each in its own copy of a report's signature, `SCORE` from 412 to 482, its maximum from 550 to 450, and the examination's title from "Tryout SKD 3" to "SKD CPNS 2027"
@@ -92,7 +99,7 @@ A report's QR code SHALL hold, at the error correction level M, the address of i
 
 #### Scenario: Report verified offline
 - **WHEN** a reader decodes the QR code of a report and verifies the signature in its fragment against the key its `kid` names in the organisation's published keys
-- **THEN** the signature is valid, and its payload holds the number, the examination's title, the name, the entry number, the date, and the labels, values, and maxima the printed report shows
+- **THEN** the signature is valid, and its payload holds the number, the examination's title, the name, the entry number, the date, and the labels, values, and ranges the printed report shows
 
 ### Requirement: Report whose statement a QR code cannot hold
 Where the address of "QR code of a report" is longer than 2,331 bytes, the most a QR code holds in byte mode at level M (DENSO WAVE, "Information capacity and versions of QR Code", version 40, read on 2026-12-19), the QR code SHALL hold the address without the fragment, and the report SHALL say that it is verified on its lookup page.
@@ -150,10 +157,17 @@ When a value, a label, or a range that an issued report holds changes, by a mark
 
 #### Scenario: Label corrected
 - **WHEN** an examination is rescored with a version of its test that labels the outcome `SCALED` "Skor TOEFL ITP" in place of "Skor", and changes no score
-- **THEN** within 60 seconds each issued report that shows `SCALED` is withdrawn, and the one issued in its place has the new label
+- **THEN** each issued report that shows `SCALED` stays issued until the rescoring has ended, and within 60 seconds after that it is withdrawn, and the one issued in its place has the new label
 
 #### Scenario: Rescoring that changes no value of the report
 - **WHEN** a rescoring changes an item's outcome `RAW` that the examination does not give its candidates, and no value a report shows
+- **THEN** every report keeps its number
+
+### Requirement: Report of a result that is final no more
+Where the result of an issued report is `final` no more, since a mark of it was let go or its cohort scores count no more (`specs/platform/cohort-scoring` "Cohort scores that count no more"), the assessment platform SHALL withdraw the report within 60 seconds, and SHALL issue another once the result is `final`. While the examination is rescored or its cohort scores are computed, it SHALL leave each report as it is, so that one whose values these leave keeps its number.
+
+#### Scenario: Cohort scores computed again to the same values
+- **WHEN** an administrator has the cohort scores of an examination computed again whose released results are issued as reports, and no score changes
 - **THEN** every report keeps its number
 
 ### Requirement: Report of a renamed organisation
@@ -194,7 +208,7 @@ The assessment platform SHALL erase the reports of an attempt when its candidate
 - **THEN** the assessment platform answers 404
 
 ### Requirement: Report downloaded by its candidate
-An entry token of a released entry SHALL download each report issued for the entry, as a PDF document of one A4 page holding the report's values, its number, and its QR code. Its candidate SHALL find the download on the page of `specs/platform/candidate-interface` "Released result", beside the result of each attempt that has a report, and beside one that has none the reason: that a report is issued once the result is final, or that the attempt was terminated.
+An entry token of a released entry SHALL download each report issued for the entry, as a PDF document of one A4 page holding the report's values, its number, and its QR code. Its candidate SHALL find the download on the page of `specs/platform/candidate-interface` "Released result", beside each final result that has a report, and beside any other the reason for none: that a report is issued once the result is final, or that the attempt was terminated.
 
 #### Scenario: Report downloaded
 - **WHEN** a candidate of an examination whose results are issued as reports enters the access code after the release and downloads the report
@@ -254,11 +268,15 @@ A request with `results:read` SHALL download the issued reports of a published o
 - **THEN** the first download begins, the second is refused with 422 and `too_many_reports`, and the third holds the report of the room
 
 ### Requirement: Candidates without a report listed
-Before the reports, the document of an examination or of a room SHALL list each of its entries that has none, by its number and its candidate's name and reference, with the reason: withdrawn, no attempt, still writing, ended for misconduct, cancelled by the candidate, not final yet, not released, not issued yet, or with letters that cannot be printed. It SHALL leave out an entry without an attempt in a room that no assignment of the staff member covers.
+Before the reports, the document of an examination or of a room SHALL list each of its entries that has none, by its number and its candidate's name and reference, with the reason: withdrawn, no attempt, still writing, ended for misconduct, cancelled by the candidate, not final yet, not released, not issued yet, without a score, or with letters that cannot be printed. It SHALL leave out an entry without an attempt in a room that no assignment of the staff member covers.
 
 #### Scenario: Candidates who have none
 - **WHEN** a staff member downloads in Indonesian the reports of an examination in which the entry 1 made no attempt, and the attempt of the entry 7 awaits a mark
 - **THEN** the first page lists 1 with "Tidak mengerjakan" and 7 with "Belum final", each with its candidate's name and reference, and neither has a page
+
+#### Scenario: Cohort score that counts no more
+- **WHEN** a staff member downloads in Indonesian the reports of an examination in which the entry 9 is released and has no report, while its cohort scores count no more (`specs/platform/cohort-scoring`)
+- **THEN** the first page lists 9 with "Belum final"
 
 #### Scenario: Absent candidate of another room
 - **WHEN** a staff member with the roles `invigilator` and `results`, assigned to the room "Lab 2" alone, downloads the reports of an examination in whose room "Lab 3" the result of one candidate is not released, and the others, one of them withdrawn, made no attempt

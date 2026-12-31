@@ -9,8 +9,8 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 use utoipa::ToSchema;
 
-use super::qti_document::{PlacedSet, extents};
-use super::{Assembly, PartSection};
+use super::Assembly;
+use super::qti_document::{PlacedSet, extents, titles};
 use crate::id::TestId;
 
 /// What the papers of a test are worth, each the most points to reach with
@@ -71,17 +71,12 @@ impl PaperPoints {
         maxima: &[Option<f64>],
     ) -> Option<Self> {
         let mut maxima = maxima.iter().copied();
-        let mut placed = sets.iter().map(|set| &set.stored.question_set.title);
         let (mut least, mut most, mut unequal) = (Vec::new(), Vec::new(), Vec::new());
-        for (section, (items, select)) in assembly.sections().zip(extents(assembly, sets)) {
-            let title = match section {
-                PartSection::Stated(section) => &section.title,
-                PartSection::QuestionSet(_) => placed.next()?,
-            };
+        for (title, (items, select)) in titles(assembly, sets).zip(extents(assembly, sets)) {
             let (fewest, greatest) = worth(maxima.by_ref().take(items), select)?;
             if fewest.total_cmp(&greatest).is_ne() {
                 unequal.push(UnequalSection {
-                    title: title.clone(),
+                    title: title.to_owned(),
                     select: select.unwrap_or(items),
                     items,
                 });

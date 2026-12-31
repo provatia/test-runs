@@ -165,10 +165,14 @@ pub(crate) struct ScoresShown {
 }
 
 impl Assembly {
-    /// Whether candidates read a score of `each` of it.
-    pub(crate) fn shows(&self, each: ShownEach) -> bool {
+    /// Whether candidates read the score of `section`, a section of it: with
+    /// those of all sections, or since it has a least score of its own, which
+    /// may fail whoever reaches that of the test.
+    pub(super) fn shows_score_of(&self, section: &PartSection) -> bool {
         let shown = self.scores_shown.as_ref();
-        shown.is_some_and(|shown| shown.each == Some(each))
+        shown.is_some_and(|shown| {
+            shown.each == Some(ShownEach::Section) || section.pass_score().is_some()
+        })
     }
 
     /// Whether the test or a section of it has a least score.
@@ -272,9 +276,11 @@ impl Rules {
 /// together, before those of the next.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct AssemblyPart {
-    /// Its title.
-    #[schema(min_length = 1, max_length = 200)]
-    pub(crate) title: String,
+    /// Its title, where it has one of its own; the test titles it by those of
+    /// its sections otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false, min_length = 1, max_length = 200)]
+    pub(crate) title: Option<String>,
     /// Its QTI identifier, which names the outcome of its score; one the
     /// assessment platform generates, unique within the test, when absent
     /// from a request, and always present in a response.

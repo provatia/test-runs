@@ -198,14 +198,7 @@ async fn a_copy_waits_for_no_release_of_an_absent_candidate_or_of_a_cancelled_re
     let (token, attempt) = taken_attempt(&published, &entry_token).await;
     end(&token, &attempt).await;
     published.completed(1).await;
-    let choice = format!("/v1/entry/attempts/{attempt}/choice");
-    let cancelled = published
-        .instance
-        .request(Method::POST, &choice)
-        .bearer_auth(&entry_token)
-        .json(&json!({ "choice": "cancelled" }))
-        .send_checked()
-        .await;
+    let cancelled = published.choose(&entry_token, &attempt, "cancelled").await;
     assert_eq!(cancelled.status(), StatusCode::OK, "{}", cancelled.text());
     let closed = published.close().await;
     assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());

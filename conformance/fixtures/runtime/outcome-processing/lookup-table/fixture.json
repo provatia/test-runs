@@ -13,13 +13,6 @@
       "quote": "An interpolationTable transforms a source float (or integer) by finding the first interpolationTableEntry with a sourceValue that is less than or equal to (subject to includeBoundary) the source value. For example, an interpolation table can be used to map a raw numeric score onto an identifier representing a grade. It may also be used to implement numeric transformations such as those from a simple raw score to a value on a calibrated scale."
     }
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

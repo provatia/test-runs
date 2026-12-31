@@ -31,7 +31,7 @@ import { type Block, blockOf, isChosen, unreadOf } from "./blocks.ts";
 import { headsAnswers, type Keys } from "./keys.ts";
 import { isExplanation, type Line, lineOf, linesOf } from "./lines.ts";
 import { LOST_PICTURE } from "./marks.ts";
-import { CROSSES, LETTERED, TICKS } from "./options.ts";
+import { CROSSES, FIRST_OPTION, LETTERED, TICKS } from "./options.ts";
 import { blocksOfRows, onLines, rowsOf } from "./rows.ts";
 import {
   isJudging,
@@ -73,6 +73,7 @@ function begun({ words, number, rest, options, table }: Line): Reading {
     table,
     answers: [],
     step: number === undefined || !isText ? undefined : lineOf(rest).counted,
+    hasUnread: FIRST_OPTION.test(words),
   };
 }
 
@@ -281,9 +282,9 @@ function areOfText(keys: Keys["keys"], current: Reading | undefined): boolean {
 
 /**
  * Takes each of `keys` as the answer of the one of `questions` with its number,
- * and returns the others. One that is of none of them, or of two, is not
- * matched by its place, since that is of another question where one was not
- * read.
+ * and returns the others. One that is of none of them, of two, or of one whose
+ * options are not read, is not matched by its place, since that is of another
+ * question where one was not read.
  */
 function answerBy(
   keys: Keys["keys"],
@@ -293,7 +294,7 @@ function answerBy(
     const [question, ...others] = questions.filter(
       (each) => each.number === number,
     );
-    if (question === undefined || others.length > 0) {
+    if (question === undefined || others.length > 0 || !isChosen(question)) {
       return true;
     }
     question.answers.push(stated);
@@ -332,8 +333,9 @@ function blocksOfLines(text: string): readonly Block[] {
   let areKeyed = false;
   const end = () => {
     if (reading !== undefined) {
+      const { number, hasUnread = false } = reading;
       read.push(reading);
-      if (isChosen(reading)) {
+      if (isChosen(reading) || (number !== undefined && hasUnread)) {
         asked = areKeyed ? [] : asked;
         asked.push(reading);
         areKeyed = false;
@@ -468,7 +470,9 @@ function blocksOfLines(text: string): readonly Block[] {
     } else if (reading.ending !== undefined) {
       explain(reading, line);
     } else {
-      reading.step = line.counted ?? reading.step;
+      const isUnread = FIRST_OPTION.test(words);
+      reading.hasUnread ||= isUnread;
+      reading.step = isUnread ? undefined : (line.counted ?? reading.step);
       reading.text.push(words);
     }
   }

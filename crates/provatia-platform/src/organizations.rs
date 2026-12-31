@@ -355,6 +355,18 @@ pub(crate) async fn api_credential(
         .ok_or_else(|| CredentialError::Unreadable)
 }
 
+/// The identifier of every organisation, read by `transaction`, which acts for
+/// the directory.
+pub(crate) async fn list_ids(
+    transaction: &mut PgConnection,
+) -> Result<Vec<OrganizationId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT organization_id FROM organization_directory ORDER BY organization_id",
+    )
+    .fetch_all(transaction)
+    .await
+}
+
 /// Every organisation, the earliest created first.
 ///
 /// # Errors

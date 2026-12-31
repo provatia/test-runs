@@ -8,6 +8,7 @@ test.each([
   "conformance/validate-documents.sh",
   "packages/player/scripts/serve-page.ts",
   "scripts/bundles/compress.ts",
+  "scripts/generate-api-types.ts",
   "scripts/lib/authenticator-code.ts",
   "scripts/test-gallery.sh",
   "scripts/test-gallery.sh packages/player-components --config",

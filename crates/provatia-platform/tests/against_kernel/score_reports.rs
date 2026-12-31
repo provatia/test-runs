@@ -22,8 +22,7 @@ use crate::instance::{SendChecked, Served, sealing_key};
 use crate::lost_key::run;
 use crate::moves::move_entry;
 use crate::organizations::{rename, the_organization};
-use crate::result_documents::document;
-use crate::score_board::{board, choose, ended};
+use crate::score_board::{board, ended};
 use crate::support::{EXECUTABLE, OTHER_KEY};
 use crate::support::{
     Published, SUBJECTS_TAKEN, Unserved, access_codes, chosen_subjects, end, essay_package,
@@ -122,8 +121,6 @@ async fn a_score_named_by_a_whole_page_of_text_is_read_by_its_beginning() {
         assert_eq!(outcomes[0]["label"], label, "{outcomes}");
     }
     assert_eq!(exported.columns([label.as_str()]).len(), 1);
-    let document = document(&published, &published.session, &attempt).await;
-    assert!(document.contains(&format!(r#"interpretation="{whole}""#)));
 }
 
 /// platform/score-reports#Report of the subjects a candidate chose
@@ -149,7 +146,7 @@ async fn a_report_holds_the_scores_that_hold_a_value_of_more_than_twenty_declare
 
 /// The reports of each entry of `published`, by entry, as an
 /// administrator lists its results.
-async fn listed(published: &Published, administrator: &str) -> Vec<(String, Value)> {
+pub(crate) async fn listed(published: &Published, administrator: &str) -> Vec<(String, Value)> {
     let results = published
         .instance
         .read(
@@ -498,18 +495,8 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     published.mark_essays(1).await;
     let first = issued(&published, &administrator, entry).await;
 
-    // Read from the database: no endpoint says that the reports a rescoring
-    // queued were checked.
-    let pool = &published.instance.database.pool;
     crate::rescoring::rescore_essay(&published, &administrator, 10).await;
-    within(ISSUED_WITHIN, || async {
-        let due: i64 = sqlx::query_scalar("SELECT count(*) FROM due_reports")
-            .fetch_one(pool)
-            .await
-            .expect("the reports due");
-        due == 0
-    })
-    .await;
+    all_checked(&published).await;
     let kept = listed(&published, &administrator).await;
     assert_eq!(kept[0].1.as_array().map(Vec::len), Some(1));
     assert_eq!(kept[0].1[0]["number"], first.as_str());
@@ -641,18 +628,20 @@ async fn checked_with(published: &Published, score_reports: bool) {
         .change(&json!({ "score_reports": score_reports }))
         .await;
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
-    let started = std::time::Instant::now();
-    loop {
+    all_checked(published).await;
+}
+
+/// Waits until no report of `published` is still to be checked, which no
+/// endpoint says.
+pub(crate) async fn all_checked(published: &Published) {
+    within(ISSUED_WITHIN, || async {
         let due: i64 = sqlx::query_scalar("SELECT count(*) FROM due_reports")
             .fetch_one(&published.instance.database.pool)
             .await
             .expect("the reports to check");
-        if due == 0 {
-            return;
-        }
-        assert!(started.elapsed() < Duration::from_secs(60), "{due} due");
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+        due == 0
+    })
+    .await;
 }
 
 /// platform/score-reports#Organisation renamed after the report
@@ -1107,7 +1096,10 @@ async fn a_second_result_is_no_report_until_its_candidate_keeps_it() {
     let administrator = published.session.clone();
     let entry = published.entry();
     let (entry_token, first) = ended(&published, 0, true).await;
-    choose(&published, &entry_token, &first, "kept").await;
+    published
+        .choose(&entry_token, &first, "kept")
+        .await
+        .json_with(StatusCode::OK);
     let number = issued(&published, &administrator, entry).await;
 
     let (entry_token, second) = ended(&published, 0, false).await;
@@ -1116,7 +1108,10 @@ async fn a_second_result_is_no_report_until_its_candidate_keeps_it() {
     let before = reports_once(&published, &administrator, entry, |_| true).await;
     let numbers: Vec<&Value> = before.iter().map(|report| &report["number"]).collect();
     assert_eq!(numbers, [number.as_str()], "before the choice");
-    choose(&published, &entry_token, &second, "kept").await;
+    published
+        .choose(&entry_token, &second, "kept")
+        .await
+        .json_with(StatusCode::OK);
     let kept = reports_once(&published, &administrator, entry, |reports| {
         reports.len() == 2
     })
@@ -1136,7 +1131,10 @@ async fn a_second_result_not_chosen_by_the_close_is_a_report_from_it() {
     let administrator = published.session.clone();
     let entry = published.entry();
     let (entry_token, first) = ended(&published, 0, true).await;
-    choose(&published, &entry_token, &first, "kept").await;
+    published
+        .choose(&entry_token, &first, "kept")
+        .await
+        .json_with(StatusCode::OK);
     issued(&published, &administrator, entry).await;
     ended(&published, 0, false).await;
     crate::support::work_done(&published.instance, "reports").await;

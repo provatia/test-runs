@@ -69,7 +69,7 @@ fn distinct_names(count: usize, width: u32) -> String {
 async fn what_staff_send_export_and_have_computed_takes_no_more_memory_than_stated() {
     imports_of_candidate_records().await;
     pictures_of_questions().await;
-    results_as_qti_documents().await;
+    results_as_answers().await;
     results_as_a_table().await;
     reports_in_one_document().await;
     cohort_scores().await;
@@ -169,34 +169,37 @@ async fn pictures_of_questions() {
     assert!(peak < 160 * MIB, "three pictures took {} MiB", peak / MIB);
 }
 
-/// The archive of the documents of 100 attempts and of 1,000, each of an
-/// answer of 20 kB that no compression shortens much, sent to a client that
-/// keeps none of it.
-async fn results_as_qti_documents() {
-    let mut state = 1_u32;
-    let written: String = (0..20_000)
-        .map(|_| {
-            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            char::from(b'0' + u8::try_from((state >> 24) % 75).expect("a letter"))
-        })
-        .filter(|letter| *letter != '\\')
-        .collect();
-    let essay = json!({
+/// The answers of 100 attempts and of 1,000, each of 20 kB, sent to a client
+/// that keeps none of them.
+async fn results_as_answers() {
+    let key = json!({
         "key": "ESSAY", "item": "itm_01m92px12qfcma3avvey6jgs5a",
-        "responses": { "RESPONSE": { "base": { "string": written } } },
+        "responses": { "RESPONSE": { "base": { "string": "a".repeat(20_000) } } },
     });
+    let answered = answer(
+        "AttemptAnswers",
+        json!({ "answers": [{
+            "key": key["key"], "item": key["item"], "title": "Essay", "number": 1,
+            "version": 1, "opened": true,
+        }] }),
+    );
     let result = answer(
         "AttemptResult",
         json!({
             "attempt": "att_01m92px12qfcma3avvey6jgs5a", "status": "final",
             "revised_at": "2027-01-11T09:41:07Z", "completed_at": "2027-01-11T09:41:07Z",
-            "items": [essay],
+            "items": [key],
         }),
     );
-    let kernel = kernel_with_results(get(async |query| final_results(query, |_| 4.0)))
-        .route("/v1/attempts/{attempt}/result", served(&result));
+    let kernel = Router::new()
+        .route("/v1/attempts/{attempt}/result", served(&result))
+        .route("/v1/attempts/{attempt}/result/answers", served(&answered))
+        .route(
+            "/v1/content/{item}/versions/{version}",
+            get(async || "<qti-assessment-item/>"),
+        );
     let [(few, _), (many, sent)] =
-        exports_of(kernel, "results/documents", None, [(1, 100), (2, 1_000)]).await;
+        exports_of(kernel, "results/answers", None, [(1, 100), (2, 1_000)]).await;
     assert!(sent > 10_000 * 1_000, "{sent} bytes");
     assert!(
         many < few + MIB / 2,

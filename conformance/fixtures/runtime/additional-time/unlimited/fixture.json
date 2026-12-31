@@ -28,13 +28,7 @@
   ],
   "interpretations": ["INT-024", "INT-065"],
   "scenarios": ["qti/test-processing#Unlimited time"],
-  "subject": {
-    "test": "test.xml",
-    "pnp": "pnp.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "test": {
         "remaining": {

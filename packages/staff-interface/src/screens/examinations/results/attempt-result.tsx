@@ -7,6 +7,7 @@ import type {
   ExaminationInFull,
   ResultOfOneAttempt,
   Scope,
+  Test,
 } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
@@ -19,6 +20,7 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
 import { localTimeZone } from "../../../time/time-zone.ts";
+import { offeredPath } from "../offered.ts";
 import { CutShort } from "./cut-short.tsx";
 import { AwaitedScores } from "./engine-outcomes.tsx";
 import { History } from "./history.tsx";
@@ -57,6 +59,15 @@ export function AttemptResult({
     { isAside: true },
   );
   const { value: held } = reading;
+  const readsTest =
+    scopes.includes("examinations:read") &&
+    (scopes.includes("content:read") || scopes.includes("examinations:write"));
+  const { value: test, refusal: unread = reading.refusal } = useLoaded<Test>(
+    readsTest && held !== undefined && result !== undefined
+      ? offeredPath(held.test, result.test_version)
+      : undefined,
+    { isAside: true },
+  );
   const parent = {
     to: `/examinations/${examination}/results`,
     title: result?.examination_title ?? words.title,
@@ -65,7 +76,14 @@ export function AttemptResult({
     return <UnreadPage title={words.title} parent={parent} refusal={refusal} />;
   }
   const read = { tag, renew };
-  const scores = { result, read, examination: held, scopes, onChanged: reload };
+  const scores = {
+    result,
+    read,
+    examination: held,
+    test,
+    scopes,
+    onChanged: reload,
+  };
   return (
     <Page
       title={result.name}
@@ -79,12 +97,18 @@ export function AttemptResult({
                 ? []
                 : [`${words.statuses[result.status]}.`]),
               words.completed(shownMoment(result.completed_at, language)),
-              result.released_at === undefined
-                ? words.notReleased
-                : words.releasedAt(shownMoment(result.released_at, language)),
+              result.status === "cancelled"
+                ? words.neverReleased
+                : result.released_at === undefined
+                  ? words.notReleased
+                  : words.releasedAt(shownMoment(result.released_at, language)),
             ].join(" ")}
           </p>
-          <CutShort result={result} scopes={scopes} />
+          <CutShort
+            result={result}
+            test={test}
+            isAwaited={readsTest && test === undefined && unread === undefined}
+          />
         </>
       }
       actions={

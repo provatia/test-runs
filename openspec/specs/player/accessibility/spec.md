@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the accessibility of the player's own interface and how the supports of a candidate's PNP document are delivered by the player, by content, or by tools the host supplies.
+Defines the accessibility of the player's own interface and how the supports of a candidate's PNP document are delivered by the player or by content.
 
 ## Requirements
 
@@ -40,10 +40,6 @@ The player SHALL make every standard interaction and every control of its own op
 - **WHEN** a screen reader user moves to the control that undoes a pair of an associate or a graphic associate interaction
 - **THEN** the control is announced with both choices of the pair, joined by a word of the player's language, so that two choices of several words stay apart
 
-#### Scenario: Question after an answer confirmed by the keyboard
-- **WHEN** a candidate confirms a final answer by the keyboard, goes on to the next question, and presses Tab on the control before it
-- **THEN** the focus is on the first option of the next question
-
 #### Scenario: Question after a highlight taken off by the keyboard
 - **WHEN** a candidate takes off the highlight of "two moons" by the keyboard, and then presses Tab on the control before the question
 - **THEN** the focus is on the first control of the question, as the highlight of "Mars" before those words
@@ -73,10 +69,6 @@ In content in English or Indonesian, the name of a control, a message, and read-
 #### Scenario: Letter of another alphabet put on a picture
 - **WHEN** a screen reader user has placed the choices v and 𝐯 of a graphic gap match interaction, in English, on two hotspots, and takes the second out
 - **THEN** the hotspots, which show "v" and "𝐯", are announced with "v" and "bold v", and the message says that "bold v" is taken out
-
-#### Scenario: Final answer that differs by the alphabet of a letter
-- **WHEN** a candidate chooses 𝐯 beside v, in English, in an item whose first option chosen is its final answer
-- **THEN** the control that confirms it is named "Confirm “bold v” as your final answer"
 
 #### Scenario: Letter of another alphabet read aloud
 - **WHEN** a candidate has the text "the speed 𝐯, of length v" read aloud, in English and in Indonesian
@@ -329,11 +321,15 @@ When `long-description` is active, the player SHALL expose the content of a `lon
 - **THEN** "A bar chart of rainfall by month" is shown beside the image and exposed to assistive technology
 
 ### Requirement: Display chosen by the candidate
-Where the PNP document activates or offers `magnification`, `text-appearance`, `high-contrast`, or `invert-display-polarity`, the player SHALL offer one control, "Display", in which the candidate chooses the size, the colours, and, where the document gives `text-appearance` any, its fonts and spacing, at any time while a question is shown. A choice SHALL show in the question at once, with the control still open, and each of the three as they are without a support SHALL be one press away.
+Where the PNP document activates or offers `magnification`, `text-appearance`, `high-contrast`, or `invert-display-polarity`, the player SHALL offer one control, "Display", in which the candidate chooses the size, the colours, and, where `text-appearance` has any, its fonts and spacing, while a question is shown. A choice SHALL show in the question at once, with the control still open, and SHALL interrupt nothing there. Each of the three as without a support SHALL be one press away.
 
 #### Scenario: Size and colours chosen
 - **WHEN** a candidate whose PNP document offers `text-appearance` without settings opens "Display" and chooses 150 % and "Yellow on blue"
 - **THEN** the question behind it is shown at 1.5 times its size, in yellow on dark blue, before the candidate closes it
+
+#### Scenario: Size chosen while a recording plays
+- **WHEN** a candidate plays a recording that may be heard once, and chooses 150 % while it plays
+- **THEN** the recording plays on, and counts one play
 
 #### Scenario: Support turned off again
 - **WHEN** the PNP document offers `text-appearance` with a font size of 18 points and a background colour, and a candidate chooses them, and then 100 % and "Standard"
@@ -505,7 +501,7 @@ When answer masking is active, the player SHALL hide each choice of a choice int
 - **THEN** the portable custom interaction is shown unmasked
 
 ### Requirement: Read-aloud
-Read-aloud is active while `spoken` is active with the `reading-type` `computer-read-aloud`; the player SHALL then read content aloud through the browser's speech synthesis, at the PNP document's `speech-rate` relative to its default of 180, and its `pitch` and `volume` relative to their defaults of 0.5. With the `reading-type` `screen-reader`, the default of the PNP XSD, the player SHALL synthesise no speech and offer no read-aloud control, leaving speech to the candidate's screen reader.
+Read-aloud is active while `spoken` is active with the `reading-type` `computer-read-aloud`; the player SHALL then read content aloud through the browser's speech synthesis, at the PNP document's `speech-rate` relative to its default of 180, its `pitch` relative to that of 0.5, and its `volume`. With the `reading-type` `screen-reader`, the default of the PNP XSD, the player SHALL synthesise no speech and offer no read-aloud control, which leaves speech to the screen reader.
 
 #### Scenario: Rate and volume
 - **WHEN** the PNP document sets the `reading-type` `computer-read-aloud`, `speech-rate` 270, and `volume` 0.8, and the candidate has a prompt read aloud
@@ -522,6 +518,13 @@ Read-aloud is active while `spoken` is active with the `reading-type` `computer-
 #### Scenario: Spoken through the screen reader
 - **WHEN** the PNP document activates `spoken` with no `reading-type`
 - **THEN** the player offers no read-aloud control and passes no text to speech synthesis
+
+### Requirement: Voice for the language read aloud
+Where the device lists voices and none in the language of a text, read-aloud SHALL NOT have the text read by a voice of another, and SHALL say beside its control that the device has no voice for that language, by its name in the language of the interface, and to tell whoever gave the test. It SHALL say so too where speech synthesis reports that it has no voice, and SHALL go on with the texts it has a voice for.
+
+#### Scenario: No voice for the language
+- **WHEN** a candidate has a question read aloud whose text is in Indonesian and whose option "Mars" is in English, on a device with English voices alone
+- **THEN** speech synthesis receives "Mars" alone, and "This device has no voice for Indonesian. Tell whoever gave you the test." stands beside the control
 
 ### Requirement: Text read aloud
 Read-aloud SHALL read what is shown in reading order and in its language, each block of text, cell of a table, and choice by itself, and the options of an inline choice where it stands in the text. It SHALL speak the alternative text of an image, the `alttext` of a formula, and the `aria-label` of a part of a line in their place. In a text in English or Indonesian it SHALL say a formula without `alttext`, a superscript, and a subscript in words.
@@ -637,42 +640,8 @@ When the PNP document's `captions` support is active, the player SHALL show the 
 - **WHEN** the PNP document prohibits `captions`, and an item holds a video with an English caption track
 - **THEN** the video is shown, and neither its controls nor those of a media interaction offer the captions
 
-### Requirement: Tools are supplied by the host
-The player SHALL announce to the host page the companion materials content declares and the on-screen tools the PNP document activates or offers (calculator, dictionary, thesaurus, homophone checker, spell-checker, outliner, visual organiser, peer interaction), with the `calculator-type` the PNP document gives `calculator-on-screen`, SHALL provide a slot in its layout for each tool the host supplies, and SHALL implement none of these tools. It SHALL supply note-taking itself.
-
-#### Scenario: Scientific calculator declared by an item
-- **WHEN** the current item's companion materials declare a scientific calculator
-- **THEN** the player dispatches an event naming that tool and shows the element the host assigns to the tool's slot
-
-#### Scenario: Calculator from the PNP document
-- **WHEN** the PNP document activates `calculator-on-screen` with the `calculator-type` `scientific` at initialisation
-- **THEN** the player dispatches an event naming the calculator and the type `scientific` when the attempt loads
-
-#### Scenario: No tool supplied by the host
-- **WHEN** content declares a calculator and the host assigns nothing to its slot
-- **THEN** the item is shown without a calculator
-
-#### Scenario: Note-taking supplied by the player
-- **WHEN** the PNP document activates `note-taking-on-screen` at initialisation
-- **THEN** the player dispatches no event naming note-taking, and the candidate can write a note on a highlight when the first item is shown
-
-### Requirement: Tools withdrawn
-The player SHALL tell the host page when a tool it announced under "Tools are supplied by the host" no longer applies, as a companion material of an item the candidate has left, or any tool once the player shows the attempt no longer, and SHALL then show nothing in that tool's slot. A companion material whose asset URLs alone change, as when the kernel renews their grant, SHALL stay announced, and the player SHALL give the host its new URLs.
-
-#### Scenario: Asset URLs of a companion material renewed
-- **WHEN** the item on screen declares a digital material whose file the kernel serves, and the player retrieves the item again with a renewed grant in the file's URL
-- **THEN** the player withdraws nothing, and dispatches an event carrying the digital material with the new URL
-
-#### Scenario: Companion material withdrawn
-- **WHEN** the candidate moves from an item whose companion materials declare a scientific calculator to an item that declares none
-- **THEN** the player dispatches an event withdrawing the calculator and no longer shows the element the host assigned to its slot
-
-#### Scenario: Tools of an attempt that is closed
-- **WHEN** the host page gives the player no candidate session token any more, after the player announced a calculator
-- **THEN** the player tells the host page that the calculator is withdrawn
-
 ### Requirement: Browser spell checking
-The player SHALL let the browser check and correct spelling in text entry and extended text interactions only while `spell-checker-on-screen` is active, beside the spell-checker "Tools are supplied by the host" announces, and SHALL otherwise give each such field `spellcheck="false"` and `autocorrect="off"`: without `autocorrect="off"`, the HTML Standard lets a browser correct spelling as the candidate types (section 6.8.8, "Autocorrection").
+The player SHALL let the browser check and correct spelling in text entry and extended text interactions only while `spell-checker-on-screen` is active, and SHALL otherwise give each such field `spellcheck="false"` and `autocorrect="off"`: without `autocorrect="off"`, the HTML Standard lets a browser correct spelling as the candidate types (section 6.8.8, "Autocorrection").
 
 #### Scenario: Spell checking prohibited
 - **WHEN** the PNP document prohibits `spell-checker-on-screen`

@@ -97,7 +97,7 @@ const PRESSES: Readonly<Record<string, readonly Press[]>> = {
     { key: "Tab", spoken: /^Io toggle button/ },
     {
       key: "Tab",
-      spoken: /^Remove Mars with Phobos button list Your pairs 1 item/,
+      spoken: /^Remove Mars with Phobos button list Pairs 1 item/,
     },
   ],
   MATCH: [
@@ -210,7 +210,7 @@ const PRESSES: Readonly<Record<string, readonly Press[]>> = {
     { key: "Space" },
     {
       key: "Tab",
-      spoken: /^Remove Mercury with Mars button list Your pairs 1 item/,
+      spoken: /^Remove Mercury with Mars button list Pairs 1 item/,
     },
   ],
   GRAPHIC_GAP_MATCH: [

@@ -8,11 +8,7 @@
       "quote": "Sub-sections always count as 1, regardless of how many child elements they have and whether or not they are visible."
     }
   ],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
     "seed": 2
   },
   "steps": [

@@ -13,8 +13,8 @@ use axum::Json;
 use axum::extract::State;
 use provatia_api::{InvalidField, Members, RequestError, fingerprint};
 use provatia_kernel_client::{
-    CatEngineCredentials, Client, ContentDescription, CreateDelivery, DeliveryId, ProblemCode,
-    ReviewPolicy, SafeExamBrowser,
+    CatEngineCredentials, Client, ContentDescription, CreateDelivery, DeliveryId, DescribedItem,
+    ProblemCode, ReviewPolicy, SafeExamBrowser,
 };
 use provatia_service::sealing::SealingKeys;
 use sqlx::PgConnection;
@@ -221,7 +221,6 @@ impl Examination {
             review_policy: Some(ReviewPolicy::None),
             ends_at: settings.window.ends_at(),
             end_waits_for_answers: Some(settings.end_waits_for_answers),
-            answers_final_when_chosen: Some(settings.answers_final_when_chosen),
             time_warning_minutes: Some(settings.time_warning_minutes.unsigned_abs()),
             break_seconds: settings
                 .break_minutes
@@ -372,8 +371,7 @@ pub(crate) async fn publish(
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     let password = quit_password(&mut transaction, &state, organization, &draft).await?;
     transaction.commit().await?;
-    let of = (organization, &draft);
-    let described = refuse_unfit(&state, &client, of, &settings).await?;
+    let described = refuse_unfit(&client, &draft, &settings).await?;
     let configuration = configuration_of_keys(&state, &draft, &described, password.as_deref())?;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let test = draft.settings.test;
@@ -434,38 +432,27 @@ pub(crate) async fn publish(
     .await
 }
 
-/// Refuses to publish `draft`, of `organization`, whose tenant `client`
-/// asks, while an outcome of its test, or of an item of it, is scored outside
-/// the kernel and nothing would score it; or while its settings, or the
+/// Refuses to publish `draft`, whose organisation's tenant `client` asks,
+/// while an outcome of its test, or of an item of it, is scored outside the
+/// kernel and nothing would score it; or while its settings, or the
 /// additional seconds, context values, or scores `settings` of one of its
 /// entries, name what its test does not hold, as when its test changed after
 /// they were given, each named as `/entries/{entry}/context_values/X`. A
 /// change of the settings or of the test meanwhile is checked as it is made.
 /// Returns the description of the test version.
 async fn refuse_unfit(
-    state: &ApiState,
     client: &Client,
-    (organization, draft): (OrganizationId, &Examination),
+    draft: &Examination,
     settings: &[EntrySettings],
 ) -> Result<ContentDescription, ApiError> {
     let (test, version) = draft.settings.tested();
-    let failed = |error| kernel::failure(&error);
     // Read apart from the descriptions the instance keeps, which those that
     // read results fill.
     let described = client
         .describe_content_version(&test, version)
         .await
-        .map_err(failed)?;
-    let pinned = client.get_content_as_of(&test, version);
-    let pinned = pinned.await.map_err(failed)?.items;
-    let pinned = pinned
-        .into_iter()
-        .flatten()
-        .map(|pinned| (pinned.item, pinned.version));
-    let items = state.descriptions.of_items(client, organization, pinned);
-    let items = items.await.map_err(failed)?;
-    let mut faults: Vec<InvalidField> = items.values().flat_map(|item| unmarkable(item)).collect();
-    faults.sort_by(|one, other| one.detail.cmp(&other.detail));
+        .map_err(|error| kernel::failure(&error))?;
+    let mut faults: Vec<InvalidField> = described.items.iter().flat_map(unmarkable).collect();
     faults.extend(cohort_settings::untargeted(
         &described,
         &draft.settings.cohort_scores,
@@ -489,14 +476,11 @@ async fn refuse_unfit(
     }
 }
 
-/// The fault of each outcome of the item `described` that is scored outside
-/// the kernel and that no mark can give a value, so that no result with the
-/// item would ever be final.
-fn unmarkable(described: &ContentDescription) -> impl Iterator<Item = InvalidField> {
-    let outside = described
-        .outcomes
-        .iter()
-        .filter(|outcome| outcome.external_scored.is_some());
+/// The fault of each outcome of `item` that is scored outside the kernel and
+/// that no mark can give a value, so that no result with the item would ever be
+/// final.
+fn unmarkable(item: &DescribedItem) -> impl Iterator<Item = InvalidField> {
+    let outside = item.externally_scored.iter().flatten();
     outside
         .filter(|outcome| !is_markable(outcome))
         .map(|outcome| {
@@ -505,7 +489,7 @@ fn unmarkable(described: &ContentDescription) -> impl Iterator<Item = InvalidFie
                 format!(
                     "holds the item {}, which declares {} scored outside it, and no single float \
                      or integer, so no mark could score it",
-                    described.qti_identifier, outcome.identifier
+                    item.qti_identifier, outcome.identifier
                 ),
             )
         })
@@ -634,6 +618,7 @@ mod tests {
             end_changes: 0,
             rescorings_ended: None,
             scored_test_version: None,
+            held_back: None,
             suspended: false,
             config_key: None,
             downloaded_config_key: None,
@@ -641,6 +626,7 @@ mod tests {
             created_at: OPENS_AT,
             closed_at: None,
             read_at: OPENS_AT,
+            outages: Vec::new(),
         }
     }
 

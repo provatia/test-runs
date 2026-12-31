@@ -44,7 +44,12 @@ export function References({
 }): ReactNode {
   const strings = useStrings();
   const { itemBank: words } = itemBankStrings.useStrings();
-  const { examinations, test_versions: tests, deliveries } = referencedBy;
+  const {
+    examinations,
+    test_versions: tests,
+    content: referring,
+    deliveries,
+  } = referencedBy;
   return (
     <dl className="staff-facts">
       {examinations === 0 ? null : (
@@ -69,6 +74,20 @@ export function References({
                   <Link to={`/item-bank/${test}/versions/${String(version)}`}>
                     {title} {strings.content.versionNumber(version)}
                   </Link>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </>
+      )}
+      {referring.length === 0 ? null : (
+        <>
+          <dt>{words.usedByQuestions}</dt>
+          <dd>
+            <ul className="staff-list">
+              {referring.map(({ content: id, title }) => (
+                <li key={id}>
+                  <Link to={`/item-bank/${id}`}>{title}</Link>
                 </li>
               ))}
             </ul>

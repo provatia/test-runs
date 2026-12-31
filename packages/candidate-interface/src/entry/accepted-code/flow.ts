@@ -66,6 +66,13 @@ function lastEndOf(read: CandidateEntry | EndedEntryToken): End {
 }
 
 /**
+ * More than any request takes. One that waits as the page is shown again is
+ * given up and sent anew at once: a phone that was locked has ended its
+ * connection, and tells the page of it seconds later.
+ */
+const LATE_MILLISECONDS = 120_000;
+
+/**
  * Resolves once the page is shown and `milliseconds` have passed, such as
  * those before a request that failed is sent again; or at once when `signal`
  * aborts.
@@ -118,6 +125,21 @@ function endView(way: Way, end: End | undefined, allSaved: boolean): EndView {
   return { page: "end", end, allSaved, entry: way.entry };
 }
 
+/**
+ * The page of the attempt that `read` says is over: with what its answers came
+ * to, where the page showed the attempt until now. The kernel refuses the token
+ * of an attempt it completed, which may reach the player before the completion
+ * does.
+ */
+async function endedView(
+  way: Way,
+  read: CandidateEntry | EndedEntryToken,
+): Promise<EndView> {
+  const left =
+    way.view.page === "attempt" ? await way.leaveAttempt?.() : undefined;
+  return { ...endView(way, lastEndOf(read), false), ...left };
+}
+
 /** Whether `answer` refuses a request as the organisation is suspended. */
 function isSuspension(answer: Answer<unknown>): boolean {
   return !answer.ok && answer.problem?.code === "organization_suspended";
@@ -160,12 +182,12 @@ function unadmitted(read: CandidateEntry | EndedEntryToken): View {
 }
 
 /** The page of an entry token that ended as `read` says. */
-function endedTokenView(way: Way, read: EndedEntryToken): View {
+async function endedTokenView(way: Way, read: EndedEntryToken): Promise<View> {
   switch (read.ended) {
     case "refused":
       return unadmitted(read);
     case "completed":
-      return endView(way, lastEndOf(read), false);
+      return endedView(way, read);
     case "replaced":
       // A tab that shows no page yet does not know whether it waited.
       return {
@@ -280,13 +302,22 @@ async function followUntil(
   unanswered = 0,
 ): Promise<Answer<CandidateEntry | EndedEntryToken>> {
   for (;;) {
+    const asking = new AbortController();
+    const giveUp = () => asking.abort();
+    signal.addEventListener("abort", giveUp, { once: true });
+    const callOff = way.options.schedule(LATE_MILLISECONDS, giveUp);
     // The first request after one without an answer is answered at once, so
     // that the page says no longer than it must that it gets no answer.
     const answer = await way.options.endpoints.follow(
       entryToken,
       unanswered === 0 ? entry.state : undefined,
-      signal,
+      asking.signal,
     );
+    callOff();
+    signal.removeEventListener("abort", giveUp);
+    if (asking.signal.aborted && !signal.aborted && !answer.ok) {
+      continue;
+    }
     if (
       signal.aborted ||
       (answer.ok ? isAwaited(answer.value) : answer.status === 401)
@@ -419,8 +450,8 @@ async function showReleased(
 
 /**
  * Shows `end` with the result of the entry's last attempt and the choice to
- * keep or cancel it. The tab keeps the entry token, so that a page loaded
- * again offers it again.
+ * keep or cancel it, and asks for it again while its scores are given again.
+ * The tab keeps the entry token, so that a page loaded again offers it again.
  */
 async function offer(
   way: Way,
@@ -428,15 +459,22 @@ async function offer(
   end: EndView,
   signal: AbortSignal,
 ): Promise<void> {
-  const offered = await way.options.endpoints.choice(entryToken, signal);
-  if (signal.aborted) {
-    return;
-  }
-  if (offered.ok) {
-    const { value: choice } = offered;
-    show(way, { ...end, endedAt: choice.completed_at, choice });
-  } else {
-    await goOnFrom(way, entryToken, offered, signal);
+  for (let asked = 0; ; asked += 1) {
+    const offered = await way.options.endpoints.choice(entryToken, signal);
+    if (signal.aborted) {
+      return;
+    }
+    if (!offered.ok) {
+      await goOnFrom(way, entryToken, offered, signal);
+      return;
+    }
+    const { value: choice, tag } = offered;
+    show(way, { ...end, endedAt: choice.completed_at, choice, tag });
+    if (choice.status !== "awaiting_rescoring") {
+      return;
+    }
+    // From 2 to 30 seconds, each about twice the one before.
+    await pause(way, signal, pauseBeforeRetry(asked + 3));
   }
 }
 
@@ -446,7 +484,8 @@ async function offer(
  * the result to keep or cancel, where the examination offers the choice, to
  * the result it released, or to `end` alone. It then says how the attempt
  * ended as the assessment platform does, which tells a termination by staff
- * from one by the close of the examination.
+ * from one by the close of the examination, and what follows by the hours that
+ * the entry has now.
  */
 async function awaitCompletion(
   way: Way,
@@ -467,14 +506,18 @@ async function awaitCompletion(
     return;
   }
   const read = answer.ok ? answer.value : undefined;
-  const completed = entryOf(read);
-  const told =
-    read?.attempt_end === undefined ? end : { ...end, end: lastEndOf(read) };
-  if (completed?.result_choice === "open") {
-    way.entry = completed;
+  const completed = entryOf(read) ?? entry;
+  // The hours may have been moved since the attempt began.
+  way.entry = completed;
+  const told = {
+    ...end,
+    entry: completed,
+    ...(read?.attempt_end === undefined ? {} : { end: lastEndOf(read) }),
+  };
+  if (completed.result_choice === "open") {
     await offer(way, entryToken, told, signal);
-  } else if (completed?.results_readable === true) {
-    await showReleased(way, entryToken, entry, signal, told);
+  } else if (completed.results_readable) {
+    await showReleased(way, entryToken, completed, signal, told);
   } else {
     leave(way, told);
   }
@@ -494,18 +537,30 @@ export async function showEntry(
     return;
   }
   if ("ended" in entry) {
-    leave(way, endedTokenView(way, entry));
+    const view = await endedTokenView(way, entry);
+    if (!signal.aborted) {
+      leave(way, view);
+    }
     return;
   }
   const { result_choice: chosen, results_readable: isReadable } = entry;
   const isClosed = entry.examination_state === "closed";
   const isCompleted = entry.state === "completed";
-  if (isCompleted && chosen === "open") {
-    await offer(way, entryToken, endView(way, undefined, false), signal);
+  const isEnded = isClosed || isCompleted;
+  const ended =
+    way.view.page === "attempt" && isEnded
+      ? await endedView(way, entry)
+      : undefined;
+  if (signal.aborted) {
     return;
   }
-  if (isReadable && (isClosed || isCompleted)) {
-    await showReleased(way, entryToken, entry, signal);
+  const end = ended ?? endView(way, undefined, false);
+  if (isEnded && (chosen === "open" || chosen === "reopened")) {
+    await offer(way, entryToken, end, signal);
+    return;
+  }
+  if (isReadable && isEnded) {
+    await showReleased(way, entryToken, entry, signal, ended);
     return;
   }
   // The close keeps a result whose candidate chose nothing.
@@ -513,15 +568,13 @@ export async function showEntry(
     isCompleted &&
     (chosen === "cancelled" || (chosen === "kept" && !isClosed))
   ) {
-    leave(way, { ...endView(way, undefined, false), chosen });
+    leave(way, { ...end, chosen });
     return;
   }
   if (isClosed) {
     leave(
       way,
-      way.view.page === "attempt"
-        ? endView(way, lastEndOf(entry), false)
-        : { page: "closed", candidatesRead: entry.candidates_read },
+      ended ?? { page: "closed", candidatesRead: entry.candidates_read },
     );
     return;
   }
@@ -548,14 +601,11 @@ export async function showEntry(
       return;
     case "completed":
       // Until admission ends, the access code of such an entry is refused.
-      // The kernel refuses the token of an attempt it completed, which may
-      // reach the player before the completion does: whether the last
-      // answers were saved is then not known.
       leave(
         way,
         way.view.page === "entry"
           ? { page: "admissionOver" }
-          : endView(way, lastEndOf(entry), false),
+          : (ended ?? endView(way, lastEndOf(entry), false)),
       );
       return;
     case "absent":
@@ -647,8 +697,13 @@ export async function complete(
 ): Promise<void> {
   const signal = begin(way);
   const entryToken = entryTokenOf(way);
+  const left = allSaved ? undefined : await way.leaveAttempt?.();
+  if (signal.aborted) {
+    return;
+  }
   const end = {
     ...endView(way, endOf(change), allSaved),
+    ...left,
     // Of another end the page may learn long after it, as once it wakes.
     endedAt: change === "ended" ? new Date().toISOString() : undefined,
   };
@@ -663,18 +718,49 @@ export async function complete(
   } else {
     leave(way, end);
   }
-  if (
-    entry !== undefined &&
-    entryToken !== null &&
-    (hasResult || end.end === "terminated")
-  ) {
+  if (entry !== undefined && entryToken !== null) {
     await awaitCompletion(way, entryToken, entry, end, signal);
   }
 }
 
 /**
+ * Tells a candidate who chose `chosen` once the examination had closed that
+ * the result of the attempt `end` is kept, as the close has it, and shows it
+ * where it is released.
+ */
+async function tellClosed(
+  way: Way,
+  entryToken: string,
+  end: EndView & { readonly entry: CandidateEntry },
+  chosen: Choice,
+  signal: AbortSignal,
+): Promise<void> {
+  const answer = await way.options.endpoints.follow(
+    entryToken,
+    undefined,
+    signal,
+  );
+  if (signal.aborted) {
+    return;
+  }
+  const entry = (answer.ok ? entryOf(answer.value) : undefined) ?? end.entry;
+  way.entry = entry;
+  const told: EndView = {
+    ...end,
+    entry,
+    chosen: chosen === "kept" ? "kept" : "tooLate",
+  };
+  if (entry.results_readable) {
+    await showReleased(way, entryToken, entry, signal, told);
+  } else {
+    leave(way, told);
+  }
+}
+
+/**
  * Keeps or cancels the result offered, as `chosen` says, and then says
- * which, with the result where it is kept and released at once.
+ * which, with the result where it is kept and released at once; or offers it
+ * again where it is another than the one shown, or about to be.
  */
 export async function choose(way: Way, chosen: Choice): Promise<void> {
   const entryToken = entryTokenOf(way);
@@ -689,11 +775,11 @@ export async function choose(way: Way, chosen: Choice): Promise<void> {
     return;
   }
   const signal = begin(way);
-  const { choice: offered, ...end } = view;
+  const { choice: offered, tag, ...end } = view;
   show(way, { ...end, result: "awaited" });
   const made = await way.options.endpoints.choose(
     entryToken,
-    [offered.attempt, chosen],
+    [offered.attempt, chosen, tag],
     signal,
   );
   if (signal.aborted) {
@@ -703,15 +789,24 @@ export async function choose(way: Way, chosen: Choice): Promise<void> {
     const told: EndView = { ...end, chosen };
     const isReleased =
       chosen === "kept" &&
-      entry.results_released === "at_completion" &&
-      entry.candidates_read !== "nothing";
+      (entry.results_readable ||
+        (entry.results_released === "at_completion" &&
+          entry.candidates_read !== "nothing"));
     if (isReleased) {
       await showReleased(way, entryToken, entry, signal, told);
     } else {
       leave(way, told);
     }
+  } else if (made.problem?.code === "choice_closed") {
+    await tellClosed(way, entryToken, { ...end, entry }, chosen, signal);
+  } else if (
+    made.status === 412 ||
+    made.problem?.code === "rescoring_in_progress"
+  ) {
+    const unsaved = made.status === 412 ? "changed" : "scoredAgain";
+    await offer(way, entryToken, { ...end, unsaved }, signal);
   } else {
-    // Chosen in another browser, closed, or not answered.
+    // Chosen in another browser, or not answered.
     await goOnFrom(way, entryToken, made, signal);
   }
 }

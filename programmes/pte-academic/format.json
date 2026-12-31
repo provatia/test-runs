@@ -84,7 +84,8 @@
     }
   },
   "edition": {
-    "edition": "The PTE Academic taken after 7 August 2025, with Summarize Group Discussion and Respond to a Situation",
+    "id": "PTE Academic yang berlaku setelah 7 Agustus 2025, dengan Summarize Group Discussion dan Respond to a Situation",
+    "en": "the PTE Academic taken after 7 August 2025, with Summarize Group Discussion and Respond to a Situation",
     "cites": [
       {
         "document": "UP",
@@ -311,23 +312,23 @@
       "read": [
         {
           "outcome": "SCORE",
-          "label": "Overall, perkiraan simulasi (simulation estimate)"
+          "label": "Overall"
         },
         {
           "outcome": "LISTENING_SCALED",
-          "label": "Listening, perkiraan simulasi (simulation estimate)"
+          "label": "Listening"
         },
         {
           "outcome": "READING_SCALED",
-          "label": "Reading, perkiraan simulasi (simulation estimate)"
+          "label": "Reading"
         },
         {
           "outcome": "SPEAKING_SCALED",
-          "label": "Speaking, perkiraan simulasi (simulation estimate)"
+          "label": "Speaking"
         },
         {
           "outcome": "WRITING_SCALED",
-          "label": "Writing, perkiraan simulasi (simulation estimate)"
+          "label": "Writing"
         }
       ],
       "cites": [
@@ -1043,6 +1044,7 @@
                   "quote": "Your response must be between 5 and 75 words so check the word count using the ‘Total Word Count’ counter below the response box."
                 }
               ],
+              "note": "From 5 words to 75.",
               "demands": [
                 "kinds-of-question",
                 "word-count-shown",

@@ -14,7 +14,8 @@ use crate::instance::staff_operations::{body, filled, identifier_of_none};
 use crate::instance::{Instance, SendChecked};
 use crate::rescoring::Rescored;
 use crate::support::{
-    Published, Unserved, examination_members, import_package, open_window, signed_in, timed_package,
+    MISCONDUCT, Published, Unserved, examination_members, import_package, open_window, signed_in,
+    timed_package,
 };
 use crate::tests_from_templates;
 use crate::two_markers::essay_of_two_markers;
@@ -321,7 +322,11 @@ async fn ask_of_an_examination(repeated: &mut Repeated) {
         repeated.twice(by, (&every(act), &[this]), time).await;
     }
     repeated
-        .twice(by, (&of_entry("termination"), one), None)
+        .twice(
+            by,
+            (&of_entry("termination"), one),
+            Some(json!({ "reason": MISCONDUCT })),
+        )
         .await;
     repeated.twice(by, (&every("close"), &[this]), None).await;
     published.completed(2).await;

@@ -4,7 +4,7 @@
 //! assessment platform releases as work of the kind [`Kind::Releases`]. The
 //! module owns no table.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 use axum::Json;
 use axum::extract::State;
@@ -21,23 +21,22 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::endpoints::published_or_closed;
-use super::ranks;
 use super::right_answers::{self, RightAnswers};
+use super::{Standing, ranks};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorized};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
-use crate::cohort_scoring;
 use crate::content::readings;
 use crate::database::read_time;
 use crate::examinations::endpoints::found;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
 use crate::examinations::{self, CandidatesRead, ExaminationState};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
+use crate::invigilation::incidents;
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
-use crate::marking;
 use crate::notifications::Subject;
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
@@ -46,12 +45,12 @@ use crate::state::ApiState;
 
 /// The entries of an examination that have made an attempt, but those whose
 /// every completed attempt has its result cancelled.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 struct Attempted {
     /// Those whose attempts all have a final result, which a release takes.
-    pub(crate) releasable: Vec<Entry>,
+    releasable: Vec<Entry>,
     /// The others.
-    pub(crate) not_final: Vec<Entry>,
+    not_final: Vec<Entry>,
     /// How many attempts of the entries that are not withdrawn are completed
     /// and have a result that is not cancelled.
     results: usize,
@@ -62,83 +61,62 @@ struct Attempted {
 
 /// The entries of the closed examination `examination`, of the organisation
 /// `transaction` acts for, that have made an attempt, but those whose every
-/// completed attempt has its result cancelled, which no release takes. An
-/// entry's results are final once the assessment platform has learnt that
-/// each of its attempts completed and each of its responses to mark is
-/// settled, a computation has written the examination's cohort scores, if it
-/// states any, and no result awaits another outcome of the test; a cancelled
-/// result counts as final.
+/// completed attempt has its result cancelled, which no release takes, by
+/// whether each of their results is final or cancelled ([`Standing::kept`]). A
+/// withdrawn entry, as one moved to a make-up examination, is neither released
+/// nor named (`specs/platform/results-release` "Release").
+///
+/// The examination is read here, after its lock where the transaction takes
+/// one, by which what holds its results back is as it stands under the lock.
 async fn attempted(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Attempted, sqlx::Error> {
-    let mut entries = entries::list(
-        transaction,
-        &EntryQuery {
-            admitted_once: true,
-            ..EntryQuery::of(examination)
-        },
-    )
-    .await?;
+    let mut attempted = Attempted::default();
+    let Some(examination) = examinations::load(transaction, examination).await? else {
+        return Ok(attempted);
+    };
+    let query = EntryQuery {
+        admitted_once: true,
+        ..EntryQuery::of(examination.id)
+    };
+    let entries = entries::list(transaction, &query).await?;
     let ids: Vec<EntryId> = entries.iter().map(|entry| entry.id).collect();
-    let every = entries::list_attempts_of_each(transaction, &ids).await?;
-    // A withdrawn entry, as one moved to a make-up examination, is neither
-    // released nor named (`specs/platform/results-release` "Release").
-    let withdrawn: HashSet<EntryId> = entries
-        .extract_if(.., |entry| entry.state == EntryState::Withdrawn)
-        .map(|entry| entry.id)
-        .collect();
-    entries.retain(|entry| {
-        let completed = every
-            .get(&entry.id)
-            .into_iter()
-            .flatten()
-            .filter(|attempt| attempt.completed);
-        !completed.clone().all(AdmittedAttempt::cancelled) || completed.count() == 0
-    });
-    let (mut results, mut not_rescored) = (0, 0);
-    for (entry, attempts) in &every {
-        for attempt in attempts {
-            if attempt.completed && !attempt.cancelled() {
-                results += usize::from(!withdrawn.contains(entry));
-                not_rescored += usize::from(attempt.not_rescored);
-            }
+    let admitted = entries::list_attempts_of_each(transaction, &ids).await?;
+    for entry in entries {
+        let attempts = admitted.get(&entry.id).map_or(&[][..], Vec::as_slice);
+        let completed = attempts.iter().filter(|attempt| attempt.completed);
+        let (cancelled, results): (Vec<&AdmittedAttempt>, Vec<&AdmittedAttempt>) =
+            completed.partition(|attempt| attempt.cancelled());
+        let not_rescored = results.iter().filter(|attempt| attempt.not_rescored);
+        attempted.not_rescored += not_rescored.count();
+        if entry.state == EntryState::Withdrawn {
+            continue;
+        }
+        attempted.results += results.len();
+        if results.is_empty() && !cancelled.is_empty() {
+            continue;
+        }
+        let is_final = attempts.iter().all(|attempt| {
+            let standing = Standing::kept(&examination, attempt);
+            matches!(standing, Standing::Final | Standing::Cancelled)
+        });
+        if is_final {
+            attempted.releasable.push(entry);
+        } else {
+            attempted.not_final.push(entry);
         }
     }
-    let cancelled: BTreeSet<&AttemptId> = every
-        .values()
-        .flatten()
-        .filter(|attempt| attempt.cancelled())
-        .map(|attempt| &attempt.id)
-        .collect();
-    let unsettled: HashSet<EntryId> = marking::list_unsettled(transaction, examination)
-        .await?
-        .into_iter()
-        .filter(|response| !cancelled.contains(&response.attempt))
-        .map(|response| response.entry)
-        .collect();
-    let awaits_cohort_scores = cohort_scoring::load_awaited(transaction, examination).await?;
-    let awaiting = entries::list_awaiting_outcomes(transaction, examination).await?;
-    let (releasable, not_final) = entries.into_iter().partition(|entry| {
-        !awaits_cohort_scores
-            && !entry.open_attempt
-            && !unsettled.contains(&entry.id)
-            && !awaiting.contains(&entry.id)
-    });
-    Ok(Attempted {
-        releasable,
-        not_final,
-        results,
-        not_rescored,
-    })
+    Ok(attempted)
 }
 
 /// Has the kernel hold back what a first release of the examination `of`
 /// names, of `tenant`, does not release: revokes the candidate session tokens
-/// of each of `attempts`, all those of its delivery, and then gives the
-/// delivery its review policy as [`open_review_policy`] does, so that a review
-/// needs a token issued after the release. An attempt that the kernel no
-/// longer holds has none.
+/// of each of `attempts`, those whose completion the follower of its events has
+/// yet to apply, which revokes them first, and then gives the delivery its
+/// review policy as [`open_review_policy`] does, so that a review needs a token
+/// issued after the release. An attempt that the kernel no longer holds has
+/// none.
 ///
 /// # Errors
 ///
@@ -506,16 +484,18 @@ pub(crate) struct ReleaseCounts {
     /// Those entries, so that a release of them releases what was counted
     /// and none that became final since.
     releasable_entries: Vec<EntryId>,
+    /// Those of these entries of which an incident is recorded, so that staff
+    /// read it before they release the result.
+    releasable_with_incidents: Vec<EntryId>,
     /// The entries that have made an attempt and whose results are not final,
-    /// which it leaves out.
+    /// which it leaves out: all while the examination is rescored.
     #[schema(minimum = 0)]
     not_final: usize,
     /// The entries whose results are released already.
     #[schema(minimum = 0)]
     released: usize,
     /// The results of the examination, one of each completed attempt but those
-    /// cancelled and those of withdrawn entries, which its export as QTI
-    /// documents holds.
+    /// cancelled and those of withdrawn entries.
     #[schema(minimum = 0)]
     results: usize,
     /// The results, but those cancelled, that a rescoring left whole or with
@@ -537,7 +517,7 @@ pub(crate) struct ReleaseCounts {
     tag = "results",
     summary = "Count what a release would release",
     description = "How many entries of the examination a release of every entry whose results are final would \
-                   release, and which, how many it would leave out, and how many are released already, of those \
+                   release, and which, of which of them an incident is recorded, how many it would leave out, and how many are released already, of those \
                    that have made an attempt; how many results the examination has; in how many of them a \
                    rescoring left the score of an item as it was; and, while a result is not released, the three \
                    questions answered right least often. The answer to a request with `content:read` as well names \
@@ -575,6 +555,7 @@ pub(crate) async fn count(
         .filter(|entry| entry.released_at.is_none())
         .map(|entry| entry.id)
         .collect();
+    let with_incidents = incidents::list_entries(&mut transaction, examination).await?;
     let (releasable, not_final) = (releasable_entries.len(), unreleased(&attempted.not_final));
     let mut least_right = Vec::new();
     if releasable + not_final > 0 {
@@ -593,6 +574,11 @@ pub(crate) async fn count(
     }
     Ok(Json(ReleaseCounts {
         releasable,
+        releasable_with_incidents: releasable_entries
+            .iter()
+            .filter(|entry| with_incidents.contains(entry))
+            .copied()
+            .collect(),
         releasable_entries,
         not_final,
         released: attempted.releasable.len() + attempted.not_final.len() - releasable - not_final,
@@ -610,14 +596,14 @@ pub(crate) async fn count(
     summary = "Release the results of an examination",
     description = "Releases the results of the entries of the closed examination that the request names, or, when it \
                    names none, of every entry that is not withdrawn and whose attempts all have a final result: each \
-                   is completed, each of its responses to mark settled, and the examination's cohort scores, if it \
-                   states any, written. A cancelled result counts as final, and an entry whose every result is \
-                   cancelled is neither released nor named. Such a request names each other entry that is not \
-                   withdrawn and made an attempt, with `result_not_final`; one that names entries releases all of \
-                   them or none. A release is never \
-                   withdrawn; an entry released before stays released. The first release ends every candidate \
-                   session token of the examination, and lets a released candidate review their attempts when the \
-                   examination's `candidates_read` names their responses. A request may send no body.",
+                   is completed, each of its responses to mark settled, no rescoring of the examination goes on, and \
+                   its cohort scores, if it states any, are written. A cancelled result counts as final, and an entry \
+                   whose every result is cancelled is neither released nor named. Such a request names each other \
+                   entry that is not withdrawn and made an attempt, with `result_not_final`; one that names entries \
+                   releases all of them or none. A release is never withdrawn; an entry released before stays \
+                   released. The first release ends every candidate session token of the examination, and lets a \
+                   released candidate review their attempts when the examination's `candidates_read` names their \
+                   responses. A request may send no body.",
     params(("examination" = ExaminationId, Path, description = "The examination, closed"), IdempotencyKey),
     request_body(content = Option<ReleaseResults>, content_type = "application/json"),
     responses(
@@ -646,6 +632,7 @@ pub(crate) async fn release(
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let by = authenticated.staff_actor();
+    let answered_before = once.earlier(state.pool(), organization).await?.is_some();
     let (mut transaction, found, delivery) = published_or_closed(
         &state,
         organization,
@@ -659,11 +646,14 @@ pub(crate) async fn release(
             format!("the examination {examination} is not closed"),
         ));
     }
-    request.chosen(&mut transaction, examination).await?;
-    let first = entries::load_first_release(&mut transaction, examination)
-        .await?
-        .is_none();
-    let attempts = entries::list_attempts(&mut transaction, examination).await?;
+    let first = if answered_before {
+        false
+    } else {
+        request.chosen(&mut transaction, examination).await?;
+        let released = entries::load_first_release(&mut transaction, examination).await?;
+        released.is_none()
+    };
+    let attempts = entries::list_unfollowed_attempts(&mut transaction, examination).await?;
     let tenant = state.tenant(organization);
     if first {
         tenant.client_in(&mut transaction).await?;

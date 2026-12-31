@@ -25,13 +25,13 @@ provatia_api::named_values! {
         "a refusal of cohort scores",
         "Why a computation of an examination's cohort scores wrote no score."
     ) {
-        /// A score covers no completed attempt.
+        /// A score of the whole test covers no completed attempt.
         NoCompletedAttempts = "no_completed_attempts",
         /// An item of an ability lacks a value for a parameter, which the
         /// refusal names.
         ItemParametersMissing = "item_parameters_missing",
         /// The source of a standardised score is NULL in the attempt the
-        /// refusal names.
+        /// refusal names, or rests on a score that it still awaits.
         SourceMissing = "source_missing",
         /// A value lies outside the bounds its outcome declares, in the
         /// attempt the refusal names.
@@ -93,6 +93,11 @@ pub struct Written<'a> {
     /// attempt the score does not cover.
     pub value: Option<f64>,
 }
+
+/// The scale of a computation: for each cohort score, in order, the mean and
+/// the standard deviation of its source over the cohort; `None` for a source
+/// equal throughout it, and for an ability, which rests on no other attempt.
+pub(crate) type Spreads = Vec<Option<(f64, f64)>>;
 
 /// The bounds an outcome declares, its normal minimum and maximum.
 pub(crate) type Bounds = (Option<f64>, Option<f64>);
@@ -188,17 +193,24 @@ impl<'a> Cohort<'a> {
     /// each that the result holds already, its outcome awaiting no score, so
     /// that a computation repeated after one that ended half-way writes only
     /// what the first did not. A score of a test part or section that no
-    /// attempt was given writes NULL to every attempt.
+    /// attempt was given writes NULL to every attempt. The scores are those of
+    /// the scale `standing`, or else of the scale that these attempts give;
+    /// either is returned with them.
     ///
     /// # Errors
     ///
     /// Refuses as `specs/platform/cohort-scoring` "Refused computation"
     /// states, for the first score, in order, that is refused, and the first
     /// attempt it is refused for.
-    pub fn compute(&mut self, bounds: &[Bounds]) -> Result<Vec<Written<'_>>, Refused> {
+    pub fn compute(
+        &mut self,
+        bounds: &[Bounds],
+        standing: Option<&Spreads>,
+    ) -> Result<(Vec<Written<'_>>, Spreads), Refused> {
         self.attempts
             .sort_unstable_by(|one, other| one.id.cmp(&other.id));
         let mut computed = Vec::new();
+        let mut spreads = Spreads::with_capacity(self.scores.len());
         for (index, (score, within)) in self.scores.iter().enumerate() {
             let mut covered = Vec::new();
             for attempt in &self.attempts {
@@ -212,11 +224,19 @@ impl<'a> Cohort<'a> {
             if covered.is_empty() && within.is_none() {
                 return Err(Refused::of(Refusal::NoCompletedAttempts));
             }
-            let mut deviations = match score.method {
-                Method::Standardised => standardised(&covered),
-                Method::Irt2pl => covered.iter().map(|(_, ability)| *ability).collect(),
-            }
-            .into_iter();
+            let spread = match (score.method, standing) {
+                (Method::Irt2pl, _) => None,
+                (Method::Standardised, Some(standing)) => standing.get(index).copied().flatten(),
+                (Method::Standardised, None) => spread(&covered),
+            };
+            // How many standard deviations the source of each lies from the
+            // mean: 0 where it is equal throughout the cohort.
+            let mut deviations = covered.iter().map(|(_, basis)| match score.method {
+                Method::Standardised => {
+                    spread.map_or(0.0, |(mean, deviation)| (basis - mean) / deviation)
+                }
+                Method::Irt2pl => *basis,
+            });
             let scale = Scale::from(*score);
             let (minimum, maximum) = bounds.get(index).copied().unwrap_or_default();
             for attempt in &self.attempts {
@@ -241,15 +261,15 @@ impl<'a> Cohort<'a> {
                     });
                 }
             }
+            spreads.push(spread);
         }
-        Ok(computed)
+        Ok((computed, spreads))
     }
 }
 
-/// How many standard deviations the source of each of `covered` lies from
-/// the mean of the cohort, the last of them each entry started; 0 where the
-/// source is equal throughout the cohort.
-fn standardised(covered: &[(&Attempt, f64)]) -> Vec<f64> {
+/// The mean and the standard deviation of the source over the cohort, the last
+/// of `covered` that each entry started; `None` where it is equal throughout.
+fn spread(covered: &[(&Attempt, f64)]) -> Option<(f64, f64)> {
     let mut last: Vec<_> = covered
         .iter()
         .map(|(attempt, source)| (attempt.entry, Reverse(attempt.started_at), *source))
@@ -257,11 +277,7 @@ fn standardised(covered: &[(&Attempt, f64)]) -> Vec<f64> {
     last.sort_by_key(|(entry, started_at, _)| (*entry, *started_at));
     last.dedup_by_key(|(entry, ..)| *entry);
     let cohort: Vec<f64> = last.into_iter().map(|(.., source)| source).collect();
-    let spread = estimates::mean_and_deviation(&cohort);
-    covered
-        .iter()
-        .map(|(_, source)| spread.map_or(0.0, |(mean, deviation)| (source - mean) / deviation))
-        .collect()
+    estimates::mean_and_deviation(&cohort)
 }
 
 /// What `score` is computed from in `result`: its source, or the ability that
@@ -282,9 +298,10 @@ fn basis(
                 .source
                 .as_ref()
                 .expect("a standardised score has a source");
-            result
-                .test_outcomes
+            let is = |outcome: &QtiIdentifier| outcome.as_str() == source.as_str();
+            (result.test_outcomes)
                 .get(source.as_str())
+                .filter(|_| !result.unsettled_outcomes.iter().any(is))
                 .and_then(QtiValue::number)
                 .map(settled)
                 .ok_or_else(|| Refused::naming(Refusal::SourceMissing, &result.attempt))
@@ -426,8 +443,9 @@ mod tests {
         for completed in attempts {
             cohort.add(completed);
         }
-        let written = cohort.compute(bounds)?.into_iter();
+        let (written, _) = cohort.compute(bounds, None)?;
         Ok(written
+            .into_iter()
             .map(|written| (written.attempt.as_str().to_owned(), written.value))
             .collect())
     }
@@ -588,6 +606,19 @@ mod tests {
                 .as_str(),
             "att_2_1"
         );
+    }
+
+    // platform/cohort-scoring#Interview of one candidate not given yet
+    #[test]
+    fn a_source_that_rests_on_a_score_still_awaited_is_refused_naming_its_attempt() {
+        let mut attempts = [raw(1, 1, Some(10.0)), raw(2, 1, Some(20.0))];
+        let awaiting = &mut attempts[1].result.unsettled_outcomes;
+        awaiting.push(QtiIdentifier::from("PU_RAW".to_owned()));
+        let scores = [standardised_score()];
+        let refused = compute(&scores, attempts, None, &[(None, None)])
+            .expect_err("the computation is refused");
+        let named = AttemptId::from("att_2_1".to_owned());
+        assert_eq!(refused, Refused::naming(Refusal::SourceMissing, &named));
     }
 
     // platform/cohort-scoring#Score beyond its declared maximum

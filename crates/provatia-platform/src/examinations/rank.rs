@@ -34,7 +34,8 @@ const MAX_CUT_LABEL_CHARACTERS: usize = 200;
 pub(crate) struct Rank {
     /// The test outcomes of single cardinality and base type `integer` or
     /// `float` that the test version declares, 1 to 5, in the order they
-    /// are compared, each later one breaking the ties of those before.
+    /// are compared, each later one breaking the ties of those before. The
+    /// highest value ranks first, and an entry without a value last.
     #[schema(value_type = Vec<String>, min_items = 1, max_items = 5, min_length = 1, max_length = 1024)]
     pub(crate) outcomes: Vec<Identifier>,
     /// Whether its candidates read their rank with their result, before the

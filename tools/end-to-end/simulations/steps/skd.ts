@@ -81,6 +81,22 @@ export async function questionRuns(runs: Runs, page: Page): Promise<void> {
   await beforeEndRuns(runs, page, QUESTIONS - 3);
 }
 
+/**
+ * Candidates of SKD with 5 points each, for one right answer, who end with
+ * `end`: that of TKP ranks before that of TIU, and TIU before TWK
+ * (Peraturan Menteri PANRB Nomor 18 Tahun 2026, Pasal 28 ayat (6), and for
+ * Seleksi Kedinasan Nomor 13 Tahun 2026, Pasal 13 ayat (7)).
+ */
+export function tiedInSkd(end: (page: Page) => Promise<void>) {
+  return [FIRST_TKP, FIRST_TIU, 1].map((first) => ({
+    take: async (page: Page) => {
+      await open(page, first, QUESTIONS);
+      await answer(page, optionOf(await keyShown(page)));
+      await end(page);
+    },
+  }));
+}
+
 /** Expects the result on `page` to state the most of each section. */
 export async function expectFullSections(page: Page): Promise<void> {
   await expect(page.locator(".values dt")).toHaveText([

@@ -10,7 +10,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use super::tenants::{self, TenantError, TenantState};
-use crate::database::{Database, read_time, tenant_snapshot};
+use crate::database::{Database, tenant_snapshot};
 use crate::id::TenantId;
 
 /// What a tenant used in a month, and stores now.
@@ -66,7 +66,10 @@ pub async fn get(
         return Err(TenantError::Deleting(tenant).into());
     }
     let mut transaction = tenant_snapshot(database, tenant).await?;
-    let now = read_time(&mut transaction).await?;
+    // The kernel's time fails while no instance serves, and a command needs none.
+    let now: OffsetDateTime = sqlx::query_scalar("SELECT now()")
+        .fetch_one(&mut *transaction)
+        .await?;
     if month.start > now {
         return Err(TenantUsageError::Month("has not begun"));
     }
@@ -88,7 +91,6 @@ pub async fn get(
                 (SELECT coalesce(sum(bytes), 0)::bigint FROM (
                      SELECT sum(size) FROM (SELECT DISTINCT digest, object_id, size FROM assets) object
                      UNION ALL SELECT sum(octet_length(document)) FROM content_versions
-                     UNION ALL SELECT sum(octet_length(bytes)) FROM parts
                      UNION ALL SELECT sum(octet_length(manifest)) FROM package_imports
                      UNION ALL SELECT sum(size) FROM candidate_files) stored (bytes))",
     )

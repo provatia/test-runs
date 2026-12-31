@@ -209,7 +209,7 @@ test("inside SSML or MathML, only inline HTML that names no file is shown of the
     ),
   );
   expect(shown(body)).toBe(
-    '<p>The moon <b>Phobos</b><math><semantics><mi>x</mi><annotation-xml encoding="application/xhtml+xml"></annotation-xml></semantics></math></p>',
+    '<p>The moon <b>Phobos</b><provatia-wide-content inline=""><math><semantics><mi>x</mi><annotation-xml encoding="application/xhtml+xml"></annotation-xml></semantics></math></provatia-wide-content></p>',
   );
 });
 

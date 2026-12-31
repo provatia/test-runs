@@ -27,7 +27,6 @@ use crate::examinations;
 use crate::examinations::entries::{self, EntryQuery};
 use crate::id::{CandidateRecordId, EntryId, ErasureId, ExaminationId, OrganizationId};
 use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
-use crate::marking;
 use crate::notifications::Subject;
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
@@ -306,15 +305,11 @@ pub(crate) async fn erase(
             // the record alone would not keep.
             examinations::lock_each(transaction, &entered, &[]).await?;
             entries::lock_each(transaction, &ids).await?;
-            let awaiting = marking::list_examinations_awaiting(transaction, &ids).await?;
             let candidate = candidates::delete(transaction, record)
                 .await?
                 .ok_or_else(|| ApiError::not_found(format!("no candidate record is {record}")))?;
             let erasure = insert(transaction, organization, record, candidate).await?;
-            // The responses erased may have been the last to mark.
-            for examination in awaiting {
-                cohort_scoring::make_due_after_settlement(transaction, examination).await?;
-            }
+            cohort_scoring::make_awaited_due(transaction, &entered).await?;
             ranks::make_due(transaction, &entered).await?;
             rescoring_changes::delete_by_entry(transaction, &ids).await?;
             Ok(

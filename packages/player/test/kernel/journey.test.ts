@@ -423,6 +423,36 @@ test("a question whose recording was played and no option chosen is passed over 
   await expectQuestion(player, "Which planet is called the morning star?");
 });
 
+/** player/shell#Hint read and the question left */
+test("a question whose hint was asked for is not answered in the list until its candidate answers it", async () => {
+  const { candidateSessionToken } = await commands.startPracticeAttempt();
+  const player = placePlayer(candidateSessionToken);
+  const hint = await whenShown(player, '[data-response-identifier="HINT"]');
+  (await whenShown(hint, "button")).click();
+  await expect
+    .poll(() => textOf(player, ".qti-feedback-block"))
+    .toBe("It is the brightest of them.");
+  expect(await questionsOf(player)).toEqual([
+    "Question 1, not answered",
+    "Question 2, not answered",
+    "Question 3, not answered",
+  ]);
+});
+
+test("a question whose answer is cleared after its hint was asked for is not answered in the list", async () => {
+  const { candidateSessionToken } = await commands.startPracticeAttempt();
+  const player = placePlayer(candidateSessionToken);
+  await press(player, "[data-choice-identifier]");
+  const hint = await whenShown(player, '[data-response-identifier="HINT"]');
+  (await whenShown(hint, "button")).click();
+  await expect
+    .poll(() => textOf(player, ".qti-feedback-block"))
+    .toBe("It is the brightest of them.");
+  expect((await questionsOf(player))[0]).toBe("Question 1, answered");
+  await press(player, ".clear");
+  expect((await questionsOf(player))[0]).toBe("Question 1, not answered");
+});
+
 test("the questions of the item on screen are counted from its answers, its plays left out, before the kernel tells of them", async () => {
   interceptRequests(isForItem, async (send) => {
     const view = (await (await send()).json()) as {

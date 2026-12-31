@@ -177,7 +177,7 @@ function PartsField({
               inputMode="numeric"
               size={PART_CHARACTERS[part]}
               value={entered[index]}
-              required={isRequired}
+              aria-required={isRequired}
               aria-invalid={errorMessage === undefined ? undefined : true}
               // Typed over once it is pressed, as once the Tab key reaches it.
               onClick={(event) => event.currentTarget.select()}

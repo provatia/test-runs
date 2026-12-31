@@ -2,7 +2,7 @@
 <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="english-for-university" title="English for university: listening, reading, writing">
-  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Rata-rata tanpa Speaking (mean without Speaking), perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="9"/>
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Rata-rata tanpa Speaking (mean without Speaking), perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="9"/>
   <qti-outcome-declaration identifier="SCORE_LEVEL" view="candidate" interpretation="CEFR, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
     <qti-interpolation-table>
       <qti-interpolation-table-entry source-value="8.5" target-value="C2"/>

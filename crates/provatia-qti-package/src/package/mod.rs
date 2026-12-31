@@ -3,21 +3,24 @@
 
 mod builder;
 mod file_rules;
-mod inclusion;
 mod memory;
 mod modules;
 mod moving;
 mod reading;
 mod references;
 mod stylesheet;
+mod template_rules;
+mod text_offsets;
+mod xml_base;
 
 pub use builder::PackageBuilder;
 pub use file_rules::{check_file, check_styles};
-pub use inclusion::{included_files, resolve_inclusions};
 pub use memory::reading_bytes;
 pub use modules::{ModuleLocation, ModuleLocations, ModuleResolution, module_file};
 pub use moving::{name_moved_documents, names_other_files};
 pub use stylesheet::{MAX_STYLESHEET_BYTES, stylesheet_files};
+pub use template_rules::write_template_rules;
+pub use xml_base::resolve_bases;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
@@ -58,11 +61,6 @@ pub struct Package {
     outcome_declarations: Vec<PackagedOutcomeDeclaration>,
     external_metadata: Vec<PackagedMetadata>,
     stylesheets: BTreeMap<PackagePath, BTreeSet<PackagePath>>,
-    /// The files that resources of type `imsqti_fragment_xmlv3p0` declare.
-    fragments: BTreeSet<PackagePath>,
-    /// The place in the manifest of the resource of each item and stimulus,
-    /// by the package path of the document.
-    places: BTreeMap<PackagePath, usize>,
 }
 
 impl Package {
@@ -73,16 +71,10 @@ impl Package {
     /// stimulus what [`PackagedItem`] and [`PackagedStimulus`] say, which
     /// [`Package::item`] and [`Package::stimulus`] read again.
     ///
-    /// Each QTI document is read once the `xi:include`s it holds are
-    /// replaced by what they include, as [`InclusionFailure`] lists the
-    /// ways an inclusion fails. The files a document includes may expand it
-    /// to the limit `limits` sets on one file, and no deeper than
-    /// [`provatia_qti::xml::MAX_DEPTH`] elements, and the files of the
-    /// package may expand to the limit on a package with what reading
-    /// expands again: what each document includes, and the section
-    /// documents each test includes.
+    /// The files of the package may expand to the limit `limits` sets on a
+    /// package with what reading expands again, the section documents each
+    /// test includes.
     ///
-    /// [`InclusionFailure`]: crate::InclusionFailure
     /// [`PackageFailure`]: crate::PackageFailure
     ///
     /// ```
@@ -145,8 +137,8 @@ impl Package {
         &self.items
     }
 
-    /// The item at `path`, read again with its inclusions resolved; `None`
-    /// when the package holds no item there.
+    /// The item at `path`, read again; `None` when the package holds no item
+    /// there.
     #[must_use]
     pub fn item(&self, path: &str) -> Option<AssessmentItem> {
         let (path, _) = self.items.get_key_value(path)?;
@@ -159,8 +151,8 @@ impl Package {
         &self.stimuli
     }
 
-    /// The stimulus at `path`, read again with its inclusions resolved;
-    /// `None` when the package holds no stimulus there.
+    /// The stimulus at `path`, read again; `None` when the package holds no
+    /// stimulus there.
     #[must_use]
     pub fn stimulus(&self, path: &str) -> Option<AssessmentStimulus> {
         let (path, _) = self.stimuli.get_key_value(path)?;
@@ -203,8 +195,7 @@ impl Package {
     }
 
     /// The package as a ZIP archive: its manifest, written from
-    /// [`Package::manifest`], and each of its other files as read, so that
-    /// each document keeps its `xi:include`s and each fragment its bytes.
+    /// [`Package::manifest`], and each of its other files as read.
     /// [`Package::read`] reads the archive to an equal package.
     ///
     /// # Panics
@@ -239,7 +230,7 @@ pub struct DocumentSource {
 pub struct PackagedTest {
     /// Where the test is.
     pub source: DocumentSource,
-    /// The test, read and validated with its inclusions resolved.
+    /// The test, read and validated.
     pub test: AssessmentTest,
     /// The package path of the item each item reference of its inline
     /// sections names.
@@ -259,7 +250,7 @@ pub struct PackagedTest {
 pub struct PackagedSection {
     /// Where the section document is.
     pub source: DocumentSource,
-    /// The section, read and validated with its inclusions resolved.
+    /// The section, read and validated.
     pub section: AssessmentSection,
     /// The package path of the item each item reference of the section and
     /// its inline sections names.
@@ -274,9 +265,9 @@ pub struct PackagedSection {
     pub assets: Vec<AssetReference>,
 }
 
-/// An item of the package, which was read and validated with its inclusions
-/// resolved, and which [`Package::item`] reads again: the items of a package
-/// together would take many times the memory of its archive.
+/// An item of the package, which was read and validated, and which
+/// [`Package::item`] reads again: the items of a package together would take
+/// many times the memory of its archive.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackagedItem {
     /// Where the item is.
@@ -306,8 +297,8 @@ pub struct PackagedItem {
     pub resolution_files: BTreeSet<PackagePath>,
 }
 
-/// A stimulus of the package, which was read and validated with its
-/// inclusions resolved, and which [`Package::stimulus`] reads again.
+/// A stimulus of the package, which was read and validated, and which
+/// [`Package::stimulus`] reads again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackagedStimulus {
     /// Where the stimulus is.
@@ -328,7 +319,7 @@ pub struct PackagedStimulus {
 pub struct PackagedTemplate {
     /// Where the template is.
     pub source: DocumentSource,
-    /// Its rules, read with its inclusions resolved.
+    /// Its rules.
     pub processing: ResponseProcessing,
 }
 
@@ -364,8 +355,8 @@ pub struct PackagedMetadata {
 /// A file a document refers to, such as an image or a stylesheet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssetReference {
-    /// The reference as the document holds it once its inclusions are
-    /// resolved.
+    /// The reference as the document holds it, or, under an `xml:base`, as it
+    /// names the file from the document.
     pub href: String,
     /// The package path it resolves to.
     pub path: PackagePath,

@@ -115,6 +115,12 @@ opt-level = 3
 [profile.dev.package.argon2]
 opt-level = 3
 
+# Nearly every test of the LTI tool generates an RSA key of 3,072 bits: its
+# suite took 37 s on a machine of CI, and 55 s without optimisation, which
+# compiling this library did not take longer for.
+[profile.dev.package.aws-lc-sys]
+opt-level = 1
+
 [workspace.lints.rust]
 missing_debug_implementations = "warn"
 missing_docs = "warn"

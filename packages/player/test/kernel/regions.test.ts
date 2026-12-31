@@ -2,7 +2,7 @@ import {
   findThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
-import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
 import { SubmitItemEvent } from "@provatia/player-components";
@@ -278,32 +278,23 @@ test("the tools come before what is saved and the time where all have room on a 
 });
 
 /** player/shell#Tools that scroll past the save state */
-test.for([320, 1280])(
-  "on a screen %i pixels wide, nothing that scrolls with the question covers what is saved and the time",
-  async (width) => {
-    await page.viewport(width, 640);
-    onTestFinished(() => page.viewport(1280, 720));
-    const element = await openPlayer(PLANETS, {
-      pnpDocument: pnpDocument(activated("calculator-on-screen")),
-    });
-    const calculator = document.createElement("div");
-    calculator.slot = "tool-calculator";
-    calculator.style.height = "100px";
-    element.append(calculator);
-    element.style.minHeight = "1500px";
-    await expect.poll(() => calculator.checkVisibility()).toBe(true);
-    const states = await whenShown(element, ".states");
-    const passed = calculator.getBoundingClientRect().bottom;
-    expect(passed).toBeGreaterThan(states.getBoundingClientRect().bottom);
-    onTestFinished(() => window.scrollTo(0, 0));
-    for (let top = 0; top <= passed; top += 10) {
-      window.scrollTo(0, top);
-      const box = states.getBoundingClientRect();
-      const seen = element.shadowRoot?.elementFromPoint(
-        box.left + box.width / 2,
-        box.top + box.height / 2,
-      );
-      expect(states.contains(seen ?? null), `scrolled by ${top}`).toBe(true);
-    }
-  },
-);
+test("on a narrow screen, nothing that scrolls with the question covers what is saved and the time", async () => {
+  await page.viewport(320, 640);
+  onTestFinished(() => page.viewport(1280, 720));
+  const element = await openPlayer(PLANETS);
+  element.style.minHeight = "1500px";
+  const tools = await whenShown(element, "provatia-toolbar");
+  const states = await whenShown(element, ".states");
+  const passed = tools.getBoundingClientRect().bottom;
+  expect(passed).toBeGreaterThan(states.getBoundingClientRect().bottom);
+  onTestFinished(() => window.scrollTo(0, 0));
+  for (let top = 0; top <= passed; top += 10) {
+    window.scrollTo(0, top);
+    const box = states.getBoundingClientRect();
+    const seen = element.shadowRoot?.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    );
+    expect(states.contains(seen ?? null), `scrolled by ${top}`).toBe(true);
+  }
+});

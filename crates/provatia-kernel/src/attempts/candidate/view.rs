@@ -19,7 +19,6 @@ use utoipa::ToSchema;
 
 use super::authentication::Candidate;
 use super::portable::{self, PortableInteraction};
-use super::submission;
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems};
 use crate::asset_urls::AssetUrls;
 use crate::attempts::accommodations::{self, Supports};
@@ -88,7 +87,7 @@ pub(crate) async fn session(
 #[derive(Debug, Serialize, ToSchema)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "each holds of the item or its delivery, apart from the others"
+    reason = "each says one thing of the item, apart from the others"
 )]
 pub(crate) struct ItemView {
     #[serde(flatten)]
@@ -164,14 +163,22 @@ pub(crate) struct ItemView {
     /// interaction, and `simultaneous` where the part's responses are
     /// processed together when it ends, and a submission is refused.
     submission_mode: SubmissionMode,
-    /// The item session's state: `closed` once its attempts are over, or
-    /// once its answer is final and it holds no media interaction.
+    /// The item session's state: `closed` once its attempts are over.
     item_state: ItemSessionState,
-    /// Whether the first option the candidate chooses is the item's final
-    /// answer, as the delivery makes it in a question of one choice; once
-    /// one is chosen, every save and submission of the item is refused with
-    /// `answer_final`, and a recording beside it still plays.
-    answer_final_once_chosen: bool,
+    /// Whether a submission of the item now, or its last where it is closed,
+    /// can show the candidate something: feedback of the item or the test,
+    /// or the next step of an adaptive item. Where it can show nothing, it
+    /// would only take a try, and a player offers none: the item is submitted
+    /// as the candidate goes on. False where the test part submits its items
+    /// together.
+    submission_shows: bool,
+    /// How many more submissions of the item count, 0 once it is closed.
+    /// Absent where `submission_shows` is false, and where nothing limits
+    /// them: the item is adaptive, or its session control allows any number
+    /// of attempts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    submissions_left: Option<u32>,
     /// Whether the item's session control allows the candidate to comment
     /// on it.
     comments_allowed: bool,
@@ -449,7 +456,12 @@ pub(super) async fn current_view(
     let control = attempt.session.item_control(&attempt.record.content, &key);
     let validate_responses = control.is_some_and(|control| control.validate_responses);
     let comments_allowed = control.is_some_and(|control| control.allow_comment);
-    let submission_mode = SubmissionMode(submission_mode(attempt)?);
+    let submission_mode = submission_mode(attempt)?;
+    let submission_shows = submission_mode == provatia_qti::SubmissionMode::Individual
+        && attempt.session.submission_shows(&test, &key);
+    let submissions_left = submission_shows
+        .then(|| session.submissions_left(item))
+        .flatten();
     // A closed item, such as one whose time is up, takes no response.
     let open = session.state() != RuntimeItemState::Closed;
     let needs_response = open
@@ -463,15 +475,6 @@ pub(super) async fn current_view(
         (&key, &numbers),
         (needs_response, end_needs_response),
     );
-    let answer_final_once_chosen = submission::answer_final_once_chosen(attempt, item);
-    // In a part that submits simultaneously, a final answer leaves the item
-    // session interacting until the part ends, and takes no change; beside a
-    // media interaction it leaves the item open for the recording's plays.
-    let item_state = if answer_final_once_chosen && session.answered(item) && !item.holds_media() {
-        ItemSessionState::Closed
-    } else {
-        ItemSessionState::of_begun(session.state())?
-    };
     Ok(ItemView {
         status: attempt.status(),
         item: key.to_string(),
@@ -487,9 +490,10 @@ pub(super) async fn current_view(
         catalog_cards: catalogs.into_cards(),
         portable_custom_interactions,
         validate_responses,
-        submission_mode,
-        item_state,
-        answer_final_once_chosen,
+        submission_mode: SubmissionMode(submission_mode),
+        item_state: ItemSessionState::of_begun(session.state())?,
+        submission_shows,
+        submissions_left,
         comments_allowed,
         end_waits_for_answers: attempt.record.end_waits_for_answers,
         comment: session.comment().map(str::to_owned),

@@ -94,10 +94,9 @@ const OF_SCOPES: [(Scope, &[Named]); 19] = [
         Scope::ResultsRead,
         &[
             ("GET", "/v1/attempts/{attempt}/result"),
-            ("GET", "/v1/attempts/{attempt}/result/document"),
             ("GET", "/v1/candidate-records/{record}/results"),
             ("GET", "/v1/examinations/{examination}/results"),
-            ("GET", "/v1/examinations/{examination}/results/documents"),
+            ("GET", "/v1/examinations/{examination}/results/answers"),
             ("GET", "/v1/examinations/{examination}/results/export"),
             ("POST", "/v1/examinations/{examination}/results/reports"),
             ("POST", "/v1/reports/{report_number}/document"),

@@ -358,7 +358,11 @@ export function Slips({
                   : undefined
               }
               isPhotoAwaited={isAwaited}
-              note={photo.is === "later" ? photo.note : undefined}
+              note={
+                photo.is === "later" && isHeld !== false
+                  ? photo.note
+                  : undefined
+              }
               onPhoto={settle}
             />
           );

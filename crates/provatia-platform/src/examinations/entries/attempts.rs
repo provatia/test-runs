@@ -1,15 +1,20 @@
 //! The attempts of entries: which each has made, which is open, and what is
 //! known of each once it is completed, in the table `entry_attempts`.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 
-use provatia_kernel_client::{AttemptId, DeliveryId};
+use provatia_api::fingerprint;
+use provatia_kernel_client::{
+    AttemptId, AttemptResult, DeliveryId, QtiIdentifier, ResultStatus, ScoredItem,
+};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
-use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
+use crate::examinations::held_back;
+use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
 use crate::queue::{self, Kind};
+use crate::results::ranks;
 
 provatia_api::named_values! {
     /// What the candidate of a completed attempt chose to do with its result
@@ -21,7 +26,7 @@ provatia_api::named_values! {
     ) {
         /// The result is kept.
         Kept = "kept",
-        /// The result is cancelled, and never released.
+        /// The result is cancelled, and is not released.
         Cancelled = "cancelled",
     }
 }
@@ -62,11 +67,39 @@ impl AttemptEnd {
     }
 }
 
+/// The condition that the entry of an attempt named `$attempt`, a row of
+/// `entry_attempts`, was given a score that is on its way to the kernel
+/// ([`given_scores`](super::given_scores)).
+macro_rules! awaits_given {
+    ($attempt:literal) => {
+        concat!(
+            "EXISTS (SELECT FROM entries AS given WHERE given.entry_id = ",
+            $attempt,
+            ".entry_id AND given.outcomes_due_at IS NOT NULL)"
+        )
+    };
+}
+
+/// The condition that the cohort scores of the entry of an attempt named
+/// `$attempt`, a row of `entry_attempts`, are to be computed again by the scale
+/// that stands, and that `$when` holds of when they are due
+/// ([`standing_scale`](crate::cohort_scoring::standing_scale)).
+macro_rules! awaits_scale {
+    ($attempt:literal, $when:literal) => {
+        concat!(
+            "EXISTS (SELECT FROM entries AS scaled WHERE scaled.entry_id = ",
+            $attempt,
+            ".entry_id AND scaled.cohort_scores_due_at ",
+            $when,
+            ")"
+        )
+    };
+}
+
 /// The condition that the result of an attempt named `$attempt`, a row of
-/// `entry_attempts`, is final: the kernel said so, and no response of it is
-/// reopened since ([`marking::reopened`]).
-///
-/// [`marking::reopened`]: crate::marking::reopened
+/// `entry_attempts`, is final: the kernel said so, and since then no response
+/// of it is reopened ([`reopened`](crate::marking::reopened)), nor its entry
+/// given a score that the kernel has yet to take, nor due another cohort score.
 macro_rules! is_final {
     ($attempt:literal) => {
         concat!(
@@ -77,14 +110,22 @@ macro_rules! is_final {
             $attempt,
             ".attempt_id AND ",
             crate::marking::reopened!(),
-            "))"
+            ") AND NOT ",
+            crate::examinations::entries::awaits_given!($attempt),
+            " AND NOT ",
+            crate::examinations::entries::awaits_scale!($attempt, "IS NOT NULL"),
+            ")"
         )
     };
 }
-pub(crate) use is_final;
+pub(crate) use {awaits_given, awaits_scale, is_final};
 
 /// An attempt an entry was admitted to.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each holds of an attempt or not, apart from the others"
+)]
 pub(crate) struct AdmittedAttempt {
     /// The attempt, in the kernel.
     #[sqlx(rename = "attempt_id", try_from = "String")]
@@ -95,16 +136,44 @@ pub(crate) struct AdmittedAttempt {
     pub(crate) completed: bool,
     /// What its candidate chose to do with its result, if they chose.
     pub(crate) chosen: Option<Choice>,
+    /// Whether its result is cancelled and holds other scores than those it was
+    /// cancelled on, so that its candidate may choose again.
+    pub(crate) reopened: bool,
     /// Whether a request terminated it, the measure for misconduct.
     pub(crate) terminated: bool,
     /// Whether its result, or an item of it, kept its score in a rescoring
     /// that could not score it again.
     pub(crate) not_rescored: bool,
-    /// The key of each item of its result whose response is reopened
-    /// ([`marking::reopened`]), so that what the kernel holds does not stand.
-    ///
-    /// [`marking::reopened`]: crate::marking::reopened
+    /// What its result waits for.
+    #[sqlx(flatten)]
+    pub(crate) unsettled: Unsettled,
+}
+
+/// What the result of an attempt waits for, as the assessment platform holds
+/// it ([`Standing`](crate::results::Standing)).
+#[derive(Debug, Clone, Default, PartialEq, Eq, sqlx::FromRow)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing it waits for, apart from the others"
+)]
+pub(crate) struct Unsettled {
+    /// Whether a response to mark of it is not settled.
+    pub(crate) awaits_mark: bool,
+    /// The key of each item whose response is reopened
+    /// ([`reopened`](crate::marking::reopened)), so that the score the kernel
+    /// holds of it does not count.
     pub(crate) reopened_items: Vec<String>,
+    /// The test outcomes it awaited when it was last read.
+    pub(crate) awaiting_outcomes: Vec<String>,
+    /// Whether its entry was given a score from elsewhere that is on its way
+    /// to the kernel, so that the result holds another, or none.
+    pub(crate) awaits_given: bool,
+    /// Whether the cohort scores of its entry are to be computed again by the
+    /// scale that stands, so that those it holds count no more.
+    pub(crate) awaits_scale: bool,
+    /// Whether the processing of an item, or of the test, had stopped before
+    /// its end when it was last read.
+    pub(crate) processing_stopped: bool,
 }
 
 impl AdmittedAttempt {
@@ -114,16 +183,20 @@ impl AdmittedAttempt {
     }
 }
 
-/// Every attempt the entries of `examination` were admitted to, of the
-/// organisation `transaction` acts for.
-pub(crate) async fn list_attempts(
+/// Every attempt the entries of `examination` were admitted to whose completion
+/// the follower of the kernel's events has yet to apply, of the organisation
+/// `transaction` acts for: one that is open, and one that a move has recorded
+/// as completed before the kernel completes it, of which no result is kept yet.
+pub(crate) async fn list_unfollowed_attempts(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<AttemptId>, sqlx::Error> {
     let attempts: Vec<String> = sqlx::query_scalar(
         "SELECT attempt.attempt_id FROM entry_attempts AS attempt
          JOIN entries AS entry USING (organization_id, entry_id)
-         WHERE entry.examination_id = $1 ORDER BY attempt.attempt_id",
+         WHERE entry.examination_id = $1
+           AND (attempt.completed_at IS NULL OR attempt.result_revision IS NULL)
+         ORDER BY attempt.attempt_id",
     )
     .bind(examination)
     .fetch_all(transaction)
@@ -145,39 +218,90 @@ pub(crate) struct CompletedAttempt {
 }
 
 /// Every completed attempt the entries of `examination` that are not
-/// withdrawn were admitted to, whose result is not cancelled, of the
-/// organisation `transaction` acts for.
+/// withdrawn, or `entry` alone, were admitted to, whose result is not
+/// cancelled, of the organisation `transaction` acts for.
 pub(crate) async fn list_completed_attempts(
     transaction: &mut PgConnection,
     examination: ExaminationId,
+    entry: Option<EntryId>,
 ) -> Result<Vec<CompletedAttempt>, sqlx::Error> {
     sqlx::query_as(
         "SELECT attempt.entry_id, attempt.attempt_id, attempt.started_at
          FROM entry_attempts AS attempt JOIN entries AS entry USING (organization_id, entry_id)
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
            AND attempt.completed_at IS NOT NULL
-           AND attempt.chosen IS DISTINCT FROM 'cancelled'",
+           AND attempt.chosen IS DISTINCT FROM 'cancelled'
+           AND ($2 IS NULL OR entry.entry_id = $2)",
     )
     .bind(examination)
+    .bind(entry)
     .fetch_all(transaction)
     .await
 }
 
-/// The key of each item whose response is reopened in the result of an attempt
-/// named `$attempt`, a row of `entry_attempts`, as an array.
-macro_rules! reopened_items {
+/// The columns of an [`AdmittedAttempt`] of the attempt named `$attempt`, a row
+/// of `entry_attempts`.
+macro_rules! admitted_columns {
     ($attempt:literal) => {
         concat!(
-            "ARRAY(SELECT response.item_key FROM responses AS response
+            $attempt,
+            ".attempt_id, ",
+            $attempt,
+            ".started_at, ",
+            $attempt,
+            ".completed_at IS NOT NULL AS completed, ",
+            $attempt,
+            ".chosen, ",
+            // Compared to 8 decimals, as `decimals::settled` has it. One that
+            // awaits a score holds no value.
+            $attempt,
+            ".chosen = 'cancelled' AND EXISTS (
+                 SELECT FROM jsonb_each_text(",
+            $attempt,
+            ".cancelled_values) AS read (outcome, value)
+                 WHERE read.outcome <> ALL (",
+            $attempt,
+            ".awaiting_outcomes)
+                   AND round(read.value::numeric, 8)
+                       <> round((",
+            $attempt,
+            ".numeric_outcomes ->> read.outcome)::numeric, 8)) AS reopened, ",
+            crate::invigilation::interventions::terminated!($attempt),
+            " AS terminated, ",
+            $attempt,
+            ".not_rescored, ",
+            $attempt,
+            ".awaiting_outcomes, ",
+            $attempt,
+            ".processing_stopped, ",
+            crate::examinations::entries::awaits_given!($attempt),
+            " AS awaits_given, ",
+            crate::examinations::entries::awaits_scale!($attempt, "IS NOT NULL"),
+            " AS awaits_scale,
+             EXISTS (SELECT FROM responses AS response
+                     WHERE response.attempt_id = ",
+            $attempt,
+            ".attempt_id AND response.state <> 'settled') AS awaits_mark,
+             ARRAY(SELECT response.item_key FROM responses AS response
                    WHERE response.attempt_id = ",
             $attempt,
             ".attempt_id AND ",
             crate::marking::reopened!(),
-            ")"
+            ") AS reopened_items"
         )
     };
 }
-pub(crate) use reopened_items;
+pub(crate) use admitted_columns;
+
+/// The attempts `entry`, of the organisation `transaction` acts for, was
+/// admitted to, in the order they started.
+pub(crate) async fn list_attempts_of(
+    transaction: &mut PgConnection,
+    entry: EntryId,
+) -> Result<Vec<AdmittedAttempt>, sqlx::Error> {
+    let mut attempts = list_attempts_of_each(transaction, &[entry]).await?;
+    Ok(attempts.remove(&entry).unwrap_or_default())
+}
 
 /// An attempt and its entry.
 #[derive(sqlx::FromRow)]
@@ -196,12 +320,9 @@ pub(crate) async fn list_attempts_of_each(
     entries: &[EntryId],
 ) -> Result<HashMap<EntryId, Vec<AdmittedAttempt>>, sqlx::Error> {
     let rows: Vec<AttemptOfEntry> = sqlx::query_as(concat!(
-        "SELECT entry_id, attempt_id, started_at, completed_at IS NOT NULL AS completed, chosen, ",
-        terminated!("attempts"),
-        " AS terminated, not_rescored, ",
-        reopened_items!("attempts"),
-        " AS reopened_items
-         FROM entry_attempts AS attempts WHERE entry_id = ANY($1)
+        "SELECT entry_id, ",
+        admitted_columns!("attempts"),
+        " FROM entry_attempts AS attempts WHERE entry_id = ANY($1)
          ORDER BY started_at, attempt_id"
     ))
     .bind(entries)
@@ -214,35 +335,39 @@ pub(crate) async fn list_attempts_of_each(
     Ok(attempts)
 }
 
-/// An attempt whose result is written as a document.
+/// An attempt whose answers are written once it is completed, and whose it is.
 #[derive(Debug, sqlx::FromRow)]
-pub(crate) struct DocumentedAttempt {
-    /// The attempt, in the kernel.
-    #[sqlx(rename = "attempt_id", try_from = "String")]
-    pub(crate) id: AttemptId,
-    /// The record of its candidate.
-    #[sqlx(rename = "candidate_record_id")]
-    pub(crate) candidate_record: CandidateRecordId,
-    /// As [`AdmittedAttempt::reopened_items`].
-    pub(crate) reopened_items: Vec<String>,
+pub(crate) struct AnsweredAttempt {
+    /// The attempt.
+    #[sqlx(flatten)]
+    pub(crate) attempt: AdmittedAttempt,
+    /// Its place among those of its entry, from 1.
+    pub(crate) number: i64,
+    /// The candidate's reference.
+    pub(crate) reference: String,
+    /// The candidate's name.
+    pub(crate) name: String,
 }
 
 /// The attempts of `examination`, of the organisation `transaction` acts for,
-/// that the archive of its results holds, those of no withdrawn entry and of
-/// no cancelled result: in the order of the entries' identifiers, and those of
-/// one as they started.
-pub(crate) async fn list_documented_attempts(
+/// but those of a withdrawn entry and those whose result is cancelled: in the
+/// order of the candidates' references, and those of one as they started. One
+/// in progress is among them, as the kernel may have completed it since.
+pub(crate) async fn list_answered_attempts(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-) -> Result<Vec<DocumentedAttempt>, sqlx::Error> {
+) -> Result<Vec<AnsweredAttempt>, sqlx::Error> {
     sqlx::query_as(concat!(
-        "SELECT attempt.attempt_id, entry.candidate_record_id, ",
-        reopened_items!("attempt"),
-        " AS reopened_items
-         FROM entries AS entry JOIN entry_attempts AS attempt USING (organization_id, entry_id)
+        "SELECT record.reference, record.name, attempt.number, ",
+        admitted_columns!("attempt"),
+        " FROM entries AS entry
+             JOIN candidate_records AS record USING (organization_id, candidate_record_id)
+             CROSS JOIN LATERAL (
+                 SELECT made.*, row_number() OVER (ORDER BY started_at, attempt_id) AS number
+                 FROM entry_attempts AS made WHERE made.entry_id = entry.entry_id) AS attempt
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
            AND attempt.chosen IS DISTINCT FROM 'cancelled'
-         ORDER BY entry.entry_id, attempt.started_at, attempt.attempt_id"
+         ORDER BY record.reference COLLATE \"C\", attempt.number"
     ))
     .bind(examination)
     .fetch_all(transaction)
@@ -337,114 +462,140 @@ pub(crate) async fn list_ended_by_close(
         .collect())
 }
 
-/// Records that the result of each of `attempts` is final, and returns those
-/// of which it was not recorded before.
-pub(crate) async fn update_finalized_at(
-    transaction: &mut PgConnection,
-    attempts: &[&AttemptId],
-) -> Result<BTreeSet<AttemptId>, sqlx::Error> {
-    if attempts.is_empty() {
-        return Ok(BTreeSet::new());
-    }
-    let attempts: Vec<&str> = attempts.iter().map(|attempt| attempt.as_str()).collect();
-    let finalized: Vec<String> = sqlx::query_scalar(
-        "UPDATE entry_attempts SET finalized_at = now()
-         WHERE attempt_id = ANY($1) AND finalized_at IS NULL
-         RETURNING attempt_id",
-    )
-    .bind(&attempts)
-    .fetch_all(transaction)
-    .await?;
-    Ok(finalized.into_iter().map(AttemptId::from).collect())
-}
-
 /// What is kept of the result of an attempt as of a revision.
 #[derive(Debug)]
 pub(crate) struct ReadOutcomes {
+    /// The attempt.
+    attempt: AttemptId,
     /// The revision, from 1.
-    pub(crate) revision: u32,
+    revision: u32,
     /// Whether the result is final.
-    pub(crate) is_final: bool,
+    is_final: bool,
     /// The numeric value of each test outcome, by identifier, which a rank
     /// compares (`specs/platform/ranks` "Rank").
-    pub(crate) numeric: HashMap<String, f64>,
+    numeric: HashMap<String, f64>,
+    /// A digest of every outcome of the test and of its items.
+    digest: Vec<u8>,
     /// The test outcomes that await a score.
-    pub(crate) awaiting: Vec<String>,
+    awaiting: Vec<String>,
     /// Whether the processing of an item, or of the test, stopped before its
     /// end, so that its outcomes are no score of the responses.
-    pub(crate) processing_stopped: bool,
+    processing_stopped: bool,
     /// Whether a rescoring left a score as it was: that of an item it could
     /// not score again, or one that a CAT engine computed.
-    pub(crate) scores_left: bool,
+    scores_left: bool,
     /// The sections that a failure of their CAT engine cut short.
-    pub(crate) sections_cut_short: Vec<String>,
+    sections_cut_short: Vec<String>,
 }
 
-/// Keeps, for each of `read`, what was read of the result of an attempt,
-/// unless a later revision is kept already. A result recorded to be final
-/// that a rescoring left without a score is so no more. An entry that holds
-/// another score from elsewhere than the result is due to send its own
-/// ([`given_scores`](super::given_scores)).
+impl ReadOutcomes {
+    /// The attempt.
+    pub(crate) fn attempt(&self) -> &AttemptId {
+        &self.attempt
+    }
+}
+
+impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
+    fn from(result: &AttemptResult<Vec<ScoredItem>>) -> Self {
+        let items: Vec<_> = (result.items.iter())
+            .map(|item| (&item.key, &item.outcomes))
+            .collect();
+        let outcomes = (&result.test_outcomes, items, &result.unopened_items);
+        let outcomes = serde_json::to_vec(&outcomes).expect("outcomes are written as JSON");
+        Self {
+            attempt: result.attempt.clone(),
+            revision: result.revision,
+            is_final: result.status == ResultStatus::Final,
+            numeric: ranks::numeric_outcomes(&result.test_outcomes),
+            digest: fingerprint("outcomes of a result", &[&outcomes]),
+            awaiting: names(&result.awaiting_scores),
+            processing_stopped: result.outcome_processing_stopped
+                || (result.items.iter()).any(|item| item.stopped_processing.is_some()),
+            scores_left: !result.outdated_outcomes.is_empty()
+                || result.items.iter().any(|item| item.left_out.is_some()),
+            sections_cut_short: names(&result.sections_cut_short),
+        }
+    }
+}
+
+/// `identifiers`, as text.
+fn names(identifiers: &[QtiIdentifier]) -> Vec<String> {
+    identifiers
+        .iter()
+        .map(|identifier| identifier.as_str().to_owned())
+        .collect()
+}
+
+/// Keeps each of `read`, unless a later revision of its result is kept already,
+/// and returns the examination and the entry of each result of which it did. An
+/// entry that holds another score from elsewhere than the result is due to send
+/// its own ([`given_scores`](super::given_scores)).
+///
+/// Whoever has the kernel take a score of a result keeps what the kernel
+/// answers, in the transaction that says so, and the follower what it reads
+/// after each of its events, whichever comes first.
 pub(crate) async fn update_outcomes(
     transaction: &mut PgConnection,
-    read: &[(&AttemptId, &ReadOutcomes)],
-) -> Result<(), sqlx::Error> {
+    read: &[&ReadOutcomes],
+) -> Result<Vec<(ExaminationId, EntryId)>, sqlx::Error> {
     if read.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
-    let attempts: Vec<&str> = read.iter().map(|(attempt, _)| attempt.as_str()).collect();
+    let attempts: Vec<&str> = read.iter().map(|read| read.attempt.as_str()).collect();
     let revisions: Vec<i32> = read
         .iter()
-        .map(|(_, read)| i32::try_from(read.revision).unwrap_or(i32::MAX))
+        .map(|read| i32::try_from(read.revision).unwrap_or(i32::MAX))
         .collect();
     let numeric: Vec<sqlx::types::Json<&HashMap<String, f64>>> = read
         .iter()
-        .map(|(_, read)| sqlx::types::Json(&read.numeric))
+        .map(|read| sqlx::types::Json(&read.numeric))
         .collect();
     let awaiting: Vec<sqlx::types::Json<&Vec<String>>> = read
         .iter()
-        .map(|(_, read)| sqlx::types::Json(&read.awaiting))
+        .map(|read| sqlx::types::Json(&read.awaiting))
         .collect();
-    let scores_left: Vec<bool> = read.iter().map(|(_, read)| read.scores_left).collect();
-    let stopped: Vec<bool> = read
-        .iter()
-        .map(|(_, read)| read.processing_stopped)
-        .collect();
-    let is_final: Vec<bool> = read.iter().map(|(_, read)| read.is_final).collect();
+    let scores_left: Vec<bool> = read.iter().map(|read| read.scores_left).collect();
+    let stopped: Vec<bool> = read.iter().map(|read| read.processing_stopped).collect();
+    let is_final: Vec<bool> = read.iter().map(|read| read.is_final).collect();
     let cut_short: Vec<sqlx::types::Json<&Vec<String>>> = read
         .iter()
-        .map(|(_, read)| sqlx::types::Json(&read.sections_cut_short))
+        .map(|read| sqlx::types::Json(&read.sections_cut_short))
         .collect();
+    let digests: Vec<&[u8]> = read.iter().map(|read| read.digest.as_slice()).collect();
     // An attempt read twice in a page keeps its later revision; one read
     // earlier than what is kept leaves it.
-    let due: Vec<OffsetDateTime> = sqlx::query_scalar(
+    let kept: Vec<(ExaminationId, EntryId, Option<OffsetDateTime>)> = sqlx::query_as(
         "WITH kept AS (
              UPDATE entry_attempts
              SET result_revision = read.revision, numeric_outcomes = read.scores,
                  awaiting_outcomes = ARRAY(SELECT jsonb_array_elements_text(read.awaiting)),
                  scores_left = read.scores_left, processing_stopped = read.stopped,
                  sections_cut_short = ARRAY(SELECT jsonb_array_elements_text(read.cut_short)),
-                 finalized_at = CASE WHEN read.is_final THEN finalized_at END
+                 finalized_at = CASE WHEN read.is_final THEN coalesce(finalized_at, now()) END,
+                 outcomes_digest = read.digest
              FROM (SELECT DISTINCT ON (attempt_id) *
                    FROM unnest($1::text[], $2::integer[], $3::jsonb[], $4::jsonb[], $5::boolean[],
-                               $6::boolean[], $7::boolean[], $8::jsonb[])
+                               $6::boolean[], $7::boolean[], $8::jsonb[], $9::bytea[])
                         AS read (attempt_id, revision, scores, awaiting, scores_left, stopped,
-                                 is_final, cut_short)
+                                 is_final, cut_short, digest)
                    ORDER BY attempt_id, revision DESC) AS read
              WHERE entry_attempts.attempt_id = read.attempt_id
                AND (entry_attempts.result_revision IS NULL
                     OR entry_attempts.result_revision < read.revision)
              RETURNING entry_id, scores, awaiting
+         ), due AS (
+             UPDATE entries AS entry SET outcomes_due_at = now()
+             FROM kept
+             WHERE entry.entry_id = kept.entry_id
+               AND EXISTS (SELECT FROM jsonb_each(entry.outcomes) AS given (outcome, score)
+                           WHERE kept.awaiting ? outcome
+                              OR kept.scores -> outcome IS DISTINCT FROM
+                                 coalesce(score #> '{value,base,float}',
+                                          score #> '{value,base,integer}'))
+             RETURNING entry.entry_id, entry.outcomes_due_at
          )
-         UPDATE entries AS entry SET outcomes_due_at = now()
-         FROM kept
-         WHERE entry.entry_id = kept.entry_id
-           AND EXISTS (SELECT FROM jsonb_each(entry.outcomes) AS given (outcome, score)
-                       WHERE kept.awaiting ? outcome
-                          OR kept.scores -> outcome IS DISTINCT FROM
-                             coalesce(score #> '{value,base,float}',
-                                      score #> '{value,base,integer}'))
-         RETURNING entry.outcomes_due_at",
+         SELECT DISTINCT examination_id, entry_id, due.outcomes_due_at
+         FROM kept JOIN entries USING (entry_id) LEFT JOIN due USING (entry_id)",
     )
     .bind(&attempts)
     .bind(&revisions)
@@ -454,12 +605,109 @@ pub(crate) async fn update_outcomes(
     .bind(&stopped)
     .bind(&is_final)
     .bind(&cut_short)
+    .bind(&digests)
     .fetch_all(&mut *transaction)
     .await?;
-    if let Some(due_at) = due.first() {
-        queue::insert(transaction, Kind::GivenScores, *due_at).await?;
+    if let Some(due_at) = kept.iter().find_map(|(.., due_at)| *due_at) {
+        queue::insert(transaction, Kind::GivenScores, due_at).await?;
     }
-    Ok(())
+    Ok(kept
+        .into_iter()
+        .map(|(examination, entry, _)| (examination, entry))
+        .collect())
+}
+
+/// A result of which the event log is to say what has become of it.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct ToldResult {
+    /// The organisation whose log it is.
+    #[sqlx(rename = "organization_id")]
+    pub(crate) organization: OrganizationId,
+    /// The examination of its entry.
+    #[sqlx(rename = "examination_id")]
+    pub(crate) examination: ExaminationId,
+    /// Its entry.
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
+    /// Its attempt.
+    #[sqlx(rename = "attempt_id")]
+    pub(crate) attempt: String,
+    /// The revision of it that is kept, from 1.
+    #[sqlx(rename = "result_revision")]
+    pub(crate) revision: i32,
+    /// Whether the log's last word of it was that it is final: it holds other
+    /// outcomes since, or awaits a score again. It is final otherwise, for the
+    /// first time or again.
+    pub(crate) was_final: bool,
+}
+
+/// The statement of [`update_told`], for the entries `entry` that `$which`
+/// selects.
+macro_rules! telling {
+    ($which:literal) => {
+        concat!(
+            "WITH examined AS MATERIALIZED (
+                 SELECT examination_id, ",
+            held_back!("examination"),
+            " AS held_back
+                 FROM examinations AS examination WHERE examination_id = ANY($1)
+             ), standing AS (
+                 SELECT attempt.attempt_id, entry.examination_id,
+                        attempt.told_digest IS NOT NULL AS was_final,
+                        CASE WHEN examined.held_back IS NULL AND ",
+            is_final!("attempt"),
+            " THEN attempt.outcomes_digest END AS digest
+                 FROM examined
+                      JOIN entries AS entry USING (examination_id)
+                      JOIN entry_attempts AS attempt USING (organization_id, entry_id)
+                 WHERE ",
+            $which,
+            "(examined.held_back IS NULL OR examined.held_back = 'cohort_scores')
+                   AND attempt.chosen IS DISTINCT FROM 'cancelled'
+                   AND NOT ",
+            crate::examinations::entries::awaits_given!("attempt"),
+            " AND NOT ",
+            crate::examinations::entries::awaits_scale!("attempt", "< 'infinity'"),
+            "
+                   AND NOT EXISTS (SELECT FROM responses AS response
+                                   WHERE response.attempt_id = attempt.attempt_id
+                                     AND response.state = 'settling')
+             ), told AS (
+                 UPDATE entry_attempts AS attempt SET told_digest = standing.digest
+                 FROM standing
+                 WHERE attempt.attempt_id = standing.attempt_id
+                   AND attempt.told_digest IS DISTINCT FROM standing.digest
+                 RETURNING attempt.organization_id, standing.examination_id, attempt.entry_id,
+                           attempt.attempt_id, attempt.result_revision, standing.was_final
+             )
+             SELECT * FROM told ORDER BY attempt_id"
+        )
+    };
+}
+
+/// Compares where the result of each completed attempt of `entries`, or of every
+/// entry where they are `None`, of `examinations` stands with what the event log
+/// last said of it, and returns those of which it is to say something else,
+/// recorded as said (`specs/platform/events` "Events of final results"). It
+/// leaves out a result that is to stand otherwise by itself, since its
+/// examination is rescored, its cohort scores are computed, or a score of it is
+/// on its way to the kernel or due by the scale that stands; and one that is
+/// cancelled, of which that was the last word.
+pub(crate) async fn update_told(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+    entries: Option<&[EntryId]>,
+) -> Result<Vec<ToldResult>, sqlx::Error> {
+    let statement = match entries {
+        Some(_) => telling!("entry.entry_id = ANY($2) AND "),
+        None => telling!(""),
+    };
+    let query = sqlx::query_as(statement).bind(examinations);
+    let query = match entries {
+        Some(entries) => query.bind(entries),
+        None => query,
+    };
+    query.fetch_all(transaction).await
 }
 
 /// Records that the last rescoring of `examination` skipped `skipped`, and no
@@ -481,69 +729,6 @@ pub(crate) async fn update_skipped(
     .execute(transaction)
     .await?;
     Ok(())
-}
-
-/// Records that the result of `attempt` awaits no score of its test's
-/// `outcome` any more.
-pub(crate) async fn remove_awaiting_outcome(
-    transaction: &mut PgConnection,
-    attempt: &AttemptId,
-    outcome: &str,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE entry_attempts SET awaiting_outcomes = array_remove(awaiting_outcomes, $2)
-         WHERE attempt_id = $1",
-    )
-    .bind(attempt.as_str())
-    .bind(outcome)
-    .execute(transaction)
-    .await?;
-    Ok(())
-}
-
-/// The entries of `examination`, of the organisation `transaction` acts for,
-/// with a result, not cancelled, that awaits a test outcome no cohort score
-/// of the examination targets, or whose processing stopped.
-pub(crate) async fn list_awaiting_outcomes(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<HashSet<EntryId>, sqlx::Error> {
-    let held: Vec<_> = sqlx::query_scalar(
-        "SELECT DISTINCT attempts.entry_id
-         FROM examinations
-              JOIN entries USING (organization_id, examination_id)
-              JOIN entry_attempts AS attempts USING (organization_id, entry_id)
-         WHERE examination_id = $1 AND attempts.chosen IS DISTINCT FROM 'cancelled'
-           AND (attempts.processing_stopped
-                OR EXISTS (SELECT FROM unnest(attempts.awaiting_outcomes) AS awaiting (outcome)
-                           WHERE NOT EXISTS (
-                               SELECT FROM jsonb_array_elements(examinations.cohort_scores) AS score
-                               WHERE score ->> 'target' = awaiting.outcome)))",
-    )
-    .bind(examination)
-    .fetch_all(transaction)
-    .await?;
-    Ok(held.into_iter().collect())
-}
-
-/// Whether a result, not cancelled, of `entry`, of the organisation
-/// `transaction` acts for, awaits a cohort score of its examination.
-pub(crate) async fn awaits_cohort_score(
-    transaction: &mut PgConnection,
-    entry: EntryId,
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT FROM entries
-                  JOIN examinations USING (organization_id, examination_id)
-                  JOIN entry_attempts AS attempts USING (organization_id, entry_id),
-                  jsonb_array_elements(examinations.cohort_scores) AS score
-             WHERE entry_id = $1 AND attempts.chosen IS DISTINCT FROM 'cancelled'
-               AND score ->> 'target' = ANY (attempts.awaiting_outcomes))",
-    )
-    .bind(entry)
-    .fetch_one(transaction)
-    .await
 }
 
 /// The attempts of the organisation `transaction` acts for whose result is
@@ -674,16 +859,25 @@ pub(crate) async fn list_granting_breaks(
 }
 
 /// Records `choice` as what the candidate of the attempt `attempt` chose to
-/// do with its result.
+/// do with its result, whose scores are `scores`, by identifier. One kept after
+/// it was cancelled, of which that was the event log's last word, is told of
+/// anew once it is final ([`update_told`]).
 pub(crate) async fn update_chosen(
     transaction: &mut PgConnection,
     attempt: &AttemptId,
     choice: Choice,
+    scores: &HashMap<String, f64>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE entry_attempts SET chosen = $2 WHERE attempt_id = $1")
-        .bind(attempt.as_str())
-        .bind(choice)
-        .execute(transaction)
-        .await?;
+    sqlx::query(
+        "UPDATE entry_attempts
+         SET chosen = $2, cancelled_values = CASE WHEN $2 = 'cancelled' THEN $3::jsonb END,
+             told_digest = CASE WHEN chosen = 'cancelled' THEN NULL ELSE told_digest END
+         WHERE attempt_id = $1",
+    )
+    .bind(attempt.as_str())
+    .bind(choice)
+    .bind(sqlx::types::Json(scores))
+    .execute(transaction)
+    .await?;
     Ok(())
 }

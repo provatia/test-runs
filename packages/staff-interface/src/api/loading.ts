@@ -184,9 +184,11 @@ export function useChanging<Value>(loaded: Loaded<Value>): Changing<Value> {
     readonly tag: string | undefined;
   }>();
   const { renew } = loaded;
+  const value = changed?.value ?? loaded.value;
   return {
-    value: changed?.value ?? loaded.value,
+    value,
     read: {
+      value,
       tag: changed?.tag ?? loaded.tag,
       renew: useCallback(() => {
         setChanged(undefined);

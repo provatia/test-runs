@@ -134,7 +134,7 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
   await releaseOnceScored(administrator, id, 3);
   await runs.run("result after release", async () => {
     // programmes/coverage#Ability read on its scale
-    await expectResult(ani, codeOf(ANI), "235.55 of 800");
+    await expectResult(ani, codeOf(ANI), "235.55 on a scale from 200 to 800");
   });
   // An ability counts every question the attempt was given: Ani opened the
   // first of each subject alone, and answered that of Bahasa Indonesia, whose
@@ -148,8 +148,18 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
     await indonesian.goto("/candidate/");
     await indonesian.getByRole("textbox").fill(codeOf(ANI));
     for (const [page, oneRight, none, noneOfMathematics] of [
-      [ani, "235.55 of 800", "207.28 of 800", "223.33 of 800"],
-      [indonesian, "235,55 dari 800", "207,28 dari 800", "223,33 dari 800"],
+      [
+        ani,
+        "235.55 on a scale from 200 to 800",
+        "207.28 on a scale from 200 to 800",
+        "223.33 on a scale from 200 to 800",
+      ],
+      [
+        indonesian,
+        "235,55 pada skala 200 sampai 800",
+        "207,28 pada skala 200 sampai 800",
+        "223,33 pada skala 200 sampai 800",
+      ],
     ] as const) {
       await expect(page.locator(".total .score")).toHaveText(oneRight);
       await expect(page.locator(".values dd")).toHaveText([
@@ -169,11 +179,17 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
     { page: budi, code: codeOf(BUDI) },
     (
       [
-        ["Bahasa Indonesia Wajib dan Literasi Membaca", "207.28 of 800"],
-        ["Bahasa Inggris Wajib", "207.28 of 800"],
-        ["Matematika Wajib dan Numerasi Dasar", "223.33 of 800"],
-        ["Fisika", "223.33 of 800"],
-        ["Kimia", "223.33 of 800"],
+        [
+          "Bahasa Indonesia Wajib dan Literasi Membaca",
+          "207.28 on a scale from 200 to 800",
+        ],
+        ["Bahasa Inggris Wajib", "207.28 on a scale from 200 to 800"],
+        [
+          "Matematika Wajib dan Numerasi Dasar",
+          "223.33 on a scale from 200 to 800",
+        ],
+        ["Fisika", "223.33 on a scale from 200 to 800"],
+        ["Kimia", "223.33 on a scale from 200 to 800"],
       ] as const
     ).flatMap(([subject, score]) => [
       [estimate(subject), score] as const,

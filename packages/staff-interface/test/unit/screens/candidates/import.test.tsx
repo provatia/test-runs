@@ -1,9 +1,10 @@
 /** Entering candidates from a list. */
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ENGLISH as WORDS } from "../../../../src/locales/candidates/english.ts";
 import { ENGLISH as LISTS } from "../../../../src/locales/list-entry/english.ts";
+import { savedWorkbook } from "../../spreadsheets/saved.ts";
 import { ImportCandidates } from "../../../../src/screens/candidates/import.tsx";
 import {
   answerRequests,
@@ -17,10 +18,19 @@ const PATH = "/v1/candidate-records/import";
 const LIST = "Number;Name;Groups\n;;\nP001;Siti Aminah;\nP002;Dewi Lestari;\n";
 
 /** The texts of the cells of the table that `host` shows, by row. */
-function cellsOf(host: HTMLElement): readonly (readonly string[])[] {
-  return [...host.querySelectorAll("tbody tr")].map((row) =>
+function cellsOf(
+  host: HTMLElement,
+  rows = "tbody tr",
+): readonly (readonly string[])[] {
+  return [...host.querySelectorAll(rows)].map((row) =>
     [...row.children].map((cell) => cell.textContent),
   );
+}
+
+/** The file that the last request sent. */
+function lastSent(): Promise<string> | undefined {
+  const body = vi.mocked(window).fetch.mock.lastCall?.[1]?.body;
+  return body instanceof Blob ? body.text() : undefined;
 }
 
 /** platform/staff-interface/actions#Faults of three rows */
@@ -50,16 +60,168 @@ test("a fault that the platform finds stands at the row of the spreadsheet, with
   expect(requests()).toEqual([`${PATH}?preview=true&replace_names=true`]);
 
   // The button of the refused list takes the corrected one.
-  giveList(host, "Number,Name\nP001,Siti Aminah\n", "corrected.csv");
+  giveList(host, "Kode;Name\nP001;Siti Aminah\n", "corrected.csv");
   await expect
     .poll(() => cellsOf(host))
-    .toEqual([["1", LISTS.headings.groups, "", LISTS.missing]]);
+    .toEqual([["1", LISTS.headings.reference, "", LISTS.missing]]);
+  expect(host.textContent).toContain(LISTS.notRead("“Kode”"));
+});
+
+/** platform/staff-interface/actions#Two without a number */
+test("lines without a number are not said to have that of another", async () => {
+  answerRequests(() =>
+    Response.json(
+      {
+        status: 422,
+        code: "invalid_request",
+        detail: "rows are invalid",
+        errors: [1, 2].map((row) => ({
+          row,
+          column_name: "reference",
+          detail: "must not be empty",
+        })),
+      },
+      { status: 422, headers: { "Content-Type": "application/problem+json" } },
+    ),
+  );
+  const { host } = showScreen(<ImportCandidates />);
+  giveList(host, "Number;Name\n;Siti Aminah\n;Dewi Lestari\n", "x-1.csv");
+  const { headings, rules } = LISTS;
+  await expect
+    .poll(() => cellsOf(host))
+    .toEqual([
+      ["2", headings.reference, "", rules.reference],
+      ["3", headings.reference, "", rules.reference],
+    ]);
+});
+
+/** platform/staff-interface/actions#List as a school has it */
+test("a list as a school has it shows its first lines, which column was read as what, and which were not", async () => {
+  answerRequests(() => ({
+    created: 36,
+    changed: 0,
+    regrouped: 0,
+    unchanged: 0,
+    renamed: [],
+    score_reports: 0,
+  }));
+  const { host } = showScreen(<ImportCandidates />);
+  const students = Array.from({ length: 36 }, (_, place) => {
+    const count = String(place + 1);
+    return `${count};2027-${count.padStart(4, "0")};Siswa ${count};X-1;P`;
+  });
+  giveList(
+    host,
+    [
+      "DAFTAR SISWA KELAS X-1;;;;",
+      "No;NIS;Nama Siswa;Kelas;L/P",
+      ...students,
+    ].join("\n"),
+    "kelas.csv",
+  );
+  const enter = await shownButton(host, WORDS.import(36));
+  const { reference, name, groups } = LISTS.headings;
+  expect(cellsOf(host, "tr")).toEqual([
+    [
+      LISTS.named(reference, "NIS"),
+      LISTS.named(name, "Nama Siswa"),
+      LISTS.named(groups, "Kelas"),
+    ],
+    ["2027-0001", "Siswa 1", "X-1"],
+    ["2027-0002", "Siswa 2", "X-1"],
+    ["2027-0003", "Siswa 3", "X-1"],
+  ]);
+  expect(host.textContent).toContain(LISTS.others(33));
+  expect(host.textContent).toContain(LISTS.notRead("“No” and “L/P”"));
+
+  await userEvent.click(enter);
+  await expect
+    .poll(lastSent)
+    .toContain("reference,name,groups\r\n2027-0001,Siswa 1,X-1\r\n");
+});
+
+/** platform/staff-interface/actions#One class of a school's list */
+test("lines that the file hides are said to be among those entered", async () => {
+  answerRequests(() => ({
+    created: 3,
+    changed: 0,
+    regrouped: 0,
+    unchanged: 0,
+    renamed: [],
+    score_reports: 0,
+  }));
+  const row = (cells: string, hidden = "") =>
+    `<row${hidden}>${cells
+      .split(";")
+      .map((text) => `<c t="inlineStr"><is><t>${text}</t></is></c>`)
+      .join("")}</row>`;
+  const file = await savedWorkbook(
+    [
+      row("Number;Name"),
+      row("P001;Siti Aminah", ' hidden="1"'),
+      row("P002;Dewi Lestari"),
+      row("P003;Budi Santoso", ' hidden="true"'),
+    ].join(""),
+    {},
+  );
+  const { host } = showScreen(<ImportCandidates />);
+  giveList(host, file, "school.xlsx");
+  await shownButton(host, WORDS.import(3));
+  expect(host.textContent).toContain(LISTS.hidden(2));
+});
+
+/**
+ * platform/staff-interface/candidates#Class entered again
+ * platform/staff-interface/candidates#Names corrected in a list
+ */
+test("a list says how many leave other groups, and of whom it renames alone nothing of groups", async () => {
+  const { created, renamed, regrouped } = WORDS.wouldImport;
+  for (const [answer, said] of [
+    [{ created: 2, regrouped: 36, renamed: [] }, [created(2), regrouped(36)]],
+    [
+      {
+        created: 0,
+        regrouped: 0,
+        renamed: [{ reference: "P001", name: "Siti Amina" }],
+      },
+      [renamed(1)],
+    ],
+  ] as const) {
+    answerRequests(() => ({
+      changed: answer.regrouped + answer.renamed.length,
+      unchanged: 0,
+      score_reports: 0,
+      ...answer,
+    }));
+    const { host } = showScreen(<ImportCandidates />);
+    giveList(host, "Number;Name;Groups\nP001;Siti Aminah;X-1\n", "x-1.csv");
+    await shownButton(host, WORDS.import(1));
+    expect(
+      [...host.querySelectorAll("p")].map(({ textContent }) => textContent),
+    ).toContain(`${said.join(" ")} ${WORDS.notYet("x-1.csv")}`);
+  }
+});
+
+test("a list without groups is sent without them, so that everyone stays in theirs", async () => {
+  answerRequests(() => ({
+    created: 0,
+    changed: 0,
+    regrouped: 0,
+    unchanged: 1,
+    renamed: [],
+    score_reports: 0,
+  }));
+  const { host } = showScreen(<ImportCandidates />);
+  giveList(host, "Number;Name;Groups\nP001;Siti Aminah;\n", "january.csv");
+  await shownButton(host, WORDS.import(1));
+  expect(await lastSent()).toBe("reference,name\r\nP001,Siti Aminah\r\n");
 });
 
 test("whoever holds a number under another name is renamed only once that is ticked, which says what it does", async () => {
   const requests = answerRequests(() => ({
     created: 1,
     changed: 1,
+    regrouped: 0,
     unchanged: 0,
     renamed: [{ reference: "P001", name: "Budi Santoso" }],
     score_reports: 1,

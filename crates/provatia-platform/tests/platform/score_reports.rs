@@ -75,7 +75,7 @@ pub(crate) fn listed(pages: &[Read]) -> Vec<[String; 4]> {
 }
 
 /// An examination of 13 entries in the room "Lab 2", but for the entry 11, in
-/// "Lab 3": 5, 10, 11, and 12 have a report, 13 one with a name in letters that
+/// "Lab 3": 5, 10, and 11 have a report, 13 one with a name in letters that
 /// no font of the documents has, and each other lacks it for a reason of its
 /// own; a session of the role `results`; and the access code of the entry 13.
 async fn examined() -> (Instance, String, ExaminationId, String) {
@@ -107,71 +107,58 @@ async fn examined() -> (Instance, String, ExaminationId, String) {
         .database
         .issue_reports(organization, examination)
         .await;
-    let without = "UPDATE score_reports SET withdrawn_at = now(), held = NULL, statement = NULL,
-                       report_key_id = NULL WHERE entry_id = $1";
-    for (number, changes) in [
+    let without = [2, 3, 4, 6, 7, 8, 9, 12].map(|number: usize| entries[number - 1].0.uuid());
+    sqlx::query(
+        "UPDATE score_reports SET withdrawn_at = now(), held = NULL, statement = NULL,
+                                  report_key_id = NULL
+         WHERE entry_id = ANY($1)",
+    )
+    .bind(&without[..])
+    .execute(pool)
+    .await
+    .expect("eight reports are withdrawn");
+    for (number, change) in [
         (
             2,
-            [
-                without,
-                "UPDATE entries SET state = 'withdrawn' WHERE entry_id = $1",
-            ]
-            .as_slice(),
+            "UPDATE entries SET state = 'withdrawn' WHERE entry_id = $1",
         ),
         (
             3,
-            &[
-                without,
-                "UPDATE entry_attempts SET completed_at = NULL, finalized_at = NULL
-                        WHERE entry_id = $1",
-            ],
+            "UPDATE entry_attempts SET completed_at = NULL, finalized_at = NULL WHERE entry_id = $1",
         ),
         (
             4,
-            &[
-                without,
-                "INSERT INTO interventions
-                            (organization_id, intervention_id, entry_id, attempt_id, kind, actor,
-                             actor_id, kernel_key, asked_at)
-                        SELECT organization_id, entry_id, entry_id, attempt_id, 'termination',
-                               'staff_member', entry_id, 'key', now()
-                        FROM entry_attempts WHERE entry_id = $1",
-            ],
+            "INSERT INTO interventions
+                 (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id,
+                  stated_reason, kernel_key, asked_at)
+             SELECT organization_id, entry_id, entry_id, attempt_id, 'termination', 'staff_member',
+                    entry_id, 'A second telephone', 'key', now()
+             FROM entry_attempts WHERE entry_id = $1",
         ),
         (
             6,
-            &[
-                without,
-                "UPDATE entry_attempts SET chosen = 'cancelled' WHERE entry_id = $1",
-            ],
+            "UPDATE entry_attempts SET chosen = 'cancelled' WHERE entry_id = $1",
         ),
         (
             7,
-            &[
-                without,
-                "UPDATE entry_attempts SET finalized_at = NULL WHERE entry_id = $1",
-            ],
+            "UPDATE entry_attempts SET finalized_at = NULL WHERE entry_id = $1",
         ),
         (
             8,
-            &[
-                without,
-                "UPDATE entries SET released_at = NULL, released_by = NULL WHERE entry_id = $1",
-            ],
+            "UPDATE entries SET released_at = NULL, released_by = NULL WHERE entry_id = $1",
         ),
-        (9, &[without]),
         (
-            11,
-            &["UPDATE entries SET room = 'Lab 3' WHERE entry_id = $1"],
+            9,
+            "INSERT INTO due_reports (organization_id, entry_id)
+             SELECT organization_id, entry_id FROM entries WHERE entry_id = $1",
         ),
+        (11, "UPDATE entries SET room = 'Lab 3' WHERE entry_id = $1"),
     ] {
-        for change in changes {
-            sqlx::query(*change)
-                .bind(entries[number - 1].0.uuid())
-                .execute(pool)
-                .await
-                .unwrap_or_else(|error| panic!("{number}: {error}"));
-        }
+        sqlx::query(change)
+            .bind(entries[number - 1].0.uuid())
+            .execute(pool)
+            .await
+            .unwrap_or_else(|error| panic!("{number}: {error}"));
     }
     (instance, results, examination, entries.remove(12).1)
 }
@@ -216,11 +203,30 @@ async fn each_entry_has_its_page_or_a_line_that_says_why_in_the_order_of_the_num
             ["7", "Budi Santoso", "2027-0048", "Belum final"],
             ["8", "Budi Santoso", "2027-0047", "Belum dirilis"],
             ["9", "Budi Santoso", "2027-0046", "Belum diterbitkan"],
+            ["12", "Budi Santoso", "2027-0043", "Tidak ada skornya"],
             ["13", "–", "2027-0042", "Ada huruf yang tidak bisa dicetak"],
         ]
     );
-    assert_eq!(numbers(&pages), ["5", "10", "11", "12"]);
-    assert_eq!(pages.len(), 5);
+    assert_eq!(numbers(&pages), ["5", "10", "11"]);
+    assert_eq!(pages.len(), 4);
+}
+
+/// platform/score-reports#Cohort score that counts no more
+#[tokio::test]
+async fn a_released_entry_whose_cohort_score_is_awaited_is_listed_as_not_final() {
+    let (instance, results, examination, _) = examined().await;
+    sqlx::query(
+        r#"UPDATE examinations SET cohort_scores = '[{"method": "standardised",
+             "source": "SCORE", "mean": 500, "standard_deviation": 100, "target": "PU_STD"}]'"#,
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("a cohort score nothing has computed");
+
+    let answer = reports_of(&instance, &results, examination, None).await;
+
+    let of_the_ninth = ["9", "Budi Santoso", "2027-0046", "Belum final"];
+    assert!(listed(&Read::each(answer.body())).contains(&of_the_ninth.map(str::to_owned)));
 }
 
 /// platform/score-reports#Name in letters that no font has
@@ -304,39 +310,70 @@ async fn an_examination_without_reports_and_a_room_without_an_entry_have_no_docu
     );
 }
 
+/// Issues to the entry numbered `entry` a report like the one it has for each
+/// of `numbers`.
+async fn issue_more(instance: &Instance, entry: i32, numbers: RangeInclusive<i32>) {
+    sqlx::query(
+        "INSERT INTO score_reports (organization_id, report_number, entry_id, attempt_id, held,
+                                    statement, report_key_id, issued_at)
+         SELECT report.organization_id, upper(left(md5(n::text), 16)), report.entry_id,
+                'att_' || n, report.held, report.statement, report.report_key_id,
+                report.issued_at
+         FROM score_reports AS report
+         JOIN entries AS entry USING (organization_id, entry_id), generate_series($1, $2) AS n
+         WHERE entry.number = $3",
+    )
+    .bind(*numbers.start())
+    .bind(*numbers.end())
+    .bind(entry)
+    .execute(&instance.database.pool)
+    .await
+    .expect("more reports");
+}
+
+/// The entries are read 100 at a time, one with two reports in two rows.
+#[tokio::test]
+async fn an_entry_with_two_reports_leaves_nobody_out_after_the_hundredth() {
+    let (instance, organization, examination, entries) = published_entries(KERNEL, 101).await;
+    let results = instance
+        .staff_session(organization, "tuti@example.org", &[Role::Results])
+        .await;
+    let first = entries.last().expect("the entry numbered 1").clone();
+    rank_by_scores(&instance.database.pool, &[first], &[4.0]).await;
+    instance
+        .database
+        .issue_reports(organization, examination)
+        .await;
+    issue_more(&instance, 1, 1..=1).await;
+
+    let answer = reports_of(&instance, &results, examination, None).await;
+
+    let pages = Read::each(answer.body());
+    assert_eq!(numbers(&pages), ["1", "1"]);
+    let listed: Vec<String> = listed(&pages)
+        .into_iter()
+        .map(|[number, ..]| number)
+        .collect();
+    let others: Vec<String> = (2..=101).map(|number: i32| number.to_string()).collect();
+    assert_eq!(listed, others);
+}
+
+/// Two of the entries have them, since as many candidates take minutes to
+/// enter. Four stand.
+///
 /// platform/score-reports#More reports than one document holds
 #[tokio::test]
 async fn a_document_of_more_reports_than_one_holds_is_refused_before_it_is_begun() {
     let (instance, results, examination, _) = examined().await;
-    // Of two of the entries, since as many candidates take minutes to enter.
-    // Five stand.
-    let issue_more = async |entry: i32, numbers: RangeInclusive<i32>| {
-        sqlx::query(
-            "INSERT INTO score_reports (organization_id, report_number, entry_id, attempt_id, held,
-                                        statement, report_key_id, issued_at)
-             SELECT report.organization_id, upper(left(md5(n::text), 16)), report.entry_id,
-                    'att_' || n, report.held, report.statement, report.report_key_id,
-                    report.issued_at
-             FROM score_reports AS report
-             JOIN entries AS entry USING (organization_id, entry_id), generate_series($1, $2) AS n
-             WHERE entry.number = $3",
-        )
-        .bind(*numbers.start())
-        .bind(*numbers.end())
-        .bind(entry)
-        .execute(&instance.database.pool)
-        .await
-        .expect("more reports");
-    };
 
-    issue_more(5, 1..=9_995).await;
+    issue_more(&instance, 5, 1..=9_996).await;
     // Left once it has begun, since its 10,000 pages take minutes to draw.
     let begun = asked_for(&instance, &results, examination, None)
         .send()
         .await;
     assert_eq!(begun.expect("an answer").status(), StatusCode::OK);
 
-    issue_more(10, 9_996..=9_996).await;
+    issue_more(&instance, 10, 9_997..=9_997).await;
     let refused = reports_of(&instance, &results, examination, None).await;
     assert_eq!(
         refused.json_with(StatusCode::UNPROCESSABLE_ENTITY)["code"],

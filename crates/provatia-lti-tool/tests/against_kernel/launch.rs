@@ -266,6 +266,12 @@ async fn a_learner_launch_starts_an_attempt_and_shows_the_player() {
         player_attribute(&page.body, "base-url"),
         provatia_kernel_testing::kernel_url().as_str()
     );
+    assert!(
+        page.body
+            .contains(r#"<meta name="google" content="notranslate">"#),
+        "{}",
+        page.body
+    );
     let token = player_attribute(&page.body, "token");
 
     let session = provatia_kernel_testing::send_as_candidate(

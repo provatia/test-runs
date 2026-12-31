@@ -190,6 +190,10 @@ export function MoveCandidatesScreen({
   };
 
   const moveChosen = async (to: ExaminationInFull, move: Move) => {
+    if (isMoving) {
+      // The button keeps the focus meanwhile, which one out of use would lose.
+      return;
+    }
     setIsMoving(true);
     for (const entry of chosen) {
       const outcome = await moveOne(entry, move);
@@ -254,11 +258,11 @@ export function MoveCandidatesScreen({
             id={id}
             records={chosen.map((entry) => entry.candidate_record)}
             moving={moving}
-            isDisabled={chosen.length === 0 || isMoving}
+            isDisabled={chosen.length === 0}
             submit={(to) =>
               words.moveCount(
                 chosen.length,
-                to && `${to.title}, ${shownDay(to.opens_at, language, false)}`,
+                to && `${to.title}, ${shownDay(to.opens_at, language)}`,
               )
             }
             onMove={moveChosen}

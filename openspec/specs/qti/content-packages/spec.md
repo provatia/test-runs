@@ -7,7 +7,7 @@ Reads and writes QTI 3 content packages: the manifest, the resources it declares
 ## Requirements
 
 ### Requirement: Read content packages
-The library SHALL read a QTI 3 content package: a ZIP archive whose `imsmanifest.xml` declares item, test, section, and stimulus resources, the further QTI resources of "Included fragments", "Response processing templates in the package", and "Outcome declaration resources", their files, and the dependencies between them. It SHALL refuse a package of QTI 1 or 2 by naming the version that the package declares.
+The library SHALL read a QTI 3 content package: a ZIP archive whose `imsmanifest.xml` declares item, test, section, and stimulus resources, the further QTI resources of "Response processing templates in the package" and "Outcome declaration resources", their files, and the dependencies between them. It SHALL refuse a package of QTI 1 or 2 by naming the version that the package declares.
 
 #### Scenario: Test package
 - **WHEN** a package containing one test, the items it references, a shared stimulus, and images is read
@@ -57,9 +57,13 @@ The library SHALL reject a package that has a manifest error, a missing declared
 - **WHEN** the image `images/mars.png` of a package is encrypted
 - **THEN** the library rejects the package, naming `images/mars.png`
 
-#### Scenario: Broken file that many items include
-- **WHEN** 120 items of a package include one fragment that is not well-formed, and another item shows an absent image twice
-- **THEN** the library rejects the package and reports two problems, that of the fragment and that of the image
+#### Scenario: Image that an item shows twice
+- **WHEN** an item of a package shows an absent image twice
+- **THEN** the library rejects the package and reports the image once
+
+#### Scenario: Item that includes a file
+- **WHEN** an item of a package holds an `xi:include` of a file that a resource of type `imsqti_fragment_xmlv3p0` declares
+- **THEN** the library rejects the package, giving the item's path and the line and column of the `xi:include`
 
 #### Scenario: More than a hundred problems
 - **WHEN** a package with 150 items that each hold one violation is read
@@ -139,7 +143,7 @@ The library SHALL reject a stylesheet of more than 2 MiB, naming it, before it e
 - **THEN** the library yields the first package, and rejects the second, naming the stylesheet
 
 ### Requirement: Documents are UTF-8
-The library SHALL reject a package whose manifest, a QTI document, a file that a document includes, or a module resolution file is not UTF-8, or whose XML declaration names another encoding, in which another system reads other characters, naming the file. It SHALL leave out the byte order mark with which some editors begin such a file.
+The library SHALL reject a package whose manifest, a QTI document, or a module resolution file is not UTF-8, or whose XML declaration names another encoding, in which another system reads other characters, naming the file. It SHALL leave out the byte order mark with which some editors begin such a file.
 
 #### Scenario: Document in another encoding
 - **WHEN** an item of a package is written in UTF-16
@@ -150,8 +154,8 @@ The library SHALL reject a package whose manifest, a QTI document, a file that a
 - **THEN** the library rejects the package, naming the item and `ISO-8859-1`
 
 #### Scenario: Files that begin with a byte order mark
-- **WHEN** the manifest, an item, a text it includes, and the module resolution file of its modules each begin with a byte order mark
-- **THEN** the library yields the item with the text, which holds no mark, and with the location of each module
+- **WHEN** the manifest, an item, a stylesheet, and the module resolution file of the item's modules each begin with a byte order mark
+- **THEN** the library yields the item as without the mark, with the location of each module
 
 ### Requirement: Playlists are rejected
 The library SHALL reject a package that holds a playlist, a file whose name ends in `.m3u8` or `.m3u`, or one of any name that begins with `#EXTM3U`, as HTTP Live Streaming writes one: Firefox plays none, so that some candidates would miss the sound or the film, and a playlist may name media at another host.
@@ -252,10 +256,10 @@ The library SHALL reject an archive whose files, uncompressed, exceed a limit it
 - **THEN** the library names the first two as unreadable, and stops reading at the third
 
 ### Requirement: Files expanded again
-What reading a package expands again SHALL count again, with the files its resources declare, against the limit on all files: each file an inclusion names, and a section document, with what it includes, for each test that includes it.
+A section document that reading a package expands again, for each test that includes it, SHALL count again, with the files the package's resources declare, against the limit on all files.
 
 #### Scenario: Section document that several tests include
-- **WHEN** two tests of a package include the section document `moons.xml`, which includes a fragment, and the package is read with a limit on all files of one byte less than its files, the fragment, and twice both
+- **WHEN** two tests of a package include the section document `moons.xml`, and the package is read with a limit on all files of one byte less than its files and twice `moons.xml`
 - **THEN** the library rejects the package, naming the second test
 
 ### Requirement: Size of a manifest
@@ -273,7 +277,7 @@ The library SHALL reject an archive whose documents exceed a limit its caller se
 - **THEN** the library rejects the archive, naming the limit and the first item, and takes less memory than the limit
 
 #### Scenario: Document longer than the memory
-- **WHEN** an item, a text that an item includes, a module resolution file, or the manifest holds 25 MB of spaces, and the archive is read with a limit of 20 MB of memory for its documents
+- **WHEN** an item, a module resolution file, or the manifest holds 25 MB of spaces, and the archive is read with a limit of 20 MB of memory for its documents
 - **THEN** the library rejects the archive, naming the item or the file, and takes less memory than the limit
 
 #### Scenario: Items with long names
@@ -351,74 +355,6 @@ The library SHALL read and write the engine settings, usage data, and metadata f
 #### Scenario: Adaptive section usage data and metadata
 - **WHEN** a package contains a test whose section's `qti-adaptive-selection` holds a `qti-usagedata-ref` to `cat/usage.xml` and a `qti-metadata-ref` to `cat/metadata.xml`
 - **THEN** the library yields both files with the section's references to them resolved
-
-### Requirement: Included fragments
-The library SHALL resolve each `xi:include` of a packaged QTI document as XInclude 1.0 does, but for the language of what it includes, to the file its `href` names relative to the document, declared in a resource of type `imsqti_fragment_xmlv3p0` or in the including resource. The file's root element, or with `parse="text"` its text, or else the `xi:fallback` when the file is absent, SHALL replace the `xi:include` before validation. Writing SHALL keep each `xi:include` and its file as read.
-
-#### Scenario: Item body fragment
-- **WHEN** an item's body holds `<xi:include href="rtest01-fragment.xml" parse="xml"/>` and the package holds that file, whose root is a `div` holding a hottext interaction
-- **THEN** the library yields the item with the `div` and its interaction in the place of the `xi:include`
-
-#### Scenario: Text fragment
-- **WHEN** a `p` of an item's body holds `<xi:include href="name.txt" parse="text"/>` and the package holds `name.txt` with the text `Ada Lovelace`
-- **THEN** the library yields the item with `Ada Lovelace` in that `p`
-
-#### Scenario: Fallback content
-- **WHEN** an item holds `<xi:include href="missing.xml"><xi:fallback><p>No passage</p></xi:fallback></xi:include>` and the package holds no `missing.xml`
-- **THEN** the library yields the item with `<p>No passage</p>` in the place of the `xi:include`
-
-#### Scenario: Fragment that states no language
-- **WHEN** a `div` of `xml:lang="fr"` includes a fragment without an `xml:lang`, to which XInclude 1.0, section 4.5.6, gives an empty one
-- **THEN** the library yields the fragment without one, so that its language is that of the `div`
-
-### Requirement: Unresolvable inclusions
-The library SHALL reject a package holding an `xi:include` whose file is absent and that has no `xi:fallback`, one carrying an `xpointer`, and one that includes itself through a chain of inclusions. Each rejection gives the including file's path and the line and column of the `xi:include`.
-
-#### Scenario: Fragment absent from the package
-- **WHEN** an item holds `<xi:include href="missing.xml"/>` with no `xi:fallback` and the package holds no `missing.xml`
-- **THEN** the library rejects the package, giving the item's path and the line and column of the `xi:include`
-
-#### Scenario: Pointer into a fragment
-- **WHEN** an item holds `<xi:include href="passages.xml" xpointer="p2"/>`
-- **THEN** the library rejects the package, giving the item's path and the line and column of the `xi:include`
-
-#### Scenario: Fragment that includes itself
-- **WHEN** the fragment `a.xml` holds `<xi:include href="b.xml"/>`, the fragment `b.xml` holds `<xi:include href="a.xml"/>`, and an item includes `a.xml`
-- **THEN** the library rejects the package, giving the path of the fragment whose `xi:include` closes the chain
-
-#### Scenario: Fragment written back
-- **WHEN** a package whose item includes `rtest01-fragment.xml` is read and then written
-- **THEN** the written item holds the same `xi:include` and the written package holds `rtest01-fragment.xml` unchanged
-
-### Requirement: Inclusions beyond the reader limits
-The library SHALL reject a package holding an `xi:include` whose inclusions nest deeper than the reader's depth limit of "Reader limits" in `specs/qti/content-model`, each file included as XML and each `xi:fallback` counted, and one by which the document passes the limit of `specs/qti/content-model` "Size of a document". Each rejection gives the including file's path and the line and column of the `xi:include`.
-
-#### Scenario: Chain of inclusions deeper than the depth limit
-- **WHEN** an item includes `f0.xml`, and each fragment `fK.xml` of 150 is the single element `<xi:include href="fK+1.xml"/>`
-- **THEN** the library rejects the package, giving the item's path and the line and column of its `xi:include`
-
-#### Scenario: Fallbacks nested through fragments
-- **WHEN** an item includes `f0.xml`, and each of the fragments `f0.xml` to `f3.xml` includes the next inside 40 nested `xi:fallback`s, each of an inclusion whose file is absent
-- **THEN** the library rejects the package, giving the item's path and the line and column of its `xi:include`
-
-#### Scenario: Inclusions that pass the reader's limit of elements
-- **WHEN** an item includes a fragment of 50,000 elements three times
-- **THEN** the library rejects the package, giving the item's path and the line and column of the second `xi:include`, and includes nothing more
-
-#### Scenario: Inclusions that reach the reader's limit of elements
-- **WHEN** an item includes a fragment with which it holds exactly 100,000 elements and attributes
-- **THEN** the library reads the package
-
-### Requirement: XInclude fatal errors
-The library SHALL reject a package holding a fatal error of XInclude 1.0: an `xi:include` whose `parse` is neither `xml` nor `text`, or that includes as XML without an `href` (section 3.1) or with an empty one (4.2.7), or that holds two `xi:fallback`s or another element of the XInclude namespace (3.1); an `xi:fallback` outside an `xi:include` (3.2); or text included that holds a character XML does not allow (4.3). It SHALL give the location "Unresolvable inclusions" gives.
-
-#### Scenario: Second fallback
-- **WHEN** an item holds `<xi:include href="missing.xml"><xi:fallback><p>A</p></xi:fallback><xi:fallback><p>B</p></xi:fallback></xi:include>`
-- **THEN** the library rejects the package, giving the item's path and the line and column of the `xi:include`
-
-#### Scenario: Text that XML does not allow
-- **WHEN** an item holds `<xi:include href="name.txt" parse="text"/>` and `name.txt` holds the character U+0000
-- **THEN** the library rejects the package, giving the item's path and the line and column of the `xi:include`, and the character
 
 ### Requirement: Response processing templates in the package
 The library SHALL read a resource of type `imsqti_rptemplate_xmlv3p0` or `imsqti_resprocessing_xmlv3p0` as a `qti-response-processing` document, as the `qti-examples` package `maxfiles` holds them.

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import { ENGLISH as CANDIDATES } from "../../../../src/locales/candidates/english.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
+import { GroupScreen } from "../../../../src/screens/candidates/group.tsx";
 import { Groups } from "../../../../src/screens/candidates/groups.tsx";
 import {
   answerRequests,
@@ -26,6 +27,21 @@ test("the groups stand by their names, whichever page of the API gives one", asy
       [...host.querySelectorAll("li")].map(({ textContent }) => textContent),
     )
     .toEqual(["X-1", "X-2", "X-10"]);
+});
+
+test("a group is changed by whom its candidates are, and only read by others", async () => {
+  answerRequests((path) =>
+    path.startsWith("/v1/groups/")
+      ? ({ id: "grp_1", name: "XII-A" } satisfies Partial<Group>)
+      : { data: [{ id: "cnd_1", name: "Ani", reference: "P001" }] },
+  );
+  const controlsFor = async (isWriter: boolean) => {
+    const { host } = showScreen(<GroupScreen id="grp_1" isWriter={isWriter} />);
+    await expect.poll(() => host.textContent).toContain("P001");
+    return host.querySelectorAll("main button, li button, form").length;
+  };
+  expect(await controlsFor(false)).toBe(0);
+  expect(await controlsFor(true)).toBeGreaterThan(1);
 });
 
 /** platform/staff-interface/actions#Value another has */

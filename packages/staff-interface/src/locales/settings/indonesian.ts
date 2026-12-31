@@ -44,7 +44,7 @@ export const INDONESIAN: typeof ENGLISH = {
     addedTitle: (name) => `${name} sudah ditambahkan`,
     invitationLink: "Tautan undangan",
     invitationInstructions: (until) =>
-      `Kirimkan tautan ini. Dengan tautan ini mereka memilih kata sandi, satu kali, sampai ${until}.`,
+      `Kirimkan tautan ini. Dengan tautan ini ia memilih kata sandi, satu kali, sampai ${until}.`,
     invitationLost:
       "Tautannya tidak sampai di sini. Buka halaman orangnya, lalu atur ulang akunnya untuk mendapat yang baru.",
     addAnother: "Tambah orang lain",
@@ -57,10 +57,10 @@ export const INDONESIAN: typeof ENGLISH = {
     reset: "Atur ulang akun",
     resetTitle: (name) => `Atur ulang akun ${name}?`,
     resetConsequences:
-      "Mereka keluar di semua tempat, dan kata sandi serta aplikasinya tidak berlaku lagi. Mereka masuk lagi dengan tautan baru yang Anda kirimkan.",
+      "Ia keluar di semua tempat, dan kata sandi serta aplikasinya tidak berlaku lagi. Ia masuk lagi dengan tautan baru yang Anda kirimkan.",
     resetLink: "Tautan baru",
     resetInstructions: (until) =>
-      `Kirimkan tautan ini. Dengan tautan ini mereka menyiapkan akunnya lagi, satu kali, sampai ${until}.`,
+      `Kirimkan tautan ini. Dengan tautan ini ia menyiapkan akunnya lagi, satu kali, sampai ${until}.`,
     resetLost:
       "Akunnya sudah diatur ulang, tetapi tautannya tidak sampai di sini. Atur ulang lagi untuk mendapat yang baru.",
     accessHeading: "Akses",
@@ -69,9 +69,9 @@ export const INDONESIAN: typeof ENGLISH = {
     deactivate: "Nonaktifkan",
     deactivateTitle: (name) => `Nonaktifkan ${name}?`,
     deactivateConsequences:
-      "Mereka keluar di semua tempat, dan tidak bisa masuk sampai administrator mengaktifkannya lagi.",
+      "Ia keluar di semua tempat, dan tidak bisa masuk sampai administrator mengaktifkannya lagi.",
     deactivated: (name) => `${name} tidak bisa masuk lagi.`,
-    activateExplanation: "Mereka tidak bisa masuk.",
+    activateExplanation: "Ia tidak bisa masuk.",
     activate: "Aktifkan",
     activateTitle: (name) => `Aktifkan ${name}?`,
     activated: (name) => `${name} bisa masuk lagi.`,
@@ -84,7 +84,7 @@ export const INDONESIAN: typeof ENGLISH = {
     nameRemoved: "Nama dan alamatnya dihapus.",
     assignmentsHeading: "Ujian dan ruang",
     assignmentsPurpose:
-      "Dalam ujian yang pesertanya punya ruang, mereka hanya melihat dan menangani peserta dari tugasnya. Pembuat ujian otomatis ditugaskan ke seluruh ujiannya. Administrator tidak dibatasi.",
+      "Dalam ujian yang pesertanya punya ruang, ia hanya melihat dan menangani peserta dari tugasnya. Pembuat ujian otomatis ditugaskan ke seluruh ujiannya. Administrator tidak dibatasi.",
     noAssignments: "Belum ditugaskan di mana pun.",
     everyRoom: "semua ruang",
     assignment: (title, room) => `${title}, ${room}`,
@@ -216,7 +216,7 @@ export const INDONESIAN: typeof ENGLISH = {
     until: "Sampai",
     filter: "Tampilkan sebagian saja",
     none: "Tidak ada catatan. Coba waktu yang lebih panjang, atau pilihan yang lebih luas.",
-    ofActor: "Yang mereka lakukan",
+    ofActor: "Yang dilakukannya",
     changesTo: (name) => `Siapa yang mengubah ${name}`,
     everything: "Lihat seluruh jejak audit",
     unchanged: "Tidak ada catatan tentangnya untuk pilihan ini.",

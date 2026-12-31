@@ -12,6 +12,7 @@ import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button, Popover, Row } from "../../components/index.ts";
 import { FileButton } from "../../forms/file-button.tsx";
 import { focusHeading } from "../../heading.ts";
+import { sentenceCase } from "../../language/sentence-case.ts";
 import {
   ChoiceBox,
   type Choices,
@@ -181,7 +182,10 @@ export function ItemBank(): ReactNode {
           {kind === "item" ? (
             <QuestionNote question={content}>{versionNumber}</QuestionNote>
           ) : (
-            [shownDay(content.created_at, language), versionNumber]
+            [
+              sentenceCase(shownDay(content.created_at, language), language),
+              versionNumber,
+            ]
               .filter(Boolean)
               .join(" \u00b7 ")
           )}
@@ -231,7 +235,7 @@ export function ItemBank(): ReactNode {
           <ChosenItems
             choices={choices}
             onEnd={() => {
-              choices.clear();
+              choices.reset();
               setIsChoosing(false);
               focusHeading();
             }}

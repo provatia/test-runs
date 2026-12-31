@@ -28,6 +28,10 @@ export const GAP_FILLING_STYLES = [
       align-items: center;
       gap: var(--provatia-semantic-space-gap-small);
     }
+    /* No wider than the button, whatever it holds. */
+    .provatia-pick > ::slotted(*) {
+      min-width: 0;
+    }
   `,
 ];
 

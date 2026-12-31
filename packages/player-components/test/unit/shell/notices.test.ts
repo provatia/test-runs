@@ -111,16 +111,16 @@ test("a connection back within 3 seconds is not told of", async () => {
   expect(told(notices)).toEqual([]);
 });
 
-test("a lost connection is told of until it is back and every answer is saved, and that for 6 seconds", async () => {
+test("a lost connection is told of until it is back, and once every answer is saved, that it is, for 6 seconds", async () => {
   const notices = await placed();
   notices.snapshot = snapshotAt("I1", { isConnected: false, isHolding: true });
   await vi.advanceTimersByTimeAsync(3_000);
   await notices.updateComplete;
   expect(told(notices)).toEqual([STRINGS.offline]);
   // The connection is back, and an answer is on its way.
-  expect(await after(notices, snapshotAt("I1", { isHolding: true }))).toEqual([
-    STRINGS.offline,
-  ]);
+  expect(await after(notices, snapshotAt("I1", { isHolding: true }))).toEqual(
+    [],
+  );
   // It is lost once more before the answer has arrived.
   expect(
     await after(
@@ -132,6 +132,23 @@ test("a lost connection is told of until it is back and every answer is saved, a
   await vi.advanceTimersByTimeAsync(6_000);
   await notices.updateComplete;
   expect(told(notices)).toEqual([]);
+});
+
+/** player/shell#Connection back during a pause */
+test("a connection that comes back while the test is paused is no longer told as lost, though an answer is held until the pause is over", async () => {
+  const notices = await placed();
+  const holding = { isHolding: true, state: "suspended" } as const;
+  notices.snapshot = snapshotAt("I1", { ...holding, isConnected: false });
+  await vi.advanceTimersByTimeAsync(3_000);
+  await notices.updateComplete;
+  expect(told(notices)).toContain(STRINGS.offline);
+  const back = await after(notices, snapshotAt("I1", holding));
+  expect(back).not.toContain(STRINGS.offline);
+  expect(back).not.toContain(STRINGS.online);
+  await vi.advanceTimersByTimeAsync(600_000);
+  await notices.updateComplete;
+  expect(told(notices)).toEqual(back);
+  expect(await after(notices, snapshotAt("I1"))).toEqual([STRINGS.online]);
 });
 
 test("on a break neither the connection nor the suspension is told, which the screen of the break tells", async () => {
@@ -211,6 +228,24 @@ test("without a connection, the candidate is told what becomes of what they aske
   ).toEqual([STRINGS.offlineUnstored]);
 });
 
+/** player/shell#Part of the test that ends while offline */
+test("once the time is up without a connection, the candidate is told so, and no longer to keep answering", async () => {
+  const notices = await placed();
+  const offline = { isConnected: false, isHolding: true };
+  notices.snapshot = snapshotAt("I1", {
+    ...offline,
+    timers: [left(1)],
+  });
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(told(notices)).toContain(STRINGS.offline);
+  expect(
+    await after(notices, snapshotAt("I1", { ...offline, timers: [left(0)] })),
+  ).toEqual([STRINGS.offlineTimeUp]);
+  expect(
+    await after(notices, snapshotAt("I1", { ...offline, untilDeliveryEnd: 0 })),
+  ).toEqual([STRINGS.offlineTimeUp]);
+});
+
 /** player/shell#Next on a slow network */
 test("what the candidate asked for is said to go on by itself once it has taken 3 seconds, unless the connection is gone", async () => {
   const notices = await placed();
@@ -238,8 +273,9 @@ test("what waits to be told is told also where the notices have moved in the pag
   await vi.advanceTimersByTimeAsync(3_000);
   await notices.updateComplete;
   expect(told(notices)).toEqual([STRINGS.offlineMove]);
+  // Back, with an answer on its way, for which the move waits.
   expect(await after(notices, snapshotAt("I1", { isHolding: true }))).toEqual([
-    STRINGS.offlineMove,
+    STRINGS.slow,
   ]);
 });
 
@@ -464,12 +500,7 @@ test("an answer refused to a question that still takes one is asked for again at
 });
 
 /** player/shell#Question that closes while the candidate types */
-test.each([
-  "answer_final",
-  "awaiting_opening",
-  "awaiting_stage",
-  "item_not_open",
-] as const)(
+test.each(["awaiting_opening", "awaiting_stage", "item_not_open"] as const)(
   "an answer refused as %s is not asked for again, as its question has closed",
   async (code) => {
     const notices = await placed();

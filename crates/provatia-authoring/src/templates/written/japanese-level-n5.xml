@@ -2,7 +2,7 @@
 <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="japanese-level-n5" title="Japanese, level N5">
-  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="180"/>
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="180"/>
   <qti-outcome-declaration identifier="PASS" view="candidate" interpretation="Lulus N5, A1 CEFR (passed N5, CEFR A1), perkiraan simulasi (simulation estimate)" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="KNOWLEDGE_SCALED" view="candidate" interpretation="Language Knowledge (Vocabulary/Grammar)・Reading, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="120">
     <qti-interpolation-table>
@@ -102,7 +102,7 @@
       <qti-interpolation-table-entry source-value="0" target-value="C"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="SCORE_RANK" view="candidate" interpretation="Percentile rank, for who passes, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="100">
+  <qti-outcome-declaration identifier="SCORE_RANK" view="candidate" interpretation="Percentile rank, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="100">
     <qti-interpolation-table>
       <qti-interpolation-table-entry source-value="180" target-value="99.7"/>
       <qti-interpolation-table-entry source-value="175" target-value="99.6"/>
@@ -213,8 +213,18 @@
     <qti-lookup-outcome-value identifier="READING_LEVEL">
       <qti-variable identifier="READING"/>
     </qti-lookup-outcome-value>
-    <qti-lookup-outcome-value identifier="SCORE_RANK">
-      <qti-variable identifier="SCORE"/>
-    </qti-lookup-outcome-value>
+    <qti-outcome-condition>
+      <qti-outcome-if>
+        <qti-variable identifier="PASS"/>
+        <qti-lookup-outcome-value identifier="SCORE_RANK">
+          <qti-variable identifier="SCORE"/>
+        </qti-lookup-outcome-value>
+      </qti-outcome-if>
+      <qti-outcome-else>
+        <qti-set-outcome-value identifier="SCORE_RANK">
+          <qti-null/>
+        </qti-set-outcome-value>
+      </qti-outcome-else>
+    </qti-outcome-condition>
   </qti-outcome-processing>
 </qti-assessment-test>

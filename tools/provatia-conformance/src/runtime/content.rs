@@ -15,9 +15,7 @@ use provatia_qti::{
     AssessmentItem, AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentTest,
     Identifier, ResponseProcessing,
 };
-use provatia_qti_package::{
-    Limits, PackagePath, PackagedFile, package_path, resolve_href, resolve_inclusions,
-};
+use provatia_qti_package::{PackagePath, PackagedFile, package_path, resolve_bases, resolve_href};
 use provatia_qti_runtime::{ImageFile, ItemContent, TestContent, TestContentError, image_files};
 
 use super::Refusal;
@@ -78,7 +76,7 @@ pub(crate) fn test_content(
     }
     let content = TestContent::with_items(test, &included, items).map_err(|error| match error {
         TestContentError::NoItems => Refusal::Rejected,
-        TestContentError::Unsupported(unsupported) => Refusal::Pending(with_causes(&unsupported)),
+        TestContentError::Unsupported(unsupported) => with_causes(&unsupported).into(),
         error => error.to_string().into(),
     })?;
     Ok((content, included))
@@ -131,11 +129,10 @@ fn item(files: &Files, path: &str) -> Result<ItemContent, Refusal> {
         Some((href.to_owned(), ImageFile::identify(&file.bytes())?))
     });
     let images = images.collect();
-    ItemContent::with_images(item, &images)
-        .map_err(|unsupported| Refusal::Pending(with_causes(&unsupported)))
+    ItemContent::with_images(item, &images).map_err(|unsupported| with_causes(&unsupported).into())
 }
 
-/// The document at `path` of `files`, with what it includes.
+/// The document at `path` of `files`, each `xml:base` resolved.
 fn tree(files: &Files, path: &str) -> Result<Element, Refusal> {
     let (path, file) = files
         .get_key_value(path)
@@ -143,7 +140,7 @@ fn tree(files: &Files, path: &str) -> Result<Element, Refusal> {
     let bytes = file.bytes();
     let text = std::str::from_utf8(&bytes).map_err(at(path))?;
     let mut tree = xml::parse(text).map_err(at(path))?;
-    resolve_inclusions(&mut tree, path, files, Limits::default()).map_err(at(path))?;
+    resolve_bases(&mut tree, path).map_err(at(path))?;
     Ok(tree)
 }
 

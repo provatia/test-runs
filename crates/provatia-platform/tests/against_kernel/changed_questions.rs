@@ -182,17 +182,20 @@ async fn a_change_of_what_the_item_bank_lacks_is_refused() {
 
 /// platform/questions#Question of a published examination corrected
 /// platform/questions#Option moved
+/// platform/results#Answers after a correction that moves the options
 #[tokio::test]
 async fn a_correction_reaches_an_examination_by_a_rescoring_alone() {
     let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
-    let question = created(&instance, &session, &red_planet()).await;
+    let mut lettered = red_planet();
+    lettered["look"] = json!({ "labels": "capital_letters" });
+    let question = created(&instance, &session, &lettered).await;
     let test = test_of(&instance, &session, &question["id"]).await;
     let examination = examination_of(&instance, &session, (&test, 1), &open_window()).await;
     let answer = publish(&instance, &session, &examination).await;
     let published =
         Published::conducted((instance, session, credential), examination, &answer).await;
 
-    let mut corrected = red_planet();
+    let mut corrected = lettered;
     let options = corrected["options"].as_array_mut().expect("the options");
     options.rotate_right(1);
     corrected["right"] = json!("D");
@@ -228,6 +231,16 @@ async fn a_correction_reaches_an_examination_by_a_rescoring_alone() {
         .await
         .json_with(StatusCode::ACCEPTED);
     within(Duration::from_secs(30), async || score().await == 1.0).await;
+
+    let examination = format!("/v1/examinations/{}", published.examination);
+    within(Duration::from_secs(30), async || {
+        let shown: Value = instance.read(&examination, &administrator).await;
+        shown["rescoring"].is_null()
+    })
+    .await;
+    let path = format!("{examination}/results/answers");
+    let exported = instance.get(&path, &administrator).await;
+    assert_eq!(exported.columns(["answer", "right_answer"]), [["D"; 2]]);
 }
 
 /// A package of one item at `items/planet.xml`, a choice of the red planet

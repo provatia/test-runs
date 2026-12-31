@@ -11,6 +11,7 @@ use opentelemetry::global;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool};
 
+use crate::outages::NOT_RECORDED;
 use crate::telemetry::SCOPE;
 use crate::transactions::LONGEST_SILENCE;
 
@@ -90,9 +91,10 @@ const INSUFFICIENT_RESOURCES: &str = "53";
 /// connection failed or the server ended it, a statement waited for a lock, or
 /// ran, past the timeout [`connect_options`] sets for it, its wait for a lock
 /// would not have ended, the lock's holder waiting for it in turn, the server
-/// lacked disk or memory for it, or the operation did not complete [`within`]
-/// its limit. A request it failed may succeed when repeated, unlike one any
-/// other database error failed. A commit it failed may have taken effect.
+/// lacked disk or memory for it, the operation did not complete [`within`] its
+/// limit, or the service has yet to record an outage ([`crate::outages`]). A
+/// request it failed may succeed when repeated, unlike one any other database
+/// error failed. A commit it failed may have taken effect.
 #[must_use]
 pub fn is_database_unavailable(error: &sqlx::Error) -> bool {
     match error {
@@ -101,7 +103,11 @@ pub fn is_database_unavailable(error: &sqlx::Error) -> bool {
             code.starts_with(INSUFFICIENT_RESOURCES)
                 || matches!(
                     &*code,
-                    LOCK_NOT_AVAILABLE | QUERY_CANCELED | DEADLOCK_DETECTED | ADMIN_SHUTDOWN
+                    LOCK_NOT_AVAILABLE
+                        | QUERY_CANCELED
+                        | DEADLOCK_DETECTED
+                        | ADMIN_SHUTDOWN
+                        | NOT_RECORDED
                 )
         }),
         _ => false,

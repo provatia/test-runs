@@ -322,7 +322,7 @@ export const INDONESIAN: typeof ENGLISH = {
   language: "Bahasa",
   languageDescription:
     "Bahasa yang dipakai di soal ini, yang juga menentukan arah bacanya.",
-  kept: "Tersimpan di browser ini sampai Anda menyimpan soalnya.",
+  kept: "Tersimpan di browser ini sampai Anda menyimpannya.",
   keptOfChange: "Hanya ada selama halaman ini terbuka.",
   saveChange: "Simpan perubahan",
   save: "Simpan soal",
@@ -341,7 +341,8 @@ export const INDONESIAN: typeof ENGLISH = {
     long: "teks yang lebih pendek",
     playedTwice: "satu tempat saja untuk setiap suara dan video",
     playedLate: "suara dan video di depan kata yang ditandai",
-    crowded: "rumpang atau kata bertanda yang lebih sedikit",
+    manyGaps: "rumpang yang lebih sedikit",
+    manyWords: "kata bertanda yang lebih sedikit",
     transcript: "isi suaranya",
     captions: "takarir sebuah video",
     help: "bantuan untuk kata yang ditandai",
@@ -393,7 +394,8 @@ export const INDONESIAN: typeof ENGLISH = {
     playedTwice: "Suara atau video ini sudah ada. Hapus yang di sini.",
     playedLate:
       "Letakkan setiap suara dan video sebelum rumpang atau kata bertanda yang pertama.",
-    crowded: "Tandai paling banyak 50 tempat di dalam teks.",
+    manyGaps: "Buat paling banyak 50 rumpang di dalam teks.",
+    manyWords: "Tandai paling banyak 300 kata di dalam teks.",
     transcript:
       "Tulis isi suaranya, atau nyatakan bahwa soal ini menguji kemampuan mendengar.",
     captions:
@@ -459,7 +461,8 @@ export const INDONESIAN: typeof ENGLISH = {
   preview: "Pratinjau",
   previewPurpose: "Inilah yang akan dilihat peserta.",
   back: "Kembali ke soal",
-  notWhole: "Soalnya belum lengkap. Kembalilah dan lengkapi dulu.",
+  notWhole:
+    "Di sini tidak ada soal lengkap untuk dipratinjau. Kembalilah ke soalnya.",
   paste: {
     title: "Tempel soal",
     about: (passage) => `Semua soal ini tentang bacaan ${passage}.`,
@@ -511,6 +514,7 @@ export const INDONESIAN: typeof ENGLISH = {
     isRepeated: "Ada lebih dari sekali di teks, dan disimpan sekali",
     noAnswer: "Tidak ada baris jawaban",
     unclearAnswer: (stated) => `Jawaban tidak jelas: ${stated}`,
+    haveLetterTwice: (letters) => `Huruf ${letters} tertulis dua kali`,
     optionPoints: (given) => `Poin: ${given}`,
     lacksPoints: (letter) => `Belum ada poin untuk ${letter}`,
     pointsFor: (letter) => `Poin untuk ${letter}`,

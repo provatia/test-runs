@@ -77,9 +77,9 @@ export function TextField({
     value,
     lang,
     dir,
-    // The form that holds the field leaves the browser's own check out, so
-    // a field left empty is refused in the words of its locale.
-    required: isRequired,
+    // With `required` the browser finds an empty field invalid before it is
+    // filled in, which Firefox has a screen reader say.
+    "aria-required": isRequired,
     disabled: isDisabled,
     "aria-invalid": errorMessage === undefined ? undefined : true,
     "aria-describedby": describedBy(ids, description, errorMessage),

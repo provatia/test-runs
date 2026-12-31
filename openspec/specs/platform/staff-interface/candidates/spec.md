@@ -57,6 +57,17 @@ The screen of a candidate SHALL offer a correction of their name and reference, 
 - **WHEN** an administrator enters another email address for a staff member and saves it
 - **THEN** the screen of the staff member shows the address
 
+### Requirement: Groups that a list takes candidates out of
+Before it enters a list of candidates that names groups, the staff interface SHALL say how many of those here take the groups of their line and leave any other.
+
+#### Scenario: Class entered again
+- **WHEN** an invigilator chooses the list of a class of 38, of whom 36 are candidates in the groups "X-1" and "Olimpiade Fisika", to enter the other two
+- **THEN** the interface says before anything is entered that 36 take the groups of their line and leave any other
+
+#### Scenario: Names corrected in a list
+- **WHEN** an administrator chooses a list whose groups are those that its 38 candidates have, and that spells 5 of their names otherwise
+- **THEN** the interface says that 5 get another name, and of nobody that they leave a group
+
 ### Requirement: Photos of many candidates at once
 In an organisation that holds photos, a staff member with `candidates:write` SHALL choose up to 500 photo files at once, each named by the reference of its candidate, whose capitals may be small. Before any is stored, the staff interface SHALL show each photo beside its candidate's name and reference, say which replace one held, and name each file it leaves out with the reason: no photo in it, no candidate of that reference, or a second file for one candidate.
 

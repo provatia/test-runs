@@ -43,6 +43,29 @@ test("a reload shows the item the candidate was on, with the responses saved bef
   expect((await entryOf(examination)).attempt_count).toBe(1);
 });
 
+/** platform/candidate-interface#Back during an attempt */
+test("the browser's Back leaves the question in sight, however often it is pressed", async ({
+  page,
+}) => {
+  const examination = await publishedExamination("nothing");
+  await startAttempt(page, examination);
+  await page.locator('[part="next"]').click();
+  const place = page.getByText("2 of 4", { exact: true });
+  await expect(place).toBeVisible();
+
+  for (let pressed = 0; pressed < 3; pressed++) {
+    await page.evaluate(() => {
+      history.back();
+      return new Promise((resolve) => {
+        addEventListener("popstate", resolve, { once: true });
+      });
+    });
+    await expect(place).toBeVisible();
+  }
+  await page.reload();
+  await expect(place).toBeVisible();
+});
+
 /** platform/candidate-interface#Attempt that the kernel refuses to open */
 test("an attempt that the kernel refuses to open is told as not loaded, and opened as the candidate tries again", async ({
   page,

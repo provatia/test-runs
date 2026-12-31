@@ -1,3 +1,5 @@
+import "../../../src/staff.css";
+
 import type { ReactNode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -5,7 +7,7 @@ import { userEvent } from "vitest/browser";
 import { ENGLISH as ACCOUNT } from "../../../src/locales/account/english.ts";
 import { onSessionEnded, request } from "../../../src/api/api.ts";
 import { type Operation, useOperation } from "../../../src/api/operation.ts";
-import { RefusalNotice } from "../../../src/api/refusal.tsx";
+import { Form } from "../../../src/forms/form.tsx";
 import { ENGLISH } from "../../../src/locales/english.ts";
 import { IdentityAsking } from "../../../src/screens/identity/asking.tsx";
 import { OwnSessions } from "../../../src/screens/own-sessions.tsx";
@@ -57,21 +59,19 @@ function resetting() {
   function Reset({ of }: { readonly of: string }): ReactNode {
     const operation: Operation = useOperation();
     return (
-      <>
-        <RefusalNotice refusal={operation.refusal} />
-        <button
-          type="button"
-          onClick={() => {
-            void operation
-              .send("POST", `/v1/staff-members/${of}/reset`, {
-                act: `Reset ${of}?`,
-              })
-              .then((answer) => done.push(answer?.value));
-          }}
-        >
-          {of}
-        </button>
-      </>
+      <Form
+        operation={operation}
+        onSubmit={async () => {
+          const answer = await operation.send(
+            "POST",
+            `/v1/staff-members/${of}/reset`,
+            { act: `Reset ${of}?` },
+          );
+          done.push(answer?.value);
+        }}
+      >
+        <button type="submit">{of}</button>
+      </Form>
     );
   }
   const requests = answerRequests((path, body) => {
@@ -98,6 +98,19 @@ test("the question's code has come before it is asked, since an update takes it 
   const { requests } = resetting();
   await expect.poll(() => load.mock.calls.length).toBe(1);
   expect(requests()).toEqual([]);
+});
+
+/** platform/staff-interface/loading#Form that waits for a password */
+test("a form behind the question does not say that it is still working", async () => {
+  const { host } = resetting();
+  buttonOf(host, "Ani").click();
+  await expect.poll(dialog).not.toBeNull();
+  const working = () =>
+    [...host.querySelectorAll<HTMLElement>(".staff-fetching")].find(
+      ({ textContent }) => textContent === ENGLISH.underWay,
+    );
+  await expect.poll(working, { timeout: 3000 }).toBeDefined();
+  expect(working()?.checkVisibility()).toBe(false);
 });
 
 test("a request that asks who the staff member is goes on once they confirm, without a second press", async () => {

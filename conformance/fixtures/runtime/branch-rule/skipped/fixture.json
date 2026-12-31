@@ -7,13 +7,6 @@
       "quote": "A branch-rule is a simple expression attached to a qti-assessment-item-ref, qti-assessment-section or qti-test-part that is evaluated after the item, section or part has been presented to the candidate."
     }
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

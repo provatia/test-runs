@@ -29,6 +29,7 @@ crates/provatia-platform/fonts/fetched/NotoSansMath-Regular.ttf
 !patches/
 !docs/*/openapi.json
 !scripts/bundles/
+!scripts/generate-api-types.ts
 !packages/
 packages/*/dist/
 packages/*/gallery/

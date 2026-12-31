@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
 use std::iter;
 
+use provatia_qti::decimal;
 use quick_xml::escape::escape;
 
 use super::cohort_scores::{COHORT, cohort_units};
@@ -19,6 +20,7 @@ use crate::format_sheet::{
     ComponentScore, FormatSheet, Levels, NeedsAnswers, Positive, Scale, Section, Stages, Table,
     Total, TotalRule, Trait,
 };
+use crate::maxima::by_its_rule;
 
 /// What ends the identifier of a score on its scale.
 pub(crate) const SCALED: &str = "_SCALED";
@@ -66,10 +68,7 @@ impl Outcome {
     /// The number `identifier` on `scale`, where it has one.
     fn on(scale: Option<&Scale>, identifier: impl Into<String>) -> Self {
         Self {
-            least: scale.map(|scale| {
-                let unanswered = scale.unanswered.unwrap_or(scale.minimum);
-                unanswered.min(scale.minimum)
-            }),
+            least: scale.map(Scale::least),
             ..Self::number(identifier, scale.map(|scale| scale.maximum))
         }
     }
@@ -132,6 +131,27 @@ impl Outcome {
     }
 }
 
+/// The least that the `total` of `sheet` can be, which the least of each score
+/// it names gives. None where one of them is on no scale, or where two forms
+/// of the test have another.
+fn least_total(sheet: &FormatSheet, total: &Total) -> Option<f64> {
+    let scores = sheet.component_scores();
+    let least = |form: &Vec<String>| {
+        let named = scores
+            .iter()
+            .filter(|of| form.iter().any(|name| name == of.identifier));
+        let each: Option<Vec<f64>> = named
+            .map(|of| of.scale.map(|scale| scale.least()))
+            .collect();
+        by_its_rule(total, form.len(), decimal::sum(&each?)).ok()
+    };
+    let mut forms = total.of.iter().flatten().map(least);
+    let first = forms.next()??;
+    let is_first =
+        |least: Option<f64>| least.is_some_and(|of| decimal::difference(of, first) == 0.0);
+    forms.all(is_first).then_some(first)
+}
+
 /// The table of the `rows` of a least score and what it gives.
 fn table(rows: impl IntoIterator<Item = (f64, impl Display)>) -> Element {
     let entry = |(least, given): (f64, _)| {
@@ -152,7 +172,10 @@ fn table(rows: impl IntoIterator<Item = (f64, impl Display)>) -> Element {
 pub(super) fn outcomes(sheet: &FormatSheet) -> Vec<Outcome> {
     let total = sheet.total.iter();
     let mut outcomes: Vec<Outcome> = total
-        .map(|of| Outcome::number("SCORE", of.maximum))
+        .map(|of| Outcome {
+            least: least_total(sheet, of),
+            ..Outcome::number("SCORE", of.maximum)
+        })
         .collect();
     let scores = sheet.component_scores();
     outcomes.extend(
@@ -230,7 +253,16 @@ pub(super) fn outcome_processing(sheet: &FormatSheet) -> Result<Element> {
     }
     for levels in &sheet.levels {
         let of = levels.of.iter();
-        rules.extend(of.map(|of| looked_up(levels.outcome(of), of)));
+        let given = of.map(|of| looked_up(levels.outcome(of), of));
+        if levels.needs_pass {
+            let passed = element("qti-outcome-if", iter::once(variable("PASS")).chain(given));
+            let of = levels.of.iter();
+            let emptied = of.map(|of| set(&levels.outcome(of), empty("qti-null")));
+            let failed = element("qti-outcome-else", emptied);
+            rules.push(element("qti-outcome-condition", [passed, failed]));
+        } else {
+            rules.extend(given);
+        }
     }
     if let Some(needed) = &sheet.needs_answers {
         rules.push(withheld(sheet, needed)?);
@@ -565,6 +597,7 @@ mod tests {
 
     use serde_json::json;
 
+    use super::outcomes;
     use crate::package;
     use crate::sheets::Programme;
     use crate::test_material::scores_of;
@@ -598,6 +631,30 @@ mod tests {
 </qti-assessment-item>"#
         );
         scores_of(&item, &[json!({})])[0]
+    }
+
+    /// The scales that the owners publish for the whole test.
+    #[test]
+    fn a_total_of_scores_on_scales_declares_the_least_it_can_be() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../programmes");
+        let programmes = Programme::discover(&root).expect("the testing programmes");
+        let least = |name: &str| {
+            let programme = programmes.iter().find(|of| of.name == name);
+            let sheet = &programme.expect("the programme").sheet;
+            outcomes(sheet)[0].least
+        };
+        for (programme, expected) in [
+            ("eps-topik", None),
+            ("ielts-academic", Some(0.0)),
+            ("jft-basic", Some(10.0)),
+            ("pte-academic", Some(10.0)),
+            ("toefl-ibt", Some(1.0)),
+            ("toefl-itp", Some(310.0)),
+            ("toeic", Some(10.0)),
+            ("ukbi-adaptif", Some(200.0)),
+        ] {
+            assert_eq!(least(programme), expected, "{programme}");
+        }
     }
 
     /// The bands are counted in halves and the sections of TOEFL ITP and of

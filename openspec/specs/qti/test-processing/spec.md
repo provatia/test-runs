@@ -144,6 +144,25 @@ The library SHALL enforce item session control (`max-attempts`, `show-feedback`,
 - **WHEN** the last attempt at an item ends and its effective `allow-review` is false
 - **THEN** the library presents nothing of the item
 
+### Requirement: Whether a submission shows something
+The library SHALL say of an item whether its next submission, or its last where the item is closed, can show the candidate something: the item is adaptive; the test or its test part declares test feedback with access `during`; or its candidate view holds feedback or a printed outcome, and the submission leaves a further attempt or the effective `show-feedback` and `allow-review` are true.
+
+#### Scenario: Submission that shows feedback
+- **WHEN** an item with a feedback block has an effective `max-attempts` of 1 and `show-feedback` of true
+- **THEN** its submission shows something
+
+#### Scenario: Submission that shows nothing
+- **WHEN** an item with a feedback block has an effective `max-attempts` of 2 and `show-feedback` of false
+- **THEN** its first submission shows something, and its second does not
+
+#### Scenario: Submission of an adaptive item
+- **WHEN** an item is adaptive and holds no feedback
+- **THEN** its submission shows something
+
+#### Scenario: Submission that shows test feedback
+- **WHEN** an item without feedback stands in a test part that declares test feedback with access `during`
+- **THEN** its submission shows something, which it does not where the access is `atEnd`
+
 #### Scenario: Feedback of an adaptive item
 - **WHEN** response processing completes an adaptive item whose effective `show-feedback` is false and `allow-review` is true
 - **THEN** the item is presented with its feedback, since "the setting of show-feedback should be ignored for adaptive items when allow-review is 'true'" (QTI 3.0.1 information model, section 7.19.3)
@@ -450,6 +469,13 @@ In a test part navigated in nonlinear mode, the library SHALL close the item ses
 #### Scenario: Items of an ended adaptive section
 - **WHEN** in a nonlinear part the candidate answers the first of the two items of a stage, passes the second, and moves on, the engine returns no further items, or the caller reports that no stage will come, and the candidate goes back to both
 - **THEN** the session presents both, rejects an answer to either, and names no time left in the section
+
+### Requirement: Outcomes as an adaptive section closes
+As the item sessions of an adaptive section close in nonlinear mode, the library SHALL run outcome processing, also in a test part with `simultaneous` submission. Test feedback shown `during` such a part may thus rest on the scores of these items before the part is submitted: no answer to them can change any more.
+
+#### Scenario: Score of an ended adaptive section
+- **WHEN** in a nonlinear part with `simultaneous` submission the candidate answers the first of the two items of a stage rightly, passes the second, and the engine returns no further items
+- **THEN** a test outcome that adds up the scores of the items holds 1 while the part goes on
 
 ### Requirement: Maximum time limits
 The library SHALL enforce the maximum time limits declared on a timed unit: the test, a test part, a section, or an item reference that declares time limits, named by its identifier. Each is measured as QTI defines duration for that timed unit from the supplied timestamps. When a maximum elapses, the library SHALL end that timed unit and close its item sessions, except as "End of a timed unit that allows late submission" states.

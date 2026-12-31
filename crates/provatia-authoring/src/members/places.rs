@@ -13,7 +13,7 @@ use super::answers::{
 use super::scope::Scope;
 use crate::questions::bank::BankWord;
 use crate::questions::gaps::{BankGap, Filled, Gaps, ListGap, MAX_DASHES, TypedGap};
-use crate::questions::limits::{MAX_ANSWERS, MAX_PLACES, MAX_WORDS};
+use crate::questions::limits::{MAX_ANSWERS, MAX_PLACES, MAX_WORDS, MAX_WORDS_TO_MARK};
 use crate::questions::texts::{Mark, Text};
 use crate::questions::words::Words;
 
@@ -44,7 +44,7 @@ pub(super) fn gaps<E: From<RequestError>>(
         Some(FilledBy::Bank) => Scope::choice,
         _ => Scope::variable,
     };
-    let marked = text.and_then(|text| marked(members, text, scope, add, gap_fault));
+    let marked = text.and_then(|text| marked(members, text, MAX_PLACES, scope, add, gap_fault));
     let mut named = HashSet::new();
     let mut id = |gap: &mut Members<E>| {
         gap.required("id", |value| {
@@ -140,9 +140,11 @@ pub(super) fn words<E: From<RequestError>>(
     scope: &mut Scope,
 ) -> Option<Words> {
     refuse_media_after_a_mark(members, text);
-    let marked = text.and_then(|text| marked(members, text, scope, Scope::choice, word_fault));
+    let most = MAX_WORDS_TO_MARK;
+    let marked =
+        text.and_then(|text| marked(members, text, most, scope, Scope::choice, word_fault));
     let marked: Option<HashSet<_>> = marked.map(|marked| marked.into_iter().collect());
-    let right = right_ones(members, MAX_PLACES, marked.as_ref());
+    let right = right_ones(members, most, marked.as_ref());
     let most = marked.as_ref().map(HashSet::len);
     let (points_for, choose) = points_for_several(members, most, right.as_ref());
     Some(Words {
@@ -152,18 +154,20 @@ pub(super) fn words<E: From<RequestError>>(
     })
 }
 
-/// The `id` of each place that `text` marks, which `add` adds to `scope`, or
-/// `None` where one is at fault, by its name or as `fault` says.
+/// The `id` of each place that `text` marks, `most` at the most, which `add`
+/// adds to `scope`, or `None` where one is at fault, by its name or as `fault`
+/// says.
 fn marked<E: From<RequestError>>(
     members: &mut Members<E>,
     text: &Text,
+    most: usize,
     scope: &mut Scope,
     add: fn(&mut Scope, Identifier) -> Result<Identifier, String>,
     fault: impl Fn(&Mark<'_>) -> Option<String>,
 ) -> Option<Vec<Identifier>> {
     let marks = text.marks();
-    if marks.is_empty() || marks.len() > MAX_PLACES {
-        let detail = format!("must mark 1 to {MAX_PLACES} places, each by a span with an id");
+    if marks.is_empty() || marks.len() > most {
+        let detail = format!("must mark 1 to {most} places, each by a span with an id");
         members.fault("text", &detail);
         return None;
     }

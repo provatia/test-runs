@@ -16,12 +16,7 @@
   "scenarios": [
     "qti/test-processing#Branch rule to an item the session does not present"
   ],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "test": {
         "presented": ["I1", "I3", "I4"]

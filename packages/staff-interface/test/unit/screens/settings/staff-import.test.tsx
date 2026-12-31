@@ -86,6 +86,7 @@ test("whoever was given a link before is counted once, and given another without
   const host = await withList();
   await userEvent.click(buttonOf(host, WORDS.import(1)));
   await expect.poll(() => host.textContent).toContain(WORDS.waiting(2));
+  await expect.poll(() => document.activeElement?.tagName).toBe("H1");
   expect(await linksIn(saved[0])).toEqual(["budi"]);
 
   await userEvent.click(buttonOf(host, WORDS.newLinks(2)));
@@ -107,6 +108,22 @@ test("whoever was given a link before is counted once, and given another without
       "",
     ].join("\r\n"),
   );
+});
+
+test("a list whose people were all given a link before, as by a first answer that was lost, does not say that they have set up their sign-in", async () => {
+  const saved = savedFiles();
+  answerRequests(
+    () =>
+      new Response(
+        `${COLUMNS}\r\nBudi Santoso,budi@example.org,marker;author,,,,2027-01-14T08:00:00Z\r\n`,
+      ),
+  );
+  const host = await withList();
+  await userEvent.click(buttonOf(host, WORDS.import(1)));
+  await expect.poll(() => host.textContent).toContain(WORDS.waiting(1));
+  expect(host.textContent).toContain(WORDS.entered);
+  expect(host.textContent).not.toContain(WORDS.noLinks);
+  expect(saved).toEqual([]);
 });
 
 /** platform/staff-interface/actions#Answer to a list lost */

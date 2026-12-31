@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 
 use super::SCHEMA;
 use super::cohort_scores::{DIFFICULTY, DISCRIMINATION, difficulty};
+use super::directions::in_both_languages;
 use super::element::{Element, document, element, empty, line};
 use super::media::Media;
 use super::processing;
@@ -215,12 +216,13 @@ pub(crate) fn instructions_page() -> (String, String) {
 /// The item of a page of instructions, which asks for no answer and stands
 /// for no question.
 fn instructions(identifier: &str) -> String {
-    let text = line(
-        "p",
-        "Waktu bagian berikutnya berjalan setelah Anda melanjutkan dari halaman ini.",
-    );
-    let body = element("qti-item-body", [text]);
-    assessment_item(identifier, "Petunjuk", r#" data-questions="0""#, vec![body])
+    let text = in_both_languages([
+        "Waktu bagian berikutnya berjalan setelah Anda melanjutkan dari halaman ini.".to_owned(),
+        "The time of the next part runs once you go on from this page.".to_owned(),
+    ]);
+    let body = element("qti-item-body", text);
+    let title = "Petunjuk (Instructions)";
+    assessment_item(identifier, title, r#" data-questions="0""#, vec![body])
 }
 
 /// Why the item `placed` of `section`, from which an ability is `estimated`
@@ -491,7 +493,7 @@ mod tests {
         let instructions = json!({ "interaction": "instructions" });
         for (kind, title, answers) in [
             (introduction, "Perkenalan diri", 1),
-            (instructions, "Petunjuk", 0),
+            (instructions, "Petunjuk (Instructions)", 0),
         ] {
             let format = format(&kind, &json!({ "counted": false }));
             let item = written_file(&format, "items/listening1-01.xml");

@@ -258,11 +258,13 @@ pub(crate) async fn structure_of(instance: &Instance, session: &str, test: &str)
 #[tokio::test]
 async fn a_test_presents_the_version_named_or_the_latest_when_it_was_assembled() {
     let (instance, session, credential) = signed_in(&[Role::Author]).await;
-    import_items(&instance, &session, "first", 1..=1).await;
     let items = import_items(&instance, &session, "first", 1..=1).await;
+    let second = provatia_service_testing::content::revised(numbered_package("first", 1..=1));
+    let third = provatia_service_testing::content::revised(second.clone());
+    import_package(&instance, &session, &second).await;
     let assembly = algebra(&[json!([{ "item": items[0] }, { "item": items[0], "version": 1 }])]);
     let test = assembled(&instance, &session, &assembly).await;
-    import_items(&instance, &session, "first", 1..=1).await;
+    import_package(&instance, &session, &third).await;
 
     let test = test["id"].as_str().expect("an identifier").to_owned();
     let test = kernel_client::TestId::from(test);

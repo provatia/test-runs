@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use crate::instance::Answer;
 use crate::publications::{Draft, credentials};
-use crate::release_at_completion::{answer, started};
+use crate::release_at_completion::{answer, read_results, started};
 use crate::rescoring::rescore;
 use crate::result_of_attempt::score;
 use crate::support::{
@@ -329,9 +329,9 @@ async fn a_score_nobody_gave_and_one_that_counts_it_have_no_value_in_a_result_or
     let listed = published.instance.read(&list, &administrator).await;
 
     let outcomes = json!([
-        { "identifier": "FINAL", "maximum": 100.0 },
+        { "identifier": "FINAL", "label": "Final score", "maximum": 100.0 },
         { "identifier": "SKB", "value": { "base": { "float": 25.0 } }, "maximum": 500.0 },
-        { "identifier": "SKD", "maximum": 550.0 },
+        { "identifier": "SKD", "label": "SKD score", "maximum": 550.0 },
     ]);
     assert_eq!(read["outcomes"], outcomes);
     assert_eq!(listed["data"][0]["attempts"][0]["outcomes"], outcomes);
@@ -384,6 +384,13 @@ async fn a_score_changed_after_the_release_is_a_revision_that_says_who_why_and_w
         ])
     );
     assert_eq!(finals, [None, Some(28.455), Some(28.455), Some(35.727)]);
+    assert_eq!(
+        published.told_of_results().await,
+        [
+            json!(["result.finalized", 1, 2]),
+            json!(["result.revised", 1, 3])
+        ]
+    );
 }
 
 /// An examination of the adaptive sample as an author copies it, whose engine
@@ -557,6 +564,101 @@ async fn a_result_given_null_for_an_ability_is_final_without_it() {
     assert_eq!(settled["status"], "final", "{settled}");
     let released: Value = published.release(&administrator, None).await.json();
     assert_eq!(released["not_released"], json!([]), "{released}");
+}
+
+/// platform/ranks#Ability that never came
+/// platform/results-release#Score that never came
+/// platform/score-reports#Report of a result without a score
+#[tokio::test]
+async fn a_result_without_its_ability_has_no_rank_and_no_report_and_says_that_it_has_no_score() {
+    let scale = r#"<qti-outcome-declaration identifier="SCALE" cardinality="single" base-type="float" view="candidate" interpretation="Scale" normal-minimum="100" normal-maximum="900"/>"#;
+    let scaled = r#"<qti-outcome-processing><qti-set-outcome-value identifier="SCALE"><qti-sum><qti-product><qti-variable identifier="THETA"/><qti-base-value base-type="float">100</qti-base-value></qti-product><qti-base-value base-type="float">500</qti-base-value></qti-sum></qti-set-outcome-value></qti-outcome-processing>"#;
+    let engine = TestCatEngine::start().await;
+    let files = package(&engine, &format!("{ABILITY}{scale}"), scaled);
+    let published = Draft::entering(&files, 2)
+        .await
+        .published_with(&credentials(&engine, CLIENT_SECRET))
+        .await;
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
+    let settings = json!({
+        "candidates_read": "score",
+        "score_reports": true,
+        "rank": {
+            "outcomes": ["SCALE"],
+            "shown_to_candidates": true,
+            "cut": { "places": 2, "multiple": 1.0, "label": "2 places" },
+        },
+    });
+    let path = format!("/v1/examinations/{}", published.examination);
+    let changed = published
+        .instance
+        .patch(&path, &administrator, &settings)
+        .await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    let mut tokens = Vec::new();
+    for (entry, _) in &published.codes {
+        tokens.push(published.started(*entry).await);
+    }
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    published.completed(2).await;
+    let results = format!("{path}/results");
+    let listed = published.instance.read(&results, &administrator).await;
+    for (place, value) in [json!(0.7), Value::Null].iter().enumerate() {
+        let attempt = &listed["data"][place]["attempts"][0]["attempt"];
+        let result = format!(
+            "/v1/attempts/{}/result",
+            attempt.as_str().expect("an attempt")
+        );
+        let tag = published.instance.tag_of(&result, &administrator).await;
+        let given = published
+            .instance
+            .replace(
+                (Method::PUT, &format!("{result}/outcomes/THETA")),
+                &administrator,
+                tag.as_deref(),
+                &json!({ "value": value }),
+            )
+            .await;
+        assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    }
+    let released: Value = published.release(&administrator, None).await.json();
+    assert_eq!(released["not_released"], json!([]), "{released}");
+    let pool = &published.instance.database.pool;
+    within(Duration::from_secs(60), async || {
+        let due: i64 = sqlx::query_scalar("SELECT count(*) FROM due_reports")
+            .fetch_one(pool)
+            .await
+            .expect("the reports to look at");
+        due == 0
+    })
+    .await;
+
+    let mut read = Vec::new();
+    for token in &tokens {
+        read.push(read_results(&published, token).await);
+    }
+    read.sort_by_key(|results| results["rank"].is_null());
+    let [scored, without] = read.as_slice() else {
+        panic!("two results");
+    };
+    assert_eq!(scored["rank"]["rank"], 1, "{scored}");
+    assert_eq!(scored["rank"]["ranked"], 1, "{scored}");
+    assert_eq!(scored["rank"]["cut"]["within"], true, "{scored}");
+    assert_eq!(without["rank_to_come"], false, "{without}");
+    let result = &without["results"][0];
+    assert_eq!(
+        result["outcomes"],
+        json!([{ "identifier": "SCALE", "label": "Scale", "value": { "base": null },
+                 "minimum": 100.0, "maximum": 900.0 }])
+    );
+    assert_eq!(result["report_absence"], "no_score", "{result}");
+    let reports: i64 = sqlx::query_scalar("SELECT count(*) FROM score_reports")
+        .fetch_one(pool)
+        .await
+        .expect("the reports");
+    assert_eq!(reports, 1);
 }
 
 /// An outcome that is no number, which an engine set, is taken away as one of

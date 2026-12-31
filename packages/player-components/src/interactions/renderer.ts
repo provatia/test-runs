@@ -107,12 +107,6 @@ export interface InteractionComponent extends HTMLElement {
   /** The locale of the strings the component shows beside the content. */
   locale: Locale;
   /**
-   * Whether the first option the candidate confirms is the item's final
-   * answer, which a choice interaction is told: once it is `readOnly` too, it
-   * shows that no other option can be chosen.
-   */
-  finalOnceChosen?: boolean;
-  /**
    * Whether the component shows an answer that it did not give, as text that
    * is no number where one is asked for, and says beside itself that it is not
    * saved. The complete player then says so of the answers as a whole, and

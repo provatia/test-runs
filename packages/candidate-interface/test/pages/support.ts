@@ -275,6 +275,7 @@ export async function terminate(
   await asStaff(
     "POST",
     `/v1/examinations/${examination.id}/entries/${id}/termination`,
+    { reason: "A second telephone on the desk" },
   );
 }
 

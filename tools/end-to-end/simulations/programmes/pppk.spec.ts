@@ -6,6 +6,7 @@ import { closeExamination } from "../../steps/staff.ts";
 import {
   answer,
   endControl,
+  endPart,
   expectPlace,
   newPage,
   open as openQuestion,
@@ -13,7 +14,11 @@ import {
   publishExamination,
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
-import { deliveryRuns, noQuestionBeforeStart } from "../steps/delivery.ts";
+import {
+  deliveryRuns,
+  noQuestionBeforeStart,
+  tieRun,
+} from "../steps/delivery.ts";
 import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   answerEach,
@@ -42,6 +47,9 @@ const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 /** The number of questions of the first part, and of the first of Manajerial. */
 const QUESTIONS = 135;
 const FIRST_MANAJERIAL = 91;
+
+/** The number of the last question of the interview, which follows it. */
+const LAST_WAWANCARA = QUESTIONS + 10;
 
 /** The questions that Ani answers with their best options. */
 const BEST = ["TEKNIS-01", "TEKNIS-02", "MANAJERIAL-01", "WAWANCARA-01"];
@@ -122,7 +130,7 @@ test("a candidate of PPPK enters, answers the first part and the interview, ends
 
   // The interview, for 13.
   for (let number = 1; number <= 10; number += 1) {
-    await expectPlace(ani, QUESTIONS + number, QUESTIONS + 10);
+    await expectPlace(ani, QUESTIONS + number, LAST_WAWANCARA);
     await answer(ani, chosen(await keyShown(ani)));
     if (number < 10) {
       await ani.locator('[part="next"]').click();
@@ -171,6 +179,57 @@ test("a candidate of PPPK enters, answers the first part and the interview, ends
     ["report downloaded", "report verified by code"],
   );
   await deliveryRuns(runs, administrator, id, ["report of the examination"]);
+});
+
+test("three candidates of PPPK with equal totals rank by Teknis, then Manajerial and Sosial Kultural, then Wawancara, as the regulation says", async ({
+  browser,
+  runs,
+}) => {
+  /**
+   * Answers a question for each of `after`, from the question `first`, with
+   * the option so many places after its best.
+   */
+  const answers = async (page: Page, first: number, after: number[]) => {
+    const last = first > QUESTIONS ? LAST_WAWANCARA : QUESTIONS;
+    for (const [index, places] of after.entries()) {
+      await openQuestion(page, first + index, last);
+      await answer(page, optionAfter(await keyShown(page), places));
+    }
+  };
+  const goToInterview = async (page: Page) => {
+    await endPart(page);
+    await expectPlace(page, QUESTIONS + 1, LAST_WAWANCARA);
+  };
+  // A right answer of Teknis gives 5; of the four options of a question
+  // elsewhere the best gives 4, and that three places after it 1.
+  await tieRun(runs, browser, {
+    programme: "pppk",
+    test: "PPPK",
+    score: "5 of 670",
+    tied: [
+      {
+        take: async (page) => {
+          await answers(page, 1, [0]);
+          await goToInterview(page);
+          await endTest(page);
+        },
+      },
+      {
+        take: async (page) => {
+          await answers(page, FIRST_MANAJERIAL, [0, 3]);
+          await goToInterview(page);
+          await endTest(page);
+        },
+      },
+      {
+        take: async (page) => {
+          await goToInterview(page);
+          await answers(page, QUESTIONS + 1, [0, 3]);
+          await endTest(page);
+        },
+      },
+    ],
+  });
 });
 
 takenByEachHand({ programme: "pppk", test: "PPPK" });

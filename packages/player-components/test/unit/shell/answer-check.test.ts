@@ -368,6 +368,24 @@ test("where the end waits for every answer, the page lists those not answered, s
   ]);
 });
 
+/** player/shell#End that waits in a test with a time limit */
+test("where the end waits for every answer and a time limit ends the test too, the page says so, and advises nobody to guess", async () => {
+  const check = await placed(["I1", "I3"]);
+  check.endWaits = true;
+  check.endsWithTime = true;
+  await check.updateComplete;
+  expect(texts(check, "p")).toEqual([
+    "You can end once every question is answered. The test also ends by itself when the time is up.",
+  ]);
+  check.answered = ITEMS;
+  check.questionsFollow = true;
+  check.locale = INDONESIAN;
+  await check.updateComplete;
+  expect(texts(check, "p")[0]).toContain(
+    "Tes bisa diakhiri setelah semua soal dijawab. Tes juga berakhir sendiri saat waktu habis.",
+  );
+});
+
 /** player/shell#End asked for while a stage is still to come */
 test("where the end waits for every answer and a stage is still to come, the page says that more questions may follow, and leads to them in place of the end", async () => {
   const check = await placed(ITEMS, ["I2"], { next: true, end_test: false });

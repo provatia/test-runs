@@ -34,6 +34,7 @@ export function ConfirmedButton({
   label,
   name,
   variant = "secondary",
+  isDisabled = false,
   confirmation,
   onConfirm,
 }: {
@@ -42,6 +43,7 @@ export function ConfirmedButton({
   /** Its accessible name where it stands beside others of its label. */
   readonly name?: string;
   readonly variant?: ButtonVariant;
+  readonly isDisabled?: boolean;
   /** What is asked, or what tells it as the button is pressed. */
   readonly confirmation?: Confirmation | (() => Confirmation | undefined);
   readonly onConfirm: Act;
@@ -54,6 +56,7 @@ export function ConfirmedButton({
     <>
       <Button
         variant={variant}
+        isDisabled={isDisabled}
         {...(name === undefined ? {} : { label: name })}
         onPress={() => {
           const asking =

@@ -23,6 +23,53 @@ export function outcomeLabel(
   return identifier === "PASS" ? strings.passed : strings.score;
 }
 
+/** What the test declares of the values of an outcome. */
+type Range = Pick<CandidateOutcome, "maximum" | "minimum" | "pass_score">;
+
+/**
+ * What a value of an outcome is measured by: its maximum, or on a scale that
+ * does not begin at 0 both its ends; nothing where the test declares none.
+ */
+export function rangeOf(
+  { minimum, maximum }: Range,
+  language: Language,
+): string | undefined {
+  const strings = SCORE_STRINGS[language];
+  const number = new Intl.NumberFormat(language);
+  if (maximum === undefined) {
+    return undefined;
+  }
+  return minimum === undefined
+    ? strings.of(number.format(maximum))
+    : strings.onScale(number.format(minimum), number.format(maximum));
+}
+
+/**
+ * What stands behind a value of an outcome: its range, and the least value
+ * that passes where it asks for one, such as "of 10 (6 to pass)".
+ */
+export function measureOf(
+  outcome: Range,
+  language: Language,
+): string | undefined {
+  const { pass_score: least } = outcome;
+  const asked =
+    least === undefined
+      ? undefined
+      : SCORE_STRINGS[language].toPass(
+          new Intl.NumberFormat(language).format(least),
+        );
+  const told = [rangeOf(outcome, language), asked].filter(
+    (part) => part !== undefined,
+  );
+  return told.length === 0 ? undefined : told.join(" ");
+}
+
+/** Whether `value` is NULL, that of a score which never came. */
+export function isNull(value: QtiValue | undefined): boolean {
+  return value !== undefined && "base" in value && value.base === null;
+}
+
 /** The text of the single value `value` holds, in `language`. */
 export function shownValue(value: QtiValue, language: Language): string {
   const number = numberOf(value);

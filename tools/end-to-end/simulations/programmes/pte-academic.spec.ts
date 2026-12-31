@@ -299,7 +299,7 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
   await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    await expectResult(ani, codeOf(ANI), "60 of 90");
+    await expectResult(ani, codeOf(ANI), "60 on a scale from 10 to 90");
   });
   // One point lost anywhere lowers one of the scores. Speaking's 125.69 marks:
   // 12 of the texts read aloud, 17.69 of the sentences, the marker's 11 of 13
@@ -315,11 +315,11 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     "all scores read",
     { page: ani, code: codeOf(ANI) },
     [
-      [estimate("Overall"), "60 of 90"],
-      [estimate("Listening"), "66 of 90"],
-      [estimate("Reading"), "32 of 90"],
-      [estimate("Speaking"), "89 of 90"],
-      [estimate("Writing"), "40 of 90"],
+      [estimate("Overall"), "60 on a scale from 10 to 90"],
+      [estimate("Listening"), "66 on a scale from 10 to 90"],
+      [estimate("Reading"), "32 on a scale from 10 to 90"],
+      [estimate("Speaking"), "89 on a scale from 10 to 90"],
+      [estimate("Writing"), "40 on a scale from 10 to 90"],
     ],
   );
   await reportRuns(

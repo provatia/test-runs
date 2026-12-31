@@ -63,7 +63,7 @@ impl Authoring {
                 !obstacles.contains(&Obstacle::Weight(declaration.identifier.to_string()))
             });
             if declared.len() < every {
-                self.add(Asked::ItemResponseWeights, count, false);
+                self.add(Asked::ItemResponseParameters, count, false);
                 read = Question::read(&item.to_xml());
             }
         }
@@ -85,15 +85,12 @@ impl Authoring {
         counted.written += if is_written { count } else { 0 };
     }
 
-    /// Adds what stands in the way of `count` documents: the first of
-    /// `obstacles`, and how many follow it.
+    /// Adds what stands in the way of `count` documents, by the first of
+    /// `obstacles`.
     fn add_obstacles(&mut self, obstacles: &[Obstacle], count: usize) {
-        let obstacle = match obstacles {
-            [] => return,
-            [only] => only.to_string(),
-            [first, others @ ..] => format!("{first}; and {} more", others.len()),
-        };
-        *self.obstacles.entry(obstacle).or_default() += count;
+        if let Some(first) = obstacles.first() {
+            *self.obstacles.entry(cause(first)).or_default() += count;
+        }
     }
 
     /// The cell of `asked`: nothing where the programme does not ask for it,
@@ -119,7 +116,7 @@ enum Asked {
     Kind(usize),
     Passages,
     Recordings,
-    ItemResponseWeights,
+    ItemResponseParameters,
 }
 
 impl Asked {
@@ -130,8 +127,8 @@ impl Asked {
             Self::Kind(kind) => format!("Questions of the kind `{}`", AnswerKind::ALL[kind]),
             Self::Passages => "Passages that questions share".to_owned(),
             Self::Recordings => "Questions with a sound of their own".to_owned(),
-            Self::ItemResponseWeights => {
-                "Questions with weights of item response theory".to_owned()
+            Self::ItemResponseParameters => {
+                "Questions with parameters of item response theory".to_owned()
             }
         }
     }
@@ -167,6 +164,26 @@ fn first_of_each_kind(sheet: &FormatSheet) -> Result<Vec<(String, usize)>> {
         }
     }
     Ok(firsts)
+}
+
+/// What `obstacle` is to an author, where the elements of QTI tell them less.
+fn cause(obstacle: &Obstacle) -> String {
+    let cause = match obstacle {
+        Obstacle::Missing(what) if what.ends_with("qti-correct-response") => {
+            "the question does not count, and has no right answer"
+        }
+        Obstacle::Element(what) if what.starts_with("qti-outcome-declaration ") => {
+            "a marker gives points for each criterion"
+        }
+        Obstacle::Element(what) if what == "qti-order-interaction" => {
+            "the candidate puts paragraphs in order"
+        }
+        Obstacle::Element(what) if what == "qti-correct-response" => {
+            "each word that the candidate types gives points, without a marker"
+        }
+        _ => return obstacle.to_string(),
+    };
+    cause.to_owned()
 }
 
 /// The place of the kind of `question` among the kinds.
@@ -238,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn questions_of_one_right_answer_are_written_and_the_weights_measured_for_them_imported() {
+    fn questions_of_one_right_answer_are_written_and_the_parameters_measured_for_them_imported() {
         // programmes/coverage#Questions written in the editor
         let mut programme = programme();
         assert!(
@@ -251,7 +268,7 @@ mod tests {
             "placement": cited(json!({ "mean": 500, "standardDeviation": 100 })),
         });
         assert!(written(&programme).contains(
-            "| Questions | written |\n| Questions of the kind `one_answer` | 100 |\n| Questions with weights of item response theory | import |\n"
+            "| Questions | written |\n| Questions of the kind `one_answer` | 100 |\n| Questions with parameters of item response theory | import |\n"
         ));
     }
 
@@ -265,7 +282,7 @@ mod tests {
         let written = written(&programme);
         assert!(written.contains("| Questions | 99 of 100 |"), "{written}");
         assert!(written.contains("| Questions of the kind `one_answer` | 99 |"));
-        assert!(written.contains("| TOEFL ITP | 1 | qti-order-interaction is"));
+        assert!(written.contains("| TOEFL ITP | 1 | the candidate puts paragraphs in order |"));
     }
 
     /// The score of the item `document` for the responses it declares

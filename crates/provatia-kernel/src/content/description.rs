@@ -25,7 +25,7 @@ use super::documents::Document;
 use super::item_summary::{AnswerScores, KeyFault};
 use super::references::{self, Referenced};
 use super::versions::{self, VersionPath};
-use super::{Location, interactions, parts};
+use super::{Location, documents, interactions};
 use crate::api::blocking;
 use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::database::{Transaction, tenant_transaction};
@@ -277,8 +277,7 @@ async fn read(credential: &Credential, path: VersionPath) -> Result<ContentDescr
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
     let (id, stored) = versions::load(&mut transaction, path).await?;
     let location = stored.location;
-    let document: Document =
-        parts::read_stored_one(&mut transaction, &location, &stored.document).await?;
+    let document: Document = documents::read_stored_one(&location, &stored.document).await?;
     let description = match document {
         Document::Item(item) => {
             blocking::run(move || {
@@ -336,19 +335,12 @@ async fn describe_test(
             |document, href| documents.section(document, href),
         );
         let extensions = test.vendor_extensions();
-        let items: BTreeMap<&Identifier, &str> = referenced
+        let items: BTreeMap<&Identifier, &Description> = referenced
             .items
             .values()
-            .map(|item| &item.description)
-            .map(|item| (&item.identifier, item.title.as_str()))
+            .map(|item| (&item.description.identifier, &item.description))
             .collect();
-        let items = items
-            .into_iter()
-            .map(|(identifier, title)| DescribedItem {
-                qti_identifier: identifier.clone(),
-                title: title.to_owned(),
-            })
-            .collect();
+        let items = items.into_values().map(DescribedItem::of).collect();
         let plays_sound = description.plays_sound || referenced.plays_sound;
         let mut described =
             ContentDescription::new(ContentKind::Test, location.clone(), description, extensions);
@@ -406,6 +398,27 @@ struct DescribedItem {
     qti_identifier: Identifier,
     /// Its title.
     title: String,
+    /// Its outcome variables that something other than response processing
+    /// gives their values, in the order declared.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    externally_scored: Vec<OutcomeDescription>,
+}
+
+impl DescribedItem {
+    /// The item that `description` describes.
+    fn of(description: &Description) -> Self {
+        let outcomes = description.outcomes.iter();
+        Self {
+            qti_identifier: description.identifier.clone(),
+            title: description.title.clone(),
+            externally_scored: outcomes
+                .filter(|outcome| outcome.external_scored.is_some())
+                .cloned()
+                .map(OutcomeDescription::from)
+                .collect(),
+        }
+    }
 }
 
 /// A response variable whose key no candidate can give.
@@ -696,6 +709,11 @@ struct OutcomeDescription {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     maximum: Option<f64>,
+    /// The least value that counts as mastered, its `mastery-value`, when
+    /// declared.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    mastery: Option<f64>,
     /// Who, other than response processing, gives it its value, when its
     /// declaration's `external-scored` names one.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -726,6 +744,7 @@ impl From<Outcome> for OutcomeDescription {
             base_type: outcome.base_type.map(BaseType),
             minimum: outcome.minimum,
             maximum: outcome.maximum,
+            mastery: outcome.mastery,
             external_scored: outcome.external_scored.map(ExternalScored),
             view: outcome
                 .view

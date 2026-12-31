@@ -353,7 +353,7 @@ async fn pages_between_subtests(bank: (&Instance, &str), test: (&str, u32)) -> [
 async fn pages(instance: &Instance, session: &str) -> Vec<String> {
     let listed = instance.read("/v1/content?kind=item", session).await;
     let listed = listed["data"].as_array().expect("the items").iter();
-    let pages = listed.filter(|item| item["title"] == "Petunjuk");
+    let pages = listed.filter(|item| item["title"] == "Petunjuk (Instructions)");
     let pages = pages.filter_map(|page| page["id"].as_str());
     pages.map(str::to_owned).collect()
 }

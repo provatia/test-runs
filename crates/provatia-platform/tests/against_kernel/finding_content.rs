@@ -12,7 +12,7 @@ use crate::assembled_tests::{assembled, imported_items};
 use crate::instance::{Instance, PlatformDatabase, SendChecked};
 use crate::pass_marks::{package, tryout};
 use crate::questions::{create, created};
-use crate::rescoring::Rescored;
+use crate::rescoring::{Rescored, rescore};
 use crate::support::questions_of_each_kind::question;
 use crate::support::{
     PreviewAttempt, Unserved, examination_of, import_package, numbered_package, open_window,
@@ -147,8 +147,8 @@ async fn a_question_names_each_examination_that_holds_it_with_the_version_that_s
         "read one a page"
     );
 
-    let accepted = rescored.rescore(&(question, version), "key").await;
-    assert_eq!(accepted.status(), StatusCode::ACCEPTED);
+    let corrected = json!({ "item": question, "version": version });
+    rescore(&rescored.published, administrator, &corrected).await;
     let releasing = format!(
         "/v1/examinations/{}/release",
         rescored.published.examination

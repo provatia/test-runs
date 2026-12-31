@@ -50,36 +50,11 @@
     </style>
     <script type="module">
       // The attempt of the candidate session token in the query, from the
-      // kernel at the base URL in it, shown in Indonesian, with a calculator
-      // that adds, while the player announces the calculator.
-      import {
-        ToolAnnouncedEvent,
-        ToolWithdrawnEvent,
-      } from "/bundle/provatia-player.js";
+      // kernel at the base URL in it, shown in Indonesian.
+      import "/bundle/provatia-player.js";
 
       const query = new URLSearchParams(location.search);
       const player = document.querySelector("provatia-player");
-      player.addEventListener(ToolAnnouncedEvent.type, (event) => {
-        if (event.tool.name === "calculator") {
-          const calculator = document.createElement("div");
-          calculator.slot = "tool-calculator";
-          calculator.innerHTML =
-            '<input aria-label="Kalkulator" inputmode="decimal"> = <output role="status"></output>';
-          const [sum, result] = calculator.children;
-          sum.addEventListener("input", () => {
-            const total = sum.value
-              .split("+")
-              .reduce((added, term) => added + Number(term), 0);
-            result.value = Number.isFinite(total)
-              ? total.toLocaleString("id")
-              : "";
-          });
-          player.append(calculator);
-        }
-      });
-      player.addEventListener(ToolWithdrawnEvent.type, (event) => {
-        player.querySelector(`[slot="tool-${event.tool.name}"]`)?.remove();
-      });
       player.setAttribute("base-url", query.get("base") ?? "");
       player.setAttribute("token", query.get("token") ?? "");
     </script>

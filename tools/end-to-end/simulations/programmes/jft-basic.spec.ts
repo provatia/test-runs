@@ -130,7 +130,9 @@ test("a candidate of JFT-Basic checks the sound, reads the directions in the can
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   await runs.run("score at end", async () => {
-    await expect(ani.locator(".score")).toHaveText(/^\s*15\s+of 250\s*$/);
+    await expect(ani.locator(".score")).toHaveText(
+      "15 on a scale from 10 to 250",
+    );
   });
   // The first question of Script and Vocabulary alone was answered.
   await scoresReadRun(
@@ -138,7 +140,7 @@ test("a candidate of JFT-Basic checks the sound, reads the directions in the can
     "all scores read",
     { page: ani, code: codeOf(ANI) },
     [
-      [estimate("Total"), "15 of 250"],
+      [estimate("Total"), "15 on a scale from 10 to 250"],
       [estimate("Assessment result"), "＊"],
       [estimate("Script and Vocabulary, correct answers"), "1 of 12"],
       [estimate("Conversation and Expression, correct answers"), "0 of 12"],

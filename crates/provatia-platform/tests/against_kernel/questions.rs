@@ -64,10 +64,7 @@ pub(crate) async fn test_of(instance: &Instance, session: &str, item: &Value) ->
     let assembly = json!({
         "title": "Planets",
         "navigation_mode": "nonlinear",
-        "parts": [{
-            "title": "Planets",
-            "sections": [{ "title": "Planets", "items": [{ "item": item }] }],
-        }],
+        "parts": [{ "sections": [{ "title": "Planets", "items": [{ "item": item }] }] }],
     });
     instance
         .post("/v1/tests", session, &assembly)

@@ -33,13 +33,15 @@ function wordsFor(
   return Object.hasOwn(words, name) ? (words[name] ?? name) : name;
 }
 
-/** What `happening` was, in `words`: a pause that is a break is called one. */
+/** What `happening` was, in `words`: a pause that no colleague made is called
+ * what it was. */
 function titleOf(
   { type, reason }: Happening,
   words: ExaminationsStrings["incidents"],
 ): string {
-  return reason === "break" && (type === "suspended" || type === "resumed")
-    ? words.breaks[type]
+  return (reason === "break" || reason === "outage") &&
+    (type === "suspended" || type === "resumed")
+    ? words.pauses[reason][type]
     : wordsFor(words.types, type);
 }
 

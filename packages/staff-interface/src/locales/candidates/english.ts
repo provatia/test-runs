@@ -30,7 +30,7 @@ export const ENGLISH = {
   noMatch: "Nobody's name or number starts with this.",
   importTitle: "Enter a list of candidates",
   importNote:
-    "At most 10,000 candidates. Whoever is here already takes the groups of their line.",
+    "At most 10,000 candidates. Whoever is here already takes the groups of their line, and leaves any other.",
   /** The name of an empty list. */
   fileName: "candidates",
   toImport: (count: number) => `${counted(count, "candidate")} to enter`,
@@ -38,7 +38,10 @@ export const ENGLISH = {
   notYet: (file: string) => `Nothing of ${file} has been entered yet.`,
   wouldImport: {
     created: (count: number) => `${shown(count)} new.`,
-    changed: (count: number) => `${shown(count)} to change.`,
+    renamed: (count: number) =>
+      `${counted(count, "gets", "get")} another name.`,
+    regrouped: (count: number) =>
+      `${counted(count, "takes the groups of their line, and leaves", "take the groups of their line, and leave")} any other.`,
     unchanged: (count: number) => `${shown(count)} the same as here.`,
   },
   imported: {
@@ -142,7 +145,8 @@ export const ENGLISH = {
   noMembers: "Nobody is in this group yet.",
   remove: "Remove",
   removeMember: (name: string) => `Remove ${name}`,
-  memberRemoved: (name: string) => `${name} is out of the group.`,
+  memberRemoved: (name: string) =>
+    `${name} is out of the group. They stay in the examinations they are entered in.`,
   addMembers: "Add candidates",
   found: "Candidates found",
   add: "Add",
@@ -151,5 +155,5 @@ export const ENGLISH = {
   membersAdded: (count: number) =>
     count === 0
       ? "Already in the group."
-      : `${counted(count, "candidate")} added.`,
+      : `${counted(count, "candidate")} added. An examination that this group was entered in before takes them once you add the group there again.`,
 };

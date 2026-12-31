@@ -84,7 +84,8 @@
     }
   },
   "edition": {
-    "edition": "EPS-TOPIK on a tablet, as HRD Korea and KP2MI describe it for the rounds of 2026",
+    "id": "EPS-TOPIK dengan tablet, seperti diterangkan HRD Korea dan KP2MI untuk putaran tahun 2026",
+    "en": "EPS-TOPIK on a tablet, as HRD Korea and KP2MI describe it for the rounds of 2026",
     "cites": [
       { "document": "KP1", "at": "title" },
       {
@@ -101,6 +102,7 @@
     "note": "The demonstration that HRD Korea's site offers is of an older test on a computer, of 50 questions in 70 minutes, and the sheet takes nothing from it."
   },
   "differs": [
+    "its pass mark is that of manufacturing, 60, while the other sectors have 45 and the special case of fishery 30",
     "the test of colour vision that follows the real one is left out",
     "staff choose whether the score is shown at the end, since no document says whether the tablets of Indonesia show it"
   ],
@@ -222,6 +224,29 @@
         {
           "identifier": "READING",
           "title": "Reading",
+          "told": [
+            {
+              "id": "Nilai lulus adalah 60 untuk manufaktur, 45 untuk sektor lain, dan 30 untuk jalur khusus perikanan.",
+              "en": "The pass mark is 60 for manufacturing, 45 for the other sectors, and 30 for the special case of fishery.",
+              "cites": [
+                {
+                  "document": "HKK",
+                  "at": "평가방법 및 합격자 결정 기준",
+                  "quote": "제조업 100점 만점에 60점"
+                },
+                {
+                  "document": "HKK",
+                  "at": "평가방법 및 합격자 결정 기준",
+                  "quote": "그 외 업종 100점 만점에 45점"
+                },
+                {
+                  "document": "HKK",
+                  "at": "평가방법 및 합격자 결정 기준",
+                  "quote": "어업특례 100점 만점에(Pass/Fail) 30점"
+                }
+              ]
+            }
+          ],
           "questions": {
             "count": 20,
             "cites": [
@@ -412,15 +437,11 @@
             "correct": 2.5,
             "incorrect": 0,
             "unanswered": 0,
-            "cites": [
-              {
-                "document": "HKW",
-                "at": "Structure of test",
-                "quote": "Reading ... 20 50 25 minutes"
-              }
-            ],
-            "demands": ["score-by-option-weight"],
-            "note": "50 points of 20 questions; HRD Korea states no points of a question."
+            "placeholder": {
+              "reason": "HRD Korea gives 50 points to the 20 questions of each section and does not say how many points a question has; the reference simulation gives each the same.",
+              "sought": ["HKW", "HKK", "HKM", "UM"]
+            },
+            "demands": ["score-by-option-weight"]
           },
           "maximum": {
             "points": 50,
@@ -620,19 +641,7 @@
               "note": "The recordings last 23 to 32 seconds, and 27 on average."
             }
           ],
-          "scoring": {
-            "correct": 2.5,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "HKW",
-                "at": "Structure of test",
-                "quote": "Listening ... 20 50 25 minutes"
-              }
-            ],
-            "demands": ["score-by-option-weight"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 50,
             "cites": [

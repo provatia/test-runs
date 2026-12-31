@@ -47,13 +47,14 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | assignment | What binds an invigilator or a coordinator to an examination, or to one room of it, within which they act on its entries | allocation |
 | start code | The code that a coordinator releases and an invigilator announces, without which a candidate of an examination that asks for one does not start; it changes at the period the examination states | session token, token, session code |
 | break | A suspension of an attempt that its candidate, whose PNP document grants breaks, starts and ends, and that is limited where its delivery says so | pause, recess |
+| outage | A time in which no instance of a service served its database; through one of the kernel, the time of the attempts in it stands still | downtime, interruption |
 | device check | What a candidate does on the start page before Start: hears a sample sound and, where the examination records answers, a recording of their own | equipment test |
-| final answer | A first choice that the candidate confirmed and cannot change, in an examination that asks for it | locked answer |
 | make-up examination | An examination in which staff enter a candidate who was absent from another, or to which they move, with the reason, an entry whose candidate could not finish | make-up session |
 | report of an examination | The record of a closed examination: its attendance list, the releases of its start code, its suspensions, grants of time, terminations, and incidents, and its staff's signatures | incident report, minutes |
 | attendance list | The list, in a report of an examination, of each entry with its room, its state, and the times of its attempts | register, roll |
 | mark (a marker's value), score (the value the kernel holds or a computation gives) | What a marker gives a response, and what the kernel records for it or a computation gives, such as a cohort score; in Indonesian, nilai and skor, and skor in the names of what shows scores, such as papan skor | the two used interchangeably |
 | reject (a library refusing input), refuse (a service refusing a request) | What a library does with input it cannot take, and what a service does with a request | the two used interchangeably |
+| final result | A result whose every score is given and counts: it awaits no mark and no other score, and neither a rescoring nor a computation of cohort scores is about to change it | definitive result |
 | annul | To give everyone who was given an item found faulty the points it gives at most, whatever they answered; in Indonesian, menganulir | cancel (what a candidate does to their own result), void |
 | score board | A public page of an examination's released results, a row for each entry number | live board |
 | cohort score | A score computed over the completed attempts of an examination after its window, such as a standardised score, or for each attempt as it is completed, as an ability where results are released then | — |
@@ -80,7 +81,6 @@ The Indonesian words of `packages/*/src/locales/` for the terms a candidate meet
 | entry number | nomor ujian | nomor peserta | BKN, "Buku Panduan untuk Panitia Instansi v2", p. 15. Not taken: "nomor" already names the reference of a candidate record in the staff interface |
 | slip | kartu login | Kartu Login | BKPDM, "Keputusan Kepala BKPDM Nomor 017/F/AN/2026", p. 8, definition 35 |
 | start code | token | Token | BKPDM, "Keputusan Kepala BKPDM Nomor 017/F/AN/2026", p. 10, definition 59 |
-| final answer | jawaban final | — | |
 | device check | uji perangkat | uji perangkat | Universitas Indonesia, "Simulasi Ujian dan Ujian SIMAK Pascasarjana Gelombang 3 TA. 2026/2027" |
 | score report | laporan skor | Sertifikat Nilai Hasil UTBK | Panitia SNPMB, "Paparan Konferensi Pers Hasil SNBT 2026", p. 22. Not taken: "sertifikat" is a certificate, which the table above does not write for a score report, and "nilai" is a marker's mark |
 | report number | nomor laporan | kode unik | BKPDM, "Keputusan Kepala BKPDM Nomor 017/F/AN/2026", p. 45. Not taken: "kode" names the access code on the candidate pages |

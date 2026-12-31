@@ -199,7 +199,7 @@ export class DisplayOffer {
 
   /**
    * The supports `names` with `choice` in the place of the document's own size,
-   * colours, and fonts, as a document that gives what was chosen.
+   * colours, and fonts.
    */
   apply(names: ReadonlySet<string>, choice: DisplayChoice): ActiveSupports {
     const { elements } = this.#document;
@@ -280,10 +280,8 @@ export class DisplayOffer {
     }
     return {
       names: new Set([...on, ...chosen.keys()]),
-      document: {
-        ...this.#document,
-        elements: new Map([...elements, ...chosen]),
-      },
+      document: this.#document,
+      chosen,
     };
   }
 

@@ -19,7 +19,7 @@ const ZIP_TIMEOUT_MILLISECONDS = 30_000;
 
 /**
  * The longest archive `zip` may write, the 128 MiB the kernel accepts as a
- * package (`docs/kernel-api/content.md`).
+ * package (`specs/kernel/content-repository` "Package size").
  */
 const MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
 

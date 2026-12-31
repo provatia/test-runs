@@ -56,9 +56,7 @@ fn run_fails_where_a_script_does_not_bear_out_its_verdict() {
     }
     let (succeeds, printed) = run(repository.path(), &["run"]);
     assert!(succeeds, "{printed}");
-    let verdicts = r#"{ "a-demand": {
-        "verdict": "unmet", "runs": ["pass.json"], "observed": "No pass."
-    } }"#;
+    let verdicts = r#"{ "a-demand": { "runs": ["pass.json"], "observed": "No pass." } }"#;
     fs::write(programme.join("verdicts.json"), verdicts).expect("a file is written");
     let (succeeds, printed) = run(repository.path(), &["run"]);
     let named = "programmes/eps-topik/verdicts.json: /a-demand: recorded unmet, and its run pass.json passes";

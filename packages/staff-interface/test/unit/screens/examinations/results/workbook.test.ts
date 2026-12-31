@@ -5,16 +5,19 @@ import { INDONESIAN as WORDS } from "../../../../../src/locales/examinations/ind
 import { INDONESIAN as LIST } from "../../../../../src/locales/list-entry/indonesian.ts";
 import { resultsWorkbook } from "../../../../../src/screens/examinations/results/workbook.ts";
 import { readWorkbook } from "../../../../../src/spreadsheets/workbook.ts";
-import { localTimeZone } from "../../../../../src/time/time-zone.ts";
+import { openArchive } from "../../../../../src/spreadsheets/zip.ts";
+import { timeZoneName } from "../../../../../src/time/time-zone.ts";
 
 /** The rows of the workbook of `exported`, as a spreadsheet's text. */
 async function rowsOf(...exported: readonly string[]) {
   const workbook = await resultsWorkbook(
     new Blob([exported.join("\r\n")]),
+    new Blob(),
     WORDS.results,
     LIST,
+    "id",
   );
-  return (await readWorkbook(workbook)).map(({ cells }) => cells);
+  return (await readWorkbook(workbook)).rows.map(({ cells }) => cells);
 }
 
 /** `moment` as a spreadsheet counts a date by the clock here. */
@@ -39,11 +42,10 @@ test("names the columns and the states for people, and keeps a number with its z
       "Ruang",
       "Grup",
       "Percobaan",
-      "Dokumen",
       "Status",
-      `Mulai (${localTimeZone()})`,
-      `Selesai (${localTimeZone()})`,
-      `Dirilis (${localTimeZone()})`,
+      `Mulai (${timeZoneName("id")})`,
+      `Selesai (${timeZoneName("id")})`,
+      `Dirilis (${timeZoneName("id")})`,
       "Dikeluarkan",
       "Dihentikan karena pelanggaran",
       "Peringkat",
@@ -58,7 +60,6 @@ test("names the columns and the states for people, and keeps a number with its z
       "Lab 1",
       "Resit;Year 12",
       "1",
-      "att_01",
       "Final",
       counted("2027-01-11T08:03:00Z"),
       counted("2027-01-11T09:41:00Z"),
@@ -76,7 +77,6 @@ test("names the columns and the states for people, and keeps a number with its z
       "",
       "",
       "1",
-      "att_02",
       "Masih mengerjakan",
       counted("2027-01-11T08:03:00Z"),
       "",
@@ -85,4 +85,137 @@ test("names the columns and the states for people, and keeps a number with its z
       "Ya",
     ],
   ]);
+});
+
+const ANSWERS = [
+  "reference,name,attempt,attempt_id,question,last_question,title,item,version,opened,annulled,answer,right_answer,correct,score,maximum",
+  "0042,Budi,1,att_01,1,,Planet merah,itm_1,1,true,false,B,C,false,0,1",
+  "0042,Budi,1,att_01,2,4,Bacaan,itm_2,1,true,false,is; were,is; were,true,3,3",
+  "0043,Citra,1,att_02,1,,Planet merah,itm_1,1,true,false,C,C,true,1,1",
+  "0043,Citra,1,att_02,2,4,Bacaan,itm_2,1,false,false,,,false,0,3",
+];
+
+/** The texts and the numbers of each row of the sheets of `workbook`. */
+async function sheetsOf(answers: readonly string[]) {
+  const workbook = await resultsWorkbook(
+    new Blob(["reference,name\r\n0042,Budi"]),
+    new Blob([answers.join("\r\n")]),
+    WORDS.results,
+    LIST,
+    "id",
+  );
+  const archive = await openArchive(workbook, 1_000_000);
+  const parsed = async (path: string) =>
+    new DOMParser().parseFromString(
+      (await archive.text(path)) ?? "",
+      "application/xml",
+    );
+  const names = [
+    ...(await parsed("xl/workbook.xml")).getElementsByTagName("sheet"),
+  ].map((sheet) => sheet.getAttribute("name"));
+  const rows = names.map(async (_, place) => {
+    const sheet = await parsed(`xl/worksheets/sheet${String(place + 1)}.xml`);
+    return [...sheet.getElementsByTagName("row")].map((row) =>
+      [...row.children].map((cell) => cell.textContent),
+    );
+  });
+  return { names, rows: await Promise.all(rows) };
+}
+
+// platform/staff-interface/results#Questions and answers in a spreadsheet
+test("holds what the answers say of each question, and every answer, in sheets of their own", async () => {
+  const { names, rows } = await sheetsOf(ANSWERS);
+  const { headings } = WORDS.results.questions;
+  expect(names).toEqual(["Hasil", "Soal", "Jawaban"]);
+  expect(rows[1]).toEqual([
+    [
+      headings.question,
+      headings.title,
+      headings.doubt,
+      headings.opened,
+      headings.right,
+      headings.shareRight,
+      headings.restOfRight,
+      headings.restOfOthers,
+      headings.rightAnswer,
+      headings.answers,
+      headings.averageScore,
+      headings.maximum,
+    ],
+    [
+      ...["1", "Planet merah", "2", "1", "50", "0", "100"],
+      ...["C", "B: 1; C: 1", "0.5", "1"],
+    ],
+    [
+      ...["2–4", "Bacaan", "1", "1", "100", "0", "is; were"],
+      ...["is; were: 1", "3", "3"],
+    ],
+  ]);
+  expect(rows[2]?.slice(1)).toEqual([
+    ["0042", "Budi", "1", "1", "Planet merah", "B", "C", "Tidak", "0", "1"],
+    [
+      ...["0042", "Budi", "1", "2–4", "Bacaan", "is; were", "is; were"],
+      ...["Ya", "3", "3"],
+    ],
+    ["0043", "Citra", "1", "1", "Planet merah", "C", "C", "Ya", "1", "1"],
+    ["0043", "Citra", "1", "2–4", "Bacaan", "Tidak dibuka", "0", "3"],
+  ]);
+});
+
+// platform/staff-interface/results#Question of which some await a mark
+test("holds the share of right answers of those that are marked", async () => {
+  const marked = (who: string, end: string) =>
+    `${who},Budi,1,att_${who},1,,Mars,itm_1,1,true,false,B,B,${end}`;
+  const { rows } = await sheetsOf([
+    ...ANSWERS.slice(0, 1),
+    marked("1", "true,2,2"),
+    marked("2", "false,1,2"),
+    marked("3", ",,2"),
+    marked("4", ",,2"),
+  ]);
+  expect(rows[1]?.[1]?.slice(2, 5)).toEqual(["4", "1", "50"]);
+});
+
+// platform/staff-interface/results#Typed answer that reads as something else
+test("holds each typed answer as it was typed, and names a long one by how it begins", async () => {
+  const written = ['{"base":{"string":', "=1+1"].map((base) => ({
+    typed: base,
+    cell: JSON.stringify({ base: { string: base } }),
+  }));
+  const long = "Mars ".repeat(2_000).trim();
+  const beyond = "x".repeat(40_000);
+  const typed = [
+    ...written,
+    { typed: long, cell: long },
+    { typed: beyond, cell: beyond },
+  ];
+  const { rows } = await sheetsOf([
+    ...ANSWERS.slice(0, 1),
+    ...typed.map(
+      ({ cell }, place) =>
+        `${String(place)},Budi,1,att_${String(place)},1,,Planet,itm_1,1,true,false,"${cell.replaceAll('"', '""')}",Mars,false,0,1`,
+    ),
+  ]);
+  expect(rows[2]?.slice(1).map((row) => row[5])).toEqual([
+    '{"base":{"string":',
+    "=1+1",
+    long,
+    `${beyond.slice(0, 32_766)}…`,
+  ]);
+  expect(rows[1]?.[1]).toContain(
+    `=1+1: 1; ${long.slice(0, 99)}…: 1; ${beyond.slice(0, 99)}…: 1; {"base":{"string":: 1`,
+  );
+});
+
+test("leaves out what was asked and answered for whoever may not read it", async () => {
+  const untold = ANSWERS.map((row, place) =>
+    place === 0
+      ? row
+      : row
+          .replace(/,(Planet merah|Bacaan),/, ",,")
+          .replace(/(true|false),false,[^,]*,[^,]*,/, "$1,false,,,"),
+  );
+  const { rows } = await sheetsOf(untold);
+  expect(rows[1]?.[0]).toHaveLength(9);
+  expect(rows[2]?.[1]).toEqual(["0042", "Budi", "1", "1", "Tidak", "0", "1"]);
 });

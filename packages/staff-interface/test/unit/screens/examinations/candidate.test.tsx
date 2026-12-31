@@ -301,6 +301,33 @@ test.for(["4000", "-1", "abc", ""])(
   },
 );
 
+/** platform/staff-interface/examinations#Candidate without a score from elsewhere */
+test("a candidate goes without a score that the test needs, or has one after all", async () => {
+  const without = () =>
+    page.getByRole("checkbox", { name: WORDS.noScoreOf("Nilai SKD") });
+  const score = () => page.getByRole("textbox", { name: "Nilai SKD" });
+  const none = candidateShown({ outcomes: { SKD: 350 } });
+  const save = await shownButton(none.host, ENGLISH.save);
+  await expect.element(without()).not.toBeChecked();
+  await without().click();
+  await expect.element(score()).toHaveValue("");
+  press(save);
+  await expect
+    .poll(() => none.sent)
+    .toEqual([["/Ani/outcomes/SKD", { value: null }]]);
+  document.body.replaceChildren();
+
+  const after = candidateShown({ outcomes: { SKD: null } });
+  const again = await shownButton(after.host, ENGLISH.save);
+  await expect.element(without()).toBeChecked();
+  await score().fill("412");
+  await expect.element(without()).not.toBeChecked();
+  press(again);
+  await expect
+    .poll(() => after.sent)
+    .toEqual([["/Ani/outcomes/SKD", { value: 412 }]]);
+});
+
 /** platform/staff-interface/actions#Candidate of an examination closed meanwhile */
 test("the room entered for a candidate stays, and why it was not saved, once a colleague has closed the examination", async () => {
   let readings = 0;
@@ -400,7 +427,7 @@ test("a score that replaces another of a released result is asked for its reason
     says: { state: "closed" },
   });
   const save = await shownButton(host, ENGLISH.save);
-  expect(fieldsOf(host)).toEqual(["Nilai SKD"]);
+  expect(fieldsOf(host)).toEqual(["Nilai SKD", WORDS.noScoreOf("Nilai SKD")]);
   await page.getByLabelText("Nilai SKD").fill("450");
   press(save);
   const reason = page.getByLabelText(WORDS.scoreReason);

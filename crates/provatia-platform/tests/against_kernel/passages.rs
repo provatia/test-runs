@@ -7,11 +7,11 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, Instance, SendChecked};
-use crate::questions::{create, recorded, red_planet};
+use crate::questions::{create, created, recorded, red_planet};
 use crate::support::{PreviewAttempt, signed_in};
 
 /// The passage about the rivers of Mars that says `text`.
-fn rivers(text: &str) -> Value {
+pub(crate) fn rivers(text: &str) -> Value {
     json!({
         "title": "The rivers of Mars",
         "language": "en",
@@ -21,7 +21,7 @@ fn rivers(text: &str) -> Value {
 
 /// The answer to a request with `session` to `path` that states `passage`,
 /// under the idempotency key `key`.
-async fn write(
+pub(crate) async fn write(
     instance: &Instance,
     session: &str,
     path: &str,
@@ -184,5 +184,59 @@ async fn a_question_about_no_passage_of_the_organization_is_refused() {
     let written = write(&instance, &session, &versions, &changed, "changed").await;
     for refused in [read, written] {
         assert_eq!(refused.status(), StatusCode::NOT_FOUND);
+    }
+}
+
+/// platform/item-bank#Passage of a question in a question set
+#[tokio::test]
+async fn content_that_only_other_content_refers_to_is_refused_naming_it() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let rivers = rivers("Water ran there.");
+    let passage = (write(&instance, &session, "/v1/passages", &rivers, "rivers").await)
+        .json_with(StatusCode::CREATED)["id"]
+        .clone();
+    let mut question = red_planet();
+    question["passage"] = passage.clone();
+    let question = created(&instance, &session, &question).await["id"].clone();
+    let set = json!({ "title": "Planets", "shuffle": false, "items": [{ "item": question }] });
+    let set = (instance.post("/v1/question-sets", &session, &set).await)
+        .json_with(StatusCode::CREATED)["id"]
+        .clone();
+    let delete = async |content: &Value| {
+        let content = content.as_str().expect("an identifier");
+        instance
+            .delete(&format!("/v1/content/{content}"), &session)
+            .await
+    };
+
+    for (content, referring, title) in [
+        (
+            &passage,
+            &question,
+            "Which planet is known as the red planet?",
+        ),
+        (&question, &set, "Planets"),
+    ] {
+        let refused = delete(content).await;
+
+        assert_eq!(refused.status(), StatusCode::CONFLICT);
+        assert_eq!(
+            refused.json::<Value>()["referenced_by"],
+            json!({
+                "examinations": 0,
+                "test_versions": [],
+                "content": [{ "content": referring, "title": title, "version": 1 }],
+                "deliveries": [],
+            })
+        );
+    }
+    for content in [&set, &question, &passage] {
+        let deleted = delete(content).await;
+        assert_eq!(
+            deleted.status(),
+            StatusCode::NO_CONTENT,
+            "{}",
+            deleted.text()
+        );
     }
 }

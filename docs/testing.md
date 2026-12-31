@@ -60,14 +60,14 @@ The screenshots of a visual test are taken in the container alone, since each sy
 
 | Variable | Value |
 |---|---|
-| `PROVATIA_TEST_DATABASE_URL` | A PostgreSQL server for the tests, with a superuser. Each test creates a database of its own there and removes it. One test of each service migrates and uses it as an owner who is no superuser |
+| `PROVATIA_TEST_DATABASE_URL` | A PostgreSQL server for the tests, with a superuser. Each test creates a database of its own there and removes it; most are copies of one that the run migrates first, and that the next run removes. One test of each service migrates and uses it as an owner who is no superuser |
 | `PROVATIA_TEST_S3_ENDPOINT` | An S3-compatible service without authentication |
 | `PROPTEST_CASES` | How many cases each property test runs, in place of its own number: 256 where it states none, and as few as 2 where a case takes seconds. A longer search names one test, as in `PROPTEST_CASES=40 cargo test --package provatia-kernel --test kernel adaptive_sequences`, which takes some minutes |
 | `PROVATIA_TEST_SEQUENCES` | How many sequences of steps the [attempt controller's test over an unreliable network](../packages/attempt-controller/test/unreliable-network.test.ts) draws: 500 when not set |
 
 `pnpm test-with-kernel` needs none of these, and sets the variables its suites read, which `scripts/test-with-kernel.sh` holds. It tells the kernel alone where the kernel's database is, which lets no other role in, and where its objects are: a service that would read them itself fails its suite.
 
-Runs against a kernel go on at once, each with a kernel, databases whose owners are no superusers, as in an installation, and a [test CAT engine](../tools/provatia-test-cat-engine/README.md) of its own, on ports the system assigns. The adaptive content names the engine at its default address, and the suites import it with the base URL of their run's engine, `PROVATIA_TEST_CAT_ENGINE_URL`, in its place. The kernel's log is in a temporary directory of the run, removed when the run ends; a run that fails prints the log's last 50 lines first. A run that is killed leaves its databases and their owners, whose names begin with `provatia_test_` or `provatia_run_`, and the next run of the same kind removes them: each run holds an advisory lock on its name while it goes on, so a run whose lock is free has ended. The local services let the server take 1,000 connections: a kernel test holds 45 at most, and as many tests run at once as the computer has processors.
+Runs against a kernel go on at once, each with a kernel, databases whose owners are no superusers, as in an installation, and a [test CAT engine](../tools/provatia-test-cat-engine/README.md) of its own, on ports the system assigns. The adaptive content names the engine at its default address, and the suites import it with the base URL of their run's engine, `PROVATIA_TEST_CAT_ENGINE_URL`, in its place. The kernel's log is in a temporary directory of the run, removed when the run ends; a run that fails prints the log's last 50 lines first. A run that is killed leaves its databases and their owners, whose names begin with `provatia_test_` or `provatia_run_`, and the next run of the same kind removes them: each run holds an advisory lock on its name while it goes on, so a run whose lock is free has ended. The local services let the server take 1,000 connections: a kernel test holds 45 at most, and as many tests run at once as the computer has processors, or 16 in CI.
 
 ## In CI
 
@@ -81,6 +81,8 @@ CI runs the same commands (`.github/workflows/ci.yml`), and `scripts/changed-par
 | Anything else | Everything |
 
 A machine runs one line of the suites in `scripts/test-with-kernel.sh`: keep the lines about as long as one another when a suite grows, and move a testing programme of the suite `simulations` from one to another.
+
+The tests of a Rust suite begin in the order of their names. A module whose tests last a minute and more has a name that begins with `a_`, such as `a_successor`: as the last of the alphabet, that test of the kernel's ran alone for 140 s once the others had ended.
 
 The advisories and the licences of the dependencies, and the layers of the crates, are read when a manifest changes, and once a day besides (`.github/workflows/dependencies.yml`); GitHub ends the daily runs of a public repository in which nothing has happened for 60 days, and tells whoever last changed their time when one fails ([Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
 
@@ -135,15 +137,24 @@ The tests check everything Provatia controls. What only a person, or a device CI
 
 ### Safe Exam Browser
 
-The tests check the configuration, its Config Key against the example of Safe Exam Browser's developer page "Config Key", the keys of each request, and the links of each page. A run in the browser itself shows that it sends keys the platform accepts, gives the device check the microphone, lets a candidate edit an answer with the clipboard, hand in a file, and hear the pages by a screen reader, closes at the quit link, and before that only with the quit password. It has not been made yet: what the platform writes was compared with the sources of Safe Exam Browser 3.7.2 for macOS and 3.10.3 for Windows. It needs the platform [served locally](../README.md#run-the-whole-system-locally), with the staff interface open in a browser other than Safari, and [Safe Exam Browser](https://safeexambrowser.org/download_en.html) installed.
+The tests check the configuration, its Config Key against the example of Safe Exam Browser's developer page "Config Key", the keys of each request, and the links of each page. A run in the browser itself shows that both agree. The last one, on 2026-12-26, took version 3.10.3 for Windows, on Windows Server 2025 with NVDA 2026.3.3, through a whole attempt:
 
-An examination taken in [Safe Exam Browser](platform-api/examinations.md#safe-exam-browser) opens on the computer that serves them, whose browser reaches both services at `127.0.0.1`: the configuration allows the addresses of `PROVATIA_PLATFORM_PUBLIC_URL` and `PROVATIA_PLATFORM_KERNEL_URL` alone, so another computer needs both variables at addresses it reaches.
+| Tried | Seen |
+|---|---|
+| The link of the entry page | The other browser asks "Open Safe Exam Browser?", which fetches the configuration and opens the start page |
+| The keys | The platform's Config Key, that of the SEB Configuration Tool, and the one sent are the same, as are the two Browser Exam Keys |
+| The 24 questions of a test with every interaction of `content/sample` | Each stored as it was answered with the mouse and the keyboard, and the same question with its answer after a reload |
+| The end, and the quit password | "Leave Safe Exam Browser" closes it. Before that it refuses a wrong password, and takes the right one; opened again, the attempt goes on |
+| A browser that was broken off | Locked at its next start until the password is typed |
+| Another version, 3.10.2 | Refused, since its Browser Exam Key is another |
+| NVDA | Says the entry, the wait, a passage with a table, an answer, a pause, and the quit password |
 
-1. In the staff interface, create an examination taken in Safe Exam Browser, admitted by an invigilator, and save its configuration, `examination.seb`.
-2. In Safe Exam Browser's preferences, Open settings… loads the file ("Config File" of the [macOS User Manual](https://safeexambrowser.org/macosx/mac_usermanual_en.html)). Copy the Browser Exam Key its Exam pane shows into the examination, and publish it.
-3. Enter a candidate's access code in another browser: its page links to the configuration as `seb://127.0.0.1:8082/…`, which opens Safe Exam Browser. Or open `examination.seb` itself.
-4. Admit the candidate, then start, answer, and end. In a written answer, cut a sentence with the keyboard and paste it elsewhere; where a question asks for a file, choose one from a stick. The end page's link "Leave Safe Exam Browser" quits the browser at once, with no question. On Windows, start NVDA before the browser, and hear each page as it opens.
-5. Enter another candidate, and quit the browser in the middle of the attempt: it asks for the quit password, refuses a wrong one, and takes the one the invigilation screen shows. Kill its process in the middle of another attempt, and open the configuration again: it is locked until the same password is typed. A person who tries this alone keeps the password at hand, since nothing else leaves the browser.
+The machines were virtual, which the browser refuses, so the configuration had `allowVirtualMachine` beside what the platform writes. Left for a person at a real computer, with the platform [served locally](../README.md#run-the-whole-system-locally), the staff interface open in a browser other than Safari, and [Safe Exam Browser](https://safeexambrowser.org/download_en.html) for Windows or macOS:
+
+1. Create an examination taken in Safe Exam Browser, admitted by an invigilator, whose device check asks for the microphone and whose test asks for a file. Save its configuration, `examination.seb`, list its Browser Exam Key as the [staff guide](staff-guide.md#take-it-in-safe-exam-browser) says, and publish it. The configuration allows the addresses of `PROVATIA_PLATFORM_PUBLIC_URL` and `PROVATIA_PLATFORM_KERNEL_URL` alone, so another computer than the one that serves needs both at addresses it reaches.
+2. Enter a candidate's access code in another browser, follow the link, and admit the candidate. Record a sentence in the device check and hear it.
+3. In a written answer, cut a sentence with the keyboard and paste it elsewhere. Hand in a file from a stick.
+4. Quit in the middle with the password that the invigilation screen shows, open the configuration again, and end the attempt. Who tries this alone keeps the password at hand, since nothing else leaves the browser.
 
 ### LTI tool against saLTIre
 
@@ -169,11 +180,29 @@ saLTIre does not show whether the fields that the guide names for [Moodle](lti-t
 
 ### Lists in Excel
 
-The tests read workbooks and CSV files as Excel writes them, and what Provatia writes. A run in Excel itself shows that it opens the workbooks without repairing them, and that Provatia takes what it saves. It has not been made yet: on 2026-12-26, openpyxl 3.1.5 read a workbook of Provatia, and Provatia read those of openpyxl and XlsxWriter 3.3.7, each with every text, number, and date as the other had written it.
+The tests read workbooks and CSV files as Excel writes them, and what Provatia writes. On 2026-12-26 Excel 16.115.2 for Mac opened a workbook of Provatia without a repair: `0042`, `=1+1`, `+62 812`, `1E5`, Arabic, two lines, and a text of 32,767 characters stood as they were, 85.5 was a number, and a moment a date in the zone of whoever saved it. Left is the other direction, on a computer whose region is Indonesia, where a decimal has a comma:
 
-1. In the staff interface, press **Download the empty list** in the candidates of an examination whose test needs a score from elsewhere. In Excel, on a computer whose region is Indonesia, enter a candidate with the number 0042 and a score with a decimal, and save the list as a workbook and as "CSV UTF-8".
+1. In the candidates of an examination whose test needs a score from elsewhere, press **Download the empty list**. In Excel, enter a candidate with the number 0042 and a score with a decimal, and save the list as a workbook and as "CSV UTF-8".
 2. Enter each of the two files: the candidate has the number 0042, and the score as it was typed.
-3. Once the examination is closed, open what **Download the results** and the **Download** beside the access codes save: Excel says nothing of a repair, and shows 0042 and the times of that computer.
+
+### Phones
+
+The tests run in the engines of the browsers, and the pages were tried on 2026-12-26 in the emulator of Android 17 with Chrome 145 and the simulator of iOS 26.5 with Safari: entry, device check, recordings, spoken answers, the keyboard on the glass, a lock of ten minutes, ten minutes without a network, and a browser that was killed. Neither has a camera, a loudspeaker, or a headset. A person with an iPhone, an Android phone, a third phone to call them with, and an installation reached over HTTPS shows the rest, in a [reference simulation](../programmes/README.md#taking-a-reference-simulation) of TOEFL iBT and the sample test:
+
+| Do | See |
+|---|---|
+| Scan a slip with the camera, and on the iPhone a second candidate's while the page of the first stands open | The page says whose it is, and the address holds no code |
+| Set the iPhone to silent, and play the sound of the device check | It is heard, or the page says what to do after "No" |
+| Connect a headset during a recording, and take it off during a spoken answer | The recording goes on, and the page says that the microphone is gone |
+| Call each phone during a recording, and during a spoken answer | The recording goes on or offers **Play**, and a marker hears the answer without the call |
+| On the iPhone, take the listening of the EPS-TOPIK simulation, and touch nothing until the clock brings the next question | Its recording starts, or the page says that it did not start by itself, and **Play** starts it |
+| On the iPhone, answer two questions aloud, one after the other | Safari asks for the microphone once in the test |
+| On both phones, say nothing for the first 6 seconds of a spoken answer, and then speak | The page says that nothing is heard until you speak, and a marker hears the answer |
+| Pull the page down at its top during a recording, slowly and quickly, and swipe from the edge of the Android phone | The page is not loaded again, the tab stays, and the recording goes on |
+| Dictate a sentence in an essay, and take a proposal of the keyboard, also of Samsung's | The marker reads what the field shows |
+| Change from Wi-Fi to the mobile network in the middle of an essay | "Saved" comes back by itself |
+| Hand in a photograph taken for the question | The invigilator opens it |
+| Open the address from a chat, in the browser of that app, and in Samsung Internet | The page asks for the code, or names a browser to use |
 
 ## Breaking the code
 

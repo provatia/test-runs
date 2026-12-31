@@ -124,7 +124,7 @@ export async function takeIelts(
     await open(candidate, [1, 7], LISTENING);
     await expect(candidate.getByRole("textbox")).toHaveCount(7);
     await candidate
-      .getByRole("textbox", { name: "Rumpang 1", exact: true })
+      .getByRole("textbox", { name: "Answer 1 of 7", exact: true })
       .fill("8");
     await expectSaved(candidate);
     await open(candidate, 11, LISTENING);

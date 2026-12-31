@@ -10,7 +10,7 @@ use serde_json::Value;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::instance::{Answer, Instance, SendChecked, sealing_key};
+use crate::instance::{Answer, Instance, SendChecked, sealing_key, wait_for_locks};
 use crate::support::{KERNEL, audit_trail, published_entries};
 
 /// A published examination open now, of 2 entries, whose start code
@@ -217,6 +217,27 @@ async fn a_code_is_released_from_30_minutes_before_the_opening_until_the_close()
         assert_eq!(refused.json::<Value>()["code"], "start_code_closed");
     }
     assert_eq!(in_time.status(), StatusCode::OK, "{}", in_time.text());
+}
+
+/// Each release has found no secret, or waits, before either draws one.
+#[tokio::test]
+async fn two_releases_at_once_draw_one_code() {
+    let released = Released::open().await;
+    let pool = &released.instance.database.pool;
+    let mut held = pool.begin().await.expect("a transaction");
+    sqlx::query("SELECT FROM examinations FOR UPDATE")
+        .execute(&mut *held)
+        .await
+        .expect("the examination held");
+    let release = || released.start_code(Method::POST, &released.coordinator);
+
+    let (one, other, ()) = tokio::join!(release(), release(), async {
+        wait_for_locks(pool, 2).await;
+        held.commit().await.expect("the examination is let go");
+    });
+
+    let one = one.json_with(StatusCode::OK);
+    assert_eq!(one["code"], other.json_with(StatusCode::OK)["code"]);
 }
 
 /// platform/access#Coordinator of an examination

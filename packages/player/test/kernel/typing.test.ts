@@ -497,14 +497,17 @@ test(
     const field = await fieldOf(player);
     let reports = 0;
     player.addEventListener(ResponseChangedEvent.type, () => {
-      reports += 1;
+      const left = textOf(player, '[part="time"]');
+      if (left !== undefined && left < "00:05") {
+        reports += 1;
+      }
     });
     let hasEnded = false;
     player.addEventListener(AttemptCompletedEvent.type, () => {
       hasEnded = true;
     });
     // A key every 50 ms leaves no pause, so that a report is made after 5 s
-    // at the most, or for a second of the last 5 alone.
+    // at the most, once in the last 4, or for a second of the last 5 alone.
     const typing = setInterval(() => typeText(field, "a"), KEY_MILLISECONDS);
     try {
       for (const time of ["00:04", "00:01"]) {
@@ -520,7 +523,7 @@ test(
     } finally {
       clearInterval(typing);
     }
-    expect(reports).toBeGreaterThanOrEqual(4);
+    expect(reports).toBeGreaterThanOrEqual(3);
     const { items } = (await attemptResult(attempt)) as {
       items: { key: string; responses: { RESPONSE: unknown } }[];
     };

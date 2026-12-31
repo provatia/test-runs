@@ -24,6 +24,7 @@ mod jobs;
 pub mod key_replacement;
 pub mod leases;
 mod metrics;
+mod outages;
 mod queue;
 mod secret;
 pub mod storage;

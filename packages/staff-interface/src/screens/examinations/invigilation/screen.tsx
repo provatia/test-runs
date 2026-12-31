@@ -33,6 +33,7 @@ import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { shownEnd, shownRemaining, shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
+import { OutagesNotice } from "../outages.tsx";
 import { QuitPassword } from "../quit-password.tsx";
 import { isUnassigned, type Reach } from "../reach.ts";
 import { filled, hoursOf, reportOf } from "../rooms/rooms.ts";
@@ -259,7 +260,7 @@ function Room({
     inView !== undefined &&
     Date.parse(hours.closes_at) <= Date.now() &&
     needing + pausable + paused + notStarted === 0;
-  /** Who needs the invigilator, or else who has not begun. */
+  /** Who needs the invigilator, or else how the room stands, if it is known. */
   const heading = (): ReactNode => {
     if (!isOpen || isAwaited) {
       return words.title;
@@ -280,6 +281,9 @@ function Room({
           <Highlight>{highlighted}</Highlight> {rest}
         </>
       );
+    }
+    if (unread !== undefined) {
+      return words.notUpToDate;
     }
     if (isCodeAwaited) {
       return words.startCode.notReleased;
@@ -436,6 +440,7 @@ function Room({
     >
       {choice}
       <Behind refusal={unread} />
+      <OutagesNotice examination={examination} />
       {/* What was done though its answer was lost is not to be tried again. */}
       {everyone.refusal?.status === 0 && standing !== servedAt ? null : (
         <RefusalNotice

@@ -12,7 +12,7 @@ use provatia_platform::records::{self, Actor, AuditRecord};
 use provatia_platform::staff::totp::{self, DIGITS, STEP_SECONDS, TotpSecret};
 use provatia_platform::staff::{self, NewStaffMember};
 use provatia_service_testing::{database_now, http_client};
-use reqwest::header::{COOKIE, ETAG, IF_MATCH, ORIGIN, SET_COOKIE};
+use reqwest::header::{COOKIE, IF_MATCH, ORIGIN, SET_COOKIE};
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -277,9 +277,7 @@ impl Instance {
             .with_session(Method::GET, path, session)
             .send_checked()
             .await;
-        read.headers()
-            .get(ETAG)
-            .map(|tag| tag.to_str().expect("a tag is ASCII").to_owned())
+        read.tag().map(str::to_owned)
     }
 
     /// The answer to the change of the resource at `path` by the merge patch

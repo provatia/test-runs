@@ -1,5 +1,5 @@
 {
-  "title": "The practice closes 10 minutes after the test starts, and Matematika dan Numerasi 75 minutes after it starts, each going on, and the answers given before count",
+  "title": "The practice closes 10 minutes after the test starts, and Matematika dan Numerasi 75 minutes after it starts, each going on, and the answers given before count; Bahasa Indonesia and the two surveys start with their whole time",
   "session": { "at": "2026-04-20T07:00:00+07:00", "seed": 1 },
   "steps": [
     { "at": "2026-04-20T07:00:05+07:00", "input": { "type": "begin" } },
@@ -50,8 +50,21 @@
             "testPart": "survei-karakter",
             "item": "SURVEI-KARAKTER-01"
           },
-          "variables": { "MAT": { "base": { "float": 1 } } }
+          "variables": { "MAT": { "base": { "float": 1 } } },
+          "remaining": { "survei-karakter": 1199 }
         }
+      }
+    },
+    {
+      "at": "2026-04-20T08:25:05+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-indonesia": 4500 } } }
+    },
+    {
+      "at": "2026-04-20T08:25:10+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": { "remaining": { "survei-lingkungan-belajar": 1200 } }
       }
     }
   ]

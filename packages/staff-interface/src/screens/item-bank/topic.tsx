@@ -2,7 +2,7 @@
  * The topic a question is filed under, which it has beside its versions: its
  * field, the request that states it, and the form that changes it.
  */
-import type { Content, ListedContent } from "@provatia/platform-client";
+import type { Content } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import type { Changing } from "../../api/loading.ts";
@@ -59,10 +59,10 @@ export async function fileUnder(
   topic: string,
 ): Promise<boolean> {
   const path = `/v1/content/${id}`;
-  const read = await operation.send<ListedContent>("GET", path);
+  const read = await operation.send<Content>("GET", path);
   const filed =
     read &&
-    (await operation.send<ListedContent>("PATCH", path, {
+    (await operation.send<Content>("PATCH", path, {
       body: { topic: topic.trim() },
       mediaType: "application/merge-patch+json",
       changes: { tag: read.tag, renew: () => Promise.resolve() },
@@ -75,8 +75,8 @@ export function TopicForm({
   question,
   read,
   onChanged,
-}: { readonly question: ListedContent } & Pick<
-  Changing<ListedContent>,
+}: { readonly question: Content } & Pick<
+  Changing<Content>,
   "read" | "onChanged"
 >): ReactNode {
   const strings = useStrings();

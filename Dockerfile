@@ -48,6 +48,7 @@ WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.build.json ./
 COPY patches patches
 COPY docs docs
+COPY scripts/generate-api-types.ts scripts/
 COPY scripts/bundles scripts/bundles
 COPY packages packages
 # In one command, since pnpm leaves the Node.js that package.json names in the

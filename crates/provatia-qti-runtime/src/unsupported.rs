@@ -31,9 +31,6 @@ pub enum ItemSupportError {
     /// not standard, and whose document has not taken its place.
     #[error("this runtime does not run the response processing template {0}")]
     ResponseProcessingTemplate(String),
-    /// A rule of the response processing, by the name of its element.
-    #[error("response processing holds a {0}, which this runtime does not run")]
-    ResponseRule(&'static str),
     /// An expression of the item's template or response processing, or of
     /// another expression of the item, by the name of its element.
     #[error("the item uses the expression {0}, which this runtime does not evaluate")]
@@ -118,9 +115,6 @@ pub enum TestSupportError {
         #[source]
         error: ItemSupportError,
     },
-    /// A rule of outcome processing, by the name of its element.
-    #[error("outcome processing holds a {0}, which this runtime does not run")]
-    OutcomeRule(&'static str),
     /// A rule or an expression of outcome processing that the runtime does
     /// not run, as it would not in an item, or that names what the test does
     /// not declare.
@@ -238,22 +232,13 @@ mod tests {
     #[test]
     fn outcome_processing_is_run_by_the_rules_of_the_test_and_of_qti_alone() {
         let item = section(r#"<qti-assessment-item-ref identifier="I1" href="i.xml"/>"#);
-        for (rule, failure) in [
-            (
-                r#"<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="rules.xml"/>"#,
-                TestSupportError::OutcomeRule("xi:include"),
-            ),
-            (
-                r#"<qti-set-outcome-value identifier="SCORE">
-                     <qti-custom-operator class="org.example.Total"/>
-                   </qti-set-outcome-value>"#,
-                TestSupportError::OutcomeProcessing(ItemSupportError::Expression(
-                    "qti-custom-operator",
-                )),
-            ),
-        ] {
-            let processing = format!("<qti-outcome-processing>{rule}</qti-outcome-processing>");
-            assert_eq!(support(&item, &processing), Err(failure), "{rule}");
-        }
+        let processing = r#"<qti-outcome-processing><qti-set-outcome-value identifier="SCORE">
+            <qti-custom-operator class="org.example.Total"/>
+        </qti-set-outcome-value></qti-outcome-processing>"#;
+        let operator = ItemSupportError::Expression("qti-custom-operator");
+        assert_eq!(
+            support(&item, processing),
+            Err(TestSupportError::OutcomeProcessing(operator))
+        );
     }
 }

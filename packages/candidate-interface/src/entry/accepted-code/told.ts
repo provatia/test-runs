@@ -6,8 +6,10 @@ import type { CandidateEntry } from "@provatia/platform-client";
 
 import { ATTEMPT_STRINGS } from "../../locales/attempt.ts";
 import type { Language } from "../../locales/locale.ts";
+import { SCORE_STRINGS } from "../../locales/score.ts";
+import { rangeOf } from "../../page/outcome-value.ts";
 import { shownSoon } from "../pages.ts";
-import { entryOf, type ViewOf } from "../views.ts";
+import { type EndView, entryOf, type ViewOf } from "../views.ts";
 
 /** `seconds` in minutes, such as "112.5 minutes", as `language` writes them. */
 function shownMinutes(seconds: number, language: Language): string {
@@ -28,6 +30,30 @@ function shownDay(instant: string, language: Language): string {
   }).format(new Date(instant));
 }
 
+/** Whether `instant` lies ahead, by the clock of the device. */
+function isAhead(instant: string): boolean {
+  return Date.parse(instant) > Date.now();
+}
+
+/** The least values of `outcomes`, such as "Score 60 of 100 and Mathematics 6 of 10". */
+function shownToPass(
+  outcomes: CandidateEntry["to_pass"],
+  language: Language,
+): string {
+  const number = new Intl.NumberFormat(language);
+  const words = SCORE_STRINGS[language];
+  const each = outcomes.map((outcome) =>
+    [
+      outcome.label ?? words.score,
+      number.format(outcome.pass_score ?? 0),
+      rangeOf(outcome, language),
+    ]
+      .filter((part) => part !== undefined)
+      .join(" "),
+  );
+  return new Intl.ListFormat(language).format(each);
+}
+
 /** What the next attempt of `entry` allows, each a label and its value. */
 export function allowed(
   entry: CandidateEntry,
@@ -42,6 +68,9 @@ export function allowed(
     ...(entry.questions === undefined
       ? []
       : [[words.questions, number.format(entry.questions)] as const]),
+    ...(entry.to_pass.length === 0
+      ? []
+      : [[words.toPass, shownToPass(entry.to_pass, language)] as const]),
     ...entry.part_schedule.map(
       ({ test_part: part, title = part, opens_at: from, closes_at: to }) =>
         [
@@ -84,15 +113,36 @@ export function aboutTime(
 }
 
 /**
+ * Whether the candidate cancelled a result of `entry` that they may keep after
+ * all, since a rescoring has changed its scores.
+ */
+export function isReopened(entry: EndView["entry"]): boolean {
+  return entryOf(entry)?.result_choice === "reopened";
+}
+
+/**
  * Whether the end page offers to leave Safe Exam Browser: once no result is
- * left to choose, since the end of an attempt leaves none of its answers to
- * be saved (`specs/platform/safe-exam-browser` "Quit link").
+ * left to choose, but one that they may keep at any time, since the end of an
+ * attempt leaves none of its answers to be saved
+ * (`specs/platform/safe-exam-browser` "Quit link").
  */
 export function mayLeave({ entry, result, choice }: ViewOf<"end">): boolean {
   const isChoiceAhead =
-    choice !== undefined ||
+    (choice !== undefined && !isReopened(entry)) ||
     (result === "awaited" && entryOf(entry)?.candidates_may_cancel === true);
   return entry?.safe_exam_browser === true && !isChoiceAhead;
+}
+
+/** When the examination of `entry` closes, as long as that lies ahead. */
+export function closing(
+  entry: CandidateEntry | undefined,
+  language: Language,
+): string | undefined {
+  return entry !== undefined &&
+    entry.examination_state !== "closed" &&
+    isAhead(entry.examination_closes_at)
+    ? shownDay(entry.examination_closes_at, language)
+    : undefined;
 }
 
 /**
@@ -106,11 +156,8 @@ export function whatFollows(
   const words = ATTEMPT_STRINGS[language];
   const read = entry?.candidates_read;
   const known = entryOf(entry);
-  const isAhead = (instant: string) => Date.parse(instant) > Date.now();
-  const closes =
-    known !== undefined && isAhead(known.examination_closes_at)
-      ? shownDay(known.examination_closes_at, language)
-      : undefined;
+  const isClosed = known?.examination_state === "closed";
+  const closes = closing(known, language);
   const withSolutions = read === "score_responses_and_solutions";
   const made =
     known === undefined
@@ -118,7 +165,7 @@ export function whatFollows(
       : known.attempts +
         (known.state === "completed" || known.attempt_open ? 0 : 1);
   const left =
-    known === undefined || end === "terminated" || end === "over"
+    known === undefined || isClosed || end === "terminated" || end === "over"
       ? 0
       : isAhead(known.closes_at)
         ? known.attempt_limit - made

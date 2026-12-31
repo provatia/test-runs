@@ -10,7 +10,6 @@ use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::SendChecked;
 use crate::moves::{make_up, move_entry};
 use crate::score_board::row_of;
 use crate::support::{
@@ -686,16 +685,7 @@ async fn a_kept_result_shows_its_candidate_the_solutions_as_it_is_released() {
     })
     .await;
 
-    let kept = published
-        .instance
-        .request(
-            Method::POST,
-            &format!("/v1/entry/attempts/{attempt}/choice"),
-        )
-        .bearer_auth(&entry_token)
-        .json(&json!({ "choice": "kept" }))
-        .send_checked()
-        .await;
+    let kept = published.choose(&entry_token, &attempt, "kept").await;
     assert_eq!(kept.status(), StatusCode::OK);
 
     read_results(&published, &entry_token).await;
