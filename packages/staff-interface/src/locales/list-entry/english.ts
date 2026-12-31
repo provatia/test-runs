@@ -29,6 +29,8 @@ export const ENGLISH = {
   missing: "The file needs this column",
   once: "Only one column may have this heading",
   alsoAt: (row: number) => `This number stands in line ${shown(row)} too`,
+  shortened:
+    "The number with all its digits. Format the column as text, then type or paste the numbers again",
   quote: 'A text with " is saved between two of them, as in an Excel file',
   /** Of a table that shows how a list was read. */
   firstLines: "The first lines of the list",

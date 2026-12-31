@@ -887,7 +887,7 @@ The invigilation screen SHALL lead to the report of a room once everyone in it h
 - **THEN** the paper begins with that day and with the time zone of the times on it, and names no last one to finish
 
 ### Requirement: Rooms offered where one is asked for
-Where it asks for the room of a candidate, of those who are added, or of an assignment, the staff interface SHALL offer the rooms the examination has, each with its hours once one has hours of its own, beside none, which for an assignment is every room, and another that is typed, and is refused without its name. While the examination has no room, it SHALL ask for the name alone. Of a list that is to be entered, it SHALL name the rooms the examination does not have yet, where it has others.
+Where it asks for the room of a candidate, of those who are added, or of an assignment, the staff interface SHALL offer the rooms the examination has, each with its hours once one has hours of its own, beside none, which for an assignment is every room, and another that is typed, and is refused without its name. While the examination has no room, it SHALL ask for the name alone.
 
 #### Scenario: Room of an assignment
 - **WHEN** an administrator chooses an examination with the rooms "Lab 2" and "Lab 3" for a staff member, chooses another room, and assigns it without typing one
@@ -901,9 +901,16 @@ Where it asks for the room of a candidate, of those who are added, or of an assi
 - **WHEN** an invigilator chooses another room for a group, types no name, and chooses the group
 - **THEN** nobody is entered, and the screen asks for the name beside its field
 
+### Requirement: Rooms that a list brings
+Of a list that is to be entered in an examination, the staff interface SHALL name the rooms that the examination does not have yet, where it has others, and those that differ from another in capitals, spaces, or joiners alone.
+
 #### Scenario: Room spelt otherwise in a list
 - **WHEN** an administrator chooses a list in which Budi has the room "Lab2", of an examination with the room "Lab 2"
 - **THEN** the screen of what the list would do says "1 new room: Lab2.", and the list is entered as it stands once that is asked for
+
+#### Scenario: Rooms alike in a first list
+- **WHEN** an administrator chooses a list in which Ani has the room "Lab 06, hari 1" and Budi "lab 06, hari 1", of an examination without a room
+- **THEN** the screen of what the list would do names both, and says that they differ in capitals or spaces alone and that each is a room of its own
 
 ### Requirement: Withdrawal offered
 The page of a candidate of a published examination SHALL offer a staff member whose roles give `entries:write` to withdraw them wherever the assessment platform accepts it (`specs/platform/entries` "Withdrawing an entry"): unless they wait or their attempt is open.

@@ -228,6 +228,20 @@ function textOf(holder: Element): string {
     .join("");
 }
 
+/** The least whole number of more than the 15 digits that a spreadsheet keeps. */
+const SHORTENED = 1e15;
+
+/**
+ * `value`, of a cell whose format shows at least `least` digits of a whole
+ * number, or as a spreadsheet shows one of more digits than it keeps, such as
+ * `3.27301E+15`.
+ */
+function shownNumber(value: number, least: number): string {
+  return value < SHORTENED
+    ? String(value).replace(/^\d+$/, (whole) => whole.padStart(least, "0"))
+    : value.toExponential(5).toUpperCase();
+}
+
 /** The place of the column that `reference`, such as `AB12`, names, from 0. */
 function columnOf(reference: string): number {
   let place = 0;
@@ -320,9 +334,7 @@ export async function readWorkbook(file: Blob): Promise<Workbook> {
           : type === "inlineStr"
             ? textOf(cell)
             : type === "n" && value !== ""
-              ? String(Number(value)).replace(/^\d+$/, (whole) =>
-                  whole.padStart(least, "0"),
-                )
+              ? shownNumber(Number(value), least)
               : value;
     }
     if (cells.some((cell) => cell !== "")) {

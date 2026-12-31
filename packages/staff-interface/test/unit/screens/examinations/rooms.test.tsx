@@ -735,7 +735,7 @@ test("a room whose hours a colleague changed too keeps the time entered, says so
 test("a room given the name of another is refused beside its name, and nothing is sent", async () => {
   const changes = answerFor(MARS, []);
   showScreen(<RoomScreen id="exm_1" name="Bandung 2" me={ADMINISTRATOR} />);
-  await userEvent.fill(page.getByLabelText(WORDS.name), "Bandung 1 ");
+  await userEvent.fill(page.getByLabelText(WORDS.name), "Ban\u{AD}dung 1 ");
   await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
 
   await expect
@@ -792,7 +792,7 @@ test("rooms are added one after another by their names alone, and the candidates
 test("a room added by the name of another is refused beside its name, and nothing is sent", async () => {
   const changes = answerFor(MARS, [member("Ani", "invigilator", "Bandung 1")]);
   showScreen(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
-  for (const typed of ["Bandung 1 ", " "]) {
+  for (const typed of ["Bandung 1 ", " ", "Bandung\u{A0}\u{200B}1"]) {
     await userEvent.fill(page.getByLabelText(WORDS.name), typed);
     await userEvent.click(page.getByRole("button", { name: WORDS.add }));
     await expect
