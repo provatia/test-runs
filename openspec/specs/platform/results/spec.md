@@ -93,6 +93,21 @@ Each revision of a result after the first SHALL name each test outcome that was 
 - **WHEN** an administrator gives an entry 350 for `SKD`, from 0 to 550, which its test needs from elsewhere, whose `SCORE` is 25 of 500, releases its result, and then gives 450 with the reason `Mistyped`, in a test whose `NILAI_AKHIR` counts `SKD` for 40 of 100 and `SCORE` for 60
 - **THEN** the last revision is `outcome_given`, names the administrator, that reason, `SKD` from 350 to 450, and `NILAI_AKHIR` from 28.455 to 35.727
 
+### Requirement: Rescoring that made a revision
+A revision that a rescoring made SHALL name each rescoring whose versions are the first to score it: who asked for it, when, and why, each version of a question or of the test with the one it took the place of, and each pass mark that the version of the test moved, before and after. A rescoring that another client of the kernel asked for SHALL be named without a person, a time, and a reason.
+
+#### Scenario: Answer key corrected twice after the release
+- **WHEN** one administrator rescores an examination whose results are released with version 2 of a question, for the reason "A is right", and another then with version 3, for the reason "C is, and not A"
+- **THEN** the second revision of a candidate who chose A names the first administrator, the time, that reason, and version 2 in the place of version 1, with their point, and the third the other administrator, the time, the other reason, and version 3 in the place of version 2, without it
+
+#### Scenario: Pass mark moved
+- **WHEN** an administrator rescores an examination, for the reason "The least score was to be 28", with version 2 of its test, which passes from 28 points of `SCORE` on where version 1 passed from 25
+- **THEN** the last revision of a candidate with 25 points names the administrator, the time, that reason, version 2 of the test in the place of version 1, and the pass mark of `SCORE` as 25 before and 28 after
+
+#### Scenario: Question corrected with its test
+- **WHEN** an examination is rescored with version 2 of its test, which holds version 2 of a question
+- **THEN** the revision names one rescoring, with version 2 of both in the place of version 1
+
 ### Requirement: What the candidate reads of a result
 The result of an attempt SHALL hold the outcomes its candidate reads once it is released (`specs/platform/results-release` "Outcomes candidates read"), with their maxima, and without a value where one rests on a score still awaited; the rank of its entry, where this attempt decides it; the number of its issued score report (`specs/platform/score-reports` "Issuing a report"), where it has one; and the title and the version of the test.
 
@@ -248,6 +263,14 @@ The assessment platform SHALL return to a request with `results:read` the result
 #### Scenario: Name that holds a comma
 - **WHEN** a candidate is named `Santoso, Budi`
 - **THEN** the row holds the name in double quotes, as RFC 4180 writes a field that holds a comma
+
+### Requirement: Candidates without an attempt in an export
+At a request with `without_attempt=true`, an export SHALL also hold, in the order of the candidates' references, a row for each entry that is not withdrawn and whose candidate had made no attempt when the export began, with the state of the entry as its `status`, and its columns of an attempt, of a rank, and of the outcomes empty.
+
+#### Scenario: Candidates who made no attempt in an export
+- **WHEN** an administrator exports with `without_attempt=true` the results of an examination of 5 entries, one with a final result, one `absent`, one `refused`, one `waiting`, and one withdrawn before any attempt
+- **THEN** the file has 4 rows, with the `status` `final`, `absent`, `refused`, and `waiting`, and nothing as `attempt`, `rank`, and `SCORE` in the last three
+- **AND** an export without the parameter has the first alone
 
 ### Requirement: Outcomes an export leaves empty
 An export SHALL leave empty an outcome that rests on a score still awaited (`specs/kernel/results` "Outcomes not yet settled"), which counts as 0 until it is given.

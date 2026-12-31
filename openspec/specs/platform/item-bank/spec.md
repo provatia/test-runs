@@ -350,7 +350,7 @@ Where the question in the place declares no maximum, or the document of either q
 - **THEN** the test gains a version, and the answer names that place as not checked
 
 ### Requirement: Tests whose questions cannot be exchanged
-An exchange, and a read of "Questions of a test", SHALL be refused with 409 and `questions_not_exchangeable` for a test whose own document names a file beside it, such as the settings of a CAT engine, a picture, or a section that its package brought, and for one that names more than 1,000 questions itself or whose document is longer than 2 MiB. Both SHALL be refused with 409 and `test_assembled` for a test the assessment platform assembled, whose assembly is revised instead.
+An exchange, and a read of "Questions of a test", SHALL be refused with 409 and `questions_not_exchangeable` for a test whose own document names a file beside it, such as the settings of a CAT engine, a picture, or a section that its package brought, and for one that names more than 1,000 questions itself. Both SHALL be refused with 409 and `test_assembled` for a test the assessment platform assembled, whose assembly is revised instead.
 
 #### Scenario: Adaptive test
 - **WHEN** an author exchanges a question of an imported test with an adaptive section whose settings are a file of the package

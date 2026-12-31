@@ -162,6 +162,12 @@ export interface Snapshot {
    */
   readonly untilDeliveryEnd: number | undefined;
   /**
+   * Whether the delivery's end comes before the time limits of the test and
+   * its test parts can have ended the attempt, as the kernel last reported it;
+   * false while it reports no end.
+   */
+  readonly deliveryEndComesFirst: boolean;
+  /**
    * The breaks the candidate may take, while the attempt is open; `undefined`
    * for a candidate who is granted none.
    */

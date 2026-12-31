@@ -13,6 +13,10 @@ The assessment platform SHALL note its instances' service in its database and fi
 - **WHEN** the one instance of the assessment platform is stopped, and serves again 8 seconds later
 - **THEN** no hour of an examination moves
 
+#### Scenario: Database's clock set forward
+- **WHEN** an examination closes in 30 minutes, and the clock of the platform's database is set forward by an hour while an instance serves
+- **THEN** the examination closes an hour later by the clock, and the platform's one `warning` of it names the clock too
+
 #### Scenario: Code entered before the outage is recorded
 - **WHEN** an examination's admission ended during an outage, and a candidate enters their access code before the next note
 - **THEN** the platform refuses it with 503 and `temporarily_unavailable`, and accepts it when it is entered again after the note

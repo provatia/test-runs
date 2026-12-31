@@ -17,6 +17,7 @@ import { selectWords } from "@provatia/platform-testing/staff-screens";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 
 import type { ScreenPath } from "../../src/navigation/paths.ts";
+import { NO_RESULT } from "../release-counts.ts";
 import type { AllStrings } from "../strings.ts";
 import { ENGLISH_FOR_GUIDES } from "../test-templates.ts";
 import {
@@ -56,6 +57,7 @@ import {
   SOUND_READ,
   STAFF_IMPORTED,
   TAKEN,
+  TEST,
   underWay,
   UNLIKE,
 } from "./stand-in.ts";
@@ -376,6 +378,16 @@ export function screens(
       covers_every_entry: false,
       rooms: [{ name: "Lab 2", entries: 5, without_attempt: 4 }],
       without_room: { entries: 0, without_attempt: 0 },
+      // Who does not read the item bank is told of no question by its title.
+      shared_items: examination.shared_items?.map((shared) => ({
+        ...shared,
+        titles: undefined,
+        annulled_titles: undefined,
+        corrected_items: shared.corrected_items?.map((corrected) => ({
+          ...corrected,
+          title: undefined,
+        })),
+      })),
     },
   });
   /**
@@ -522,6 +534,7 @@ export function screens(
       },
       "new examination, like another": {
         at: `/examinations/new?like=${CLOSED.id}`,
+        answers: { [`GET /v1/tests/${TEST.id}`]: { ...TEST, version: 4 } },
       },
     },
     "/examinations/:examination": {
@@ -654,6 +667,29 @@ export function screens(
     },
     "/examinations/:examination/rooms/:room": {
       room: { at: `${AT.open}/rooms/Lab%203` },
+    },
+    "/examinations/:examination/room-times": {
+      "times of several rooms": {
+        at: `${AT.draft}/room-times`,
+        answers: {
+          [`GET /v1/examinations/${DRAFT.id}`]: {
+            ...DRAFT,
+            entries: 60,
+            rooms: ["Lab 1", "Lab 2", "Lab 3"].map((name, place) => ({
+              name,
+              ...(place === 0
+                ? { opens_at: DRAFT.opens_at, closes_at: DRAFT.closes_at }
+                : {}),
+              entries: 20,
+              without_attempt: 20,
+            })),
+            without_room: { entries: 0, without_attempt: 0 },
+          } satisfies ExaminationInFull,
+        },
+        then: async (page) => {
+          await page.getByRole("checkbox", { name: "Lab 3" }).check();
+        },
+      },
     },
     "/examinations/:examination/room-division": {
       "candidates divided among rooms": {
@@ -817,19 +853,7 @@ export function screens(
         at: `${AT.closed}/results`,
         answers: {
           [`GET /v1${AT.closed}/results`]: EMPTY,
-          [`GET /v1${AT.closed}/release`]: {
-            not_final: 0,
-            releasable: 0,
-            releasable_entries: [],
-            releasable_with_incidents: [],
-            released: 0,
-            results: 0,
-            not_rescored: 0,
-            keys_to_check: [],
-            keys_unchecked: [],
-            keys_counted: true,
-            wrong_options_lead: false,
-          },
+          [`GET /v1${AT.closed}/release`]: NO_RESULT,
         },
       },
       "results, keys to check": {
@@ -928,6 +952,7 @@ export function screens(
                   kind: "item",
                   title: ITEM.title,
                   version: 2,
+                  reason: "The key was B, and C is right",
                   asked_at: "2027-01-11T01:10:00Z",
                   asked_by: ADMINISTRATOR.display_name,
                 },
@@ -992,6 +1017,7 @@ export function screens(
                   },
                 ],
                 annulled: [],
+                rescorings: [],
               },
             ],
           } satisfies ResultOfOneAttempt,
@@ -1352,7 +1378,7 @@ export function screens(
             <p><img src="data:image/png;base64,AAAA"></p>
             <p>A. Saturn</p><p>B. Neptune</p>
             <p>Answer: A</p>
-            <p>3. Which planet is nearest the Sun?</p>
+            <p>3. Which planet is <u>nearest</u> the Sun?</p>
             <p>A. Mercury</p><p>B. Earth</p>
             <p>4. How would you find out how far it is?</p>
             <p>A. By its light</p><p>B. By a guess</p><p>C. By a book</p>

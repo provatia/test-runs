@@ -83,7 +83,7 @@ async fn test_version(published: &Published, session: &str, files: &Files) -> Va
 /// `published` with the version `version` of its test.
 async fn rescore(published: &Published, session: &str, version: &Value) -> Answer {
     let path = format!("/v1/examinations/{}/rescoring", published.examination);
-    let test = json!({ "test_version": version });
+    let test = json!({ "test_version": version, "reason": "Wrong points" });
     published.instance.post(&path, session, &test).await
 }
 
@@ -285,6 +285,7 @@ async fn last_ranked(published: &Published, session: &str) -> Value {
 /// the points of its questions.
 ///
 /// platform/rescoring#Question worth other points
+/// platform/results#Question corrected with its test
 #[tokio::test]
 async fn a_question_worth_other_points_is_counted_once_the_test_holds_it() {
     let (instance, author, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
@@ -316,9 +317,12 @@ async fn a_question_worth_other_points_is_counted_once_the_test_holds_it() {
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
     let instance = &published.instance;
-    let total = async || {
+    let read = async || {
         let path = format!("/v1/attempts/{attempt}/result");
-        let result = instance.read(&path, &administrator).await;
+        instance.read(&path, &administrator).await
+    };
+    let total = async || {
+        let result = read().await;
         let outcomes = result["outcomes"].as_array().expect("the outcomes");
         let total = outcomes.iter().find(|total| total["identifier"] == "SCORE");
         let total = total.expect("the total");
@@ -354,7 +358,7 @@ async fn a_question_worth_other_points_is_counted_once_the_test_holds_it() {
         ]
     );
     let path = format!("/v1/examinations/{}/rescoring", published.examination);
-    let alone = json!({ "item": items[0], "version": 2 });
+    let alone = json!({ "item": items[0], "version": 2, "reason": "Wrong points" });
     let refused = instance.post(&path, &administrator, &alone).await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(total().await, [json!(2.0), json!(2.0)]);
@@ -368,6 +372,23 @@ async fn a_question_worth_other_points_is_counted_once_the_test_holds_it() {
     })
     .await;
     assert_eq!(total().await, [json!(4.0), json!(4.0)]);
+    let result = read().await;
+    let rescorings = &result["revisions"][1]["rescorings"];
+    let [rescoring] = &rescorings.as_array().expect("the rescorings")[..] else {
+        panic!("one rescoring: {rescorings}");
+    };
+    let versions = rescoring["versions"].as_array().expect("the versions");
+    let versions: Vec<Value> = versions
+        .iter()
+        .map(|of| json!([of["id"], of["kind"], of["version"], of["replaced_version"]]))
+        .collect();
+    assert_eq!(
+        json!([rescoring["reason"], versions]),
+        json!([
+            "Wrong points",
+            [[id, "test", 2, 1], [items[0], "item", 2, 1]]
+        ])
+    );
     assert_eq!(
         corrected(&published, &administrator).await,
         Vec::<Value>::new()
@@ -598,7 +619,7 @@ async fn a_rescoring_with_a_test_whose_answer_is_lost_is_recorded_after_one_with
     let files = planets_with("test.xml", (one, doubled));
     let version = test_version(&rescored.published, &rescored.administrator, &files).await;
     rescored
-        .rescore_failing_to_commit(&json!({ "test_version": version }))
+        .rescore_failing_to_commit(&json!({ "test_version": version, "reason": "Wrong table" }))
         .await;
     let question = rescored
         .version_with("ChoiceB</qti-value>", "ChoiceA</qti-value>")

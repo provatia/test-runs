@@ -27,7 +27,7 @@ use super::ranks::{self, Computed, Placed};
 use super::rescorings::NotRescored;
 use super::revisions::{self, Revision};
 use super::standing::{item_counts, settle_items};
-use super::{Standing, annulments, settle};
+use super::{Standing, annulments, rescored_versions, settle};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{authorized, authorized_either};
@@ -35,6 +35,7 @@ use crate::api::kernel::{self, ShownStimulus};
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::candidates;
+use crate::cohort_scoring;
 use crate::content::outcome_labels::label_of;
 use crate::content::readings;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryState};
@@ -257,8 +258,9 @@ pub(crate) struct ResultOfOneAttempt {
     )]
     #[schema(required = false, nullable = false)]
     released_at: Option<OffsetDateTime>,
-    /// Who released them, if they were: the identifier of a staff member or
-    /// of a platform credential.
+    /// Who released them, if they were: the identifier of a staff member or of
+    /// a platform credential; absent where the assessment platform did, as each
+    /// attempt was completed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     released_by: Option<String>,
@@ -428,6 +430,8 @@ pub(crate) async fn get(
     };
     let withdrawals = withdrawals::list(&mut transaction, &[entry.id]).await?;
     let annulments = annulments::list(&mut transaction, examination.id).await?;
+    let asked = rescored_versions::list(&mut transaction, examination.id).await?;
+    let compared = cohort_scoring::list_compared(&mut transaction, &examination).await?;
     let marked = marking::list_by_attempt(&mut transaction, &attempt).await?;
     let marks = if held.contains(&Scope::MarksRead) {
         MarksOfResponse::load_of_each(&mut transaction, &marked).await?
@@ -444,9 +448,13 @@ pub(crate) async fn get(
     let (offered, description, earlier) = tokio::try_join!(
         described(&state, &client, organization, &examination),
         state.descriptions.of_test(&client, organization, scored_by),
-        revisions::read_earlier(&client, &attempt, &result),
+        revisions::read_before(&client, &attempt, result.revision),
     )
     .map_err(|error| kernel::failure(&error))?;
+    let read = (&state, &client, organization);
+    let rescorings = rescored_versions::taken_in(read, &test, (&earlier, &result), &asked)
+        .await
+        .map_err(|error| kernel::failure(&error))?;
     let with_answers = reads_answers(&held, &examination);
     if with_answers {
         let key = (&test, test_version);
@@ -475,13 +483,13 @@ pub(crate) async fn get(
         withdrawals,
         status,
         cancellable,
-        candidate_outcomes: outcomes_read(&description, &result.test_outcomes, awaited),
+        candidate_outcomes: outcomes_read(&description, &result.test_outcomes, awaited, &compared),
         rank,
         report_number: reports.remove(&attempt),
         outcomes: outcomes(&result.test_outcomes, awaited, &description),
         engine_outcomes: EngineOutcome::list(&result, &description, cohort_scores),
         sections_cut_short: identifiers(&result.sections_cut_short),
-        revisions: revisions::list(&earlier, &result, &description, &annulments),
+        revisions: revisions::list((&earlier, &result), &description, &annulments, rescorings),
         items: items(answers, result, (&marked, marks), with_answers),
     };
     label_marked(&state, (&client, organization), &marked, &mut view.items).await?;

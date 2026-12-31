@@ -22,7 +22,7 @@ use crate::support::{client_through, delivery, item};
 
 /// The answer of an overloaded kernel.
 const BUSY: &str = r#"{ "type": "about:blank", "title": "Service Unavailable", "status": 503,
-    "code": "temporarily_unavailable", "detail": "the database did not answer in time" }"#;
+    "code": "temporarily_unavailable", "detail": "the database was unavailable" }"#;
 
 /// A kernel that is busy at its first request and starts an attempt at each
 /// other, and how many it received.

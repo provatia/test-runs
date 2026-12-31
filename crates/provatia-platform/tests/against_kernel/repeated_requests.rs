@@ -403,7 +403,7 @@ async fn ask_of_scoring(repeated: &mut Repeated) {
                 "/v1/examinations/{examination}/rescoring",
                 &[&rescored.published.examination],
             ),
-            Some(json!({ "item": item, "version": version })),
+            Some(json!({ "item": item, "version": version, "reason": "Wrong key" })),
         )
         .await;
 

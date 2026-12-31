@@ -1,14 +1,18 @@
 import type { CorrectedContent, Scope } from "@provatia/platform-client";
 import { expect, onTestFinished, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { INDONESIAN } from "../../../../../src/locales/examinations/indonesian.ts";
+import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { Rescoring } from "../../../../../src/screens/examinations/results/rescoring.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
 import {
   answerRequests,
   buttonOf,
+  linkTo,
   refused,
+  settle,
   showScreen,
 } from "../../../../support.tsx";
 
@@ -82,8 +86,22 @@ async function shown(
   };
 }
 
+/** Presses the button of `title` in `host`, enters `reason`, and rescores. */
+async function rescoreWith(host: HTMLElement, title: string, reason: string) {
+  buttonOf(host, WORDS.rescoreWith(title)).click();
+  const dialog = page.getByRole("dialog", { name: WORDS.asking.title(title) });
+  await expect.element(dialog).toBeVisible();
+  settle();
+  await userEvent.fill(
+    dialog.getByRole("textbox", { name: WORDS.reason }),
+    reason,
+  );
+  await userEvent.click(dialog.getByRole("button", { name: WORDS.rescore }));
+  return dialog;
+}
+
 /** platform/staff-interface/results#Corrected question */
-test("what was corrected is listed with what it is, when, and by whom, and rescored with by one button", async () => {
+test("what was corrected is listed with what it is, when, and by whom, and rescored with by one button, which asks why", async () => {
   const { host, sent, notes, buttons } = await shown([TEST, QUESTION]);
   expect(notes).toEqual([
     [
@@ -97,12 +115,15 @@ test("what was corrected is listed with what it is, when, and by whom, and resco
     WORDS.rescoreWith(TEST.title),
     WORDS.rescoreWith(QUESTION.title),
   ]);
-  buttonOf(host, WORDS.rescoreWith(QUESTION.title)).click();
+  await rescoreWith(host, QUESTION.title, "C is right, and not B");
   await expect
     .poll(() => location.pathname)
     .toBe("/examinations/exm_1/results");
   expect(sent).toEqual([
-    ["/v1/examinations/exm_1/rescoring", { item: "itm_1", version: 3 }],
+    [
+      "/v1/examinations/exm_1/rescoring",
+      { item: "itm_1", version: 3, reason: "C is right, and not B" },
+    ],
   ]);
 });
 
@@ -118,10 +139,35 @@ test("the page says before the press, in either language, that released results 
 test("the scoring of a corrected test is asked for by the version of the test", async () => {
   const { host, sent } = await shown([{ ...TEST, scoring: [] }]);
   expect(host.textContent).toContain(WORDS.rescoredScoring);
-  buttonOf(host, WORDS.rescoreWith(TEST.title)).click();
+  await rescoreWith(host, TEST.title, "The decree says 81");
   await expect
     .poll(() => sent)
-    .toEqual([["/v1/examinations/exm_1/rescoring", { test_version: 2 }]]);
+    .toEqual([
+      [
+        "/v1/examinations/exm_1/rescoring",
+        { test_version: 2, reason: "The decree says 81" },
+      ],
+    ]);
+});
+
+/** platform/staff-interface/results#Rescoring without a reason */
+test("without a reason nothing is rescored, and the dialog says what to enter", async () => {
+  answerRequests((path, body) =>
+    body !== undefined
+      ? refused(422, "invalid_request", ["/reason"])
+      : path.endsWith("/corrected-content")
+        ? { data: [QUESTION] }
+        : CLOSED,
+  );
+  const { host } = showScreen(<Rescoring id="exm_1" scopes={ADMINISTRATOR} />);
+  await expect.poll(() => host.textContent).toContain(QUESTION.title);
+  const dialog = await rescoreWith(host, QUESTION.title, "");
+  await expect
+    .poll(() => dialog.element().textContent)
+    .toContain(WORDS.asking.rules["/reason"]);
+  expect(document.activeElement).toBe(
+    dialog.getByRole("textbox", { name: WORDS.reason }).element(),
+  );
 });
 
 /** platform/staff-interface/results#Question annulled in session A */
@@ -164,10 +210,33 @@ test("what a colleague has just rescored with is said to be used, and leaves the
   });
   const { host } = showScreen(<Rescoring id="exm_1" scopes={ADMINISTRATOR} />);
   await expect.poll(() => host.textContent).toContain(QUESTION.title);
-  buttonOf(host, WORDS.rescoreWith(QUESTION.title)).click();
+  const dialog = await rescoreWith(host, QUESTION.title, "C is right");
+  await expect.element(dialog).not.toBeInTheDocument();
   await expect.poll(() => host.textContent).toContain(WORDS.noCorrection);
   expect(host.textContent).toContain(WORDS.correctedMeanwhile);
   expect(host.textContent).not.toContain("/version");
+});
+
+/** platform/staff-interface/examinations#Rescored while an interview is taken back */
+test("a rescoring refused for a released result that lacks a score leads to it by name", async () => {
+  answerRequests((path, body) =>
+    body !== undefined
+      ? refused(409, "source_missing", [], ["att_2"])
+      : path === "/v1/attempts/att_2/result"
+        ? { name: "Rina Halim" }
+        : path.endsWith("/corrected-content")
+          ? { data: [QUESTION] }
+          : CLOSED,
+  );
+  const { host } = showScreen(<Rescoring id="exm_1" scopes={ADMINISTRATOR} />);
+  await expect.poll(() => host.textContent).toContain(QUESTION.title);
+  const dialog = await rescoreWith(host, QUESTION.title, "C is right");
+  await expect
+    .poll(() => linkTo(dialog.element(), "/examinations/exm_1/results/att_2"))
+    .toBe("The result of Rina Halim");
+  expect(dialog.element().textContent).toContain(
+    ENGLISH.problems.source_missing,
+  );
 });
 
 /** platform/rescoring#Maximum mistyped */

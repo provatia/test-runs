@@ -251,6 +251,11 @@ fn lists_of_an_organization() -> Vec<FilteredList> {
             "responses",
             &["responses_unsettled", "responses_item"],
         ),
+        (
+            "/v1/examinations-marked".to_owned(),
+            "FROM marks AS mark",
+            &["marks_last", "responses_unsettled", "entries_awaiting"],
+        ),
     ]
 }
 
@@ -270,7 +275,7 @@ fn lists_of_an_examination() -> Vec<FilteredList> {
             &["responses_item"],
         ),
         (
-            format!("/v1/examinations/{examination}/marking-progress"),
+            format!("/v1/examinations/{examination}/own-marks"),
             "FROM marks AS mark",
             &["marks_last"],
         ),
@@ -278,6 +283,11 @@ fn lists_of_an_examination() -> Vec<FilteredList> {
             format!("/v1/examinations/{closed}/markers/comparison"),
             "FROM marks WHERE",
             &["marks_last", "responses_item"],
+        ),
+        (
+            format!("/v1/examinations/{closed}"),
+            "FROM marks WHERE",
+            &["marks_last"],
         ),
         (
             format!("/v1/examinations/{examination}"),
@@ -570,11 +580,11 @@ async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
     }
 }
 
-/// The last mark that a marker may still change is found without a reading of
-/// the marks that they gave in other examinations, of the entries of one that
+/// The marks that a marker may still change are found without a reading of
+/// those that they gave in other examinations, of the entries of one that
 /// states cohort scores, nor of their marks in one where each stands at once.
 #[tokio::test]
-async fn the_last_mark_is_found_whatever_else_its_marker_gave() {
+async fn the_marks_a_marker_may_change_are_found_whatever_else_they_gave() {
     let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
     let organization = instance.database.store_organization("Northfield").await;
     let marker = instance
@@ -610,7 +620,7 @@ async fn the_last_mark_is_found_whatever_else_its_marker_gave() {
         .expect("the marks given");
         execute_each(&instance.database, &["VACUUM ANALYZE marks"]).await;
         let examination = ExaminationId::from(examination);
-        let path = format!("/v1/examinations/{examination}/marking-progress");
+        let path = format!("/v1/examinations/{examination}/own-marks");
         let (answer, rows) = instance
             .database
             .rows_read_of(
@@ -625,4 +635,19 @@ async fn the_last_mark_is_found_whatever_else_its_marker_gave() {
 
     // That of the examination alone.
     assert_eq!(read, [1, 1, 1]);
+
+    // The marker gave every mark. One is read of each of the 47 examinations
+    // whose results are not released, and none of a released one.
+    execute_each(&instance.database, &["DELETE FROM corrections"]).await;
+    let (answer, rows) = instance
+        .database
+        .rows_read_of(
+            organization,
+            "FROM examinations AS listed",
+            instance.get("/v1/examinations-marked", &marker),
+        )
+        .await;
+    let listed: Value = answer.json();
+    assert_eq!(listed["data"].as_array().map(Vec::len), Some(47));
+    assert!(rows < 1_000, "{rows} rows read");
 }

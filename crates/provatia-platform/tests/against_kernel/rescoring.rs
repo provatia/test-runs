@@ -13,7 +13,8 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::cancelled_results::{as_candidate, cancelling, choose, release_at_close};
+use crate::annulment::ended;
+use crate::cancelled_results::{as_candidate, cancelling, choose, events_of, release_at_close};
 use crate::following::attempt_of_no_entry;
 use crate::instance::{Answer, SendChecked, wait_for_locks};
 use crate::release_at_completion::{self, answer};
@@ -326,7 +327,7 @@ pub(crate) async fn rescored_events(published: &Published) -> Vec<Value> {
 
 /// The version `version` of the item `item` as a request to rescore states it.
 fn by_item((item, version): &(String, i64)) -> Value {
-    json!({ "item": item, "version": version })
+    json!({ "item": item, "version": version, "reason": "Wrong key" })
 }
 
 /// The package of a test of one adaptive item, whose answer `B` earns
@@ -425,6 +426,17 @@ pub(crate) async fn rescore_with(
     files: &[(String, Vec<u8>)],
     identifier: &str,
 ) {
+    let request = replacement(published, files, identifier).await;
+    rescore(published, administrator, &request).await;
+}
+
+/// The request that rescores with the content that `files` hold under the
+/// QTI identifier `identifier`, once it is imported.
+pub(crate) async fn replacement(
+    published: &Published,
+    files: &[(String, Vec<u8>)],
+    identifier: &str,
+) -> Value {
     let imported: Value = import_package(&published.instance, &published.session, files)
         .await
         .json();
@@ -435,12 +447,11 @@ pub(crate) async fn rescore_with(
         .find(|content| content["qti_identifier"] == identifier)
         .expect("the content");
     let version = &content["version"];
-    let request = if content["kind"] == "test" {
-        json!({ "test_version": version })
+    if content["kind"] == "test" {
+        json!({ "test_version": version, "reason": "Wrong table" })
     } else {
-        json!({ "item": content["id"], "version": version })
-    };
-    rescore(published, administrator, &request).await;
+        json!({ "item": content["id"], "version": version, "reason": "Wrong key" })
+    }
 }
 
 /// Rescores the examination of `published` as `request` says, and waits until
@@ -1158,6 +1169,7 @@ async fn a_result_is_cancelled_on_the_score_its_candidate_read_and_on_no_earlier
 ///
 /// platform/results-release#Cancelled on a score that a wrong key gave
 /// platform/results-release#Cancelled again
+/// platform/events#Result cancelled by its candidate
 /// platform/events#Cancelled result kept after all
 #[tokio::test]
 async fn a_result_cancelled_on_a_score_that_is_corrected_after_the_close_is_kept_after_all() {
@@ -1200,6 +1212,8 @@ async fn a_result_cancelled_on_a_score_that_is_corrected_after_the_close_is_kept
     let (status, again) = choose(published, &token, &attempt, "cancelled").await;
     assert_eq!(status, StatusCode::OK, "{again}");
     assert_eq!(offered().await.0, "cancelled");
+    let told = events_of(published, &rescored.administrator, "result.cancelled").await;
+    assert_eq!(told.len(), 1, "{told:?}");
     let (status, refused) = choose(published, &token, &attempt, "kept").await;
     assert_eq!(
         (status, &refused["code"]),
@@ -1349,10 +1363,11 @@ async fn a_rescoring_repeated_after_a_failed_commit_rescores_once() {
 async fn insert_never_received(rescored: &Rescored, version: &(String, i64)) {
     sqlx::query(
         "INSERT INTO rescorings
-           (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
-            kernel_key, asked_at)
-         SELECT organization_id, gen_random_uuid(), examination_id, $1, $2, 'staff_member',
-                gen_random_uuid(), 'never received', now() - interval '10 seconds'
+           (organization_id, rescoring_id, examination_id, content_id, version, reason, actor,
+            actor_id, kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, $1, $2, 'Wrong key',
+                'staff_member', gen_random_uuid(), 'never received',
+                now() - interval '10 seconds'
          FROM examinations",
     )
     .bind(&version.0)
@@ -1533,6 +1548,72 @@ async fn two_rescorings_that_end_as_one_are_named_with_who_asked_for_each() {
         last["scores_changed"], 0,
         "the point that the first gave is gone again with the second"
     );
+}
+
+/// The first candidate, who chose `ChoiceA`, gains the point with the first
+/// correction and loses it with the second.
+///
+/// platform/results#Answer key corrected twice after the release
+#[tokio::test]
+async fn each_revision_names_the_version_that_made_it_and_who_asked_for_it_and_why() {
+    let mut rescored = Rescored::new().await;
+    let released = rescored
+        .published
+        .release(&rescored.administrator, None)
+        .await;
+    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
+    let mut named = vec![json!([])];
+    let corrections = [
+        ("budi@example.org", "ChoiceA</qti-value>", "A is right"),
+        (
+            "citra@example.org",
+            "ChoiceC</qti-value>",
+            "C is, and not A",
+        ),
+    ];
+    for (place, (email, key, why)) in corrections.into_iter().enumerate() {
+        let (item, version) = rescored.version_with("ChoiceB</qti-value>", key).await;
+        rescored.administrator = rescored
+            .published
+            .staff_session(email, &[Role::Administrator])
+            .await;
+        let asked = json!({ "item": item, "version": version, "reason": why });
+        let accepted = rescored.rescore_by(&asked, why).await;
+        assert_eq!(accepted.status(), StatusCode::ACCEPTED);
+        ended(&rescored, place + 1).await;
+        let instance = &rescored.published.instance;
+        let member = instance.read("/v1/me", &rescored.administrator).await;
+        named.push(json!([{
+            "asked_by": member["id"],
+            "reason": why,
+            "versions": [{
+                "id": item,
+                "kind": "item",
+                "title": "Red planet",
+                "version": version,
+                "replaced_version": version - 1,
+            }],
+            "pass_marks": [],
+        }]));
+    }
+
+    let result = rescored.results().await.remove(0);
+    let revisions = result["revisions"].as_array().expect("the revisions");
+    let mut rescorings = Vec::new();
+    let mut scores = Vec::new();
+    for revision in revisions {
+        let mut held = revision["rescorings"].clone();
+        for rescoring in held.as_array_mut().expect("the rescorings") {
+            let asked_at = rescoring["asked_at"].take();
+            assert!(asked_at.is_string(), "{revision}");
+            let members = rescoring.as_object_mut().expect("a rescoring");
+            members.remove("asked_at");
+        }
+        rescorings.push(held);
+        scores.push(revision["changed"][0]["after"]["base"]["float"].clone());
+    }
+    assert_eq!(rescorings, named, "{result}");
+    assert_eq!(scores, [json!(null), json!(1.0), json!(0.0)], "{result}");
 }
 
 /// The greatest score of an essay is corrected from 5 to 10 while a marker

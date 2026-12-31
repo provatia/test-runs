@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 
 import { type Operation, useOperation } from "../../../api/operation.ts";
 import { useStableCallback } from "../../../stable-callback.ts";
+import { passedOn } from "../passed-on.ts";
 
 /** The files of the document whose texts stand beneath. */
 interface Files {
@@ -87,7 +88,7 @@ export function useStoring(): Storing {
             await send<QuestionFile>(
               "POST",
               `/v1/question-files${root === undefined ? "" : `?root=${root}`}`,
-              { file: { content, mediaType: "application/octet-stream" } },
+              passedOn({ content, mediaType: "application/octet-stream" }),
             )
           )?.value,
         take,

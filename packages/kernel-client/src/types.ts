@@ -195,7 +195,7 @@ export type MoveCandidate = Omit<
 > & {
   readonly save: SaveId;
   readonly from: ItemKey;
-  readonly item?: ItemKey | null;
+  readonly item?: ItemKey;
 };
 
 /**

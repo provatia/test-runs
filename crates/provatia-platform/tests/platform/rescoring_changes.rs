@@ -112,7 +112,7 @@ impl Ranked {
                     item: ItemId::from(Uuid::from_u128(number)),
                     version: 2,
                 },
-                None,
+                "Wrong key",
             ),
             Actor::StaffMember(Uuid::from_u128(7).into()),
             &format!("rescoring {number}"),

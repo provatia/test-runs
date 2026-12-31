@@ -53,6 +53,7 @@ test("a retention given names the first examination it deletes, and one press ke
   const { host } = showScreen(<ClosedExaminationSettings />);
   await expect.poll(() => host.textContent).toContain(words.kept);
   expect(host.textContent).toContain(words.whatGoes);
+  expect(words.whatGoes).toContain("checks one of those score reports");
 
   await userEvent.fill(host.querySelector("input") ?? host, "365");
   buttonOf(host, words.turnOn).click();

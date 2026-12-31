@@ -17,7 +17,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::marks::endpoints::MarkView;
-use super::marks::own::{self, LastMarkView};
+use super::marks::own::{self, GivenMarkView};
 use super::marks::{self, Mark};
 use super::outcome_values::{described_item, least, markable, numbers};
 use super::{HeldResponse, RESERVATION, ResponseState, TakenFor, markers};
@@ -111,7 +111,7 @@ pub(crate) struct TakenResponse {
     /// change, of those before their mark of this response, if there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    last_mark: Option<LastMarkView>,
+    last_mark: Option<GivenMarkView>,
     /// Whether a mark of the response stands as it is recorded, so that its
     /// marker cannot change it, as in an examination that releases its results
     /// at completion or lets its candidates cancel theirs.
@@ -242,8 +242,9 @@ async fn shown(
         .await?
         .ok_or_else(|| not_reserved(held.id))?;
     let (marks, refused_mark) = shown_marks(&mut transaction, held, marker).await?;
-    let before = own.as_ref().map(|own| own.id);
-    let last = marks::load_last(&mut transaction, marker, held.examination, before).await?;
+    let before = own.as_ref().map(|own| own.id.uuid());
+    let last =
+        marks::list_changeable(&mut transaction, marker, held.examination, before, 1).await?;
     let stands_at_once = marks::load_stands_at_once(&mut transaction, held.id)
         .await?
         .ok_or_else(|| not_reserved(held.id))?;
@@ -279,7 +280,7 @@ async fn shown(
             .as_ref()
             .map_or(held.comment_shown, |own| own.comment_shown),
         own_mark: own.map(MarkView::from),
-        last_mark: last.map(LastMarkView::from),
+        last_mark: last.into_iter().next().map(GivenMarkView::from),
         stands_at_once,
         reservation_ends_at: held
             .reservation

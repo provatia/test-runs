@@ -25,8 +25,8 @@ const FILLED: &str = "
         SELECT organization_id, organization_id, 'Registry', '{results:read}', uuid_send(organization_id)
         FROM organizations;
     INSERT INTO unconfirmed_records
-            (organization_id, kernel_key, audit_record_id, recorded_at, actor, actor_id, action, resource)
-        SELECT organization_id, 'key', staff_member_id, now(), 'staff_member', staff_member_id, 'group.create', 'grp_1'
+            (organization_id, kernel_key, audit_record_id, recorded_at, due_at, actor, actor_id, action, resource)
+        SELECT organization_id, 'key', staff_member_id, now(), now(), 'staff_member', staff_member_id, 'group.create', 'grp_1'
         FROM staff_members;
     INSERT INTO kernel_outages (organization_id, ended_at, began_at)
         SELECT organization_id, now(), now() - interval '1 minute' FROM organizations;
@@ -41,8 +41,8 @@ const FILLED: &str = "
         FROM candidate_groups JOIN candidate_records USING (organization_id);
     INSERT INTO erasures (organization_id, erasure_id, candidate_record_id, candidate, accepted_at)
         SELECT organization_id, candidate_record_id, candidate_record_id, candidate, now() FROM candidate_records;
-    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly)
-        SELECT organization_id, 'tst_1', 1, 'T1', '{}' FROM organizations;
+    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly, topic_identifiers)
+        SELECT organization_id, 'tst_1', 1, 'T1', '{}', '{}' FROM organizations;
     INSERT INTO template_tests (organization_id, test_id, template)
         SELECT organization_id, 'tst_1', 'tka' FROM organizations;
     INSERT INTO question_sets (organization_id, section_id, version, qti_identifier, question_set, item_versions, answer_points)
@@ -114,6 +114,8 @@ const FILLED: &str = "
     INSERT INTO idempotency_keys (organization_id, key, request_hash) SELECT organization_id, 'key', '' FROM organizations;
     INSERT INTO cohort_computations (organization_id, examination_id)
         SELECT organization_id, examination_id FROM examinations;
+    INSERT INTO cohort_scales (organization_id, examination_id, computed_at, scale)
+        SELECT organization_id, examination_id, now(), '[]' FROM examinations;
     INSERT INTO report_keys (organization_id, report_key_id, private_key, public_key, created_at)
         SELECT organization_id, organization_id, '', sha256(''), now() FROM organizations;
     INSERT INTO score_reports
@@ -122,8 +124,8 @@ const FILLED: &str = "
         FROM entries JOIN report_keys USING (organization_id);
     INSERT INTO due_reports (organization_id, entry_id) SELECT organization_id, entry_id FROM entries;
     INSERT INTO rescorings
-            (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id, kernel_key, asked_at)
-        SELECT organization_id, examination_id, examination_id, 'itm_1', 2, 'staff_member', examination_id, 'key', now()
+            (organization_id, rescoring_id, examination_id, content_id, version, reason, actor, actor_id, kernel_key, asked_at)
+        SELECT organization_id, examination_id, examination_id, 'itm_1', 2, 'Wrong key', 'staff_member', examination_id, 'key', now()
         FROM examinations;
     INSERT INTO rescoring_comparisons (organization_id, examination_id, held_for)
         SELECT organization_id, examination_id, '{}' FROM examinations;

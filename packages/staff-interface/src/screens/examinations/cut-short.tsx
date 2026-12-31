@@ -24,9 +24,9 @@ function wholeMinute(instant: string): string {
 
 /**
  * The notice of the draft `examination`, read as `read`: nothing when they
- * fit, and that it could not be checked when the platform did not answer with
- * it. One who `changes` the examination is offered the later end, or, where
- * none is sure to do, the way to its settings.
+ * fit. One who `changes` the examination is offered the later end, or, where
+ * none is sure to do, the way to its settings, and is told that it could not be
+ * checked when the platform did not answer with it.
  */
 export function CutShortNotice({
   examination,
@@ -50,7 +50,7 @@ export function CutShortNotice({
     return null;
   }
   if (cutShort === undefined) {
-    return <Notice>{words.cutShortUnchecked}</Notice>;
+    return changes ? <Notice>{words.cutShortUnchecked}</Notice> : null;
   }
   const said = words.mayBeCutShort(cutShort.entries, shownAt(end, language));
   if (cutShort.finishes_at === undefined) {

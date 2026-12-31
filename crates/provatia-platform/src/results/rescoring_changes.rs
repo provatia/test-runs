@@ -112,7 +112,8 @@ pub(super) async fn begin(
     delete_held(transaction, examination).await?;
     // Neither a result that awaits a mark nor one whose processing stopped
     // holds a score that rests on it. The rescoring may give the second the
-    // others; what the first gets of them comes from a mark.
+    // others; what the first gets of them comes from a mark. One whose cohort
+    // score is being computed gets it, unless it is cancelled.
     sqlx::query(concat!(
         "INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id,
                                                entry_id, numeric_outcomes, awaited_mark, rank)
@@ -130,7 +131,8 @@ pub(super) async fn begin(
                AND ranked.attempt_id = attempt.attempt_id
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn' AND (",
         counts!("attempt"),
-        " OR attempt.processing_stopped)"
+        " OR attempt.processing_stopped OR entry.cohort_scores_due_at < 'infinity'
+                AND attempt.chosen IS DISTINCT FROM 'cancelled')"
     ))
     .bind(examination)
     .execute(transaction)
@@ -355,7 +357,7 @@ pub(crate) struct EndedRescoring {
     /// for: the value of `SCORE`, or of an outcome candidates read.
     #[schema(minimum = 0)]
     scores_changed: i32,
-    /// How many entries had another rank, or one more or no more.
+    /// How many entries had another rank, or got or lost one.
     #[schema(minimum = 0)]
     ranks_changed: i32,
 }
@@ -375,11 +377,8 @@ struct RescoredWith {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1)]
     version: Option<u32>,
-    /// Why the item was annulled, as who annulled it wrote it; absent for a
-    /// version.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    reason: Option<String>,
+    /// Why, as who asked for it wrote it.
+    reason: String,
     /// When it was asked for.
     #[serde(with = "time::serde::rfc3339")]
     asked_at: OffsetDateTime,
@@ -399,7 +398,7 @@ struct EndedRow {
     ranks_changed: i32,
     content_id: String,
     version: Option<i32>,
-    reason: Option<String>,
+    reason: String,
     asked_at: OffsetDateTime,
     display_name: Option<String>,
 }

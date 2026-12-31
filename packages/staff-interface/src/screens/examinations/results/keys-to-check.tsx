@@ -55,6 +55,7 @@ export function KeysToCheck({
     wrong_options_lead: isOfAnother,
   },
   inDoubt,
+  readsContent,
   confirms,
   onConfirmed,
 }: {
@@ -65,6 +66,8 @@ export function KeysToCheck({
   >;
   /** How many keys are in doubt. */
   readonly inDoubt: number;
+  /** Whether the staff member may open a question. */
+  readonly readsContent: boolean;
   /** Whether the staff member may say that a key is right. */
   readonly confirms: boolean;
   readonly onConfirmed: () => void;
@@ -92,6 +95,7 @@ export function KeysToCheck({
       focusHeading();
     }
   };
+  const isReadAtOnce = releasedBy === "at_completion";
   const untold = inDoubt - countDoubted(toCheck);
   const ofAnother = isOfAnother ? <Notice>{words.ofAnother}</Notice> : null;
   const leftOut = (
@@ -122,7 +126,13 @@ export function KeysToCheck({
       <h2>{words.title}</h2>
       {ofAnother}
       <p>
-        {releasedBy === "at_completion" ? words.checkReleased : words.check}
+        {toCheck.some(({ question }) => question === undefined)
+          ? words.askToCheck
+          : [
+              isReadAtOnce ? words.checkReleased : words.check,
+              confirms ? words.ifWrong : words.askIfWrong,
+              ...(isReadAtOnce ? [] : [words.everyQuestion]),
+            ].join(" ")}
       </p>
       <RefusalNotice
         refusal={confirming.refusal}
@@ -141,8 +151,12 @@ export function KeysToCheck({
           corrected: isCorrected,
           question,
         }) => {
-          const numbered =
-            number === undefined ? [] : [questionName({ number }, strings)];
+          const named = [
+            ...(number === undefined
+              ? []
+              : [questionName({ number }, strings)]),
+            ...(question === undefined ? [] : [question.title]),
+          ].join(": ");
           const { key, most_chosen_wrong: wrong } = question ?? {};
           const chosen =
             key === undefined
@@ -156,12 +170,10 @@ export function KeysToCheck({
           return (
             <Row
               title={
-                question === undefined ? (
-                  numbered
+                question === undefined || !readsContent ? (
+                  named
                 ) : (
-                  <Link to={`/item-bank/${question.item}`}>
-                    {[...numbered, question.title].join(": ")}
-                  </Link>
+                  <Link to={`/item-bank/${question.item}`}>{named}</Link>
                 )
               }
               value={words.share(percent.format(right / opened))}

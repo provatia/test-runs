@@ -85,7 +85,10 @@ struct EventView {
     actor: String,
     /// The identifier of the resource that changed.
     resource: String,
-    /// The resource's state after the change.
+    /// The resource's state after the change; of an intervention in an
+    /// attempt, with when it was asked for, `asked_at`. One whose answer from
+    /// the kernel was lost is recorded minutes later, perhaps after others
+    /// that were asked for after it.
     #[schema(value_type = Object)]
     state: Value,
 }

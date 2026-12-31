@@ -316,11 +316,30 @@ The staff interface SHALL know a column by its heading in either language or by 
 - **THEN** the interface refuses the list, and names the heading
 
 ### Requirement: Numbers of a workbook
-The staff interface SHALL read a number in a workbook as its digits, whatever its format, and, where the format is made of zeros alone, with as many digits as the spreadsheet shows.
+The staff interface SHALL read a number in a workbook as its digits, whatever its format, and, where the format is made of zeros alone, with as many digits as the spreadsheet shows. It SHALL refuse a candidate's number that a spreadsheet has shortened, which is one of more than 15 digits that a workbook holds as a number, or one written as `3.27301E+15`, and SHALL say to format the column as text and to enter the numbers again.
 
 #### Scenario: National number whose zeros Excel shows
 - **WHEN** an invigilator chooses a workbook in which Excel holds 51234567 and shows it as "0051234567"
 - **THEN** the candidate has the number `0051234567`
+
+#### Scenario: Long number in a workbook
+- **WHEN** an invigilator chooses a workbook whose rows 2, 3, and 4 have the numbers 327301010101000 and 3273010101010000, which Excel holds as numbers, and `3273010101010001`, which it holds as text
+- **THEN** the interface refuses the list, and says of row 3 alone to format the column as text and to enter the numbers again
+
+#### Scenario: Long number in separated values
+- **WHEN** an invigilator chooses a CSV that Excel saved, in which a number of 16 digits stands as `3.27301E+15`
+- **THEN** the interface refuses the list, and says of its row to format the column as text and to enter the numbers again
+
+### Requirement: Errors of a formula in a list
+The staff interface SHALL refuse a list in which a workbook holds the error of a formula in a column that it reads, or in which such an error, as a cell shows it, stands as the number or the name of a person, and SHALL say so of its row.
+
+#### Scenario: Error of a formula in a workbook
+- **WHEN** an invigilator chooses a workbook in which a formula gives the number of row 2 as `#N/A`, and another the groups of row 3 as `#REF!`
+- **THEN** the interface refuses the list, and says of both that the formula of the cell gives an error
+
+#### Scenario: Error of a formula in separated values
+- **WHEN** an invigilator chooses a CSV in which `#REF!` stands as the name in row 2, and `#N/A` as the group in row 3
+- **THEN** the interface refuses the list, and says of row 2 alone that the formula of the cell gives an error
 
 ### Requirement: What is entered of a list
 The screen of what a list would do SHALL say that nothing of it is entered yet, and SHALL not say so once a press of the button that enters it was refused or got no answer, since some of it may be.
@@ -330,7 +349,7 @@ The screen of what a list would do SHALL say that nothing of it is entered yet, 
 - **THEN** the screen says that there is no connection, and does not say that nothing of the list is entered
 
 ### Requirement: Faults of a list
-The staff interface SHALL refuse a list with a fault whole, and SHALL show each fault, whether it or the assessment platform found it, by the number the spreadsheet gives the row, the heading of the column, what stands there, and what may stand there, in the language of the interface, beside the control that takes the corrected file.
+The staff interface SHALL refuse a list with a fault whole, and SHALL show each fault, whether it or the assessment platform found it, by the number the spreadsheet gives the row, the heading of the column, what stands there, and what may stand there, in the language of the interface, beside the control that takes the corrected file. It SHALL compare the numbers of two rows as the assessment platform does (`specs/platform/api-conventions` "References and email addresses of what is seen").
 
 #### Scenario: Faults of three rows
 - **WHEN** an invigilator enters a list of 200 candidates, of which row 15 has a number that starts with `=`, row 88 no name, and row 204 the number of row 187
@@ -344,6 +363,10 @@ The staff interface SHALL refuse a list with a fault whole, and SHALL show each 
 - **WHEN** an invigilator chooses a list in which nothing stands under "Number" in the rows 15 and 16
 - **THEN** the interface says of both what may stand there, and of neither that its number stands in another row
 
+#### Scenario: Two numbers that look the same
+- **WHEN** an invigilator chooses a list in which row 2 has the number 8002, and row 3 the same with a U+200B between its zeros, as the web page it was copied from has it
+- **THEN** the interface says of row 3 that its number stands in row 2 too
+
 ### Requirement: Refusal in a list
 When a press in a row of a list is refused, the staff interface SHALL say why where the staff member sees it without scrolling, however long the list is, and SHALL leave the list where it was scrolled to.
 
@@ -356,7 +379,7 @@ Before it terminates an attempt, closes an examination, releases results, erases
 
 #### Scenario: Releasing results
 - **WHEN** an administrator chooses to release the results of an examination with 29 final results and 1 awaiting marking
-- **THEN** the interface states that 29 results will be released, that 1 will not, and that they cannot be taken back, and releases only when the administrator confirms
+- **THEN** the interface states that 29 results will be released, that 1 will not, and that a release cannot be taken back, and releases only when the administrator confirms
 
 #### Scenario: Erasing a candidate
 - **WHEN** an administrator chooses to erase everything about a candidate who has a photo, two score reports, and a test open

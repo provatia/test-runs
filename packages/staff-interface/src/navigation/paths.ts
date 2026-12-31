@@ -21,6 +21,7 @@ export const SCREEN_PATHS = [
   "/examinations/:examination/absent",
   "/examinations/:examination/rooms",
   "/examinations/:examination/rooms/:room",
+  "/examinations/:examination/room-times",
   "/examinations/:examination/room-division",
   "/examinations/:examination/access-codes",
   "/examinations/:examination/invigilation",
