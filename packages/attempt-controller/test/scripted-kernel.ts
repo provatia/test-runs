@@ -372,6 +372,8 @@ export class ScriptedKernel {
    * attempt carries; none for a delivery without an end.
    */
   untilDeliveryEnd: number | undefined;
+  /** Whether that end comes before the attempt's time limits can end it. */
+  deliveryEndComesFirst = true;
   /**
    * The seconds left of the breaks the candidate is granted, or `undefined`
    * where they are granted none.
@@ -853,7 +855,10 @@ export class ScriptedKernel {
       time_warning_minutes: this.timeWarningMinutes,
       ...(this.completed || this.untilDeliveryEnd === undefined
         ? {}
-        : { seconds_until_delivery_end: this.untilDeliveryEnd }),
+        : {
+            seconds_until_delivery_end: this.untilDeliveryEnd,
+            delivery_end_comes_first: this.deliveryEndComesFirst,
+          }),
       ...(this.completed || this.secondsOfBreaks === undefined
         ? {}
         : {
