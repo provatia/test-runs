@@ -44,7 +44,7 @@ One machine is away until it is back, or its [backup](operating.md#backup) is re
 installation/installation.sh install example.org
 ```
 
-The argument is the domain. The command obtains a [certificate](#the-certificate), builds the images, which takes 4 processors half an hour, prepares the databases, and starts PostgreSQL, the kernel, the assessment platform, and the [proxy](#in-front-of-the-services) that publishes the two. It has ended well once `https://exams.example.org` answers. When a step before that fails, it says why, and leaves nothing behind but the certificate.
+The argument is the domain. The command obtains a [certificate](#the-certificate), builds the images, which takes 4 processors half an hour, prepares the databases, and starts PostgreSQL, the kernel, the assessment platform, and the [proxy](#in-front-of-the-services) that publishes the two. It has ended well once `https://exams.example.org` answers. When a step before that fails, it says why, and leaves nothing behind but the certificate and the images it has built.
 
 | In `/etc/provatia` | Is |
 |---|---|
@@ -57,11 +57,11 @@ The argument is the domain. The command obtains a [certificate](#the-certificate
 Its owner alone can open it. Copy all of it to where the installation's [secrets are held](data-protection.md#keys-and-secrets), and again when you have changed something in it: it opens every backup, and nothing else does.
 
 - `installation/compose.yaml` and `installation/compose.proxy.yaml` describe the containers. Each service connects to PostgreSQL as a role of its own, `provatia`, `provatia_platform`, or `provatia_lti`, which owns its database, may create roles, and is no superuser. No other role may connect to that database.
-- No container gains a privilege, or writes to the disk but to `postgres`, to the kernel's `objects`, to `proxy`, which holds what is too large for the proxy's memory, and to `/etc/provatia/certificates`. The proxy, whose first process reads the certificate's key and then gives up root, has the Linux capabilities `CHOWN`, `DAC_READ_SEARCH`, `SETGID`, and `SETUID`, and no other container has any.
+- No container gains a privilege, or writes to the disk but to `postgres`, to the kernel's `objects`, to `proxy`, which holds what is too large for the proxy's memory, and to `/etc/provatia/certificates`. The proxy, whose first process reads the certificate's key as root and gives the others to a user of their own, has the Linux capabilities `CHOWN`, `DAC_READ_SEARCH`, `SETGID`, and `SETUID`, and no other container has any.
 - Docker starts a service again that stopped by itself, such as one that reached its memory limit, and each one after the machine has started again.
 - Of the log of each service, Docker keeps at least the last 1.9 GB, which hold the records of about 7 million requests, and deletes what is older.
 
-`installation/installation.sh compose down --volumes` deletes everything that the machine holds of the installation, and with `/etc/provatia/installation.env` removed too, `install` begins anew, as after a loss of power half-way. It uses the certificate that is there, since Let's Encrypt issues [five a week](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-exact-set-of-identifiers) for the same names.
+`installation/installation.sh compose down --volumes` deletes the containers with their logs, the databases, and the object store. The images, `/etc/provatia`, and every backup stay. With `/etc/provatia/installation.env` removed too, `install` begins anew, as after a loss of power half-way. It uses the certificate that is there, since Let's Encrypt issues [five a week](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-exact-set-of-identifiers) for the same names.
 
 To try Provatia on a computer without a domain, [run it locally](../README.md#run-the-whole-system-locally).
 
@@ -162,11 +162,11 @@ Two dependencies read the environment too:
 | Dependency | Reads |
 |---|---|
 | `sqlx`, connecting to a database | What the URL leaves out, from libpq's variables, such as `PGPASSWORD` and `PGSSLROOTCERT`, and from the password file ([`PgConnectOptions`](https://docs.rs/sqlx/latest/sqlx/postgres/struct.PgConnectOptions.html)) |
-| `reqwest`, exporting telemetry, and calling the kernel or a learning platform | `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY` ([Proxies](https://docs.rs/reqwest/latest/reqwest/#proxies)) |
+| `reqwest`, exporting telemetry, and calling the kernel, a learning platform, or the service of a bucket | `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY` ([Proxies](https://docs.rs/reqwest/latest/reqwest/#proxies)) |
 
 ### Of the kernel
 
-`serve` reads these besides, and `tenant delete` those of the object store, the first four:
+`serve` reads these besides, `tenant delete` those of the object store, the first four, and `replace-key` and `replace-lost-key` the two keys:
 
 | Variable | Required | Value |
 |---|---|---|
@@ -175,7 +175,7 @@ Two dependencies read the environment too:
 | `PROVATIA_S3_ACCESS_KEY_ID`, `PROVATIA_S3_SECRET_ACCESS_KEY` | With a bucket | The static credential requests to the service are signed with; a credential of a machine or a role is not read |
 | `PROVATIA_S3_REGION` | No | The region the requests are signed for; `us-east-1` when unset |
 | `PROVATIA_DATABASE_POOL_SIZE` | No | The most connections an instance keeps to the database for requests; `32` when unset |
-| `PROVATIA_CAT_CREDENTIAL_KEY` | To deliver adaptive sections | The [key](#keys) that seals the credentials of [CAT engines](kernel.md#cat-engines) |
+| `PROVATIA_CAT_CREDENTIAL_KEY` | To deliver adaptive sections, and for `replace-key` and `replace-lost-key` | The [key](#keys) that seals the credentials of [CAT engines](kernel.md#cat-engines) |
 | `PROVATIA_SECOND_CAT_CREDENTIAL_KEY` | For `replace-key` | A second key, while [one replaces the other](operating.md#replacing-a-key) |
 | `PROVATIA_ALLOW_INSECURE_CAT_ENGINES` | No | `true` lets the kernel call CAT engines over `http` and at internal addresses; `false` when unset |
 

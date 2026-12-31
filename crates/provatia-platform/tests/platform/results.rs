@@ -196,6 +196,21 @@ async fn an_entry_released_before_its_result_is_final_is_counted_as_released() {
     assert_eq!(counts, [0, 0, 1], "{counted}");
 }
 
+/// platform/results-release#Counted while the kernel does not answer
+#[tokio::test]
+async fn a_release_is_counted_without_what_was_corrected_while_the_kernel_does_not_answer() {
+    let sat = Sat::twice().await;
+    sat.change("UPDATE entries SET released_at = NULL, released_by = NULL")
+        .await;
+    sat.change("UPDATE examinations SET state = 'closed'").await;
+
+    let path = format!("/v1/examinations/{}/release", sat.examination);
+    let counted = sat.instance.read(&path, &sat.administrator().await).await;
+
+    assert_eq!(counted["releasable"], 1, "{counted}");
+    assert!(counted.get("corrected_content").is_none(), "{counted}");
+}
+
 /// platform/results-release#Counted with an incident
 #[tokio::test]
 async fn an_entry_of_which_an_incident_is_recorded_is_named_among_those_to_release() {

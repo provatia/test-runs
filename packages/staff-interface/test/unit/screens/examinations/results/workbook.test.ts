@@ -8,11 +8,15 @@ import { readWorkbook } from "../../../../../src/spreadsheets/workbook.ts";
 import { openArchive } from "../../../../../src/spreadsheets/zip.ts";
 import { timeZoneName } from "@provatia/player-components/time-zone";
 
+/** The counts of an examination without a key to check. */
+const COUNTS = { keys_to_check: [], keys_counted: true };
+
 /** The rows of the workbook of `exported`, as a spreadsheet's text. */
 async function rowsOf(...exported: readonly string[]) {
   const workbook = await resultsWorkbook(
     new Blob([exported.join("\r\n")]),
     new Blob(),
+    COUNTS,
     WORDS.results,
     LIST,
     "id",
@@ -105,10 +109,11 @@ const ANSWERS = [
 ];
 
 /** The texts and the numbers of each row of the sheets of `workbook`. */
-async function sheetsOf(answers: readonly string[]) {
+async function sheetsOf(answers: readonly string[], counts = COUNTS) {
   const workbook = await resultsWorkbook(
     new Blob(["reference,name\r\n0042,Budi"]),
     new Blob([answers.join("\r\n")]),
+    counts,
     WORDS.results,
     LIST,
     "id",
@@ -169,6 +174,12 @@ test("holds what the answers say of each question, and every answer, in sheets o
     ["0043", "Citra", "1", "1", "Planet merah", "C", "C", "Ya", "1", "1"],
     ["0043", "Citra", "1", "2–4", "Bacaan", "Tidak dibuka", "0", "3"],
   ]);
+});
+
+// platform/staff-interface/results#Workbook before the answers are counted
+test("says over what to look at that the keys are not checked until the answers are counted", async () => {
+  const { rows } = await sheetsOf(ANSWERS, { ...COUNTS, keys_counted: false });
+  expect(rows[1]?.[0]?.[2]).toBe("Perlu dilihat (kunci belum diperiksa)");
 });
 
 // platform/staff-interface/results#Question of which some await a mark

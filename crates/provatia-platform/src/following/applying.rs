@@ -262,8 +262,8 @@ async fn close(
 }
 
 /// Carries out each completion among `effects`: makes its entry completed
-/// when the attempt is the one it is admitted to, or waits with, and creates
-/// a response to mark for each item that awaits scores. Returns the events
+/// when the attempt is the last that its candidate started, and creates a
+/// response to mark for each item that awaits scores. Returns the events
 /// of what changed, by attempt.
 async fn complete(
     transaction: &mut PgConnection,
@@ -294,6 +294,8 @@ async fn complete(
         .map(|one| (one.entry.examination, one.entry.id))
         .collect();
     standing_scale::make_due_of(transaction, &scored).await?;
+    let ended: Vec<ExaminationId> = scored.iter().map(|(examination, _)| *examination).collect();
+    right_answers::make_due_within_a_day(transaction, &ended).await?;
     let is_current = |one: &Completion| {
         one.entry.attempt.as_ref() == Some(&one.attempt) && open.contains(&one.attempt)
     };

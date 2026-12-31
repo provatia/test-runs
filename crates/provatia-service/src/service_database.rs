@@ -10,6 +10,7 @@ use crate::key_replacement::Replaced;
 use crate::schema::{self, MigrationError, SchemaError};
 use crate::sealing::{SealingKey, SealingKeys};
 use crate::secret_key::{self, SecretKeyError, SecretKeyVariables};
+use crate::transactions::Connection;
 use crate::{log, open_pool, refused_if};
 
 /// The size of an instance's pool of connections, unless the service says
@@ -84,7 +85,7 @@ impl ServiceDatabase {
     ) -> Result<PgPool, Box<dyn Error>> {
         let pool = self.open(url).await?;
         self.keys
-            .check(&mut *pool.acquire().await?, keys)
+            .check(&mut *Connection::take(&pool).await?, keys)
             .await
             .map_err(|error| refused_if(SecretKeyError::is_refusal, error))?;
         Ok(pool)

@@ -88,21 +88,61 @@ test("a letter and a digit of a mathvariant are those that Unicode has for it, a
       '<mstyle mathvariant="bold"><mi>A</mi><mi>ω</mi><mn>10</mn><mi mathvariant="script">L</mi><mi mathvariant="normal">d</mi></mstyle><mi>x</mi>',
     ),
   ).toBe("𝐀𝛚𝟏𝟎ℒdx");
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-  for (const variant of [
-    "bold",
-    "bold-italic",
-    "double-struck",
-    "fraktur",
-    "script",
-  ]) {
-    const written = Array.from(
-      await shown(`<mi mathvariant="${variant}">${letters}</mi>`),
-    );
-    expect(written.join("").normalize("NFKC")).toBe(letters);
-    expect(written.filter((letter) => letters.includes(letter))).toEqual([]);
-  }
 });
+
+/**
+ * player/rendering#Letters of every alphabet of mathematics
+ *
+ * Beside each `mathvariant`, the first and the last letter and digit of its
+ * alphabet, from the charts of Unicode.
+ */
+test.each([
+  ["bold", "𝐀𝐳𝚨𝛡𝟎𝟗"],
+  ["italic", "𝐴𝑧𝛢𝜛"],
+  ["bold-italic", "𝑨𝒛𝜜𝝕"],
+  ["script", "𝒜𝓏"],
+  ["bold-script", "𝓐𝔃"],
+  ["fraktur", "𝔄𝔷"],
+  ["double-struck", "𝔸𝕫𝟘𝟡"],
+  ["bold-fraktur", "𝕬𝖟"],
+  ["sans-serif", "𝖠𝗓𝟢𝟫"],
+  ["bold-sans-serif", "𝗔𝘇𝝖𝞏𝟬𝟵"],
+  ["sans-serif-italic", "𝘈𝘻"],
+  ["sans-serif-bold-italic", "𝘼𝙯𝞐𝟉"],
+  ["monospace", "𝙰𝚣𝟶𝟿"],
+])(
+  "the letters and digits of the mathvariant %s are those of its alphabet, %s at the ends",
+  async (variant, ends) => {
+    const kinds = [
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+      "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡϴΣΤΥΦΧΨΩ∇αβγδεζηθικλμνξοπρςστυφχψω∂ϵϑϰϕϱϖ",
+      "0123456789",
+    ];
+    const { body } = await renderBody(
+      itemMarkup(
+        `<p><math xmlns="${MATHML}">${kinds.map((plain) => `<mi mathvariant="${variant}">${plain}</mi>`).join("")}</math></p>`,
+      ),
+    );
+    const drawn = [...body.querySelectorAll("mi")]
+      .map(({ textContent }) => textContent)
+      .filter((letters) => !kinds.includes(letters));
+    expect(
+      drawn.flatMap((letters) => [
+        Array.from(letters).at(0),
+        Array.from(letters).at(-1),
+      ]),
+    ).toEqual(Array.from(ends));
+    for (const letters of drawn) {
+      const plain = kinds.find(
+        (kind) => kind.normalize("NFKC") === letters.normalize("NFKC"),
+      );
+      expect(plain).toBeDefined();
+      expect(
+        Array.from(letters).filter((letter) => plain?.includes(letter)),
+      ).toEqual([]);
+    }
+  },
+);
 
 /** player/rendering#Vector and operator outside an identifier */
 test("a bold letter and a bold operator are drawn so in every element, and a bold word stays one that a screen reader reads", async () => {
@@ -125,6 +165,25 @@ test("a bold letter and a bold operator are drawn so in every element, and a bol
   expect(
     tokens.map((token) => Number(getComputedStyle(token).fontWeight) > 400),
   ).toEqual([false, false, false, false, true, false]);
+});
+
+test("a word in italics and one without serifs are set so, and a single letter stays the one that every browser slants, all as typed", async () => {
+  const { body } = await renderBody(
+    itemMarkup(
+      `<p><math xmlns="${MATHML}"><mtext mathvariant="sans-serif-italic">jika</mtext><mi mathvariant="italic">x</mi><mtext mathvariant="bold-script">AB</mtext></math></p>`,
+    ),
+  );
+  const [word, letter, name] = body.querySelectorAll("mtext, mi");
+  expect([word, letter, name].map((token) => token?.textContent)).toEqual([
+    "jika",
+    "x",
+    "𝓐𝓑",
+  ]);
+  expect(word && getComputedStyle(word)).toMatchObject({
+    fontFamily: "sans-serif",
+    fontStyle: "italic",
+    fontWeight: "400",
+  });
 });
 
 test("an element of mathematics named as every object's constructor takes nothing of the item with it", async () => {

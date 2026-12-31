@@ -171,6 +171,25 @@ test("the build gives every tier its custom properties, with references kept", a
   ).toBe("var(--provatia-primitive-color-blue-300)");
 });
 
+/** player/design-system#Word of waiting where less motion is asked for */
+test("where less motion is asked for, a movement takes no time, and what is awaited is told of as late as elsewhere", async () => {
+  const css = await buildCss();
+  const [usual = "", reduced = ""] = css.split(
+    "@media (prefers-reduced-motion: reduce)",
+  );
+  const duration = (name: string) =>
+    `--provatia-semantic-motion-duration-${name}`;
+  for (const name of ["short", "arrival"]) {
+    expect(declared(reduced, ":root", duration(name))).toBe(
+      "var(--provatia-primitive-duration-0)",
+    );
+  }
+  expect(declared(usual, ":root", duration("wait"))).toBe(
+    "var(--provatia-primitive-duration-220)",
+  );
+  expect(reduced).not.toContain(duration("wait"));
+});
+
 test("no component token refers to another token, so an element that names a variant takes every colour of it", async () => {
   const declarations = [
     ...(await buildCss()).matchAll(/--provatia-component-[^:]+: ([^;]+);/g),

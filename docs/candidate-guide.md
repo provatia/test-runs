@@ -48,7 +48,7 @@ A reload keeps your place. A new tab or a new browser asks for the code again.
 2. Wait. Your time has not begun. When the invigilator lets you in, the page changes by itself: "You may start, …."
 3. Where the page asks for a **Start code**, type the one your invigilator announces in the room.
 4. Where it asks, [check your device](#device-check).
-5. Read what the page says of your attempt: your time, the number of questions, what each score needs to pass, until when you may start, and, where it does, when everyone stops. Each time names its time zone, such as WIB, which is that of your device.
+5. Read what the page says of your attempt: your time, the number of questions, what each score needs to pass, where a wrong answer can take points away, until when you may start, and, where it does, when everyone stops. Each time names its time zone, such as WIB, which is that of your device.
 6. Press **Start**. The time that the page gives you begins now, unless it says that the parts follow the clock.
 
 Where the examination lets you in with your code alone, you go straight to step 3, and tell whoever gave you the code when something is wrong.
@@ -92,7 +92,7 @@ In some examinations you cannot go back. The first question says so: "Once you g
 
 When the network fails, keep answering. Your answers are kept on this device and sent when the network is back. Leave the page open.
 
-When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over."
+When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over." The time at which the test closes for everyone does not wait. Where it has one, the page says so: "The test closes for everyone in 10 minutes." Ask your invigilator if the pause goes on.
 
 When you are given more time, or the time when everyone stops is moved, the page says "You have more time now." or "You have less time now.", and how much is left.
 

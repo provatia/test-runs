@@ -48,7 +48,7 @@ Memuat ulang halaman tidak mengubah tempat Anda. Tab atau browser baru meminta k
 2. Tunggu. Waktu Anda belum berjalan. Saat pengawas menerima Anda, halamannya berganti sendiri: "Anda boleh mulai, …."
 3. Bila halaman meminta **Token**, ketik token yang diumumkan pengawas di ruangan.
 4. Bila diminta, lakukan [uji perangkat](#uji-perangkat).
-5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, batas lulus tiap skor, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti. Setiap jam disertai zona waktunya, misalnya WIB, yaitu zona waktu perangkat Anda.
+5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, batas lulus tiap skor, di mana jawaban salah bisa mengurangi poin, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti. Setiap jam disertai zona waktunya, misalnya WIB, yaitu zona waktu perangkat Anda.
 6. Tekan **Mulai ujian**. Waktu yang tertulis di halamannya berjalan sejak itu, kecuali tertulis bahwa setiap bagian menurut jam.
 
 Bila ujiannya menerima Anda hanya dengan kode, Anda langsung ke langkah 3, dan beri tahu pemberi kode bila ada masalah.
@@ -92,7 +92,7 @@ Di sebagian ujian Anda tidak bisa kembali. Soal pertama menyebutnya: "Setelah la
 
 Bila jaringan terputus, teruskan menjawab. Jawaban Anda disimpan di perangkat ini dan dikirim begitu jaringan kembali. Jangan tutup halamannya.
 
-Bila pengawas menjeda ujian, waktu Anda berhenti: "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai."
+Bila pengawas menjeda ujian, waktu Anda berhenti: "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai." Waktu penutupan tes untuk semua peserta tidak ikut berhenti. Bila ada, halamannya menulis: "Tes ditutup untuk semua peserta 10 menit lagi." Tanyakan kepada pengawas bila jedanya belum juga selesai.
 
 Bila Anda diberi tambahan waktu, atau waktu semua berhenti diubah, halamannya menulis "Waktu Anda bertambah." atau "Waktu Anda berkurang.", dan berapa sisanya.
 

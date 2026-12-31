@@ -30,6 +30,11 @@ CREATE TABLE rescorings (
 
 CREATE INDEX rescorings_of_examination ON rescorings (organization_id, examination_id);
 
+-- Whoever releases the results of an examination, or publishes one, is told
+-- which of its questions are annulled in another.
+CREATE INDEX rescorings_annulled ON rescorings (organization_id, content_id, examination_id)
+    WHERE reason IS NOT NULL AND number IS NOT NULL;
+
 CALL provatia_isolate('rescorings');
 
 GRANT SELECT, INSERT, UPDATE (asked_at, number), DELETE ON rescorings

@@ -290,8 +290,20 @@ async fn open_listener(
         .await?;
     let mut connection = PgListener::connect_with(&own).await?;
     connection.eager_reconnect(false);
-    connection.listen_all(channels.iter().copied()).await?;
+    begin_listening(&mut connection, channels, PROBING.answer).await?;
     Ok(connection)
+}
+
+/// Has `connection` listen on `channels`, which the server must answer within
+/// `answer`, as it must a probe.
+async fn begin_listening(
+    connection: &mut PgListener,
+    channels: &[&str],
+    answer: Duration,
+) -> Result<(), sqlx::Error> {
+    // Kept on the heap, or the start of a service would hold it twice.
+    let listening = Box::pin(connection.listen_all(channels.iter().copied()));
+    within(answer, listening).await
 }
 
 /// Wakes the waiters of each subject notified on `connection` until
@@ -609,6 +621,25 @@ mod tests {
             "the probe timed out: {error}"
         );
         assert!(started.elapsed() >= QUICK_PROBING.idle + QUICK_PROBING.answer);
+    }
+
+    #[tokio::test]
+    async fn a_connection_whose_server_goes_before_it_listens_is_given_up() {
+        let (proxy, url) = FreezingProxy::before(&server_url()).await;
+        let pool = pool_options().connect_lazy_with(options(&url));
+        let mut connection = PgListener::connect_with(&pool)
+            .await
+            .expect("the connection opens through the proxy");
+        proxy.freeze();
+        let begun = begin_listening(&mut connection, CHANNELS, QUICK_PROBING.answer);
+        let error = tokio::time::timeout(DEADLINE, begun)
+            .await
+            .expect("it fails before the deadline")
+            .expect_err("nobody answers");
+        assert!(
+            matches!(&error, sqlx::Error::Io(io) if io.kind() == io::ErrorKind::TimedOut),
+            "the statement timed out: {error}"
+        );
     }
 
     /// A connection the server ended while it was idle, as a restart ends it,

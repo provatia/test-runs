@@ -20,8 +20,9 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::corrected_content::{NotTakenOver, list_not_taken_over};
 use super::endpoints::published_or_closed;
-use super::right_answers::{self, RightAnswers};
+use super::right_answers::{self, Checked, RightAnswers, UncheckedKeys};
 use super::{Standing, ranks};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -33,7 +34,8 @@ use crate::content::readings;
 use crate::database::read_time;
 use crate::examinations::endpoints::found;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
-use crate::examinations::{self, CandidatesRead, ExaminationState};
+use crate::examinations::offered_test::soon;
+use crate::examinations::{self, CandidatesRead, ExaminationState, ResultsReleased};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::incidents;
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
@@ -59,12 +61,12 @@ struct Attempted {
     not_rescored: usize,
 }
 
-/// The entries of the closed examination `examination`, of the organisation
-/// `transaction` acts for, or those of them that `named` holds, that have made
-/// an attempt, but those whose every completed attempt has its result
-/// cancelled, which no release takes, by whether each of their results is
-/// final or cancelled ([`Standing::kept`]). A withdrawn entry, as one moved to
-/// a make-up examination, is neither released nor named
+/// The entries of `examination`, of the organisation `transaction` acts for,
+/// or those of them that `named` holds, that have made an attempt, but those
+/// whose every completed attempt has its result cancelled, which no release
+/// takes, by whether each of their results is final or cancelled
+/// ([`Standing::kept`]). A withdrawn entry, as one moved to a make-up
+/// examination, is neither released nor named
 /// (`specs/platform/results-release` "Release").
 ///
 /// The examination is read here, after its lock where the transaction takes
@@ -513,15 +515,39 @@ pub(crate) struct ReleaseCounts {
     #[schema(minimum = 0)]
     results: usize,
     /// The results, but those cancelled, that a rescoring left whole or with
-    /// an earlier score, which the list of results names with `not_rescored`.
+    /// an earlier score, which the list of results names with `not_rescored`:
+    /// those of withdrawn entries count here.
     #[schema(minimum = 0)]
     not_rescored: usize,
-    /// The questions of the closed examination answered right least often, the
-    /// least first, whose keys staff check before they release the results:
-    /// none once every result is released, nor until they are counted, a while
-    /// after the close and after each rescoring.
-    #[schema(max_items = 3)]
-    least_right: Vec<RightAnswers>,
+    /// The questions whose keys staff check. While staff have a result to
+    /// release, they are three, or as many as are in doubt: first each whose key
+    /// the answers put in doubt, then those whose wrong option chosen most lies
+    /// furthest above the right one, then those answered right least often.
+    /// Otherwise they are those in doubt. None that staff said is right
+    /// (`POST /v1/examinations/{examination}/key-confirmation`), nor any until
+    /// the answers are counted: a while after the close and after each
+    /// rescoring, and, while results are released at completion, a day after an
+    /// attempt ended.
+    keys_to_check: Vec<RightAnswers>,
+    /// How many of its questions were not checked, by reason, those that were
+    /// annulled left out.
+    keys_unchecked: Vec<UncheckedKeys>,
+    /// Whether the answers have been counted, without which neither list says
+    /// anything of a key.
+    keys_counted: bool,
+    /// Whether, of at least 10 questions with one right option whose keys were
+    /// checked, a wrong option was chosen more often than the right one in more
+    /// than three quarters, as where the key is another paper's.
+    wrong_options_lead: bool,
+    /// What was corrected since the closed examination, or annulled in another
+    /// one, and is not in force in this one, while staff have a result to
+    /// release: each item annulled, and then the 100 others stored last, as
+    /// `GET /v1/examinations/{examination}/corrected-content` lists them. Absent
+    /// where nothing is to be released, and where the kernel does not say so
+    /// within 1 second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    corrected_content: Option<Vec<NotTakenOver>>,
 }
 
 #[utoipa::path(
@@ -533,8 +559,9 @@ pub(crate) struct ReleaseCounts {
     description = "How many entries of the examination a release of every entry whose results are final would \
                    release, and which, of which of them an incident is recorded, how many it would leave out, and how many are released already, of those \
                    that have made an attempt; how many results the examination has; in how many of them a \
-                   rescoring left the score of an item as it was; and, while a result is not released, the three \
-                   questions answered right least often. The answer to a request with `content:read` as well names \
+                   rescoring left the score of an item as it was; the questions whose keys are to be checked; and, \
+                   before a release, \
+                   what was corrected since the examination, or annulled in another, and is not in force in it. The answer to a request with `content:read` as well names \
                    each of these and, where it has one right option, that one and the wrong one chosen most, and \
                    is then recorded as `content.read` of the version of the test.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
@@ -571,18 +598,43 @@ pub(crate) async fn count(
         .collect();
     let with_incidents = incidents::list_entries(&mut transaction, examination).await?;
     let (releasable, not_final) = (releasable_entries.len(), unreleased(&attempted.not_final));
-    let mut least_right = Vec::new();
-    if releasable + not_final > 0 {
-        least_right = right_answers::list_least_right(&mut transaction, examination).await?;
-    }
+    let is_unreleased = releasable + not_final > 0;
+    let by_staff = found.settings.results_released == ResultsReleased::ByStaff;
+    let Checked {
+        to_check: mut keys_to_check,
+        unchecked: keys_unchecked,
+        is_counted: keys_counted,
+        wrong_options_lead,
+    } = right_answers::load_checked(&mut transaction, examination, by_staff && is_unreleased)
+        .await?;
     transaction.commit().await?;
+    let awaits_release = found.state == ExaminationState::Closed && is_unreleased;
+    let mut corrected_content = None;
+    if awaits_release || keys_to_check.iter().any(RightAnswers::is_key_doubted) {
+        let (reading, offered) = (state.clone(), found.clone());
+        let organization = authenticated.organization();
+        let read =
+            Box::pin(async move { list_not_taken_over(&reading, organization, &offered).await });
+        // The counts are read whatever becomes of the kernel.
+        corrected_content = soon(&state, read).await;
+        for counted in &mut keys_to_check {
+            counted.note_corrected(corrected_content.as_deref().unwrap_or_default());
+        }
+    }
+    corrected_content = corrected_content.filter(|_| awaits_release);
     if !held.contains(&Scope::ContentRead) {
-        least_right = least_right
+        corrected_content = corrected_content.map(|listed| {
+            listed
+                .into_iter()
+                .map(NotTakenOver::without_title)
+                .collect()
+        });
+        keys_to_check = keys_to_check
             .into_iter()
             .filter_map(RightAnswers::without_question)
             .collect();
     }
-    if least_right.iter().any(RightAnswers::names_key) {
+    if keys_to_check.iter().any(RightAnswers::names_key) {
         let (test, version) = found.settings.tested();
         readings::record(&state, &authenticated, Scope::ResultsRead, (&test, version)).await?;
     }
@@ -598,7 +650,11 @@ pub(crate) async fn count(
         released: attempted.releasable.len() + attempted.not_final.len() - releasable - not_final,
         results: attempted.results,
         not_rescored: attempted.not_rescored,
-        least_right,
+        keys_to_check,
+        keys_unchecked,
+        keys_counted,
+        wrong_options_lead,
+        corrected_content,
     }))
 }
 

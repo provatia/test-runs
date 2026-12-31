@@ -49,8 +49,8 @@ provatia_api::named_values! {
     /// progress").
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum ResponseState("a state of a response to mark", "Where a response to mark stands.") {
-        /// No mark of it counts: nobody has marked it, or a rescoring let go
-        /// the score that its marks gave.
+        /// No mark of it counts: nobody has marked it, or a rescoring narrowed
+        /// the range, and the score that its marks gave lies outside it.
         AwaitingFirst = "awaiting_first",
         /// One of two markers has marked it.
         AwaitingSecond = "awaiting_second",
@@ -499,7 +499,8 @@ pub(crate) use awaits_mark;
 /// The condition that a response named `response` is reopened: it is not
 /// settled, though the kernel holds scores of it, those given before a mark of
 /// it was changed (design decision "A response may await adjudication again
-/// after it was settled"), or before a correction that is on its way.
+/// after it was settled"), or before a correction that is on its way, or that
+/// of one outcome while a rescoring has let go that of another.
 macro_rules! reopened {
     () => {
         "(response.scored AND response.state <> 'settled')"
@@ -685,10 +686,11 @@ async fn update_let_go(
     Ok(())
 }
 
-/// Has the queue send the kernel again what each response among `items`, each
-/// an item of an attempt, by its key, and whether its scores were let go, was
+/// Has the queue send the kernel again what the response to each of `items` was
 /// given last, once a rescoring may have changed whether it counts: the kernel
-/// then takes it, or says why not ([`settlements`]).
+/// then takes it, or says why not ([`settlements`]). Each is an item of an
+/// attempt, by its key, and whether a rescoring let go every score of it, so
+/// that the kernel holds none.
 pub(crate) async fn update_rescored(
     transaction: &mut PgConnection,
     items: &[(&AttemptId, &str, bool)],

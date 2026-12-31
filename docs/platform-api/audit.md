@@ -24,7 +24,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?actor=$rina&from=$(at -3600)" \
   | jq --exit-status --arg rina "$rina" '(.data | length) > 0 and all(.data[]; .actor == $rina)' >/dev/null
 ```
 
-A record of the action `content.read` says that its actor was answered with a version of a question, its right answer with it, or of a passage: read as a question or as a document, in the result of an attempt, as a response to mark, or in the preview of a version; or with the answers of a result, or the right options of the questions answered right least often, whose record names the version of the test they are the key of. It stands for each answer with that version to that actor within the hour after it, though two at the same moment may each leave one, so the trail tells who had seen a question by a given time, and does not count how often. A list, a title, and a description leave none. Rina reads an item, and a record of its version names Rina:
+A record of the action `content.read` says that its actor was answered with a version of a question, its right answer with it, or of a passage: read as a question or as a document, in the result of an attempt, as a response to mark, or in the preview of a version; or with the answers of a result, or the right options of the questions whose keys are to be checked, whose record names the version of the test they are the key of. It stands for each answer with that version to that actor within the hour after it, though two at the same moment may each leave one, so the trail tells who had seen a question by a given time, and does not count how often. A list, a title, and a description leave none. Rina reads an item, and a record of its version names Rina:
 
 ```sh
 item=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=item" | jq --raw-output '.data[0] | "\(.id)/versions/\(.version)"')
@@ -75,6 +75,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Examination closed | `examination.close`, when a request asked for it | `examination.closed`, and `entry.refused` or `entry.completed` for each entry that waits, or is admitted with no open attempt |
 | End of admission | | `entry.refused` for each entry that waits, or is admitted, with no open attempt |
 | Examination rescored | `examination.rescore`, when the kernel accepts it; `examination.annul_item`, of the examination and of the question, for one annulled | `examination.rescored`, when it has ended, with each rescoring so far |
+| Key in doubt said to be right | `examination.confirm_key`, of the examination and of the question | |
 | Cohort scores computed again on request | `examination.compute_cohort_scores` | |
 | Access codes disclosed, or one replaced | `examination.disclose_access_codes`, `entry.replace_access_code` | `entry.refused` when the replacement changed the entry's state |
 | Start code released, the first time or after the loss of the key | `examination.release_start_code` | |

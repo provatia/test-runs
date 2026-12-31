@@ -108,7 +108,7 @@ The assessment platform SHALL record every export of results or of what is held 
 - **THEN** the audit trail holds a `content.export` record naming the author and the test version
 
 ### Requirement: Reading of questions recorded
-Before it answers with a version of a question and its key, or of a passage, the assessment platform SHALL record its actor and that version as `content.read`: for its document, an item of a result, a response to mark, or a stored version previewed; for the answers of a result and the questions least often answered right, the version of the test. One record SHALL stand for both for an hour, but readings at once MAY each leave one. A title, a file, and the author's own write SHALL leave none.
+Before it answers with a version of a question and its key, or of a passage, the assessment platform SHALL record its actor and that version as `content.read`: for its document, an item of a result, a response to mark, or a stored version previewed; for the answers of a result and the questions whose keys are to be checked, the version of the test. One record SHALL stand for both for an hour, but readings at once MAY each leave one. A title, a file, and the author's own write SHALL leave none.
 
 #### Scenario: Question opened
 - **WHEN** the author `stf_02` opens version 3 of a question that `stf_03` wrote, again 20 minutes later, and once more after 2 hours
@@ -131,7 +131,7 @@ Before it answers with a version of a question and its key, or of a passage, the
 - **THEN** the audit trail holds two `content.read` records of them, one naming version 1 of the test and one the version of the question
 
 #### Scenario: Right options read before a release
-- **WHEN** an administrator reads twice within an hour the questions of an examination least often answered right, which name the right option of one, and a staff member holding only the results role reads them
+- **WHEN** an administrator reads twice within an hour the questions of an examination whose keys are to be checked, which name the right option of one, and a staff member holding only the results role reads them
 - **THEN** the audit trail holds one `content.read` record of them, naming the administrator and the version of the test the examination offers
 
 #### Scenario: Responses taken to mark

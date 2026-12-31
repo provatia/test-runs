@@ -11,6 +11,7 @@ use utoipa::ToSchema;
 
 use super::Examination;
 use crate::id::{ExaminationId, OrganizationId};
+use crate::results::annulled_elsewhere::AnnulledElsewhere;
 
 /// How many of the items shared with another examination are named.
 const NAMED: usize = 3;
@@ -36,6 +37,16 @@ pub(crate) struct SharedItems {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, min_items = 1, max_items = 3)]
     titles: Option<Vec<String>>,
+    /// For a draft, how many of the items are annulled there, in a version no
+    /// earlier than that of the draft, so that everyone given one has its
+    /// points.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    annulled: Option<usize>,
+    /// The titles of these, for a request with `content:read`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    annulled_titles: Option<Vec<String>>,
 }
 
 /// The QTI identifiers of the items of `described`.
@@ -67,15 +78,20 @@ pub(crate) async fn insert(
 
 /// The other examinations, published or closed, that can present an item of
 /// `described`, the description of the test version of `examination`: the
-/// [`LISTED`] that open last, the last first, with the titles of the first of
-/// those items where `named`.
+/// [`LISTED`] that open last, the last first, after those in which an item is
+/// annulled, as `annulled` holds them for a draft; with the titles of the first
+/// of those items, and of those annulled, where `named`.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     examination: &Examination,
     described: &ContentDescription,
+    annulled: Option<&[AnnulledElsewhere]>,
     named: bool,
 ) -> Result<Vec<SharedItems>, sqlx::Error> {
     let settings = &examination.settings;
+    let annulled_in: Vec<ExaminationId> = (annulled.into_iter().flatten())
+        .map(|annulment| annulment.examination)
+        .collect();
     let shared: Vec<(ExaminationId, String, bool, i64, Vec<String>)> = sqlx::query_as(
         "SELECT item.examination_id, other.title,
                 (other.test_id, other.test_version) = ($3, $4), count(*),
@@ -85,7 +101,7 @@ pub(crate) async fn list(
          WHERE item.qti_identifier = ANY ($2) AND item.examination_id <> $1
          GROUP BY item.examination_id, other.title, other.test_id, other.test_version,
                   other.opens_at
-         ORDER BY other.opens_at DESC, item.examination_id DESC
+         ORDER BY item.examination_id = ANY ($7) DESC, other.opens_at DESC, item.examination_id DESC
          LIMIT $6",
     )
     .bind(examination.id)
@@ -94,6 +110,7 @@ pub(crate) async fn list(
     .bind(settings.test_version)
     .bind(i32::try_from(NAMED).expect("few items are named"))
     .bind(i64::try_from(LISTED).expect("few examinations are listed"))
+    .bind(annulled_in)
     .fetch_all(transaction)
     .await?;
     let titles: HashMap<&str, &str> = described
@@ -103,15 +120,23 @@ pub(crate) async fn list(
         .collect();
     Ok(shared
         .into_iter()
-        .map(|(other, title, same_test, items, first)| SharedItems {
-            examination: other,
-            title,
-            same_test,
-            items,
-            titles: named.then(|| {
-                let titles = first.iter().map(|item| titles[item.as_str()]);
-                titles.map(str::to_owned).collect()
-            }),
+        .map(|(other, title, same_test, items, first)| {
+            let annulled: Option<Vec<String>> = annulled.map(|annulled| {
+                let there = (annulled.iter()).filter(|annulment| annulment.examination == other);
+                there.map(|annulment| annulment.title.clone()).collect()
+            });
+            SharedItems {
+                examination: other,
+                title,
+                same_test,
+                items,
+                titles: named.then(|| {
+                    let titles = first.iter().map(|item| titles[item.as_str()]);
+                    titles.map(str::to_owned).collect()
+                }),
+                annulled: annulled.as_ref().map(Vec::len),
+                annulled_titles: annulled.filter(|_| named),
+            }
         })
         .collect())
 }

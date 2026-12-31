@@ -52,7 +52,7 @@ test("while a client suspends the attempt, the player shows it suspended, record
   expect(reported).toEqual([]);
 
   await resumeAttempt(attempt);
-  await expect.poll(notices).toEqual([]);
+  await expect.poll(notices).toEqual([ENGLISH.strings.notices.resumed]);
   const resumed = await whenShown(
     element,
     '[data-choice-identifier="ChoiceB"]',

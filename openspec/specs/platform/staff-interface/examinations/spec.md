@@ -36,6 +36,17 @@ Under "Now", the list of examinations SHALL show those open whose candidates ent
 - **WHEN** a staff member opens the list while a practice test that admits automatically, and that candidates have entered, and an examination in a room are open, and nobody waits in either
 - **THEN** the examination in a room stands first and leads to its invigilation, and the practice test stands after it and leads to its results
 
+### Requirement: Keys in doubt of an examination
+Where nobody waits in an open examination that admits automatically, or neither a mark nor a release is awaited of a closed one, and keys of it are in doubt (`specs/platform/results-release` "Key in doubt"), the list of examinations and its own screen SHALL say how many, and SHALL lead to its results, where they are checked. In the list, an open one SHALL stand among those that need someone.
+
+#### Scenario: Key in doubt in a practice test
+- **WHEN** a staff member opens the list while two practice tests that admit automatically are open, and 2 keys of the second are in doubt
+- **THEN** the second stands first, says "The keys of 2 questions may be wrong", and leads to its results
+
+#### Scenario: Key in doubt while an invigilator admits
+- **WHEN** a key is in doubt of an open examination whose invigilator admits, and nobody waits for the moment
+- **THEN** the list says that the key of 1 question may be wrong, and it and the examination's own screen lead to the invigilation
+
 ### Requirement: Codes that nobody has entered
 In the list of examinations and on its own screen, an open examination SHALL lead a staff member who may share its access codes to these before anything else, until one of them was accepted.
 
@@ -437,7 +448,7 @@ Before Publish, the page of a draft SHALL name with its value each setting that 
 - **THEN** the list above Publish says that candidates can end the test only once every question is answered, and that until then it ends at a time limit or when everyone stops, where there is one
 
 ### Requirement: Shared items before the publication
-The page of a draft examination, and the confirmation of its publication, SHALL name each examination that the assessment platform returns as sharing items with it (`specs/platform/examinations` "Items shared with another examination"): one that offers the same version of the same test as such, and any other with the number of those items and, to a staff member who reads the item bank, the titles of the first of them. Where they are 20, it SHALL say that these are the ones that open last.
+The page of a draft examination, and the confirmation of its publication, SHALL name each examination that the assessment platform returns as sharing items with it (`specs/platform/examinations` "Items shared with another examination"): one that offers the same version of the same test as such, and any other with the number of those items and, to a staff member who reads the item bank, the titles of the first of them. Where they are 20, it SHALL say so, and which these are.
 
 #### Scenario: Afternoon examination about to be published
 - **WHEN** an administrator publishes the afternoon examination that shares 2 items with the morning examination
@@ -450,6 +461,13 @@ The page of a draft examination, and the confirmation of its publication, SHALL 
 #### Scenario: Questions that many examinations can show
 - **WHEN** a coordinator opens the page of a draft whose questions 30 other examinations can show
 - **THEN** the page names 20 of them, and says that these open last
+
+### Requirement: Annulled questions before the publication
+Where a question of a draft is annulled in an examination that shares it (`specs/platform/examinations` "Shared items annulled in another examination"), the page of the draft and the confirmation of its publication SHALL say so beside that examination, with the titles of the questions to a staff member who reads the item bank, and that they are to be corrected or exchanged before the publication.
+
+#### Scenario: Question annulled in session A
+- **WHEN** a coordinator opens the page of the draft of session B, which offers the same test as session A, in which "Kinship" was annulled
+- **THEN** the page names "Kinship" as annulled in session A, and says to correct or exchange it before publishing
 
 ### Requirement: Papers of unequal worth before the publication
 The page of a draft examination SHALL say from how many to how many points its candidates' papers are worth, where they differ, and by which sections. It SHALL offer a staff member who may change the draft and write content to score it out of 100, which gives the draft a next version of the test, or, where the test has a later version already or a pass mark in points, opens the change of the test.

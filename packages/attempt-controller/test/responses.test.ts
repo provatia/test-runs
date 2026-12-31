@@ -2,6 +2,7 @@ import {
   type Problem,
   type QtiValue,
   REQUEST_TIMEOUT_MILLISECONDS,
+  type ResponseId,
 } from "@provatia/kernel-client";
 import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
 import { expect, test, vi } from "vitest";
@@ -165,6 +166,70 @@ test("a response held while offline is sent when the attempt is opened again", a
       unreadable: 0,
     });
   } finally {
+    second.close();
+  }
+});
+
+/** player/attempt-controller#Several answers held as the page was closed */
+test("the answers that the device holds are sent in the order in which they were given once the attempt is opened again", async () => {
+  const given = ["R4", "R1", "R6", "R2", "R5", "R3"] as ResponseId[];
+  const kernel = new ScriptedKernel(given);
+  const store = storeForEnvironment("held-in-order");
+  const first = await kernel.open(store);
+  kernel.online = false;
+  for (const response of given) {
+    first.respond(FIRST_ITEM, response, CHOICE_B);
+  }
+  await firstSnapshot(first, ({ saves }) =>
+    given.every((response) => saves[response] === "held"),
+  );
+  first.close();
+
+  kernel.online = true;
+  const second = await kernel.open(store);
+  try {
+    await firstSnapshot(second, ({ isHolding }) => !isHolding);
+    expect(
+      kernel.received.flatMap(({ responses }) => Object.keys(responses)),
+    ).toEqual(given);
+  } finally {
+    second.close();
+  }
+});
+
+/** player/attempt-controller#Page opened while another writes an answer */
+test("a page that opens the attempt as another writes an answer to the device shows it, and the kernel records it once", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("still-writing");
+  const written = Promise.withResolvers<undefined>();
+  const first = await kernel.open({
+    ...store,
+    put: async (save) => {
+      await store.put(save);
+      await written.promise;
+    },
+  });
+  first.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+  const { attempt } = first.snapshot;
+  await expect
+    .poll(async () => (await store.list(attempt)).saves)
+    .toHaveLength(1);
+  const second = await kernel.open(store);
+  written.resolve(undefined);
+  try {
+    for (const page of [first, second]) {
+      const { responses, refusals } = await firstSnapshot(
+        page,
+        ({ isHolding }) => !isHolding,
+      );
+      expect(responses).toEqual({ RESPONSE: CHOICE_B });
+      expect(refusals).toEqual([]);
+    }
+    expect(new Set(kernel.received.map(({ save }) => save)).size).toBe(1);
+    expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_B });
+    expect((await store.list(attempt)).saves).toEqual([]);
+  } finally {
+    first.close();
     second.close();
   }
 });

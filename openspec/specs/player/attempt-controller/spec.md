@@ -88,6 +88,13 @@ The attempt controller SHALL store a response durably on the device, in the devi
 - **WHEN** a candidate answers the item on screen while offline, the attempt controller reports the response as held, and the device loses its power
 - **THEN** the response is still on the device once it has power again
 
+### Requirement: Response given as the page is left
+The attempt controller SHALL hold on the device a response given as its page is left, though the page ends before the device's store has answered (`specs/player/rendering` "What is typed is given before it can be lost").
+
+#### Scenario: Page that ends before its store answers
+- **WHEN** a response is given and the page is gone before the store has taken it
+- **THEN** the attempt, opened there again, sends the response
+
 ### Requirement: Store that fails
 A store that fails, or does not answer within 5 seconds, SHALL NOT stop the sending of responses: the attempt controller exposes the failure and sends from memory. It SHALL NOT wait for a store that did not answer in time again until that store answers.
 
@@ -117,6 +124,14 @@ The attempt controller SHALL send the answers held in the order in which the can
 #### Scenario: Connection drops
 - **WHEN** the connection drops after the candidate answers the item on screen
 - **THEN** the attempt controller reports the response as held, and as saved once the connection returns
+
+#### Scenario: Several answers held as the page was closed
+- **WHEN** a candidate answers six questions while offline, closes the browser, and opens the attempt on the same device with a connection
+- **THEN** the kernel receives the six answers in the order in which they were given
+
+#### Scenario: Page opened while another writes an answer
+- **WHEN** the attempt is opened in a second page in the moment in which the first writes an answer to the device
+- **THEN** both pages show the answer as saved, and the kernel has recorded it once
 
 #### Scenario: Two questions answered while offline
 - **WHEN** the device holds two versions of the answer to each of two items, and the connection returns

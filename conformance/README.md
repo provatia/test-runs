@@ -411,7 +411,7 @@ A fixture counts at the lowest level that requires every feature it carries, and
 
 `report` writes the same report of a player's verdicts on the rendering fixtures. The rendering fixtures' run writes the verdicts with the reporter `packages/player-components/test/rendering/conformance-verdicts.ts`, beside Vitest's default reporter, which shows each failure in full: a line for each rendering fixture, as passed, or as failed with the first line of the first failure of its tests in any modality.
 
-CI writes both reports of Provatia's own, and fails unless every fixture passed. That is not the whole of the Advanced level, which Provatia does not claim: the level requires `I-19`, the shared interaction vocabulary, in full, and the player leaves out what [Shared vocabulary](../docs/player.md#shared-vocabulary) names, each with its reason. No fixture asks for it. Nor does one show the labels of choices, such as those of `qti-labels-upper-alpha`: a browser draws them from a CSS counter, and tells no page their text.
+CI writes both reports of Provatia's own, and fails unless every fixture passed. That is not the whole of the Advanced level, which Provatia does not claim: the level requires `I-19`, the shared interaction vocabulary, in full, and the player leaves out what [Shared vocabulary](../docs/player.md#shared-vocabulary) names, each with its reason. No fixture asks for it, nor for the labels of choices, such as those of `qti-labels-upper-alpha`.
 
 `S-0`, which the Basic level requires, counts at the Advanced one, since a section document reaches a session through a reference, `S-9`. `P-7`, which the Advanced level requires, counts at none, since the fields of its metadata are elective, `M-1` to `M-10`.
 

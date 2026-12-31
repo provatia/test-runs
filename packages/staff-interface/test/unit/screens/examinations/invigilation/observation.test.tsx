@@ -20,6 +20,7 @@ import {
   shownAt,
   shownClock,
   shownEnd,
+  shownRemaining,
 } from "../../../../../src/time/shown.ts";
 import { Toasts } from "../../../../../src/toast.tsx";
 import {
@@ -502,6 +503,28 @@ test("whoever watches over one room reads its name and hours, and then where its
       words.allHereFinished,
       "/examinations/exm_1/report?room=Bandung+2",
     ],
+    // The hours are past, and somebody is still in the room.
+    [
+      16,
+      "Bandung 2",
+      { ...finished, cut_off: 1 },
+      words.needYou(1).join(" "),
+      null,
+    ],
+    [
+      16,
+      "Bandung 2",
+      { ...finished, suspended: 1 },
+      words.needYou(1).join(" "),
+      null,
+    ],
+    [
+      16,
+      "Bandung 2",
+      { ...finished, writing: 1, not_started: 1 },
+      words.notStarted(1),
+      null,
+    ],
     [13, null, counted(0), words.nobodyYours, null],
   ] as const) {
     vi.setSystemTime(at(hour));
@@ -631,7 +654,11 @@ test.each([
       path === "/v1/examinations/exm_1"
         ? { id: "exm_1", title: "Mars", state: "published", rooms: [] }
         : path.includes("/observation/counts")
-          ? { ...counted(0, 28), ...standing }
+          ? {
+              ...counted(0, 28),
+              longest_remaining_seconds: 4_210,
+              ...standing,
+            }
           : { data: [] },
     );
     const { host } = showScreen(
@@ -646,6 +673,7 @@ test.each([
       .toBe(named === undefined ? words.allIsWell : words[named](1));
     // Highlighted is only what needs the invigilator.
     expect(host.querySelector("h1 mark")).toBeNull();
+    expect(host.textContent).toContain(words.longest(shownRemaining(4_210)));
   },
 );
 

@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use provatia_qti::{
     AdaptiveSection, AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest,
     BaseType, Cardinality, ContextVariable, Description, DocumentKind, ExternalScored, Identifier,
-    InteractionKind, NavigationMode, PartStructure, SectionStructure, SectionsDescription,
+    InteractionKind, NavigationMode, PartStructure, Penalty, SectionStructure, SectionsDescription,
     SubmissionMode, TestStructure, TimeLimitsDescription, View, Views,
 };
 
@@ -61,8 +61,14 @@ fn identifiers(first: usize, count: usize) -> Vec<Identifier> {
         .collect()
 }
 
+/// That of items whose documents are not given.
+const NOT_GIVEN: Option<Penalty> = Some(Penalty {
+    is_shown: false,
+    spares_blanks: false,
+});
+
 /// A section at `depth` without a time limit of its own, holding
-/// `count` item references numbered from `first`.
+/// `count` item references numbered from `first`, whose items are not given.
 fn untimed(
     identifier: &'static str,
     depth: usize,
@@ -72,9 +78,11 @@ fn untimed(
         depth,
         identifier: Identifier::from_static(identifier),
         title: identifier.to_owned(),
+        visible: true,
         time_limits: TimeLimitsDescription::default(),
         item_references: identifiers(first, count),
         presented: None,
+        penalty: NOT_GIVEN,
     }
 }
 
@@ -144,17 +152,81 @@ fn a_section_that_selects_is_described_with_what_it_holds_and_presents() {
         depth: 0,
         identifier: Identifier::from_static("PM"),
         title: "Penalaran Matematika".to_owned(),
+        visible: true,
         time_limits: TimeLimitsDescription {
             minimum_seconds: Some(60.0),
             maximum_seconds: Some(2550.0),
         },
         item_references: identifiers(3, 40),
         presented: Some(20),
+        penalty: NOT_GIVEN,
+    };
+    let inner = SectionStructure {
+        visible: false,
+        ..untimed("INNER", 1, (1, 2))
     };
     assert_eq!(
         structure(&description).parts[0].sections,
-        [described, untimed("INNER", 1, (1, 2))],
+        [described, inner],
         "a section document that is not given is left out"
+    );
+}
+
+/// qti/content-inspection#Section in which a wrong answer costs points
+/// qti/content-inspection#Section that also holds rules that do not show their cost
+#[test]
+fn a_section_says_that_a_wrong_answer_to_an_item_it_holds_itself_takes_points() {
+    let item = |wrong: &str| {
+        AssessmentItem::read(&format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-mapping default-value="{wrong}"><qti-map-entry map-key="A" mapped-value="4"/></qti-mapping></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml"/></qti-assessment-item>"#
+        ))
+        .expect("the item reads")
+        .describe()
+    };
+    let (costing, plain) = (item("-1"), item("0"));
+    let unsparing = Description {
+        kind: DocumentKind::Item(
+            1,
+            Some(Penalty {
+                is_shown: false,
+                spares_blanks: false,
+            }),
+        ),
+        ..costing.clone()
+    };
+    let section = |identifier: &str, held: &str| {
+        format!(
+            r#"<qti-assessment-section identifier="{identifier}" title="{identifier}" visible="true">{held}</qti-assessment-section>"#
+        )
+    };
+    let outer = section("INNER", &item_refs(1, 1)) + &item_refs(2, 1);
+    let last = section("LAST", &item_refs(3, 3)) + &section("MISSING", &item_refs(6, 1));
+    let test = test(&(section("OUTER", &outer) + &last));
+    let description = test.describe(
+        |_, href| match href {
+            "items/1.xml" | "items/3.xml" => Some(&costing),
+            "items/4.xml" => Some(&unsparing),
+            "items/6.xml" => None,
+            _ => Some(&plain),
+        },
+        |_, _| None,
+    );
+    let sections = structure(&description).parts[0].sections.iter();
+    let penalties = sections.map(|section| (section.identifier.as_str(), section.penalty));
+    let penalty = |is_shown, spares_blanks| {
+        Some(Penalty {
+            is_shown,
+            spares_blanks,
+        })
+    };
+    assert_eq!(
+        penalties.collect::<Vec<_>>(),
+        [
+            ("OUTER", None),
+            ("INNER", penalty(true, true)),
+            ("LAST", penalty(false, false)),
+            ("MISSING", penalty(false, false)),
+        ]
     );
 }
 
@@ -683,7 +755,10 @@ fn an_items_description_is_of_the_item_kind() {
     );
     assert_eq!(
         (support::kinds(&description), description.kind),
-        (vec![InteractionKind::TextEntry], DocumentKind::Item(1))
+        (
+            vec![InteractionKind::TextEntry],
+            DocumentKind::Item(1, None)
+        )
     );
 }
 
