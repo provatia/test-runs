@@ -11,10 +11,13 @@ provatia_api::named_values! {
     pub enum Method("a method of a cohort score", "How a cohort score is computed.") {
         /// The source outcome standardised over the cohort.
         Standardised = "standardised",
-        /// The ability a two-parameter logistic model estimates from the
-        /// attempt's own answers and the items' parameters. An item left
-        /// without an answer counts as answered wrong, and one the attempt
-        /// was not given for nothing.
+        /// The ability from -4 to 4 that a two-parameter logistic model finds
+        /// likeliest, before which abilities are normally distributed around 0
+        /// with the standard deviation 1: the mode of the posterior. The model
+        /// has no constant 1.702 beside the discrimination, so that one
+        /// calibrated with it is stated times 1.702. An item is right at its
+        /// greatest score, and wrong below it and without an answer. One that
+        /// the attempt was not given, or that is annulled, counts for nothing.
         Irt2pl = "irt_2pl",
     }
 }

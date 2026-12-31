@@ -66,6 +66,35 @@ test("the examinations a candidate may be moved to are told apart by when they o
   expect(options()[1]).toContain(EXAMINATIONS.examinations.isDraft);
 });
 
+/** platform/staff-interface/examinations#Taken ill in a tryout of UTBK */
+test("the move says that standardised scores there do not compare with those here", async () => {
+  const said = async (method: "irt_2pl" | "standardised") => {
+    answerRequests((path) =>
+      path.includes("/entries/")
+        ? absentEntry("Ani")
+        : path.includes("state=")
+          ? { data: [] }
+          : {
+              ...DRAFT,
+              cohort_scores: [
+                {
+                  target: "PU_STD",
+                  method,
+                  mean: 500,
+                  standard_deviation: 100,
+                },
+              ],
+            },
+    );
+    const host = showMove();
+    await expect.poll(() => host.textContent).toContain(WORDS.noneToMoveTo);
+    return host.textContent;
+  };
+  const words = EXAMINATIONS.examinations.comparedElsewhere;
+  expect(await said("standardised")).toContain(words);
+  expect(await said("irt_2pl")).not.toContain(words);
+});
+
 /**
  * platform/staff-interface/examinations#Code of a moved candidate
  * platform/staff-interface/examinations#Room that nobody is in yet

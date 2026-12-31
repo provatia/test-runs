@@ -189,6 +189,30 @@ test("a press as the next question comes a second after Next chooses nothing the
     .toBe(true);
 });
 
+/** player/shell#Next pressed again as a move is answered late */
+test("a press on Next as the next question comes a second after the one before stays at that question, and a later one goes on", async () => {
+  interceptRequests(
+    ({ url }) => url.endsWith("/moves"),
+    async (send) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return send();
+    },
+  );
+  const element = await openPlayer(PLANETS);
+  const pressNext = async () =>
+    (await whenShown(element, '[part="next"]')).click();
+  const prompt = () => textOf(element, '[slot="prompt"]');
+  await pressNext();
+  await expect
+    .poll(prompt, { interval: 20 })
+    .toBe("Which planet is the largest?");
+  await pressNext();
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  expect(prompt()).toBe("Which planet is the largest?");
+  await pressNext();
+  await expect.poll(prompt).not.toBe("Which planet is the largest?");
+});
+
 /** player/shell#Next asked for as the time of a question ends */
 test(
   "Next pressed at a question whose time ends before its answer is read passes over no other question",
