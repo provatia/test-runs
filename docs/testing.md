@@ -231,4 +231,4 @@ A test or a check compares each with what its command writes:
 | `docs/platform-api/openapi.json` | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json` |
 | The screenshots of a gallery, `packages/*/test/gallery/screenshots/` | `scripts/test-gallery.sh packages/<package> --update-snapshots`, after looking at what changed |
 | The pictures of an interface's pages, `packages/*/test/pictures/screenshots/` | `scripts/test-gallery.sh packages/<package> --config test/pictures --update-snapshots`, after looking at what changed |
-| `content/sample/`, and the media of the fixtures | `pnpm generate-sample-items`, and `pnpm generate-media` |
+| The media and the modules of `content/sample/`, and the media of the fixtures | `pnpm copy-sample-files`, and `pnpm generate-media` |

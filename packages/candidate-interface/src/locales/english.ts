@@ -24,12 +24,30 @@ export const ENGLISH = {
     explanation:
       "Your code was replaced, or entered again in another tab or on another device, so this page no longer shows your examination. If that was not you, tell whoever gave you the code now.",
   },
+  /** Of the score board, where the examination has one. */
+  scoreBoard: {
+    /** On the start page, before the address of the board. */
+    told: (number: string) =>
+      `Your entry number is ${number}. Once your result is released, the number and your scores appear on a public score board, without your name. Anyone with its address can read it:`,
+    /** On the end and result pages, with the link to the board. */
+    yourNumber: (number: string) => `Your entry number: ${number}`,
+    toBoard: "Open the score board",
+  },
+  /** Over the page of an entry in whose tab another code was opened. */
+  otherCode: {
+    title: (name: string) => `${name} is using this page`,
+    explanation:
+      "To go in with another code, close this tab first, and then open that code again.",
+    goOn: (name: string) => `Go on as ${name}`,
+  },
   closed: {
     title: "This examination is closed",
     notReleased:
       "The results are not released yet. Enter the same code again later.",
     notShown:
       "Its results are not shown here. Whoever gave you the code will tell you yours.",
+    notTaken:
+      "Nobody took it with this code, so there is no result. Ask whoever gave you the code what you can do now.",
   },
   attempt: {
     title: "Your examination",
@@ -39,7 +57,7 @@ export const ENGLISH = {
   waiting: {
     /** The title of the browser's tab. */
     title: "Waiting to start",
-    heading: (name: string) => `You are in, ${name}.`,
+    heading: (name: string) => `Wait to be let in, ${name}.`,
     explanation:
       "Your invigilator will let you in soon, and then you press Start.",
     /** The explanation to a candidate whose attempt goes on. */
@@ -58,6 +76,8 @@ export const ENGLISH = {
   },
   start: {
     heading: (name: string) => `You may start, ${name}.`,
+    /** While the examination is suspended. */
+    suspendedHeading: (name: string) => `Please wait, ${name}.`,
     /** Starts the attempt, and names the page in the browser's tab. */
     start: "Start",
     /** Why a press of Start did not start the attempt, by its reason. */
@@ -65,7 +85,8 @@ export const ENGLISH = {
       "It could not start. Tell your invigilator, then press Start again.",
     nothingPresented:
       "No part of this examination is open for you. Tell your invigilator, then press Start again.",
-    suspended: "The examination is paused. Press Start once it goes on.",
+    suspended:
+      "The examination is paused. This page tells you when it goes on. Then press Start.",
     startCodeWrong:
       "This start code is not the one announced. Check it, or ask your invigilator.",
     startCodeNotReleased:

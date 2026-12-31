@@ -41,6 +41,19 @@ type Shown =
     }
   | { readonly kind: "found"; readonly report: LookedUpReport };
 
+/**
+ * What the address of the page holds after `/reports/`, as it stands where it
+ * cannot be decoded; empty for another path.
+ */
+function addressed(): string {
+  const [, typed = ""] = location.pathname.split(REPORTS);
+  try {
+    return decodeURIComponent(typed);
+  } catch {
+    return typed;
+  }
+}
+
 /** Whether `report` is issued, or since when it is withdrawn. */
 function stateOf(report: LookedUpReport, language: Language): string {
   const words = REPORT_STRINGS[language].lookUp;
@@ -97,12 +110,8 @@ class ProvatiaReportLookup extends LitElement {
 
   declare shown: Shown;
 
-  /** The number the page was opened with, after `/reports/`. */
-  readonly #openedWith = decodeURIComponent(
-    location.pathname.slice(
-      location.pathname.indexOf(REPORTS) + REPORTS.length,
-    ),
-  );
+  /** The number the page was opened with. */
+  readonly #openedWith = addressed();
 
   /** The language of the page. */
   readonly #language = new PageLanguage(

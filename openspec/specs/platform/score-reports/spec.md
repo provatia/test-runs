@@ -189,7 +189,7 @@ The assessment platform SHALL return, to a request that names a report's number 
 - **THEN** it holds no reference, access code, candidate identifier, attempt identifier, photo, response, rank, or outcome the report does not show
 
 #### Scenario: Lookup page without a number
-- **WHEN** a person opens `/reports/`, types a report's number with the keyboard alone, and confirms it
+- **WHEN** a person opens `/reports/`, or the page by the address of its file, finds the field empty, types a report's number with the keyboard alone, and confirms it
 - **THEN** the page shows the report of that number, as the address in its QR code does
 
 #### Scenario: Number of no report
@@ -333,7 +333,11 @@ The lookup page SHALL conform to WCAG 2.2 level AA, SHALL be operable with a key
 - **THEN** the screen reader announces whether the report is issued, then each outcome with its label, value, and maximum
 
 ### Requirement: Language of the lookup page
-The lookup page SHALL take its strings from the locale chosen in its tab (`specs/platform/candidate-interface` "Language chosen by the candidate"), otherwise from the first the browser prefers, otherwise from English, and SHALL stand the text that staff write and the candidate's name in elements whose language is stated as unknown, by an empty `lang` attribute.
+The lookup page SHALL take its strings from the locale chosen in its tab (`specs/platform/candidate-interface` "Language chosen by the candidate"), otherwise from the first the browser prefers, otherwise from English, and SHALL stand the text that staff write and the candidate's name in elements whose language is stated as unknown, by an empty `lang` attribute. It SHALL ask the browser to offer no translation, after which a result might not show.
+
+#### Scenario: Lookup in a browser set to French
+- **WHEN** a person whose browser prefers French alone opens the lookup page
+- **THEN** the page is English, and the browser offers no translation of it
 
 #### Scenario: Lookup in Indonesian
 - **WHEN** a person whose browser prefers Indonesian looks up a report of the examination titled "Tryout SKD 3"
