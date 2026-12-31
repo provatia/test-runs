@@ -348,7 +348,16 @@ async fn a_start_after_the_end_of_admission_is_refused_and_starts_no_attempt() {
     assert_eq!(published.attempts(None).await, []);
 }
 
+/// Whether the entry of `token` reads that its examination is suspended.
+async fn is_told_suspended(published: &Published, token: &str) -> bool {
+    let read = published
+        .as_candidate(Method::GET, "/v1/entry", token)
+        .await;
+    read.json::<Value>()["examination_suspended"] == true
+}
+
 /// platform/admission#Start during a suspension of the examination
+/// platform/admission#Examination suspended before the start
 #[tokio::test]
 async fn a_start_during_a_suspension_is_refused_until_the_resumption() {
     let files = timed_package(1..=2, 5400);
@@ -366,8 +375,10 @@ async fn a_start_during_a_suspension_is_refused_until_the_resumption() {
 
     assert_eq!(refused.status(), StatusCode::CONFLICT);
     assert_eq!(refused.json::<Value>()["code"], "examination_suspended");
+    assert!(is_told_suspended(&published, &token).await);
     assert_eq!(published.attempts(None).await, [AttemptState::Suspended]);
     assert_eq!(published.act("resumption").await.status(), StatusCode::OK);
+    assert!(!is_told_suspended(&published, &token).await);
     let started = published.start(&token).await;
     assert_eq!(started.status(), StatusCode::OK, "{}", started.text());
     let access: Value = started.json();

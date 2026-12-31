@@ -558,7 +558,7 @@ test("text that gives no answer is told as not saved, keeps the candidate at the
   await expect.poll(() => focusedElement()?.getAttribute("part")).toBe("item");
   expect(moves()).toEqual([]);
   expect(textOf(player, '[slot="messages"]')).toBe(
-    ENGLISH.strings.answer.notWhole,
+    ENGLISH.strings.answer.notWhole("1500"),
   );
   expect(status()).toBe(ENGLISH.strings.save.unsaved);
   const leave = new Event("beforeunload", { cancelable: true });

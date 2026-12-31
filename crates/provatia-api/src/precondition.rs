@@ -134,9 +134,9 @@ impl IfMatch {
     }
 
     /// Refuses unless the request's `If-Match` names `current`, the tag of
-    /// the resource as it is now; with `precondition_required` when it has
-    /// none. A weak tag names none, as strong comparison has it (RFC 9110,
-    /// section 8.8.3.2).
+    /// the resource as it is now, or is `*`, which names any; with
+    /// `precondition_required` when it has none. A weak tag names none, as
+    /// strong comparison has it (RFC 9110, section 8.8.3.2).
     ///
     /// # Errors
     ///

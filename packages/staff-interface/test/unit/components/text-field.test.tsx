@@ -1,7 +1,9 @@
+import "@provatia/tokens/tokens.css";
 import { useState } from "react";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import "../../../src/components/components.css";
 import { TextField } from "../../../src/components/text-field.tsx";
 import { showScreen } from "../../support.tsx";
 
@@ -59,6 +61,20 @@ test("Enter breaks the line in a field of several lines, and submits the form of
   one.querySelector("input")?.focus();
   await userEvent.keyboard("A telephone{Enter}");
   expect(submitted).toBe(1);
+});
+
+test("a field of a number is as wide as what is typed, also one that may go below 0", () => {
+  const widthOf = (field: Partial<Parameters<typeof TextField>[0]>) => {
+    const { host } = showScreen(
+      <TextField label="Score" value="-1234.5678" {...field} />,
+    );
+    return host.querySelector("input")?.getBoundingClientRect().width;
+  };
+  const width = widthOf({ inputMode: "decimal" });
+  expect(widthOf({ inputMode: "numeric" })).toBe(width);
+  expect(widthOf({ inputMode: "text" })).toBe(width);
+  expect(widthOf({ inputMode: "text", value: "-1" })).toBeLessThan(width ?? 0);
+  expect(widthOf({})).toBeGreaterThan(width ?? Infinity);
 });
 
 /** platform/staff-interface/accessibility#Required field left to fill in */

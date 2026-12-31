@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 
 import { ChoiceGroup, type ChoiceGroupProps } from "./choice.tsx";
 
-/** The properties of a radio group. */
 interface RadioGroupProps<
   Value extends string,
 > extends ChoiceGroupProps<Value> {
@@ -17,7 +16,6 @@ interface RadioGroupProps<
   readonly onChange?: (value: Value) => void;
 }
 
-/** A radio group. */
 export function RadioGroup<Value extends string>({
   value,
   onChange,

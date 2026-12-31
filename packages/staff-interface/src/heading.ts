@@ -5,7 +5,6 @@
  */
 import { moveFocus } from "@provatia/tokens/presses";
 
-/** Whether the page has shown another screen than the one it loaded with. */
 let moved = false;
 
 /**

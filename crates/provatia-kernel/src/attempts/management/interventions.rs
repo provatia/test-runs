@@ -188,13 +188,15 @@ pub(crate) async fn resume(
 #[derive(Debug, ToSchema)]
 struct GrantTime {
     /// The QTI identifier of the timed unit: the test, a test part, a
-    /// section, or an item reference with a maximum time. Where the test
-    /// shares its identifier with one of these, both take the time.
+    /// section, or an item reference with a maximum time, or a scheduled test
+    /// part. Where the test shares its identifier with one of these, both take
+    /// the time.
     #[schema(value_type = String, min_length = 1, max_length = 1024)]
     unit: Identifier,
-    /// The seconds added to the unit's maximum time, from 1 to 86,400: a day,
-    /// so that a mistyped number does not extend an examination by years. A
-    /// longer extension takes several requests.
+    /// The seconds added to the unit's maximum time, or to the close of a
+    /// scheduled test part, from 1 to 86,400: a day, so that a mistyped number
+    /// does not extend an examination by years. A longer extension takes
+    /// several requests.
     #[schema(minimum = 1, maximum = 86_400)]
     seconds: i32,
 }
@@ -219,9 +221,9 @@ impl GrantTime {
     operation_id = "grant_time",
     tag = "attempts",
     summary = "Grant time",
-    description = "Adds time to the maximum time of one timed unit of the open attempt, in progress or suspended, on \
-                   top of any granted before. A unit that has ended, that the candidate has left for good, or that \
-                   the attempt does not present is granted none. A grant after which the unit's time would end \
+    description = "Adds time to the maximum time of one timed unit of the open attempt, in progress or suspended, or \
+                   to the close of a scheduled test part, on top of any granted before. A unit that has ended, that \
+                   the candidate has left for good, or that the attempt does not present is granted none. A grant after which the unit's time would end \
                    past the end of the year 9999, counted from now with the time left in a unit the candidate is in \
                    and with the whole maximum time of one the candidate is not in, is refused.",
     params(
@@ -232,7 +234,7 @@ impl GrantTime {
     responses(
         (status = 200, description = "The attempt, with the time it now has left, or as it stands for a repeated request", body = Attempt),
         (status = 409, description = "The attempt is completed, or the candidate has no time in the unit any more: `attempt_not_in_progress`, `timed_unit_ended`"),
-        (status = 422, description = "The body is invalid, the unit is no timed unit of the test with a maximum time, or its time would end past the end of the year 9999: `invalid_request`"),
+        (status = 422, description = "The body is invalid, the unit is none of the test with a maximum time or a scheduled close, or its time would end past the end of the year 9999: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),

@@ -4,6 +4,8 @@ import type { RecordingStrings } from "./locale.js";
 export const INDONESIAN_RECORDING: RecordingStrings = {
   asking:
     "Jawaban Anda direkam dengan mikrofon. Izinkan saat browser meminta; perekaman dimulai setelah waktu persiapan.",
+  askingUnprepared:
+    "Jawaban Anda direkam dengan mikrofon. Tidak ada waktu persiapan: bersiaplah untuk berbicara, lalu izinkan mikrofon saat browser meminta.",
   impossible:
     "Halaman ini tidak dapat merekam jawaban Anda. Lanjutkan saja, dan beri tahu pemberi tes.",
   refused:
@@ -13,6 +15,8 @@ export const INDONESIAN_RECORDING: RecordingStrings = {
   askAgain: "Minta lagi",
   listening:
     "Dengarkan dahulu. Waktu persiapan dimulai setelah rekaman selesai.",
+  listeningUnprepared:
+    "Dengarkan dahulu. Tidak ada waktu persiapan: bicaralah begitu rekaman selesai.",
   preparing: (seconds) =>
     `Siapkan jawaban Anda. Perekaman dimulai dalam ${String(seconds)} detik.`,
   recording: (seconds) =>

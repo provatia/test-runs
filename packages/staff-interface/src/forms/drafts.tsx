@@ -175,7 +175,6 @@ export function useSentDraft<Value>(
   return { draft, setDraft, isSaving, save };
 }
 
-/** How a draft is saved. */
 interface Saving<Value, Stored> {
   /**
    * What the draft `draft`, which is whole, is saved with: a `POST`, or, with

@@ -39,7 +39,6 @@ const ENTRY_STANDINGS = [
   "withdrawn",
 ] as const;
 
-/** Where an entry stands. */
 export type EntryStanding = (typeof ENTRY_STANDINGS)[number];
 
 /** How many entries `counts` counts, wherever they stand. */

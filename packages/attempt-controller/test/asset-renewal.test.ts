@@ -1,16 +1,18 @@
 import { expect, test, vi } from "vitest";
 
-import { type Snapshot } from "../src/index.ts";
+import { AttemptController, type Snapshot } from "../src/index.ts";
 import { pass } from "./clock.ts";
 import { storeForEnvironment } from "./environment.ts";
 import { firstSnapshot } from "./first-snapshot.ts";
 import { CHOICE_B } from "./given-responses.ts";
 import { pauses, takeWholePauses } from "./retries.ts";
 import {
+  CANDIDATE_SESSION_TOKEN,
   FIRST_ITEM,
   itemRetrievals,
   RESPONSE,
   ScriptedKernel,
+  SECOND_ITEM,
 } from "./scripted-kernel.ts";
 
 takeWholePauses();
@@ -95,6 +97,88 @@ test("a retrieval of the item on screen that the kernel fails is sent again afte
       1000, 2000, 4000, 8000, 16_000,
     ]);
     await firstSnapshot(controller, (snapshot) => shownGrant(snapshot, 7));
+  } finally {
+    controller.close();
+  }
+});
+
+/**
+ * The attempt of `kernel`, on a page whose store is named `name`, and the
+ * stand-in that answers the retrievals of its item once `isEarlier` is set: it
+ * has the attempt as it was at first, as from a backup.
+ */
+async function openBesideEarlier(kernel: ScriptedKernel, name: string) {
+  kernel.endsWaits = true;
+  const kernels = { earlier: new ScriptedKernel(), isEarlier: false };
+  const { earlier } = kernels;
+  const controller = await AttemptController.open(
+    {
+      baseUrl: "https://kernel.example",
+      candidateSessionToken: CANDIDATE_SESSION_TOKEN,
+      fetch: (input, init) => {
+        if (!kernels.isEarlier || !new Request(input).url.endsWith("/item")) {
+          return kernel.fetch(input, init);
+        }
+        // Asked without a pause, it would answer without an end.
+        return earlier.retrievedAt.length < 20
+          ? earlier.fetch(input, init)
+          : new Promise(() => undefined);
+      },
+    },
+    { store: storeForEnvironment(name) },
+  );
+  return { controller, kernels };
+}
+
+/** player/attempt-controller#Kernel that went back to a backup */
+test("an item older than the state that the kernel told of is retrieved again after pauses of 1, 2, 4, 8, 16, and 30 seconds", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  const { controller, kernels } = await openBesideEarlier(
+    kernel,
+    "renewal-earlier",
+  );
+  try {
+    await controller.navigate({ move: "next" });
+    kernels.isEarlier = true;
+    await pass(1_800_000 + 61_000);
+    expect(pauses(kernels.earlier.retrievedAt)).toEqual([
+      1000, 2000, 4000, 8000, 16_000, 30_000,
+    ]);
+    expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
+    kernels.isEarlier = false;
+    await pass(30_000);
+    await firstSnapshot(controller, (snapshot) => shownGrant(snapshot, 2));
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Newer state than the one waited for */
+test("a newer state ends the pause before the next retrieval of an item that was older, and the pauses begin anew", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  const { controller, kernels } = await openBesideEarlier(
+    kernel,
+    "renewal-newer",
+  );
+  try {
+    kernels.isEarlier = true;
+    kernel.move(SECOND_ITEM, "time_limit_elapsed");
+    // Five pauses, and nine of the 30 seconds of the sixth.
+    await pass(40_000);
+    expect(pauses(kernels.earlier.retrievedAt)).toEqual([
+      1000, 2000, 4000, 8000, 16_000,
+    ]);
+    kernel.closeItem();
+    await pass(3000);
+    expect(pauses(kernels.earlier.retrievedAt).slice(5)).toEqual([
+      9000, 1000, 2000,
+    ]);
+    kernels.isEarlier = false;
+    kernel.grant([]);
+    await pass(0);
+    expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
   } finally {
     controller.close();
   }

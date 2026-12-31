@@ -429,7 +429,7 @@ Invigilators, coordinators, and administrators. A candidate is registered once, 
 | Store the photos of a class, where photos are held | Name each file after its candidate's number, such as `2027-0042.jpg`. **Candidates** › **Photos** › **Choose photos** takes up to 500 at once. The page shows each face above a name, and names each file it leaves out, with the reason. Compare them, then press **Store … photos**. Back on the first page, **Without a photo** names those in an examination that is not closed yet who still have none |
 | Store one photo, or remove it | Open the candidate. Under **Photo**, press **Choose a photo**, then **Store the photo**, or **Remove the photo** |
 | Give a person a copy of what is held about them, as an administrator | Open the candidate, and press **More** › **Download everything about them**. The ZIP file holds their name, their photo, their needs, what happened in each examination, and their answers, marks, results, and uploaded files. The results of an examination are in it once they are released. Read it before you hand it over: the comments of markers and the reasons of staff are in it too |
-| Erase a candidate, as an administrator | Open the candidate, press **Erase everything about them**, and confirm. Their answers, marks, and results go too |
+| Erase a candidate, as an administrator | Open the candidate, press **More** › **Erase everything about them**, and confirm. Their photo, their access codes, what was written down about them, and their answers, marks, results, and score reports go too, and a test they have open ends without a result |
 
 ### Enter a list of candidates
 
@@ -683,7 +683,7 @@ Additional time, the parts that a candidate chose, and a score from elsewhere go
 Markers, while responses wait. A marker sees no candidate's name.
 
 1. On **Marking**, press **Mark** beside the examination. Or press the examination's name there, which lists each question with how many are left.
-2. The first response opens: the question, the answer, and the rubric, under "Marking guide". Recorded answers have **Play** and **Pause**.
+2. The first response opens: the question, the answer, and the **Guide for markers**. Recorded answers have **Play** and **Pause**.
 3. Press the mark, or type its key, or enter it under **Your mark**. **Comment** adds why, and says when the candidate reads it: with their result, or only if they ask for their data.
 4. Press **Record …**, or Enter. The next response opens by itself.
 
@@ -766,7 +766,7 @@ The first pages list whoever has no report, with the reason, such as "Not releas
 Press a candidate's name. The page answers a candidate who asks about their score, from the top down:
 
 1. **What the candidate reads**: their scores, each with its greatest value, and their rank, where candidates read it. A score that is still awaited says so.
-2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the exam stands beside the end, when it came into the result. A mark that its marker changed says that it does not count.
+2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test. A score you entered before the examination stands beside the end, when it came into the result. A mark that its marker changed says that it does not count.
 3. **Questions**: each with the answer given, the right one, and its points. A question the candidate never opened stands there too, so that the points add up. Where the test weighs its questions, as IELTS Writing counts Task 2 twice, they stand here before that. Press a question to see it as the candidate saw it.
 
 Where the examination issues score reports, **Download the score report** beside the name saves the one the candidate holds, to print it.
@@ -841,7 +841,7 @@ Some imported questions keep an old score, and so does [what a CAT engine comput
 
 #### When a score comes from a CAT engine
 
-In an adaptive test, the CAT engine computes a score such as an ability from the answers as they are scored at the exam. When you correct a key or give everyone the points of a question, the points of that question change, and the ability does not. Whoever answered the question otherwise than the old key said may have passed or failed by it.
+In an adaptive test, the CAT engine computes a score such as an ability from the answers as they are scored during the examination. When you correct a key or give everyone the points of a question, the points of that question change, and the ability does not. Whoever answered the question otherwise than the old key said may have passed or failed by it.
 
 1. In **Results**, press **Show only these**, and press a candidate's name. "This score is the one from before the rescoring" stands under each such score.
 2. Have whoever runs the engine compute it again. They need the test, which you [export](#export-or-delete), and the points of each question the candidate had, from their result or, for several, from the sheet **Answers** of [the workbook](#download-the-results).

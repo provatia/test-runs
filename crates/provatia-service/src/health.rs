@@ -1,8 +1,9 @@
 //! The health endpoints of every service, which take no credential and
 //! which an orchestrator polls: liveness, which answers while the process
 //! runs, and readiness, which answers 200 while the instance's database
-//! answers it, and 503 otherwise and from a signal that stops the process on,
-//! so that no more requests are sent to it.
+//! answers it and the service is [ready](Service::ready), and 503 otherwise
+//! and from a signal that stops the process on, so that no more requests are
+//! sent to it.
 
 use std::error::Error;
 use std::sync::Arc;

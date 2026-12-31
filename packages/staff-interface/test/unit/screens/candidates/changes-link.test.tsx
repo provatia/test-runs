@@ -86,3 +86,22 @@ test("an administrator saves everything about a candidate as a file named by the
   );
   expect(host.textContent).toContain(CANDIDATES.copyPurpose);
 });
+
+/** platform/staff-interface/actions#Erasing a candidate */
+test("the question before an erasure names all that goes, and that an open test ends", async () => {
+  const { host } = await openHead(["candidates:read", "records:delete"]);
+  press(buttonOf(host, CANDIDATES.erase));
+  const asked = () => document.querySelector("dialog")?.textContent ?? "";
+  await expect
+    .poll(asked)
+    .toContain(CANDIDATES.eraseTitle("Budi Santoso", "S-001"));
+  for (const gone of [
+    "photo",
+    "access codes",
+    "written down",
+    "score report",
+    "A test they have open ends",
+  ]) {
+    expect(asked()).toContain(gone);
+  }
+});

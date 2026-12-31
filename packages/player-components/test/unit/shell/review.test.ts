@@ -428,7 +428,7 @@ test("the review shows its items with the supports turned on and the catalog car
   if (!item) {
     throw new Error("the review shows no item");
   }
-  await item.updateComplete;
+  await Promise.all(items.map((shown) => shown.updateComplete));
   expect(items.map((shown) => getComputedStyle(shown).zoom)).toEqual([
     "2",
     "2",

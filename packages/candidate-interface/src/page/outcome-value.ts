@@ -46,12 +46,10 @@ export function rangeOf(
 
 /**
  * What stands behind a value of an outcome: its range, and the least value
- * that passes where it asks for one, such as "of 10 (6 to pass)".
+ * that passes where it asks for one, such as "of 10 (6 to pass)"; empty
+ * where it has neither.
  */
-export function measureOf(
-  outcome: Range,
-  language: Language,
-): string | undefined {
+export function measureOf(outcome: Range, language: Language): string {
   const { pass_score: least } = outcome;
   const asked =
     least === undefined
@@ -59,10 +57,7 @@ export function measureOf(
       : SCORE_STRINGS[language].toPass(
           new Intl.NumberFormat(language).format(least),
         );
-  const told = [rangeOf(outcome, language), asked].filter(
-    (part) => part !== undefined,
-  );
-  return told.length === 0 ? undefined : told.join(" ");
+  return [rangeOf(outcome, language), asked].join(" ").trim();
 }
 
 /** Whether `value` is NULL, that of a score which never came. */

@@ -459,7 +459,7 @@ const { answer: ANSWER } = ENGLISH.strings;
 test("text that is not the number asked for is said not to be saved, until it is changed", async () => {
   for (const [baseType, typed, hint, refusal, next] of [
     ["float", "3,7", ANSWER.number, ANSWER.notNumber, "3.7"],
-    ["integer", "1.540", "", ANSWER.notWhole, "1540"],
+    ["integer", "1.540", "", ANSWER.notWhole("1500"), "1540"],
   ] as const) {
     const { item, field, component, reported } = await placeField(
       numberIn("en", baseType),
@@ -493,7 +493,7 @@ test.each([ENGLISH, INDONESIAN])(
     for (const [baseType, words] of [
       ["float", number],
       ["float", notNumber],
-      ["integer", notWhole],
+      ["integer", notWhole("1500")],
     ] as const) {
       const { item, field, reported } = await placeField(
         numberIn(language, baseType),
@@ -509,6 +509,26 @@ test.each([ENGLISH, INDONESIAN])(
       }
       item.remove();
     }
+  },
+);
+
+/** player/rendering#Whole number of a question in another number base */
+test.each([
+  ["2", "12", "10111011100"],
+  ["16", "5g", "5dc"],
+])(
+  "the example beside a field for a whole number in base %s is one that the field takes",
+  async (base, typed, example) => {
+    const { item, field, reported } = await placeField(
+      numberIn("en", "integer", ` base="${base}"`),
+    );
+    await userEvent.fill(field, typed);
+    await item.readResponses();
+    await expect.poll(() => said(item)).toEqual([ANSWER.notWhole(example)]);
+    await userEvent.fill(field, example);
+    await item.readResponses();
+    expect(reported.get("RESPONSE")).toEqual({ base: { integer: 1500 } });
+    await expect.poll(() => said(item)).toEqual([""]);
   },
 );
 

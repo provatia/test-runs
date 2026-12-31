@@ -10,13 +10,13 @@ The test has one extended text item, whose `SCORE` a person gives from 0 to 5, c
 scoring_root=$(api --request POST "$PROVATIA_URL/v1/roots" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" | jq --raw-output '.id')
 cat >/tmp/provatia-essay.xml <<'EOF'
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="essay-red-planet" title="Red planet, essay" time-dependent="false">
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="essay-mars" title="Life on Mars, essay" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" external-scored="human" normal-minimum="0" normal-maximum="5"/>
   <qti-item-body>
-    <qti-rubric-block use="scoring" view="scorer"><qti-content-body><p>Award a point for each cause named, up to 5.</p></qti-content-body></qti-rubric-block>
+    <qti-rubric-block use="scoring" view="scorer"><qti-content-body><p>Award a point for each thing named, up to 5.</p></qti-content-body></qti-rubric-block>
     <qti-extended-text-interaction response-identifier="RESPONSE">
-      <qti-prompt>Why is Mars red?</qti-prompt>
+      <qti-prompt>Name five things that make Mars hard to live on.</qti-prompt>
     </qti-extended-text-interaction>
   </qti-item-body>
 </qti-assessment-item>
@@ -60,7 +60,7 @@ essay_token=$(jq --raw-output '.candidate_session_token.token' <<<"$started")
 api "$PROVATIA_URL/v1/attempts/$essay_attempt/item" --header "Authorization: Bearer $essay_token" >/dev/null
 api "$PROVATIA_URL/v1/attempts/$essay_attempt/items/I1/responses" \
   --header "Authorization: Bearer $essay_token" \
-  --json '{"save": "save-0001", "revision": 0, "responses": {"RESPONSE": {"base": {"string": "Iron oxide covers its surface."}}}}' >/dev/null
+  --json '{"save": "save-0001", "revision": 0, "responses": {"RESPONSE": {"base": {"string": "The cold, the thin air, dust storms, and radiation."}}}}' >/dev/null
 api --request POST "$PROVATIA_URL/v1/attempts/$essay_attempt/end" \
   --header "Authorization: Bearer $essay_token" >/dev/null
 ```
@@ -76,7 +76,7 @@ pending=$(api "$PROVATIA_URL/v1/deliveries/$essay_delivery/results?status=pendin
 while read -r scored key; do
   shown=$(api "$PROVATIA_URL/v1/attempts/$scored/result/items/$key?view=scorer" \
     --header "Authorization: Bearer $PROVATIA_CREDENTIAL")
-  grep --quiet 'Award a point for each cause named' <<<"$(jq --raw-output '.markup' <<<"$shown")"
+  grep --quiet 'Award a point for each thing named' <<<"$(jq --raw-output '.markup' <<<"$shown")"
   jq '{key, responses, awaiting_scores}' <<<"$shown"
   scores=$(jq '{ scorer: "rater-12",
     scores: [.key as $key | .awaiting_scores[] | { key: $key, outcome: ., value: { base: { float: 4 } } }] }' <<<"$shown")
@@ -87,7 +87,7 @@ done <<<"$pending"
 ```
 
 ```json
-{ "key": "I1", "responses": { "RESPONSE": { "base": { "string": "Iron oxide covers its surface." } } }, "awaiting_scores": [ "SCORE" ] }
+{ "key": "I1", "responses": { "RESPONSE": { "base": { "string": "The cold, the thin air, dust storms, and radiation." } } }, "awaiting_scores": [ "SCORE" ] }
 { "status": "final", "revision": 2, "reason": "external_score", "change": { "kind": "external_score", "scorer": "rater-12", "scores": [ { "key": "I1", "outcome": "SCORE", "value": { "base": { "float": 4.0 } } } ] }, "test_outcomes": { "SCORE": { "base": { "float": 4.0 } } } }
 ```
 

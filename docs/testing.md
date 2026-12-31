@@ -168,13 +168,18 @@ A run against [saLTIre's emulator](https://saltire.lti.app/platform) shows the L
 
 ### LTI tool in Moodle and Canvas
 
-saLTIre does not show whether the fields that the guide names for [Moodle](lti-tool.md#moodle) and [Canvas](lti-tool.md#canvas) stand so in them, nor what their gradebooks make of a score. A run in each shows it. It has not been made yet: the guide was compared with their documentation.
+saLTIre does not show whether the fields that the guide names for [Moodle](lti-tool.md#moodle) and [Canvas](lti-tool.md#canvas) stand so in them, nor what their gradebooks make of a score. On 2026-12-31 an installation stood in one [private network](lti-tool.md#in-a-private-network) with Moodle 5.3.2, and one with Canvas `release/2026-05-20.143` on a server of its own. Each was registered by the tables of the guide, and "Planets" chosen in the picker, with 2 attempts:
 
-1. Register the tool as the section of that learning platform says, and with it a course with a teacher and a learner.
-2. As the teacher, make a quiz of the test "Planets" with 2 attempts through the picker.
-3. As the learner, open it, answer the three items, and end: the gradebook of the teacher and the learner shows 3 of 3.
-4. As the learner, open the quiz again: the tool asks before a further attempt, and the gradebook keeps the score.
-5. In Canvas, do steps 2 and 3 with an assignment of one attempt that is due before the next step. Then correct the key of an item and rescore the delivery, as [the guide](lti-tool.md#an-organisation-that-has-the-assessment-platform-too) says: the gradebook shows the new score, of one submission that is not late.
+| Done | Gradebook of Moodle | Gradebook of Canvas |
+|---|---|---|
+| A learner ended with two of three answers right | 2 of 3 after 10 s, to the teacher and the learner | 2 of 3 after 31 s, to the teacher and the learner |
+| They took it again, with one right | 1 of 3 | 1 of 3, as the second submission |
+| The key of an item was corrected, and the delivery scored again | 2 of 3 | 2 of 3 |
+| The same, in an assignment of one attempt that was due 1 minute before | | From 2 to 1 of 3, one submission, not late |
+| That item was annulled | 2 of 3 | From 1 back to 2 of 3 in that assignment |
+| A person marked an essay and a drawing, in Canvas 1 minute after it was due | Nothing before, then 9 of 12 | 2 of 12 as under review before, then 9 of 12, not late |
+
+Until the range of the network was taken out of its list, Moodle refused the teacher's choice with the message that the guide quotes. Left for whoever has an account there is a Canvas that Instructure hosts, whose issuer and URLs no run has seen: register the tool in it, and see one score arrive.
 
 ### Lists in Excel
 
@@ -231,4 +236,4 @@ A test or a check compares each with what its command writes:
 | `docs/platform-api/openapi.json` | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json` |
 | The screenshots of a gallery, `packages/*/test/gallery/screenshots/` | `scripts/test-gallery.sh packages/<package> --update-snapshots`, after looking at what changed |
 | The pictures of an interface's pages, `packages/*/test/pictures/screenshots/` | `scripts/test-gallery.sh packages/<package> --config test/pictures --update-snapshots`, after looking at what changed |
-| `content/sample/`, and the media of the fixtures | `pnpm generate-sample-items`, and `pnpm generate-media` |
+| The media and the modules of `content/sample/`, and the media of the fixtures | `pnpm copy-sample-files`, and `pnpm generate-media` |

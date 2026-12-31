@@ -145,7 +145,7 @@ On a page, or in content, laid out right to left, the player SHALL show each tex
 - **THEN** the player shows "Your time is up." and "All your answers are saved.", each with the full stop after its last word
 
 ### Requirement: Localisation
-The player SHALL take every interface string from a locale and SHALL provide English and Indonesian locales. It SHALL use the locale the host page supplies; without one, the first interface language of the attempt's PNP document for which a locale exists; otherwise the first of the browser's preferred languages for which one exists; and otherwise English.
+The player SHALL take every interface string from a locale and SHALL provide English and Indonesian locales. It SHALL use the locale the host page supplies; without one, the first interface language of the attempt's PNP document for which a locale exists, unless the document prohibits `language-of-interface`; otherwise the first of the browser's preferred languages for which one exists; and otherwise English.
 
 #### Scenario: Interface language from the PNP document
 - **WHEN** the attempt's PNP document declares Indonesian as the interface language and the host page supplies no locale
@@ -157,6 +157,10 @@ The player SHALL take every interface string from a locale and SHALL provide Eng
 
 #### Scenario: Interface language without a locale
 - **WHEN** the attempt's PNP document declares Japanese as the interface language, no Japanese locale exists, the browser prefers English, and the host page supplies no locale
+- **THEN** every interface string is shown in English
+
+#### Scenario: Interface language prohibited
+- **WHEN** the attempt's PNP document declares Indonesian as the interface language and prohibits `language-of-interface`, the browser prefers English, and the host page supplies no locale
 - **THEN** every interface string is shown in English
 
 #### Scenario: Interface language of the browser

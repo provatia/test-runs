@@ -369,6 +369,21 @@ test("a sign that only its font draws is the character that Unicode has for it, 
   ]);
 });
 
+test("the space of a font that draws signs and the euro sign of Symbol are no formula", () => {
+  const { text } = pasted(
+    paragraphs(
+      `1. Jika ${signed("Symbol", "\uf061\uf020\uf03d\uf020\uf062")}, berapa?`,
+      `A. ${signed("Symbol", "\uf0a0")}5${signed("Symbol", "&nbsp;")}saja`,
+      `B. ${signed("Wingdings", "\uf0e0\uf020")}air${signed("Wingdings 3", "\uf020")}laut`,
+    ),
+  );
+  expect(text).toBe("1. Jika α = β, berapa?\nA. €5 saja\nB. → air laut");
+  expect(pasted("", { text: "1. Berapa\uf020α?" }).text).toBe("1. Berapa α?");
+  expect(read(text)).toEqual([
+    "Jika α = β, berapa? | A €5 saja, B → air laut | ?",
+  ]);
+});
+
 test("a text alone is pasted as it is, but for the signs that are certain without their font", () => {
   const copied =
     "1. Which is this?\n\ufffc\nA. Venus\t\uf0fc\nB. Mars\t\uf0fb\n\uf0b7\tSo.";

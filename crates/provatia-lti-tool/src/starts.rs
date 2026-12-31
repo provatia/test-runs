@@ -1,9 +1,9 @@
 //! The launches of learners whose attempt the kernel may have started and
 //! the tool has not recorded. A launch is stored here before it asks the
 //! kernel for anything, and leaves in the transaction that records its
-//! attempt, so that whoever reads an event of an attempt finds one or the
-//! other, however long the launch takes. One whose launch never ends is
-//! settled an hour after it began.
+//! attempt or in a later one, so that whoever reads an event of an attempt
+//! finds one or the other, however long the launch takes. One whose launch
+//! never ends is settled an hour after it began.
 
 use std::time::Duration;
 
@@ -16,8 +16,9 @@ use crate::database::registration_transaction;
 use crate::id::RegistrationId;
 
 /// How long after it began a launch that has not ended was cut off: longer
-/// than any can run, whose requests each end within a minute. Only the
-/// clean-up waits for it; no score does.
+/// than any can run, whose requests each end within a minute. An event read
+/// after the launch began finds its attempt at once, so that of its scores
+/// only one whose event was read before waits for this.
 const LONGEST_LAUNCH: Duration = Duration::from_hours(1);
 
 /// The tool's identifier of a learner's launches under way in a delivery.
@@ -130,8 +131,8 @@ pub(crate) async fn update_deletions(
         .map(drop)
 }
 
-/// Ends one launch of `start`, whose attempt is recorded in the same
-/// transaction of `connection`, or for which the kernel started none, and
+/// Ends one launch of `start`, whose attempt is recorded, by the transaction
+/// of `connection` at the latest, or for which the kernel started none, and
 /// deletes the row with its last.
 ///
 /// # Errors

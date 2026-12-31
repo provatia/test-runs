@@ -49,7 +49,6 @@ function ToMark({
   );
 }
 
-/** The screen. */
 export function ExaminationsToMarkScreen(): ReactNode {
   const words = examinationsStrings.useStrings().marking;
   const pages = usePages<ExaminationToMark>("/v1/examinations-to-mark", {

@@ -235,7 +235,6 @@ function FilterRow({
   );
 }
 
-/** The screen of the audit trail. */
 export function AuditTrail(): ReactNode {
   const strings = useStrings();
   const areaStrings = settingsStrings.useStrings();

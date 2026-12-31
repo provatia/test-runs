@@ -90,9 +90,9 @@ export const ANSWER_COLUMN = new RegExp(
 );
 
 /**
- * What names an explanation before it, with what the name ends in: a colon, a
- * full stop, a dash, or the line. Without one the name may be the first word
- * of a sentence.
+ * What names an explanation before it, with what the name ends in: a colon, an
+ * equals sign, a full stop, a dash, or the line. Without one the name may be
+ * the first word of a sentence.
  */
 export const EXPLANATION =
   /^(?:pembahasan|penjelasan|explanation)(?![\p{L}\p{N}])(?:(?:\s+(?:soal|jawaban|nomor|no\.?|for|question|answer|\d{1,3}))*\s*([:=.]|[\u2013\u2014-](?=\s)|$))?\s*/iu;

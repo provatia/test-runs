@@ -55,8 +55,8 @@ async function loadQrCode(keyUri: string): Promise<string | undefined> {
 
 /**
  * The key of `enrollment`, to add to an authenticator app: `qrCode` to scan
- * with a phone, or on one a link that opens the app with the key, which is
- * where most staff members open the link they are sent.
+ * with a phone, and on one, which cannot scan its own screen, first a link that
+ * opens the app with the key.
  */
 function Key({
   enrollment,

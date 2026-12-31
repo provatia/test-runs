@@ -99,9 +99,14 @@ h5 {
   gap: var(--provatia-semantic-space-gap-medium);
 }
 
-/* A field of a number is as wide as what is typed, and never a mere box. */
+/* A field of a number is as wide as what is typed, and never a mere box. It
+   states the keys that it calls up, also where these are every key. */
 .provatia-field
-  > .provatia-field-control:is([inputmode="numeric"], [inputmode="decimal"]) {
+  > .provatia-field-control:is(
+    [inputmode="numeric"],
+    [inputmode="decimal"],
+    [inputmode="text"]
+  ) {
   align-self: start;
   min-inline-size: calc(2 * var(--provatia-semantic-size-target));
   field-sizing: content;

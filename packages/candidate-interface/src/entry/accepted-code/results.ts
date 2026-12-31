@@ -12,7 +12,6 @@ import type {
 } from "@provatia/platform-client";
 import { css, html, nothing, type TemplateResult } from "lit";
 
-import { BOARD_STRINGS } from "../../locales/board.ts";
 import { COMMENT_STRINGS } from "../../locales/comments.ts";
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
 import {
@@ -21,11 +20,12 @@ import {
   outcomeLabel,
   shownValue,
 } from "../../page/outcome-value.ts";
+import { loading } from "../../page/loading.ts";
 import { refusalNotice } from "../../page/refusal-notice.ts";
 import { isInSafeExamBrowser } from "../../page/safe-exam-browser.ts";
 import { VALUE_LIST_STYLES, valueList } from "../../page/value-list.ts";
-import { loading, shownTime } from "../pages.ts";
 import type { BoardPlace, ViewOf } from "../views.ts";
+import { shownTime } from "./told.ts";
 
 /** The styles of a result. */
 export const RESULT_STYLES = [
@@ -109,9 +109,8 @@ export function boardAddress(examination: string): string {
  */
 export function boardRow(
   board: BoardPlace | undefined,
-  language: Language,
+  words: Strings["scoreBoard"],
 ): TemplateResult | typeof nothing {
-  const words = BOARD_STRINGS[language];
   return board === undefined
     ? nothing
     : html`<p class="beside">${words.yourNumber(String(board.number))}</p>
@@ -158,7 +157,7 @@ function outcomeValue(
   }
   const measure = measureOf(outcome, language);
   return html`${shownValue(value, language)}${
-    measure === undefined ? nothing : html` <span class="of">${measure}</span>`
+    measure === "" ? nothing : html` <span class="of">${measure}</span>`
   }`;
 }
 
@@ -481,7 +480,8 @@ export function resultPage(
     </header>
     <div id="result">
       ${resultsOf(view, locale, actions, entry?.organization_name)}
-      ${attemptsLeft(view.read, words)} ${boardRow(view.board, locale.language)}
+      ${attemptsLeft(view.read, words)}
+      ${boardRow(view.board, locale.strings.scoreBoard)}
       ${
         entry?.safe_exam_browser === true && isInSafeExamBrowser()
           ? quitLink(locale.strings)

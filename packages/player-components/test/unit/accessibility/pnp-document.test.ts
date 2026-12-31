@@ -27,6 +27,16 @@ test("the interface languages are those of the document's language-of-interface 
   ).toEqual(["jv", "id"]);
 });
 
+test("a document that prohibits language-of-interface asks for no interface language, whatever else names it", () => {
+  expect(
+    readPnpDocument(
+      pnpDocument(
+        '<language-of-interface xml:lang="id"/><activate-at-initialization-set><language-of-interface/></activate-at-initialization-set><prohibit-set><language-of-interface/></prohibit-set>',
+      ),
+    ).interfaceLanguages,
+  ).toEqual([]);
+});
+
 test("an element of another namespace names no interface language", () => {
   expect(
     readPnpDocument(

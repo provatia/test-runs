@@ -34,8 +34,9 @@ import { pointsOf } from "./paper-points.ts";
 import { NO_MEMBERS, type RefusedMembers } from "./refused.ts";
 
 /**
- * The items of a section from which one goes to a place by its number: the
- * buttons that move it by one would take long.
+ * The most items of a section that are moved by one place alone: in a longer
+ * one an item also goes to a place by its number, since moving it by one takes
+ * long.
  */
 const MANY = 10;
 

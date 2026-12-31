@@ -50,11 +50,11 @@ function hasName(member: StaffMember): member is NamedMember {
   return member.display_name !== null && member.email_address !== null;
 }
 
-/** What a section does with the staff member an operation answers with. */
 interface SectionProps {
   readonly member: NamedMember;
   /** What a change of the staff member is made on. */
   readonly read: Read;
+  /** Is given the staff member an operation answers with. */
   readonly onChanged: (member: StaffMember, tag?: string) => void;
 }
 

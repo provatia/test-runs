@@ -33,12 +33,15 @@ use crate::api::kernel::{self, ShownStimulus};
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::candidates;
+use crate::content::outcome_labels::label_of;
 use crate::content::readings;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryState};
 use crate::examinations::offered_test::described;
 use crate::examinations::withdrawals::{self, Withdrawal};
 use crate::examinations::{self, Examination, ExaminationState};
-use crate::id::{AttemptId, EntryId, ExaminationId, FileId, ItemId, ResponseToMarkId};
+use crate::id::{
+    AttemptId, EntryId, ExaminationId, FileId, ItemId, OrganizationId, ResponseToMarkId,
+};
 use crate::marking;
 use crate::marking::marks::endpoints::MarksOfResponse;
 use crate::score_reports;
@@ -97,6 +100,12 @@ pub(super) struct ItemOfResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     marks: Option<MarksOfResponse>,
+    /// What the item says that the outcomes mean which markers give it, by
+    /// identifier, where they give several: the `interpretation` of each that
+    /// has one. Given with `marks`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    marked_labels: Option<BTreeMap<String, String>>,
     /// The time the candidate spent on it, in seconds.
     #[schema(minimum = 0)]
     duration: f64,
@@ -155,6 +164,7 @@ impl ItemOfResult {
             outcomes: BTreeMap::new(),
             response,
             marks,
+            marked_labels: None,
             duration: 0.0,
             title: None,
             chosen_labels: None,
@@ -405,7 +415,7 @@ pub(crate) async fn get(
     let rank = rank.and_then(|computed| computed.beside_one(read_rank, beside));
     let cohort_scores = &examination.settings.cohort_scores;
     let tag = entity_tag(&result, &description, cohort_scores);
-    let view = ResultOfOneAttempt {
+    let mut view = ResultOfOneAttempt {
         attempt: id,
         examination: examination.id,
         examination_title: examination.settings.title.into(),
@@ -429,7 +439,40 @@ pub(crate) async fn get(
         revisions: revisions::list(&earlier, &result, &description, &annulments),
         items: items(answers, result, (&marked, marks), with_answers),
     };
+    label_marked(&state, (&client, organization), &marked, &mut view.items).await?;
     Ok(Tagged::new(tag, view))
+}
+
+/// Gives each of `items` with the marks of one of `marked`, of
+/// `organization`, on several outcomes what the item says these mean.
+async fn label_marked(
+    state: &ApiState,
+    (client, organization): (&Client, OrganizationId),
+    marked: &[marking::HeldResponse],
+    items: &mut [ItemOfResult],
+) -> Result<(), ApiError> {
+    for item in items.iter_mut().filter(|item| item.marks.is_some()) {
+        let response = marked.iter().find(|response| response.key == item.key);
+        let Some(outcomes) = response.map(|response| &response.outcomes) else {
+            continue;
+        };
+        if outcomes.len() < 2 {
+            continue;
+        }
+        let described = state
+            .descriptions
+            .of_item(client, organization, (&item.item, item.version))
+            .await
+            .map_err(|error| kernel::failure(&error))?;
+        let labels = outcomes.iter().filter_map(|identifier| {
+            Some((
+                identifier.clone(),
+                label_of(described.outcome(identifier)?)?,
+            ))
+        });
+        item.marked_labels = Some(labels.collect());
+    }
+    Ok(())
 }
 
 /// The result of `attempt`, of `examination`, as the kernel holds it, where it

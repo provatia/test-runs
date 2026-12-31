@@ -1,3 +1,4 @@
+import { declaredLanguage } from "../accessibility/languages.js";
 import { copyGlobalAttributes } from "../content/html-subset.js";
 import { interactionRenderer } from "../interactions/renderer.js";
 import {
@@ -38,7 +39,7 @@ function container(tagName: "div" | "span"): Renderer {
 function body(element: Element, context: RenderContext): HTMLElement {
   const shown = containerOf("div", element, context.renderChildren(element));
   const holder = element.parentElement;
-  if (shown.dir === "auto" && holder?.getAttribute("xml:lang")) {
+  if (shown.dir === "auto" && holder && declaredLanguage(holder)) {
     shown.removeAttribute("dir");
   }
   return shown;

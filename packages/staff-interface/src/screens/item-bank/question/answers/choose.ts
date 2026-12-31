@@ -15,7 +15,6 @@ import {
 /** How many are chosen, as the API states it. */
 type HowMany = Extract<Question, { kind: "several_answers" }>["choose"];
 
-/** Any number. */
 export const ANY_NUMBER: DraftChoose = { least: "", greatest: "", text: "" };
 
 /**

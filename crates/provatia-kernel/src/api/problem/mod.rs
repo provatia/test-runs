@@ -379,148 +379,162 @@ impl From<QueryRejection> for ApiError {
     }
 }
 
-/// The stable, machine-readable condition of a problem. Each code has one
-/// status, and the codes are ordered by status.
-#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Code {
-    /// The path or the query cannot be decoded, or the body cannot be received
-    /// whole or is not JSON within its bounds.
-    MalformedRequest,
-    /// No credential, or one that is unknown, revoked, or expired.
-    Unauthenticated,
-    /// The credential lacks the scope the operation needs.
-    MissingScope,
-    /// The tenant of the API credential or the candidate session token is
-    /// suspended.
-    TenantSuspended,
-    /// An asset URL has expired; a newly retrieved item carries a valid one.
-    GrantExpired,
-    /// A candidate request of an open attempt of a delivery taken in Safe
-    /// Exam Browser carries not the hashes of its keys.
-    SafeExamBrowserRequired,
-    /// The PNP document of the attempt grants its candidate no breaks.
-    BreaksNotGranted,
-    /// No endpoint or resource at the path, or an identifier of another type.
-    NotFound,
-    /// No endpoint at the path takes the request's method; `Allow` names
-    /// those that one takes.
-    MethodNotAllowed,
-    /// The body stopped arriving, or a short one did not arrive in time; the
-    /// request may be sent again.
-    RequestTimeout,
-    /// The path of the root already holds another content object or an
-    /// asset.
-    PathInUse,
-    /// Content of the same kind already has the QTI identifier.
-    QtiIdentifierInUse,
-    /// A delivery, a test version, or the latest version of other content
-    /// references the content object, or a delivery whose removal is in
-    /// progress does, so it stays.
-    ContentInUse,
-    /// The delivery is closed, so it starts no new attempt, and its end and
-    /// its keys of Safe Exam Browser do not change; or the last of its
-    /// scheduled test parts has closed, so it starts none either.
-    DeliveryClosed,
-    /// The attempt would present no item with the context values given, so
-    /// it does not start: the pre-conditions of the test pass over every test
-    /// part that has not closed, as for a candidate who has chosen none.
-    NothingPresented,
-    /// An attempt of the delivery is open, so the delivery stays.
-    DeliveryInUse,
-    /// An attempt of the delivery has started, so the schedule of its test
-    /// parts does not change.
-    AttemptStarted,
-    /// The attempt is completed, so nothing in it can change and it has no
-    /// current item.
-    AttemptNotInProgress,
-    /// The attempt is suspended, so it accepts no change but its
-    /// resumption, its termination, time granted, or its candidate's return
-    /// from a break.
-    AttemptSuspended,
-    /// The attempt is not suspended, so it cannot be resumed.
-    AttemptNotSuspended,
-    /// The breaks of the attempt have taken the time its delivery allows
-    /// them, so its candidate takes no further one.
-    BreaksUsedUp,
-    /// The timed unit has ended, the candidate has left it for good, or the
-    /// attempt does not present it, so time granted to it would give the
-    /// candidate none.
-    TimedUnitEnded,
-    /// A candidate's change states an item session revision that is no
-    /// longer current; the problem reports the current one.
-    StaleRevision,
-    /// A candidate's move states a position that is no longer current; the
-    /// problem reports the current one.
-    StalePosition,
-    /// The version to store follows one that is no longer the latest of its
-    /// content object.
-    StaleVersion,
-    /// The item is not presented, or is closed, so its responses cannot
-    /// change.
-    ItemNotOpen,
-    /// The move goes where the test part does not let the candidate go.
-    MoveNotAvailable,
-    /// The move or the end leaves a timed unit before its minimum time has
-    /// passed; the problem reports the seconds until it has.
-    MinimumTimeNotElapsed,
-    /// The end waits for every answer, and questions the candidate can still
-    /// answer are not answered; the detail names those within their reach.
-    ItemsUnanswered,
-    /// The test part submits its items together when it ends, so an item
-    /// is not submitted on its own.
-    SimultaneousSubmission,
-    /// The item's session control allows no comment.
-    CommentNotAllowed,
-    /// The attempt is not completed, so it has no review.
-    AttemptNotCompleted,
-    /// The attempt awaits the next stage of an adaptive section from its
-    /// CAT engine, so it presents no item until the stage arrives.
-    AwaitingStage,
-    /// The attempt awaits the opening of a scheduled test part, so it
-    /// presents no item until the part opens.
-    AwaitingOpening,
-    /// Events after the position are deleted; the problem reports the
-    /// position to read after once the resources are read again.
-    PositionExpired,
-    /// The resource was changed since the client read it: its entity tag
-    /// is none the request's `If-Match` names.
-    PreconditionFailed,
-    /// The body is longer than the endpoint takes.
-    BodyTooLarge,
-    /// A package or a file did not arrive in the time the endpoint gives it,
-    /// so it is too long for the client's connection.
-    BodyTooSlow,
-    /// The body is not in the media type the endpoint takes.
-    UnsupportedMediaType,
-    /// Request fields are missing or invalid.
-    InvalidRequest,
-    /// The submitted document does not validate.
-    InvalidContent,
-    /// The test version uses a feature the kernel does not deliver.
-    ContentNotDeliverable,
-    /// A CAT engine or its token endpoint is at an address the kernel does
-    /// not call: one without HTTPS, or an internal one.
-    CatEngineRefused,
-    /// The item pool a CAT engine reports for an adaptive section differs
-    /// from the items the section references.
-    ItemPoolMismatch,
-    /// A response is one the item cannot accept.
-    InvalidResponse,
-    /// The idempotency key was used for a different request.
-    IdempotencyKeyReused,
-    /// The change carries no `If-Match`, which every change by merge patch
-    /// needs.
-    PreconditionRequired,
-    /// The kernel failed; the request may be repeated.
-    InternalError,
-    /// A CAT engine or its token endpoint could not be reached, or did not
-    /// accept a call; the request may be repeated.
-    CatEngineFailed,
-    /// The kernel did not record what the request stored in time, or the
-    /// database or the object store did not answer in time; the request may
-    /// be repeated.
-    TemporarilyUnavailable,
+provatia_api::named_values! {
+    /// The stable, machine-readable condition of a problem. Each code has one
+    /// status, and the codes are ordered by status.
+    #[derive(Debug, Clone, Copy)]
+    pub(crate) enum Code(
+        "a problem code",
+        "The stable, machine-readable condition of a problem. Each code has one status, and the codes are ordered by status.",
+        as "ProblemCode",
+    ) {
+        /// The path or the query cannot be decoded, or the body cannot be received
+        /// whole or is not JSON within its bounds.
+        MalformedRequest = "malformed_request",
+        /// No credential, or one that is unknown, revoked, or expired;
+        /// `WWW-Authenticate` holds the challenge.
+        Unauthenticated = "unauthenticated",
+        /// The credential lacks the scope the operation needs, which `detail` and
+        /// `WWW-Authenticate` name.
+        MissingScope = "missing_scope",
+        /// The tenant of the API credential or the candidate session token is
+        /// suspended.
+        TenantSuspended = "tenant_suspended",
+        /// An asset URL has expired; a newly retrieved item carries a valid one.
+        GrantExpired = "grant_expired",
+        /// A candidate request of an open attempt of a delivery taken in Safe
+        /// Exam Browser lacks the hashes of its keys.
+        SafeExamBrowserRequired = "safe_exam_browser_required",
+        /// The PNP document of the attempt grants its candidate no breaks.
+        BreaksNotGranted = "breaks_not_granted",
+        /// No endpoint or resource at the path, or an identifier of another type,
+        /// whose expected type `detail` states.
+        NotFound = "not_found",
+        /// No endpoint at the path takes the request's method; `Allow` names
+        /// those that one takes.
+        MethodNotAllowed = "method_not_allowed",
+        /// The body stopped arriving, or a short one did not arrive in time; the
+        /// request may be sent again.
+        RequestTimeout = "request_timeout",
+        /// The path of the root already holds another content object or an
+        /// asset, or lies in the directory of an item or a section placed there.
+        PathInUse = "path_in_use",
+        /// Content of the same kind already has the QTI identifier.
+        QtiIdentifierInUse = "qti_identifier_in_use",
+        /// A delivery, a test version, or the latest version of other content
+        /// references the content object, which therefore stays; `referenced_by`
+        /// lists them.
+        ContentInUse = "content_in_use",
+        /// The delivery is closed, so it starts no new attempt, and its end and
+        /// its keys of Safe Exam Browser do not change; or the last of its
+        /// scheduled test parts has closed, so it starts none either.
+        DeliveryClosed = "delivery_closed",
+        /// The attempt would present no item with the context values given, so
+        /// it does not start: the pre-conditions of the test pass over every test
+        /// part that has not closed, as for a candidate who has chosen none.
+        NothingPresented = "nothing_presented",
+        /// An attempt of the delivery is open, so the delivery stays.
+        DeliveryInUse = "delivery_in_use",
+        /// An attempt of the delivery has started, so the schedule of its test
+        /// parts does not change.
+        AttemptStarted = "attempt_started",
+        /// The attempt is completed, so nothing in it can change and it has no
+        /// current item.
+        AttemptNotInProgress = "attempt_not_in_progress",
+        /// The attempt is suspended, so it accepts no change but its
+        /// resumption, its termination, time granted, or its candidate's return
+        /// from a break.
+        AttemptSuspended = "attempt_suspended",
+        /// The attempt is not suspended, so it cannot be resumed.
+        AttemptNotSuspended = "attempt_not_suspended",
+        /// The breaks of the attempt have taken the time its delivery allows
+        /// them, so its candidate takes no further one.
+        BreaksUsedUp = "breaks_used_up",
+        /// The timed unit has ended, the candidate has left it for good, or the
+        /// attempt does not present it, so time granted to it would give the
+        /// candidate none.
+        TimedUnitEnded = "timed_unit_ended",
+        /// A candidate's change states an item session revision that is no longer
+        /// current; `current_revision` gives the current one.
+        StaleRevision = "stale_revision",
+        /// A candidate's move states a position that is no longer current; the
+        /// problem reports the current one.
+        StalePosition = "stale_position",
+        /// The version to store follows one that is no longer the latest of its
+        /// content object.
+        StaleVersion = "stale_version",
+        /// The item is not presented, or is closed, so its responses cannot
+        /// change.
+        ItemNotOpen = "item_not_open",
+        /// The move goes where the test part does not let the candidate go.
+        MoveNotAvailable = "move_not_available",
+        /// The move or the end leaves a timed unit before its minimum time has
+        /// passed; `seconds_until_allowed` gives the seconds until it has.
+        MinimumTimeNotElapsed = "minimum_time_not_elapsed",
+        /// The end waits for every answer, and questions the candidate can still
+        /// answer are not answered; the detail names those within their reach.
+        ItemsUnanswered = "items_unanswered",
+        /// The test part submits its items together when it ends, so an item
+        /// is not submitted on its own.
+        SimultaneousSubmission = "simultaneous_submission",
+        /// The item's session control allows no comment.
+        CommentNotAllowed = "comment_not_allowed",
+        /// The attempt is not completed, so it has no review.
+        AttemptNotCompleted = "attempt_not_completed",
+        /// The attempt awaits the next stage of an adaptive section from its
+        /// CAT engine, so it presents no item until the stage arrives.
+        AwaitingStage = "awaiting_stage",
+        /// The attempt awaits the opening of a scheduled test part, so it
+        /// presents no item until the part opens.
+        AwaitingOpening = "awaiting_opening",
+        /// Events after the position are deleted; `position` is the one to read
+        /// after once the resources are read again.
+        PositionExpired = "position_expired",
+        /// The resource was changed since the client read it: its entity tag
+        /// is none the request's `If-Match` names.
+        PreconditionFailed = "precondition_failed",
+        /// The body is longer than the endpoint takes.
+        BodyTooLarge = "body_too_large",
+        /// A package or a file did not arrive in the time the endpoint gives it,
+        /// so it is too long for the client's connection.
+        BodyTooSlow = "body_too_slow",
+        /// The body is not in the media type the endpoint takes.
+        UnsupportedMediaType = "unsupported_media_type",
+        /// Request fields are missing or invalid; `errors` names each.
+        InvalidRequest = "invalid_request",
+        /// The submitted document does not validate; `errors` lists each fault.
+        InvalidContent = "invalid_content",
+        /// The test version uses a feature the kernel does not deliver, which
+        /// `detail` names; `errors` lists each element whose behaviour a vendor
+        /// defines.
+        ContentNotDeliverable = "content_not_deliverable",
+        /// A CAT engine or its token endpoint is at an address the kernel does
+        /// not call: one without HTTPS, or an internal one.
+        CatEngineRefused = "cat_engine_refused",
+        /// The item pool a CAT engine reports for an adaptive section differs from
+        /// the items the section references; `errors` names each item.
+        ItemPoolMismatch = "item_pool_mismatch",
+        /// A response is not a value the item accepts, or breaks a constraint of its
+        /// interaction; `errors` names each response, once for each constraint it
+        /// breaks; or the responses of the attempt would take too much together.
+        InvalidResponse = "invalid_response",
+        /// The idempotency key was used for a different request within 24 hours.
+        IdempotencyKeyReused = "idempotency_key_reused",
+        /// The change carries no `If-Match`, which every change by merge patch
+        /// needs.
+        PreconditionRequired = "precondition_required",
+        /// The kernel failed; the request may be repeated.
+        InternalError = "internal_error",
+        /// A CAT engine or its token endpoint could not be reached, or did not
+        /// accept a call; the request may be repeated.
+        CatEngineFailed = "cat_engine_failed",
+        /// The instance is at work on what other requests sent, did not record in
+        /// time what the request stored, had no answer in time from the database or
+        /// the object store, or has yet to record the outage after which it serves
+        /// again; the request may be repeated, to this instance or to another,
+        /// after the seconds of its `Retry-After`.
+        TemporarilyUnavailable = "temporarily_unavailable",
+    }
 }
 
 impl Code {

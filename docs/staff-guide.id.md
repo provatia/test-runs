@@ -429,7 +429,7 @@ Pengawas, koordinator, dan administrator. Peserta didaftarkan satu kali, lalu bi
 | Menyimpan foto satu kelas, bila foto disimpan | Beri nama setiap berkas dengan nomor pesertanya, misalnya `2027-0042.jpg`. **Peserta** › **Foto** › **Pilih foto** menerima paling banyak 500 sekaligus. Halaman itu menampilkan setiap wajah di atas sebuah nama, dan menyebut setiap berkas yang tidak ikut disimpan, dengan alasannya. Cocokkan, lalu tekan **Simpan … foto**. Di halaman pertama, **Belum punya foto** lalu menyebut peserta yang ujiannya belum ditutup dan belum punya foto |
 | Menyimpan satu foto, atau menghapusnya | Buka halaman pesertanya. Di **Foto**, tekan **Pilih foto**, lalu **Simpan foto**, atau **Hapus foto** |
 | Memberi seseorang salinan data tentang dirinya, sebagai administrator | Buka halaman pesertanya, lalu tekan **Lainnya** › **Unduh semua tentang orang ini**. Berkas ZIP itu memuat nama, foto, kebutuhan, apa yang terjadi di setiap ujian, serta jawaban, nilai, hasil, dan berkas yang diunggahnya. Hasil suatu ujian ikut termuat setelah dirilis. Baca isinya sebelum diserahkan: komentar penilai dan alasan yang ditulis staf ada di dalamnya |
-| Menghapus peserta, sebagai administrator | Buka halaman pesertanya, tekan **Hapus semua tentang orang ini**, lalu pastikan. Jawaban, nilai, dan hasilnya ikut terhapus |
+| Menghapus peserta, sebagai administrator | Buka halaman pesertanya, tekan **Lainnya** › **Hapus semua tentang orang ini**, lalu pastikan. Foto, kode akses, catatan tentang orang itu, jawaban, nilai, hasil, dan laporan skornya ikut terhapus, dan ujian yang sedang dikerjakannya berakhir tanpa hasil |
 
 ### Memasukkan daftar peserta
 
@@ -683,7 +683,7 @@ Waktu tambahan, bagian yang dipilih peserta, dan skor dari luar ikut terbawa. Bi
 Penilai, selama ada jawaban yang menunggu. Penilai tidak melihat nama peserta.
 
 1. Di **Penilaian**, tekan **Nilai** di samping ujiannya. Atau tekan nama ujiannya di sana, yang mencantumkan tiap soal dengan sisa jawabannya.
-2. Jawaban pertama terbuka: soal, jawabannya, dan rubrik di bawah "Pedoman penilaian". Jawaban rekaman punya **Putar** dan **Jeda**.
+2. Jawaban pertama terbuka: soal, jawabannya, dan **Pedoman penilai**. Jawaban rekaman punya **Putar** dan **Jeda**.
 3. Tekan nilainya, atau ketik tombolnya, atau isi di **Nilai Anda**. **Komentar** menambahkan alasan, dan menyebut kapan peserta membacanya: bersama hasilnya, atau hanya bila meminta datanya.
 4. Tekan **Catat …**, atau Enter. Jawaban berikutnya terbuka sendiri.
 

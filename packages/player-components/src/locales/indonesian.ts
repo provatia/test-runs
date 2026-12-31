@@ -122,8 +122,8 @@ export const INDONESIAN: Locale = {
       restored: "Jawaban dikembalikan.",
       number: "Tulis angka seperti 1500 atau 3.7.",
       notNumber: "Belum tersimpan: tulis angkanya seperti 1500 atau 3.7.",
-      notWhole:
-        "Belum tersimpan: tulis bilangan bulat dengan angkanya saja, seperti 1500.",
+      notWhole: (example) =>
+        `Belum tersimpan: tulis bilangan bulat dengan angkanya saja, seperti ${example}.`,
       twoNumbers: (whole, decimal) =>
         `Belum tersimpan: ini bisa berarti ${whole} atau ${decimal}. Tulis salah satunya.`,
     },

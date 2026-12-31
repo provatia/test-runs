@@ -97,6 +97,12 @@ qti_token!(
     CompanionMaterialKind
 );
 
+/// The vendor-defined extensions that a description lists at most. One keeps a
+/// test from a delivery, and each states a path and a title of up to 1,024
+/// characters, of which the 100,000 elements of a document would make hundreds
+/// of megabytes.
+const MAX_EXTENSIONS: usize = 100;
+
 /// What a content version declares and uses, read without executing it.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct ContentDescription {
@@ -156,8 +162,8 @@ pub(crate) struct ContentDescription {
     /// Each use in its document of an element whose behaviour QTI leaves to
     /// a vendor, in document order, and then the first in each item and
     /// section document that a test version pins, or that a section
-    /// document's references name, in the order of their paths. No test that
-    /// leads to one is delivered.
+    /// document's references name, in the order of their paths: the first 100
+    /// of all. No test that leads to one is delivered.
     vendor_extensions: Vec<VendorExtensionDescription>,
     /// The test parts and sections of a test, with their time limits;
     /// absent for another kind of content.
@@ -196,6 +202,7 @@ impl ContentDescription {
             sections.map_or_default(|sections| (sections.adaptive_sections, sections.questions));
         let vendor_extensions = extensions
             .into_iter()
+            .take(MAX_EXTENSIONS)
             .filter_map(|extension| {
                 VendorExtensionDescription::of(&location.path, &description.title, extension)
             })
@@ -235,6 +242,13 @@ impl ContentDescription {
             items: Vec::new(),
             questions,
         }
+    }
+
+    /// Lists `extensions` too, those of the documents that its own names, up
+    /// to [`MAX_EXTENSIONS`] in all.
+    fn extend_extensions(&mut self, extensions: Vec<VendorExtensionDescription>) {
+        self.vendor_extensions.extend(extensions);
+        self.vendor_extensions.truncate(MAX_EXTENSIONS);
     }
 }
 
@@ -344,9 +358,7 @@ async fn describe_test(
         let plays_sound = description.plays_sound || referenced.plays_sound;
         let mut described =
             ContentDescription::new(ContentKind::Test, location.clone(), description, extensions);
-        described
-            .vendor_extensions
-            .extend(extensions_in(&referenced));
+        described.extend_extensions(extensions_in(&referenced));
         Ok(ContentDescription {
             plays_sound,
             items,
@@ -382,9 +394,7 @@ async fn describe_section(
             description,
             extensions,
         );
-        described
-            .vendor_extensions
-            .extend(extensions_in(&referenced));
+        described.extend_extensions(extensions_in(&referenced));
         Ok(described)
     })
     .await

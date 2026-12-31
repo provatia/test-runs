@@ -88,6 +88,13 @@ The library SHALL tell which supports of a PNP document, custom ones included, a
 - **WHEN** a PNP document holds `magnification` and `sign-language`, and its `activate-as-option-set` names `sign-language`
 - **THEN** `magnification` is active from the start, and `sign-language` is offered and not active
 
+### Requirement: Interface languages of a PNP document
+The library SHALL give the languages that the `language-of-interface` elements of a PNP document name, in its order, and none where its `prohibit-set` names that support.
+
+#### Scenario: Interface language prohibited
+- **WHEN** a PNP document names Javanese and then Indonesian in `language-of-interface`, and its `prohibit-set` names that support
+- **THEN** the library gives no interface language, and both in that order without the set
+
 ### Requirement: Catalog cards for a PNP document
 Given a PNP document, the library SHALL limit the catalog cards of a view to those whose support is active from the start or offered as an option by "Supports of a PNP document".
 
@@ -270,11 +277,15 @@ Where a standard response processing template scores an item, the library SHALL 
 - **THEN** the library says that no response to the item scores
 
 ### Requirement: Scores of one answer
-For any item, the library SHALL report what one answer gives its `SCORE`, such as an option chosen or a gap filled, as the range from the worst answer to the best. Where the responses of the item are scored otherwise, it SHALL report each range once, leaving out one that gives nothing. It SHALL read them of the standard response processing templates, of the mappings, of the rules, and, for a score from outside, of its normal minimum and maximum.
+For any item, the library SHALL report what one answer gives its `SCORE`, such as an option chosen or a gap filled, as the range from the worst answer to the best. Where the responses of the item are scored otherwise, it SHALL report each range once, leaving out one that gives nothing. It SHALL read them of the standard templates, the mappings, the rules, and, for a score from outside, its range where that has both ends (`specs/qti/item-processing`, "Range of an externally scored outcome").
 
 #### Scenario: Answer that a person scores
-- **WHEN** a person gives `SCORE`, which declares a normal maximum of 9 and no minimum below 0
+- **WHEN** a person gives `SCORE`, which declares a normal maximum of 9 and no minimum
 - **THEN** the library reports the range from 0 to 9
+
+#### Scenario: Answer that a program scores
+- **WHEN** a program outside gives `SCORE`, such as an ability, which declares a normal maximum of 9 and no minimum
+- **THEN** the library reports no range
 
 #### Scenario: Right answer worth the greatest score
 - **WHEN** an item names `CC2_match_basic`, and its `MAXSCORE` has the default value 5

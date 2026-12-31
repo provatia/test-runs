@@ -1,6 +1,7 @@
 import { FIELD } from "@provatia/tokens/parts/field";
 import { css, html, nothing, type PropertyValues } from "lit";
 
+import { typedDirection } from "../content/typed-direction.js";
 import { exposeAria } from "./aria.js";
 import { FIELD_STATES } from "./field-interaction.js";
 import { INTERACTION_STYLES } from "./interaction-element.js";
@@ -335,7 +336,12 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
   #answer(text: string, labeledBy: unknown, typeface: string) {
     const { language, strings } = this.locale;
     const isGiven = text !== "";
-    return html`<div part="answer" role="group" aria-labelledby=${labeledBy}>
+    return html`<div
+      part="answer"
+      role="group"
+      dir=${typedDirection(text)}
+      aria-labelledby=${labeledBy}
+    >
       <span
         class=${isGiven ? `given ${typeface}` : "none"}
         lang=${isGiven ? nothing : language}
@@ -388,6 +394,7 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
           return html`<textarea
               part="field"
               class="provatia-field-control ${typeface}"
+              dir=${typedDirection(this.texts[index] ?? "")}
               rows=${lines ?? (isGroup ? LINES_OF_SEVERAL : LINES)}
               placeholder=${
                 this.interaction.getAttribute("placeholder-text") ?? nothing

@@ -69,7 +69,7 @@ The assessment platform SHALL accept an access code when its entry is not withdr
 - **THEN** the entry waits under the second tab's entry token, and the first tab's is refused, so that it starts no attempt
 
 ### Requirement: What a candidate reads of their entry
-An accepted access code, and an entry token, SHALL read of the entry its state, the candidate's name and reference, the entry number, the name of the organisation, the title of the examination, and what the examination lets its candidates do. Once its attempt is completed, the entry token SHALL also read what ended the last one: the candidate, its time, a termination, the CAT engine of its last section, by giving no more items or by a failure, or the examination, by its end, a close, or a move.
+An accepted access code, and an entry token, SHALL read of the entry its state, number, organisation, and candidate's name and reference, and of the examination its title, whether it is suspended, and what it lets its candidates do. Once its attempt is completed, the entry token SHALL also read what ended the last one: the candidate, its time, a termination, the CAT engine of its last section, by giving no more items or by a failure, or the examination, by its end, a close, or a move.
 
 #### Scenario: Time that elapses while the page asks nothing
 - **WHEN** the maximum time of an attempt elapses at 09:30 while the candidate's phone sleeps, and its page asks for the entry at 09:45
@@ -86,6 +86,10 @@ An accepted access code, and an entry token, SHALL read of the entry its state, 
 #### Scenario: Organisation of the examination
 - **WHEN** a candidate enters the access code of an entry of the organisation "Northfield Examinations Board"
 - **THEN** the answer names "Northfield Examinations Board" as the organisation of the entry
+
+#### Scenario: Examination suspended before the start
+- **WHEN** an invigilator suspends an examination that a candidate is admitted to and has not started, and later resumes it
+- **THEN** the entry token reads that the examination is suspended, and from its resumption that it is not
 
 ### Requirement: Hours of a room
 A room of an examination MAY state an `opens_at` and a `closes_at`, both or neither, within the examination's own two. The `opens_at` and `closes_at` of an entry SHALL be those of its room, or else the examination's: its access code is accepted from the one, and after the other it starts no attempt and, within 60 seconds of it or of being given the room, neither waits nor is admitted, as `specs/platform/examinations` "End of admission" has it for every entry.

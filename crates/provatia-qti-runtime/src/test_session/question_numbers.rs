@@ -9,7 +9,6 @@ use std::ops::RangeInclusive;
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 
-use super::navigation::shared_length;
 use super::{ItemKey, Phase, TestContent, TestInputError, TestSession};
 use crate::item_session::ItemState;
 use crate::time::Timestamp;
@@ -165,19 +164,20 @@ impl TestSession {
     /// there may pass over the latter: a branch rule of the item or a section
     /// left, or a pre-condition of the item or a section entered.
     fn may_pass_over(&self, content: &TestContent, entered: usize) -> bool {
-        let left = entered
-            .checked_sub(1)
-            .and_then(|left| self.place_at(content, left));
-        let Some((left, entered)) = left.zip(self.place_at(content, entered)) else {
+        let Some(before) = entered.checked_sub(1) else {
+            return false;
+        };
+        let left = self.place_at(content, before);
+        let Some((left, place)) = left.zip(self.place_at(content, entered)) else {
             return false;
         };
         let branches = |holder: &Identifier| !content.branch_rules(holder).is_empty();
         let conditions = |holder: &Identifier| !content.pre_conditions(holder).is_empty();
-        let shared = shared_length(&left.sections, &entered.sections);
+        let shared = self.shared((before, &left.sections), (entered, &place.sections));
         left.sections.iter().skip(shared).any(branches)
-            || entered.sections.iter().skip(shared).any(conditions)
+            || place.sections.iter().skip(shared).any(conditions)
             || branches(&left.key.reference)
-            || conditions(&entered.key.reference)
+            || conditions(&place.key.reference)
     }
 
     /// Gives the candidate what they can open from the current position: the

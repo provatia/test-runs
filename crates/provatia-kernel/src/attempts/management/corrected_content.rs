@@ -369,7 +369,7 @@ async fn load_latest(
         "WITH scoring AS (",
         scoring_versions!(),
         "), corrected AS (
-             SELECT latest.* FROM scoring
+             SELECT DISTINCT ON (latest.content_id) latest.* FROM scoring
              JOIN content_versions scored USING (content_id, version)
              CROSS JOIN LATERAL (
                  SELECT * FROM content_versions WHERE content_id = scored.content_id

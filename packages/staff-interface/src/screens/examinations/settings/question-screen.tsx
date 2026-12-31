@@ -17,12 +17,11 @@ export const OFFERED_NEEDS = "/offered_needs";
 
 /**
  * What the question screen does, which acts on a candidate after their
- * admission: whether the end waits for every answer, whether the first
- * option confirmed is final, and the minutes left when a candidate is
- * warned, which a draft alone changes, as its delivery is created with them;
- * the supports every candidate may turn on, which reach the attempts
- * started after a change until the close; and when each part of `test` opens
- * and closes, which a schedule that is kept cannot be without.
+ * admission: whether the end waits for every answer, and the minutes left
+ * when a candidate is warned, which a draft alone changes, as its delivery is
+ * created with them; the supports every candidate may turn on, which reach
+ * the attempts started after a change until the close; and when each part of
+ * `test` opens and closes, which a schedule that is kept cannot be without.
  */
 export function QuestionScreenFields({
   settings,

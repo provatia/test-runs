@@ -12,13 +12,14 @@ use std::sync::Arc;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_api::{IfMatch, QtiValue, Tagged, member};
+use provatia_qti::Identifier;
 use provatia_qti::binding::{from_json, to_json};
 use provatia_qti_runtime::{ExternalScore, ItemContent, ItemKey, ItemSession, TestContent};
 use provatia_service::log;
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::api::body::Members;
+use crate::api::body::{self, Members};
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::attempts::AttemptState;
@@ -61,14 +62,14 @@ struct SupplyScores {
 /// The score of one outcome.
 #[derive(Debug, ToSchema)]
 struct SuppliedScore {
-    /// The key of the item, as the result names it, of 1 to 255
-    /// characters; absent for an outcome of the test.
-    #[schema(required = false, nullable = false, min_length = 1, max_length = 255)]
-    key: Option<String>,
+    /// The key of the item, as the result names it; absent for an outcome of
+    /// the test.
+    #[schema(value_type = String, required = false, nullable = false, min_length = 1, max_length = 1036)]
+    key: Option<ItemKey>,
     /// The identifier of the outcome variable, which the item, or the test,
-    /// declares externally scored, of 1 to 255 characters.
-    #[schema(min_length = 1, max_length = 255)]
-    outcome: String,
+    /// declares externally scored.
+    #[schema(value_type = String, min_length = 1, max_length = 1024)]
+    outcome: Identifier,
     /// The score, in the JSON binding of QTI values: of the outcome's
     /// declared cardinality and base type, and within its declared
     /// `normal-minimum` and `normal-maximum`, from 0 for a `human` outcome
@@ -85,8 +86,8 @@ impl SupplyScores {
             member::lines(value, MAX_EXPLANATION_CHARACTERS)
         });
         let supplied = members.required_each("scores", 1..=MAX_SCORES, |score| {
-            let key = score.optional("key", member::short_string);
-            let outcome = score.required("outcome", member::short_string);
+            let key = score.optional("key", body::item_key);
+            let outcome = score.required("outcome", body::qti_identifier);
             let value = score.required("value", |value| Ok(value.clone()));
             let (outcome, value) = outcome.zip(value)?;
             Some(SuppliedScore {
@@ -285,8 +286,7 @@ fn read_score(attempt: &AttemptSession, supplied: &SuppliedScore) -> Result<Read
     let declaration = declarations
         .iter()
         .find(|declaration| {
-            declaration.identifier.as_str() == supplied.outcome
-                && declaration.external_scored.is_some()
+            declaration.identifier == supplied.outcome && declaration.external_scored.is_some()
         })
         .ok_or_else(|| {
             let declarer = if item.is_some() { "item" } else { "test" };
@@ -335,13 +335,12 @@ fn read_score(attempt: &AttemptSession, supplied: &SuppliedScore) -> Result<Read
 /// index, its key, its content, and its session.
 fn presented_item<'a>(
     attempt: &'a AttemptSession,
-    key: &str,
+    key: &ItemKey,
 ) -> Option<(usize, ItemKey, &'a ItemContent, Cow<'a, ItemSession>)> {
-    let key: ItemKey = key.parse().ok()?;
     let index = attempt
-        .index_of(&key)
+        .index_of(key)
         .filter(|index| attempt.was_presented(*index))?;
     // An item presented has its content and its session.
-    let (content, session) = attempt.item(&key).ok()?;
-    Some((index, key, content, session))
+    let (content, session) = attempt.item(key).ok()?;
+    Some((index, key.clone(), content, session))
 }

@@ -1,11 +1,15 @@
 import { lookupTags } from "../locales/language-selection.js";
 
-/** The XML namespace, of the `xml:lang` attribute. */
-const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
-
-/** The language `element` of a QTI or PNP document declares in `xml:lang`. */
+/**
+ * The language that `element` of a QTI or PNP document states, in `xml:lang`
+ * or, without one, in `lang`.
+ */
 export function declaredLanguage(element: Element): string | undefined {
-  return element.getAttributeNS(XML_NAMESPACE, "lang") ?? undefined;
+  return (
+    element.getAttribute("xml:lang") ??
+    element.getAttribute("lang") ??
+    undefined
+  );
 }
 
 /**

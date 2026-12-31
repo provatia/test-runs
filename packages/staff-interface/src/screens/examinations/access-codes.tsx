@@ -55,7 +55,6 @@ function textOf({
     .join(" ");
 }
 
-/** The codes `codes` of `examination`. */
 function Codes({
   examination,
   codes,

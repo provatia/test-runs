@@ -65,13 +65,13 @@ function numberOf(
 
 /**
  * The player the media interaction `interaction` asks for. Its
- * `data-qti-media-player-controls` lists controls separated by white
- * space: `none` alone offers none, `default` stands for the controls the
- * player offers without the attribute, and a token section 1.2.11.1 does
- * not list names nothing. `data-qti-media-player-pause-count` is a whole
- * number above 0, as section 1.2.11.4 states, and the delay and the
- * duration are numbers of seconds of at least 0; a value outside those
- * declares nothing.
+ * `data-qti-media-player-controls` lists controls separated by white space:
+ * `none` offers none, whatever stands beside it, `default` stands for the
+ * controls the player offers without the attribute, and a token section
+ * 1.2.11.1 does not list names nothing. `data-qti-media-player-pause-count` is
+ * a whole number above 0, as section 1.2.11.4 states, and the delay and the
+ * duration are numbers of seconds of at least 0; a value outside those declares
+ * nothing.
  */
 export function mediaPlayerVocabulary(
   interaction: Element,

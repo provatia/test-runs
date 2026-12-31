@@ -119,7 +119,6 @@ function withoutRepeated(sections: readonly Row[]): readonly Row[] {
   return rows;
 }
 
-/** The rows of `part`, one of `parts`, and of its sections. */
 function rowsOf(part: Part, parts: readonly Part[]): readonly Row[] {
   const { time_limits: limits } = part;
   const isOne = part.sections.filter(({ depth }) => depth === 0).length === 1;

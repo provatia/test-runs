@@ -93,7 +93,6 @@ function everyPartOf({ candidate_needs: { parts } }: Test): PreviewOptions {
   };
 }
 
-/** Ends the preview `id`. */
 function end(id: string): void {
   // A preview whose end is refused or not answered is removed by the
   // assessment platform within 24 hours, so nothing is lost.

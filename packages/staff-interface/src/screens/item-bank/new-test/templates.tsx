@@ -95,7 +95,7 @@ function Found({
           <section key={group} className="staff-section">
             <h2>{words.groups[group]}</h2>
             {group === "school_subject" && sought === "" ? (
-              // As many as all the others, which would stand far below them.
+              // Nearly as many as the others, which would stand far below them.
               <details className="staff-details">
                 <summary>{words.subjects(of.length)}</summary>
                 {rows}

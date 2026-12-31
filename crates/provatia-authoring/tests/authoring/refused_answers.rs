@@ -330,8 +330,9 @@ async fn words_to_mark_that_the_text_does_not_hold_are_refused() {
 
 /// platform/questions#Place without a name
 /// platform/questions#Place outside the picture
+/// platform/questions#Outline without an area
 #[tokio::test]
-async fn a_place_without_a_name_or_outside_the_picture_is_refused() {
+async fn a_place_without_a_name_or_an_area_or_outside_the_picture_is_refused() {
     let place = |changes: Value| {
         let mut place = json!({
             "id": "J", "name": "Java", "shape": "rectangle", "left": 5, "top": 5, "width": 5, "height": 5,
@@ -376,6 +377,13 @@ async fn a_place_without_a_name_or_outside_the_picture_is_refused() {
             (
                 json!({ "places": [place(json!({})), outline(json!([[0, 0], [1], [1, 41]]))] }),
                 &["/places/1/corners/1", "/places/1/corners/2"],
+            ),
+            (
+                json!({ "places": [
+                    outline(json!([[7, 7], [7, 7], [7, 7]])),
+                    json!({ "id": "B", "name": "Buru", "shape": "outline", "corners": [[0, 1], [10, 6], [20, 11]] }),
+                ] }),
+                &["/places/0/corners", "/places/1/corners"],
             ),
             (json!({ "picture": null }), &["/picture"]),
             (

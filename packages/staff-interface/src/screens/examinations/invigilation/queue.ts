@@ -26,12 +26,11 @@ function isStarting(entry: ObservedEntry): boolean {
   return entry.state === "waiting" && entry.attempt === undefined;
 }
 
-/** When `entry` began to wait; one that is paused stands first. */
+/** When `entry` began to wait; one that does not wait stands first. */
 function since({ waiting_began_at: time }: ObservedEntry): number {
   return time === undefined ? 0 : Date.parse(time);
 }
 
-/** A place in the queue. */
 interface Place {
   /** The entry in it, as it was read last. */
   readonly entry: ObservedEntry;

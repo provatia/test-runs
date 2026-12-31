@@ -34,7 +34,6 @@ type SettingsFieldsProps = FieldsProps & {
   /** The examination, once it is created. */
   readonly examination?: ExaminationInFull;
   readonly offered: Offered;
-  /** The scopes of the staff member. */
   readonly scopes: readonly Scope[];
   /** Whether the staff member chooses who marks it. */
   readonly choosesMarkers?: boolean;

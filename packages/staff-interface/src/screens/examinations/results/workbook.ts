@@ -5,6 +5,8 @@
  * answers say of each question, and every answer. The headings and the states
  * are in the language of the interface.
  */
+import type { QtiValue } from "@provatia/platform-client";
+
 import type { Language } from "../../../locales/locale.ts";
 import type {
   ExaminationsStrings,
@@ -18,13 +20,14 @@ import {
   type Sheet,
   writeSheets,
 } from "../../../spreadsheets/workbook.ts";
-import { timeZoneName } from "../../../time/time-zone.ts";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 import {
   type GivenAnswer,
   judge,
   type JudgedQuestion,
   readAnswers,
 } from "./answers.ts";
+import { shownValue } from "./values.tsx";
 
 type Words = ExaminationsStrings["results"];
 
@@ -246,6 +249,10 @@ function resultsSheet(
   const valueOf = (cell: string, column?: string): CellValue => {
     if (column !== undefined && MOMENTS.has(column)) {
       return cell === "" ? undefined : new Date(cell);
+    }
+    // What starts so is a value in the JSON binding of QTI values.
+    if (column === undefined && cell.startsWith("{")) {
+      return shownValue(JSON.parse(cell) as QtiValue, language, words);
     }
     switch (column) {
       case "status":

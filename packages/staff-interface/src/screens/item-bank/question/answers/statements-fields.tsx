@@ -12,7 +12,6 @@ import { namingAfter } from "./identifiers.ts";
 import type { AnswersProps } from "./props.ts";
 import { MAX_COLUMNS } from "./statements.ts";
 
-/** The statements and the columns of `draft`. */
 export function Statements({
   draft: { language, columns, statements, spent },
   place,

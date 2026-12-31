@@ -234,6 +234,10 @@ pub(crate) struct SectionMember {
     /// CAT engine gives its items as the session runs and the plan holds
     /// none of them when the session is created.
     pub(crate) adaptive: Option<Identifier>,
+    /// How many sections hold it, where one of them selects with replacement
+    /// and the session evaluates a rule as it enters or leaves the section,
+    /// which it does each time that one draws it.
+    pub(crate) drawn_within: Option<usize>,
     pub(crate) members: Vec<Member>,
 }
 
@@ -243,6 +247,9 @@ pub(crate) struct SectionMember {
 pub(crate) struct Assembled {
     pub(crate) items: Vec<ItemKey>,
     pub(crate) adaptive: Vec<AdaptiveSlot>,
+    /// Where each section with [`SectionMember::drawn_within`] begins, by the
+    /// position of its first item: how many sections hold it.
+    pub(crate) draws: BTreeMap<usize, usize>,
 }
 
 /// Where an adaptive section, a member of a test part, stands in the plan:
@@ -275,6 +282,7 @@ pub(crate) fn assemble(
     let mut assembled = Assembled {
         items: Vec::new(),
         adaptive: Vec::new(),
+        draws: BTreeMap::new(),
     };
     for part in parts {
         for member in &part.members {
@@ -289,10 +297,13 @@ pub(crate) fn assemble(
                     position: assembled.items.len(),
                 });
             }
-            let references = blocks_of(member, random)
+            let items = blocks_of(member, random)
                 .into_iter()
-                .flat_map(|block| block.references);
-            for reference in references {
+                .flat_map(|block| block.items);
+            for Drawn { reference, within } in items {
+                if let Some(within) = within {
+                    assembled.draws.insert(assembled.items.len(), within);
+                }
                 let occurrence = numbered(&reference).then(|| {
                     let count = counts.entry(reference.clone()).or_insert(0);
                     *count = count.saturating_add(1);
@@ -340,8 +351,16 @@ pub(crate) fn max_items(parts: &[PartPlan]) -> u64 {
 /// What an ordering moves as one, an item reference or those of a section
 /// kept together, and whether it leaves them where they are.
 struct Block {
-    references: Vec<Identifier>,
+    items: Vec<Drawn>,
     fixed: bool,
+}
+
+/// An item reference drawn for a session, and the
+/// [`SectionMember::drawn_within`] of the outermost section with one that it
+/// is the first item of.
+struct Drawn {
+    reference: Identifier,
+    within: Option<usize>,
 }
 
 /// The blocks `member` stands for once its section's rules are applied: one
@@ -354,17 +373,22 @@ fn blocks_of(member: &Member, random: &Random) -> Vec<Block> {
             adaptive: Some(_), ..
         }) => Vec::new(),
         Member::Item(item) => vec![Block {
-            references: vec![item.reference.clone()],
+            items: vec![Drawn {
+                reference: item.reference.clone(),
+                within: None,
+            }],
             fixed: item.placement.fixed,
         }],
         Member::Section(section) => {
             let blocks = section_blocks(section, random);
             if section.kept_together {
+                let mut items: Vec<Drawn> =
+                    blocks.into_iter().flat_map(|block| block.items).collect();
+                if let Some(first) = items.first_mut() {
+                    first.within = section.drawn_within.or(first.within);
+                }
                 vec![Block {
-                    references: blocks
-                        .into_iter()
-                        .flat_map(|block| block.references)
-                        .collect(),
+                    items,
                     fixed: section.placement.fixed,
                 }]
             } else {
@@ -459,6 +483,7 @@ mod tests {
             selection,
             shuffled,
             adaptive: None,
+            drawn_within: None,
             members,
         }
     }

@@ -196,6 +196,12 @@ pub struct TestSession<P = WholePlan> {
     /// What the session knows of its plan, the key of the item at each
     /// position, in the order presented.
     plan: P,
+    /// Where a section begins that a selection with replacement may draw
+    /// again and whose rules the session evaluates, by the position of its
+    /// first item: how many sections hold it. An item of the same section
+    /// before that position was in another draw of it. None once the test has
+    /// ended.
+    draws: BTreeMap<usize, usize>,
     /// The item instances held, by position: every item's, unless the
     /// session was restored with some.
     items: BTreeMap<usize, ItemInstance>,
@@ -365,6 +371,7 @@ impl TestSession {
             test_part: content.first_test_part().clone(),
             position: 0,
             plan: WholePlan::of(assembled.items),
+            draws: assembled.draws,
             items,
             outcomes,
             random: expressions,

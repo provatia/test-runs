@@ -14,6 +14,7 @@ import { errorAt } from "../../../api/refusal.tsx";
 import { Button, TextField } from "../../../components/index.ts";
 import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
 import { useSentDraft } from "../../../forms/drafts.tsx";
+import { numberKeys } from "../../../forms/number-keys.ts";
 import {
   enteredDecimal,
   enteredPoints,
@@ -178,6 +179,7 @@ export function OutcomeForm({
           label={name}
           description={rule}
           name={identifier}
+          inputMode={numberKeys(type === "integer", outcome.minimum)}
           autoComplete="off"
           value={value}
           onChange={(entered) => setDraft({ value: entered, reason })}

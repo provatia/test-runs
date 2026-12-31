@@ -45,7 +45,6 @@ const footRef = measuredAs("--staff-foot");
 /** What is typed for rooms, by their names, the last typed last. */
 type Typed = readonly (readonly [room: string, typed: string])[];
 
-/** Nothing typed yet. */
 const NOTHING: Typed = [];
 
 /**

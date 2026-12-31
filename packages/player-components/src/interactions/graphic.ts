@@ -299,7 +299,6 @@ export function centerOf(shape: Shape): Point {
   }
 }
 
-/** The geometry of `shape` in SVG. */
 function shapeGeometry(shape: Shape): SVGTemplateResult {
   switch (shape.kind) {
     case "rect":

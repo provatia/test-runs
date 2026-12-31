@@ -658,6 +658,12 @@ async fn enter_others(
     let mut transaction = organization_transaction(pool, organization)
         .await
         .expect("a transaction of the organisation");
+    // Each foreign key looks up its row by the index, also where the plan was
+    // made, or the statistics gathered, while the table held a few rows.
+    sqlx::raw_sql("SET LOCAL enable_seqscan = off; DISCARD PLANS")
+        .execute(&mut *transaction)
+        .await
+        .expect("the plans made anew");
     sqlx::query(
         "WITH made AS (
              INSERT INTO candidate_records
@@ -1023,4 +1029,55 @@ async fn the_reports_of_a_room_are_printed_without_reading_the_entries_of_the_ot
     assert_eq!((of_fewer, of_more), (20, 20));
     assert!(read_of_fewer > 0, "the document reads no entry");
     assert_eq!(read_of_fewer, read_of_more);
+}
+
+/// The rows that the release of 20 named entries reads in a closed
+/// examination that has released a result, and has `others` more.
+async fn read_to_release_named(others: i64) -> u64 {
+    let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
+    let (instance, organization, examination, named) = published_on(instance, 20).await;
+    let administrator = instance
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
+        .await;
+    enter_others(&instance, organization, examination, others, None).await;
+    for change in [
+        "UPDATE examinations SET state = 'closed', closed_at = now()",
+        "UPDATE entries SET state = 'completed', attempt_id = 'att_' || entry_id",
+        "INSERT INTO entry_attempts
+             (organization_id, attempt_id, entry_id, started_at, completed_at, finalized_at)
+         SELECT organization_id, attempt_id, entry_id, now(), now(), now() FROM entries",
+        "UPDATE entries SET released_at = now(), released_by = 'assessment_platform'
+         WHERE entry_id = (SELECT entry_id FROM entries WHERE number IS NULL LIMIT 1)",
+        "VACUUM ANALYZE",
+    ] {
+        sqlx::raw_sql(change)
+            .execute(&instance.database.pool)
+            .await
+            .unwrap_or_else(|error| panic!("{change}: {error}"));
+    }
+    let entries: Vec<_> = named.iter().map(|(entry, _)| entry).collect();
+    let path = format!("/v1/examinations/{examination}/release");
+    let request = instance
+        .with_session(Method::POST, &path, &administrator)
+        .json(&json!({ "entries": entries }));
+
+    let (answer, read) = instance
+        .database
+        .rows_read_of(organization, "entr", request.send_checked())
+        .await;
+
+    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+    let released = &answer.json::<Value>()["released"];
+    assert_eq!(released.as_array().map(Vec::len), Some(named.len()));
+    read
+}
+
+/// The staff interface releases an examination a thousand entries at a time.
+#[tokio::test]
+async fn a_release_of_named_entries_reads_none_of_the_others() {
+    let beside_fewer = read_to_release_named(5_000).await;
+    let beside_more = read_to_release_named(10_000).await;
+
+    assert!(beside_fewer > 0, "the release reads no entry");
+    assert_eq!(beside_fewer, beside_more);
 }

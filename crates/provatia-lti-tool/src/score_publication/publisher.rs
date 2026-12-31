@@ -42,9 +42,9 @@ const PUBLICATION_LEASE: Duration =
 const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 
 /// Publishes the pending scores of `registration_id` that no other instance
-/// has claimed and no failure holds back. The first is published alone, so
-/// that a learning platform that does not answer is asked once; once it is
-/// answered, [`REQUESTS_AT_ONCE`] are published at once.
+/// has claimed and no failure holds back. They are published one at a time
+/// until the learning platform answers one, so that one that does not answer
+/// is asked once, and then [`REQUESTS_AT_ONCE`] at once.
 ///
 /// # Errors
 ///
@@ -81,6 +81,7 @@ pub(super) async fn publish_pending(
         match publications.join_next().await {
             None => return failed.map_or(Ok(()), Err),
             Some(Ok(Ok(Tried::Answered))) => at_once = REQUESTS_AT_ONCE,
+            Some(Ok(Ok(Tried::NotAsked))) => {}
             Some(Ok(Ok(Tried::Held))) => at_once = 1,
             // The next read of the event log tries again.
             Some(Ok(Ok(Tried::Suspended))) => at_once = 0,
@@ -102,9 +103,11 @@ pub(super) async fn publish_pending(
 
 /// What a publication found of its learning platform.
 enum Tried {
-    /// It answered, or the publication failed for a cause of its one score or
-    /// deployment.
+    /// It answers.
     Answered,
+    /// Nothing: the score needed no request to it, or failed before one, for
+    /// a cause of its own.
+    NotAsked,
     /// The scores of the learning platform are held together.
     Held,
     /// Nothing: the kernel refuses every request of the tenant, which is
@@ -129,8 +132,8 @@ struct Publisher {
 type Maximum = Arc<OnceCell<Option<f64>>>;
 
 impl Publisher {
-    /// Publishes `claimed`. A score published or refused for good is
-    /// deleted; one whose publication failed otherwise is retried on
+    /// Publishes `claimed`. A score published, refused for good, or not to be
+    /// sent is deleted; one whose publication failed otherwise is retried on
     /// [`RETRIES`], alone or, when every score of its deployment or of the
     /// learning platform fails for the same cause, with them, and deleted
     /// once its period ends. While the tenant is suspended, none fails.
@@ -156,7 +159,11 @@ impl Publisher {
                 return Ok(Tried::Held);
             }
         }
-        if claimed.after_hold {
+        let is_answered = matches!(
+            published,
+            Ok(true) | Err(PublicationError::Score(ScoreError::Refused(_)))
+        );
+        if is_answered && claimed.after_hold {
             queue::delete_holds(pool, claimed).await?;
         }
         match published {
@@ -184,13 +191,17 @@ impl Publisher {
                     &error,
                 ),
                 queue::Retry::Replaced => self.log_retried(
-                    "a score cannot be published now; a later score replaces it",
+                    "a score cannot be published now; it was replaced or deleted meanwhile",
                     claimed,
                     &error,
                 ),
             },
         }
-        Ok(Tried::Answered)
+        Ok(if is_answered {
+            Tried::Answered
+        } else {
+            Tried::NotAsked
+        })
     }
 
     /// Holds the scores of `deployment`, or of the learning platform for

@@ -62,7 +62,6 @@ export function useKindNote({
   );
 }
 
-/** What `lack` is, in words. */
 export function useLackWords(): (lack: Lack) => string {
   const { template: words } = newTestStrings.useStrings();
   return useCallback(({ of, count }) => words.lacks[of](count), [words]);

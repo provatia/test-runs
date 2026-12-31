@@ -5,9 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::Identifier;
-use provatia_qti_package::{
-    MANIFEST, ModuleLocations, Package, PackagePath, PackagedFile, PackagedTest,
-};
+use provatia_qti_package::{MANIFEST, ModuleLocations, Package, PackagePath, PackagedTest};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -165,12 +163,8 @@ impl Storing {
         documents: &[(&PackagedDocument, (Uuid, i32))],
     ) -> Result<(), ApiError> {
         let size = |(document, _): &(&PackagedDocument, (Uuid, i32))| {
-            let path = u64::try_from(document.path.as_str().len()).unwrap_or(u64::MAX);
-            let file = package.file(document.path.as_str());
-            let text = file.map_or(0, PackagedFile::size);
-            // The rules of a template make the text of an item longer.
-            let text = text.max(document.measure.text_bytes);
-            text.saturating_add(path).saturating_add(ROW_BYTES)
+            let text = document.path.as_str().len() + document.text.length();
+            ROW_BYTES + u64::try_from(text).unwrap_or(u64::MAX - ROW_BYTES)
         };
         for batch in batches(documents, MAX_STATEMENT_BYTES, size) {
             let texts = batch.iter().map(|(document, _)| document.text.clone());

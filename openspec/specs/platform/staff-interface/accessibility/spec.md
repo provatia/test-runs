@@ -138,7 +138,7 @@ The staff interface SHALL take every interface string from a locale, SHALL provi
 
 #### Scenario: Rubric in another language than the interface
 - **WHEN** a marker whose interface is English takes a response to a question in Indonesian with a rubric for scorers
-- **THEN** a screen reader is told that "Marking guide" is English, and that the rubric is Indonesian
+- **THEN** a screen reader is told that "Guide for markers" is English, and that the rubric is Indonesian
 
 ### Requirement: Names in order
 Where the staff interface lists things to be found by their names or numbers, as groups, topics, the rooms that open together, the staff members of a room, and access codes, it SHALL order them by the alphabet of its language, and each number in them by its value.
@@ -195,6 +195,17 @@ While the sentence of a new examination holds a date or a time of the day that d
 #### Scenario: Day that does not exist in a sentence
 - **WHEN** a coordinator enters 31 November 2027 as another day for a new examination, presses beside the menu that asks for it, which closes, and creates the examination
 - **THEN** no examination is created, and the menu is open again at the field, which holds what was entered and says that the date must exist
+
+### Requirement: Keys that a field calls up
+On a device used by touch, a field SHALL call up the keys of a number alone only where these can write whatever it takes. One that takes minutes and seconds, or a number that may be below 0, SHALL call up every key.
+
+#### Scenario: Seven and a half minutes typed on a telephone
+- **WHEN** an invigilator opens the page of a candidate on a telephone, and touches the field of the candidate's own time, that of a score from 0, and that of a score from -4
+- **THEN** the first and the third call up every key, and the second those of a number with decimals
+
+#### Scenario: Number below 0 typed on a telephone
+- **WHEN** an author on a telephone touches the field of a right answer that is a number, that of the points of its question, and those of the points to pass a test and one of its sections
+- **THEN** the second calls up the keys of a number with decimals, and each other every key
 
 ### Requirement: Numbers that may be thousands
 The interface SHALL read a point and a comma in a number as the mark before its decimals, and the first of the two in a right answer that holds both as parting its thousands. It SHALL say what a right answer counts as where that may have been meant as thousands. With more than 2 decimals it SHALL take neither points, nor a mark, nor a score that may reach 1,000.

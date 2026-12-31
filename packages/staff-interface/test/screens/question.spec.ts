@@ -286,7 +286,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await expect(field(textEditor.describe(1, 1))).toBeFocused();
       await page.keyboard.type(shows);
       await type(words.leastWords, "20");
-      await type(words.guide, guide);
+      await type(strings.guideForMarkers, guide);
       await check();
       await press(words.save);
       await expectSaid(words.saved);
@@ -308,7 +308,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
 
       await follow(contentPage.change);
       await expect(field(words.leastWords)).toHaveValue("20");
-      await expect(field(words.guide)).toHaveText(guide);
+      await expect(field(strings.guideForMarkers)).toHaveText(guide);
       await type(words.points, "4");
       await open(words.explanation);
       await type(words.explanation, guide);

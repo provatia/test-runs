@@ -23,7 +23,7 @@ import {
   shownDay,
   shownTime,
 } from "../../time/shown.ts";
-import { timeZoneName } from "../../time/time-zone.ts";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 import { useToast } from "../../toast.tsx";
 import { useSectionNames } from "./invigilation/units.ts";
 import { Happenings, kindOf } from "./report-happenings.tsx";

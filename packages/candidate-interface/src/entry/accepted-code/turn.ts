@@ -1,0 +1,111 @@
+/**
+ * What the entry page says of a turn that is still to come, and the hours that
+ * the pages of a candidate show.
+ */
+import { whenShownAfter } from "@provatia/platform-client";
+import { timeZoneName } from "@provatia/player-components/time-zone";
+import { html } from "lit";
+
+import type { FirstStrings, Language, Locale } from "../../locales/locale.ts";
+import type { ToldTurn } from "../pages.ts";
+import type { TurnRefusal } from "../views.ts";
+
+const MINUTE_MILLISECONDS = 60_000;
+
+/**
+ * `instant` on the clock of the browser, as `language` writes it, and today
+ * without its date.
+ */
+export function shownHour(instant: string, language: Language): string {
+  const at = new Date(instant);
+  return at.toLocaleString(language, {
+    dateStyle:
+      at.toDateString() === new Date().toDateString() ? undefined : "medium",
+    timeStyle: "short",
+    hourCycle: "h23",
+  });
+}
+
+/** `instant` as {@link shownHour} writes it, with its time zone. */
+export function shownSoon(instant: string, language: Language): string {
+  return `${shownHour(instant, language)} ${timeZoneName(language)}`;
+}
+
+/** The units that a wait is told in, in minutes, the longest first. */
+const UNITS = [
+  ["day", 1440],
+  ["hour", 60],
+  ["minute", 1],
+] as const;
+
+/**
+ * How long `minutes` are, in the longest unit they hold and the next, such as
+ * "in 1 hour 35 minutes", or "now".
+ */
+export function shownWait(minutes: number, language: Language): string {
+  for (const [index, [unit, length]] of UNITS.entries()) {
+    if (minutes >= length) {
+      const wait = new Intl.RelativeTimeFormat(language).format(
+        Math.floor(minutes / length),
+        unit,
+      );
+      const [next, nextLength = 1] = UNITS[index + 1] ?? [];
+      const rest = Math.floor((minutes % length) / nextLength);
+      return next === undefined || rest === 0
+        ? wait
+        : `${wait} ${rest.toLocaleString(language, { style: "unit", unit: next, unitDisplay: "long" })}`;
+    }
+  }
+  return new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(
+    0,
+    "second",
+  );
+}
+
+/**
+ * A line that says how long it is until the turn that begins at `instant`,
+ * which holds on a computer whose time zone is not that of the room. It is
+ * written anew each minute while it is in the page, and stands in no status,
+ * which would have a screen reader say it each time.
+ */
+function turnAhead(
+  instant: string,
+  { language, strings: { entry } }: Locale<FirstStrings>,
+): HTMLElement {
+  const line = document.createElement("p");
+  line.id = "ahead";
+  const write = () => {
+    const left = Math.max(0, Date.parse(instant) - Date.now());
+    line.textContent = entry.begins(
+      shownWait(Math.ceil(left / MINUTE_MILLISECONDS), language),
+    );
+    if (left > 0) {
+      whenShownAfter(left % MINUTE_MILLISECONDS || MINUTE_MILLISECONDS, () => {
+        if (line.isConnected) {
+          write();
+        }
+      });
+    }
+  };
+  write();
+  return line;
+}
+
+/** Tells of the turn that `refusal` names, in `locale`. */
+export function tellTurn(
+  refusal: TurnRefusal,
+  locale: Locale<FirstStrings>,
+): ToldTurn {
+  const {
+    language,
+    strings: { entry },
+  } = locale;
+  const time = shownSoon(refusal.opensAt, language);
+  return {
+    told:
+      refusal.reason === "moved"
+        ? html`${entry.moved(time)} <span lang="">${refusal.title}</span>`
+        : entry.notOpen(time, refusal.room),
+    ahead: turnAhead(refusal.opensAt, locale),
+  };
+}

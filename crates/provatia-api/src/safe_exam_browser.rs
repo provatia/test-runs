@@ -5,8 +5,9 @@
 //! "Hashes of Safe Exam Browser"). The browser sends them in its own
 //! headers for the address of the request; a page reads them from the
 //! browser's JavaScript API, computed for the page's address, and sends
-//! them in the headers of [`PAGE`], since the browser sends its own only
-//! to the host of the page (`SafeExamBrowser.Browser/Handlers/ResourceHandler.cs`
+//! them in two other headers, with that address in [`PAGE`], since the
+//! browser sends its own only to the host of the page
+//! (`SafeExamBrowser.Browser/Handlers/ResourceHandler.cs`
 //! of `SafeExamBrowser/seb-win-refactoring`). Safe Exam Browser's developer
 //! pages "Config Key" and "Browser Exam Key, Request Hash For Validating
 //! Safe Exam Browser", read on 2026-12-19, define the hashes.
