@@ -81,8 +81,8 @@ async fn the_log_tells_once_of_a_result_that_counts_or_awaits_and_of_none_on_its
     run(
         pool,
         "INSERT INTO rescorings (organization_id, rescoring_id, examination_id, content_id, version,
-                                 actor, actor_id, kernel_key, asked_at)
-         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'staff_member',
+                                 reason, actor, actor_id, kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'Wrong key', 'staff_member',
                 gen_random_uuid(), 'rescoring', now()
          FROM examinations",
     )
