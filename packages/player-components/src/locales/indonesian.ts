@@ -109,6 +109,8 @@ export const INDONESIAN: Locale = {
         "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai.",
       suspendedUnstored:
         "Sedang dijeda, dan perangkat ini tidak bisa menyimpan jawaban terakhir Anda. Jangan tutup halaman ini sampai jawaban itu tersimpan, setelah jeda selesai.",
+      closes: (time) => `Tes ditutup untuk semua peserta ${time} lagi.`,
+      resumed: "Jeda sudah selesai. Anda bisa melanjutkan.",
     },
     item: {
       region: "Soal",
@@ -232,6 +234,7 @@ export const INDONESIAN: Locale = {
     },
     portableCustom: {
       frame: (place) => `Jawaban ${String(place)}`,
+      answer: (text) => `Jawaban Anda: ${text}`,
       invalid: "Jawaban ini tidak valid.",
       unanswered:
         "Jawaban ini tidak dapat diperiksa. Lihat sekali lagi, lalu lanjutkan.",

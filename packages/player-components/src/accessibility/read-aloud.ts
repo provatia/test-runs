@@ -112,6 +112,13 @@ function isPassedOver(element: Element, spoken: SpokenSettings): boolean {
   );
 }
 
+/** What an interaction shows before `choice`, the content of a slot of it. */
+function labelBefore(choice: Element): string | null | undefined {
+  return choice.assignedSlot
+    ?.closest("label, li")
+    ?.querySelector(".choice-label")?.textContent;
+}
+
 /** The slots of the choices an interaction shows, each in a control. */
 const CHOICE_SLOT = /^(?:choice|source|target)-/;
 
@@ -220,6 +227,11 @@ function readSegments(
       return;
     }
     const language = node.hasAttribute("lang") ? languageOf(node) : around;
+    const label = labelBefore(node);
+    if (label) {
+      flush();
+      add(`${label} `, language);
+    }
     const card = node.hasAttribute("data-catalog-idref")
       ? spokenCard(node, unplayable)
       : undefined;
@@ -267,7 +279,7 @@ function readSegments(
     }
     // An empty one, as of messages still to come, breaks no line.
     const isOwnBlock = node.hasChildNodes() && isBlock(node);
-    if (isOwnBlock) {
+    if (isOwnBlock && !label) {
       flush();
     }
     for (const child of childrenShown(node)) {
