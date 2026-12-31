@@ -1,0 +1,50 @@
+says() { grep -E "FAILED|^test result|^error|panicked|^test .*(access_needs|offered|description|screen_reader)|[✓✘×]|Tests |[0-9]+ (passed|failed|flaky)|Error:|Expected|Received|Timed out" | cut -c1-260; }
+if [ "$SHARD" = 1 ]; then
+  cargo clippy --locked -p provatia-platform --all-targets -- -D warnings 2>&1 | tail -30
+  cargo run --locked --package provatia-platform -- openapi > /tmp/generated.json 2>/tmp/generated.log || tail -5 /tmp/generated.log
+  diff /tmp/generated.json docs/platform-api/openapi.json && echo "the description is the generated one"
+  cargo test --locked -p provatia-platform --lib -- access_needs 2>&1 | says
+  cargo test --locked -p provatia-platform --test platform -- openapi candidates:: examinations::supports 2>&1 | says
+  broken() {
+    echo "== $1"; python3 -I - "$2" "$3" "$4" <<'PY'
+import sys
+p,o,n=sys.argv[1:]
+t=open(p).read(); assert t.count(o)==1,(p,o,t.count(o)); open(p,"w").write(t.replace(o,n))
+PY
+    export RUSTFLAGS="--cap-lints allow"
+    cargo test --locked -p provatia-platform --lib -- access_needs 2>&1 | says | grep -E "FAILED|error"
+    cargo test --locked -p provatia-platform --test platform -- access_needs supports_are_offered 2>&1 | says | grep -E "FAILED|error"
+    git checkout -q -- "$2"
+  }
+  D=crates/provatia-platform/src/access_needs
+  broken "a screen reader is not read" $D/reading.rs "            Some(Support::Spoken(spoken)) if is_read_aloud(spoken) => None,
+            _ => Some(bare)," "            _ => None,"
+  broken "both are taken" $D/requests.rs "stated.support_name() == need.support_name()" "**stated == need"
+  broken "written as reading aloud" $D/writing.rs "                ReadingType::ScreenReader" "                ReadingType::ComputerReadAloud"
+  python3 -I - <<'PY'
+p="crates/provatia-platform/src/access_needs/writing.rs"
+t=open(p).read()
+a=t.index("        // First, since another need may be stated"); b=t.index("        for (kind, stated) in changed()"); c=t.index("        document\n            .content",b)
+open(p,"w").write(t[:a]+t[b:c]+t[a:b]+t[c:])
+PY
+  echo "== forgotten after it is written"
+  cargo test --locked -p provatia-platform --lib -- access_needs 2>&1 | says | grep -E "FAILED|error"
+else
+  pnpm --filter '@provatia/staff-interface...' build 2>&1 | grep -iE "error" | head
+  pnpm --filter '@provatia/player...' build 2>&1 | grep -iE "error" | head
+  (cd packages/staff-interface && pnpm exec vitest run test/unit/forms test/unit/screens/examinations/examination-settings.test.tsx test/unit/screens/candidates 2>&1 | says | tail -40)
+  scripts/test-with-kernel.sh pnpm --filter ./packages/player exec vitest run --project=kernel test/kernel/supports.test.ts 2>&1 | says | tail -60
+  broken() {
+    echo "== $1"; python3 -I - "$2" "$3" "$4" <<'PY'
+import sys
+p,o,n=sys.argv[1:]
+t=open(p).read(); assert t.count(o)==1,(p,o,t.count(o)); open(p,"w").write(t.replace(o,n))
+PY
+  }
+  broken "the form lets both be chosen" packages/staff-interface/src/forms/access-needs/fields.tsx "instead !== undefined && value === undefined" "(false as boolean) && instead !== undefined"
+  (cd packages/staff-interface && pnpm exec vitest run test/unit/forms/access-needs.test.tsx 2>&1 | says | tail -8)
+  broken "the toggle of a screen reader is left out" packages/player-components/src/accessibility/toggled-supports.ts '(support === "spoken") === isReadAloud' 'support === "spoken" && isReadAloud'
+  pnpm --filter @provatia/player-components build 2>&1 | grep -iE "error" | head
+  scripts/test-with-kernel.sh pnpm --filter ./packages/player exec vitest run --project=kernel test/kernel/supports.test.ts 2>&1 | says | tail -12
+fi
+true
