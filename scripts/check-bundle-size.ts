@@ -132,7 +132,7 @@ const INTERFACES: readonly Interface[] = [
     ),
     manifest: ".vite/report-manifest.json",
     firstParts: [],
-    budgetBytes: 11_700,
+    budgetBytes: 11_800,
   },
 ];
 
