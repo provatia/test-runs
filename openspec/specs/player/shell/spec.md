@@ -72,7 +72,7 @@ Where the kernel moves the attempt on because an item's time ran out, the player
 - **THEN** the player shows the question after it, and passes over no other
 
 ### Requirement: Presses as the question changes
-When another question takes the place of the one on screen, the player SHALL ignore presses on it for the next 500 milliseconds, as they were meant for what stood there before, unless the candidate asked for it within the 500 milliseconds before.
+When another question takes the place of the one on screen, the player SHALL ignore presses on it and on Next for the next 500 milliseconds, as they were meant for what stood there before, unless the candidate asked for it within the 500 milliseconds before.
 
 #### Scenario: Press as the question changes
 - **WHEN** the time of a question runs out as a candidate is about to press "Go on without an answer", and the press falls on an option of the next question, which stands there now
@@ -81,6 +81,10 @@ When another question takes the place of the one on screen, the player SHALL ign
 #### Scenario: Press as a move is answered late
 - **WHEN** a candidate presses Next, the kernel answers a second later, and they press an option as the next question comes, meaning to change their answer to the one before
 - **THEN** no option of the next question is chosen, and the same press a second later chooses it
+
+#### Scenario: Next pressed again as a move is answered late
+- **WHEN** a candidate presses Next, the kernel answers a second later, and they press Next again as the next question comes
+- **THEN** that question stays, and the same press a second later goes on from it
 
 ### Requirement: Suspended and waiting states
 The player SHALL show a suspended state, accepting no input, while the kernel reports the attempt as suspended, and a waiting state while the kernel reports that the next item is not yet available, and SHALL continue from the same position when the state ends. While the next item is awaited, it SHALL say that the time stands still, where a time limit does, and after a minute whom to tell.
@@ -98,7 +102,7 @@ The player SHALL show a suspended state, accepting no input, while the kernel re
 - **THEN** the player shows the 600 seconds throughout, says that the time stands still, and after the minute that the candidate leaves the page open and tells whoever gave them the test
 
 ### Requirement: Time that a pause does not stop
-While the attempt is suspended and its delivery ends in less than 24 hours, the player SHALL say beside the pause, visibly and to assistive technology, in what time the test closes for everyone: rounded down to whole hours above an hour and to 5 minutes above 10, and then by the minute.
+While the attempt is suspended and its delivery ends in less than 24 hours, the player SHALL say beside the pause, visibly and to assistive technology, in what time the test closes for everyone, counting the minute under way as the clock does: in whole hours above an hour and by 5 minutes above 10, both rounded down, and then by the minute.
 
 #### Scenario: Pause in a test that closes for everyone
 - **WHEN** an invigilator pauses a candidate 12 minutes before the delivery's end

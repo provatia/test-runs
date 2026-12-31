@@ -333,6 +333,29 @@ Rules show what an answer gives where each sets the score, or adds to it, a numb
 - **WHEN** the only branch of a condition asks whether a response is not NULL
 - **THEN** the library reports no range
 
+### Requirement: Scores in part
+The library SHALL say of an item whose `SCORE` declares a normal maximum whether one answer can give it a number between 0 and that maximum: one that a standard template, a mapping, a lookup table, or a rule gives the score or adds to it, or any that a person or another machine gives. It SHALL not say so where a rule sets the score anew after another scored, since the document does not show what remains.
+
+#### Scenario: Options worth a part of the points
+- **WHEN** a mapping gives the options `A`, `B`, and `C` 2, 4, and 0 points, and `SCORE` declares the normal maximum 4
+- **THEN** the library says that the item scores in part, and says so no more where `A` gives 0
+
+#### Scenario: Right answer worth less than the greatest score
+- **WHEN** an item names `match_correct`, which gives 1 point, and its `SCORE` declares the normal maximum 4
+- **THEN** the library says that the item scores in part, and does not where the maximum is 1
+
+#### Scenario: Points for each gap
+- **WHEN** rules add 1 point for each of two gaps filled right, and `SCORE` declares the normal maximum 2
+- **THEN** the library says that the item scores in part
+
+#### Scenario: Points for all or nothing
+- **WHEN** a last rule sets the score of that item to 0 unless it is 2
+- **THEN** the library does not say that it scores in part
+
+#### Scenario: Points that a person gives
+- **WHEN** a person gives the `SCORE` of an item, whose normal maximum is 1, and in another item an outcome `MARK`, of which a rule makes a `SCORE` of 1 from 3 points on
+- **THEN** the library says of the first alone that it scores in part
+
 ### Requirement: Wrong answers that cost points
 For an item whose `SCORE` response processing gives, the library SHALL report that a wrong answer takes points away where one of its ranges ("Scores of one answer") begins below 0; that one may, where it has no range and its rules, mappings, or outcomes hold what can give a number below 0; and with either whether the item shows that no answer takes none.
 

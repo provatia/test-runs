@@ -76,7 +76,7 @@ struct Entered {
     #[serde(skip_serializing_if = "Option::is_none")]
     rank_before_rescoring: Option<i32>,
     score_reports: Vec<ListedReport>,
-    /// The result of each completed attempt.
+    /// The result of each completed attempt that the kernel holds.
     attempts: Vec<ResultOfOneAttempt>,
 }
 
@@ -250,7 +250,10 @@ async fn read_entry(
             )
         })?;
         let reading = results::get(State(state.clone()), authenticated, PathId(id));
-        let result = Box::pin(reading).await?.into_view();
+        let result = match Box::pin(reading).await {
+            Err(gone) if gone.is_not_found() => continue,
+            read => read?.into_view(),
+        };
         read.attempts.push(result.without_right_answers());
     }
     read.rank = read

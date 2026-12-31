@@ -64,6 +64,11 @@ impl ApiError {
         }
     }
 
+    /// Whether what the request names is not there.
+    pub(crate) fn is_not_found(&self) -> bool {
+        self.problem.code == Code::NotFound
+    }
+
     /// The refusal of a deletion of content, with `detail`, since what
     /// `referenced_by` names references it.
     pub(crate) fn content_in_use(detail: impl Into<String>, referenced_by: ReferencedBy) -> Self {
@@ -427,6 +432,12 @@ provatia_api::named_values! {
         /// A computation of the examination's cohort scores is at work: no result
         /// of it counts, of which a file is asked for, and no other is begun.
         CohortScoringInProgress = "cohort_scoring_in_progress",
+        /// An entry that is released or holds a cohort score lacks the outcome
+        /// that one standardises, as once its score from elsewhere was taken
+        /// back, so a new scale, also that of a rescoring, would leave it out,
+        /// and move the scores of all others: it is given its score, or
+        /// withdrawn, first.
+        SourceMissing = "source_missing",
         /// The examination states no cohort scores to compute.
         NoCohortScores = "no_cohort_scores",
         /// The candidate may read no result of the entry: none is released, or
@@ -469,8 +480,8 @@ provatia_api::named_values! {
         EntryWaiting = "entry_waiting",
         /// An attempt of the entry is open, and the operation needs none to be.
         AttemptOpen = "attempt_open",
-        /// An attempt of the entry has started, and the operation needs none to
-        /// have.
+        /// An attempt of the entry, or of the examination, has started, and the
+        /// operation needs none to have.
         AttemptStarted = "attempt_started",
         /// The candidate has begun or ended an attempt of the entry since the
         /// client read it.
@@ -650,6 +661,7 @@ impl Code {
             | Self::ResultNotFinal
             | Self::RescoringInProgress
             | Self::CohortScoringInProgress
+            | Self::SourceMissing
             | Self::NoCohortScores
             | Self::ResultsNotReleased
             | Self::ReportsOff
@@ -794,7 +806,8 @@ pub(crate) struct Problem {
     #[schema(required = false, nullable = false, format = "uri")]
     configuration: Option<String>,
     /// With `result_not_final` of a computation of cohort scores: the
-    /// attempts that await a mark.
+    /// attempts that await a mark; with `source_missing`: those that lack the
+    /// outcome that one standardises.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     attempts: Vec<String>,
