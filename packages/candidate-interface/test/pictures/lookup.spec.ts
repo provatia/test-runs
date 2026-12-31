@@ -4,6 +4,7 @@ import { reach } from "@provatia/platform-testing/screen-check";
 import { refusal } from "@provatia/platform-testing/stand-in";
 
 import { REPORT_STRINGS } from "../../src/locales/report.ts";
+import { PAGES } from "../page.ts";
 import { answerWith, OUTCOMES, REPORT } from "./stand-in.ts";
 
 /**
@@ -29,8 +30,14 @@ test("the lookup page asks for a number, shows with the keyboard alone whether t
     await page.keyboard.type(typed);
     await page.keyboard.press("Enter");
   };
-  await page.goto("/reports/");
-  await expect(field).toHaveValue("");
+  for (const [address, held] of [
+    [`${PAGES}report.html`, ""],
+    ["/reports/7K3M%ZZ", "7K3M ZZ"],
+    ["/reports/", ""],
+  ] as const) {
+    await page.goto(address);
+    await expect(field).toHaveValue(held);
+  }
   await expect(description).toHaveText(words.lookUp.description);
   // Check pressed with no number asks for one, and looks nothing up.
   await page.getByRole("button", { name: words.lookUp.check }).press("Enter");
@@ -53,4 +60,23 @@ test("the lookup page asks for a number, shows with the keyboard alone whether t
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(state).toHaveText("");
   await expect(page.locator("#report dl")).toHaveCount(0);
+});
+
+test.describe("in a browser set to French", () => {
+  test.use({ locale: "fr-FR" });
+
+  /** platform/score-reports#Lookup in a browser set to French */
+  test("the lookup page is English, and asks the browser to offer no translation", async ({
+    page,
+  }) => {
+    await answerWith(page, {});
+    await page.goto("/reports/");
+    await expect(page.locator("#description")).toHaveText(
+      REPORT_STRINGS.en.lookUp.description,
+    );
+    await expect(page.locator('meta[name="google"]')).toHaveAttribute(
+      "content",
+      "notranslate",
+    );
+  });
 });

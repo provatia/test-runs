@@ -106,7 +106,7 @@ impl ToolState {
 /// Why a tool cannot start.
 #[derive(Debug, Error)]
 pub enum StateError {
-    /// The directory of the player bundle is not one.
+    /// The hash sources of the player bundle cannot be read.
     #[error(transparent)]
     Bundle(#[from] FrameScriptsFailure),
     /// The signing key cannot be generated, stored, or read.

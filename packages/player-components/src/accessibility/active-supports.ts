@@ -7,8 +7,8 @@ import {
 } from "./pnp-document.js";
 
 /**
- * The supports turned on for a candidate, which the components apply with
- * the settings the candidate's PNP document gives them.
+ * The supports turned on for a candidate, which the components apply with the
+ * settings that the candidate chose or their PNP document gives.
  */
 export interface ActiveSupports {
   /**

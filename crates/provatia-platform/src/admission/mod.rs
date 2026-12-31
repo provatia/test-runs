@@ -318,6 +318,9 @@ pub(crate) struct Followed {
     /// The examination's state: once it is `closed`, the candidate takes
     /// no attempt and may read only released results.
     pub(crate) examination_state: ExaminationState,
+    /// Whether the examination is suspended, and starts no attempt until an
+    /// invigilator resumes it.
+    pub(crate) examination_suspended: bool,
     /// Whether the examination admits no entry to a new attempt: it is
     /// closed, or its `closes_at` has passed.
     pub(crate) admission_closed: bool,
@@ -431,7 +434,7 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     pub(crate) questions: Option<u32>,
-    /// The scores that candidates read, each without a value, of which one
+    /// The scores that candidates read, each without a value, each of which
     /// has to reach its `pass_score` to pass; none where candidates read no
     /// result, or the kernel does not describe the test within 1 second.
     pub(crate) to_pass: Vec<CandidateOutcome>,
@@ -442,10 +445,23 @@ pub(crate) struct Followed {
     test_of_entry: TestOfEntry,
 }
 
+/// The examination an entry was moved to, as the refusal of its access code
+/// names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub(crate) struct ExaminationMovedTo {
+    /// Its title.
+    pub(crate) title: String,
+    /// When its candidate may enter there: the hours of their room, or else
+    /// the examination's.
+    #[serde(with = "time::serde::rfc3339")]
+    pub(crate) opens_at: OffsetDateTime,
+}
+
 /// All that an entry token reads once it has ended, until it expires: how,
 /// and what the page that says so shows. Whoever holds it may be the wrong
 /// person, as after a refusal, so it holds nothing that tells of the
-/// candidate but the languages the page is shown in.
+/// candidate but the languages the page is shown in, and what their access
+/// code tells of a move.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub(crate) struct EndedEntryToken {
     /// How it ended.
@@ -455,6 +471,11 @@ pub(crate) struct EndedEntryToken {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) attempt_end: Option<AttemptEnd>,
+    /// Where the candidate is entered now, where the entry was moved to another
+    /// examination.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) moved_to: Option<ExaminationMovedTo>,
     /// Whether the examination admits no entry to a new attempt by now.
     pub(crate) admission_closed: bool,
     /// What the examination lets its candidates read once their result is
@@ -520,10 +541,16 @@ pub(crate) async fn read_of(
         EntryTokenEnd::Completed => entries::load_last_end(transaction, entry.id).await?,
         EntryTokenEnd::Refused | EntryTokenEnd::Replaced => None,
     };
+    let moved_to = if entry.state == EntryState::Withdrawn {
+        examinations::moves::moved_to(transaction, entry.id).await?
+    } else {
+        None
+    };
     Ok(record.map(|(_, document)| {
         FollowedEntry::Ended(EndedEntryToken {
             ended,
             attempt_end,
+            moved_to: moved_to.map(|(title, opens_at)| ExaminationMovedTo { title, opens_at }),
             admission_closed: admission_closed(&examination, entry),
             candidates_read: examination.settings.candidates_read,
             safe_exam_browser: examination.settings.safe_exam_browser,
@@ -597,6 +624,7 @@ pub(crate) async fn followed_of(
         attempt_open: entry.open_attempt,
         attempt_end,
         examination_state: examination.state,
+        examination_suspended: examination.holds_starts(),
         admission_closed: admission_closed(&examination, entry),
         results_readable: results_readable(entry, &examination),
         candidates_read: examination.settings.candidates_read,

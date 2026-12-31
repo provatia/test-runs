@@ -10,6 +10,7 @@ import type {
   CandidatesRead,
   Choice,
   EndedEntryToken,
+  ExaminationMovedTo,
 } from "@provatia/platform-client";
 import type { AttemptLeft } from "@provatia/player";
 
@@ -20,8 +21,27 @@ export function entryOf(
   return read === undefined || "ended" in read ? undefined : read;
 }
 
+/** A turn still to come, before which an access code is not taken. */
+export type TurnRefusal =
+  | {
+      readonly reason: "notOpen";
+      /** When the candidate may enter, an RFC 3339 time. */
+      readonly opensAt: string;
+      /** The room they sit in, where they have one. */
+      readonly room: string | undefined;
+    }
+  | {
+      /** The entry was moved to another examination, which has its own code. */
+      readonly reason: "moved";
+      /** The title of that examination. */
+      readonly title: string;
+      /** When it opens, an RFC 3339 time. */
+      readonly opensAt: string;
+    };
+
 /** Why the entry page asks for an access code again. */
 export type EntryRefusal =
+  | TurnRefusal
   | {
       readonly reason:
         | "unknownCode"
@@ -42,21 +62,6 @@ export type EntryRefusal =
       readonly missing: number;
     }
   | {
-      readonly reason: "notOpen";
-      /** When the candidate may enter, an RFC 3339 time. */
-      readonly opensAt: string;
-      /** The room they sit in, where they have one. */
-      readonly room: string | undefined;
-    }
-  | {
-      /** The entry was moved to another examination, which has its own code. */
-      readonly reason: "moved";
-      /** The title of that examination. */
-      readonly title: string;
-      /** When it opens, an RFC 3339 time. */
-      readonly opensAt: string;
-    }
-  | {
       readonly reason: "safeExamBrowser";
       /**
        * The address that opens Safe Exam Browser with the examination's
@@ -71,8 +76,6 @@ export type StartRefusal =
   | "notStarted"
   /** The candidate has chosen no part that is open, and the test no other. */
   | "nothingPresented"
-  /** Every attempt of the examination is suspended until it is resumed. */
-  | "suspended"
   /** The start code typed is not the one the invigilator announces. */
   | "startCodeWrong"
   /** The operator has suspended the organisation. */
@@ -83,7 +86,8 @@ export type StartRefusal =
   | "unavailable";
 
 /** How an attempt ended, or the examination with it. */
-export type End = "ended" | "timeElapsed" | "terminated" | "cutShort" | "over";
+export type End =
+  "ended" | "timeElapsed" | "terminated" | "cutShort" | "over" | "moved";
 
 /** The row of an entry on its examination's score board. */
 export interface BoardPlace {
@@ -113,7 +117,7 @@ export interface ResultView {
   /** The attempt whose review was last asked for and could not be opened. */
   readonly unopened: string | undefined;
   /** Whether that was for the suspension of the organisation. */
-  readonly isSuspended?: boolean;
+  readonly isSuspended?: boolean | undefined;
   /** The entry's row on the score board, if it has one. */
   readonly board?: BoardPlace | undefined;
 }
@@ -141,9 +145,11 @@ export interface EndView {
   readonly unconfirmed?: AttemptLeft["unconfirmed"];
   /** The entry, or how its token ended, as last read, if it was. */
   readonly entry: CandidateEntry | EndedEntryToken | undefined;
+  /** Where the candidate goes on, where the move of their entry ended it. */
+  readonly movedTo?: ExaminationMovedTo;
   /**
    * When the attempt ended: as its result says, or before that by the clock
-   * of the device, where the candidate ended it on this page.
+   * of the platform, where the candidate ended it on this page.
    */
   readonly endedAt?: string | undefined;
   /**
@@ -199,7 +205,12 @@ export type View =
   | { readonly page: "attempt"; readonly access: AttemptAccess }
   | { readonly page: "serviceSuspended" }
   | EndView
-  | { readonly page: "closed"; readonly candidatesRead: CandidatesRead }
+  | {
+      readonly page: "closed";
+      readonly candidatesRead: CandidatesRead;
+      /** Whether the entry has made an attempt. */
+      readonly isTaken: boolean;
+    }
   | {
       readonly page:
         "admissionOver" | "elsewhere" | "refused" | "waitingElsewhere";

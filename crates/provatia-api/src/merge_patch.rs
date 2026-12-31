@@ -146,10 +146,19 @@ fn patch_schema(
     let Some(mut patch) = members_described(object) else {
         return object.clone();
     };
-    patch.description = Some(format!(
-        "What a merge patch changes of `{name}`: a member left out stays, and `null` removes one."
-    ));
     let needed = std::mem::take(&mut patch.required);
+    let removes = if patch
+        .properties
+        .keys()
+        .all(|member| needed.contains(member))
+    {
+        ""
+    } else {
+        ", and `null` removes one"
+    };
+    patch.description = Some(format!(
+        "What a merge patch changes of `{name}`: a member left out stays{removes}."
+    ));
     for (member, schema) in &mut patch.properties {
         if let RefOr::Ref(reference) = schema
             && let Some((within, object)) = described.iter().find(|(within, _)| {

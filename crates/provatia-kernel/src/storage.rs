@@ -204,7 +204,7 @@ impl Storage {
         directory: &std::path::Path,
         database: &PgPool,
     ) -> Result<Self, StorageFault> {
-        let store = LocalFileSystem::new_with_prefix(directory)?;
+        let store = on_disk(directory)?;
         let installation = check_installation(&store, database).await?;
         Ok(Self {
             store: Arc::new(store),
@@ -911,6 +911,15 @@ fn written(prefix: &Path, before: i128, meta: ObjectMeta) -> Option<Written> {
     })
 }
 
+/// The store in `directory`. An object is on the disk before a row names it,
+/// as the row is before the request is answered, so that a loss of power takes
+/// neither; and a directory goes with its last object.
+fn on_disk(directory: &std::path::Path) -> Result<LocalFileSystem, object_store::Error> {
+    Ok(LocalFileSystem::new_with_prefix(directory)?
+        .with_fsync(true)
+        .with_automatic_cleanup(true))
+}
+
 #[cfg(test)]
 mod tests {
     use std::net::SocketAddr;
@@ -939,6 +948,14 @@ mod tests {
             });
             assert_eq!(named.await.is_ok(), in_time, "{seconds} s");
         }
+    }
+
+    /// What reaches the disk shows only once the power fails, so the test asks
+    /// the store for its setting.
+    #[test]
+    fn a_store_in_a_directory_brings_each_object_to_the_disk() {
+        let store = on_disk(&std::env::temp_dir()).expect("a store");
+        assert!(format!("{store:?}").contains("fsync: true"), "{store:?}");
     }
 
     /// The bucket `assets` of the service at `address`.

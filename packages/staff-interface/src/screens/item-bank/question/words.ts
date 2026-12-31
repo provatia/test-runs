@@ -90,7 +90,6 @@ export function wholeText(text: string): string {
   return text.toWellFormed().replaceAll(/[^\P{Cc}\t\n]/gu, "");
 }
 
-/** The markup that `root` holds. */
 export function markupIn(root: Element): string {
   return wholeText(new XMLSerializer().serializeToString(root))
     .replace(/^<div[^>]*?(\/>|>)/, "")

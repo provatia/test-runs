@@ -629,7 +629,7 @@
             }
           },
           "403": {
-            "description": "The PNP document of the attempt grants its candidate no breaks, the tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `breaks_not_granted`, `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The PNP document of the attempt grants its candidate no breaks, the tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `breaks_not_granted`, `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -1114,7 +1114,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -1283,7 +1283,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -1427,7 +1427,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -1590,7 +1590,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -1827,7 +1827,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -2020,7 +2020,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -2213,7 +2213,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -2406,7 +2406,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -2590,7 +2590,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -3722,7 +3722,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -3843,7 +3843,7 @@
           "candidate"
         ],
         "summary": "Review the completed attempt",
-        "description": "What the candidate may see of the completed attempt: whether its result awaits a score, the test feedback with access `atEnd` the test's outcomes make visible, and the items the review policy that holds for the attempt, as it is now, its own or else its delivery's, and each item's session control allow. Under `responses`, an item whose effective `allow-review` is true is shown with the candidate's responses; under `responses_and_solutions`, also its correct responses and outcomes where `show-solution` is true, and its feedback where `show-feedback` is true or the item is adaptive. An annulled item has no correct responses, and no feedback that its answer made visible.",
+        "description": "What the candidate may see of the completed attempt: whether its result awaits a score, the test feedback with access `atEnd` the test's outcomes make visible, and the items the review policy that holds for the attempt, as it is now, its own or else its delivery's, and each item's session control allow. Under `responses`, an item whose effective `allow-review` is true is shown with the candidate's responses; under `responses_and_solutions`, also its correct responses and outcomes where `show-solution` is true, and its feedback where `show-feedback` is true or the item is adaptive. An annulled item has no correct responses, and only the feedback it shows before any answer.",
         "operationId": "get_attempt_review",
         "parameters": [
           {
@@ -3896,7 +3896,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -4242,7 +4242,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -4672,7 +4672,7 @@
           "attempts"
         ],
         "summary": "Grant time",
-        "description": "Adds time to the maximum time of one timed unit of the open attempt, in progress or suspended, on top of any granted before. A unit that has ended, that the candidate has left for good, or that the attempt does not present is granted none. A grant after which the unit's time would end past the end of the year 9999, counted from now with the time left in a unit the candidate is in and with the whole maximum time of one the candidate is not in, is refused.",
+        "description": "Adds time to the maximum time of one timed unit of the open attempt, in progress or suspended, or to the close of a scheduled test part, on top of any granted before. A unit that has ended, that the candidate has left for good, or that the attempt does not present is granted none. A grant after which the unit's time would end past the end of the year 9999, counted from now with the time left in a unit the candidate is in and with the whole maximum time of one the candidate is not in, is refused.",
         "operationId": "grant_time",
         "parameters": [
           {
@@ -4812,7 +4812,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, the unit is no timed unit of the test with a maximum time, or its time would end past the end of the year 9999: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The body is invalid, the unit is none of the test with a maximum time or a scheduled close, or its time would end past the end of the year 9999: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5056,7 +5056,7 @@
             }
           },
           "403": {
-            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request carries not the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
+            "description": "The tenant of the candidate session token is suspended, or the attempt is open in a delivery taken in Safe Exam Browser and the request lacks the hashes of its keys, which suspends an attempt in progress: `tenant_suspended`, `safe_exam_browser_required`",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -9300,7 +9300,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "At most this many events, from 1 to 100; 100 when omitted.",
+            "description": "At most this many events, from 1 to 100; 100 when omitted. A page also\nends with the event that brings its states to 512 KiB.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -10124,7 +10124,7 @@
           "content"
         ],
         "summary": "Retrieve the file at a path of a root",
-        "description": "Returns the document, part, or asset at the path: a document's latest version in the root, or the version of an item or a section placed at the path, as stored, or a part's or an asset's bytes, in the media type its extension gives a part.",
+        "description": "Returns the document or the asset at the path: a document's latest version in the root, or the version of an item or a section placed at the path, as stored, or an asset's bytes, in its media type.",
         "operationId": "get_root_file",
         "parameters": [
           {
@@ -10849,7 +10849,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does."
+            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does. One that reads an answer that\nthe kernel could not read is among them until the item is annulled."
           }
         }
       },
@@ -11470,62 +11470,6 @@
           "safe_exam_browser_required"
         ]
       },
-      "Code": {
-        "type": "string",
-        "description": "The stable, machine-readable condition of a problem. Each code has one\nstatus, and the codes are ordered by status.",
-        "enum": [
-          "malformed_request",
-          "unauthenticated",
-          "missing_scope",
-          "tenant_suspended",
-          "grant_expired",
-          "safe_exam_browser_required",
-          "breaks_not_granted",
-          "not_found",
-          "method_not_allowed",
-          "request_timeout",
-          "path_in_use",
-          "qti_identifier_in_use",
-          "content_in_use",
-          "delivery_closed",
-          "nothing_presented",
-          "delivery_in_use",
-          "attempt_started",
-          "attempt_not_in_progress",
-          "attempt_suspended",
-          "attempt_not_suspended",
-          "breaks_used_up",
-          "timed_unit_ended",
-          "stale_revision",
-          "stale_position",
-          "stale_version",
-          "item_not_open",
-          "move_not_available",
-          "minimum_time_not_elapsed",
-          "items_unanswered",
-          "simultaneous_submission",
-          "comment_not_allowed",
-          "attempt_not_completed",
-          "awaiting_stage",
-          "awaiting_opening",
-          "position_expired",
-          "precondition_failed",
-          "body_too_large",
-          "body_too_slow",
-          "unsupported_media_type",
-          "invalid_request",
-          "invalid_content",
-          "content_not_deliverable",
-          "cat_engine_refused",
-          "item_pool_mismatch",
-          "invalid_response",
-          "idempotency_key_reused",
-          "precondition_required",
-          "internal_error",
-          "cat_engine_failed",
-          "temporarily_unavailable"
-        ]
-      },
       "CompanionMaterialDescription": {
         "type": "object",
         "description": "A material that an item declares for its candidates.",
@@ -11679,7 +11623,7 @@
             "items": {
               "$ref": "#/components/schemas/VendorExtensionDescription"
             },
-            "description": "Each use in its document of an element whose behaviour QTI leaves to\na vendor, in document order, and then the first in each item and\nsection document that a test version pins, or that a section\ndocument's references name, in the order of their paths. No test that\nleads to one is delivered."
+            "description": "Each use in its document of an element whose behaviour QTI leaves to\na vendor, in document order, and then the first in each item and\nsection document that a test version pins, or that a section\ndocument's references name, in the order of their paths: the first 100\nof all. No test that leads to one is delivered."
           }
         }
       },
@@ -12540,7 +12484,7 @@
           },
           "position": {
             "type": "string",
-            "description": "The position to read after next, that of the last event the read\nexamined: the last returned when the read returns its `limit`, and\notherwise the last visible event, or, with `types`, the 10,000th after\n`after` when more follow, whether or not its type was asked for. It is\n`after` itself when no visible event follows that."
+            "description": "The position to read after next, that of the last event the read\nexamined: the last returned when the read returns its `limit`, or 512\nKiB of states, and otherwise the last visible event, or, with `types`,\nthe 10,000th after `after` when more follow, whether or not its type\nwas asked for. It is `after` itself when no visible event follows that."
           }
         }
       },
@@ -12669,13 +12613,13 @@
           "seconds": {
             "type": "integer",
             "format": "int32",
-            "description": "The seconds added to the unit's maximum time, from 1 to 86,400: a day,\nso that a mistyped number does not extend an examination by years. A\nlonger extension takes several requests.",
+            "description": "The seconds added to the unit's maximum time, or to the close of a\nscheduled test part, from 1 to 86,400: a day, so that a mistyped number\ndoes not extend an examination by years. A longer extension takes\nseveral requests.",
             "maximum": 86400,
             "minimum": 1
           },
           "unit": {
             "type": "string",
-            "description": "The QTI identifier of the timed unit: the test, a test part, a\nsection, or an item reference with a maximum time. Where the test\nshares its identifier with one of these, both take the time.",
+            "description": "The QTI identifier of the timed unit: the test, a test part, a\nsection, or an item reference with a maximum time, or a scheduled test\npart. Where the test shares its identifier with one of these, both take\nthe time.",
             "maxLength": 1024,
             "minLength": 1
           }
@@ -12992,7 +12936,7 @@
           },
           "stopped_processing": {
             "$ref": "#/components/schemas/ItemProcessing",
-            "description": "The processing of the item that stopped, so that `outcomes` is no\nscore of the responses: it would have taken more work than one run\nmay, or the kernel could not read what it had stored of the item as it\ncompleted the attempt; absent when every run ended. A rescoring with a\nversion of the item whose processing ends, or its annulment, scores it.\nIt scores an item that could not be read, which has no response here, as\none left blank: ask the kernel's operator for the answer first."
+            "description": "The processing of the item that stopped, so that `outcomes` is no\nscore of the responses: it would have taken more work than one run\nmay, or the kernel could not read what it had stored of the item as it\ncompleted the attempt; absent when every run ended. A rescoring with a\nversion of the item whose processing ends, or its annulment, scores it.\nAn item that could not be read has no response here: its annulment\nscores it, or its external scores where no response counts, and a\nrescoring leaves it out."
           },
           "template_values": {
             "type": "object",
@@ -13907,7 +13851,7 @@
         ],
         "properties": {
           "code": {
-            "$ref": "#/components/schemas/Code",
+            "$ref": "#/components/schemas/ProblemCode",
             "description": "The condition, stable across releases and endpoints."
           },
           "current_revision": {
@@ -13955,6 +13899,62 @@
             "description": "Always `about:blank`: `code` identifies the condition."
           }
         }
+      },
+      "ProblemCode": {
+        "type": "string",
+        "description": "The stable, machine-readable condition of a problem. Each code has one status, and the codes are ordered by status.\n\n- `malformed_request`: The path or the query cannot be decoded, or the body cannot be received\n  whole or is not JSON within its bounds.\n- `unauthenticated`: No credential, or one that is unknown, revoked, or expired;\n  `WWW-Authenticate` holds the challenge.\n- `missing_scope`: The credential lacks the scope the operation needs, which `detail` and\n  `WWW-Authenticate` name.\n- `tenant_suspended`: The tenant of the API credential or the candidate session token is\n  suspended.\n- `grant_expired`: An asset URL has expired; a newly retrieved item carries a valid one.\n- `safe_exam_browser_required`: A candidate request of an open attempt of a delivery taken in Safe\n  Exam Browser lacks the hashes of its keys.\n- `breaks_not_granted`: The PNP document of the attempt grants its candidate no breaks.\n- `not_found`: No endpoint or resource at the path, or an identifier of another type,\n  whose expected type `detail` states.\n- `method_not_allowed`: No endpoint at the path takes the request's method; `Allow` names\n  those that one takes.\n- `request_timeout`: The body stopped arriving, or a short one did not arrive in time; the\n  request may be sent again.\n- `path_in_use`: The path of the root already holds another content object or an\n  asset, or lies in the directory of an item or a section placed there.\n- `qti_identifier_in_use`: Content of the same kind already has the QTI identifier.\n- `content_in_use`: A delivery, a test version, or the latest version of other content\n  references the content object, which therefore stays; `referenced_by`\n  lists them.\n- `delivery_closed`: The delivery is closed, so it starts no new attempt, and its end and\n  its keys of Safe Exam Browser do not change; or the last of its\n  scheduled test parts has closed, so it starts none either.\n- `nothing_presented`: The attempt would present no item with the context values given, so\n  it does not start: the pre-conditions of the test pass over every test\n  part that has not closed, as for a candidate who has chosen none.\n- `delivery_in_use`: An attempt of the delivery is open, so the delivery stays.\n- `attempt_started`: An attempt of the delivery has started, so the schedule of its test\n  parts does not change.\n- `attempt_not_in_progress`: The attempt is completed, so nothing in it can change and it has no\n  current item.\n- `attempt_suspended`: The attempt is suspended, so it accepts no change but its\n  resumption, its termination, time granted, or its candidate's return\n  from a break.\n- `attempt_not_suspended`: The attempt is not suspended, so it cannot be resumed.\n- `breaks_used_up`: The breaks of the attempt have taken the time its delivery allows\n  them, so its candidate takes no further one.\n- `timed_unit_ended`: The timed unit has ended, the candidate has left it for good, or the\n  attempt does not present it, so time granted to it would give the\n  candidate none.\n- `stale_revision`: A candidate's change states an item session revision that is no longer\n  current; `current_revision` gives the current one.\n- `stale_position`: A candidate's move states a position that is no longer current; the\n  problem reports the current one.\n- `stale_version`: The version to store follows one that is no longer the latest of its\n  content object.\n- `item_not_open`: The item is not presented, or is closed, so its responses cannot\n  change.\n- `move_not_available`: The move goes where the test part does not let the candidate go.\n- `minimum_time_not_elapsed`: The move or the end leaves a timed unit before its minimum time has\n  passed; `seconds_until_allowed` gives the seconds until it has.\n- `items_unanswered`: The end waits for every answer, and questions the candidate can still\n  answer are not answered; the detail names those within their reach.\n- `simultaneous_submission`: The test part submits its items together when it ends, so an item\n  is not submitted on its own.\n- `comment_not_allowed`: The item's session control allows no comment.\n- `attempt_not_completed`: The attempt is not completed, so it has no review.\n- `awaiting_stage`: The attempt awaits the next stage of an adaptive section from its\n  CAT engine, so it presents no item until the stage arrives.\n- `awaiting_opening`: The attempt awaits the opening of a scheduled test part, so it\n  presents no item until the part opens.\n- `position_expired`: Events after the position are deleted; `position` is the one to read\n  after once the resources are read again.\n- `precondition_failed`: The resource was changed since the client read it: its entity tag\n  is none the request's `If-Match` names.\n- `body_too_large`: The body is longer than the endpoint takes.\n- `body_too_slow`: A package or a file did not arrive in the time the endpoint gives it,\n  so it is too long for the client's connection.\n- `unsupported_media_type`: The body is not in the media type the endpoint takes.\n- `invalid_request`: Request fields are missing or invalid; `errors` names each.\n- `invalid_content`: The submitted document does not validate; `errors` lists each fault.\n- `content_not_deliverable`: The test version uses a feature the kernel does not deliver, which\n  `detail` names; `errors` lists each element whose behaviour a vendor\n  defines.\n- `cat_engine_refused`: A CAT engine or its token endpoint is at an address the kernel does\n  not call: one without HTTPS, or an internal one.\n- `item_pool_mismatch`: The item pool a CAT engine reports for an adaptive section differs from\n  the items the section references; `errors` names each item.\n- `invalid_response`: A response is not a value the item accepts, or breaks a constraint of its\n  interaction; `errors` names each response, once for each constraint it\n  breaks; or the responses of the attempt would take too much together.\n- `idempotency_key_reused`: The idempotency key was used for a different request within 24 hours.\n- `precondition_required`: The change carries no `If-Match`, which every change by merge patch\n  needs.\n- `internal_error`: The kernel failed; the request may be repeated.\n- `cat_engine_failed`: A CAT engine or its token endpoint could not be reached, or did not\n  accept a call; the request may be repeated.\n- `temporarily_unavailable`: The instance is at work on what other requests sent, did not record in\n  time what the request stored, had no answer in time from the database or\n  the object store, or has yet to record the outage after which it serves\n  again; the request may be repeated, to this instance or to another,\n  after the seconds of its `Retry-After`.",
+        "enum": [
+          "malformed_request",
+          "unauthenticated",
+          "missing_scope",
+          "tenant_suspended",
+          "grant_expired",
+          "safe_exam_browser_required",
+          "breaks_not_granted",
+          "not_found",
+          "method_not_allowed",
+          "request_timeout",
+          "path_in_use",
+          "qti_identifier_in_use",
+          "content_in_use",
+          "delivery_closed",
+          "nothing_presented",
+          "delivery_in_use",
+          "attempt_started",
+          "attempt_not_in_progress",
+          "attempt_suspended",
+          "attempt_not_suspended",
+          "breaks_used_up",
+          "timed_unit_ended",
+          "stale_revision",
+          "stale_position",
+          "stale_version",
+          "item_not_open",
+          "move_not_available",
+          "minimum_time_not_elapsed",
+          "items_unanswered",
+          "simultaneous_submission",
+          "comment_not_allowed",
+          "attempt_not_completed",
+          "awaiting_stage",
+          "awaiting_opening",
+          "position_expired",
+          "precondition_failed",
+          "body_too_large",
+          "body_too_slow",
+          "unsupported_media_type",
+          "invalid_request",
+          "invalid_content",
+          "content_not_deliverable",
+          "cat_engine_refused",
+          "item_pool_mismatch",
+          "invalid_response",
+          "idempotency_key_reused",
+          "precondition_required",
+          "internal_error",
+          "cat_engine_failed",
+          "temporarily_unavailable"
+        ]
       },
       "QtiValue": {
         "oneOf": [
@@ -14392,7 +14392,7 @@
       },
       "ResultStatus": {
         "type": "string",
-        "description": "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends.\n\n- `pending_external_scoring`: An item, or the test, awaits the score of an outcome it declares\n  externally scored, or its processing stopped.\n- `final`: Every outcome has its value.",
+        "description": "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends.\n\n- `pending_external_scoring`: An item, or the test, awaits the score of an outcome it declares\n  externally scored, or its processing stopped, or an outcome of the\n  test rests on an answer that the kernel could not read.\n- `final`: Every outcome has its value.",
         "enum": [
           "pending_external_scoring",
           "final"
@@ -15116,14 +15116,14 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "The key of the item, as the result names it, of 1 to 255\ncharacters; absent for an outcome of the test.",
-            "maxLength": 255,
+            "description": "The key of the item, as the result names it; absent for an outcome of\nthe test.",
+            "maxLength": 1036,
             "minLength": 1
           },
           "outcome": {
             "type": "string",
-            "description": "The identifier of the outcome variable, which the item, or the test,\ndeclares externally scored, of 1 to 255 characters.",
-            "maxLength": 255,
+            "description": "The identifier of the outcome variable, which the item, or the test,\ndeclares externally scored.",
+            "maxLength": 1024,
             "minLength": 1
           },
           "value": {
@@ -15382,13 +15382,13 @@
           },
           "unit": {
             "type": "string",
-            "description": "The QTI identifier of the timed unit granted time or whose maximum\ntime elapsed, or of the adaptive section a stage was received for or\nwhose CAT engine failed."
+            "description": "The QTI identifier of the timed unit granted time or ended by its\ntime, or of the adaptive section a stage was received for or\nwhose CAT engine failed."
           }
         }
       },
       "TrailKind": {
         "type": "string",
-        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted, by the candidate or by their move to the\n  next item.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too. With the `reason` `outage`, the time of\n  the attempt, which stayed in progress, stood still from here on.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks. With the `reason`\n  `outage`, the time of the attempt ran again.\n- `reconnected`: The candidate of an attempt in progress was heard again, of whom\n  nothing had been since `last_heard_at`, more than 90 seconds\n  before.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
+        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted, by the candidate or by their move to the\n  next item.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too. With the `reason` `outage`, the time of\n  the attempt, which stayed in progress, stood still from here on.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks. With the `reason`\n  `outage`, the time of the attempt ran again.\n- `reconnected`: The candidate of an attempt in progress was heard again, of whom\n  nothing had been since `last_heard_at`, more than 90 seconds\n  before.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, or the scheduled\n  test part `unit` closed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate; by the client that\n  terminated it, or that resumed it where nothing was left to take;\n  or by the kernel, where time ended the test, as its own, the close\n  of its last scheduled part, or the delivery's end does, or where\n  its CAT engine did, with a stage of no items or by failing too\n  long.",
         "enum": [
           "item_viewed",
           "response_saved",
@@ -15514,7 +15514,7 @@
       },
       "UpdateSafeExamBrowser": {
         "type": "object",
-        "description": "What a merge patch changes of `SafeExamBrowser`: a member left out stays, and `null` removes one.",
+        "description": "What a merge patch changes of `SafeExamBrowser`: a member left out stays.",
         "properties": {
           "browser_exam_keys": {
             "type": "array",

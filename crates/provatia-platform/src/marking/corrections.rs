@@ -32,7 +32,6 @@ use crate::state::ApiState;
 /// The characters a correction's reason holds at most.
 const MAX_REASON_CHARACTERS: usize = 2_000;
 
-/// A correction.
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
 pub(crate) struct Correction {
     /// Its identifier.

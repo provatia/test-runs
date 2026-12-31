@@ -262,10 +262,19 @@ async fn a_review_says_whether_the_answer_is_right_where_it_shows_the_right_one(
 /// kernel/review#Annulled question
 #[tokio::test]
 async fn a_review_names_an_annulled_item_without_its_correct_response_or_feedback() {
-    let planets = planets(false).replace(
-        r#"base-type="float"/>"#,
-        r#"base-type="float" normal-maximum="1"/>"#,
-    );
+    let planets = planets(false)
+        .replace(
+            r#"base-type="float"/>"#,
+            r#"base-type="float" normal-maximum="1"/>"#,
+        )
+        .replace(
+            "</qti-assessment-item>",
+            &format!(
+                r#"<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="right" show-hide="hide">
+    <qti-content-body><p>{WRONG}</p></qti-content-body>
+  </qti-modal-feedback></qti-assessment-item>"#
+            ),
+        );
     let control = r#"show-solution="true" show-feedback="true""#;
     let attempt = CandidateAttempt::start_of_package(&package(&[
         (TEST_TYPE, "test.xml".to_owned(), reviewed_test(control)),

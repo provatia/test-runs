@@ -48,9 +48,7 @@ impl FromRow<'_, PgRow> for EndedBy {
 /// A break a candidate took.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
 pub(crate) struct Break {
-    /// When it started.
     pub(crate) started_at: OffsetDateTime,
-    /// When it ended.
     pub(crate) ended_at: OffsetDateTime,
     /// What ended it.
     #[sqlx(flatten)]
@@ -60,13 +58,10 @@ pub(crate) struct Break {
 /// A break of an entry of an examination.
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct EntryBreak {
-    /// The entry.
     #[sqlx(rename = "entry_id")]
     pub(crate) entry: EntryId,
-    /// The attempt.
     #[sqlx(rename = "attempt_id", try_from = "String")]
     pub(crate) attempt: AttemptId,
-    /// The break.
     #[sqlx(flatten)]
     pub(crate) taken: Break,
 }

@@ -44,14 +44,14 @@ Beside the items presented, the result SHALL hold, by its key, the outcome varia
 - **THEN** its `SCORE` is 5 among the items never opened
 
 ### Requirement: Result status
-A result SHALL have the status `pending_external_scoring` while any externally scored outcome of any item, or of the test, awaits its external score, or processing of one has stopped ("Processing that stopped"), and the status `final` otherwise. Its status and revisions change as shown, with the event each change records:
+A result SHALL have the status `pending_external_scoring` while any externally scored outcome of any item, or of the test, awaits its external score, or processing of one has stopped ("Processing that stopped"), or an outcome of the test rests on an answer that could not be read (`specs/kernel/attempts` "Score of an item that could not be read"), and the status `final` otherwise. Its status and revisions change as shown, with the event each change records:
 
 ```mermaid
 stateDiagram-v2
-  [*] --> pending_external_scoring: attempt completed with an external score missing or processing stopped, result.created
+  [*] --> pending_external_scoring: attempt completed with an external score missing, processing stopped, or an answer unread, result.created
   [*] --> final: attempt completed with every outcome set, result.created and result.finalized
   pending_external_scoring --> pending_external_scoring: score accepted or last report answered with another score still missing, or rescored, result.revised
-  pending_external_scoring --> final: last missing score accepted or answered by a CAT engine, or last processing that stopped rescored, result.finalized
+  pending_external_scoring --> final: last missing score accepted or answered by a CAT engine, or last processing that stopped or unread answer settled by a rescoring, result.finalized
   final --> final: score corrected, last report answered, or rescored, result.revised
   final --> pending_external_scoring: rescored with a version whose processing stops or whose range lets an external score go, or a score given in the place of one of several a CAT engine reported, result.revised
 ```
@@ -274,7 +274,7 @@ A request that supplies scores MAY carry `If-Match`, compared strongly with the 
 - **THEN** the second is answered with the result, which has gained one revision
 
 ### Requirement: Finalisation
-The transition of "Result status" from `pending_external_scoring` to `final` SHALL take place in the revision that leaves no score missing and no processing stopped.
+The transition of "Result status" from `pending_external_scoring` to `final` SHALL take place in the revision that leaves no score missing, no processing stopped, and no outcome resting on an answer that could not be read.
 
 #### Scenario: Last missing external score
 - **WHEN** a client supplies the only missing external score of a result

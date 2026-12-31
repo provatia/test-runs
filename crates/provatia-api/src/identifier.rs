@@ -232,7 +232,7 @@ pub enum ResourceIdError {
         /// The prefix expected, such as `ten`.
         prefix: &'static str,
     },
-    /// The part after the prefix is not 26 characters of the alphabet.
+    /// The part after the prefix is not the base32 of a UUID.
     #[error("the identifier is malformed")]
     Malformed,
 }

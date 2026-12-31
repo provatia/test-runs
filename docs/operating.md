@@ -250,14 +250,14 @@ An older one has its identifier, which `restic snapshots` lists, in the place of
 The last command refuses where the kernel holds a tenant. Otherwise it does this, in this order, as one does by hand on several machines:
 
 1. It extracts the copy of the server into an empty volume. `pg_verifybackup` fails when a file is missing or damaged.
-2. It moves the positions of the events on, in the databases of the kernel and of the assessment platform: `SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq`. Clients may have read events that were recorded after the backup and are gone. Those recorded from now on follow every position a client stored, so none is missed.
-3. It puts off the deletion of closed examinations, in the database of the assessment platform: `UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL`. An instance that starts deletes each whose [retention](staff-guide.md#have-old-examinations-deleted) has passed, by the retention as it was at the backup, though an administrator took it away since. After this, nothing is deleted for 7 days, in which the administrators look at theirs.
+2. It moves the positions of the events on, in the databases of the kernel and of the assessment platform: `SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq`. Clients may have read events that were recorded after the backup and are gone. Those recorded from now on follow every position a client stored, so none is missed. In the database of the kernel it moves the versions of the open attempts on alike: `UPDATE attempts SET version = version + 1000000 WHERE state <> 'completed'`. A candidate's page that stayed open passes over whatever is older than it has seen, and would stand still.
+3. It puts off the deletion of closed examinations and of photos, in the database of the assessment platform: `UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL`, and `UPDATE candidate_photos SET due_at = greatest(due_at, now() + interval '7 days')`. An instance that starts deletes each whose [retention](staff-guide.md#have-old-examinations-deleted) has passed, by the retention as it was at the backup, though an administrator took it away since. After this, nothing is deleted for 7 days, in which the administrators look at theirs.
 4. It extracts the objects with their owner, the user 10001 of the image. An instance reads files of another owner, and stays ready, but answers every upload with 503, for the `Permission denied` that the log gives beside `the object store was unavailable`.
 5. It gives the LTI tool a role and a database where the tool was added after the backup, runs `migrate` of each service, and waits. Once you have done what [the next section](#what-was-ended-since-a-backup) asks, press Enter, and the services start.
 
 To look at what you restored for practice, give the names the address of that machine in the hosts file of your computer.
 
-The time since the backup is an [outage](kernel.md#outages): an attempt that was open then goes on with the time it had, and without the answers saved since.
+The time since the backup is an [outage](kernel.md#outages): an attempt that was open then goes on with the time it had, and without the answers saved since. Tell the candidates: a page that stayed open goes back to the question of then, and whoever has ended since has to enter again.
 
 After a loss of power half-way, delete what was restored with `installation/installation.sh compose down --volumes`, and give the command again.
 
@@ -442,13 +442,15 @@ flowchart LR
    psql --command="SELECT pg_promote()"
    ```
 
-4. Only where nothing waits for a standby, move the positions of the events on, for clients that read events now missing ([Backup](#backup)). Where answers wait nothing is missing, and the command would hang until the other standby follows:
+4. Only where nothing waits for a standby, move on the positions of the events and the versions of the open attempts, for clients and pages that read what is now missing ([Restoring a backup](#restoring-a-backup)). Where answers wait nothing is missing, and the commands would hang until the other standby follows:
 
    ```sh
    for database in provatia provatia_platform; do
      psql --dbname="$database" \
        --command="SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq"
    done
+   psql --dbname=provatia \
+     --command="UPDATE attempts SET version = version + 1000000 WHERE state <> 'completed'"
    ```
 
 5. Move the address. The instances connect again by themselves, and the other standby follows the new primary. Until a second one is back, answers wait for that one alone.
@@ -515,7 +517,7 @@ What some records of the assessment platform mean:
 | Record | Means |
 |---|---|
 | `the kernel's events after those applied are deleted; its resources are read again` | The platform had not followed the kernel for 90 days ([Following the kernel](platform.md#following-the-kernel)) |
-| `following the kernel failed` | An organisation's events are not applied: attempts do not complete, and nothing new is there to mark. It is tried again after 1 to 30 seconds |
+| `following the kernel failed` | An organisation's events are not applied: attempts do not complete, and nothing new is there to mark. It is tried again after 1 to 30 seconds and passes over no event, and the other organisations are followed meanwhile. End the cause that the `error` gives. Where a response `is too large` or `is not what was asked for`, the two releases do not fit, or something between the two answered in the kernel's place |
 | `a queued row was not processed` | Work no request triggers failed, for the `organization` and the `kind` it names. It is tried again after 15 seconds to 4 minutes |
 | `the kernel did not serve a request` | A request was answered with 503 and `kernel_unavailable` |
 | `the kernel refused a request of the assessment platform` | The API credential was revoked or lacks a scope, or the two releases do not fit |
@@ -523,6 +525,8 @@ What some records of the assessment platform mean:
 | `an import named addresses of other organisations` | An import of staff members was refused for so many `rows`: an `actor` who causes it again and again, or with many rows, may be sounding out who works elsewhere |
 
 A record at the level `info` says once that an organisation is [suspended](#suspending-an-organisation) and not followed until its tenant is reinstated.
+
+Of the LTI tool, `the event log cannot be followed` says the same of the learning platform of a `registration`: its new scores are not published. It is tried again after 5 seconds to a minute.
 
 ### Telemetry
 
@@ -555,7 +559,7 @@ With its [`OTLP_ENDPOINT`](installing.md#of-every-service) set, a service export
 |---|---|
 | `provatia.lti.launches` | Launches, by `provatia.lti.launch.outcome`: `accepted`, `state_mismatch` from a browser that kept no cookie of the login, `no_login` for a login that is over or used, or the check of the ID token that failed, such as `nonce_mismatch` |
 | `provatia.lti.score.publications` | Attempts to publish a score, by `provatia.lti.publication.outcome`: `published`, `not_scored`, `refused`, `retried`, or `expired` |
-| `provatia.lti.scores.pending.oldest_age` | The seconds since the result of the oldest score that waits changed, 0 when none waits. Every instance reports the same value, read every 5 seconds |
+| `provatia.lti.scores.pending.oldest_age` | The seconds that the oldest score has waited, 0 when none waits. Every instance reports the same value, read every 5 seconds |
 
 - One instance of the kernel reads its gauges for the installation, but for the connections, which each reports of its own.
 - A request's span continues the trace its `traceparent` header names, and a request of the service to another carries it on. The client's sampled flag decides whether the spans are recorded.
@@ -609,7 +613,7 @@ Of the kernel:
 | `provatia.cat_engine.calls.failed` | An engine does not answer, or refuses | Above 0 for 2 minutes. After 10 the adaptive section ends with the items presented, and results wait for their score until the engine answers | Read the warnings that name the engine, and call whoever runs it. A secret that they have replaced is [given anew](#the-credentials-of-a-cat-engine) |
 | `provatia.events.lag` of a tenant | Its reader stopped, or a transaction of the kernel that recorded an event stays open | Above 120 seconds. The assessment platform and the LTI tool read an event as it is recorded, and again within a minute of a failure | Look at the reader's log, then for the transaction ([Event visibility](kernel.md#event-visibility)) |
 | `provatia.test_content.builds` | The instance serves more tests than its cache holds | Still rising 10 minutes after an examination began, by when each instance has read its test | Route the candidates of one delivery to the same instances |
-| `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 for each item they open or answer, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff move the candidate with "Move to another examination", which completes the attempt with the answers stored. A record that names an `item` as that happens is of an answer the kernel could not read: the item awaits its score until staff annul the question, no rescoring scores it, and what was stored of it stays in the column `unreadable` of the table `item_sessions` |
+| `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 for each item they open or answer, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff move the candidate with "Move to another examination", which completes the attempt with the answers stored. A record that names an `item` as that happens is of an answer the kernel could not read: an item that scores the answer awaits its score until staff annul the question, a result stays open where the test scores it in the item's place, no rescoring scores it, and what was stored of it stays in the column `unreadable` of the table `item_sessions` |
 
 Of the assessment platform:
 

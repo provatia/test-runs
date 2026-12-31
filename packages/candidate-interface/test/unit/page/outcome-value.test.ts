@@ -28,7 +28,7 @@ test("a value is one of its maximum, or on a scale that does not begin at 0", ()
   expect(measureOf({ minimum: 31, maximum: 68 }, "id")).toBe(
     "pada skala 31 sampai 68",
   );
-  expect(measureOf({}, "en")).toBeUndefined();
+  expect(measureOf({}, "en")).toBe("");
 });
 
 /** platform/test-assembly#Section below its least score */

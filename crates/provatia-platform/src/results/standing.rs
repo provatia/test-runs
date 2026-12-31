@@ -1,7 +1,9 @@
 //! Where the result of an attempt stands, and which of its outcomes count: the
-//! one answer that every list, page, document, export, rank, report, score
-//! board, and release gives. It joins what the kernel holds of the result with
-//! what the assessment platform holds of the attempt and of its examination.
+//! one answer of every result that is read. It joins what the kernel holds of
+//! the result with what the assessment platform holds of the attempt and of its
+//! examination. A statement of the database that asks for final results alone,
+//! as that of the ranks does, asks by `is_final` and `held_back`, which hold of
+//! the same ones.
 
 use provatia_kernel_client::{AttemptResult, ItemResult, QtiIdentifier, ResultStatus};
 

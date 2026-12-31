@@ -105,20 +105,23 @@ async fn cohort_scores_are_not_computed_again_while_an_attempt_awaits_a_mark() {
 }
 
 #[tokio::test]
-async fn cohort_scores_are_not_computed_again_while_a_computation_is_at_work() {
+async fn cohort_scores_are_computed_again_once_no_worker_holds_their_computation() {
     let (instance, session, examination) = closed_awaiting_marks().await;
     let pool = &instance.database.pool;
     sqlx::query("UPDATE responses SET state = 'settled'")
         .execute(pool)
         .await
         .expect("the responses are settled");
-    sqlx::query(
-        "INSERT INTO cohort_computations (organization_id, examination_id, running_until)
-         SELECT organization_id, examination_id, now() + interval '1 minute' FROM examinations",
-    )
-    .execute(pool)
-    .await
-    .expect("a computation at work");
+    for statement in [
+        "INSERT INTO cohort_computations (organization_id, examination_id, due_at, started_at)
+         SELECT organization_id, examination_id, now(), now() FROM examinations",
+        "INSERT INTO queued_work (organization_id, kind, due_at, claimed_until)
+         SELECT organization_id, 'cohort_scores', now(), now() + interval '1 minute'
+         FROM examinations",
+    ] {
+        let stored = sqlx::query(statement).execute(pool).await;
+        stored.expect("a computation at work");
+    }
     let refused = compute(&instance, &session, &examination).await;
     let problem: Value = refused.json();
     assert_eq!(
@@ -126,20 +129,20 @@ async fn cohort_scores_are_not_computed_again_while_a_computation_is_at_work() {
         (StatusCode::CONFLICT, &json!("cohort_scoring_in_progress"))
     );
 
-    sqlx::query("UPDATE cohort_computations SET running_until = now() - interval '1 second'")
+    sqlx::query("UPDATE queued_work SET claimed_until = NULL WHERE kind = 'cohort_scores'")
         .execute(pool)
         .await
-        .expect("the computation ended without its instance");
+        .expect("the computation failed");
     let asked = compute(&instance, &session, &examination).await;
     assert_eq!(asked.status(), StatusCode::ACCEPTED, "{}", asked.text());
     let computing: Value = asked.json();
     assert_eq!(computing, json!({ "computing": true }));
-    let queued: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM queued_work WHERE kind = 'cohort_scores'")
+    let due: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM cohort_computations WHERE started_at IS NULL")
             .fetch_one(pool)
             .await
-            .expect("the queue");
-    assert_eq!(queued, 1);
+            .expect("the computation");
+    assert_eq!(due, 1, "the one that failed may still write its scores");
 }
 
 // platform/cohort-scoring#Nothing to compute

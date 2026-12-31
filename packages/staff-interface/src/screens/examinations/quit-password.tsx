@@ -12,7 +12,6 @@ import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button } from "../../components/index.ts";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 
-/** The quit password of the examination `id`. */
 export function QuitPassword({ id }: { readonly id: string }): ReactNode {
   const words = examinationsStrings.useStrings().quitPassword;
   const reading = useOperation();

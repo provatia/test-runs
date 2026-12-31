@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
-/** The properties of a text field. */
 interface TextFieldProps {
   /** The label, the field's accessible name. */
   readonly label: string;
@@ -40,15 +39,16 @@ interface TextFieldProps {
   readonly autoComplete?: string;
   /** Values the browser offers as the field is typed in, any other taken too. */
   readonly suggestions?: readonly string[];
-  /** The keyboard a touch screen offers, such as `numeric` for a code. */
+  /**
+   * The keyboard a touch screen offers. A field of a number states one, `text`
+   * where the number may be below 0, and is as wide as what is typed.
+   */
   readonly inputMode?: "text" | "email" | "numeric" | "decimal";
-  /** Whether a value is required. */
   readonly isRequired?: boolean;
   /** Whether the field takes no value until it is possible. */
   readonly isDisabled?: boolean;
 }
 
-/** A text field. */
 export function TextField({
   label,
   isLabelHidden = false,

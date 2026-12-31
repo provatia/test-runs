@@ -66,6 +66,10 @@ In content in English or Indonesian, the name of a control, a message, and read-
 - **WHEN** a screen reader user moves through the choices v and 𝐯, a formula whose `mathvariant` is `bold`, in English and then in Indonesian, or through both in the list of an inline choice
 - **THEN** they are announced as "v" and "bold v", and as "v" and "v tebal"
 
+#### Scenario: Choice that states its language in lang alone
+- **WHEN** a choice of an English question states `lang="id"`, and no `xml:lang`, and shows the 𝐯 of a formula
+- **THEN** it is announced as "v tebal"
+
 #### Scenario: Letter of another alphabet put on a picture
 - **WHEN** a screen reader user has placed the choices v and 𝐯 of a graphic gap match interaction, in English, on two hotspots, and takes the second out
 - **THEN** the hotspots, which show "v" and "𝐯", are announced with "v" and "bold v", and the message says that "bold v" is taken out
@@ -174,8 +178,8 @@ Where an item holds several gaps, typed or chosen from a list, the player SHALL 
 Where a stylesheet of the content gives a question a background and a colour of text, the player SHALL keep the text of its controls and messages at a contrast of at least 4.5:1 with what lies beneath it, in every variant of the theme (WCAG 2.2 success criterion 1.4.3), and that of an unavailable control at one of at least 3:1. It SHALL keep the ring around what the keyboard is on at a contrast of at least 3:1 with a band that lies beside it, whatever the background (success criterion 1.4.11).
 
 #### Scenario: Question on a dark background
-- **WHEN** a stylesheet of the content shows a question in white on `#0A0C20`, and a candidate has selected a hottext, put a word in a gap, and chosen fewer answers than the question asks for
-- **THEN** in the light, the dark, and the high-contrast variant, "Clear my answer", the message, the hottext, and the word in the gap each have a contrast of at least 4.5:1 with what lies beneath them
+- **WHEN** a stylesheet of the content shows a question with a table wider than its column in white on `#0A0C20`, and a candidate has selected a hottext, put a word in a gap, and chosen fewer answers than the question asks for
+- **THEN** in the light, the dark, and the high-contrast variant, "Clear my answer", the message, the hottext, the word in the gap, and "There is more to the side. Scroll sideways to read it." each have a contrast of at least 4.5:1 with what lies beneath them
 
 #### Scenario: Ring of the focus on a background of the content
 - **WHEN** a candidate goes with the keyboard through every control of a question of each interaction, some of whose choices are selected, on `#0A0C20` that its stylesheet gives it
@@ -407,6 +411,10 @@ The player SHALL apply the colours, font face, and font size the PNP document gi
 - **WHEN** the PNP document sets `font-size` 18, `font-color` `#FFFF00`, and `background-color` `#000000`
 - **THEN** item text is shown at 1.5 times its default size, in yellow on black
 
+#### Scenario: Larger text of the time left
+- **WHEN** the PNP document sets `font-size` 18, and a recording interaction counts its preparation down
+- **THEN** the time left is shown at 1.5 times its default size, as the words beside it are
+
 #### Scenario: Size as a multiple of the default
 - **WHEN** the PNP document sets `font-size` 1.6, as the QTI 3 Best Practices and Implementation Guide does
 - **THEN** item text is shown at 1.6 times its default size
@@ -476,6 +484,14 @@ When the line reader is active, the player SHALL highlight the line under the ca
 #### Scenario: Line reader
 - **WHEN** the line reader is active with the `highlight-color` `#FFFF00`
 - **THEN** the line under the candidate's pointer or focus is highlighted in `#FFFF00` and the highlight follows as they move
+
+#### Scenario: Pointer between two lines
+- **WHEN** the line reader is active and the candidate moves the pointer down a passage, between its lines and between its paragraphs too
+- **THEN** one line at a time is highlighted, the one nearest to the pointer
+
+#### Scenario: Pointer beside the words of an option
+- **WHEN** the line reader is active and the candidate moves the pointer from the question to a place beside the words of an option of a choice, match, order, associate, or gap match interaction
+- **THEN** the line of the option's words is highlighted
 
 #### Scenario: Line reader without a highlight colour
 - **WHEN** the line reader is active without a `highlight-color` in the light theme variant

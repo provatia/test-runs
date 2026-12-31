@@ -14,7 +14,6 @@ import { listBrowserExamKeys } from "@provatia/platform-testing/examinations";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 import { waysOutOf } from "@provatia/player-testing/ways-out";
 
-import { BOARD_STRINGS } from "../../src/locales/board.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import { expectPage, PAGES } from "../page.ts";
 import {
@@ -170,7 +169,7 @@ test("a candidate in Safe Exam Browser for macOS enters, waits, answers, loads t
 
   await expectPage(page, ENGLISH.end.allSaved(ENGLISH.end.ended));
   await expect(
-    page.getByRole("link", { name: BOARD_STRINGS.en.toBoard }),
+    page.getByRole("link", { name: ENGLISH.scoreBoard.toBoard }),
   ).toBeVisible();
   const leave = page.getByRole("link", {
     name: ENGLISH.end.quitSafeExamBrowser,

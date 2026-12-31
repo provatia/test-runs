@@ -1,7 +1,7 @@
 //! Deep linking: an instructor's deep linking request opens the picker, in
 //! which the instructor links an open delivery of the tenant or creates
 //! one from a test, and the tool returns a resource link bound to it.
-//! `sessions` keeps each request until its user chooses.
+//! `sessions` keeps each request, and the link its user chose, for an hour.
 
 pub(crate) mod sessions;
 
@@ -145,7 +145,7 @@ pub(crate) async fn picker(
 /// cancelled (Deep Linking 2.0, section 2.3). The session ends with
 /// its first choice, and a choice posted again, as by a second click whose
 /// first answer the browser dropped, returns the link of that one, whatever
-/// it chooses.
+/// it chooses, unless it cancels.
 pub(crate) async fn choose(
     State(state): State<ToolState>,
     headers: HeaderMap,

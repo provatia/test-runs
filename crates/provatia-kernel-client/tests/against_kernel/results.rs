@@ -172,7 +172,7 @@ async fn an_essay_and_an_upload_are_read_by_their_scorer_and_scored() {
         .await
         .expect("the essay in the scorer's view");
     assert!(
-        essay.markup.contains("Give 5 for iron oxide"),
+        essay.markup.contains("Give 5 for rust, or iron oxide"),
         "{}",
         essay.markup
     );

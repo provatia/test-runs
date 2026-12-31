@@ -5,7 +5,6 @@
  */
 import { css, html, type TemplateResult } from "lit";
 
-/** The styles of the list. */
 export const VALUE_LIST_STYLES = css`
   .values {
     display: grid;

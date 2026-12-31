@@ -42,7 +42,6 @@ export function endOffer(): void {
   window.dispatchEvent(new Event(SENT));
 }
 
-/** What is said. */
 interface Said {
   readonly text: string;
   /** Takes back what was done, where the API has a way to. */

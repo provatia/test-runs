@@ -2,11 +2,11 @@
 //! for it, the outbox that notifies the changes committed on it, and the two
 //! ways a transaction is opened on it.
 //!
-//! The migrations define two roles, and every transaction takes one: an
-//! organisation's, whose rows row-level security limits to the
-//! organisation the transaction names, and the directory's, which reads
-//! what a request that names no organisation looks up and no
-//! organisation's data.
+//! The migrations define two roles, and every transaction on the directory or
+//! on the data of the organisations takes one: an organisation's, whose rows
+//! row-level security limits to the organisation the transaction names, and
+//! the directory's, which reads and writes what a request that names no
+//! organisation looks up and reads no organisation's data.
 
 use provatia_service::ServiceDatabase;
 use provatia_service::notifications::Outbox;
@@ -76,9 +76,8 @@ pub(crate) async fn read_time(
 }
 
 /// Opens a transaction that acts for `organization`, as [`act_for`] makes
-/// it, in one round trip. With [`act_for`], which a transaction of the
-/// directory that creates an organisation takes, it is the only way the
-/// assessment platform reaches an organisation's data.
+/// it, in one round trip. It, [`organization_snapshot`], and [`act_for`] are
+/// the only ways the assessment platform reaches an organisation's data.
 ///
 /// # Errors
 ///
@@ -141,8 +140,9 @@ fn acting_for(organization: OrganizationId) -> String {
 }
 
 /// Opens a transaction as the role `provatia_platform_directory`, which
-/// reads the organisation directory and what else a request that names no
-/// organisation looks up, and no organisation's data, in one round trip.
+/// reads and writes the organisation directory and what else a request that
+/// names no organisation looks up, and reads no organisation's data, in one
+/// round trip.
 ///
 /// # Errors
 ///

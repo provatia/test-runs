@@ -1,10 +1,10 @@
 //! The assignments of staff members to examinations, or to one room of one,
-//! which an administrator gives as a change of the staff member, and the
-//! creation of an examination to who creates it; and what they cover: in an
-//! examination one of whose entries has a room, an invigilator or a
-//! coordinator who is not an administrator acts on and reads only the entries
-//! their assignments cover (`specs/platform/assignments` "Operations within
-//! the assignments"). Every other request is bound by none.
+//! which an administrator gives as a change of the staff member or in an import
+//! of staff members, and the creation of an examination to who creates it; and
+//! what they cover: in an examination one of whose entries has a room, an
+//! invigilator or a coordinator who is not an administrator acts on and reads
+//! only the entries their assignments cover (`specs/platform/assignments`
+//! "Operations within the assignments"). Every other request is bound by none.
 
 use std::collections::HashSet;
 use std::str::FromStr;

@@ -1,7 +1,6 @@
 /*
- * The layout of the staff interface's screens, every value a token of
- * @provatia/tokens; the components take their own from
- * components/components.css.
+ * The layout of the staff interface's screens, in the tokens of
+ * @provatia/tokens; the components have their own in `components`.
  */
 code {
   font-family: var(--provatia-semantic-font-family-code);

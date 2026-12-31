@@ -2,7 +2,12 @@
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="rendering-graphic-associate" title="Rocky planets" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="pair">
+    <qti-correct-response>
+      <qti-value>H1 H3</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>
   <qti-item-body>
     <qti-graphic-associate-interaction response-identifier="RESPONSE" max-associations="1">
       <qti-prompt>Connect the planets nearest to and farthest from the Sun.</qti-prompt>
@@ -12,4 +17,5 @@
       <qti-associable-hotspot identifier="H3" shape="circle" coords="340,100,30" hotspot-label="Mars" match-max="1"/>
     </qti-graphic-associate-interaction>
   </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>

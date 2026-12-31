@@ -87,6 +87,26 @@ test("the preparation starts, whole, once the media that starts by itself has en
   item.remove();
 });
 
+/** player/rendering#Spoken question without a preparation */
+test("without a preparation, the interaction says before the microphone and before the media that there is no time to prepare, and records at once", async () => {
+  const { item, component, audio } = await placeAfterMedia('max-plays="1"', {
+    preparation: 0,
+    response: 5,
+  });
+  const heard = await waitToSay(
+    component,
+    ENGLISH_RECORDING.listeningUnprepared,
+  );
+  await play(audio, 1);
+  await waitToSay(component, ENGLISH_RECORDING.recording(5), heard);
+  expect(heard).toEqual([
+    "Your answer is recorded with the microphone. There is no time to prepare: be ready to speak, then allow the microphone when the browser asks.",
+    "Listen first. There is no time to prepare: speak as soon as it has ended.",
+    "Recording. Speak now, for up to 5 seconds.",
+  ]);
+  item.remove();
+});
+
 /** player/rendering#Question for the microphone over a recording */
 test("media that starts by itself waits until the browser has answered for the microphone, however it does", async () => {
   const autoplay = '<audio src="/question.wav" autoplay="true"/>';

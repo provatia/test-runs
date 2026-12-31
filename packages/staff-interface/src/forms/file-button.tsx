@@ -28,7 +28,6 @@ export function saveFile(content: Blob, name: string): void {
   URL.revokeObjectURL(address);
 }
 
-/** The button of `label`. */
 export function FileButton({
   label,
   path,

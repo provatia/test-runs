@@ -2,6 +2,7 @@ import type { CatalogCard, ItemView } from "@provatia/kernel-client";
 import { LitElement } from "lit";
 
 import { type CardDocument, cardsOf } from "../accessibility/card-documents.js";
+import { declaredLanguage } from "../accessibility/languages.js";
 import { renewAssets, withoutGrants } from "../content/content-changes.js";
 import { childrenNamed, qtiElement } from "../content/content-document.js";
 import {
@@ -221,17 +222,13 @@ export function renderItem(
       "[data-response-identifier]",
     ) ?? []),
   ];
-  // Told as the components are made: between the arrival of its code and its
-  // first update, one of Lit's has no properties.
+  // Read now: between the arrival of its code and its first update, a component
+  // of Lit has no properties.
   const ofKind = (name: string) =>
     interactions.filter(({ interaction }) => interaction.localName === name);
   return {
     body: shown,
-    language:
-      body?.getAttribute("xml:lang") ??
-      body?.getAttribute("lang") ??
-      item.getAttribute("xml:lang") ??
-      undefined,
+    language: (body && declaredLanguage(body)) ?? declaredLanguage(item),
     isTimeDependent: booleanAttribute(item, "time-dependent"),
     stimuli: stimuli.map(({ markup }, index) =>
       sharedPart("stimulus", markup, index, stimulusPart),

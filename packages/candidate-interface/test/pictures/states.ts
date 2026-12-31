@@ -16,6 +16,7 @@ import type { Language, Strings } from "../../src/locales/locale.ts";
 import { REPORT_STRINGS } from "../../src/locales/report.ts";
 import { SCORE_STRINGS } from "../../src/locales/score.ts";
 import { PRODUCT } from "../../src/page/title.ts";
+import { PAGES } from "../page.ts";
 import {
   ADMITTED,
   admitted,
@@ -94,7 +95,10 @@ export const DATA = [
 export const CODE = "7K3M9QX2T4HW";
 
 /** The address with an access code, as a QR code opens it. */
-export const WITH_CODE = `/candidate/#${CODE}`;
+export const WITH_CODE = `${PAGES}#${CODE}`;
+
+/** The examination that an entry was moved to. */
+const MOVED = { title: MOVED_TO, opens_at: "2027-01-18T01:00:00Z" } as const;
 
 /** When each page is shown: the day before the examination. */
 const DAY_BEFORE = "2027-01-10T02:00:00Z";
@@ -169,6 +173,13 @@ export const statesIn = ({
     answers: { "POST /v1/entry": entered(WAITING), "GET /v1/entry": REFUSED },
     then: see(pages.refused.title),
   },
+  // platform/candidate-interface#Code opened in the tab of an entry
+  "waiting, another code opened": {
+    answers: { "POST /v1/entry": entered(WAITING), "GET /v1/entry": "never" },
+    then: each(async (page) => {
+      await page.goto(`${PAGES}#0000AAAA0000`);
+    }, see(pages.otherCode.explanation)),
+  },
   start: { answers: admitted() },
   "start, with a score board and an earlier result": {
     answers: {
@@ -198,11 +209,8 @@ export const statesIn = ({
     ),
   },
   "start, suspended": {
-    answers: {
-      ...admitted(),
-      "POST /v1/entry/attempts": refusal(409, "examination_suspended"),
-    },
-    then: each(press(pages.start.start), see(pages.start.suspended)),
+    answers: admitted({ examination_suspended: true }),
+    then: see(pages.start.suspended),
   },
   "start, the device to check": {
     answers: admitted({ device_check: "sound" }),
@@ -328,7 +336,7 @@ export const statesIn = ({
     answers: { ...released([RESULT], { reviewable: true }), ...REVIEWED },
     then: each(press(pages.result.review), see("Which planet")),
   },
-  // platform/candidate-interface#Result not released
+  // platform/candidate-interface#Closed without an attempt
   closed: {
     answers: {
       "POST /v1/entry": entered({
@@ -337,6 +345,7 @@ export const statesIn = ({
         examination_state: "closed",
       }),
     },
+    then: see(pages.closed.notTaken),
   },
   // platform/score-board#Board in Indonesian
   "score board": {
@@ -384,11 +393,29 @@ export const saidIn = ({
   "entry, moved to another examination": {
     answers: {
       "POST /v1/entry": refusal(409, "entry_moved", {
-        examination_title: MOVED_TO,
-        opens_at: "2027-01-18T01:00:00Z",
+        examination_title: MOVED.title,
+        opens_at: MOVED.opens_at,
       }),
     },
     then: see(MOVED_TO),
+  },
+  // platform/candidate-interface#Moved to another examination during the attempt
+  "end, moved to another examination": {
+    answers: {
+      "POST /v1/entry": entered(WAITING),
+      "GET /v1/entry": {
+        ...REFUSED,
+        ended: "completed",
+        safe_exam_browser: true,
+        moved_to: MOVED,
+      },
+    },
+    then: each(
+      see(pages.end.moved),
+      see(MOVED_TO),
+      see(pages.end.savedKept),
+      see(pages.end.quitSafeExamBrowser),
+    ),
   },
   "entry, no attempt left": {
     answers: { "POST /v1/entry": refusal(409, "attempt_limit_reached") },
@@ -536,6 +563,18 @@ export const saidIn = ({
       lack(pages.result.report),
     ),
   },
+  // platform/candidate-interface#Result not released
+  "closed, not released": {
+    answers: {
+      "POST /v1/entry": entered({
+        ...WAITING,
+        state: "completed",
+        examination_state: "closed",
+        attempts: 1,
+      }),
+    },
+    then: see(pages.closed.notReleased),
+  },
   // platform/candidate-interface#Examination whose candidates read nothing
   "closed, nothing to read": {
     answers: {
@@ -543,6 +582,7 @@ export const saidIn = ({
         ...WAITING,
         state: "completed",
         examination_state: "closed",
+        attempts: 1,
         candidates_read: "nothing",
       }),
     },

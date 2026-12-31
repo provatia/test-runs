@@ -56,8 +56,8 @@ pub(crate) fn rules(
 /// NULL otherwise. A run that spends its work ([`Work`]) leaves the session
 /// as it was, but for saying that it stopped (interpretation INT-054). An
 /// annulled item runs none of its rules, and its score rests on no processing
-/// that stopped. Nor does one that scores responses which are lost, since its
-/// rules would score that nothing was answered.
+/// that stopped. One that scores responses which are lost runs none either,
+/// since they would score that nothing was answered, and counts as stopped.
 pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
     if let Some(highest) = content.annulled_score() {
         session.outcomes = session.outcome_defaults(content);
@@ -69,6 +69,9 @@ pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
         return;
     }
     if session.responses_lost && scores_responses(content) {
+        session
+            .stopped_processing
+            .get_or_insert(StoppedProcessing::Response);
         return;
     }
     let (outcomes, completion_status) = (session.outcomes.clone(), session.completion_status);

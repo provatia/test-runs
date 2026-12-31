@@ -8,7 +8,7 @@ import { rightPlaces } from "./picture.ts";
 
 /**
  * How many right answers `asked` has, those of its parts together: one of a
- * kind that has no more, such as an essay or an order.
+ * kind that has no more, such as an essay.
  */
 export function rightAnswers(asked: Asked): number {
   const { kind, text, statements, pairs, picture, parts = [] } = asked;

@@ -19,7 +19,6 @@ import {
 } from "./highlights.js";
 import { StoreWait } from "./store-wait.js";
 
-/** The version of the record of a highlight. */
 const RECORD_VERSION = 1;
 
 /** What the operations act on: the highlights of one attempt. */
@@ -111,7 +110,6 @@ function memoryRecords(): Records {
 /** The records of the device, once asked for. */
 let device: Records | undefined;
 
-/** The records of the device. */
 function records(): Records {
   device ??= "indexedDB" in globalThis ? indexedDbRecords() : memoryRecords();
   return device;
@@ -259,8 +257,9 @@ export class Highlighting {
   }
 
   /**
-   * Shows `highlights`, and holds `changed`, one of them, on the device;
-   * throws a `RangeError` for one that may not be held.
+   * Shows `highlights`, and holds `changed`, one of them, on the device,
+   * neither once the attempt is completed; throws a `RangeError` for one that
+   * may not be held.
    */
   #hold(highlights: readonly Highlight[], changed: Highlight): void {
     const { attempt, show, isCompleted } = this.#holding;

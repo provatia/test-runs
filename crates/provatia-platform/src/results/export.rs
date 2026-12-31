@@ -224,7 +224,6 @@ struct Export {
     outcomes: Vec<String>,
     /// What their columns are named.
     headings: Vec<String>,
-    /// The examination.
     examination: Examination,
     /// What took ranks away, in an examination that ranks.
     ranking: Option<Ranking>,

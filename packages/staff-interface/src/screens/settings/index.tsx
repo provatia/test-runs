@@ -74,7 +74,6 @@ function Settings(): ReactNode {
   );
 }
 
-/** The screens of the area. */
 export const settingsScreens: Screens<PathsOf<"/settings">> = {
   "/settings": () => <Settings />,
   "/settings/staff-members": () => <StaffMembers />,

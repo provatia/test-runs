@@ -31,7 +31,8 @@ MathfieldElement.fontsDirectory = null;
 
 /**
  * The buttons: the name of each, what it shows, and the LaTeX it writes,
- * in which `#@` is what stands before and `#?` a place to fill in.
+ * in which `#@` is what stands before, `#0` what is selected, and `#?` a place
+ * to fill in.
  */
 const PARTS: readonly (readonly [
   keyof FormulaEditorStrings["names"],
@@ -58,7 +59,6 @@ const PARTS: readonly (readonly [
   ["infinity", "∞", String.raw`\infty`],
 ];
 
-/** The properties of a formula editor. */
 export interface FormulaEditorProps {
   /** The MathML of the formula to change; none for a new one. */
   readonly markup?: string | undefined;

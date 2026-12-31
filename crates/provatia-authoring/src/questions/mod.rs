@@ -171,7 +171,7 @@ pub struct Common {
     /// The passage it is about, which the client names otherwise.
     #[serde(skip)]
     pub passage: Option<PassageReference>,
-    /// The sounds of the text, one for each file.
+    /// The sounds of its texts, one for each file.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub sounds: Vec<PlayedSound>,

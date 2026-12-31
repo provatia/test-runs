@@ -25,7 +25,6 @@ const TYPED =
 /** What the Enter key presses itself. */
 const PRESSED = "a, button, summary";
 
-/** Whether the keys are on. */
 function areOn(): boolean {
   return localStorage.getItem(KEPT) === null;
 }

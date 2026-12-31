@@ -40,7 +40,7 @@ const FIXTURES = import.meta.glob<FixtureActions>(
 /**
  * The items of the sample test, in its order, each by the key of its item
  * reference, with the candidate's actions of the rendering fixture its
- * item is copied from, at the fixture's path below `items/`, and the
+ * item is made after, at the fixture's path below `items/`, and the
  * responses they give.
  */
 const SAMPLE_ITEMS = sampleItemReferences(SAMPLE_TEST).map(
@@ -235,7 +235,9 @@ test("a candidate answers every interaction of the sample test, meeting each ite
   await expect.poll(() => page.checkVisibility()).toBe(true);
   await activate(await whenShown(page, '[part="end-test"]'), "keyboard");
   await completed;
+  // Two of the 16 fixtures with an answer do not give the right one.
   expect(await attemptResult(attempt)).toMatchObject({
+    test_outcomes: { SCORE: { base: { float: 14 } } },
     items: SAMPLE_ITEMS.map(({ key, responses }) => ({
       key,
       responses: asRecorded(responses),

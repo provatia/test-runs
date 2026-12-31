@@ -112,7 +112,6 @@ export function OrderedRows<Value>({
   );
 }
 
-/** An ordered list. */
 export function OrderedList<Value>({
   label,
   items,

@@ -319,10 +319,16 @@ function session(status: AttemptStatus): CandidateSession {
   };
 }
 
-/** The answers that open the attempt, also in a page loaded again. */
+/**
+ * The answers that open the attempt, also in a page loaded again, each time
+ * with another candidate session token.
+ */
 export const OPEN_ATTEMPT: Answers = {
   "POST /v1/entry/attempts": ACCESS,
-  "POST /v1/entry/candidate-session-tokens": ACCESS,
+  "POST /v1/entry/candidate-session-tokens": () => ({
+    ...ACCESS,
+    candidate_session_token: `cst_${crypto.randomUUID()}`,
+  }),
   "GET /v1/candidate-session": session(TAKEN),
   [`GET /v1/attempts/${TAKEN.attempt}/item`]: VIEW,
 };

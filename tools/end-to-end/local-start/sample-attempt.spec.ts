@@ -102,6 +102,7 @@ test("each item of the sample test shows in the example host page, and the kerne
   expect(await attemptResult(await completed())).toMatchObject({
     status: "final",
     reason: "completion",
+    test_outcomes: { SCORE: { base: { float: 1 } } },
     items: ITEMS.map(({ key }) =>
       key === "CHOICE"
         ? {

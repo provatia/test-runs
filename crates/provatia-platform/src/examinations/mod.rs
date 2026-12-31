@@ -161,6 +161,11 @@ impl Examination {
         self.settings.candidates_may_cancel && self.state != ExaminationState::Closed
     }
 
+    /// Whether it is published and suspended, so that it starts no attempt.
+    pub(crate) fn holds_starts(&self) -> bool {
+        self.suspended && self.state == ExaminationState::Published
+    }
+
     /// The event of the type `kind` that a change of the examination
     /// records, holding its state after it.
     pub(crate) fn event(&self, kind: EventType) -> Event {

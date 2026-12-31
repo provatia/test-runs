@@ -84,6 +84,29 @@ test("with the text at twice its size, the time left stands within an item 256 C
   );
 });
 
+/** player/accessibility#Larger text of the time left */
+test("a larger font size of the PNP document enlarges the time left as it does the words beside it", async () => {
+  const { item, component } = await placeRecording({
+    preparation: 20,
+    pnp: "<text-appearance><font-size>18</font-size></text-appearance>",
+  });
+  await waitToSay(
+    component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  const sizes = () =>
+    ["span:first-child", "span:last-child"].map((part) =>
+      parseFloat(
+        getComputedStyle(partOf(component, `[role="timer"] ${part}`, part))
+          .fontSize,
+      ),
+    );
+  const [words = 0, time = 0] = sizes();
+  item.supports = { ...item.supports, names: new Set(["text-appearance"]) };
+  await item.updateComplete;
+  expect(sizes()).toEqual([1.5 * words, 1.5 * time]);
+});
+
 /** player/rendering#Asset URLs renewed while the candidate records */
 test("an item given again with renewed asset URLs lets the recording go on", async () => {
   const { component, item } = await placeRecording({

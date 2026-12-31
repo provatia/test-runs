@@ -10,7 +10,7 @@ import { FileButton } from "../../../forms/file-button.tsx";
 import { byName } from "../../../language/by-name.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
-import { localTimeZone } from "../../../time/time-zone.ts";
+import { localTimeZone } from "@provatia/player-components/time-zone";
 import { filled } from "../rooms/rooms.ts";
 
 /** The choice of the room, where there are several, and the button. */

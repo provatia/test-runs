@@ -650,7 +650,6 @@ pub(crate) async fn list_admissions(
 /// A refusal of an entry, of an invigilator or of the end of admission.
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct RecordedRefusal {
-    /// The entry.
     #[sqlx(rename = "entry_id")]
     pub(crate) entry: EntryId,
     /// When.

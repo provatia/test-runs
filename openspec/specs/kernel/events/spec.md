@@ -81,6 +81,13 @@ The kernel SHALL return a tenant's events in recorded order, after a position th
 - **WHEN** a client reads a tenant's events without a position and with a `limit` of 3
 - **THEN** the kernel returns the first 3 events of the tenant that it keeps, in order
 
+### Requirement: Page of long events
+A read SHALL end with the event that brings the states of its events to 512 KiB, as the database writes them, and SHALL then answer as one that returns its `limit`. A page SHALL hold one event at least, whatever its length, such as the erasure of a candidate with tens of thousands of attempts.
+
+#### Scenario: Three long events
+- **WHEN** three events whose states take 300 KiB each and one of 2 MiB are recorded after a position, and a client reads after it, and then after the position of each answer
+- **THEN** the first read returns two of them, the second the third and the one of 2 MiB, and a third read answers with the position it was given
+
 ### Requirement: Events of some types in a long log
 A read filtered by type SHALL examine at most the first 10,000 visible events after its position, so that its work does not grow with the log. One that waits SHALL go on, 10,000 at a time, until it finds an event of its types or has examined the last visible one. The position that a read was given, answered again, SHALL mean that no visible event follows it.
 

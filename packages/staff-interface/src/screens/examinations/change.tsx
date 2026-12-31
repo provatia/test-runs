@@ -1,8 +1,6 @@
 /**
- * Changing the settings of an examination, as far as its state allows: every
- * one of a draft; the title, the times, what candidates see, the context,
- * and, until the first candidate starts, the times of the test parts of a
- * published one; and the title and what candidates see of a closed one.
+ * Changing the settings of an examination, as far as its state allows: the
+ * fields of those that still change, and the values of those that no longer do.
  */
 import type {
   Examination,
@@ -82,7 +80,6 @@ function DraftOffer({
   );
 }
 
-/** The settings of an examination as they are changed. */
 interface ChangedExamination {
   readonly settings: Settings;
   /** The examination as it was when the first of them was changed. */
@@ -109,7 +106,6 @@ function ChangeForm({
   readonly examination: ExaminationInFull;
   /** What a change of the examination is made on, as it was read last. */
   readonly read: Read;
-  /** The scopes of the staff member. */
   readonly scopes: readonly Scope[];
   /** Whether the staff member chooses who marks it. */
   readonly choosesMarkers: boolean;

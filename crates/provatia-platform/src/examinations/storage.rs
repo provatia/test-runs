@@ -126,7 +126,6 @@ pub(crate) struct ExaminationQuery<'a> {
     pub(crate) awaiting: Option<Awaiting>,
     /// The page, or every examination when `None`.
     pub(crate) page: Option<PageRequest>,
-    /// The order of the examinations, and of the pages.
     pub(crate) order: ExaminationOrder,
 }
 
@@ -225,7 +224,6 @@ pub(crate) async fn lock_shared(
 /// An examination as its delivery names it.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Delivered {
-    /// The examination.
     #[sqlx(rename = "examination_id")]
     pub(crate) examination: ExaminationId,
     /// The test it delivers, as the kernel names it.
@@ -239,7 +237,6 @@ pub struct Delivered {
     pub(crate) scored_test_version: u32,
     /// What its candidates read once their result is released.
     pub(crate) candidates_read: CandidatesRead,
-    /// When its results are released.
     pub(crate) results_released: ResultsReleased,
     /// When its candidates read the solutions, where they read them.
     pub(crate) solutions_shown: Option<SolutionsShown>,
@@ -247,7 +244,6 @@ pub struct Delivered {
     pub(crate) candidates_may_cancel: bool,
     /// Whether an entry of it is released.
     pub(crate) released: bool,
-    /// Its cohort scores.
     #[sqlx(json)]
     pub(crate) cohort_scores: Vec<CohortScore>,
 }
@@ -485,9 +481,9 @@ pub(crate) async fn list_rescored_deliveries(
 
 /// The examinations of the organisation `transaction` acts for that
 /// `query` asks for, in the order it names, that of their identifiers or the
-/// reverse, each without its context values; with a page, one more than the
-/// page holds when another follows. The statement holds the conditions given
-/// alone, so that its plan is one for them.
+/// reverse, each without its rooms, its context values, and its outages; with a
+/// page, one more than the page holds when another follows. The statement holds
+/// the conditions given alone, so that its plan is one for them.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     query: &ExaminationQuery<'_>,

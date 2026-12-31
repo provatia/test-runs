@@ -1,6 +1,9 @@
 import { css } from "lit";
 
-/** The column in the middle of the screen that a page's `main` and the choice above it fill. */
+/**
+ * The column in the middle of the screen that a page's `main` and the choice of
+ * the language above it fill.
+ */
 export const COLUMN = css`
   .language,
   main {

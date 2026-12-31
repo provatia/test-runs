@@ -71,11 +71,9 @@ impl FromStr for OrganizationName {
 pub struct ListedOrganization {
     /// Its identifier.
     pub id: OrganizationId,
-    /// Its name.
     pub(crate) name: String,
     /// The tenant it is bound to.
     pub(crate) tenant: TenantId,
-    /// When it was created.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) created_at: OffsetDateTime,
 }

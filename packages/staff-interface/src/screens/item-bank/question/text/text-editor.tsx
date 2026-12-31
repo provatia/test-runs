@@ -1,6 +1,6 @@
 /**
- * A field for a text of a question: ProseMirror under the label, the
- * description, and the error that every field has, with buttons for its
+ * A field for a text of a question: ProseMirror with the label, the
+ * description, and the error that every field has, and with buttons for its
  * markup. Its value is the markup the API takes.
  */
 import { useStableCallback } from "../../../../stable-callback.ts";
@@ -110,7 +110,6 @@ export interface PlacesHandle {
   readonly unmake: (kind: PlaceKind, id: string) => void;
 }
 
-/** The properties of a text editor. */
 export interface TextEditorProps {
   /** The label, the field's accessible name. */
   readonly label: string;
@@ -148,7 +147,6 @@ export interface TextEditorProps {
   readonly more?: { readonly name: string; readonly children: ReactNode };
 }
 
-/** A text without places. */
 const NO_PLACES: readonly TextPlaces[] = [];
 
 /** The files a text takes, by the button that inserts one. */
@@ -185,7 +183,6 @@ const STYLES: readonly (readonly [CharacterStyle, string])[] = [
   ["sub", SUBSCRIPT],
 ];
 
-/** The kinds of place. */
 const PLACE_KINDS: readonly PlaceKind[] = ["gap", "word", "help"];
 
 /** The kinds of place that `kinds` names, with a space between two. */

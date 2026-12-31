@@ -6,6 +6,7 @@ import {
   type ItemKey,
   type ItemView,
   MAX_WAIT_SECONDS,
+  pauseBeforeRetry,
   type ProblemCode,
   ProblemError,
   type QtiValue,
@@ -98,6 +99,8 @@ const OVERTAKEN: ReadonlySet<ProblemCode | undefined> = new Set([
 
 /** What the kernel has told of an item. */
 interface Recorded {
+  /** The version of the attempt as it last told of the item. */
+  readonly version: number;
   /** The latest revision known of its session. */
   readonly revision: number;
   /** The responses it had recorded, as it last told them. */
@@ -229,6 +232,8 @@ export class AttemptController {
    * shown, if it has, and the retrieval of it under way.
    */
   #due: number | undefined;
+  /** Aborted, and replaced, as a newer state raises what is due. */
+  #raising = new AbortController();
   #retrieval: Promise<void> | undefined;
   /** The timer of the next retrieval of the item on screen. */
   #renewal: ReturnType<typeof setTimeout> | undefined;
@@ -406,11 +411,11 @@ export class AttemptController {
   }
 
   /**
-   * Counts a play of the media interaction bound to `response` of `item`.
-   * The snapshot shows it counted at once, and the count before it again if
-   * the kernel refuses the play, as one beyond `max-plays`, for which the
-   * result rejects. Rejects too where {@link AttemptController.respond}
-   * throws.
+   * Counts a play of the media interaction bound to `response` of `item`,
+   * sent again until the kernel answers. The snapshot shows it counted at
+   * once, and the count before it again if the kernel refuses the play, as one
+   * beyond `max-plays`, for which the result rejects. Rejects too where
+   * {@link AttemptController.respond} throws.
    */
   async play(item: ItemKey, response: ResponseId): Promise<void> {
     this.#requireOnScreen(item);
@@ -418,7 +423,7 @@ export class AttemptController {
     const before = this.#snapshot.responses[response];
     const played: QtiValue = { base: { integer: playsOf(before) + 1 } };
     this.#showResponse(item, response, played);
-    await this.#enqueue(async () => {
+    await this.#repeat(async () => {
       try {
         const counted = await this.#change(item, (signal) =>
           this.#client.play(
@@ -1120,7 +1125,9 @@ export class AttemptController {
               throw error;
             }
             this.#recorded.set(item, {
-              responses: this.#recorded.get(item)?.responses ?? {},
+              version: this.#version,
+              responses: {},
+              ...this.#recorded.get(item),
               revision: error.problem.current_revision,
               isOutdated: true,
             });
@@ -1143,9 +1150,9 @@ export class AttemptController {
    * the candidate has given here and that are not saved yet.
    */
   #learn(saved: SavedResponses): void {
-    const { item, revision, responses } = saved;
+    const { item, version, revision, responses } = saved;
     const before = this.#recorded.get(item)?.responses ?? {};
-    this.#recorded.set(item, { revision, responses });
+    this.#recorded.set(item, { version, revision, responses });
     const changed = (Object.keys(responses) as ResponseId[]).filter(
       (response) =>
         !isSame(before[response], responses[response]) &&
@@ -1392,20 +1399,25 @@ export class AttemptController {
    * Shows `view` as the item on screen, the responses not yet saved over
    * those the kernel recorded, unless it is out of date: the attempt has gone
    * on since to another item, or to none, as on a break, or the kernel has
-   * saved a response that the view lacks.
+   * saved a response that the view lacks. At a later version of the attempt a
+   * lower revision is no older: the kernel went back to a backup.
    */
   #present(view: ItemView): void {
     const { item } = view;
     const { item: shown, status, breaks } = this.#snapshot;
+    const told = this.#recorded.get(item);
     if (
       view.version < (shown?.version ?? 0) ||
-      view.revision < this.#revisionOf(item) ||
+      (told !== undefined &&
+        view.version <= told.version &&
+        view.revision < told.revision) ||
       (view.version < this.#version &&
         (status?.position === undefined || breaks?.state === "running"))
     ) {
       return;
     }
     this.#recorded.set(item, {
+      version: view.version,
       revision: view.revision,
       responses: view.responses,
     });
@@ -1494,18 +1506,29 @@ export class AttemptController {
    * `version`, or none is to be shown.
    */
   #retrieve(version: number): Promise<void> {
-    this.#due = Math.max(version, this.#due ?? 0);
+    if (version > (this.#due ?? -1)) {
+      this.#due = version;
+      this.#raising.abort();
+      this.#raising = new AbortController();
+    }
     this.#retrieval ??= this.#retrieveDue();
     return this.#retrieval;
   }
 
   /**
    * Retrieves the item while it is due. It waits for no change, which may hang
-   * or take minutes while the time of the next question runs.
+   * or take minutes while the time of the next question runs. An answer that is
+   * older than what is due counts as a failure, so that no kernel, as one that
+   * went back to a backup, is asked without a pause. A newer state ends the
+   * pause, and the count begins anew.
    */
   async #retrieveDue(): Promise<void> {
+    let failures = 0;
+    let due: number | undefined;
     try {
       while (this.#due !== undefined) {
+        failures = this.#due === due ? failures : 0;
+        due = this.#due;
         await this.#requests.send(async (signal) => {
           await this.#untilResumed();
           await Promise.race([
@@ -1516,6 +1539,13 @@ export class AttemptController {
             this.#present(await this.#client.item({ signal }));
           }
         }, isRefusedRetrieval);
+        if (this.#due === due) {
+          failures += 1;
+          await pause(
+            pauseBeforeRetry(failures, 0, this.#countdown.untilNextZero),
+            [this.#requests.resuming, this.#raising.signal],
+          );
+        }
       }
     } finally {
       this.#retrieval = undefined;

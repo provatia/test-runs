@@ -69,7 +69,7 @@ The assessment platform SHALL accept an access code when its entry is not withdr
 - **THEN** the entry waits under the second tab's entry token, and the first tab's is refused, so that it starts no attempt
 
 ### Requirement: What a candidate reads of their entry
-An accepted access code, and an entry token, SHALL read of the entry its state, the candidate's name and reference, the entry number, the name of the organisation, the title of the examination, and what the examination lets its candidates do. Once its attempt is completed, the entry token SHALL also read what ended the last one: the candidate, its time, a termination, the CAT engine of its last section, by giving no more items or by a failure, or the examination, by its end, a close, or a move.
+An accepted access code, and an entry token, SHALL read of the entry its state, number, organisation, and candidate's name and reference, and of the examination its title, whether it is suspended, and what it lets its candidates do. Once its attempt is completed, the entry token SHALL also read what ended the last one: the candidate, its time, a termination, the CAT engine of its last section, by giving no more items or by a failure, or the examination, by its end, a close, or a move.
 
 #### Scenario: Time that elapses while the page asks nothing
 - **WHEN** the maximum time of an attempt elapses at 09:30 while the candidate's phone sleeps, and its page asks for the entry at 09:45
@@ -86,6 +86,10 @@ An accepted access code, and an entry token, SHALL read of the entry its state, 
 #### Scenario: Organisation of the examination
 - **WHEN** a candidate enters the access code of an entry of the organisation "Northfield Examinations Board"
 - **THEN** the answer names "Northfield Examinations Board" as the organisation of the entry
+
+#### Scenario: Examination suspended before the start
+- **WHEN** an invigilator suspends an examination that a candidate is admitted to and has not started, and later resumes it
+- **THEN** the entry token reads that the examination is suspended, and from its resumption that it is not
 
 ### Requirement: Hours of a room
 A room of an examination MAY state an `opens_at` and a `closes_at`, both or neither, within the examination's own two. The `opens_at` and `closes_at` of an entry SHALL be those of its room, or else the examination's: its access code is accepted from the one, and after the other it starts no attempt and, within 60 seconds of it or of being given the room, neither waits nor is admitted, as `specs/platform/examinations` "End of admission" has it for every entry.
@@ -485,8 +489,12 @@ The assessment platform SHALL refuse the access code of a withdrawn entry that w
 - **THEN** the assessment platform refuses with `entry_withdrawn`, and gives neither the result, the reason, nor who withdrew the entry
 
 ### Requirement: Code of a moved entry
-The assessment platform SHALL refuse the access code of an entry moved to another examination, while its reinstatement would be refused for that (`specs/platform/entries` "Reinstating an entry"), with the code `entry_moved`, the title of the examination its candidate is now entered in, the `opens_at` of the entry there, and not its access code, changing nothing.
+The assessment platform SHALL refuse the access code of an entry moved to another examination, while its reinstatement would be refused for that (`specs/platform/entries` "Reinstating an entry"), with the code `entry_moved`, the title of the examination its candidate is now entered in, the `opens_at` of the entry there, and not its access code, changing nothing. An entry token that ended SHALL read that title and `opens_at` too, as long as the code is so refused.
 
 #### Scenario: Code of a moved entry
 - **WHEN** a candidate enters the access code of an entry moved to the make-up examination "TKA susulan", which opens at 2027-04-02T00:30:00Z
 - **THEN** the assessment platform refuses with `entry_moved`, "TKA susulan", and 2027-04-02T00:30:00Z, and no access code
+
+#### Scenario: Moved during the attempt
+- **WHEN** an entry whose attempt is open is moved to that examination, and the page of the attempt asks for the entry
+- **THEN** the answer says that the entry token ended as the attempt was completed, and gives "TKA susulan" and 2027-04-02T00:30:00Z

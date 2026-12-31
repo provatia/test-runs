@@ -1,3 +1,4 @@
+import { declaredLanguage } from "../accessibility/languages.js";
 import { copyGlobalAttributes } from "../content/html-subset.js";
 import { interactionRenderer } from "../interactions/renderer.js";
 import {
@@ -31,14 +32,14 @@ function container(tagName: "div" | "span"): Renderer {
 }
 
 /**
- * The body of an item or a stimulus. Where that states a language and the body
- * `auto` alone, the body has the direction of the region around it, which is
- * that of the language (INT-139).
+ * The body of an item or a stimulus. One that states `auto` and no language, in
+ * an item or a stimulus that states one, has the direction of the region around
+ * it, which is that of the language (INT-139).
  */
 function body(element: Element, context: RenderContext): HTMLElement {
   const shown = containerOf("div", element, context.renderChildren(element));
   const holder = element.parentElement;
-  if (shown.dir === "auto" && holder?.getAttribute("xml:lang")) {
+  if (shown.dir === "auto" && holder && declaredLanguage(holder)) {
     shown.removeAttribute("dir");
   }
   return shown;
@@ -79,7 +80,7 @@ function contentBody(element: Element, context: RenderContext): Node {
   return context.renderChildren(element);
 }
 
-/** A feedback of an item or a test: its title, as a heading, and its content. */
+/** Feedback of an item or a test: its title, as a heading, and its content. */
 function feedback(element: Element, context: RenderContext): HTMLElement {
   const section = document.createElement("section");
   section.className = element.localName;
@@ -93,7 +94,6 @@ function feedback(element: Element, context: RenderContext): HTMLElement {
   return section;
 }
 
-/** Imports the module of the component of portable custom interactions. */
 function loadPortableCustomInteraction(): Promise<unknown> {
   return import("../interactions/portable-custom/portable-custom-interaction.js");
 }
@@ -105,7 +105,6 @@ function loadPortableCustomInteraction(): Promise<unknown> {
  */
 const RECORDING_INTERACTION = "urn:provatia:interaction:recording";
 
-/** Imports the module of the component of the recording interaction. */
 function loadRecordingInteraction(): Promise<unknown> {
   return import("../interactions/recording-interaction.js");
 }

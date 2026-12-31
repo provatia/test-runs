@@ -192,11 +192,11 @@ One command SHALL write the databases of an installation as of one moment, and t
 - **THEN** the command ends with status 1, and leaves nothing of that backup
 
 ### Requirement: Restoration by one command
-One command SHALL restore a backup on a host that has the file of the secrets of its time, and build there what that file describes. It SHALL refuse where the kernel has a tenant, and change nothing where it cannot find out. Before any service starts it SHALL move on the positions of the events of the kernel and of the platform, put off the deletion of closed examinations, name what has to be ended again, and wait for the operator to confirm.
+One command SHALL restore a backup on a host that has the file of the secrets of its time, and build there what that file describes. It SHALL refuse where the kernel has a tenant, and change nothing where it cannot find out. Before any service starts it SHALL move on the positions of events and the versions of open attempts, put off the deletion of closed examinations and of photos, name what has to be ended again, and wait for the operator to confirm.
 
 #### Scenario: Restoration on a new host
 - **WHEN** an operator restores a backup on a host to which the names of the domain lead, with nothing but a copy of the file of the secrets, and the backup holds an organisation that set a retention of 30 days a year ago
-- **THEN** no service runs until the operator confirms, no closed examination is deleted within 7 days, and each event recorded from then on has a higher position than any that a client can have read
+- **THEN** no service runs until the operator confirms, no closed examination and no photo is deleted within 7 days, each event recorded from then on has a higher position than any that a client can have read, and a candidate's page that stayed open shows the question at which the backup has the attempt
 
 #### Scenario: Restoration for practice
 - **WHEN** an operator restores a backup on a host to which the names do not lead, with a copy of the file of the secrets and of the certificate

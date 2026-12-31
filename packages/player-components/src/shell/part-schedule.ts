@@ -14,6 +14,7 @@ import { NOTICE } from "@provatia/tokens/parts/notice";
 import { css, html, nothing } from "lit";
 
 import { LoadedWords } from "../locales/loaded-words.js";
+import { timeZoneName } from "../locales/time-zone.js";
 import { PAGE_HEADING_STYLES } from "./page-heading-styles.js";
 import { TEXT_STYLES } from "./text-styles.js";
 import { clock } from "./time-left.js";
@@ -37,11 +38,11 @@ export interface PartScheduleSnapshot extends Pick<
  * What the schedule of test parts tells of the attempt in `snapshot`.
  * While the attempt awaits the opening of a test part: the part's title,
  * which takes the focus where the part before ended, the time of day it
- * opens in the time zone of the device, written as `language` writes it, and
- * the time until then, which assistive technology does not announce as it
- * changes. While a part is awaited, or before the candidate first moves,
- * the test parts that closed before the candidate started, and that no time
- * is added for them. And, in a status region, that the part awaited has
+ * opens in the time zone of the device, which it names, as `language` writes
+ * both, and the time until then, which assistive technology does not announce
+ * as it changes. While a part is awaited, or before the candidate first
+ * moves, the test parts that closed before the candidate started, and that no
+ * time is added for them. And, in a status region, that the part awaited has
  * opened, until the candidate moves from its first question. Its
  * `updateComplete` settles once it shows its words, which load with it.
  *
@@ -175,10 +176,12 @@ export class ProvatiaPartSchedule extends WordedElement<"partSchedule"> {
               <p>
                 <bdi
                   >${words.opensAt(
-                    new Intl.DateTimeFormat(language, {
+                    `${new Intl.DateTimeFormat(language, {
                       timeStyle: "short",
                       hourCycle: "h23",
-                    }).format(new Date(awaited.opens_at)),
+                    }).format(
+                      new Date(awaited.opens_at),
+                    )} ${timeZoneName(language)}`,
                   )}</bdi
                 >
               </p>

@@ -127,7 +127,6 @@ pub struct CandidateRecord {
     /// The candidate identifier of the candidate's attempts in the kernel.
     #[sqlx(try_from = "String")]
     pub(crate) candidate: CandidateId,
-    /// When it was created.
     pub(crate) created_at: OffsetDateTime,
 }
 
@@ -506,7 +505,6 @@ pub(crate) struct CandidateQuery<'a> {
 }
 
 impl<'a> CandidateQuery<'a> {
-    /// The candidate records `records`.
     pub(crate) fn of(records: &'a [CandidateRecordId]) -> Self {
         Self {
             records: Some(records),

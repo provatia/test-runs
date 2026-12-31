@@ -37,16 +37,14 @@ function isOneParagraph(content: readonly Node[]): boolean {
  * when it has one, as a heading, styled by the item's stylesheets and then by
  * its own, which a shadow root keeps from the dialog's controls, in a modal
  * dialog, the part `feedback`, labelled with the locale's
- * `later.feedback.label`, which is its title where the first feedback has
- * none, and described by a feedback of one paragraph. The dialog opens, with
- * the focus on the title, once for each markup that holds modal feedback, and
- * for each submission the host counts, so that the same markup given again, as
- * with a later response, does not open it after the candidate closed it with
- * its button, the part `feedback-close`, of which a `close` event tells. The catalog cards of the item that
- * the candidate's PNP document selects are presented at the elements of the
- * feedback that refer to their catalogs while the supports turn their supports
- * on, and the feedback takes the presentation the supports ask for; while they
- * turn read-aloud on, a button, the part `read-aloud`, reads it. The item
+ * `later.feedback.label`, which is its title where the first feedback has none,
+ * and described by a feedback of one paragraph. The dialog opens, with the
+ * focus on the title, once for each markup that holds modal feedback, and for
+ * each submission the host counts, so that the same markup given again, as with
+ * a later response, does not open it after the candidate closed it with its
+ * button, the part `feedback-close`, of which a `close` event tells. It holds
+ * the catalog cards and takes the presentation that the supports ask for; while
+ * they turn read-aloud on, a button, the part `read-aloud`, reads it. The item
  * renderer shows its modal feedback with it, and the complete player in its
  * `dialogs` region. Markup it cannot show, and code of the supports that fails
  * to load, are reported with a `RenderingFailedEvent`, and nothing is shown.

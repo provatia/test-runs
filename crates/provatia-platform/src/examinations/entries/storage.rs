@@ -251,8 +251,8 @@ pub(crate) async fn delete(
     Ok(())
 }
 
-/// The entry admitted to `attempt` at some time, of the organisation
-/// `transaction` acts for, if it has one.
+/// The entry of `attempt`, of the organisation `transaction` acts for, if it
+/// has one.
 pub(crate) async fn load_by_attempt(
     transaction: &mut PgConnection,
     attempt: &AttemptId,
@@ -269,9 +269,8 @@ pub(crate) async fn load_by_attempt(
     .await
 }
 
-/// The entry admitted at some time to each of `attempts`, of the
-/// organisation `transaction` acts for, by attempt; an attempt of no entry is
-/// left out.
+/// The entry of each of `attempts`, of the organisation `transaction` acts
+/// for, by attempt; an attempt of no entry is left out.
 pub(crate) async fn list_by_attempt(
     transaction: &mut PgConnection,
     attempts: &[AttemptId],
@@ -355,7 +354,6 @@ pub(crate) async fn list_access_codes(
 /// An entry's access code, sealed, as [`list_access_codes`] reads it.
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct SealedAccessCode {
-    /// The entry.
     #[sqlx(rename = "entry_id")]
     pub(crate) entry: EntryId,
     /// The candidate record it enters.
@@ -474,7 +472,6 @@ pub async fn update_numbers(
 /// settings.
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct EntrySettings {
-    /// The entry.
     #[sqlx(rename = "entry_id")]
     pub(crate) entry: EntryId,
     /// The seconds its attempt adds to each timed unit named.

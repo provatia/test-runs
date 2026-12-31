@@ -82,6 +82,27 @@ test("a play is sent as a play rather than a save, shown at once, and counted on
   }
 });
 
+/** player/attempt-controller#Play that an intermediary answers */
+test("a play that an intermediary answers with 403 and a page of its own is counted once the kernel answers", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel([PLAYS]);
+  const controller = await kernel.open(storeForEnvironment("play-proxied"));
+  try {
+    kernel.proxy = { route: "plays", status: 403 };
+    const played = controller.play(FIRST_ITEM, PLAYS);
+    await vi.waitFor(() => expect(kernel.proxiedAt).toHaveLength(1));
+    kernel.proxy = undefined;
+    await pass(1000);
+    await played;
+    expect(kernel.recorded).toEqual({ PLAYS: { base: { integer: 1 } } });
+    expect(controller.snapshot.responses).toEqual({
+      PLAYS: { base: { integer: 1 } },
+    });
+  } finally {
+    controller.close();
+  }
+});
+
 test("a play the kernel refuses rejects with the refusal, and the count before it shows again", async () => {
   const kernel = new ScriptedKernel([PLAYS]);
   const controller = await kernel.open(storeForEnvironment("play-refused"));

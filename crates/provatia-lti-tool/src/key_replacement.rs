@@ -13,9 +13,10 @@ use crate::registrations::{self, api_credential_context};
 use crate::signing_keys::sealing_context;
 
 /// Seals under the first of `keys` each secret of the database that is
-/// sealed under `second`, the other, and ends once none is left: the
-/// signing keys in one transaction, since a rotation leaves few of them, and
-/// the API credential of each registration in one that acts for it.
+/// sealed under `second`, the other, and ends once none is left but what does
+/// not open: the signing keys in one transaction, since a rotation leaves few
+/// of them, and the API credential of each registration in one that acts for
+/// it.
 ///
 /// # Errors
 ///

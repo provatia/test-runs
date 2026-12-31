@@ -38,8 +38,9 @@ export PROVATIA_POSTGRES_PORT PROVATIA_KERNEL_PORT PROVATIA_LTI_PORT PROVATIA_PL
   PROVATIA_HTTP_PORT
 # The settings of the installation as its proxy publishes it, and of the same
 # one on the host's network, for browsers and a learning platform that do not
-# know the proxy's certificate. Each step uses the one before it.
-proxied=$work/proxied
+# know the proxy's certificate. Each step uses the one before it. An operator
+# may name a directory with spaces.
+proxied="$work/behind the proxy"
 shared=$work/shared
 export PROVATIA_INSTALLATION_DIRECTORY=$proxied
 kernel=http://127.0.0.1:$PROVATIA_KERNEL_PORT
@@ -565,13 +566,14 @@ kill_tree() {
 
 # While candidates start their examination, one command backs the
 # installation up. Another restores it once everything it held is deleted, its
-# certificate too, and not before, and each candidate goes on. With a copy of
+# certificate too, and not before, and each candidate goes on, one of them on a
+# page that was open all the time. With a copy of
 # the certificate, it asks no authority for another, and it finds the
 # services, though no name leads to this machine. Until the operator has
-# confirmed, no service is there but PostgreSQL, no closed examination is
-# due, the events go on beyond those that anybody may have read, and no
-# other command changes the installation. The backup is as from before the LTI
-# tool was added.
+# confirmed, no service is there but PostgreSQL, no closed examination and no
+# photo is due, the events go on beyond those that anybody may have read, and
+# no other command changes the installation. The backup is as from before the
+# LTI tool was added.
 #
 # services/operations#Backup while candidates start
 # services/operations#Restoration on a new host
@@ -585,18 +587,20 @@ restore_backup() {
   local backup held issuer restoring
   ask_database provatia_platform "UPDATE organizations SET examination_retention_days = 30,
     examination_retention_set_at = now() - interval '1 year',
-    examination_retention_set_by = (SELECT staff_member_id FROM staff_members LIMIT 1)" >/dev/null
+    examination_retention_set_by = (SELECT staff_member_id FROM staff_members LIMIT 1);
+    INSERT INTO candidate_photos SELECT organization_id, candidate_record_id, '', now() - interval '1 year', now()
+      FROM candidate_records LIMIT 1" >/dev/null
   bounded "$COMMAND_TIMEOUT_SECONDS" installation stop lti-tool </dev/null
   ask_database postgres "DROP DATABASE provatia_lti" >/dev/null
   ask_database postgres "DROP ROLE provatia_lti_registration, provatia_lti_directory, provatia_lti" >/dev/null
+  pnpm --silent --filter "@provatia/attempt-controller..." build >/dev/null
   node installation/test/examination-candidates.ts "$platform" start <"$work/access-codes" >"$work/started" &
   candidates_pid=$!
   wait_for 60 test -s "$work/started"
   bounded "$BLOCK_TIMEOUT_SECONDS" operate backup "$work/backups" </dev/null
   kill -TERM "$candidates_pid"
-  wait "$candidates_pid" || fail "a candidate did not start while the installation was backed up"
-  candidates_pid=
-  tail -n 1 "$work/started"
+  wait_for 60 grep --quiet "the page has gone on" "$work/started"
+  tail -n 2 "$work/started"
   backup=$(echo "$work/backups"/*)
   [ -n "$(find "$backup" -prune -perm 700)" ] || fail "others than who backs up can open the backup"
   refuses "This installation holds the organisations Example School" restore "$backup" </dev/null
@@ -634,8 +638,9 @@ restore_backup() {
   [ "$(installation ps --format '{{.Service}}' </dev/null)" = postgres ] ||
     fail "a service started before the operator confirmed: $(installation ps </dev/null)"
   [ "$(ask_database provatia_platform "SELECT examination_retention_set_at > now() - interval '1 hour' FROM organizations
+    UNION ALL SELECT min(due_at) > now() + interval '6 days' FROM candidate_photos
     UNION ALL SELECT last_value > 4294967296 FROM events_sequence_seq" | sort --unique)" = t ] ||
-    fail "closed examinations are due at the start, or events are recorded at positions that were read"
+    fail "closed examinations or photos are due at the start, or events are recorded at positions that were read"
   [ "$(ask_database provatia "SELECT last_value > 4294967296 FROM events_sequence_seq")" = t ] ||
     fail "the kernel records events at positions that were read"
   echo >&7
@@ -643,6 +648,9 @@ restore_backup() {
   wait "$restoring" || fail "the backup was not restored: $(<"$work/restoration")"
   cat "$work/restoration"
   share_network
+  wait_for 60 grep --quiet "the page has followed the attempt back" "$work/started"
+  wait "$candidates_pid"
+  candidates_pid=
   wait_for 60 probe --fail "${platform}health/ready"
   bounded "$COMMAND_TIMEOUT_SECONDS" node installation/test/examination-candidates.ts "$platform" finish \
     <"$work/access-codes"
@@ -894,8 +902,8 @@ find_faults() {
   ask_database provatia "SET session_replication_role = replica; INSERT INTO attempt_deadlines
     VALUES ('$nobody', '$nobody', now() - interval '4 minutes', now() + interval '1 hour')" >/dev/null
   ask_database provatia_lti "SET session_replication_role = replica; INSERT INTO pending_scores
-    (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at, claimed_until)
-    VALUES (0, '', '', '', '$nobody', now() - interval '2 hours', now() + interval '1 hour')" >/dev/null
+    (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at, queued_at, claimed_until)
+    VALUES (0, '', '', '', '$nobody', now(), now() - interval '2 hours', now() + interval '1 hour')" >/dev/null
   bounded "$COMMAND_TIMEOUT_SECONDS" installation stop platform </dev/null
   PATH=$work/unwell:$PATH fails "exams.$domain does not answer" check
   for fault in "no backup from the last 26 hours" "The nightly backup" "/srv is full to 91%" "No time server" \

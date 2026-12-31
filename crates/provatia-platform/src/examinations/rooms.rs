@@ -245,9 +245,9 @@ pub(crate) async fn has(
 }
 
 /// Gives the entries of `examination` in each room that `given` renames, the
-/// assignments to it, and its incidents its new name, and returns the audit record of each
-/// entry and each staff member that changed. [`check_renamed`] has let the
-/// names through.
+/// assignments to it, and its incidents its new name, and returns the audit
+/// record of each entry and each staff member that changed. [`check_renamed`]
+/// has let the names through.
 pub(super) async fn rename(
     transaction: &mut PgConnection,
     examination: ExaminationId,

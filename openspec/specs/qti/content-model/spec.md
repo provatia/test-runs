@@ -259,6 +259,17 @@ The library SHALL reject a rule of processing whose expression gives only values
 - **WHEN** a test is read with the variables of its item `I`, and outcome processing sets an integer to `I.SCORE`, a float
 - **THEN** the library rejects the test with a located diagnostic at the rule
 
+### Requirement: Type of the values a test collects of its items
+The library SHALL take the values of a `qti-test-variables` without a `base-type` for integers where every item of the test, or of the section it names, that declares the variable a single number declares it an integer, and for floats where every such item declares it a float. It SHALL reject one whose `base-type` is integer or float where every such item declares the other, since it never has a value. It SHALL tell neither of a test read without one of its items.
+
+#### Scenario: Sum of integers set to a float
+- **WHEN** a test is read with the variables of its items, which all declare `POINTS` an integer, and sets `TOTAL`, a float, to the `qti-sum` of their `POINTS`
+- **THEN** the library rejects the test with a located diagnostic at the rule, which names `qti-integer-to-float`, and one that collects their `POINTS` with the `base-type` float with a diagnostic at its `qti-test-variables`
+
+#### Scenario: Items that declare a variable of two types
+- **WHEN** of the items of the test some declare `POINTS` an integer and others a float
+- **THEN** the library reads the test
+
 ### Requirement: Types of the values an expression compares
 The library SHALL reject a `qti-match`, `qti-contains`, `qti-member`, or `qti-delete` that never compares a value of its first operand with one of its second, since the two are not of the base types and cardinalities it takes (QTI 3.0.1 information model, section 2.11.3), and SHALL name both types and the types it takes. It SHALL admit one whose types the document does not tell, as it does a rule.
 

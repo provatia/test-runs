@@ -16,7 +16,6 @@ import { SCORE_STRINGS } from "../locales/score.ts";
 import { measureOf, outcomeLabel, shownValue } from "../page/outcome-value.ts";
 import { valueList } from "../page/value-list.ts";
 
-/** A report that is issued. */
 type IssuedReport = Extract<LookedUpReport, { readonly state: "issued" }>;
 
 /** `instant` as `format` writes it, and the time zone it is written in. */
@@ -41,12 +40,14 @@ export function zonedTime(instant: string, language: Language): string {
   return zoned(instant, format);
 }
 
-/** The value of `outcome`, with the range the test declares for it. */
+/**
+ * The value of `outcome`, with its range and the least value that passes, where
+ * the test declares them.
+ */
 function valueOf(outcome: CandidateOutcome, language: Language): string {
   const { value } = outcome;
   const shown = value === undefined ? "–" : shownValue(value, language);
-  const measure = measureOf(outcome, language);
-  return measure === undefined ? shown : `${shown} ${measure}`;
+  return `${shown} ${measureOf(outcome, language)}`.trim();
 }
 
 /**

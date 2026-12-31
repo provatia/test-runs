@@ -8,6 +8,7 @@ import {
 } from "../../../api/refusal.tsx";
 import { RadioGroup, TextField } from "../../../components/index.ts";
 import { Details } from "../../../forms/form.tsx";
+import { numberKeys } from "../../../forms/number-keys.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { itemBankStrings } from "../../../locales/part-strings.ts";
 import type { Contents } from "../listed.ts";
@@ -16,7 +17,6 @@ import { InstructionsField } from "./instructions.tsx";
 import { saidOfTest } from "./said.ts";
 import { ScoresShownFields } from "./scores-shown.tsx";
 
-/** The settings of the test `draft`. */
 export function TestSettings({
   draft,
   items,
@@ -73,7 +73,10 @@ export function TestSettings({
         }
         description={words.passScoreDescription}
         name="pass_score"
-        inputMode="decimal"
+        inputMode={numberKeys(
+          false,
+          draft.scale === "out_of_100" ? 0 : undefined,
+        )}
         autoComplete="off"
         value={draft.passScore}
         onChange={(passScore) => onChange({ passScore })}

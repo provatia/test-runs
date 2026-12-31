@@ -50,7 +50,7 @@ interface Listing {
   readonly done: Promise<void>;
 }
 
-/** The listing begun last, unless a name was given since. */
+/** The listing begun last, unless it was refused, or a name given since. */
 let listing: Listing | undefined;
 
 /** Those who act, or nothing where their listing to `reader` is refused. */

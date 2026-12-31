@@ -45,12 +45,10 @@ export const NO_AIDS: Aids = { help: {}, videos: [] };
 /** Help that is not written yet. */
 const NO_HELP: DraftHelp = { explanation: "", translations: [] };
 
-/** The help `id` of `aids`. */
 export function helpOf({ help }: Aids, id: string): DraftHelp {
   return help[id] ?? NO_HELP;
 }
 
-/** `aids` with `changed` as the help `id`. */
 export function withHelp(aids: Aids, id: string, changed: DraftHelp): Aids {
   return { ...aids, help: { ...aids.help, [id]: changed } };
 }

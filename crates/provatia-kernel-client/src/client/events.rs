@@ -11,6 +11,11 @@ use crate::error::RequestError;
 use crate::identifiers::EventPosition;
 use crate::messages::{AttemptId, DeliveryId, ErasureId, EventActor, EventType};
 
+/// Maximum page of events the client reads, in bytes, chosen: the kernel ends
+/// one with the event that brings their states to 512 KiB, and that one may
+/// be the erasure of a candidate, which names every attempt, 33 bytes each.
+const MAX_EVENT_PAGE_BYTES: usize = 64 * 1024 * 1024;
+
 /// The resource an event concerns.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct EventResource {
@@ -165,7 +170,8 @@ impl Client {
     /// events kept is refused, and
     /// [`RequestError::position_to_go_on_after`] then gives where to go on.
     pub async fn read_events(&self, query: &EventQuery<'_>) -> Result<EventPage, RequestError> {
-        self.send(self.events_request(query)).await
+        self.send_within(self.events_request(query), MAX_EVENT_PAGE_BYTES)
+            .await
     }
 
     /// The request of [`Client::read_events`].

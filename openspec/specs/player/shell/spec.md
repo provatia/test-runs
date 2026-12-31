@@ -903,11 +903,11 @@ Where the kernel gives an item without its content (`specs/kernel/candidate-sess
 - **THEN** in the place of the question stands, both times, that it is handed in and is not shown again, the focus stands there, and the list says that it is answered
 
 ### Requirement: Waiting for a test part to open
-Where the kernel says that the attempt awaits the opening of a test part (`specs/kernel/candidate-session` "Test part awaiting its opening"), the player SHALL show in place of a question the part's title, the time of day it opens in the time zone of the candidate's device, and the time left until then, and SHALL show the part's first question when it opens, with the focus on it.
+Where the kernel says that the attempt awaits the opening of a test part (`specs/kernel/candidate-session` "Test part awaiting its opening"), the player SHALL show in place of a question the part's title, the time of day it opens in the time zone of the candidate's device, which it SHALL name, and the time left until then, and SHALL show the part's first question when it opens, with the focus on it.
 
 #### Scenario: Next part not yet open
 - **WHEN** a candidate on a device set to Asia/Jakarta ends the part titled "Matematika Dasar" at 09:10, and the part titled "Bahasa Inggris" opens at 09:25
-- **THEN** the player shows "Bahasa Inggris", 09:25, and 15:00 left, and at 09:25 shows the first question of "Bahasa Inggris" with the focus on it
+- **THEN** the player shows "Bahasa Inggris", 09:25 WIB, and 15:00 left, and at 09:25 shows the first question of "Bahasa Inggris" with the focus on it
 
 ### Requirement: Test parts closed before the start
 Where the kernel names test parts that closed before the attempt started (`specs/kernel/candidate-session` "Attempt started after a test part opened"), the player SHALL tell the candidate, before the first question, the titles of those parts, and that no time is added for them.

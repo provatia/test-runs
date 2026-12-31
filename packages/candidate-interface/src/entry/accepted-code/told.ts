@@ -3,13 +3,15 @@
  * what the attempt allows, when its time runs, and what follows it.
  */
 import type { CandidateEntry } from "@provatia/platform-client";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 
 import { ATTEMPT_STRINGS } from "../../locales/attempt.ts";
 import type { Language } from "../../locales/locale.ts";
 import { SCORE_STRINGS } from "../../locales/score.ts";
 import { rangeOf } from "../../page/outcome-value.ts";
-import { shownSoon } from "../pages.ts";
+import { platformNow } from "../platform-clock.ts";
 import { type EndView, entryOf, type ViewOf } from "../views.ts";
+import { shownHour, shownSoon } from "./turn.ts";
 
 /** `seconds` in minutes, such as "112.5 minutes", as `language` writes them. */
 function shownMinutes(seconds: number, language: Language): string {
@@ -21,18 +23,26 @@ function shownMinutes(seconds: number, language: Language): string {
   }).format(seconds / 60);
 }
 
-/** `instant` with the day of the week, as `language` writes it. */
-function shownDay(instant: string, language: Language): string {
-  return new Intl.DateTimeFormat(language, {
-    dateStyle: "full",
+/**
+ * `instant` with its date, by the day of the week where `dateStyle` is "full",
+ * and its time zone.
+ */
+export function shownTime(
+  instant: string,
+  language: Language,
+  dateStyle: "full" | "medium" = "medium",
+): string {
+  const time = new Intl.DateTimeFormat(language, {
+    dateStyle,
     timeStyle: "short",
     hourCycle: "h23",
   }).format(new Date(instant));
+  return `${time} ${timeZoneName(language)}`;
 }
 
-/** Whether `instant` lies ahead, by the clock of the device. */
+/** Whether `instant` lies ahead, by the clock of the assessment platform. */
 function isAhead(instant: string): boolean {
-  return Date.parse(instant) > Date.now();
+  return Date.parse(instant) > platformNow();
 }
 
 /** The least values of `outcomes`, such as "Score 60 of 100 and Mathematics 6 of 10". */
@@ -72,10 +82,10 @@ export function allowed(
       ? []
       : [[words.toPass, shownToPass(entry.to_pass, language)] as const]),
     ...entry.part_schedule.map(
-      ({ test_part: part, title = part, opens_at: from, closes_at: to }) =>
+      ({ title, opens_at: from, closes_at: to }, index) =>
         [
-          title,
-          `${shownSoon(from, language)} – ${shownSoon(to, language)}`,
+          title ?? words.part(index + 1),
+          `${shownHour(from, language)} – ${shownSoon(to, language)}`,
         ] as const,
     ),
     [words.startBy, shownSoon(entry.closes_at, language)],
@@ -141,7 +151,7 @@ export function closing(
   return entry !== undefined &&
     entry.examination_state !== "closed" &&
     isAhead(entry.examination_closes_at)
-    ? shownDay(entry.examination_closes_at, language)
+    ? shownTime(entry.examination_closes_at, language, "full")
     : undefined;
 }
 
@@ -156,7 +166,6 @@ export function whatFollows(
   const words = ATTEMPT_STRINGS[language];
   const read = entry?.candidates_read;
   const known = entryOf(entry);
-  const isClosed = known?.examination_state === "closed";
   const closes = closing(known, language);
   const withSolutions = read === "score_responses_and_solutions";
   const made =
@@ -165,11 +174,13 @@ export function whatFollows(
       : known.attempts +
         (known.state === "completed" || known.attempt_open ? 0 : 1);
   const left =
-    known === undefined || isClosed || end === "terminated" || end === "over"
+    known === undefined ||
+    known.admission_closed ||
+    end === "terminated" ||
+    end === "over" ||
+    !isAhead(known.closes_at)
       ? 0
-      : isAhead(known.closes_at)
-        ? known.attempt_limit - made
-        : 0;
+      : known.attempt_limit - made;
   return [
     ...(chosen === "cancelled"
       ? []

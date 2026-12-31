@@ -144,6 +144,22 @@ The library SHALL enforce item session control (`max-attempts`, `show-feedback`,
 - **WHEN** the last attempt at an item ends and its effective `allow-review` is false
 - **THEN** the library presents nothing of the item
 
+#### Scenario: Feedback of an adaptive item
+- **WHEN** response processing completes an adaptive item whose effective `show-feedback` is false and `allow-review` is true
+- **THEN** the item is presented with its feedback, since "the setting of show-feedback should be ignored for adaptive items when allow-review is 'true'" (QTI 3.0.1 information model, section 7.19.3)
+
+#### Scenario: Attempts exhausted
+- **WHEN** a candidate submits an item for the second time and the effective `max-attempts` is 1
+- **THEN** the library rejects the submission
+
+#### Scenario: Candidate comment
+- **WHEN** a candidate attaches a comment to an item whose effective `allow-comment` is true
+- **THEN** the comment is held with the item session and does not affect its outcomes
+
+#### Scenario: Inherited setting
+- **WHEN** a test part declares `show-solution="true"` and an item reference inside it declares nothing
+- **THEN** the effective `show-solution` of that item is true, though the default is false
+
 ### Requirement: Whether a submission shows something
 The library SHALL say of an item whether its next submission, or its last where the item is closed, can show the candidate something: the item is adaptive; the test or its test part declares test feedback with access `during`; or its candidate view holds feedback or a printed outcome, and the submission leaves a further attempt or the effective `show-feedback` and `allow-review` are true.
 
@@ -162,22 +178,6 @@ The library SHALL say of an item whether its next submission, or its last where 
 #### Scenario: Submission that shows test feedback
 - **WHEN** an item without feedback stands in a test part that declares test feedback with access `during`
 - **THEN** its submission shows something, which it does not where the access is `atEnd`
-
-#### Scenario: Feedback of an adaptive item
-- **WHEN** response processing completes an adaptive item whose effective `show-feedback` is false and `allow-review` is true
-- **THEN** the item is presented with its feedback, since "the setting of show-feedback should be ignored for adaptive items when allow-review is 'true'" (QTI 3.0.1 information model, section 7.19.3)
-
-#### Scenario: Attempts exhausted
-- **WHEN** a candidate submits an item for the second time and the effective `max-attempts` is 1
-- **THEN** the library rejects the submission
-
-#### Scenario: Candidate comment
-- **WHEN** a candidate attaches a comment to an item whose effective `allow-comment` is true
-- **THEN** the comment is held with the item session and does not affect its outcomes
-
-#### Scenario: Inherited setting
-- **WHEN** a test part declares `show-solution="true"` and an item reference inside it declares nothing
-- **THEN** the effective `show-solution` of that item is true, though the default is false
 
 ### Requirement: Template defaults
 The library SHALL evaluate an item reference's template defaults, which may read the test's outcomes and its items' variables, on entering the item in a linear test part and on entering a nonlinear test part, as the QTI 3.0.1 information model, section 5.152, times them, and SHALL give the values to the item's session. A value that is NULL, or not of its variable's cardinality and base type, SHALL leave the declared default (interpretation INT-082).
@@ -246,6 +246,21 @@ In a linear test part, the library SHALL evaluate the branch rules of an item re
 #### Scenario: Exit from the test part
 - **WHEN** a branch rule targeting `EXIT_TESTPART` is true
 - **THEN** the current test part ends and the next begins
+
+### Requirement: Rules of a section drawn more than once
+In a linear test part, the library SHALL take each draw of a section by a selection with replacement for a section of its own: it SHALL evaluate the pre-conditions before each and the branch rules after each, also where one draw follows the other, and `EXIT_SECTION` SHALL lead from an item of one draw to the next (interpretation INT-158). The time of the section SHALL run on in all its draws (interpretation INT-036).
+
+#### Scenario: Section repeated until an answer is right
+- **WHEN** a section selects four times, with replacement, the one section it holds, whose pre-condition is true while no answer is right, and the candidate answers the item of the second draw correctly
+- **THEN** the session moves to what follows the section around it, and the other two draws are not presented
+
+#### Scenario: Branch rule of a section drawn again
+- **WHEN** the section drawn four times carries a branch rule that targets `EXIT_SECTION` and is true once an answer is right, and the candidate answers the item of the second draw correctly
+- **THEN** the session moves to what follows the section around it
+
+#### Scenario: Exit from one draw of a section
+- **WHEN** a section of two items is drawn twice in a row, and the branch rule of the first item targets `EXIT_SECTION` and is true
+- **THEN** the session moves from the first item of the first draw to that of the second
 
 ### Requirement: Branch rules to what is not presented
 The library SHALL pass over a branch rule whose target the session does not present ahead.
@@ -962,7 +977,7 @@ The library SHALL reject an open saved session whose test parts, adaptive sectio
 - **THEN** the library rejects the restore, and restores the session as ended with the outcomes that a termination of the original gives; saved, the ended session restores
 
 ### Requirement: Session restored as ended without a part
-Asked to restore a session as ended, the library SHALL put another in the place of each part that does not restore, and name the part and why: for an item session, one closed after an attempt without responses whose response processing stopped; for the test-level part, one that gave the candidate every item, and whose outcome processing stopped (`specs/qti/item-processing` "Stopped processing is said"). It SHALL reject a session whose plan its content does not give.
+Asked to restore a session as ended, the library SHALL put another in the place of each part that does not restore, and name the part and why: for an item session, one closed after an attempt without responses, whose response processing stopped if it scores any; for the test-level part, one that gave the candidate every item, and whose outcome processing stopped (`specs/qti/item-processing` "Stopped processing is said"). It SHALL reject a session whose plan its content does not give.
 
 #### Scenario: Session of an item that does not restore
 - **WHEN** a candidate has answered both items of a test right, and the saved session of the first is of a version no library writes
@@ -973,7 +988,7 @@ Asked to restore a session as ended, the library SHALL put another in the place 
 - **THEN** the session restored as ended scores both items, and says that outcome processing stopped until the outcomes are processed again
 
 ### Requirement: Item whose responses are lost
-The library SHALL run no response processing that scores a response of an item whose session does not restore, and SHALL reject a version of that item that is not annulled: either would score that nothing was answered. Until the item is annulled or, where no response counts, has its external scores, each test outcome read from its responses or its built-in variables, or from a count of items that may hold it, SHALL rest on an awaited score.
+The library SHALL run no response processing that scores a response of an item whose session does not restore, and SHALL reject a version of it that is not annulled: either would score that nothing was answered. Where the item takes a response, each test outcome read from its responses or its built-in variables, or from a count that may hold it, SHALL rest on an awaited score until the item is annulled or, where it scores no response and declares external scores, has each of them.
 
 #### Scenario: Counts of an item whose responses are lost
 - **WHEN** a candidate has answered right both items of a test that sums their scores and has an outcome for each `qti-number-*` count, the session restored as ended lacks that of the first, and that item is then annulled
@@ -981,11 +996,23 @@ The library SHALL run no response processing that scores a response of an item w
 
 #### Scenario: Mark beside a lost answer
 - **WHEN** the `SCORE` of that first item adds the mapped points of its choice to the `ESSAY` that a person gives, and `ESSAY` is given 3
-- **THEN** the item's response processing stays named as stopped, and its `SCORE` and the test's sum rest on an awaited score
+- **THEN** the item's response processing stays named as stopped, its `SCORE` and the test's sum rest on an awaited score, and the item cannot be annulled ("Annulled item")
 
 #### Scenario: Lost essay that a person marks
 - **WHEN** the `SCORE` of that first item is `ESSAY` alone, and `ESSAY` is given 3
-- **THEN** its `SCORE` is 3, and no outcome of the test rests on an awaited score
+- **THEN** the count of items answered rests on an awaited score before the mark, and after it the item's `SCORE` is 3 and no outcome of the test does
+
+#### Scenario: Lost answer that the test scores itself
+- **WHEN** a test of two choices without response processing gives a point for each `RESPONSE` that is right, both are answered right, the session restored as ended lacks the first, and that item is then annulled by a version worth 5 points
+- **THEN** no processing of the item is named as stopped, the test's sum rests on an awaited score before the annulment, and it does not after it
+
+#### Scenario: Lost answer that nothing scores
+- **WHEN** no outcome of that test reads a `RESPONSE`
+- **THEN** none of them rests on an awaited score
+
+#### Scenario: Lost page of instructions
+- **WHEN** the first item of a test that sums the scores and counts the items answered is a page of instructions, without a response or an outcome, the second is answered right, and the session restored as ended lacks that of the page
+- **THEN** no processing of the page is named as stopped, the test's sum is that of the second item, and neither the sum nor the count rests on an awaited score
 
 ### Requirement: Deterministic execution
 Test processing SHALL be a pure function of the test and its items, the sequence of inputs, and the supplied timestamps, context, additional testing time, and random seed: the same inputs SHALL produce the same session state and outcomes.

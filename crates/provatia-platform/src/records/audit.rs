@@ -78,7 +78,6 @@ impl AuditFilter {
     }
 }
 
-/// The actor `actor` names.
 fn actor(actor: &str) -> Result<Actor, InvalidField> {
     if actor == Actor::Operator.to_string() {
         return Ok(Actor::Operator);

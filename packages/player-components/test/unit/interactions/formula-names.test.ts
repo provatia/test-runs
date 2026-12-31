@@ -140,7 +140,10 @@ test.each<{
   },
 );
 
-/** player/accessibility#Choices that differ by the alphabet of a letter */
+/**
+ * player/accessibility#Choices that differ by the alphabet of a letter
+ * player/accessibility#Choice that states its language in lang alone
+ */
 test.each([
   { interaction: "choice", tagName: "qti-simple-choice", role: "radio" },
   {
@@ -160,6 +163,7 @@ test.each([
         `>${bold}`,
         `>the speed ${bold}`,
         ` xml:lang="id">${bold}`,
+        ` lang="id">${bold}`,
         ` xml:lang="de">${bold}`,
       ]
         .map(
@@ -169,10 +173,11 @@ test.each([
         .join(""),
       'cardinality="single" base-type="identifier"',
     );
-    expect(namesOf(nodes, role).slice(-5)).toEqual([
+    expect(namesOf(nodes, role).slice(-6)).toEqual([
       "v",
       "bold v",
       "the speed bold v",
+      "v tebal",
       "v tebal",
       "𝐯",
     ]);

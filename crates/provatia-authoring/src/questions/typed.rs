@@ -27,7 +27,17 @@ const MAX_NUMBER_CHARACTERS: usize = 30;
 const MAX_WHOLE_DIGITS: usize = 15;
 
 /// The dashes, and the minus sign, for which a keyboard types a hyphen.
-const DASHES: &str = "‐‑‒–—―−";
+const DASHES: &str = "‐‑‒–—―−－";
+
+/// The characters that a number may be typed in for each of ASCII, which
+/// stands first: in full width, as an input method of Japanese or Chinese
+/// types them, in those of Arabic, and in those of Persian and Urdu. The
+/// Arabic mark of thousands, `٬`, does not stand beside the comma, which may
+/// come before decimals.
+const NUMBER_CHARACTERS: [&str; 13] = [
+    "0０٠۰", "1１١۱", "2２٢۲", "3３٣۳", "4４٤۴", "5５٥۵", "6６٦۶", "7７٧۷", "8８٨۸", "9９٩۹",
+    ".．٫", ",，", "+＋",
+];
 
 /// The characters that a word processor writes, or a page has, for each that a
 /// keyboard types. The backtick is none of them, since code is typed with it,
@@ -58,8 +68,9 @@ pub struct Typed {
 #[serde(tag = "answer", content = "accepted", rename_all = "snake_case")]
 pub enum Accepted {
     /// A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the
-    /// same, as are `1384.5` and `1.384,5`. Where every accepted number is
-    /// whole, a whole number is typed.
+    /// same, as are `1384.5` and `1.384,5`, and `１３８４．５` and `١٣٨٤٫٥`.
+    /// Where every accepted number is whole, a whole number is typed, in the
+    /// digits of ASCII.
     Number(Vec<Number>),
     /// A text, in any case, and with its apostrophes, quotation marks, dashes,
     /// and dots as a keyboard types them or as a word processor writes them.
@@ -91,12 +102,55 @@ impl Number {
         !self.0.contains('.')
     }
 
+    /// The pattern of the ways to type the number, those of
+    /// [`Number::pattern_in_ascii`] in all [`NUMBER_CHARACTERS`].
+    fn pattern(&self) -> String {
+        let mut pattern = String::new();
+        let mut is_in_class = false;
+        let mut is_escaped = false;
+        for character in self.pattern_in_ascii().chars() {
+            let ways = NUMBER_CHARACTERS
+                .iter()
+                .find(|ways| ways.starts_with(character));
+            match ways {
+                Some(ways) if is_in_class => pattern.push_str(ways),
+                // A plus sign is escaped, and a quantifier is not.
+                Some(_) if character == '+' && !is_escaped => pattern.push('+'),
+                Some(ways) => pattern.extend(["[", ways, "]"]),
+                None if character == '\\' => {}
+                None if is_escaped => pattern.extend(['\\', character]),
+                None => pattern.push(character),
+            }
+            is_in_class = character == '[' || is_in_class && character != ']';
+            is_escaped = character == '\\';
+        }
+        pattern
+    }
+
+    /// `pattern`, one that [`Number::pattern`] writes, in the characters of
+    /// ASCII alone.
+    fn in_ascii(pattern: &str) -> String {
+        let ways = NUMBER_CHARACTERS.iter().copied();
+        ways.fold(pattern.to_owned(), |pattern, ways| {
+            let ascii = &ways[..1];
+            let alone = if ".+".contains(ascii) {
+                format!("\\{ascii}")
+            } else {
+                ascii.to_owned()
+            };
+            pattern
+                .replace(&format!("[{ways}]"), &alone)
+                .replace(ways, ascii)
+        })
+    }
+
     /// The pattern of the ways to type the number: with a decimal point or
     /// a decimal comma, with zeros that say nothing, and with its thousands
-    /// parted by another mark than the one before its decimals. A mark that
-    /// stands twice, as in `3.000.000`, parts thousands, and one alone, as in
-    /// `1.384`, is always that before decimals.
-    fn pattern(&self) -> String {
+    /// parted by another mark than the one before its decimals, by a space, or
+    /// by the Arabic mark of thousands. A point or a comma that stands twice, as in
+    /// `3.000.000`, parts thousands, and one alone, as in `1.384`, is always
+    /// that before decimals.
+    fn pattern_in_ascii(&self) -> String {
         if self.0 == "0" {
             return format!("\\s*[-+{DASHES}]?(0+([.,]0*)?|[.,]0+)\\s*");
         }
@@ -107,13 +161,13 @@ impl Number {
         let digits = match digits.split_once('.') {
             Some(("0", decimals)) => format!("[.,]{decimals}0*"),
             Some((whole, decimals)) if whole.len() > 3 => {
-                let [points, commas] = ["[.\\s]?", "[,\\s]?"].map(|mark| in_threes(whole, mark));
+                let [points, commas] = ["[.\\s٬]?", "[,\\s٬]?"].map(|mark| in_threes(whole, mark));
                 format!("({points},|{commas}\\.){decimals}0*")
             }
             Some((whole, decimals)) => format!("{whole}[.,]{decimals}0*"),
             None if digits.len() > 3 => {
                 let [points, commas, spaces] =
-                    ["[.\\s]?", "[,\\s]?", "\\s?"].map(|mark| in_threes(digits, mark));
+                    ["[.\\s٬]?", "[,\\s٬]?", "[\\s٬]?"].map(|mark| in_threes(digits, mark));
                 let mut ways = vec![format!("{points},0*"), format!("{commas}\\.0*"), spaces];
                 if digits.len() > 6 {
                     ways.extend(["\\.", ","].map(|mark| in_threes(digits, mark)));
@@ -132,17 +186,18 @@ impl Number {
             return Some(zero);
         }
         // Every way to part the thousands holds the same digits.
-        let with_decimals = (pattern.split_once(",|"), pattern.split_once("\\.)"));
-        let one_way = if let Some((whole, _)) = pattern.split_once(",0*|") {
+        let ascii = Self::in_ascii(pattern);
+        let with_decimals = (ascii.split_once(",|"), ascii.split_once("\\.)"));
+        let one_way = if let Some((whole, _)) = ascii.split_once(",0*|") {
             whole.to_owned()
         } else if let (Some((whole, _)), Some((_, decimals))) = with_decimals {
             format!("{whole}[.,]{decimals}")
         } else {
-            pattern.to_owned()
+            ascii
         };
         let digits = [
             ("([.,]0*)?", ""),
-            ("[.\\s]?", ""),
+            ("[.\\s٬]?", ""),
             ("(", ""),
             ("\\s*", ""),
             ("\\+?", ""),
@@ -208,6 +263,19 @@ impl Accepted {
         let mut before = HashSet::new();
         numbers.retain(|number| before.insert(number.clone()));
         Self::Number(numbers)
+    }
+
+    /// How many digits the numbers have together where they are compared by
+    /// patterns: where one has decimals.
+    pub(super) fn pattern_digits(&self) -> usize {
+        match self {
+            Self::Number(numbers) if !numbers.iter().all(Number::is_whole) => {
+                let digits =
+                    |number: &Number| number.0.matches(|it: char| it.is_ascii_digit()).count();
+                numbers.iter().map(digits).sum()
+            }
+            Self::Number(_) | Self::Text(_) => 0,
+        }
     }
 
     /// The answers that are one of `texts`, each [`as_seen`], but for one that
@@ -478,7 +546,11 @@ mod tests {
             assert_eq!(Number::of_pattern(&number.pattern()), Some(number));
         }
         let hundreds: Number = "384.5".parse().expect("a number");
-        assert_eq!(hundreds.pattern(), "\\s*\\+?0*384[.,]50*\\s*");
+        assert_eq!(hundreds.pattern_in_ascii(), "\\s*\\+?0*384[.,]50*\\s*");
+        assert_eq!(
+            hundreds.pattern(),
+            "\\s*[+＋]?[0０٠۰]*[3３٣۳][8８٨۸][4４٤۴][.．٫,，][5５٥۵][0０٠۰]*\\s*"
+        );
         assert_eq!(Number::of_pattern("[a-z]*"), None);
         for text in ["", "-", "3,5", "1.", ".5", "+1", "1e3", "−1"] {
             assert_eq!(text.parse::<Number>(), Err(NumberError::NoNumber), "{text}");

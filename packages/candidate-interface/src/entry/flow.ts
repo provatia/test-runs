@@ -23,7 +23,7 @@ import type { AttemptLeft } from "@provatia/player";
 
 import { isInSafeExamBrowser } from "../page/safe-exam-browser.ts";
 import { CODE_SYMBOLS, symbolsOf } from "../page/symbols.ts";
-import type { EntryRefusal, ResultView, View } from "./views.ts";
+import type { EntryRefusal, ResultView, TurnRefusal, View } from "./views.ts";
 
 /** The key of the entry token in the storage. */
 export const ENTRY_TOKEN_KEY = "provatia-entry-token";
@@ -79,11 +79,18 @@ export interface Way {
   released:
     { readonly entryToken: string; readonly view: ResultView } | undefined;
   /**
+   * Whether another access code was opened in the tab while it holds the entry,
+   * which its candidate has not read yet.
+   */
+  isOtherCodeOpened?: boolean;
+  /**
    * Has the player of the attempt shown leave it, which is over, and answers
    * what of its answers may not have been saved; `undefined` without a player.
    * The pages of an accepted code give it as they load.
    */
   leaveAttempt?: () => Promise<AttemptLeft | undefined>;
+  /** How often in a row what the page asks for was not answered. */
+  unanswered?: number;
 }
 
 /** The way of the candidates of a tab that has shown no page yet. */
@@ -172,6 +179,7 @@ export function leave(way: Way, view: View): void {
 export function ask(way: Way, refusal?: EntryRefusal): void {
   way.entry = undefined;
   way.released = undefined;
+  way.isOtherCodeOpened = false;
   show(way, { page: "entry", refusal, isEntering: false });
 }
 
@@ -189,10 +197,28 @@ export function askAnew(
 }
 
 /**
+ * Takes `step` once the steps that follow an accepted access code have
+ * loaded, or says, where they do not, that the page could not be loaded.
+ */
+async function goOn(
+  way: Way,
+  signal: AbortSignal,
+  step: (steps: EnteredFlow) => Promise<void> | void,
+): Promise<void> {
+  const steps = await way.options.loadEntered();
+  if (signal.aborted) {
+    return;
+  }
+  if (steps === undefined) {
+    show(way, { page: "unanswered" });
+  } else {
+    await step(steps);
+  }
+}
+
+/**
  * Shows the page of `entry`, whose token is `entryToken`, or of how the
- * token ended, and goes on, once the steps that follow an accepted access
- * code have loaded; or, where they do not, that the page could not be
- * loaded.
+ * token ended, and goes on.
  */
 export async function follow(
   way: Way,
@@ -201,20 +227,12 @@ export async function follow(
   signal: AbortSignal,
 ): Promise<void> {
   way.entry = entry;
-  const steps = await way.options.loadEntered();
-  if (signal.aborted) {
-    return;
-  }
-  if (steps === undefined) {
-    show(way, { page: "unanswered" });
-  } else {
-    await steps.showEntry(way, entryToken, signal);
-  }
+  await goOn(way, signal, (steps) => steps.showEntry(way, entryToken, signal));
 }
 
 /**
  * Reads the entry of `entryToken` and shows its page, or the page of how
- * the token ended.
+ * the token ended; and reads it again where it is not answered for.
  */
 export async function read(
   way: Way,
@@ -234,7 +252,25 @@ export async function read(
   } else if (answer.status === 401) {
     askAnew(way);
   } else {
-    show(way, { page: "unanswered" });
+    await goOn(way, signal, (steps) => steps.askOn(way, entryToken, signal));
+  }
+}
+
+/**
+ * Says on the entry page when the turn of `accessCode` begins that `refusal`
+ * names, which is told by what loads with the steps of an entry, and follows
+ * it.
+ */
+async function tellTurn(
+  way: Way,
+  accessCode: string,
+  refusal: TurnRefusal,
+  signal: AbortSignal,
+): Promise<void> {
+  const steps = await way.options.loadEntered();
+  if (!signal.aborted) {
+    ask(way, steps === undefined ? { reason: "unavailable" } : refusal);
+    void steps?.followOpening(way, accessCode, refusal.opensAt, signal);
   }
 }
 
@@ -253,10 +289,10 @@ export async function goOnWith(
   }
   if (!entered.ok) {
     const refusal = refusalOf(entered);
-    ask(way, refusal);
     if ("opensAt" in refusal) {
-      const steps = await way.options.loadEntered();
-      void steps?.followOpening(way, accessCode, refusal.opensAt, signal);
+      await tellTurn(way, accessCode, refusal, signal);
+    } else {
+      ask(way, refusal);
     }
     return;
   }

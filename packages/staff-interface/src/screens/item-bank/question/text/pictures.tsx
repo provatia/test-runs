@@ -6,7 +6,6 @@ import { type ReactNode, useState } from "react";
 import { Checkbox, TextField } from "../../../../components/index.ts";
 import { textEditorStrings } from "../../../../locales/part-strings.ts";
 
-/** A picture of a text. */
 export interface Picture {
   /** Where it stands in the text. */
   readonly at: number;

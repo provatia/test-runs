@@ -297,3 +297,41 @@ test("a mark and a correction that a rescoring has put outside the range say so,
   expect(refused).toContain("marked 5");
   expect(refused).toContain(WORDS.doesNotCount);
 });
+
+/** platform/staff-interface/results#Essay of two criteria */
+test("a mark on two criteria names each, and a correction the one that it changes", async () => {
+  const essay = {
+    key: "ESSAY",
+    number: 3,
+    outcomes: {},
+    marked_labels: { CONTENT: "Content", LANGUAGE: "Language" },
+    marks: {
+      marks: [
+        {
+          id: "mrk_1",
+          marked_by: "stf_ani",
+          marked_at: "2027-01-17T02:00:00Z",
+          values: { CONTENT: 3, LANGUAGE: 2 },
+        },
+      ],
+      corrections: [
+        {
+          id: "cor_1",
+          outcome: "LANGUAGE",
+          value: 4,
+          reason: "Appeal 2027-014 upheld",
+          corrected_by: "stf_dewi",
+          corrected_at: "2027-01-17T04:00:00Z",
+        },
+      ],
+    },
+  };
+
+  const [, corrected, marked] = await historyOf(
+    [COMPLETION],
+    [essay as unknown as ResultOfOneAttempt["items"][number]],
+  );
+
+  expect(marked).toContain("Question 3 marked 3 (Content) + 2 (Language)");
+  expect(corrected).toContain("Question 3: Language corrected to 4");
+});

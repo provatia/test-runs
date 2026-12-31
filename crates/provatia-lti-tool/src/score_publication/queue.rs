@@ -59,15 +59,14 @@ pub struct ClaimedScore {
     pub subject: String,
     /// The attempt and time to publish the score of.
     pub score: PendingScore,
-    /// Whether it was held together with others, which an answer to its
-    /// publication ends.
+    /// Whether it was held together with others, which an answer of the
+    /// learning platform to its publication ends.
     pub after_hold: bool,
 }
 
-/// When a score whose publication failed is tried again, or the scores
-/// held together: after `first_wait`, then after twice
-/// the previous wait up to `longest_wait`, until `period` has passed since
-/// the first failure.
+/// When a score whose publication failed is tried again, or the scores held
+/// together: after `first_wait`, then after twice the previous wait up to
+/// `longest_wait`, until `period` has passed since the first failure.
 #[derive(Debug)]
 pub struct RetrySchedule {
     pub(crate) first_wait: Duration,
@@ -99,7 +98,8 @@ pub enum Retry {
     /// deleted.
     Expired,
     /// A later score of its line item and user replaced it while it was
-    /// published, so the failure was not recorded.
+    /// published, or it was deleted with its attempt, so the failure was not
+    /// recorded.
     Replaced,
 }
 
@@ -258,7 +258,8 @@ pub(crate) async fn insert(
          ORDER BY line_item, subject, created_at DESC
          ON CONFLICT ON CONSTRAINT pending_scores_score DO UPDATE
          SET deployment_id = excluded.deployment_id, attempt_id = excluded.attempt_id,
-             occurred_at = excluded.occurred_at, retry_at = '-infinity', failures = 0, first_failed_at = NULL",
+             occurred_at = excluded.occurred_at, queued_at = excluded.queued_at,
+             retry_at = '-infinity', failures = 0, first_failed_at = NULL",
     )
     .bind(registration_id.0)
     .bind(attempts)
@@ -331,9 +332,8 @@ pub async fn update_claim(
 
 /// How long until a pending score of `registration_id` that is claimed, held
 /// back after a failure, or held with others may be claimed next, if any is
-/// at a finite time; a score that may be
-/// claimed now counts for none, since only a concurrent statement keeps it
-/// from a claim.
+/// at a finite time; a score that may be claimed now counts for none, since
+/// only a concurrent statement keeps it from a claim.
 ///
 /// # Errors
 ///
@@ -557,9 +557,9 @@ pub async fn delete_holds(pool: &PgPool, claimed: &ClaimedScore) -> Result<(), s
     transaction.commit().await
 }
 
-/// Deletes `claimed`, once published or refused for good. When a later
-/// score has replaced it, only ends the claim, so that the later score is
-/// published next.
+/// Deletes `claimed`, which is not tried again. When a later score has
+/// replaced it, only ends the claim, so that the later score is published
+/// next.
 ///
 /// # Errors
 ///

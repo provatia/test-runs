@@ -57,7 +57,6 @@ const COLUMNS: [&str; 5] = [NAME, EMAIL_ADDRESS, ROLES, EXAMINATION, ROOM];
 /// A staff member, with an assignment, as a row of a file gives them.
 #[derive(Debug, PartialEq, Eq)]
 struct ImportRow {
-    /// Their display name.
     name: DisplayName,
     /// The email address they sign in with.
     email_address: EmailAddress,

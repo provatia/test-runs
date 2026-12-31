@@ -217,6 +217,51 @@ async fn the_directory_role_cannot_read_an_organizations_table() {
     );
 }
 
+/// Its policies let the directory role see the rows of every organisation, so
+/// a grant of a whole table would show it their data.
+///
+/// platform/organisations#Role that finds an organisation
+#[tokio::test]
+async fn the_directory_role_reads_the_columns_that_find_an_organization_alone() {
+    let database = PlatformDatabase::create().await;
+
+    let read: Vec<(String, String)> = sqlx::query_as(
+        "SELECT attrelid::regclass::text,
+                CASE WHEN bool_and(is_read) THEN '*'
+                     ELSE string_agg(attname, ', ' ORDER BY attname) FILTER (WHERE is_read) END
+         FROM pg_attribute JOIN pg_class ON pg_class.oid = attrelid,
+              LATERAL (SELECT has_column_privilege('provatia_platform_directory', attrelid,
+                                                   attnum, 'SELECT') AS is_read) AS granted
+         WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p', 'v', 'm', 'f')
+           AND attnum > 0 AND NOT attisdropped
+         GROUP BY attrelid HAVING bool_or(is_read)
+         ORDER BY 1",
+    )
+    .fetch_all(&database.pool)
+    .await
+    .expect("the columns the role reads");
+
+    let read: Vec<(&str, &str)> = read.iter().map(|(table, of)| (&**table, &**of)).collect();
+    assert_eq!(
+        read,
+        [
+            ("entries", "access_code_digest, entry_id, organization_id"),
+            (
+                "examinations",
+                "examination_id, organization_id, score_board"
+            ),
+            ("organization_directory", "*"),
+            ("queued_work", "*"),
+            ("score_reports", "organization_id, report_number"),
+            ("serving", "*"),
+            (
+                "staff_members",
+                "email_address_searched, organization_id, staff_member_id"
+            ),
+        ]
+    );
+}
+
 /// Inserts a row into the table `commits` in a transaction of its own.
 async fn insert_commit(database: &PlatformDatabase) -> Result<(), sqlx::Error> {
     let mut transaction = database.pool.begin().await.expect("a transaction");

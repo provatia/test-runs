@@ -492,7 +492,8 @@ macro_rules! select_page {
                                        OR ends_at > (SELECT moment FROM provatia_time()))
                     OR $6::uuid[] IS NOT NULL AND delivery_id = ANY ($6))
                AND ($4::uuid IS NULL OR test_id = $4)
-               AND ($5::text IS NULL OR strpos(lower(normalize(title)), lower(normalize($5))) > 0)
+               AND ($5::text IS NULL OR strpos(lower(normalize(title) COLLATE pg_c_utf8),
+                                               lower(normalize($5) COLLATE pg_c_utf8)) > 0)
              ORDER BY delivery_id ",
             $order,
             " LIMIT $2"
