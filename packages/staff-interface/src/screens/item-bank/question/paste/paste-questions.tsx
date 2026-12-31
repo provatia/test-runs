@@ -2,7 +2,6 @@
  * The page of pasted questions: what was read of them is shown before any is
  * saved.
  */
-import { focusHeading } from "../../../../heading.ts";
 import "../question.css";
 import { directionOf } from "@provatia/player-components/direction";
 import {
@@ -19,6 +18,7 @@ import { Notice, Row, Table, TextField } from "../../../../components/index.ts";
 import { useDrafts } from "../../../../forms/draft-store.tsx";
 import { Restorable, useDraft } from "../../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../../forms/form.tsx";
+import { focusHeading } from "../../../../heading.ts";
 import { writtenDecimal } from "../../../../language/entered-number.ts";
 import {
   itemBankStrings,

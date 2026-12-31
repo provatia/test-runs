@@ -15,10 +15,9 @@ import { AFTERNOON } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
-/** platform/staff-interface/examinations#Afternoon examination about to be published */
-test("the page of a draft and the confirmation of its publication name each examination it shares questions with", async () => {
-  const asked = answerRequests(() => AFTERNOON);
-  const { host } = showScreen(
+/** Shows the page of the draft to a staff member who may publish it. */
+function showDraft(): HTMLElement {
+  return showScreen(
     <ExaminationScreen
       id="exm_2"
       me={{
@@ -27,7 +26,13 @@ test("the page of a draft and the confirmation of its publication name each exam
         scopes: ["examinations:write"],
       }}
     />,
-  );
+  ).host;
+}
+
+/** platform/staff-interface/examinations#Afternoon examination about to be published */
+test("the page of a draft and the confirmation of its publication name each examination it shares questions with", async () => {
+  const asked = answerRequests(() => AFTERNOON);
+  const host = showDraft();
   const named = WORDS.sharedWith("UTBK, morning", 2);
   await expect.poll(() => host.textContent).toContain(named);
 
@@ -63,16 +68,7 @@ test("a second session of a test is named as such, and more questions than are n
       { ...morning, examination: "exm_0", items: 4 },
     ],
   }));
-  const { host } = showScreen(
-    <ExaminationScreen
-      id="exm_2"
-      me={{
-        assignments: [],
-        roles: ["invigilator"],
-        scopes: ["examinations:write"],
-      }}
-    />,
-  );
+  const host = showDraft();
   const lines = () =>
     [...host.querySelectorAll(`[aria-label="${WORDS.sharedItems}"] li`)].map(
       (line) => line.textContent,
@@ -100,16 +96,7 @@ test("a question annulled in an examination that shares it is named beside it, w
       { ...session, examination: "exm_3", annulled: 0, annulled_titles: [] },
     ],
   }));
-  const { host } = showScreen(
-    <ExaminationScreen
-      id="exm_2"
-      me={{
-        assignments: [],
-        roles: ["invigilator"],
-        scopes: ["examinations:write"],
-      }}
-    />,
-  );
+  const host = showDraft();
   const same = WORDS.sameTestAs("Session A");
   await expect
     .poll(() =>
@@ -130,7 +117,7 @@ test.each([
   [19, false],
   [20, true],
 ])(
-  "a draft that shares questions with %i examinations says that they open last: %s",
+  "a draft that shares questions with %i examinations says that only 20 are named: %s",
   async (count, isSaid) => {
     answerRequests(() => ({
       ...AFTERNOON,
@@ -141,16 +128,7 @@ test.each([
         items: 2,
       })),
     }));
-    const { host } = showScreen(
-      <ExaminationScreen
-        id="exm_2"
-        me={{
-          assignments: [],
-          roles: ["invigilator"],
-          scopes: ["examinations:write"],
-        }}
-      />,
-    );
+    const host = showDraft();
     await expect
       .poll(() => host.textContent)
       .toContain(WORDS.sameTestAs(`Week ${String(count - 1)}`));
@@ -160,15 +138,6 @@ test.each([
 
 test("a draft whose shared questions could not be checked says so", async () => {
   answerRequests(() => ({ ...AFTERNOON, shared_items: undefined }));
-  const { host } = showScreen(
-    <ExaminationScreen
-      id="exm_2"
-      me={{
-        assignments: [],
-        roles: ["invigilator"],
-        scopes: ["examinations:write"],
-      }}
-    />,
-  );
+  const host = showDraft();
   await expect.poll(() => host.textContent).toContain(WORDS.sharedUnchecked);
 });

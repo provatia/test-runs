@@ -84,6 +84,91 @@ test("an attempt that the move of its entry completed ended by the move, and doe
   expect(held.token()).toBeUndefined();
 });
 
+/** platform/candidate-interface#Attempt lost again and again */
+test("a page that keeps losing the attempt it has just taken again takes it after a pause that grows, once for all the requests refused meanwhile", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const { flow, endpoints } = await taking();
+  endpoints.follow.mockResolvedValue(ok(TAKING));
+  const begun = Date.now();
+  const asked: number[] = [];
+  endpoints.attemptAccess.mockImplementation(() => {
+    asked.push(Date.now() - begun);
+    return Promise.resolve(ok(ACCESS));
+  });
+  for (const pause of [0, 1000, 2000, 4000]) {
+    void flow.retake();
+    await vi.advanceTimersByTimeAsync(pause / 2);
+    void flow.retake();
+    await vi.advanceTimersByTimeAsync(pause / 2);
+  }
+  expect(asked).toEqual([0, 1000, 3000, 7000]);
+
+  await vi.advanceTimersByTimeAsync(5000);
+  void flow.retake();
+  await settle();
+  expect(asked).toEqual([0, 1000, 3000, 7000, 12_000]);
+});
+
+/** platform/candidate-interface#Attempt lost beside a duplicate while the candidate works */
+test("a page the candidate has pressed something in takes the attempt at once, also during a pause, and once for each press", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const { flow, endpoints } = await taking();
+  endpoints.follow.mockResolvedValue(ok(TAKING));
+  let asked = 0;
+  endpoints.attemptAccess.mockImplementation((_, signal) => {
+    asked += signal.aborted ? 0 : 1;
+    return Promise.resolve(ok(ACCESS));
+  });
+  const lose = async () => {
+    void flow.retake();
+    await settle();
+  };
+  await lose();
+  for (let moves = 1; moves <= 5; moves += 1) {
+    flow.press();
+    await lose();
+    expect(asked).toBe(1 + moves);
+  }
+
+  await lose();
+  expect(asked).toBe(6);
+  flow.press();
+  await lose();
+  expect(asked).toBe(7);
+  // The pause that the press ended takes nothing any more.
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(asked).toBe(7);
+});
+
+test("a press while the attempt is being taken at once does not begin that anew", async () => {
+  const { flow, views, endpoints } = await taking();
+  const access = later<AttemptAccess>();
+  endpoints.attemptAccess.mockClear();
+  endpoints.attemptAccess.mockReturnValueOnce(access.answer);
+  void flow.retake();
+  await settle();
+  flow.press();
+  void flow.retake();
+  await settle();
+  expect(endpoints.attemptAccess).toHaveBeenCalledTimes(1);
+  const next = { ...ACCESS, candidate_session_token: "cst_2" };
+  access.give(ok(next));
+  await settle();
+  expect(views.at(-1)).toEqual({ page: "attempt", access: next });
+});
+
+/** platform/candidate-interface#Readmission right after the attempt was taken again */
+test("an attempt readmitted elsewhere right after the page took it again continues elsewhere without a pause", async () => {
+  const { flow, page, endpoints } = await taking();
+  endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
+  void flow.retake();
+  await settle();
+  endpoints.follow.mockResolvedValueOnce(ok(REPLACED));
+  void flow.retake();
+  await settle();
+  expect(page()).toBe("elsewhere");
+});
+
 /** Hides the tab `held`; returns what shows it. */
 function hide({ schedule }: ReturnType<typeof tab>): () => void {
   let show: () => void = () => undefined;

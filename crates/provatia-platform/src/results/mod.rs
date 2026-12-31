@@ -1,6 +1,6 @@
-//! Results: the kernel's results of the attempts entries were admitted to.
-//! The module owns the tables of `ranks`, `rescorings`, `rescoring_changes`,
-//! and `right_answers`, and no other.
+//! Results: the kernel's results of the attempts that entries made. The module
+//! owns the tables of `ranks`, `rescorings`, `rescoring_changes`, and
+//! `right_answers`, and no other.
 
 pub(crate) mod annulled_elsewhere;
 pub(crate) mod annulments;
@@ -155,6 +155,9 @@ pub(crate) struct TestResult<Outcomes = Values> {
     pub(crate) standing: Standing,
     /// When the attempt completed.
     pub(crate) completed_at: OffsetDateTime,
+    /// Its last revision, and when that was made.
+    pub(crate) revision: u32,
+    pub(crate) revised_at: OffsetDateTime,
     /// The version of the test that scored it.
     pub(crate) scored_test_version: u32,
     /// The test's outcomes.
@@ -335,6 +338,8 @@ pub(crate) async fn read<Outcomes>(
             let kept = TestResult {
                 standing: settle(&mut result, examination, attempt),
                 completed_at: result.completed_at,
+                revision: result.revision,
+                revised_at: result.revised_at,
                 scored_test_version: result.scored_test_version,
                 outcomes: keep(result.test_outcomes),
                 unsettled: result.unsettled_outcomes,

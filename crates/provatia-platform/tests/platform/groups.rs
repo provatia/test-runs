@@ -392,6 +392,7 @@ async fn a_name_that_shows_nothing_or_misleads_in_a_file_is_refused_and_one_besi
         ("Year 12\u{37E} morning", &invalid),
         ("Twin ", &in_use),
         ("\u{200B}Twin", &in_use),
+        ("Tw\u{AD}in", &in_use),
     ] {
         let refused = instance
             .post("/v1/groups", &session, &json!({ "name": name }))
@@ -399,6 +400,34 @@ async fn a_name_that_shows_nothing_or_misleads_in_a_file_is_refused_and_one_besi
         let refused: Value = refused.json();
         assert_eq!(refused["code"], *code, "{name:?}");
         assert_eq!(refused["errors"][0]["field"], *field, "{name:?}");
+    }
+}
+
+/// platform/api-conventions#Group named with a no-break space
+/// platform/api-conventions#Name in Persian
+#[tokio::test]
+async fn a_name_is_held_as_a_reader_sees_it() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    group(&instance, &session, "Year 12").await;
+
+    let again = json!({ "name": "Ye\u{200B}ar\u{A0}12" });
+    let again = instance.post("/v1/groups", &session, &again).await;
+
+    assert_eq!(again.status(), StatusCode::CONFLICT, "{}", again.text());
+    assert_eq!(again.json::<Value>()["code"], "group_name_in_use");
+    let persian = "\u{645}\u{6CC}\u{200C}\u{631}\u{648}\u{645}";
+    let named = json!({ "name": format!("{persian} \u{2060}") });
+    let named = instance.post("/v1/groups", &session, &named).await;
+    assert_eq!(named.json::<Value>()["name"], persian);
+    // Without the joiner it is written otherwise, and seen so.
+    let joined = persian.replace('\u{200C}', "");
+    for (name, status) in [
+        (persian, StatusCode::CONFLICT),
+        (&joined, StatusCode::CREATED),
+    ] {
+        let other = json!({ "name": name });
+        let other = instance.post("/v1/groups", &session, &other).await;
+        assert_eq!(other.status(), status, "{name:?}: {}", other.text());
     }
 }
 
