@@ -131,6 +131,52 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     });
   });
 
+  /** player/attempt-controller#Page that ends before its store answers */
+  test("a save whose page is gone before the database has taken it is listed, changed, removed, and forgotten as any other", async () => {
+    const name = databaseName("left");
+    const leave = (save: HeldSave) => {
+      // The page does not live to hear of the opening.
+      const opening = vi
+        .spyOn(indexedDB, "open")
+        .mockReturnValueOnce({} as IDBOpenDBRequest);
+      void indexedDbStore(name).put(save);
+      opening.mockRestore();
+    };
+    const later = { ...SAVE, id: "0".repeat(32) as SaveId, order: 1 };
+    leave(SAVE);
+    leave(later);
+    const store = indexedDbStore(name);
+    const held = async () => {
+      const { saves } = await store.list(SAVE.attempt);
+      return saves.toSorted((one, other) => one.order - other.order);
+    };
+    expect(await held()).toEqual([SAVE, later]);
+    await store.update(SAVE.attempt, withoutThatSave);
+    await store.update(SAVE.attempt, afterThatSave);
+    expect(await held()).toEqual([afterThatSave(later)]);
+    await store.clear(SAVE.attempt);
+    expect(await held()).toEqual([]);
+    leave(SAVE);
+    await forgetHeldResponses(name);
+    expect(await held()).toEqual([]);
+  });
+
+  test("a save that the database has taken or refused is held nowhere beside it", async () => {
+    const name = databaseName("beside");
+    const store = indexedDbStore(name);
+    const beside = () =>
+      Object.keys(localStorage).filter((key) => key.startsWith(name));
+    const writing = store.put(SAVE);
+    expect(beside()).toHaveLength(1);
+    await writing;
+    expect(beside()).toEqual([]);
+    const refused = { ...SAVE, id: undefined as unknown as SaveId };
+    await expect(store.put(refused)).rejects.toMatchObject({
+      name: "DataError",
+    });
+    expect(beside()).toEqual([]);
+  });
+
   test("a save is held as a record of version 1", async () => {
     const name = databaseName("record");
     await indexedDbStore(name).put({ ...SAVE, state: "plotted:3" });

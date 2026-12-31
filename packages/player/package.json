@@ -19,7 +19,7 @@
     "check-types": "tsc",
     "serve-page": "node scripts/serve-page.ts",
     "test-budget": "playwright test --project budget",
-    "test-kernel": "vitest run --project=kernel && playwright test --project=resume --project=code-budget --project=motion --project=small-screen --project=small-screen-webkit --project=example --project=example-webkit",
+    "test-kernel": "vitest run --project=kernel && playwright test --project=resume --project=resume-webkit --project=code-budget --project=motion --project=small-screen --project=small-screen-webkit --project=example --project=example-webkit",
     "test-screen-reader": "playwright test --project=screen-reader"
   },
   "dependencies": {

@@ -111,16 +111,6 @@ async function choiceBoxes(
   };
 }
 
-/** The label of the first choice of the choice interaction of `classes`. */
-async function firstLabel(classes: string): Promise<Element> {
-  const [control] = await controlsOf(classes);
-  const label = control?.parentElement?.querySelector(".choice-label");
-  if (!label) {
-    throw new Error("the first choice shows no label");
-  }
-  return label;
-}
-
 test("the interaction is a group named by its prompt, a choice's content carries the id, classes, and language the choice declares, and its control the ARIA attributes", async () => {
   const item = placeItem(
     itemMarkup(
@@ -362,29 +352,11 @@ test("the horizontal orientation lays a column out for each choice, up to five",
   expect(six("Cl").left).toBe(six("H").left);
 });
 
-test("a label class numbers the choices in its style, a suffix class follows the number, and qti-labels-none shows no label", async () => {
-  const lettered = await firstLabel(
-    "qti-labels-upper-alpha qti-labels-suffix-parenthesis",
-  );
-  expect(getComputedStyle(lettered, "::before").content).toBe(
-    "counter(choice-label, upper-alpha)",
-  );
-  expect(getComputedStyle(lettered, "::after").content).toBe('")"');
-  const numbered = await firstLabel("qti-labels-decimal");
-  // CSS Object Model leaves out `decimal`, the default style of a counter.
-  expect(getComputedStyle(numbered, "::before").content).toBe(
-    "counter(choice-label)",
-  );
-  expect(getComputedStyle(numbered, "::after").content).toBe('"."');
-  expect(getComputedStyle(await firstLabel("qti-labels-none")).display).toBe(
-    "none",
-  );
-});
-
-test("the label a class draws adds nothing to the name of its choice's control, as a suffix read alone would", async () => {
+/** player/accessibility#Option named with its letter */
+test("the letter before a choice, a formula, and a choice with a name of its author's begins the name of its control", async () => {
   placeItem(
     itemMarkup(
-      '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1" class="qti-labels-upper-alpha"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-choice-interaction>',
+      '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1" class="qti-labels-upper-alpha"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B"><math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mn>10</mn><mn>2</mn></msup></math></qti-simple-choice><qti-simple-choice identifier="C" aria-label="Morning star">Venus</qti-simple-choice></qti-choice-interaction>',
     ),
   );
   await expect
@@ -393,7 +365,7 @@ test("the label a class draws adds nothing to the name of its choice's control, 
         .filter(({ role }) => role === "radio")
         .map(({ name }) => name),
     )
-    .toEqual(["Mars", "Venus"]);
+    .toEqual(["A. Mars", "B. 10²", "C. Morning star"]);
 });
 
 test("with qti-input-control-hidden, a control is transparent and stays focusable, and pressing its choice selects it", async () => {

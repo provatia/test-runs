@@ -10,12 +10,12 @@ import {
   referencedElements,
   SELECTION_STATES,
 } from "./aria.js";
+import { labelOf } from "./choice-labels.js";
 import { ChoiceSelection } from "./choice-selection.js";
 import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
-import { LABEL_STYLES } from "./label-styles.js";
 import { onRender } from "./on-render.js";
 import { slottedContent } from "./slotted.js";
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
@@ -47,12 +47,21 @@ const COLUMN_STYLES = [2, 3, 4, 5].map(
 );
 
 /**
- * The states of a choice's checkbox that the component sets: those of
- * {@link SELECTION_STATES}, and its descriptions, to which its place in the
- * set belongs.
+ * What the component sets on a choice's radio button: {@link CHOICE_STATES},
+ * and its name, to which its label belongs.
+ */
+const RADIO_STATES: ReadonlySet<string> = new Set([
+  ...CHOICE_STATES,
+  "aria-label",
+]);
+
+/**
+ * What the component sets on a choice's checkbox: {@link SELECTION_STATES},
+ * its name, and its descriptions, to which its place in the set belongs.
  */
 const CHECKBOX_STATES: ReadonlySet<string> = new Set([
   ...SELECTION_STATES,
+  "aria-label",
   "aria-describedby",
 ]);
 
@@ -158,7 +167,6 @@ class ProvatiaChoiceInteraction extends InteractionElement {
     INTERACTION_STYLES,
     CHECK,
     FRAME,
-    LABEL_STYLES,
     VERTICAL_WRITING_STYLES,
     ...COLUMN_STYLES,
     css`
@@ -170,9 +178,6 @@ class ProvatiaChoiceInteraction extends InteractionElement {
         display: grid;
         align-content: start;
         gap: var(--provatia-semantic-space-gap-small);
-      }
-      .choices {
-        counter-reset: choice-label;
       }
       .choice {
         display: flex;
@@ -256,6 +261,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
       }
       .choice-label {
         flex: none;
+        text-orientation: upright;
       }
       /* No wider than the question, whatever the choice holds. */
       .choice,
@@ -356,7 +362,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
     const masks = this.supports.names.has("answer-masking");
     // A checkbox reports whether it is read-only, and its place; a radio
     // button, which takes no such state, keeps what content declares.
-    const states = isOneOf ? CHOICE_STATES : CHECKBOX_STATES;
+    const states = isOneOf ? RADIO_STATES : CHECKBOX_STATES;
     const { columns, byColumn } = this.#layout;
     const frame = this.interaction.classList.contains(
       "qti-input-control-hidden",
@@ -393,13 +399,15 @@ class ProvatiaChoiceInteraction extends InteractionElement {
           </button>
         </div>`;
       }
+      const label = labelOf(this.interaction, place);
+      const name = choice.element.ariaLabel ?? this.nameOf?.(choice.element);
       return html`<label class=${frame} part="choice">
         <input
           class="provatia-check"
           type=${isOneOf ? "radio" : "checkbox"}
           name="choice"
           data-choice-identifier=${choice.identifier}
-          aria-label=${this.nameOf?.(choice.element) ?? nothing}
+          aria-label=${name ? [label, name].join(" ").trim() : nothing}
           .checked=${checked}
           aria-disabled=${isFull && !checked ? "true" : nothing}
           aria-readonly=${this.readOnly && !isOneOf ? "true" : nothing}
@@ -423,7 +431,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
           }}
           @change=${() => this.#selection.activate(choice.identifier)}
         />
-        <span class="choice-label" aria-hidden="true"></span>
+        ${label && html`<span class="choice-label">${label}</span>`}
         <slot name=${choice.slot}></slot>
         ${
           isOneOf

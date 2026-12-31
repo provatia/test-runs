@@ -308,7 +308,7 @@ test("a question is shown as candidates will see it once its row is opened, with
     )
     .toEqual([false, true]);
   await expect
-    .element(shown.getByRole("radio", { name: "Venus" }))
+    .element(shown.getByRole("radio", { name: "b. Venus" }))
     .toBeChecked();
   await expect.element(shown.getByText("Not a, by far.")).toBeVisible();
   press(buttonOf(host, words.save(2)));

@@ -92,7 +92,7 @@ Di sebagian ujian Anda tidak bisa kembali. Soal pertama menyebutnya: "Setelah la
 
 Bila jaringan terputus, teruskan menjawab. Jawaban Anda disimpan di perangkat ini dan dikirim begitu jaringan kembali. Jangan tutup halamannya.
 
-Bila pengawas menjeda ujian, waktu Anda berhenti: "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai."
+Bila pengawas menjeda ujian, waktu Anda berhenti: "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai." Waktu penutupan tes untuk semua peserta tidak ikut berhenti. Bila ada, halamannya menulis: "Tes ditutup untuk semua peserta 10 menit lagi." Tanyakan kepada pengawas bila jedanya belum juga selesai.
 
 Bila Anda diberi tambahan waktu, atau waktu semua berhenti diubah, halamannya menulis "Waktu Anda bertambah." atau "Waktu Anda berkurang.", dan berapa sisanya.
 

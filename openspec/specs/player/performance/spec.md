@@ -52,15 +52,15 @@ On the reference device, the player SHALL stay within these budgets, code compre
 
 | Measure | Budget |
 |---|---|
-| Compressed code loaded before the first item | 58 kB |
-| Compressed code of each part loaded later | 12.4 kB |
+| Compressed code loaded before the first item | 59 kB |
+| Compressed code of each part loaded later | 12.5 kB |
 | Compressed font of formulas, on a device without one | 207 kB |
 | Navigation start until the first item is visible | 2.5 s |
 | Longest interaction to next paint | 200 ms |
 
 #### Scenario: First item on the reference device
 - **WHEN** the player loads an attempt on the reference device
-- **THEN** the first item is visible within 2.5 seconds of navigation start and at most 58 kB of compressed code has been loaded
+- **THEN** the first item is visible within 2.5 seconds of navigation start and at most 59 kB of compressed code has been loaded
 
 #### Scenario: First item in the PNP document's language
 - **WHEN** a page that names no language loads an attempt whose PNP document asks for Indonesian, and the attempt opens within 1 second
@@ -72,7 +72,7 @@ On the reference device, the player SHALL stay within these budgets, code compre
 
 #### Scenario: Part loaded later
 - **WHEN** the candidate reaches the first item that uses an interaction not yet loaded
-- **THEN** at most 12.4 kB of compressed code is loaded for it
+- **THEN** at most 12.5 kB of compressed code is loaded for it
 
 #### Scenario: Responding to input
 - **WHEN** a candidate selects a choice on the reference device

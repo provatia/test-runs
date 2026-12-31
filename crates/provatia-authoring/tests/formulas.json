@@ -174,5 +174,17 @@
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mstyle mathvariant=\"bold\"><mn>2</mn><mi>F</mi><mi mathvariant=\"normal\">x</mi></mstyle><mi mathvariant=\"fraktur\">g</mi></math>",
     "line": "𝟐𝐅x𝔤"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi mathvariant=\"bold\">AzΑϖ09</mi><mi mathvariant=\"italic\">AzΑϖ09</mi><mi mathvariant=\"bold-italic\">AzΑϖ09</mi><mi mathvariant=\"script\">AzΑϖ09</mi><mi mathvariant=\"bold-script\">AzΑϖ09</mi><mi mathvariant=\"fraktur\">AzΑϖ09</mi><mi mathvariant=\"double-struck\">AzΑϖ09</mi><mi mathvariant=\"bold-fraktur\">AzΑϖ09</mi><mi mathvariant=\"sans-serif\">AzΑϖ09</mi><mi mathvariant=\"bold-sans-serif\">AzΑϖ09</mi><mi mathvariant=\"sans-serif-italic\">AzΑϖ09</mi><mi mathvariant=\"sans-serif-bold-italic\">AzΑϖ09</mi><mi mathvariant=\"monospace\">AzΑϖ09</mi></math>",
+    "line": "𝐀𝐳𝚨𝛡𝟎𝟗𝐴𝑧𝛢𝜛09𝑨𝒛𝜜𝝕09𝒜𝓏Αϖ09𝓐𝔃Αϖ09𝔄𝔷Αϖ09𝔸𝕫Αϖ𝟘𝟡𝕬𝖟Αϖ09𝖠𝗓Αϖ𝟢𝟫𝗔𝘇𝝖𝞏𝟬𝟵𝘈𝘻Αϖ09𝘼𝙯𝞐𝟉09𝙰𝚣Αϖ𝟶𝟿"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi mathvariant=\"script\">BEFHILMRego</mi><mi mathvariant=\"fraktur\">CHIRZ</mi><mi mathvariant=\"double-struck\">CHNPQRZ</mi><mi mathvariant=\"italic\">gh</mi><mi mathvariant=\"italic\">h</mi></math>",
+    "line": "ℬℰℱℋℐℒℳℛℯℊℴℭℌℑℜℨℂℍℕℙℚℝℤ𝑔ℎh"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mtext mathvariant=\"bold\">v</mtext><mo mathvariant=\"bold\">∇</mo><ms mathvariant=\"bold\">a</ms><mtext mathvariant=\"bold\">jika</mtext><mtext mathvariant=\"bold-script\">AB</mtext></math>",
+    "line": "𝐯𝛁𝐚jika𝓐𝓑"
   }
 ]

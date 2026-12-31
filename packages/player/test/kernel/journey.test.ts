@@ -85,6 +85,26 @@ test("a question chosen in the list is shown, with the focus on it, and the list
   );
 });
 
+/** player/accessibility#Question chosen from the list over a slow network */
+test("until the kernel answers, a question chosen in the list leaves the focus on what opened it, and takes it then", async () => {
+  const answered = Promise.withResolvers<undefined>();
+  interceptRequests(
+    ({ url }) => url.endsWith("/moves"),
+    async (send) => {
+      await answered.promise;
+      return send();
+    },
+  );
+  const player = await openPlayer(PLANETS);
+  const focused = () => focusedElement()?.getAttribute("part");
+  await press(player, '[part="place"]');
+  await press(player, '[data-item="I3"]');
+  await expect.poll(focused).toBe("place");
+  answered.resolve(undefined);
+  await expectQuestion(player, "Which planet is called the morning star?");
+  await expect.poll(focused).toBe("item");
+});
+
 /** player/accessibility#Question whose code still loads */
 test("each question takes the focus once its words are there, also the first of its kind, whose code still loads", async () => {
   const player = await openPlayer(SAMPLE);

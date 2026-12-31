@@ -7,7 +7,7 @@
  */
 import { MATHML_NAMESPACE } from "./content-document.js";
 import { fenced } from "./fences.js";
-import { isBoldWord, lettersOf } from "./math-letters.js";
+import { isAsTyped, lettersOf, variantOf } from "./math-letters.js";
 
 /** An element of MathML named `name` that holds `content`. */
 function mathml(
@@ -214,8 +214,12 @@ export function drawn(
         break;
       }
       const token = mathml(name, lettersOf(source));
-      if (isBoldWord(source)) {
-        token.style.fontWeight = "bold";
+      if (name === "mtext" && isAsTyped(source)) {
+        const variant = variantOf(source);
+        const { style } = token;
+        style.fontWeight = variant.includes("bold") ? "bold" : "";
+        style.fontStyle = variant.includes("italic") ? "italic" : "";
+        style.fontFamily = /sans-serif|monospace/.exec(variant)?.[0] ?? "";
       }
       return token;
     }
