@@ -75,13 +75,14 @@ async fn a_draft_names_each_published_examination_that_shares_items_with_it() {
         json!([{
             "examination": morning, "title": "Planets, January", "same_test": false, "items": 6,
             "titles": ["Question 3", "Question 4", "Question 5"], "annulled": 0, "annulled_titles": [],
+            "corrected_items": [],
         }])
     );
     assert_eq!(
         read_by_invigilator["shared_items"],
         json!([{
             "examination": morning, "title": "Planets, January", "same_test": false, "items": 6,
-            "annulled": 0,
+            "annulled": 0, "corrected_items": [],
         }])
     );
     // A draft can present nothing yet, so the morning examination is told
@@ -119,6 +120,7 @@ async fn an_examination_names_another_of_another_test_that_can_present_its_items
         json!([{
             "examination": tryout_2, "title": "Planets, January", "same_test": false, "items": 3,
             "titles": ["Question 3", "Question 4", "Question 5"], "annulled": 0, "annulled_titles": [],
+            "corrected_items": [],
         }])
     );
 }
@@ -144,6 +146,7 @@ async fn a_draft_names_a_published_examination_of_the_same_version_of_its_test_a
         json!([{
             "examination": session_a, "title": "Planets, January", "same_test": true, "items": 2,
             "titles": ["Question 1", "Question 2"], "annulled": 0, "annulled_titles": [],
+            "corrected_items": [],
         }])
     );
 }

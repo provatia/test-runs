@@ -147,6 +147,11 @@ interface KernelRequest {
    */
   readonly answer?: "json" | "file";
   /**
+   * How the browser uses its cache; `default` when omitted. With `no-store`,
+   * Chromium and Firefox send a preflight before each request.
+   */
+  readonly cache?: "default" | "no-store";
+  /**
    * How long the request waits for its answer to begin;
    * {@link REQUEST_TIMEOUT_MILLISECONDS} when omitted.
    */
@@ -169,6 +174,7 @@ async function exchange<T>(
     path,
     content,
     answer = "json",
+    cache = "default",
     timeoutMilliseconds = REQUEST_TIMEOUT_MILLISECONDS,
   }: KernelRequest,
   { signal }: RequestOptions = {},
@@ -198,6 +204,7 @@ async function exchange<T>(
   try {
     const answered = await send(new URL(path, baseUrl), {
       method,
+      cache,
       headers: {
         Authorization: `Bearer ${candidateSessionToken}`,
         ...(await safeExamBrowserHeaders()),
@@ -532,6 +539,9 @@ export class CandidateClient {
       {
         method: "GET",
         path: `/state?${query.toString()}`,
+        // Chromium holds a request back while another for its address is open, so a
+        // duplicated tab's would wait for the first tab's, and its token be replaced.
+        cache: "no-store",
         timeoutMilliseconds: wait.seconds * 1000 + WAIT_MARGIN_MILLISECONDS,
       },
       options,

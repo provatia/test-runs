@@ -181,7 +181,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -402,7 +402,7 @@
             }
           },
           "503": {
-            "description": "The database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The database or the object store was unavailable; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -531,7 +531,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -717,7 +717,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -899,7 +899,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1026,7 +1026,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1172,7 +1172,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1341,7 +1341,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1485,7 +1485,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1678,7 +1678,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1915,7 +1915,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2108,7 +2108,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2301,7 +2301,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2494,7 +2494,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2678,7 +2678,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2820,7 +2820,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2956,7 +2956,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3110,7 +3110,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3257,7 +3257,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3316,7 +3316,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "The `ETag` of the result as the client read it, from its `GET` or the answer to its last scores; without it, the scores are taken on any revision",
+            "description": "The `etag` of the result as the client read it, alone, in a list, or in the answer to its last scores; without it, the scores are taken on any revision",
             "required": false,
             "schema": {
               "type": "string"
@@ -3469,7 +3469,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3624,7 +3624,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3810,7 +3810,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3954,7 +3954,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4131,7 +4131,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4290,7 +4290,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4482,7 +4482,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4637,7 +4637,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4832,7 +4832,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4989,7 +4989,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5094,7 +5094,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5307,7 +5307,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5518,7 +5518,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5673,7 +5673,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5810,7 +5810,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6032,7 +6032,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6189,7 +6189,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6422,7 +6422,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6569,7 +6569,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6716,7 +6716,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6873,7 +6873,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6978,7 +6978,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7155,7 +7155,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7337,7 +7337,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7481,7 +7481,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7618,7 +7618,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7860,7 +7860,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8005,7 +8005,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8182,7 +8182,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8393,7 +8393,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8538,7 +8538,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8695,7 +8695,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8880,7 +8880,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9075,7 +9075,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9241,7 +9241,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9410,7 +9410,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9570,7 +9570,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9722,7 +9722,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9924,7 +9924,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10089,7 +10089,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10249,7 +10249,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10387,7 +10387,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not record in time what the request stored, the database or the object store did not answer in time, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record in time what the request stored, the database or the object store was unavailable, or the instance was at work on what others sent for 10 seconds, or 25 where a candidate sends a file; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10704,6 +10704,7 @@
           "preview",
           "status",
           "revision",
+          "etag",
           "reason",
           "revised_at",
           "scored_test_version",
@@ -10756,6 +10757,10 @@
           },
           "delivery": {
             "$ref": "#/components/schemas/DeliveryId"
+          },
+          "etag": {
+            "type": "string",
+            "description": "The entity tag of the revision, as the `ETag` of the result: scores\nare supplied on it with `If-Match`."
           },
           "id": {
             "$ref": "#/components/schemas/ResultId"
@@ -10816,7 +10821,7 @@
           },
           "status": {
             "$ref": "#/components/schemas/ResultStatus",
-            "description": "Whether it awaited a score from outside the kernel as of the\nrevision."
+            "description": "Whether it awaited anything as of the revision."
           },
           "test_outcomes": {
             "type": "object",
@@ -10849,7 +10854,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does. One that reads an answer that\nthe kernel could not read, or what only a CAT engine may have given\nits item, is among them until the item is annulled."
+            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does. One that reads an answer that\nthe kernel could not read, or what only a CAT engine may have given\nits item, is among them until the item is annulled or, where its\nprocessing counts no response, each of its external scores is given."
           }
         }
       },
@@ -12019,6 +12024,15 @@
           "conversion_table",
           "pass_mark",
           "weight"
+        ]
+      },
+      "Cost": {
+        "type": "string",
+        "description": "What an answer takes from the score.\n\n- `nothing`: Nothing.\n- `not_shown`: Perhaps points: the rules hold what can take some, and do not show\n  when they do.\n- `points`: Points.",
+        "enum": [
+          "nothing",
+          "not_shown",
+          "points"
         ]
       },
       "CreateDelivery": {
@@ -13606,19 +13620,19 @@
       },
       "PenaltyDescription": {
         "type": "object",
-        "description": "That a wrong answer takes points away, or may.",
+        "description": "That a wrong answer, or none, takes points away, or may.",
         "required": [
-          "shown",
-          "spares_blanks"
+          "wrong_answer",
+          "no_answer"
         ],
         "properties": {
-          "shown": {
-            "type": "boolean",
-            "description": "Whether each of these items shows that one does. Otherwise the rules of\none hold what can take points away, and do not show when they do."
+          "no_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a question left unanswered takes: `points` where one shows it."
           },
-          "spares_blanks": {
-            "type": "boolean",
-            "description": "Whether the documents show that no answer takes none away."
+          "wrong_answer": {
+            "$ref": "#/components/schemas/Cost",
+            "description": "What a wrong answer takes: `points` where each question of which one\ntakes some shows it."
           }
         }
       },
@@ -13926,7 +13940,7 @@
       },
       "ProblemCode": {
         "type": "string",
-        "description": "The stable, machine-readable condition of a problem. Each code has one status, and the codes are ordered by status.\n\n- `malformed_request`: The path or the query cannot be decoded, or the body cannot be received\n  whole or is not JSON within its bounds.\n- `unauthenticated`: No credential, or one that is unknown, revoked, or expired;\n  `WWW-Authenticate` holds the challenge.\n- `missing_scope`: The credential lacks the scope the operation needs, which `detail` and\n  `WWW-Authenticate` name.\n- `tenant_suspended`: The tenant of the API credential, the candidate session token, or\n  the asset URL is suspended.\n- `grant_expired`: An asset URL has expired; a newly retrieved item carries a valid one.\n- `safe_exam_browser_required`: A candidate request of an open attempt of a delivery taken in Safe\n  Exam Browser lacks the hashes of its keys.\n- `breaks_not_granted`: The PNP document of the attempt grants its candidate no breaks.\n- `not_found`: No endpoint or resource at the path, or an identifier of another type,\n  whose expected type `detail` states.\n- `method_not_allowed`: No endpoint at the path takes the request's method; `Allow` names\n  those that one takes.\n- `request_timeout`: The body stopped arriving, or a short one did not arrive in time; the\n  request may be sent again.\n- `path_in_use`: The path of the root already holds another content object or an\n  asset, or lies in the directory of an item or a section placed there.\n- `qti_identifier_in_use`: Content of the same kind already has the QTI identifier.\n- `content_in_use`: A delivery, a test version, or the latest version of other content\n  references the content object, which therefore stays; `referenced_by`\n  lists them.\n- `delivery_closed`: The delivery is closed, so it starts no new attempt, and its end and\n  its keys of Safe Exam Browser do not change; or the last of its\n  scheduled test parts has closed, so it starts none either.\n- `nothing_presented`: The attempt would present no item with the context values given, so\n  it does not start: the pre-conditions of the test pass over every test\n  part that has not closed, as for a candidate who has chosen none.\n- `delivery_in_use`: An attempt of the delivery is open, so the delivery stays.\n- `attempt_started`: An attempt of the delivery has started, so the schedule of its test\n  parts does not change.\n- `attempt_not_in_progress`: The attempt is completed, so nothing in it can change and it has no\n  current item.\n- `attempt_suspended`: The attempt is suspended, so it accepts no change but its\n  resumption, its termination, time granted, or its candidate's return\n  from a break.\n- `attempt_not_suspended`: The attempt is not suspended, so it cannot be resumed.\n- `breaks_used_up`: The breaks of the attempt have taken the time its delivery allows\n  them, so its candidate takes no further one.\n- `timed_unit_ended`: The timed unit has ended, the candidate has left it for good, or the\n  attempt does not present it, so time granted to it would give the\n  candidate none.\n- `stale_revision`: A candidate's change states an item session revision that is no longer\n  current; `current_revision` gives the current one.\n- `stale_position`: A candidate's move states a position that is no longer current;\n  `detail` names the current one.\n- `stale_version`: The version to store follows one that is no longer the latest of its\n  content object.\n- `item_not_open`: The item is not presented, or is closed, so its responses cannot\n  change.\n- `move_not_available`: The move goes where the test part does not let the candidate go.\n- `minimum_time_not_elapsed`: The move or the end leaves a timed unit before its minimum time has\n  passed; `seconds_until_allowed` gives the seconds until it has.\n- `items_unanswered`: The end waits for every answer, and questions the candidate can still\n  answer are not answered; the detail names those within their reach.\n- `simultaneous_submission`: The test part submits its items together when it ends, so an item\n  is not submitted on its own.\n- `comment_not_allowed`: The item's session control allows no comment.\n- `attempt_not_completed`: The attempt is not completed, so it has no review.\n- `awaiting_stage`: The attempt awaits the next stage of an adaptive section from its\n  CAT engine, so it presents no item until the stage arrives.\n- `awaiting_opening`: The attempt awaits the opening of a scheduled test part, so it\n  presents no item until the part opens.\n- `position_expired`: Events after the position are deleted; `position` is the one to read\n  after once the resources are read again.\n- `precondition_failed`: The resource was changed since the client read it: its entity tag\n  is none the request's `If-Match` names.\n- `body_too_large`: The body is longer than the endpoint takes.\n- `body_too_slow`: A package or a file did not arrive in the time the endpoint gives it,\n  so it is too long for the client's connection.\n- `unsupported_media_type`: The body is not in the media type the endpoint takes.\n- `invalid_request`: Request fields are missing or invalid; `errors` names each.\n- `invalid_content`: The submitted document does not validate; `errors` lists each fault.\n- `content_not_deliverable`: The kernel does not deliver the version of the test or of the item,\n  as `detail` says: it presents no item, uses what the kernel does not\n  run, or holds an adaptive section that the kernel cannot create on\n  its CAT engine. `errors` lists each element whose behaviour a vendor\n  defines.\n- `cat_engine_refused`: A CAT engine or its token endpoint is at an address the kernel does\n  not call: one without HTTPS, or an internal one.\n- `item_pool_mismatch`: The item pool a CAT engine reports for an adaptive section differs from\n  the items the section references; `errors` names each item.\n- `invalid_response`: A response is not a value the item accepts, or breaks a constraint of its\n  interaction; `errors` names each response, once for each constraint it\n  breaks; or the responses of the attempt would take too much together.\n- `idempotency_key_reused`: The idempotency key was used for a different request within 24 hours.\n- `precondition_required`: The change carries no `If-Match`, which every change by merge patch\n  needs.\n- `internal_error`: The kernel failed; the request may be repeated.\n- `cat_engine_failed`: A CAT engine or its token endpoint could not be reached, or did not\n  accept a call; the request may be repeated.\n- `temporarily_unavailable`: The instance is at work on what other requests sent, did not record in\n  time what the request stored, had no answer in time from the database or\n  the object store, or has yet to record the outage after which it serves\n  again; the request may be repeated, to this instance or to another,\n  after the seconds of its `Retry-After`.",
+        "description": "The stable, machine-readable condition of a problem. Each code has one status, and the codes are ordered by status.\n\n- `malformed_request`: The path or the query cannot be decoded, or the body cannot be received\n  whole or is not JSON within its bounds.\n- `unauthenticated`: No credential, or one that is unknown, revoked, or expired;\n  `WWW-Authenticate` holds the challenge.\n- `missing_scope`: The credential lacks the scope the operation needs, which `detail` and\n  `WWW-Authenticate` name.\n- `tenant_suspended`: The tenant of the API credential, the candidate session token, or\n  the asset URL is suspended.\n- `grant_expired`: An asset URL has expired; a newly retrieved item carries a valid one.\n- `safe_exam_browser_required`: A candidate request of an open attempt of a delivery taken in Safe\n  Exam Browser lacks the hashes of its keys.\n- `breaks_not_granted`: The PNP document of the attempt grants its candidate no breaks.\n- `not_found`: No endpoint or resource at the path, or an identifier of another type,\n  whose expected type `detail` states.\n- `method_not_allowed`: No endpoint at the path takes the request's method; `Allow` names\n  those that one takes.\n- `request_timeout`: The body stopped arriving, or a short one did not arrive in time; the\n  request may be sent again.\n- `path_in_use`: The path of the root already holds another content object or an\n  asset, or lies in the directory of an item or a section placed there.\n- `qti_identifier_in_use`: Content of the same kind already has the QTI identifier.\n- `content_in_use`: A delivery, a test version, or the latest version of other content\n  references the content object, which therefore stays; `referenced_by`\n  lists them.\n- `delivery_closed`: The delivery is closed, so it starts no new attempt, and its end and\n  its keys of Safe Exam Browser do not change; or the last of its\n  scheduled test parts has closed, so it starts none either.\n- `nothing_presented`: The attempt would present no item with the context values given, so\n  it does not start: the pre-conditions of the test pass over every test\n  part that has not closed, as for a candidate who has chosen none.\n- `delivery_in_use`: An attempt of the delivery is open, so the delivery stays.\n- `attempt_started`: An attempt of the delivery has started, so the schedule of its test\n  parts does not change.\n- `attempt_not_in_progress`: The attempt is completed, so nothing in it can change and it has no\n  current item.\n- `attempt_suspended`: The attempt is suspended, so it accepts no change but its\n  resumption, its termination, time granted, or its candidate's return\n  from a break.\n- `attempt_not_suspended`: The attempt is not suspended, so it cannot be resumed.\n- `breaks_used_up`: The breaks of the attempt have taken the time its delivery allows\n  them, so its candidate takes no further one.\n- `timed_unit_ended`: The timed unit has ended, the candidate has left it for good, or the\n  attempt does not present it, so time granted to it would give the\n  candidate none.\n- `stale_revision`: A candidate's change states an item session revision that is no longer\n  current; `current_revision` gives the current one.\n- `stale_position`: A candidate's move states a position that is no longer current;\n  `detail` names the current one.\n- `stale_version`: The version to store follows one that is no longer the latest of its\n  content object.\n- `item_not_open`: The item is not presented, or is closed, so its responses cannot\n  change.\n- `move_not_available`: The move goes where the test part does not let the candidate go.\n- `minimum_time_not_elapsed`: The move or the end leaves a timed unit before its minimum time has\n  passed; `seconds_until_allowed` gives the seconds until it has.\n- `items_unanswered`: The end waits for every answer, and questions the candidate can still\n  answer are not answered; the detail names those within their reach.\n- `simultaneous_submission`: The test part submits its items together when it ends, so an item\n  is not submitted on its own.\n- `comment_not_allowed`: The item's session control allows no comment.\n- `attempt_not_completed`: The attempt is not completed, so it has no review.\n- `awaiting_stage`: The attempt awaits the next stage of an adaptive section from its\n  CAT engine, so it presents no item until the stage arrives.\n- `awaiting_opening`: The attempt awaits the opening of a scheduled test part, so it\n  presents no item until the part opens.\n- `position_expired`: Events after the position are deleted; `position` is the one to read\n  after once the resources are read again.\n- `precondition_failed`: The resource was changed since the client read it: its entity tag\n  is none the request's `If-Match` names.\n- `body_too_large`: The body is longer than the endpoint takes.\n- `body_too_slow`: A package or a file did not arrive in the time the endpoint gives it,\n  so it is too long for the client's connection.\n- `unsupported_media_type`: The body is not in the media type the endpoint takes.\n- `invalid_request`: Request fields are missing or invalid; `errors` names each.\n- `invalid_content`: The submitted document does not validate; `errors` lists each fault.\n- `content_not_deliverable`: The kernel does not deliver the version of the test or of the item,\n  as `detail` says: it presents no item, uses what the kernel does not\n  run, or holds an adaptive section that the kernel cannot create on\n  its CAT engine. `errors` lists each element whose behaviour a vendor\n  defines.\n- `cat_engine_refused`: A CAT engine or its token endpoint is at an address the kernel does\n  not call: one without HTTPS, or an internal one.\n- `item_pool_mismatch`: The item pool a CAT engine reports for an adaptive section differs from\n  the items the section references; `errors` names each item.\n- `invalid_response`: A response is not a value the item accepts, or breaks a constraint of its\n  interaction; `errors` names each response, once for each constraint it\n  breaks; or the responses of the attempt would take too much together.\n- `idempotency_key_reused`: The idempotency key was used for a different request within 24 hours.\n- `precondition_required`: The change carries no `If-Match`, which every change by merge patch\n  needs.\n- `internal_error`: The kernel failed; the request may be repeated.\n- `cat_engine_failed`: A CAT engine or its token endpoint could not be reached, or did not\n  accept a call; the request may be repeated.\n- `temporarily_unavailable`: The instance is at work on what other requests sent, did not record in\n  time what the request stored, found the database or the object store\n  unavailable, or has yet to record the outage after which it serves\n  again; the request may be repeated, to this instance or to another,\n  after the seconds of its `Retry-After`.",
         "enum": [
           "malformed_request",
           "unauthenticated",
@@ -14421,7 +14435,7 @@
       },
       "ResultStatus": {
         "type": "string",
-        "description": "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends.\n\n- `pending_external_scoring`: An item, or the test, awaits the score of an outcome it declares\n  externally scored, or its processing stopped, or an outcome of the\n  test rests on an answer that the kernel could not read.\n- `final`: Every outcome has its value.",
+        "description": "Whether a result awaits anything: a score from outside the kernel, which a client gives or a CAT engine answers to a last report, a version whose processing ends, or the annulment of an item whose answer the kernel could not read.\n\n- `pending_external_scoring`: An item, or the test, awaits the score of an outcome it declares\n  externally scored, or its processing stopped, or an outcome of the\n  test rests on an answer that the kernel could not read.\n- `final`: Every outcome has its value.",
         "enum": [
           "pending_external_scoring",
           "final"
@@ -14585,7 +14599,7 @@
           },
           {
             "type": "object",
-            "description": "The item versions the item sessions were re-evaluated against, and the\nversion of the test whose scoring the test was: neither, where a\nrescoring annulled an item, which `annulled_items` says.",
+            "description": "The versions that a rescoring put in place, of items and of the test.\nAn annulment puts none in place: `annulled_items` says it.",
             "required": [
               "replacements",
               "kind"
@@ -14602,7 +14616,7 @@
                 "items": {
                   "$ref": "#/components/schemas/ItemVersion"
                 },
-                "description": "Each item and the version it was re-evaluated against."
+                "description": "Each item replaced, and the version in its place."
               },
               "test_version": {
                 "type": "integer",
@@ -14857,7 +14871,7 @@
           "closes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time, and\nby the time it was suspended or granted in the part, stood still there\nin an outage of the kernel, or stayed in the one before after\n`opens_at`."
+            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time; by\nthe time granted to the part, or to the test while the attempt is in\nthe part; and by the time the attempt was suspended in the part, stood\nstill there in an outage of the kernel, or stayed in the one before\nafter `opens_at`."
           },
           "opens_at": {
             "type": "string",
@@ -14935,7 +14949,7 @@
           },
           "penalty": {
             "$ref": "#/components/schemas/PenaltyDescription",
-            "description": "What a wrong answer to an item it holds itself costs; absent where the\ndocuments of its items show that none takes points away."
+            "description": "What a wrong answer to an item it holds itself takes, and no answer;\nabsent where the documents of its items show that neither takes points."
           },
           "presented": {
             "type": "integer",
@@ -15292,6 +15306,10 @@
               "$ref": "#/components/schemas/PartStructureDescription"
             },
             "description": "Its test parts."
+          },
+          "penalty": {
+            "$ref": "#/components/schemas/PenaltyDescription",
+            "description": "What the rules of the test itself may take for a wrong answer, and for\nnone, beside what those of its items do; absent where they take nothing."
           },
           "shows_solutions": {
             "type": "boolean",

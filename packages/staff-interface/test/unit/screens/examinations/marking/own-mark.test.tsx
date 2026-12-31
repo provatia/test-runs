@@ -122,7 +122,7 @@ test("a key puts another mark in place of the one given, the button says what it
   ]);
 });
 
-test("the mark given stays by Enter while nothing is changed, and by a button of its own once something is, which is then forgotten", async () => {
+test("the mark given stays by a button of its own once something is changed, which is then forgotten", async () => {
   const { host, changes, job } = await shownTo(MARKED);
   await userEvent.keyboard("5");
   expect(job()).toBe(WORDS.changeMark("1", "5"));
@@ -131,14 +131,20 @@ test("the mark given stays by Enter while nothing is changed, and by a button of
     .poll(() => window.location.pathname)
     .toBe(`${MARKING}/ESSAY/rsp_2`);
   expect(keptDrafts()).toEqual([]);
+  expect(changes).toEqual([]);
+});
 
-  const again = await shownTo(MARKED);
-  expect(again.job()).toBe(WORDS.keepMark("1"));
-  await userEvent.keyboard("{Enter}");
+test("the mark given stays by Enter while nothing is changed", async () => {
+  const { changes, job } = await shownTo(MARKED);
+  expect(job()).toBe(WORDS.keepMark("1"));
   await expect
-    .poll(() => window.location.pathname)
+    .poll(async () => {
+      // One that comes as soon after the press before as a second is ignored.
+      await userEvent.keyboard("{Enter}");
+      return window.location.pathname;
+    })
     .toBe(`${MARKING}/ESSAY/rsp_2`);
-  expect([...changes, ...again.changes]).toEqual([]);
+  expect(changes).toEqual([]);
 });
 
 test("a comment changed alone is saved under its own name, and one emptied is left out", async () => {

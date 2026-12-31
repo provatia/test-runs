@@ -1,3 +1,4 @@
+import type { CandidateEntry } from "@provatia/platform-client";
 import { timeZoneName } from "@provatia/player-components/time-zone";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -78,13 +79,23 @@ test("before the start a candidate reads what each score asks for", () => {
   ]);
 });
 
-/** platform/candidate-interface#Wrong answers that cost points in one part */
-test("before the start a candidate reads where a wrong answer can cost points, and that no answer costs none", () => {
-  const told = (sections: readonly string[], spares: boolean) => {
-    const entry = { ...ENTRY, penalty: { sections, spares_blanks: spares } };
+/**
+ * platform/candidate-interface#Wrong answers that cost points in one part
+ * platform/candidate-interface#Unanswered questions that cost points
+ * platform/candidate-interface#Unanswered questions that may cost points
+ */
+test("before the start a candidate reads where a wrong answer can cost points, and whether no answer can", () => {
+  type Penalty = NonNullable<CandidateEntry["penalty"]>;
+  const told = (
+    sections: readonly string[],
+    noAnswer: Penalty["no_answer"],
+    wrongAnswer: Penalty["wrong_answer"] = "points",
+  ) => {
+    const costs = { wrong_answer: wrongAnswer, no_answer: noAnswer };
+    const entry = { ...ENTRY, penalty: { ...costs, sections } };
     return [allowed(entry, "en")[0], allowed(entry, "id")[0]];
   };
-  expect(told(["Verbal"], true)).toEqual([
+  expect(told(["Verbal"], "nothing")).toEqual([
     [
       "Wrong answers",
       "Can take points away in Verbal. A question left unanswered takes none.",
@@ -94,10 +105,26 @@ test("before the start a candidate reads where a wrong answer can cost points, a
       "Bisa mengurangi poin di Verbal. Soal yang tidak dijawab tidak mengurangi poin.",
     ],
   ]);
-  expect(told([], false)).toEqual([
+  expect(told([], "not_shown", "not_shown")).toEqual([
     ["Wrong answers", "Can take points away."],
     ["Jawaban salah", "Bisa mengurangi poin."],
   ]);
+  expect(told([], "points")).toEqual([
+    [
+      "Wrong answers",
+      "Can take points away. A question left unanswered can take points away too.",
+    ],
+    [
+      "Jawaban salah",
+      "Bisa mengurangi poin. Soal yang tidak dijawab juga bisa mengurangi poin.",
+    ],
+  ]);
+  for (const noAnswer of ["points", "not_shown"] as const) {
+    expect(told([], noAnswer, "nothing")).toEqual([
+      ["Unanswered questions", "Can take points away."],
+      ["Soal tidak dijawab", "Bisa mengurangi poin."],
+    ]);
+  }
 });
 
 test("what the kernel did not tell in time is left out, and a start on another day has its date", () => {

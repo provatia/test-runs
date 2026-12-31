@@ -232,8 +232,24 @@ export const ENGLISH = {
       "A question annulled there is faulty. Correct or exchange it before you publish.",
     annulledThere: (count: number) =>
       `${counted(count, "question")} annulled there`,
+    correctedConsequences:
+      "A question corrected there has a later version. This test still holds the one before.",
+    correctedThere: (count: number) =>
+      `${counted(count, "question")} corrected there`,
+    useCorrected: (count: number) =>
+      `Use the corrected ${count === 1 ? "question" : "questions"}`,
+    authorCorrects: "Someone with the role Author can put it into the test.",
+    publishUncorrected: "Publish without the correction",
+    earlierVersion: (version: number, latest: number) =>
+      `This examination has version ${String(version)} of the test. The latest is version ${String(latest)}.`,
+    useTestVersion: (version: number) =>
+      `Use version ${String(version)} of the test`,
+    hasVersion: (version: number) =>
+      `The examination has version ${String(version)} of the test.`,
+    hasLatest: (version: number) =>
+      `The examination has version ${String(version)} of the test, with the latest version of each question for which none was chosen.`,
     sharedLatest: (named: number) =>
-      `Only ${String(named)} are named: those with a question annulled, then those that open last.`,
+      `Only ${String(named)} are named: those with a question annulled or corrected, then those that open last.`,
     sharedUnchecked:
       "Whether other examinations can show its questions could not be checked. Open this page again before publishing.",
     scheduled: "Each part opens and closes at its own time",
@@ -289,6 +305,8 @@ export const ENGLISH = {
         : `${counted(count, "cohort score")} ${count === 1 ? "is" : "are"} computed over all its candidates once it closes.`,
     standardisedCompare:
       "Standardised scores compare the candidates of this examination alone. Sessions to be compared belong in one examination, each in a room with hours of its own.",
+    comparedElsewhere:
+      "Standardised scores there compare them with the candidates of that examination alone. A room of this examination with later hours keeps their scores comparable with those here.",
     changeCohortScores: "Change the cohort scores",
     cohortLost: (count: number) =>
       `With this test, the examination loses the ${counted(count, "cohort score")} set for the test before. It takes those of this test's template, if there are any.`,
@@ -525,6 +543,8 @@ export const ENGLISH = {
         `${counted(count, "person", "people")} ${count === 1 ? "was" : "were"} withdrawn and ${count === 1 ? "stays" : "stay"} so.`,
       newRooms: (count: number, rooms: string) =>
         `${counted(count, "new room")}: ${rooms}.`,
+      alikeRooms: (rooms: string) =>
+        `These differ in capitals or spaces alone, and each is a room of its own: ${rooms}.`,
       usualRoom: (room: string) =>
         `Whoever has no room in the list goes to ${room}.`,
       nothing: "Nothing",
@@ -550,6 +570,8 @@ export const ENGLISH = {
     makeLike: "Make another like this",
     likeness: (title: string) =>
       `With the settings of ${title}. Its candidates, rooms, codes, and times are not copied.`,
+    likeLatest: (version: number) =>
+      `Version ${String(version)} of the test, changed since that examination.`,
     publish: (count: number) =>
       count === 0
         ? "Publish without candidates"
@@ -669,6 +691,14 @@ export const ENGLISH = {
     takesLonger: (end: string) => `Somebody may take longer, until ${end}.`,
     takesAnyTime: "Somebody may take as long as they need.",
     asExamination: "Leave both empty for the examination's own times.",
+    untimed: "no times of its own",
+    several: "Set the times of several rooms",
+    severalPurpose:
+      "Enter the times once, and choose every room that has them, such as those of one session. The other rooms keep theirs.",
+    find: "Find a room by name",
+    noneFound: "No room has that in its name.",
+    chooseAll: (count: number) => `Choose all ${counted(count, "room")}`,
+    setTimes: (count: number) => `Set the times of ${counted(count, "room")}`,
     staff: "Invigilators",
     watchEverywhere: (names: string) =>
       `${names}: assigned to the whole examination.`,
@@ -898,6 +928,8 @@ export const ENGLISH = {
     to: "Examination",
     choose: "Choose the make-up examination",
     noneToMoveTo: "Create the make-up examination first.",
+    toBeAssigned: (title: string) =>
+      `You are not assigned to ${title}. Ask an administrator to assign you to it, or to one of its rooms, before you go on.`,
     reason: "Reason",
     reasonDescription: "Kept with both entries, such as: Taken ill, 09:20.",
     headingOfSeveral: (room: string | undefined) =>
@@ -1603,23 +1635,29 @@ export const ENGLISH = {
       onceClosed:
         "They are computed once the examination is closed and every response is marked.",
       awaited: "Every result waits for the cohort scores.",
-      mend: "Correct the test or its questions, and rescore the examination. Until its first release you can use other scores instead.",
       give: "Give the score that its result waits for. If it waits for none, correct the test, and rescore the examination.",
       itsResult: "The result of that attempt",
       written: (time: string) => `Written to every result ${time}.`,
+      /** Of `count` candidates, 1 or more. */
+      bounded: (count: number) =>
+        count === 1
+          ? "The score of 1 candidate lay beyond the lowest or the highest that the test allows, and is written as that."
+          : `The scores of ${shown(count)} candidates lay beyond the lowest or the highest that the test allows, and are written as that.`,
+      compares: (least: number, most: number) =>
+        least === most
+          ? `Standardised scores compare ${counted(most, "candidate")}.`
+          : `Standardised scores compare from ${shown(least)} to ${counted(most, "candidate")}, those who had the part that each is of.`,
+      comparesFew: (few: number) =>
+        `Among fewer than ${shown(few)} they say little: one right answer more can move them far.`,
       refusedAt: (time: string, reason: string) =>
         `${time} nothing was written: ${reason}`,
-      /** Of one result alone, changed after the release. */
+      /** Once results are released, of each that has no score yet. */
       refusedSince: (reason: string) =>
-        `One changed result still waits for its cohort scores: ${reason} The others stand.`,
+        `At least one result still waits for its cohort scores: ${reason} The others stand.`,
       refusals: {
         no_completed_attempts: "nobody completed an attempt.",
-        item_parameters_missing:
-          "a question lacks the value of its discrimination or its difficulty.",
         source_missing:
           "one attempt has no value of the outcome standardised, or waits for a score it rests on.",
-        score_out_of_range:
-          "that of one attempt lies beyond the maximum its outcome declares.",
       },
       withoutWithdrawn:
         "Withdrawn candidates are left out from the next computation on.",
@@ -1793,6 +1831,7 @@ export const ENGLISH = {
     correctedUnchecked:
       "Whether a question was corrected or annulled since could not be checked. Open this page again before you release.",
     lookAtCorrected: "Look at it before releasing",
+    useCorrection: "Look at it and rescore",
     noCorrection: "Nothing has been corrected since this examination.",
     openQuestions: "Open the questions of the test",
   },

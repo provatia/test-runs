@@ -294,6 +294,20 @@ async fn an_email_address_another_organization_has_in_another_case_is_refused() 
     assert_eq!(audit_trail(&instance).await, before);
 }
 
+/// platform/api-conventions#Email address with a soft hyphen
+#[tokio::test]
+async fn an_email_address_with_a_character_that_is_not_seen_is_the_one_it_looks_like() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+
+    let answer = create(&instance, &session, "rina@ex\u{AD}ample.org").await;
+
+    assert_eq!(answer.status(), StatusCode::CONFLICT, "{}", answer.text());
+    assert_eq!(answer.json::<Value>()["code"], "email_address_in_use");
+    let found = "/v1/staff-members?starts_with=rina@ex%C2%AD";
+    let found = instance.read(found, &session).await;
+    assert_eq!(found["data"][0]["email_address"], "rina@example.org");
+}
+
 /// platform/staff#Email address changed
 #[tokio::test]
 async fn a_changed_email_address_ends_the_sessions_and_signs_in_with_the_same_password() {

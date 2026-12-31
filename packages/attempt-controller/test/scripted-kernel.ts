@@ -494,7 +494,7 @@ export class ScriptedKernel {
         title: "Service Unavailable",
         status: 503,
         code: "temporarily_unavailable",
-        detail: "the database did not answer in time",
+        detail: "the database was unavailable",
       });
       response.headers.set("Retry-After", unavailable.retryAfter);
       return response;
