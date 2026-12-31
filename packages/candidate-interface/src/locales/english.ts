@@ -149,13 +149,25 @@ export const ENGLISH = {
     keep: "Keep the result",
     cancel: "Cancel the result",
     confirmation: "Cancel this result?",
+    until: (closes?: string) =>
+      `You can choose until the examination closes${closes === undefined ? "" : `, ${closes}`}. If you do not choose, the result is kept.`,
     /** Said beside both choices, and in the confirmation of a cancel. */
     consequence:
-      "A cancelled result is never released, and the choice cannot be undone.",
-    confirm: "Cancel the result for good",
+      "A cancelled result is not released. You can undo this only if a correction changes your score later.",
+    confirm: "Yes, cancel the result",
     back: "Go back",
     kept: "You kept this result.",
-    cancelled: "You cancelled this result. It will never be released.",
+    cancelled: "You cancelled this result. It will not be released.",
+    /** Above the result once a rescoring has changed it since. */
+    reopened:
+      "You cancelled this result. The scores of this examination were computed again since, and yours changed. The result stays cancelled unless you keep it, now or later with the same code.",
+    tooLate:
+      "This result was not cancelled: the examination has closed, and the result is kept.",
+    /** Above the result as it is now, which is offered again. */
+    changed:
+      "This result changed after you read it, so your choice was not saved. Choose again.",
+    scoredAgain:
+      "The scores of this examination were computed again, so your choice was not saved. Read your result again, and choose.",
   },
   result: {
     ...SCORE_STRINGS.en,
@@ -168,6 +180,18 @@ export const ENGLISH = {
     awaitsMark: "Awaiting a mark",
     awaitingMarks:
       "Some answers are still to be marked, so this result may change. The same code shows it later.",
+    /** In the place of a value that rests on another score, as of an interview. */
+    stillToCome: "Still to come",
+    awaitingScore:
+      "One of your scores is still to come, so this result may change. The same code shows it later.",
+    /** In the place of a value of a result whose scores are computed again. */
+    beingComputed: "Being computed",
+    /** In the place of a value that never came. */
+    noScore: "No score",
+    withoutScore:
+      "No score could be computed from your answers. Ask whoever gave you the code what happens now.",
+    computedAgain:
+      "The scores of this examination are being computed again. The same code shows yours later.",
     cutShort:
       "A failure ended part of this examination early. Ask whoever gave you the code what that means for this result.",
     rank: (rank: string, ranked: string) => `Rank ${rank} of ${ranked}`,
@@ -184,8 +208,8 @@ export const ENGLISH = {
     /** Before the label of the cut. */
     withinCut: "You are within the cut",
     outsideCut: "You are outside the cut",
-    cutRule:
-      "The cut marks the ranks that this rule of the testing programme passes to its next stage. It is no decision of the programme's owner.",
+    cutRule: (organization: string) =>
+      `${organization} applies this rule to the ranks of this examination.`,
     review: "See my answers",
     /** The same, where it shows the solutions too. */
     reviewWithSolutions: "See the answers and explanations",
@@ -201,6 +225,7 @@ export const ENGLISH = {
     reportPending: "A score report is issued once this result is final.",
     noReport:
       "No score report is issued for this result: your examination was ended for you.",
+    noReportWithoutScore: "No score report is issued without a score.",
     reportUnprintable:
       "The score report holds letters that cannot be printed. Ask whoever gave you the code to have them written in Latin letters.",
     reportWithdrawn:

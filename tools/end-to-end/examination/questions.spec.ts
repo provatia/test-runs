@@ -121,6 +121,8 @@ async function answerAll(
   return marked;
 }
 
+test.describe.configure({ mode: "parallel" });
+
 for (const subject of SUBJECTS) {
   const { language } = subject;
 
@@ -205,7 +207,9 @@ for (const subject of SUBJECTS) {
     await question?.correct?.(page);
     await save.press("Enter");
     await page
-      .getByRole("link", { name: ITEM_BANK.used.rescore, exact: true })
+      .getByRole("link", {
+        name: ITEM_BANK.used.of(ITEM_BANK.used.rescore, ""),
+      })
       .press("Enter");
     await page
       .getByRole("button", { name: EXAMINATIONS.results.rescoreWith("") })

@@ -197,6 +197,7 @@ async fn a_release_is_counted_before_it_is_made() {
         json!({
             "releasable": releasable.as_array().map_or(0, Vec::len),
             "releasable_entries": releasable,
+            "releasable_with_incidents": [],
             "not_final": not_final,
             "released": released,
             "results": 3,
@@ -426,6 +427,20 @@ async fn a_release_of_the_score_alone_shows_no_review() {
     );
 }
 
+/// Has the assessment platform hold the attempt of `entry`, of `published`, as
+/// one that completed while it was stopped, which no request can stage: open.
+/// Returns the attempt.
+pub(crate) async fn unfollowed(published: &Published, entry: EntryId) -> String {
+    sqlx::query_scalar(
+        "UPDATE entry_attempts SET completed_at = NULL, attempt_end = NULL WHERE entry_id = $1
+         RETURNING attempt_id",
+    )
+    .bind(entry.uuid())
+    .fetch_one(&published.instance.database.pool)
+    .await
+    .expect("the attempt of the entry")
+}
+
 /// platform/results-release#Examination whose candidates read their responses
 /// platform/results-release#Release while a completion is not applied
 #[tokio::test]
@@ -436,17 +451,7 @@ async fn the_first_release_lets_the_released_review_and_ends_every_earlier_token
     ] {
         let (published, administrator) = three_final(reads).await;
         let left_out = published.codes[2].0;
-        // What the assessment platform holds of an attempt that completed
-        // while it was stopped, which no request can stage: the attempt
-        // open, and a candidate session token the kernel accepts.
-        let attempt: String = sqlx::query_scalar(
-            "UPDATE entry_attempts SET completed_at = NULL, attempt_end = NULL WHERE entry_id = $1
-             RETURNING attempt_id",
-        )
-        .bind(left_out.uuid())
-        .fetch_one(&published.instance.database.pool)
-        .await
-        .expect("the attempt of the entry left out");
+        let attempt = unfollowed(&published, left_out).await;
         let token = published
             .kernel
             .issue_candidate_session_token(
@@ -505,6 +510,43 @@ async fn a_first_release_repeated_after_a_failed_commit_releases_once() {
         ReviewPolicy::ResponsesAndSolutions
     );
     assert_eq!(recorded(&published).await, (1, 1));
+}
+
+/// platform/results-release#Release repeated after a withdrawal
+#[tokio::test]
+async fn a_release_repeated_once_an_entry_it_named_is_withdrawn_answers_as_before() {
+    let (published, administrator) = three_final("score").await;
+    let named = [published.codes[0].0, published.codes[1].0];
+    let release = || {
+        published
+            .instance
+            .with_session(
+                Method::POST,
+                &format!("/v1/examinations/{}/release", published.examination),
+                &administrator,
+            )
+            .header("Idempotency-Key", "release-january")
+            .json(&json!({ "entries": named }))
+            .send_checked()
+    };
+    let first: Value = release().await.json_with(StatusCode::OK);
+    let withdrawal = published
+        .instance
+        .post(
+            &format!(
+                "/v1/examinations/{}/entries/{}/withdrawal",
+                published.examination, named[0]
+            ),
+            &administrator,
+            &json!({ "reason": "Sat for somebody else" }),
+        )
+        .await;
+    assert_eq!(withdrawal.status(), StatusCode::OK);
+
+    let repeated: Value = release().await.json_with(StatusCode::OK);
+
+    assert_eq!(first["released"].as_array().map(Vec::len), Some(2));
+    assert_eq!(repeated, first);
 }
 
 /// An entry released at its completion, whose essay awaits its mark, is among

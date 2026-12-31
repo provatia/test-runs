@@ -255,9 +255,12 @@ export async function layoutFailures(page: Page): Promise<string[]> {
     page.evaluate(async (size) => {
       document.documentElement.style.fontSize = size;
       // An observer tells the first size of what it is given after every
-      // other has told what changed.
+      // other has told what changed, and a component may look at its size a
+      // frame later.
       await new Promise((told) => {
-        new ResizeObserver(told).observe(document.documentElement);
+        new ResizeObserver(() =>
+          requestAnimationFrame(() => requestAnimationFrame(told)),
+        ).observe(document.documentElement);
       });
     }, fontSize);
   const found = await page.evaluate(layoutFindings);

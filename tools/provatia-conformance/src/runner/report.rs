@@ -14,9 +14,8 @@ use crate::fixtures::{Fixture, FixtureId};
 pub enum Verdict {
     /// The implementation did what the fixture expects.
     Passed,
-    /// The runtime does not run the fixture, for the reason given.
-    Pending(String),
-    /// The implementation departed from the fixture, as described.
+    /// The implementation departed from the fixture, as described, or does not
+    /// run it, for the reason given.
     Failed(String),
 }
 
@@ -103,7 +102,7 @@ impl Report {
         }
     }
 
-    /// Whether every fixture passed, none being pending.
+    /// Whether every fixture passed.
     pub(crate) fn passes(&self) -> bool {
         self.verdicts
             .iter()
@@ -116,7 +115,6 @@ impl Report {
         for fixture in self.verdicts.iter().filter(|fixture| includes(fixture)) {
             match fixture.verdict {
                 Verdict::Passed => tally.passed += 1,
-                Verdict::Pending(_) => tally.pending += 1,
                 Verdict::Failed(_) => tally.failed += 1,
             }
         }
@@ -134,7 +132,6 @@ impl fmt::Display for Report {
         for fixture in &self.verdicts {
             match &fixture.verdict {
                 Verdict::Passed => writeln!(f, "{}: passed", fixture.id)?,
-                Verdict::Pending(reason) => writeln!(f, "{}: pending: {reason}", fixture.id)?,
                 Verdict::Failed(reason) => writeln!(f, "{}: failed: {reason}", fixture.id)?,
             }
         }
@@ -165,21 +162,16 @@ impl fmt::Display for Report {
     }
 }
 
-/// How many fixtures passed, were pending, and failed.
+/// How many fixtures passed, and how many failed.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Tally {
     passed: usize,
-    pending: usize,
     failed: usize,
 }
 
 impl fmt::Display for Tally {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "passed: {}; pending: {}; failed: {}",
-            self.passed, self.pending, self.failed
-        )
+        write!(f, "passed: {}; failed: {}", self.passed, self.failed)
     }
 }
 
@@ -249,14 +241,8 @@ mod tests {
                 judged("runtime/orbit/three", &["Q-2"], failed()),
             ],
         );
-        assert!(writes(
-            &report,
-            "Q-2, Basic: passed: 2; pending: 0; failed: 1"
-        ));
-        assert!(writes(
-            &report,
-            "I-9b, Basic: passed: 1; pending: 0; failed: 0"
-        ));
+        assert!(writes(&report, "Q-2, Basic: passed: 2; failed: 1"));
+        assert!(writes(&report, "I-9b, Basic: passed: 1; failed: 0"));
     }
 
     /// The test of interpretation INT-058 of the conformance suite.
@@ -285,10 +271,7 @@ mod tests {
             })
             .collect();
         assert_eq!(listed, expected);
-        assert!(writes(
-            &report,
-            "Q-2, Basic: passed: 1; pending: 0; failed: 0"
-        ));
+        assert!(writes(&report, "Q-2, Basic: passed: 1; failed: 0"));
         assert!(writes(
             &report,
             "P-1, Basic: see the package and rendering fixtures"
@@ -321,11 +304,7 @@ mod tests {
                     &["Q-2", "T-5"],
                     Verdict::Passed,
                 ),
-                judged(
-                    "runtime/orbit/advanced-three",
-                    &["S-1"],
-                    Verdict::Pending("no sections".to_owned()),
-                ),
+                judged("runtime/orbit/advanced-three", &["S-1"], Verdict::Passed),
                 judged("runtime/orbit/advanced-four", &["I-9a"], failed()),
                 judged("runtime/orbit/elective-one", &["Q-19"], Verdict::Passed),
                 judged(
@@ -335,18 +314,12 @@ mod tests {
                 ),
             ],
         );
+        assert!(writes(&report, "Basic level: passed: 4; failed: 0"));
         assert!(writes(
             &report,
-            "Basic level: passed: 4; pending: 0; failed: 0"
+            "Advanced level beyond Basic: passed: 3; failed: 1"
         ));
-        assert!(writes(
-            &report,
-            "Advanced level beyond Basic: passed: 2; pending: 1; failed: 1"
-        ));
-        assert!(writes(
-            &report,
-            "Q-19, elective: passed: 2; pending: 0; failed: 0"
-        ));
+        assert!(writes(&report, "Q-19, elective: passed: 2; failed: 0"));
     }
 
     /// The test of interpretation INT-058 of the conformance suite.
@@ -374,17 +347,11 @@ mod tests {
             [
                 "rendering/orbit/one: passed",
                 "rendering/orbit/two: failed: shown: expected true",
-                "passed: 1; pending: 0; failed: 1",
+                "passed: 1; failed: 1",
             ]
         );
-        assert!(writes(
-            &report,
-            "I-14, Advanced: passed: 1; pending: 0; failed: 1"
-        ));
-        assert!(writes(
-            &report,
-            "A-5, elective: passed: 0; pending: 0; failed: 1"
-        ));
+        assert!(writes(&report, "I-14, Advanced: passed: 1; failed: 1"));
+        assert!(writes(&report, "A-5, elective: passed: 0; failed: 1"));
         assert!(!report.passes());
         let report = Report::of_rendering(&fixtures[..1], "rendering/orbit/one: passed\n")
             .expect("each rendering fixture has one verdict");
@@ -398,10 +365,6 @@ mod tests {
             (
                 "rendering/orbit/one: shown\n",
                 "not a verdict: rendering/orbit/one: shown",
-            ),
-            (
-                "rendering/orbit/one: pending: skipped\n",
-                "not a verdict: rendering/orbit/one: pending: skipped",
             ),
             (
                 "rendering/orbit/one: passed\nrendering/orbit/one: passed\n",

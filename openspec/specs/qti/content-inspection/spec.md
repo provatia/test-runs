@@ -104,11 +104,11 @@ Given a PNP document, the library SHALL limit the catalog cards of a view to tho
 - **THEN** the view contains the `sign-language` card and not the `audio-description` card
 
 ### Requirement: Document description
-The library SHALL describe any valid document without executing it: its kind, QTI identifier, title, outcome variables with their types and the `normal-minimum`, `normal-maximum`, `external-scored`, `view`, and `interpretation` each declares, the interactions it uses, a portable custom interaction by its type, the context variables it and the items it refers to declare, with their types, and, for a test or a section document, whether it has adaptive sections and which CAT engines they reference.
+The library SHALL describe any valid document without executing it: its kind, QTI identifier, title, outcome variables with the type, range, `mastery-value`, `external-scored`, `view`, and `interpretation` each declares, the interactions it uses, a portable custom interaction by its type, the context variables it and the items it refers to declare, with their types, and, for a test or a section document, whether it has adaptive sections and which CAT engines they reference.
 
 #### Scenario: Test with a declared score range
-- **WHEN** a test declaring a `SCORE` outcome with `base-type="float"` and `normal-maximum="40"` is described
-- **THEN** the description lists `SCORE` as a float outcome with a maximum of 40
+- **WHEN** a test declaring a `SCORE` outcome with `base-type="float"`, `normal-maximum="40"`, and `mastery-value="24"` is described
+- **THEN** the description lists `SCORE` as a float outcome with a maximum of 40, mastered from 24 on
 
 #### Scenario: Outcome for candidates
 - **WHEN** a test declaring a `TWK` outcome with `view="candidate"` and `interpretation="Tes Wawasan Kebangsaan"` is described

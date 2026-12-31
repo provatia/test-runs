@@ -252,6 +252,17 @@ The result of a completed attempt SHALL be computed with the scores from elsewhe
 - **WHEN** an administrator gives the entry of a completed attempt 350 for `SKD` and then 450, and the kernel takes the 350 after the 450
 - **THEN** the result holds 35.727 for `NILAI_AKHIR` within 1 minute
 
+### Requirement: Score that a result does not hold yet
+From the moment an entry with a completed attempt is given a score from elsewhere until that attempt's result is computed with it, the result SHALL await it, with the status `awaiting_outcome` and a value of no test outcome, and SHALL be neither ranked nor issued as a report, nor released by staff. The cohort scores that rest on it SHALL count no more from that moment either (`specs/platform/cohort-scoring` "Cohort scores that count no more").
+
+#### Scenario: Score put right before a release
+- **WHEN** the final result of an entry holds 28.455 for `NILAI_AKHIR`, computed with 350 for `SKD`, an administrator gives 450, and before the kernel has taken it reads the result and its row in the export, and releases the results
+- **THEN** both hold `awaiting_outcome` and no score, the release names the entry with `result_not_final`, and once the kernel has taken the 450, the result is `final` with 35.727 and can be released
+
+#### Scenario: Score put right after its report
+- **WHEN** a ranked entry with a score report is given another score, and the kernel's log tells of the revised result before the kernel answers the request that gave the score
+- **THEN** until that answer the entry has no rank and no issued report, and within 60 seconds after it a rank, and a report that holds the new final score
+
 ### Requirement: Score changed after the release
 A request that replaces a score from elsewhere that an entry whose results are released holds SHALL state its reason, of 1 to 2,000 characters, and SHALL be refused with 422 naming `reason` otherwise. The first score of such an entry, whose result awaited it, needs none.
 

@@ -162,12 +162,20 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const heading = page.getByRole("heading", { level: 1 });
       await expect(heading).toHaveText(words.title);
       const data = [...Object.values(DATA), "Lab 9"];
+      const { headings } = listEntry;
+      const columns = [
+        headings.name,
+        headings.email_address,
+        headings.roles,
+        headings.examination,
+        headings.room,
+      ];
       /** Chooses a list of `rows` with the button `name`, and enters it. */
       const enter = async (name: string, ...rows: readonly string[]) => {
         await reach(page, page.getByRole("button", { name, exact: true }));
         const chooser = page.waitForEvent("filechooser");
         await page.keyboard.press("Enter");
-        const lines = ["name,email_address,roles,examination,room", ...rows];
+        const lines = [columns.join(","), ...rows];
         await (
           await chooser
         ).setFiles({
@@ -182,7 +190,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
       };
       const rows = Array.from(
         { length: 3 },
-        () => `${uniqueName()},${uniqueEmailAddress()},marker,,`,
+        () =>
+          `${uniqueName()},${uniqueEmailAddress()},${strings.roleNames.marker},,`,
       );
 
       await enter(
@@ -193,7 +202,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(heading).toHaveText(listEntry.toCorrect(1));
       await expect(
         page.getByRole("table").getByRole("row").nth(1),
-      ).toContainText(`5${listEntry.headings.room}Lab 9`);
+      ).toContainText(`5${headings.room}Lab 9`);
       await checkScreen(page, strings, data);
 
       const saved = page.waitForEvent("download");

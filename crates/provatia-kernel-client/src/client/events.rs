@@ -47,6 +47,12 @@ pub struct EventState {
     /// of its end; empty for an event of any other type.
     #[serde(default)]
     pub skipped: Vec<AttemptId>,
+    /// When the outage of the kernel that `outage.ended` tells of began.
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub began_at: Option<OffsetDateTime>,
+    /// When that outage ended.
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub ended_at: Option<OffsetDateTime>,
 }
 
 /// What ended an attempt.

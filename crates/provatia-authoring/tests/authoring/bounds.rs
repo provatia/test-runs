@@ -307,6 +307,7 @@ async fn as_many_answers_as_a_question_may_state_are_taken_and_one_more_is_refus
     assert_bounds(&bounds).await;
 }
 
+/// platform/questions#Every word of a transcript to mark
 #[tokio::test]
 async fn as_many_places_as_a_question_may_have_are_taken_and_one_more_is_refused() {
     let gaps: [Bound; 5] = [
@@ -347,7 +348,7 @@ async fn as_many_places_as_a_question_may_have_are_taken_and_one_more_is_refused
     assert_bounds(&gaps).await;
     let others: [Bound; 7] = [
         (
-            50,
+            300,
             |most| {
                 let members = json!({ "text": words(most, "id"), "right": ["w0"] });
                 of_kind("words", &members)

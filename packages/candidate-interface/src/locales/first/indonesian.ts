@@ -17,7 +17,8 @@ export const INDONESIAN: FirstStrings = {
     notOpen: (time, room) =>
       `Giliran Anda mulai ${time}${room ? `, di ruang ${room}` : ""}. Masukkan kodenya lagi saat itu.`,
     moved: (time) =>
-      `Kode ini tidak dipakai lagi, karena Anda dipindahkan ke ujian lain. Minta kode barunya kepada pemberi kode ini. Ujiannya dibuka pada ${time}:`,
+      `Kode ini tidak dipakai lagi, karena Anda dipindahkan ke ujian lain. Minta kode barunya kepada pemberi kode ini. Giliran Anda mulai ${time}:`,
+    begins: (wait) => `Giliran Anda mulai ${wait}.`,
     withdrawn:
       "Anda tidak lagi terdaftar di ujian ini. Jika Anda tidak tahu alasannya, tanya pemberi kode Anda.",
     noAttemptLeft:

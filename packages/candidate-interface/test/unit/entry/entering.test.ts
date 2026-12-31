@@ -3,7 +3,7 @@ import type { Entered } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
 import { enter } from "../../../src/entry/api.ts";
-import { shownSoon } from "../../../src/entry/pages.ts";
+import { shownSoon, shownWait } from "../../../src/entry/pages.ts";
 import { ENGLISH } from "../../../src/locales/first/english.ts";
 import { INDONESIAN } from "../../../src/locales/first/indonesian.ts";
 import {
@@ -153,6 +153,27 @@ test("whoever enters the code of a later session reads when it begins, and in wh
   ]).toEqual([
     "Your turn is from 13:00, in the room Bandung 2. Enter the code again then.",
     "Giliran Anda mulai 13.00, di ruang Bandung 2. Masukkan kodenya lagi saat itu.",
+  ]);
+  expect(shownSoon(new Date(2027, 0, 17, 9).toISOString(), "en")).toBe(
+    "Jan 17, 2027, 09:00",
+  );
+});
+
+test("the wait for a turn is told in its two longest units, in both languages", () => {
+  expect(
+    [0, 1, 20, 95, 300, 2879, 5760].map((minutes) => shownWait(minutes, "en")),
+  ).toEqual([
+    "now",
+    "in 1 minute",
+    "in 20 minutes",
+    "in 1 hour 35 minutes",
+    "in 5 hours",
+    "in 1 day 23 hours",
+    "in 4 days",
+  ]);
+  expect([0, 95].map((minutes) => shownWait(minutes, "id"))).toEqual([
+    "sekarang",
+    "dalam 1 jam 35 menit",
   ]);
 });
 

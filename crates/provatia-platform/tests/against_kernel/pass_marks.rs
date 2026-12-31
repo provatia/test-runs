@@ -181,6 +181,8 @@ async fn a_candidate_passes_who_reaches_the_least_score_of_each_section() {
 
 /// platform/test-assembly#Least score of the test and of its sections
 /// platform/test-assembly#What the candidate reads
+/// platform/test-assembly#Section below its least score
+/// platform/results-release#Told what a score asks for
 #[tokio::test]
 async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
     let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
@@ -191,13 +193,24 @@ async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
     let answer = publish(&instance, &session, &examination).await;
     let published =
         Published::conducted((instance, session, credential), examination, &answer).await;
+    let to_pass = json!([
+        { "identifier": "SCORE", "label": "Total", "maximum": 29.0, "pass_score": 25.0 },
+        { "identifier": "PU", "label": "PU", "maximum": 16.0, "pass_score": 12.0 },
+        { "identifier": "PK", "label": "PK", "maximum": 13.0, "pass_score": 10.0 },
+    ]);
     let mut attempts = Vec::new();
-    for ((entry, _), choices) in published
-        .codes
-        .iter()
-        .zip([["A", "B", "A", "A"], ["A", "A", "A", "B"]])
-    {
+    let answers = [["A", "B", "A", "A"], ["A", "A", "A", "B"]];
+    for ((entry, _), choices) in published.codes.iter().zip(answers) {
         let entry_token = published.enter(*entry).await;
+        // The kernel describes the test within its second, or a later one.
+        within(Duration::from_secs(10), async || {
+            let told: Value = published
+                .as_candidate(Method::GET, "/v1/entry", &entry_token)
+                .await
+                .json();
+            told["to_pass"] == to_pass
+        })
+        .await;
         assert_eq!(published.admit(*entry).await.status(), StatusCode::OK);
         let (token, attempt) = taken_attempt(&published, &entry_token).await;
         take(&token, &attempt, &choices, Some(1)).await;
@@ -224,22 +237,30 @@ async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
     let released = published.release(&administrator, None).await;
     assert_eq!(released.status(), StatusCode::OK);
     let shown: Value = published
-        .as_candidate(Method::GET, "/v1/entry/results", &attempts[0].1)
+        .as_candidate(Method::GET, "/v1/entry/results", &attempts[1].1)
         .await
         .json();
     let outcomes = shown["results"][0]["outcomes"]
         .as_array()
         .expect("outcomes");
-    let labelled: Vec<(&Value, &Value)> = outcomes
+    let labelled: Vec<[&Value; 3]> = outcomes
         .iter()
-        .map(|outcome| (&outcome["label"], &outcome["value"]["base"]))
+        .map(|outcome| {
+            [
+                &outcome["label"],
+                &outcome["value"]["base"],
+                &outcome["pass_score"],
+            ]
+        })
         .collect();
     assert_eq!(
-        labelled,
-        [
-            (&json!("Total"), &json!({ "float": 25.0 })),
-            (&json!("Passed"), &json!({ "boolean": true })),
-        ]
+        json!(labelled),
+        json!([
+            ["Total", { "float": 25.0 }, 25.0],
+            ["Passed", { "boolean": false }, null],
+            ["PU", { "float": 16.0 }, 12.0],
+            ["PK", { "float": 9.0 }, 10.0],
+        ])
     );
 
     let corrected = import_package(&published.instance, &published.session, &package("B")).await;

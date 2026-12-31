@@ -42,7 +42,7 @@ function isOneParagraph(content: readonly Node[]): boolean {
  * the focus on the title, once for each markup that holds modal feedback, and
  * for each submission the host counts, so that the same markup given again, as
  * with a later response, does not open it after the candidate closed it with
- * its button, the part `feedback-close`. The catalog cards of the item that
+ * its button, the part `feedback-close`, of which a `close` event tells. The catalog cards of the item that
  * the candidate's PNP document selects are presented at the elements of the
  * feedback that refer to their catalogs while the supports turn their supports
  * on, and the feedback takes the presentation the supports ask for; while they
@@ -87,8 +87,17 @@ export class ProvatiaModalFeedback extends FeedbackElement {
         flex-direction: column;
         gap: var(--provatia-semantic-space-gap-medium);
       }
+      /* The dialog is as wide as they are, and a container has no width of its
+         own (\`content/later-shared-css.ts\`). */
+      .sections > * {
+        container-type: normal;
+      }
       [part="read-aloud"] {
         align-self: start;
+      }
+      /* It takes no gap before it says anything. */
+      [part="voiceless"]:not(:has(*)) {
+        position: absolute;
       }
     `,
   ];
@@ -199,7 +208,10 @@ export class ProvatiaModalFeedback extends FeedbackElement {
       class="provatia-floating provatia-dialog"
       aria-labelledby="feedback-label"
       aria-describedby=${this.#isParagraph ? "sections" : nothing}
-      @close=${() => this.readAloud.stop()}
+      @close=${() => {
+        this.readAloud.clear();
+        this.dispatchEvent(new Event("close"));
+      }}
     >
       <h2
         id="feedback-label"

@@ -19,7 +19,9 @@ export const ENGLISH = {
       `Your turn is from ${time}${room ? `, in the room ${room}` : ""}. Enter the code again then.`,
     /** The title of the other examination follows. */
     moved: (time: string) =>
-      `This code is no longer used, as you were moved to another examination. Ask whoever gave you the code for the new one. It opens on ${time}:`,
+      `This code is no longer used, as you were moved to another examination. Ask whoever gave you the code for the new one. Your turn is from ${time}:`,
+    /** `wait` as "in 1 hour 35 minutes", or "now". */
+    begins: (wait: string) => `Your turn begins ${wait}.`,
     withdrawn:
       "You are no longer registered for this examination. If you do not know why, ask whoever gave you the code.",
     noAttemptLeft:

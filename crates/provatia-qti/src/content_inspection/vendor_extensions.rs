@@ -8,7 +8,7 @@ use crate::extension::ExtensionElement;
 use crate::item::AssessmentItem;
 use crate::processing::{Rule, each_rule};
 use crate::simple_types::ExtensionAttribute;
-use crate::test::{AssessmentSection, AssessmentTest, Controls, Member, SectionAssembly};
+use crate::test::{AssessmentSection, AssessmentTest, Controls, SectionAssembly, SectionMember};
 use crate::xml::XML;
 
 crate::enumeration! {
@@ -157,16 +157,16 @@ fn add_operators_of_rules<'r, R: Rule + 'r>(
 fn add_those_of_section(section: &AssessmentSection, extensions: &mut Vec<VendorExtension>) {
     add_operators_of_controls(&section.controls, extensions);
     extensions.extend(section.assembly.vendor_extensions());
-    for member in section.members_with_fallbacks() {
+    for member in &section.members {
         match member {
-            Member::ItemRef(item_ref) => {
+            SectionMember::ItemRef(item_ref) => {
                 add_operators_of_controls(&item_ref.controls, extensions);
                 for default in &item_ref.template_defaults {
                     add_operators(&default.expression, extensions);
                 }
             }
-            Member::Section(section) => add_those_of_section(section, extensions),
-            Member::SectionRef(_) => {}
+            SectionMember::Section(section) => add_those_of_section(section, extensions),
+            SectionMember::SectionRef(_) => {}
         }
     }
 }

@@ -2,7 +2,7 @@
 <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="japanese-for-life-and-work" title="Japanese for living and working in Japan">
-  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="250"/>
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="250"/>
   <qti-outcome-declaration identifier="JFT_SCALED_LEVEL" view="candidate" interpretation="Assessment result, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
     <qti-interpolation-table>
       <qti-interpolation-table-entry source-value="200" target-value="A2.2 (A2)"/>

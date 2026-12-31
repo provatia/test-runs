@@ -30,6 +30,7 @@ A page loads the tokens once. A part is a stylesheet of classes, given in two fo
 | `pick` | `provatia-pick` on a `button` that is a choice of a question, picked up or paired by a press | `aria-pressed="true"` shows it selected |
 | `notice` | `provatia-notice` | `data-tone="error"` for a refusal |
 | `formula` | Nothing to wear: a `math` element | The [font of formulas](#the-font-of-formulas) |
+| `grid` | `provatia-grid` around a text | The tables of the text have a line around each cell and room within it, for its author as for its readers; any style of the text's own decides |
 | `highlight` | `provatia-highlight` on a `mark` | What needs someone now, or the text a candidate highlights, and nothing else |
 | `floating` | `provatia-floating` | What floats: a dialog, a menu |
 | `dialog` | `provatia-dialog`, with `provatia-floating`, on a `dialog` that holds `provatia-dialog-title`, what it says, and `provatia-dialog-actions`, or a form that holds the three | Over a scrim, the title above the text, and the buttons below it at the start, the filled one first |

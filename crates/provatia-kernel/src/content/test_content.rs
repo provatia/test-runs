@@ -1,7 +1,7 @@
 //! The reading of a test version, only when the instance's cache lacks it:
 //! the item versions it pins, and the test, the section documents it pins,
 //! and the items no other test version kept holds, from their stored QTI
-//! documents with their parts.
+//! documents.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -25,7 +25,7 @@ use super::cached_test::{CachedItem, CachedTest};
 use super::modules::{self, StoredLocations};
 use super::pins::{self, PinnedItem};
 use super::references::HeldSection;
-use super::{Location, parts, versions};
+use super::{Location, documents, versions};
 use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::{Database, Transaction, tenant_transaction};
@@ -338,7 +338,8 @@ async fn section_documents(
         held.push((path, location.clone()));
         documents.push((location, document));
     }
-    let models: Vec<AssessmentSection> = parts::read_stored(transaction, documents).await?;
+    let models: Vec<AssessmentSection> =
+        documents::read_stored(documents, |section| section).await?;
     Ok(held
         .into_iter()
         .zip(models)
@@ -378,8 +379,7 @@ pub(crate) async fn stimuli(
                 .await?
                 .ok_or_else(|| unusable("a pinned stimulus is not stored"))?;
             let _room = cache.room_to_read(stored.memory).await?;
-            let stimulus =
-                parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
+            let stimulus = documents::read_stored_one(&stored.location, &stored.document).await?;
             Ok(CachedStimulus {
                 stimulus,
                 location: stored.location,
@@ -410,12 +410,12 @@ async fn room_to_read(
 pub(crate) type Deliverable = Result<CachedItem, ApiError>;
 
 /// Those of `versions`, versions of items that `test` pins, that the tenant
-/// has, each as the runtime runs it, read with their parts off the
-/// asynchronous workers. They are not kept in `cache`, whose room they take.
-/// One the kernel does not deliver is refused (`content_not_deliverable`):
-/// one that uses `qti-custom-interaction` or `qti-custom-operator`, each use
-/// listed, or a pattern beyond the bounds the runtime compiles. Storing the
-/// version refused what else the runtime does not run.
+/// has, each as the runtime runs it, read off the asynchronous workers. They
+/// are not kept in `cache`, whose room they take. One the kernel does not
+/// deliver is refused (`content_not_deliverable`): one that uses
+/// `qti-custom-interaction` or `qti-custom-operator`, each use listed, or a
+/// pattern beyond the bounds the runtime compiles. Storing the version refused
+/// what else the runtime does not run.
 pub(crate) async fn item_versions(
     transaction: &mut Transaction,
     cache: &ContentCache,
@@ -516,8 +516,7 @@ impl StoredTest {
         let Some(stored) = versions::load_located(transaction, test.uuid(), version).await? else {
             return Ok(None);
         };
-        let document =
-            parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
+        let document = documents::read_stored_one(&stored.location, &stored.document).await?;
         let sections = section_documents(transaction, (test, version)).await?;
         let pins = pins::list(transaction, &[(test, version)]).await?;
         Ok(Some(Self {
@@ -593,16 +592,15 @@ fn carrying(
     })
 }
 
-/// The test version with the item versions `replacements` pins and the
-/// scoring it names, read with their parts off the asynchronous workers, but
-/// for the items that `cache` finds in another test version of `tenant` it
-/// keeps. Item references that pin one item version share its document,
-/// which is read once. A version is not delivered (`content_not_deliverable`)
-/// when its test, a section document it pins, or an item it pins uses
-/// `qti-custom-interaction` or `qti-custom-operator`, each use listed, when
-/// it holds a pattern beyond the bounds the runtime compiles, or when it
-/// presents no item. Storing the versions refused what else the runtime does
-/// not run.
+/// The test version with the item versions `replacements` pins and the scoring
+/// it names, read off the asynchronous workers, but for the items that `cache`
+/// finds in another test version of `tenant` it keeps. Item references that pin
+/// one item version share its document, which is read once. A version is not
+/// delivered (`content_not_deliverable`) when its test, a section document it
+/// pins, or an item it pins uses `qti-custom-interaction` or
+/// `qti-custom-operator`, each use listed, when it holds a pattern beyond the
+/// bounds the runtime compiles, or when it presents no item. Storing the
+/// versions refused what else the runtime does not run.
 async fn load(
     source: Source<'_>,
     (cache, tenant): (&ContentCache, TenantId),
@@ -881,9 +879,7 @@ fn beyond_bounds(unsupported: &TestSupportError) -> bool {
         TestSupportError::Item { error, .. }
         | TestSupportError::TestExpression { error, .. }
         | TestSupportError::OutcomeProcessing(error) => error,
-        TestSupportError::Construct { .. } | TestSupportError::OutcomeRule(_) => {
-            return false;
-        }
+        TestSupportError::Construct { .. } => return false,
     };
     matches!(item, ItemSupportError::Pattern { .. })
 }
@@ -952,7 +948,7 @@ pub(super) async fn images<'i>(
         .collect())
 }
 
-/// An item version read from its stored document with its parts.
+/// An item version read from its stored document.
 struct ReadItem {
     version: (ItemId, i32),
     location: Location,
@@ -1000,8 +996,8 @@ impl ReadItem {
     }
 }
 
-/// Those of `versions`, item versions, that the tenant has, each read with
-/// its parts, its images, and its modules.
+/// Those of `versions`, item versions, that the tenant has, each read with its
+/// images and its modules.
 async fn read_items(
     transaction: &mut Transaction,
     versions: &BTreeSet<(ItemId, i32)>,
@@ -1030,7 +1026,7 @@ async fn read_items(
         .into_iter()
         .map(|row| (row.location, row.document))
         .collect();
-    let items: Vec<AssessmentItem> = parts::read_stored(transaction, documents).await?;
+    let items: Vec<AssessmentItem> = documents::read_stored(documents, |item| item).await?;
     let images = images(
         transaction,
         located.iter().map(|(_, location)| location).zip(&items),

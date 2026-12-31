@@ -687,7 +687,7 @@ test("a connection lost while the room is watched is said once, over those read 
       ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
       : path.endsWith("/observation")
         ? { data: [entry("Ani")] }
-        : room([])(path),
+        : room([], 1)(path),
   );
   const { host } = showScreen(
     <Invigilation
@@ -697,12 +697,19 @@ test("a connection lost while the room is watched is said once, over those read 
     />,
   );
   await expect.poll(() => host.textContent).toContain("Ani");
+  expect(host.querySelector("h1")?.textContent).toBe(
+    EXAMINATIONS.invigilation.allIsWell,
+  );
 
   refuseRequests(() => true);
   await vi.advanceTimersByTimeAsync(4_000);
   const refusals = () => host.querySelectorAll("[role=alert]").length;
   await expect.poll(refusals).toBeGreaterThan(0);
   await drawn();
+
+  expect(host.querySelector("h1")?.textContent).toBe(
+    EXAMINATIONS.invigilation.notUpToDate,
+  );
 
   expect(refusals()).toBe(1);
   expect(host.textContent).toContain("Ani");

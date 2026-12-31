@@ -3,7 +3,13 @@ import { SELECT } from "@provatia/tokens/parts/select";
 import { ignoreSecondPress } from "@provatia/tokens/presses";
 import { css, html, nothing } from "lit";
 
-import { onUnloaded, playMedia } from "../content/play-media.js";
+import {
+  isRefusal,
+  keepPlace,
+  microphoneAnswered,
+  onUnloaded,
+  playMedia,
+} from "../content/play-media.js";
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { MediaPlayedEvent } from "../events.js";
 import { booleanAttribute } from "./boolean-attribute.js";
@@ -43,21 +49,22 @@ function isLanguageTag(text: string): boolean {
 
 /**
  * The media interaction: an audio or a video the candidate plays, whose plays
- * the response counts. A play counts once the media plays, and not while it is
- * still to load, of which a failure is told; so a play left unfinished, as when
- * the candidate leaves the item, counts all the same; the component offers no
- * control that seeks, and a play paused goes on from where it stopped, without
- * counting again. Once `max-plays` plays are counted, no control starts
- * another. Each play counted is shown in the response and reported with a
- * `MediaPlayedEvent` rather than a `ResponseChangedEvent`, since the kernel
- * counts the plays itself, and the count the host then gives the response
- * stands. The media starts on its own where `autostart` is true, the
+ * the response counts. A play counts once the media goes on, and neither while
+ * it is still to load nor where the device cannot play it, each of which is
+ * told; so a play left unfinished, as when the candidate leaves the item, counts
+ * all the same; the component offers no control that seeks, and a play paused
+ * goes on from where it stopped, without counting again. Once `max-plays` plays
+ * are counted, no control starts another. Each play counted is shown in the
+ * response and reported with a `MediaPlayedEvent` rather than a
+ * `ResponseChangedEvent`, since the kernel counts the plays itself, and the
+ * count the host then gives the response stands. The media starts on its own
+ * where `autostart` is true, the
  * interaction offers the candidate a control that pauses it, and the browser
  * allows it; without that control it waits for the candidate to play it, as
  * WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of audio and of moving content
  * that start automatically, from a control that starts it, whose play is the
  * one `autostart` asked for. Where the browser refuses to start it, the control
- * that plays it does. It plays again on its own after each play where `loop` is
+ * that plays it does, and the candidate is told so. It plays again on its own after each play where `loop` is
  * true, while plays remain. The `autoplay` and `loop` of the media element
  * itself are not followed. The plays counted are shown beside the controls.
  *
@@ -100,8 +107,15 @@ class ProvatiaMediaInteraction extends InteractionElement {
 
   /** The media element that plays, once rendered. */
   #media: HTMLMediaElement | undefined;
+  /** Lets the media be played from its start, where its plays are limited. */
+  #leavePlace: (() => void) | undefined;
   /** Whether a play is counted and has not reached the media's end. */
   #isPlayStarted = false;
+  /**
+   * The play that began and is not counted yet, and where the media stood, in
+   * seconds, as it first told so.
+   */
+  #begun: { toldAt?: number } | undefined;
   /** The pauses the candidate made in the play started. */
   #pauses = 0;
   /**
@@ -112,8 +126,8 @@ class ProvatiaMediaInteraction extends InteractionElement {
   #timer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the timer is that of a play waiting for the pause delay. */
   #isDelaying = false;
-  /** Whether the media did not load as it was to play. */
-  #isUnloaded = false;
+  /** Why the media did not play as it was to, by the string that says so. */
+  #failure: "refused" | "unloaded" | "unplayable" | undefined;
   /** Whether the candidate turned the video's descriptions on. */
   #isDescribing = false;
 
@@ -140,7 +154,10 @@ class ProvatiaMediaInteraction extends InteractionElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.#isPlayStarted && !this.#vocabulary.controls.has("play")) {
+    if (
+      (this.#isPlayStarted || this.#begun !== undefined) &&
+      !this.#vocabulary.controls.has("play")
+    ) {
       // The play that a break stopped goes on by itself, once the update of
       // the item now under way has renewed the asset URLs.
       this.#timer = setTimeout(() => {
@@ -205,29 +222,50 @@ class ProvatiaMediaInteraction extends InteractionElement {
       }
       this.requestUpdate();
     });
-    // A play counts once the candidate hears or sees it, not as it is asked
-    // for, which may wait for the network in vain.
     media.addEventListener("playing", () => {
-      this.#isUnloaded = false;
+      this.#failure = undefined;
       if (!this.#mayResume) {
         // The attempt was suspended while the media loaded.
         media.pause();
-      } else if (!this.#isPlayStarted) {
-        this.#isPlayStarted = true;
+      } else if (!this.#isPlayStarted && this.#begun === undefined) {
+        this.#begun = {};
         this.#pauses = 0;
-        this.#count();
       }
       this.requestUpdate();
     });
+    // A play counts once the candidate hears or sees it: not as it is asked
+    // for, which may wait for the network in vain, nor as it begins, since
+    // Firefox plays a sound that the device has nothing to hear by, and tells
+    // where it stands, before it gives it up.
+    media.addEventListener("timeupdate", () => {
+      if (this.#begun === undefined || media.paused) {
+        return;
+      }
+      this.#begun.toldAt ??= media.currentTime;
+      if (this.#begun.toldAt !== media.currentTime) {
+        this.#count(media);
+      }
+    });
     onUnloaded(media, () => {
       if (!media.paused) {
-        this.#tellUnloaded(media);
+        this.#tellFailure(media);
       }
     });
     media.addEventListener("pause", () => this.requestUpdate());
     // Media loaded anew stops without a `pause` event.
-    media.addEventListener("emptied", () => this.requestUpdate());
+    media.addEventListener("emptied", () => {
+      this.#begun = undefined;
+      this.requestUpdate();
+    });
+    if (this.#maxPlays > 0) {
+      this.#leavePlace = keepPlace(media);
+    }
     media.addEventListener("ended", () => {
+      this.#leavePlace?.();
+      if (this.#begun !== undefined) {
+        this.#count(media);
+      }
+      this.#begun = undefined;
       this.#isPlayStarted = false;
       if (booleanAttribute(this.interaction, "loop")) {
         void this.#play();
@@ -238,7 +276,8 @@ class ProvatiaMediaInteraction extends InteractionElement {
       booleanAttribute(this.interaction, "autostart") &&
       this.#vocabulary.controls.has("play")
     ) {
-      void this.#play();
+      const start = () => this.#play();
+      void (microphoneAnswered(this)?.then(start) ?? start());
     }
   }
 
@@ -271,8 +310,17 @@ class ProvatiaMediaInteraction extends InteractionElement {
     return this.#isPlayStarted || this.#mayPlay;
   }
 
-  /** Counts a play, which the response shows, and reports it. */
-  #count(): void {
+  /**
+   * Counts the play of `media` that began, which the response shows, and
+   * reports it; or stops it, where the attempt was suspended meanwhile.
+   */
+  #count(media: HTMLMediaElement): void {
+    if (!this.#mayPlay) {
+      media.pause();
+      return;
+    }
+    this.#begun = undefined;
+    this.#isPlayStarted = true;
     const plays = this.#plays + 1;
     this.response = responseOf([plays], "integer", "single");
     this.noteChange();
@@ -289,8 +337,8 @@ class ProvatiaMediaInteraction extends InteractionElement {
   /**
    * Plays the media, going on with the play started or starting another that
    * may start. A browser may refuse a play no candidate started, as `autostart`
-   * asks, and ends one that a pause follows at once; the candidate then starts
-   * it with the control, so both are let go.
+   * asks, which the candidate is told, and ends one that a pause follows at
+   * once; the candidate then starts it with the control.
    */
   async #play(): Promise<void> {
     const media = this.#media;
@@ -300,18 +348,30 @@ class ProvatiaMediaInteraction extends InteractionElement {
     try {
       await playMedia(media);
     } catch (error) {
-      if (error instanceof DOMException && error.name === "NotSupportedError") {
-        this.#tellUnloaded(media);
+      if (isRefusal(error)) {
+        this.#failure = "refused";
+        this.requestUpdate();
+      } else if (
+        error instanceof DOMException &&
+        error.name === "NotSupportedError"
+      ) {
+        this.#tellFailure(media);
       }
     }
   }
 
   /**
-   * Tells that `media` did not load, and takes back the request to play it,
+   * Tells why `media` does not play, and takes back the request to play it,
    * which a browser may keep, so that the control offers to play it again.
+   * Firefox gives the error of media it cannot decode to a sound that the
+   * device has nothing to hear by.
    */
-  #tellUnloaded(media: HTMLMediaElement): void {
-    this.#isUnloaded = true;
+  #tellFailure(media: HTMLMediaElement): void {
+    this.#failure =
+      media.error?.code === MediaError.MEDIA_ERR_DECODE
+        ? "unplayable"
+        : "unloaded";
+    this.#begun = undefined;
     media.pause();
     this.requestUpdate();
   }
@@ -366,7 +426,9 @@ class ProvatiaMediaInteraction extends InteractionElement {
     }
     this.#cancelTimer();
     media.pause();
+    this.#leavePlace?.();
     media.currentTime = 0;
+    this.#begun = undefined;
     this.#isPlayStarted = false;
     this.#playAfterDelay();
     // It would begin a play more.
@@ -551,11 +613,11 @@ class ProvatiaMediaInteraction extends InteractionElement {
             </p>`
       }
       ${
-        this.#isUnloaded
-          ? html`<p role="alert" lang=${this.locale.language}>
-              <bdi>${strings.unloaded}</bdi>
+        this.#failure === undefined
+          ? nothing
+          : html`<p role="alert" lang=${this.locale.language}>
+              <bdi>${strings[this.#failure]}</bdi>
             </p>`
-          : nothing
       }
       ${this.messagesTemplate()}`;
   }

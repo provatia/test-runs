@@ -3,7 +3,7 @@ import { css, html, nothing, svg } from "lit";
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { activates } from "./activation.js";
 import { CHOICE_STATES } from "./aria.js";
-import { isFull, toggled } from "./choice-selection.js";
+import { isFull, mostOrdered, toggled } from "./choice-selection.js";
 import { exposeChoice } from "./exposed-choice.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { centerOf, drawnHotspots } from "./graphic.js";
@@ -20,8 +20,8 @@ const ORDERED_STATES: ReadonlySet<string> = new Set([
 
 /**
  * The graphic order interaction: the candidate orders areas of an image,
- * each a hotspot, by pressing them in turn, all of them, or up to
- * `max-choices` where the interaction declares it. Each hotspot is a toggle
+ * each a hotspot, by pressing them in turn, all of them, or from
+ * `min-choices` to `max-choices` where the interaction declares the former. Each hotspot is a toggle
  * button named by its `hotspot-label`, pressed once ordered, and drawn with
  * its place in the order, which then begins its name, so that the name
  * holds the text drawn on it; pressing an ordered hotspot takes it out of
@@ -66,14 +66,6 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
     return this.hotspotsOf("qti-hotspot-choice");
   }
 
-  /**
-   * How many hotspots the candidate orders at most: `max-choices`, or 0, all
-   * of them, where the interaction does not declare it.
-   */
-  get #most(): number {
-    return Number(this.interaction.getAttribute("max-choices") ?? "0");
-  }
-
   /** The identifiers of the ordered hotspots, in order. */
   get #ordered(): readonly string[] {
     return valuesOf(this.response, "identifier").map(String);
@@ -88,7 +80,11 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
     if (this.readOnly) {
       return;
     }
-    const ordered = toggled(this.#ordered, identifier, this.#most);
+    const ordered = toggled(
+      this.#ordered,
+      identifier,
+      mostOrdered(this.interaction),
+    );
     if (ordered === undefined) {
       this.refuse("max_choices");
     } else {
@@ -122,7 +118,7 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
       ordered.map((identifier, place) => [identifier, place]),
     );
     const labels = this.#labels;
-    const isComplete = isFull(ordered, this.#most);
+    const isComplete = isFull(ordered, mostOrdered(this.interaction));
     return html` ${this.promptTemplate()}
     ${this.stageTemplate(
       svg`${drawnHotspots(this.#hotspots, this.size).map(

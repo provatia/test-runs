@@ -10,6 +10,7 @@ use provatia_kernel_client::{self as kernel_client, ContentDescription, QtiIdent
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use super::outlines::title_of;
 use super::test_assembly::NavigationMode;
 
 /// The test parts and sections of a test, in order.
@@ -62,10 +63,8 @@ provatia_api::named_values! {
 struct PartStructure {
     /// The `identifier` of its `qti-test-part`.
     identifier: String,
-    /// Its `title`, when it has one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    title: Option<String>,
+    /// Its title, or those of its sections where it declares none.
+    title: String,
     /// How a candidate moves through its items.
     navigation_mode: NavigationMode,
     /// When its responses are processed.
@@ -186,10 +185,11 @@ impl PartStructure {
         adaptive: &HashSet<&QtiIdentifier>,
     ) -> Self {
         let (counted, questions) = count(&part.sections, stated, adaptive);
+        let title = title_of(&part);
         let sections = part.sections.into_iter().zip(counted);
         Self {
             identifier: part.identifier.to_string(),
-            title: part.title,
+            title,
             navigation_mode: match part.navigation_mode {
                 kernel_client::NavigationMode::Linear => NavigationMode::Linear,
                 kernel_client::NavigationMode::Nonlinear => NavigationMode::Nonlinear,

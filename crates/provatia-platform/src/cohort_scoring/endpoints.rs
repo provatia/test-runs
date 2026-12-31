@@ -12,7 +12,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::computation::Refusal;
+use super::computation::{Refusal, Refused};
 use super::{LastComputation, Standing};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -33,11 +33,18 @@ use crate::state::ApiState;
 pub(crate) struct CohortScoringView {
     /// Whether a computation is due or at work.
     computing: bool,
-    /// The last computation, since the cohort scores last changed; absent
-    /// before the first has ended.
+    /// The last computation, by whose scores the results count; absent before
+    /// the first has ended, and once what it was computed from has changed.
+    /// Once a result is released, a changed attempt has its own scores computed
+    /// again by the scale of this one, which stands.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     last_computation: Option<LastComputationView>,
+    /// Why the scores of an attempt that changed since were refused, whose
+    /// result alone awaits them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    refused_since: Option<RefusalView>,
 }
 
 /// The last computation of an examination's cohort scores.
@@ -65,7 +72,8 @@ struct RefusalView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     item: Option<String>,
-    /// With `source_missing` and `score_out_of_range`: the attempt.
+    /// With `source_missing` and `score_out_of_range`, and in
+    /// `refused_since`: the attempt.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = crate::id::AttemptId, required = false)]
     attempt: Option<String>,
@@ -76,6 +84,7 @@ impl From<Standing> for CohortScoringView {
         Self {
             computing: standing.due,
             last_computation: standing.last.map(LastComputationView::from),
+            refused_since: standing.refused_since.map(RefusalView::from),
         }
     }
 }
@@ -84,11 +93,17 @@ impl From<LastComputation> for LastComputationView {
     fn from(last: LastComputation) -> Self {
         Self {
             ended_at: last.ended_at,
-            refusal: last.refused.map(|refused| RefusalView {
-                code: refused.refusal,
-                item: refused.item,
-                attempt: refused.attempt.map(|attempt| attempt.as_str().to_owned()),
-            }),
+            refusal: last.refused.map(RefusalView::from),
+        }
+    }
+}
+
+impl From<Refused> for RefusalView {
+    fn from(refused: Refused) -> Self {
+        Self {
+            code: refused.refusal,
+            item: refused.item,
+            attempt: refused.attempt.map(|attempt| attempt.as_str().to_owned()),
         }
     }
 }
@@ -115,8 +130,8 @@ pub(crate) async fn view(
     tag = "results",
     summary = "Compute cohort scores again",
     description = "Has the cohort scores of a closed examination computed again over its completed attempts, in the \
-                   background, as after a correction of their settings; each attempt whose result holds another \
-                   value gains a revision. The answer says that a computation is due, and `last_computation` says \
+                   background, as after a correction of their settings, and on a new scale, by which released \
+                   results may change too; each attempt whose result holds another value gains a revision. The answer says that a computation is due, and `last_computation` says \
                    how it ended once it has.",
     params(("examination" = ExaminationId, Path, description = "The examination, closed"), IdempotencyKey),
     responses(
@@ -143,6 +158,7 @@ pub(crate) async fn compute(
         Ok::<_, ApiError>(view.unwrap_or(CohortScoringView {
             computing: false,
             last_computation: None,
+            refused_since: None,
         }))
     };
     let computing = act_once(

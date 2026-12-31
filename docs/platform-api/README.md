@@ -5,12 +5,9 @@ The assessment platform's HTTP API, for clients: the staff interface, the candid
 | Page | Covers |
 |---|---|
 | [Conventions](conventions.md) | Paths, staff sessions and the other secrets, the requests of another origin, roles and scopes, identifiers, representation, idempotency, errors, and the OpenAPI description |
-| [Item bank](item-bank.md) | Importing content packages, listing content, reading a content version and its description, assembling a test and revising it, exchanging the questions of another, listing tests for an examination, the test templates and the tests made from them, previewing content, exporting it, and deleting it |
 | [Audit trail](audit.md) | Reading the audit trail, limited to an actor, an action, a resource, and a range of time |
 | [Events](events.md) | Reading the event log, in the order its events were recorded, after a position |
-| [Examinations](examinations.md) | Creating, reading, and listing examinations, entering candidates, publishing, disclosing and replacing access codes, changing, closing, and deleting, at a request or by a retention |
-| [Marking](marking.md) | Who marks an examination, the examinations to mark and their progress, taking, reading, and returning a response, recording a mark and changing it, adjudicating two marks, reading the marks of a response, and correcting a score |
-| [Results](results.md) | The results of an examination, of a candidate record, and of an attempt, their export, rescoring an examination, the release, the score board, score reports and their keys, and what a candidate reads and reviews |
+| [Marking by a program](marking.md) | Scoring the spoken answers or the essays of an examination with a program of the organisation, and leaving to a person what it cannot score |
 | [Selling a tryout](selling.md) | Entering each buyer from a shop's own system, handing them their link, and taking a sale back |
 | [Taking data out](data-export.md) | Everything held of one candidate, or of a whole organisation before it is removed, and how many responses each marker marked |
 
@@ -38,7 +35,7 @@ sequenceDiagram
   candidate->>platform: GET /v1/entry/results
 ```
 
-Every shell block of these pages runs as written, in one shell, this page first and the others in the order of their file names, each using what those before it created, as CI runs them: `pnpm test-with-kernel node scripts/test-platform-api-guide.ts` does it, the platform and its administrator included, with the files the pages write as `/tmp/provatia-*` in a directory of its run, so that runs at once keep them apart, and it fails when a block prints other than the output shown after it, or prints where none is shown; identifiers, times, codes, entry numbers, and durations stand for any of their kind, since each run makes new ones. They need `curl` 7.82 or later, `jq`, `zip`, and Node.js, which stands in for the administrator's authenticator app; the program that writes the content of [Marking](marking.md), which `cargo build --package provatia-programmes` builds; a kernel at `PROVATIA_URL`; and the assessment platform at `PROVATIA_PLATFORM_URL`, bound to the kernel's tenant through an API credential, whose operator created the administrator Rina Halim, `rina@example.org`, and gave the invitation link the command printed in `PROVATIA_INVITATION_LINK` ([The first organisation](../installing.md#the-first-organisation)).
+Every shell block of these pages runs as written, in one shell, this page first and the others in the order of their file names, each using what those before it created, as CI runs them: `pnpm test-with-kernel node scripts/test-platform-api-guide.ts` does it, the platform and its administrator included, with the files the pages write as `/tmp/provatia-*` in a directory of its run, so that runs at once keep them apart, and it fails when a block prints other than the output shown after it, or prints where none is shown; identifiers, times, codes, entry numbers, and durations stand for any of their kind, since each run makes new ones. They need `curl` 7.82 or later, `jq`, `zip`, and Node.js, which stands in for the administrator's authenticator app; the program that writes the content of [Marking by a program](marking.md), which `cargo build --package provatia-programmes` builds; a kernel at `PROVATIA_URL`; and the assessment platform at `PROVATIA_PLATFORM_URL`, bound to the kernel's tenant through an API credential, whose operator created the administrator Rina Halim, `rina@example.org`, and gave the invitation link the command printed in `PROVATIA_INVITATION_LINK` ([The first organisation](../installing.md#the-first-organisation)).
 
 Three helpers send the requests, with the options of `curl_options`, which give up on a connection after 10 seconds and on a request after 2 minutes, covering the longest wait of 55 seconds and a package import. `api` stops the walk-through at the first refusal, showing the problem the platform answered with:
 
@@ -66,20 +63,6 @@ refused() {
 ```sh
 staff() {
   api --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" "$@"
-}
-```
-
-`tag_of` reads the `ETag` of a resource, and `change` sends a change by merge patch made on the resource as it is read now, as [Changes](conventions.md#changes) asks:
-
-```sh
-tag_of() {
-  staff --dump-header - --output /dev/null "$1" | tr -d '\r' | sed -n 's/^etag: //Ip'
-}
-change() {
-  local url=$1
-  shift
-  staff --request PATCH "$url" --header "Content-Type: application/merge-patch+json" \
-    --header "If-Match: $(tag_of "$url")" "$@"
 }
 ```
 
@@ -232,57 +215,4 @@ The candidate enters with the access code again, and reads their result:
 entry_token=$(api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$access_code\"}" | jq --raw-output '.entry_token')
 api "$PROVATIA_PLATFORM_URL/v1/entry/results" --header "Authorization: Bearer $entry_token" \
   | jq --exit-status '.results[0].outcomes[0].value.base.float == 4' >/dev/null
-```
-
-### Other examinations
-
-The other pages hold examinations of their own with three helpers, which make the requests above. `held` creates the examination titled by its first argument, open from now for two hours, whose candidates read their score, with 1 marker or the [marking settings](marking.md#the-marking-settings) of the variable `marking`, admitted by an invigilator or as the variable `admitted_by` says, enters the candidate records that follow, publishes it, and prints its identifier:
-
-```sh
-held() {
-  local title=$1 records settings=${marking:-'{"markers": 1}'} admitted=${admitted_by:-invigilator}
-  shift
-  records=$(printf '%s\n' "$@" | jq --raw-input . | jq --slurp --compact-output .)
-  local created
-  created=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations" --json "{
-    \"title\": \"$title\", \"test\": \"$test\", \"test_version\": $test_version,
-    \"opens_at\": \"$(at 0)\", \"closes_at\": \"$(at 7200)\",
-    \"attempt_limit\": 1, \"marking\": $settings, \"candidates_read\": \"score\",
-    \"admitted_by\": \"$admitted\"}" | jq --raw-output '.id')
-  staff "$PROVATIA_PLATFORM_URL/v1/examinations/$created/entries" --json "{\"candidate_records\": $records}" >/dev/null
-  staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$created/publication" >/dev/null
-  echo "$created"
-}
-```
-
-`enter` enters the examination of its first argument with the access code of the candidate whose reference its second is, and prints the entry token:
-
-```sh
-enter() {
-  local code
-  code=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$1/access-codes" \
-    | jq --raw-output --arg reference "$2" '.data[] | select(.reference == $reference) | .access_code')
-  api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$code\"}" | jq --raw-output '.entry_token'
-}
-```
-
-`sit` starts the attempt of the admitted entry whose entry token it is given, or takes the one open, writes the essay, ends the attempt, and waits until the platform has made the entry `completed`:
-
-```sh
-sit() {
-  local access kernel attempt token first revision
-  access=$(api --request POST "$PROVATIA_PLATFORM_URL/v1/entry/attempts" --header "Authorization: Bearer $1")
-  kernel=$(jq --raw-output '.kernel_url | rtrimstr("/")' <<<"$access")
-  attempt=$(jq --raw-output '.attempt' <<<"$access")
-  token=$(jq --raw-output '.candidate_session_token' <<<"$access")
-  first=$(api "$kernel/v1/attempts/$attempt/item" --header "Authorization: Bearer $token" | jq --raw-output '.item')
-  api "$kernel/v1/attempts/$attempt/moves" --header "Authorization: Bearer $token" \
-    --json "{\"save\": \"move-1\", \"from\": \"$first\", \"move\": \"item\", \"item\": \"ESSAY\"}" >/dev/null
-  revision=$(api "$kernel/v1/attempts/$attempt/item" --header "Authorization: Bearer $token" | jq '.revision')
-  api "$kernel/v1/attempts/$attempt/items/ESSAY/responses" --header "Authorization: Bearer $token" \
-    --json "{\"save\": \"essay-1\", \"revision\": $revision, \"responses\": {\"RESPONSE\": {\"base\": {\"string\": \"Iron oxide in its dust\"}}}}" >/dev/null
-  api --request POST "$kernel/v1/attempts/$attempt/end" --header "Authorization: Bearer $token" >/dev/null
-  api "$PROVATIA_PLATFORM_URL/v1/entry?seen=admitted&wait=55" --header "Authorization: Bearer $1" \
-    | jq --exit-status '.state == "completed"' >/dev/null
-}
 ```

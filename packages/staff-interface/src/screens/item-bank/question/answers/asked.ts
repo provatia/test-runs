@@ -13,8 +13,11 @@ import type { Shape } from "./shapes.ts";
 /** The most options, statements, and entries that the platform takes. */
 export const MAX_OPTIONS = 20;
 
-/** The most places in a text or on a picture that the platform takes. */
+/** The most gaps in a text, or places on a picture, that the platform takes. */
 export const MAX_PLACES = 50;
+
+/** The most words to mark in a text that the platform takes. */
+export const MAX_WORDS_TO_MARK = 300;
 
 /** The most characters that the platform takes of a line that is no markup. */
 const MAX_CHARACTERS = 200;
@@ -275,7 +278,8 @@ export interface Fault {
     | "long"
     | "playedTwice"
     | "playedLate"
-    | "crowded"
+    | "manyGaps"
+    | "manyWords"
     | "transcript"
     | "captions"
     | "help"

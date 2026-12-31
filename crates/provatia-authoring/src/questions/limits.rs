@@ -23,8 +23,12 @@ pub(crate) const MAX_ANSWERS: usize = 20;
 /// The characters of an accepted text.
 pub(crate) const MAX_ACCEPTED_CHARACTERS: usize = 200;
 
-/// The places that a text marks, or a picture has.
+/// The gaps of a text, or the places on a picture.
 pub(crate) const MAX_PLACES: usize = 50;
+
+/// The words to mark of a text: a candidate who looks for the wrong words of a
+/// transcript may mark each word of it.
+pub(crate) const MAX_WORDS_TO_MARK: usize = 300;
 
 /// The words of a bank.
 pub(crate) const MAX_WORDS: usize = 40;
@@ -115,7 +119,8 @@ fn of_answers(asked: &Asked, answers: &Answers) -> Vec<Count> {
             }
         },
         Answers::Words(_) => {
-            counts.push(("words to mark", asked.text.marks().len(), MAX_PLACES));
+            let marks = asked.text.marks().len();
+            counts.push(("words to mark", marks, MAX_WORDS_TO_MARK));
         }
         Answers::Places(Places { places, .. }) => counts.extend(of_places(places.iter())),
         Answers::Labels(Labels { places, bank, .. }) => {

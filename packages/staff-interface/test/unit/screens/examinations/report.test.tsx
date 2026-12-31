@@ -15,7 +15,7 @@ import {
   shownDate,
   shownTime,
 } from "../../../../src/time/shown.ts";
-import { localTimeZone } from "../../../../src/time/time-zone.ts";
+import { timeZoneName } from "../../../../src/time/time-zone.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -40,6 +40,15 @@ const REPORT: Report = {
   staff: [],
   signatures: [],
 };
+
+/** The lines of what happened that `host` shows. */
+function linesIn(host: HTMLElement): readonly Element[] {
+  return [
+    ...host.querySelectorAll(
+      `table[aria-label="${WORDS.happenings}"] tbody > tr`,
+    ),
+  ];
+}
 
 test("signing the report says that it is signed", async () => {
   answerRequests((path) =>
@@ -211,25 +220,32 @@ test("the report tells what was done to several at once in one line, by whom, an
       : CLOSED,
   );
   const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
-  await expect.poll(() => host.querySelector("ol > li")).not.toBeNull();
+  await expect.poll(() => linesIn(host)).not.toHaveLength(0);
 
-  const lines = [...host.querySelectorAll("ol > li")];
-  const said = lines.map((line) => {
-    const [time, text] = line.childNodes;
-    expect(time).toBeInstanceOf(HTMLTimeElement);
-    return line.textContent
-      .slice(
-        (time?.textContent ?? "").length + (text?.textContent ?? "").length,
-      )
-      .replace(EXAMINATIONS.absences.who, " ");
-  });
+  const lines = linesIn(host);
+  const said = lines.map((line) =>
+    [...line.children].map(({ textContent }) =>
+      textContent.replace(EXAMINATIONS.absences.who, " "),
+    ),
+  );
+  /** The minute `minute` as a line shows it. */
+  const at = (minute: string) =>
+    shownTime(`2027-01-11T08:${minute}:00Z`, "en", "minute");
   expect(said).toEqual([
-    "3 people were paused. (Ratna Sari) Ani, Budi, Citra",
-    "2 people were paused. (Dewi Lestari) Ani, Budi",
-    "3 people were given 5 minutes. (Ratna Sari) Ani, Budi, Citra",
-    "Citra was given 10 minutes. (Ratna Sari)",
-    "The examination of Ani was ended, for misconduct. (Ratna Sari)",
-    "The examination was closed while 2 people were still writing. (Dewi Lestari) Budi, Citra",
+    [at("05"), "3 people were paused. Ani, Budi, Citra", "Ratna Sari"],
+    [at("06"), "2 people were paused. Ani, Budi", "Dewi Lestari"],
+    [at("12"), "3 people were given 5 minutes. Ani, Budi, Citra", "Ratna Sari"],
+    [at("12"), "Citra was given 10 minutes.", "Ratna Sari"],
+    [
+      at("13"),
+      "The examination of Ani was ended, for misconduct.",
+      "Ratna Sari",
+    ],
+    [
+      at("14"),
+      "The examination was closed while 2 people were still writing. Budi, Citra",
+      "Dewi Lestari",
+    ],
   ]);
   const [names] = lines[0]?.getElementsByTagName("details") ?? [];
   expect(names?.open).toBe(false);
@@ -256,8 +272,8 @@ test("the report says who closed the examination where nobody was writing", asyn
   );
   const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
   await expect
-    .poll(() => host.querySelector("ol > li")?.textContent)
-    .toContain("The examination was closed. (Dewi Lestari)");
+    .poll(() => linesIn(host)[0]?.textContent)
+    .toContain("The examination was closed.Dewi Lestari");
 });
 
 /** platform/staff-interface/examinations#Breaks read afterwards */
@@ -293,10 +309,8 @@ test("the report says when each break ended and what ended it, and the record ca
   const { host, show } = showScreen(
     <ReportScreen id="exm_1" maySign={false} />,
   );
-  await expect.poll(() => host.querySelectorAll("ol > li").length).toBe(3);
-  const said = [...host.querySelectorAll("ol > li")].map(
-    (item) => item.textContent,
-  );
+  await expect.poll(() => linesIn(host).length).toBe(3);
+  const said = linesIn(host).map((item) => item.textContent);
   expect(said[0]).toContain(
     `Ani took a break. ${WORDS.breakEnd.byCandidate(at)}`,
   );
@@ -320,6 +334,18 @@ test("the report says when each break ended and what ended it, and the record ca
         actor: "kernel",
         occurred_at: "2027-01-11T09:45:00Z",
       },
+      {
+        type: "suspended",
+        reason: "outage",
+        actor: "kernel",
+        occurred_at: "2027-01-11T09:50:00Z",
+      },
+      {
+        type: "resumed",
+        reason: "outage",
+        actor: "kernel",
+        occurred_at: "2027-01-11T09:55:00Z",
+      },
     ],
   };
   answerRequests(() => record);
@@ -334,8 +360,16 @@ test("the report says when each break ended and what ended it, and the record ca
   show(<Shown />);
   await expect
     .poll(() => host.textContent)
-    .toContain(EXAMINATIONS.incidents.breaks.suspended);
-  expect(host.textContent).toContain(EXAMINATIONS.incidents.breaks.resumed);
+    .toContain(EXAMINATIONS.incidents.pauses.break.suspended);
+  const { pauses, types } = EXAMINATIONS.incidents;
+  for (const title of [
+    pauses.break.resumed,
+    pauses.outage.suspended,
+    pauses.outage.resumed,
+  ]) {
+    expect(host.textContent).toContain(title);
+  }
+  expect(host.textContent).not.toContain(types.suspended);
 });
 
 /** The record of Ani's entry and the report, once each tells `happenings`. */
@@ -448,11 +482,9 @@ test("the report says who was refused, apart from who had not started in time", 
       : CLOSED,
   );
   const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
-  await expect.poll(() => host.querySelectorAll("ol > li").length).toBe(2);
+  await expect.poll(() => linesIn(host).length).toBe(2);
 
-  const said = [...host.querySelectorAll("ol > li")].map(
-    (item) => item.textContent,
-  );
+  const said = linesIn(host).map((item) => item.textContent);
   expect(said[0]).toContain("Ani was refused.");
   expect(said[1]).toContain("Ani had not started when admission ended.");
   expect(host.querySelector("tbody tr")?.textContent).toContain(
@@ -635,7 +667,7 @@ test.each([
     const day = shownDate(opens ?? "2027-01-12T01:00:00Z", "en");
     await expect
       .poll(() => host.textContent)
-      .toContain(`${day}, ${localTimeZone()}. `);
+      .toContain(`${day}, ${timeZoneName("en")}. `);
     expect(host.textContent).not.toContain("The last one finished");
   },
 );
@@ -708,7 +740,7 @@ test("the report of a room begins with who did not take it, and is signed for th
     .toBe(WORDS.heading("Bandung 1"));
   expect(asked()).toContain("/v1/examinations/exm_1/report?room=Bandung+1");
   expect(host.textContent).toContain(
-    `${shownDate("2027-01-16T03:04:00Z", "en")}, ${localTimeZone()}. The last one`,
+    `${shownDate("2027-01-16T03:04:00Z", "en")}, ${timeZoneName("en")}. The last one`,
   );
   expect(host.querySelector("h2")?.textContent).toBe("2 of 3 did not take it");
   expect(

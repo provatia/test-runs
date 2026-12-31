@@ -138,7 +138,7 @@ function itemView(
       next_ends_test: false,
     },
     item_state: "interacting",
-    answer_final_once_chosen: false,
+    submission_shows: false,
     submission_mode: "individual",
     validate_responses: false,
     test_feedback: [],
@@ -235,6 +235,9 @@ for (const [token, section, test] of [
     status: timed,
     item: {
       ...view,
+      ...(token === EQUIPPED
+        ? { submission_shows: true, submissions_left: 2 }
+        : {}),
       responses: {
         ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceB" } },
       },
@@ -380,7 +383,8 @@ export const RightToLeft: Story = { args: { direction: "rtl" } };
 
 /**
  * An attempt with time limits, saved answers, and supports, one of them on:
- * the tools, what is saved, and the times stand in one bar.
+ * the tools, what is saved, and the times stand in one bar, and beneath the
+ * question the control that has its answer checked.
  */
 export const Equipped: Story = { args: { token: EQUIPPED, isClockHeld: true } };
 

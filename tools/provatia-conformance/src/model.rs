@@ -18,8 +18,13 @@ use provatia_qti::{modeled, xml};
 use crate::Result;
 use crate::xsd::{DeclaredElement, Entry, Schema};
 
+/// The element of the QTI XSD that includes a file, which `provatia-qti`
+/// rejects: a document holds all of its content itself (`qti/content-model`,
+/// "Documents that include files").
+const INCLUDE: &str = "xi:include";
+
 /// The elements and attributes of `schema` that `roots`, top-level elements,
-/// reach and the model does not read.
+/// reach and the model does not read, but for [`INCLUDE`].
 pub(crate) fn unread<'a>(
     schema: &Schema<'a>,
     roots: &[DeclaredElement<'a>],
@@ -28,6 +33,7 @@ pub(crate) fn unread<'a>(
     for read in read_entries(schema, roots)? {
         entries.remove(&read);
     }
+    entries.remove(&Entry::new(INCLUDE, None));
     Ok(entries)
 }
 
@@ -284,7 +290,7 @@ mod tests {
     ];
 
     /// The elements that hold elements of any name.
-    const HOLDERS_OF_ANY: [&str; 3] = ["qti-custom-interaction", "template", "xi:include"];
+    const HOLDERS_OF_ANY: [&str; 2] = ["qti-custom-interaction", "template"];
 
     /// [`unread`] meets each element in one place the XSD admits it; this
     /// meets it in all of them, and in each place of the content where the
@@ -333,6 +339,7 @@ mod tests {
                 .expect("the children are found")
                 .iter()
                 .map(|child| child.name)
+                .filter(|name| *name != INCLUDE)
                 .collect();
             for (name, element) in &elements {
                 let placed = [path.as_slice(), &[*element]].concat();

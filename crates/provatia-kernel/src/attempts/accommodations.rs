@@ -141,8 +141,8 @@ pub(super) fn unit_additional_time(
             }
             _ => errors.push(Invalid::field(
                 provatia_api::json_pointer(&["additional_seconds", unit]),
-                "the test holds no test part, section, or item reference of this identifier, \
-                 and is not itself one",
+                "neither the test nor a test part, a section, or an item reference of it has this \
+                 identifier",
             )),
         }
     }

@@ -229,7 +229,9 @@ impl<'a> Pages<'a> {
 
     /// The page that runs the player, in the page's language, for the
     /// attempt of `candidate_session_token`, at the kernel `kernel`. The
-    /// candidate session token is in the page, so the page is not stored, and
+    /// browser offers no translation of it, which would give away a test of a
+    /// language, and does not load it again as it is pulled down on a phone.
+    /// The candidate session token is in the page, so the page is not stored, and
     /// its content security policy lets it load scripts from the tool alone and
     /// reach the kernel alone; and, as the player guide states for a host page,
     /// lets the frame of a portable custom interaction, which keeps the page's
@@ -244,7 +246,9 @@ impl<'a> Pages<'a> {
         frame_scripts: &FrameScriptHashes,
     ) -> Response {
         let head = format!(
-            "<script type=\"module\" src=\"{}\"></script>\n\
+            "<meta name=\"google\" content=\"notranslate\">\n\
+             <style>html {{ overscroll-behavior-y: contain; }}</style>\n\
+             <script type=\"module\" src=\"{}\"></script>\n\
              <script type=\"module\" src=\"{}\"></script>\n",
             escape(self.urls.session_end_script.as_str()),
             escape(self.urls.player.as_str())
@@ -843,6 +847,17 @@ mod tests {
                     "If you take it again, the new score replaces the one in the gradebook, even if it is lower.",
                 ],
                 &["See your answers", "Take it again"],
+            ),
+            (
+                Locale::Indonesian,
+                ("open", "responses"),
+                (2, Some(1)),
+                Some(Text::ScoreReplaced),
+                &[
+                    "Anda sudah mengerjakan ini 2 kali. Anda masih boleh mengerjakannya sekali lagi.",
+                    "Jika Anda mengerjakan lagi, skor yang baru menggantikan skor di buku nilai, walaupun lebih rendah.",
+                ],
+                &["Lihat jawaban Anda", "Kerjakan lagi"],
             ),
             (
                 Locale::Indonesian,

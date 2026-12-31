@@ -8,11 +8,7 @@
       "quote": "If a child element is required it must appear (at least once) in the selection."
     }
   ],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
     "seed": 5,
     "expect": {
       "test": {

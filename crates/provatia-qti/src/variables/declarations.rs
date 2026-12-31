@@ -296,7 +296,7 @@ impl OutcomeDeclaration {
     ///     identifier="SCORE" cardinality="single" base-type="float" external-scored="human" normal-maximum="8"/>"#)?;
     /// let score = OutcomeDeclaration::read_tree(&root)?;
     /// let refused = |number| score.out_of_range(&VariableValue::Single(Single::Float(number)));
-    /// assert_eq!(refused(8.0), None);
+    /// assert_eq!((refused(0.0), refused(8.0)), (None, None));
     /// assert_eq!(refused(10.0).as_deref(), Some("10 exceeds the declared maximum 8"));
     /// assert_eq!(refused(-1.0).as_deref(), Some("-1 is below the default minimum 0"));
     /// # Ok::<(), provatia_qti::DocumentError>(())

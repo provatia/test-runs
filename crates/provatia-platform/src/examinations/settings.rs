@@ -78,11 +78,13 @@ provatia_api::named_values! {
     ) {
         /// Nothing of the result.
         Nothing = "nothing",
-        /// The score.
+        /// The outcomes the test declares for candidates, or else its `SCORE`.
         Score = "score",
-        /// The score and their responses.
+        /// These, and a review of the attempt with their responses.
         ScoreAndResponses = "score_and_responses",
-        /// The score, their responses, and the correct responses.
+        /// These, and a review of the attempt with their responses and, from
+        /// when `solutions_shown` says, the correct responses and the
+        /// explanations, where the test lets a review show them.
         ScoreResponsesAndSolutions = "score_responses_and_solutions",
     }
 }
@@ -207,9 +209,6 @@ pub struct ExaminationSettings {
     pub(crate) device_check: DeviceCheck,
     /// Whether a candidate's end waits until every question is answered.
     pub(crate) end_waits_for_answers: bool,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer.
-    pub(crate) answers_final_when_chosen: bool,
     /// The minutes, from 0 to 1,440, that the breaks of one attempt may take
     /// together, for the candidates whose PNP document grants them,
     /// if they are limited.
@@ -306,7 +305,6 @@ impl ExaminationSettings {
             admission: Admission::default(),
             device_check: DeviceCheck::default(),
             end_waits_for_answers: false,
-            answers_final_when_chosen: false,
             break_minutes: None,
             start_code_minutes: None,
             part_schedule: Vec::new(),

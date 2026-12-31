@@ -27,17 +27,19 @@ const SHARED_BROWSER: &str = "skd-cpns/browser: ";
 /// demand's identifier.
 pub(crate) type Verdicts = BTreeMap<String, Recorded>;
 
-/// A verdict, with the runs that show it: a script of the directory `runs`,
-/// by its file; a run in a browser, as `browser: ` and its name; or, on a
-/// demand on admission, such a run of [`SHARED_PROGRAMME`], as
-/// `skd-cpns/browser: ` and its name.
+/// A verdict: the runs that show the demand met, or those that show it unmet
+/// with what they observed. A run is a script of the directory `runs`, by its
+/// file; a run in a browser, as `browser: ` and its name; or, on a demand on
+/// admission, such a run of [`SHARED_PROGRAMME`], as `skd-cpns/browser: ` and
+/// its name.
 #[derive(Debug, Deserialize)]
-#[serde(tag = "verdict", rename_all = "camelCase", deny_unknown_fields)]
+#[serde(
+    untagged,
+    deny_unknown_fields,
+    expecting = "takes a list of the runs that show the demand met, or `runs` and `observed` where it is unmet"
+)]
 pub(crate) enum Recorded {
-    Met {
-        #[serde(deserialize_with = "listed")]
-        runs: Vec<String>,
-    },
+    Met(#[serde(deserialize_with = "listed")] Vec<String>),
     Unmet {
         #[serde(deserialize_with = "listed")]
         runs: Vec<String>,
@@ -50,7 +52,7 @@ pub(crate) enum Recorded {
 impl Recorded {
     fn runs(&self) -> &[String] {
         match self {
-            Self::Met { runs } | Self::Unmet { runs, .. } => runs,
+            Self::Met(runs) | Self::Unmet { runs, .. } => runs,
         }
     }
 }
@@ -131,16 +133,13 @@ pub(crate) fn disagreements(
         for run in scripts.filter(|run| !run.contains(BROWSER)) {
             let problem = match (results.get(run), verdict) {
                 (None, _) => format!("its run {run} was not run"),
-                (Some(Verdict::Pending(reason)), _) => {
-                    format!("its run {run} is pending: {reason}")
-                }
-                (Some(Verdict::Failed(seen)), Recorded::Met { .. }) => {
+                (Some(Verdict::Failed(seen)), Recorded::Met(_)) => {
                     format!("recorded met, and its run {run} failed: {seen}")
                 }
                 (Some(Verdict::Passed), Recorded::Unmet { .. }) => {
                     format!("recorded unmet, and its run {run} passes: the demand is met")
                 }
-                (Some(Verdict::Passed), Recorded::Met { .. })
+                (Some(Verdict::Passed), Recorded::Met(_))
                 | (Some(Verdict::Failed(_)), Recorded::Unmet { .. }) => continue,
             };
             disagreements.push(format!("{path}: /{demand}: {problem}"));
@@ -218,31 +217,22 @@ mod tests {
     }
 
     #[test]
-    fn a_run_that_is_pending_or_was_not_run_bears_out_no_verdict() {
-        let pending = scripts().into_iter();
-        let pending = pending.map(|run| (run, Verdict::Pending("no tests".to_owned())));
-        let said = |what: &str| {
+    fn a_run_that_was_not_run_bears_out_no_verdict() {
+        assert_eq!(
+            disagreements(&programme().read(), &BTreeMap::new()),
             [
-                format!("{PATH}: /recording-plays-once-by-itself: its run recording.json {what}"),
-                format!("{PATH}: /time-limit-of-a-part: its run time-limit.json {what}"),
+                format!(
+                    "{PATH}: /recording-plays-once-by-itself: its run recording.json was not run"
+                ),
+                format!("{PATH}: /time-limit-of-a-part: its run time-limit.json was not run"),
             ]
-        };
-        let programme = programme().read();
-        assert_eq!(
-            disagreements(&programme, &pending.collect()),
-            said("is pending: no tests")
-        );
-        assert_eq!(
-            disagreements(&programme, &BTreeMap::new()),
-            said("was not run")
         );
     }
 
     #[test]
     fn a_run_in_a_browser_is_left_to_the_browser() {
         let mut programme = programme();
-        programme.verdicts["time-limit-of-a-part"]["runs"] =
-            json!(["time-limit.json", "browser: time"]);
+        programme.verdicts["time-limit-of-a-part"] = json!(["time-limit.json", "browser: time"]);
         assert_eq!(
             disagreements(&programme.read(), &results()),
             Vec::<String>::new()
@@ -301,7 +291,7 @@ mod tests {
         let judged = "time-limit-of-a-part";
         let shared = "skd-cpns/browser: refused at the check";
         let mut programme = programme();
-        programme.verdicts[judged]["runs"] = json!(["time-limit.json", shared]);
+        programme.verdicts[judged] = json!(["time-limit.json", shared]);
         let mut demands = demands();
         assert_eq!(
             problems(&programme.read(), &demands, &scripts()),
@@ -335,14 +325,16 @@ mod tests {
                 .programme()
                 .expect_err("it is refused")
                 .to_string(),
-            format!("{PATH}: /recording-plays-once-by-itself: missing field `observed`")
+            format!(
+                "{PATH}: /recording-plays-once-by-itself: takes a list of the runs that show the demand met, or `runs` and `observed` where it is unmet"
+            )
         );
     }
 
     #[test]
     fn verdicts_on_demands_the_sheets_do_not_make_and_runs_that_are_missing_are_named() {
         let mut programme = programme();
-        programme.verdicts["volume-control"] = json!({ "verdict": "met", "runs": ["volume.json"] });
+        programme.verdicts["volume-control"] = json!(["volume.json"]);
         let mut demands = demands();
         demands.insert(
             "volume-control".to_owned(),

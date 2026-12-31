@@ -2,7 +2,7 @@ import "../../../../../src/screens/examinations/examinations.css";
 
 import type { ResultsOfEntry, Scope } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
@@ -19,6 +19,7 @@ import {
   heldAnswer,
   press,
   refused,
+  savedFiles,
   settle,
   shownButton,
   showScreen,
@@ -91,6 +92,7 @@ const CLOSED = {
 const RELEASED = {
   releasable: 0,
   releasable_entries: [],
+  releasable_with_incidents: [],
   not_final: 0,
   released: 1,
   results: 1,
@@ -122,12 +124,12 @@ test("an entry's results list each of its score reports with its number, its sta
   expect(reports()).toEqual([
     WORDS.reportWithdrawn(
       "7K3M 9QX2 T4HW 8RNC",
-      shownMoment("2027-02-03T08:00:30Z", "en", false),
-      shownMoment("2027-02-03T10:00:00Z", "en", false),
+      shownMoment("2027-02-03T08:00:30Z", "en"),
+      shownMoment("2027-02-03T10:00:00Z", "en"),
     ),
     WORDS.reportIssued(
       "4PQR 8MZ3 K7WD 2HXT",
-      shownMoment("2027-02-03T10:00:20Z", "en", false),
+      shownMoment("2027-02-03T10:00:20Z", "en"),
     ),
   ]);
 });
@@ -167,6 +169,7 @@ test("the results of an examination that ranks show the score that ranks beside 
           value: {
             base: standardised === null ? null : { float: standardised },
           },
+          minimum: 200,
           maximum: 1000,
         },
       ],
@@ -201,8 +204,8 @@ test("the results of an examination that ranks show the score that ranks beside 
   await expect
     .poll(byCohort.scores)
     .toEqual([
-      WORDS.score(WORDS.scoreOf("612.4", "1,000")),
-      WORDS.score(WORDS.scoreOf("480.2", "1,000")),
+      WORDS.score(WORDS.scoreOnScale("612.4", "200", "1,000")),
+      WORDS.score(WORDS.scoreOnScale("480.2", "200", "1,000")),
       WORDS.score(WORDS.noValue),
     ]);
   byCohort.show(null);
@@ -353,6 +356,129 @@ test("a release of a result that is not final any more says that none was releas
     .toBe(WORDS.notFinal);
 });
 
+/** platform/staff-interface/results#Candidate under investigation held back */
+test("a release of some begins with everyone, and says of whom something was written down", async () => {
+  const [attempt] = CORRECTED.attempts;
+  const entries = ["Ani", "Budi", "Citra"].map((name) => ({
+    ...CORRECTED,
+    entry: `ent_${name}`,
+    name,
+    attempts: [{ ...attempt, attempt: `att_${name}` }],
+  }));
+  const released: unknown[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      released.push(body);
+      return { released: ["ent_Ani", "ent_Citra"] };
+    }
+    return path.endsWith("/results")
+      ? { data: entries }
+      : path.endsWith("/release")
+        ? {
+            ...RELEASED,
+            releasable: 3,
+            releasable_entries: entries.map(({ entry }) => entry),
+            releasable_with_incidents: ["ent_Budi"],
+            released: 0,
+            results: 3,
+          }
+        : CLOSED;
+  });
+  const { host } = showScreen(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release"]}
+    />,
+  );
+  await expect.poll(() => host.textContent).toContain(WORDS.hasIncident);
+  const noted = [...host.querySelectorAll("li")].filter((row) =>
+    row.textContent.includes(WORDS.hasIncident),
+  );
+  expect(noted.map((row) => row.querySelector("a")?.textContent)).toEqual([
+    "Budi",
+  ]);
+  const asked = () => document.querySelector("[role=alertdialog]")?.textContent;
+  press(await shownButton(host, WORDS.release(3)));
+  await expect.poll(asked).toContain(WORDS.releaseConsequences(0, 1));
+  await userEvent.keyboard("{Escape}");
+
+  press(buttonOf(host, ENGLISH.more));
+  await page.getByRole("button", { name: WORDS.releaseSome }).click();
+  await page.getByRole("checkbox", { name: WORDS.choose("Budi") }).click();
+  press(await shownButton(host, WORDS.release(2)));
+  await expect.poll(asked).toContain(WORDS.releaseConsequences(1, 0));
+  settle();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: WORDS.release(2) })
+    .click();
+  await expect
+    .poll(() => released)
+    .toEqual([JSON.stringify({ entries: ["ent_Ani", "ent_Citra"] })]);
+});
+
+/** platform/staff-interface/results#Release cut off half-way */
+test("a release of some that is cut off half-way is repeated for the rest of them, and never for the one held back", async () => {
+  const entries = Array.from({ length: 1_002 }, (_, at) => `ent_${String(at)}`);
+  const [heldBack = "", ...others] = entries;
+  let released: string[] = [];
+  const asked: string[][] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      const { entries: part } = JSON.parse(body) as { entries: string[] };
+      asked.push(part);
+      if (asked.length === 2) {
+        return refused(503, "temporarily_unavailable");
+      }
+      released = [...released, ...part];
+      return { released: part };
+    }
+    const left = entries.filter((entry) => !released.includes(entry));
+    return path.endsWith("/results")
+      ? { data: [{ ...CORRECTED, entry: heldBack }] }
+      : path.endsWith("/release")
+        ? {
+            ...RELEASED,
+            releasable: left.length,
+            releasable_entries: left,
+            released: released.length,
+            results: entries.length,
+          }
+        : CLOSED;
+  });
+  const { host } = showScreen(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release"]}
+    />,
+  );
+  const release = async (count: number) => {
+    press(await shownButton(host, WORDS.release(count)));
+    const dialog = page.getByRole("alertdialog");
+    await expect.element(dialog).toBeVisible();
+    settle();
+    await dialog.getByRole("button", { name: WORDS.release(count) }).click();
+  };
+  press(await shownButton(host, ENGLISH.more));
+  await page.getByRole("button", { name: WORDS.releaseSome }).click();
+  const choice = page.getByRole("checkbox");
+  await choice.click();
+  await release(others.length);
+  await expect.poll(() => asked).toHaveLength(2);
+
+  await release(1);
+
+  await expect.poll(() => asked).toHaveLength(3);
+  expect(asked).toEqual([
+    others.slice(0, 1_000),
+    others.slice(1_000),
+    others.slice(1_000),
+  ]);
+  // Once all of them are released, whoever was held back is left.
+  await shownButton(host, WORDS.release(1));
+  await expect.element(choice).not.toBeInTheDocument();
+});
+
 /** platform/staff-interface/results#Section cut short */
 test("a result whose section the CAT engine's failure cut short says so in the list, and names the section where it is read", async () => {
   const [attempt] = CORRECTED.attempts;
@@ -400,6 +526,7 @@ test("a result whose section the CAT engine's failure cut short says so in the l
   await expect.poll(said).toBeDefined();
   expect(said()?.checkVisibility({ visibilityProperty: true })).toBe(false);
   await outline.give({
+    outcomes: [],
     parts: [{ sections: [{ identifier: "S1", title: "Planets" }] }],
   });
   await expect.poll(() => said()?.textContent).toBe(WORDS.cutShort("Planets"));
@@ -663,6 +790,7 @@ const answersSaid = (host: HTMLElement) =>
 
 /**
  * platform/staff-interface/results#Points that add up
+ * platform/staff-interface/results#Pairs that a candidate left out
  * platform/staff-interface/results#Results role before the close
  */
 test("a result says of each question the answer, the right one, and the points, of one never opened too", async () => {
@@ -698,6 +826,12 @@ test("a result says of each question the answer, the right one, and the points, 
       chosen_labels: undefined,
       correct_labels: undefined,
     }),
+    question(7, {
+      chosen_labels: undefined,
+      correct_labels: undefined,
+      responses: { RESPONSE: { list: null } },
+      correct_responses: { RESPONSE: { list: { pair: [["A", "B"]] } } },
+    }),
   ];
   const host = resultShown({ items }, ["results:read", "results:release"]);
 
@@ -710,9 +844,10 @@ test("a result says of each question the answer, the right one, and the points, 
       "Question 4 Answered Venus. Mars is right. 0 of 5",
       "Question 5 Right. 5 of 5",
       "Question 6 Never opened. 0 of 5",
+      "Question 7 Not answered. 0 of 5",
     ]);
   expect(host.textContent).toContain(
-    "2 of 6 right. 1 was never opened, worth 5 points.",
+    "2 of 7 right. 1 was never opened, worth 5 points.",
   );
   expect(host.textContent).not.toContain(WORDS.answersAfterClose);
 
@@ -901,6 +1036,101 @@ test("a result says first what its candidate reads, and changes a score from out
   );
 });
 
+/** platform/staff-interface/results#Test of one section that nobody named */
+test("a score that is another over again is left out, and one of a section is called by its title", async () => {
+  const score = (identifier: string, value: number) => ({
+    identifier,
+    value: { base: { float: value } },
+    maximum: 20,
+  });
+  const outcomes = [
+    score("SCORE", 12),
+    score("P1", 12),
+    score("S1", 5),
+    score("S2", 7),
+  ];
+  const sections = ["Reading", "Listening"].map((title, place) => ({
+    identifier: `S${String(place + 1)}`,
+    title,
+  }));
+  const linesOf = (scopes: readonly Scope[]) => {
+    answerRequests((path) =>
+      path.startsWith("/v1/attempts/")
+        ? { ...CORRECTED.attempts[0], ...RESULT, outcomes }
+        : path.startsWith("/v1/tests/")
+          ? {
+              outcomes,
+              parts: [{ identifier: "P1", title: "P1", sections }],
+            }
+          : CLOSED,
+    );
+    const { host } = showScreen(
+      <AttemptResult examination="exm_1" id="att_1" scopes={scopes} />,
+    );
+    return () =>
+      [...host.querySelectorAll("section:last-of-type .provatia-row")].map(
+        (row) => row.textContent,
+      );
+  };
+  const reader = ["results:read", "examinations:read"] as const;
+  const of = (value: number) => WORDS.scoreOf(String(value), "20");
+
+  await expect
+    .poll(linesOf([...reader, "content:read"]))
+    .toEqual([
+      `${WORDS.total}${of(12)}`,
+      `Reading${of(5)}`,
+      `Listening${of(7)}`,
+    ]);
+  // Whoever may not read the test sees each as the result has it.
+  await expect
+    .poll(linesOf(reader))
+    .toEqual([
+      `${WORDS.total}${of(12)}`,
+      `P1${of(12)}`,
+      `S1${of(5)}`,
+      `S2${of(7)}`,
+    ]);
+});
+
+/** platform/staff-interface/results#Points beside a score out of 100 */
+test("the points of a test of one section stand once beside a total out of 100", async () => {
+  const outcomes = [
+    ["SCORE", 74.29, 100],
+    ["P1", 26, 35],
+    ["S1", 26, 35],
+  ].map(([identifier, value, maximum]) => ({
+    identifier,
+    value: { base: { float: value } },
+    maximum,
+  }));
+  const sections = [{ identifier: "S1", title: "Kimia" }];
+  answerRequests((path) =>
+    path.startsWith("/v1/attempts/")
+      ? { ...CORRECTED.attempts[0], ...RESULT, outcomes }
+      : path.startsWith("/v1/tests/")
+        ? { outcomes, parts: [{ identifier: "P1", title: "Kimia", sections }] }
+        : CLOSED,
+  );
+  const { host } = showScreen(
+    <AttemptResult
+      examination="exm_1"
+      id="att_1"
+      scopes={["results:read", "examinations:read", "content:read"]}
+    />,
+  );
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll("section:last-of-type .provatia-row")].map(
+        (row) => row.textContent,
+      ),
+    )
+    .toEqual([
+      `${WORDS.total}${WORDS.scoreOf("74.29", "100")}`,
+      `Kimia${WORDS.scoreOf("26", "35")}`,
+    ]);
+});
+
 /** platform/staff-interface/results#Ability from before a corrected key */
 test("an ability that a rescoring left says so, and to who may change it, what to do", async () => {
   const ability = { identifier: "THETA", label: "Ability" };
@@ -980,6 +1210,8 @@ test("a score nobody gave, one that counts it, and a question not scored yet wai
     .poll(() => othersOf(cancelled))
     .toBe(`${WORDS.otherScores}LEVELNoneNILAI_AKHIRNoneNilai SKDNone`);
   expect(cancelled.textContent).not.toContain(WORDS.engine.heading);
+  expect(cancelled.textContent).toContain(WORDS.neverReleased);
+  expect(cancelled.textContent).not.toContain(WORDS.candidateReads);
 });
 
 /** platform/staff-interface/results#Score of an earlier stage */
@@ -1027,6 +1259,18 @@ test("a result leads to the screen of its candidate to enter a score from elsewh
     .poll(() => wayFrom(given, WORDS.engine.changeOf("Nilai SKD")))
     .toBe(screen);
   expect(given.textContent).not.toContain(WORDS.engine.heading);
+
+  // A result that waits for its cohort scores does not show a score that its
+  // entry holds.
+  const computed = resultShown(
+    { entry: "ent_1", status: "awaiting_cohort_scores", outcomes: [skd] },
+    scopes,
+    examination,
+  );
+  await expect
+    .poll(() => computed.textContent)
+    .toContain(`Nilai SKD${WORDS.awaited}`);
+  expect(computed.textContent).not.toContain(WORDS.engine.heading);
 });
 
 /** platform/staff-interface/results#Result opened while its examination is rescored */
@@ -1036,13 +1280,7 @@ test("the result of an attempt says how far a rescoring is, and shows what it ch
     vi.useRealTimers();
   });
   let isRescored = false;
-  const result = {
-    ...CORRECTED.attempts[0],
-    ...RESULT,
-    candidate_outcomes: [
-      { identifier: "SCORE", value: { base: { float: 1 } } },
-    ],
-  };
+  const result = { ...CORRECTED.attempts[0], ...RESULT };
   answerRequests((path) =>
     path.startsWith("/v1/attempts/")
       ? isRescored
@@ -1053,7 +1291,11 @@ test("the result of an attempt says how far a rescoring is, and shows what it ch
             ],
             rank: { rank: 7, ranked: 9 },
           }
-        : result
+        : {
+            ...result,
+            status: "awaiting_rescoring",
+            candidate_outcomes: [{ identifier: "SCORE" }],
+          }
       : {
           ...CLOSED,
           rank: { shown_to_candidates: true },
@@ -1080,7 +1322,9 @@ test("the result of an attempt says how far a rescoring is, and shows what it ch
     host.querySelector("p[role=status]"),
     host.querySelector("section"),
   ];
-  expect(scores?.textContent).toContain(`${WORDS.total}1`);
+  expect(status?.textContent).toContain(WORDS.untilRescored);
+  expect(scores?.textContent).toContain(`${WORDS.total}${WORDS.awaited}`);
+  expect(host.textContent).toContain(WORDS.statuses.awaiting_rescoring);
   expect(status?.compareDocumentPosition(scores ?? host)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
@@ -1136,7 +1380,7 @@ test("the results are read again once a rescoring has ended for the assessment p
   };
   await vi.advanceTimersByTimeAsync(2000);
   await vi.waitFor(() => {
-    expect(host.textContent).toContain(WORDS.rescoringEnds);
+    expect(host.textContent).toContain(WORDS.isRescored);
   });
   expect(counted()).toBe(1);
 
@@ -1267,8 +1511,100 @@ test("the download says that standardised scores compare within one examination,
   expect(await more("irt_2pl")).not.toContain(said);
 });
 
+/** platform/staff-interface/examinations#Results of two subjects */
+test("the results of each examination are saved under its title", async () => {
+  const saved = savedFiles();
+  const subjects = ["Mathematics XI, mid-term", "Physics XI, mid-term"];
+  for (const [index, title] of subjects.entries()) {
+    answerRequests((path) =>
+      path.includes("/results/export")
+        ? new Response("reference,name\n0041,Ani\n")
+        : path.endsWith("/results/answers")
+          ? new Response("reference,name\n")
+          : path.endsWith("/results")
+            ? { data: [CORRECTED] }
+            : path.endsWith("/release")
+              ? RELEASED
+              : { ...CLOSED, title },
+    );
+    const { host } = showScreen(
+      <ExaminationResults
+        id={`exm_${String(index)}`}
+        scopes={["results:read"]}
+      />,
+    );
+    (await shownButton(host, ENGLISH.more)).click();
+    (await shownButton(host, WORDS.export)).click();
+    await expect.poll(() => saved).toHaveLength(index + 1);
+  }
+  expect(saved.map(({ name }) => name)).toEqual(
+    subjects.map((title) => `results ${title}.xlsx`),
+  );
+});
+
+/** platform/staff-interface/results#More answers than a workbook takes */
+test("a workbook that takes no more answers says so, and the answers are saved as a table of their own", async () => {
+  const saved = savedFiles();
+  // A longer file than Chromium has a string for, of one row told of as many.
+  const table = new Blob(["reference,name\n"]);
+  Object.defineProperty(table, "size", { value: 536_870_889 });
+  const answered = new Response();
+  Object.defineProperty(answered, "blob", {
+    value: () => Promise.resolve(table),
+  });
+  answerRequests((path) =>
+    path.includes("/results/export")
+      ? new Response("reference,name\n0041,Ani\n")
+      : path.endsWith("/results/answers")
+        ? answered
+        : path.endsWith("/results")
+          ? { data: [CORRECTED] }
+          : path.endsWith("/release")
+            ? RELEASED
+            : CLOSED,
+  );
+  const { host } = showScreen(
+    <ExaminationResults id="exm_1" scopes={["results:read"]} />,
+  );
+  (await shownButton(host, ENGLISH.more)).click();
+  (await shownButton(host, WORDS.export)).click();
+  await expect.poll(() => host.textContent).toContain(WORDS.withoutAnswers);
+  (await shownButton(host, WORDS.downloadAnswers)).click();
+
+  await expect
+    .poll(() => saved.map(({ name }) => name))
+    .toEqual([`results ${CLOSED.title}.xlsx`, `Answers ${CLOSED.title}.csv`]);
+});
+
+/** platform/staff-interface/results#Answers that cannot be given */
+test("the results are saved without the answers where these are refused, and the page says so", async () => {
+  const saved = savedFiles();
+  answerRequests((path) =>
+    path.includes("/results/export")
+      ? new Response("reference,name\n0041,Ani\n")
+      : path.endsWith("/results/answers")
+        ? new Response(null, { status: 500 })
+        : path.endsWith("/results")
+          ? { data: [CORRECTED] }
+          : path.endsWith("/release")
+            ? RELEASED
+            : CLOSED,
+  );
+  const { host } = showScreen(
+    <ExaminationResults id="exm_1" scopes={["results:read"]} />,
+  );
+  (await shownButton(host, ENGLISH.more)).click();
+  (await shownButton(host, WORDS.export)).click();
+
+  await expect.poll(() => host.textContent).toContain(WORDS.withoutAnswers);
+  await expect
+    .poll(() => saved.map(({ name }) => name))
+    .toEqual([`results ${CLOSED.title}.xlsx`]);
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
 /** platform/staff-interface/results#Reports of one room */
-test("the score reports of the room chosen are saved as one file", async () => {
+test("the score reports of the room chosen are saved as one file, named after the examination and the room", async () => {
   const words = EXAMINATIONS_IN_INDONESIAN.results;
   const asked: unknown[] = [];
   let examination: object = {
@@ -1287,12 +1623,7 @@ test("the score reports of the room chosen are saved as one file", async () => {
         ? RELEASED
         : examination;
   });
-  const saved: string[] = [];
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    saved.push(this.download);
-  });
+  const saved = savedFiles();
   const more = async () => {
     const { host } = showScreen(
       <LocaleContext value={{ language: "id", strings: INDONESIAN }}>
@@ -1308,7 +1639,9 @@ test("the score reports of the room chosen are saved as one file", async () => {
   await page.getByLabelText(words.reportsOf).selectOptions("Lab 2");
   (await shownButton(host, words.downloadReports)).click();
 
-  await expect.poll(() => saved).toEqual(["laporan skor Lab 2.pdf"]);
+  await expect
+    .poll(() => saved.map(({ name }) => name))
+    .toEqual([`laporan skor ${CLOSED.title} Lab 2.pdf`]);
   expect(asked).toEqual([
     { language: "id", time_zone: localTimeZone(), room: "Lab 2" },
   ]);
@@ -1316,33 +1649,4 @@ test("the score reports of the room chosen are saved as one file", async () => {
 
   examination = { ...CLOSED, score_reports: false };
   expect((await more()).textContent).not.toContain(words.downloadReports);
-});
-
-/** platform/staff-interface/results#Download chosen */
-test("the download as QTI says how many results it holds, and that it names nobody", async () => {
-  const shownTo = async (scopes: readonly Scope[], results: number) => {
-    answerRequests((path) =>
-      path.endsWith("/results")
-        ? { data: [CORRECTED] }
-        : path.endsWith("/release")
-          ? { ...RELEASED, results }
-          : CLOSED,
-    );
-    const { host } = showScreen(
-      <ExaminationResults id="exm_1" scopes={scopes} />,
-    );
-    await expect.poll(() => host.textContent).toContain(CORRECTED.name);
-    buttonOf(host, ENGLISH.more).click();
-    const more = host.querySelector("[popover]");
-    await expect.poll(() => more?.textContent).toContain(WORDS.export);
-    return more?.textContent;
-  };
-  const both: readonly Scope[] = ["results:read", "content:read"];
-  const whole = await shownTo(both, 12);
-  expect(whole).toContain(WORDS.exportDocuments(12));
-  expect(whole).toContain(WORDS.documentsPurpose);
-  expect(await shownTo(["results:read"], 1)).toContain(
-    WORDS.documentsPurposeWithoutAnswers,
-  );
-  expect(await shownTo(both, 0)).not.toContain(WORDS.documentsPurpose);
 });

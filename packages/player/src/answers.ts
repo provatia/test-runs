@@ -32,6 +32,12 @@ function valuesIn(value: QtiValue): number {
 /** The markup last read, and the kind of the interaction of each response. */
 let read: { markup: string; kinds: ReadonlyMap<string, string> } | undefined;
 
+/** The kinds of interaction that ask nothing of the candidate by themselves. */
+const BESIDE_A_QUESTION: ReadonlySet<string | undefined> = new Set([
+  "media",
+  "end-attempt",
+]);
+
 /** The kind of the interaction each response of `markup` is bound to. */
 function interactionKinds(markup: string): ReadonlyMap<string, string> {
   if (read?.markup !== markup) {
@@ -50,13 +56,21 @@ function interactionKinds(markup: string): ReadonlyMap<string, string> {
   return read.kinds;
 }
 
+/** Whether the item `markup` holds an interaction that asks for an answer. */
+export function asksForAnswer(markup: string): boolean {
+  return [...interactionKinds(markup).values()].some(
+    (kind) => !BESIDE_A_QUESTION.has(kind),
+  );
+}
+
 /**
  * Whether the candidate has answered the question on screen: as the kernel said
  * with the item, or by a response given since that it has not refused. One that
  * holds the default its author gave it, or is not touched, is no answer, and
- * nor is the count of plays of a recording in an item that holds an interaction
- * of another kind (interpretation INT-100 of the conformance suite). Of a
- * question that may not be reviewed, the kernel gives no response.
+ * nor is the count of plays of a recording or a hint asked for in an item that
+ * holds an interaction of another kind (interpretation INT-100 of the
+ * conformance suite). Of a question that may not be reviewed, the kernel gives
+ * no response.
  */
 function isAnswered({ item, responses, saves }: Snapshot): boolean {
   if (item === undefined) {
@@ -67,10 +81,10 @@ function isAnswered({ item, responses, saves }: Snapshot): boolean {
     return wasAnswered;
   }
   const kinds = interactionKinds(item.markup);
-  const isMediaAlone = [...kinds.values()].every((kind) => kind === "media");
+  const asks = asksForAnswer(item.markup);
   return (Object.entries(responses) as [ResponseId, QtiValue][]).some(
     ([response, value]) =>
-      (isMediaAlone || kinds.get(response) !== "media") &&
+      !(asks && BESIDE_A_QUESTION.has(kinds.get(response))) &&
       valuesIn(value) > 0 &&
       (wasAnswered ||
         // A play is counted in its response, and given in no save.
@@ -143,7 +157,7 @@ export function questionsAnswered(
   if (isAnswered(snapshot)) {
     for (const [response, kind] of interactionKinds(item.markup)) {
       const value = responses[response as ResponseId];
-      if (kind !== "media" && kind !== "end-attempt" && value !== undefined) {
+      if (!BESIDE_A_QUESTION.has(kind) && value !== undefined) {
         values += valuesIn(value);
       }
     }

@@ -1,266 +1,134 @@
-//! The check of fixtures against the JSON Schema of their format.
+//! The check of the format of the fixtures: of a rendering fixture against its
+//! JSON Schema, and of what a runtime or a package fixture says of itself.
+//! What runs the fixture reads the rest of it.
 
-use std::collections::HashMap;
-use std::collections::hash_map::Entry;
 use std::path::Path;
 
-use jsonschema::Validator;
-use serde_json::Value;
+use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 use super::Fixture;
 use crate::Result;
 
-/// The file of the definitions the fixture formats share.
-const DEFINITIONS_SCHEMA: &str = "fixture-definitions.schema.json";
-
-/// The URI under which the shared definitions are registered.
-const DEFINITIONS_URI: &str = "json-schema:///fixture-definitions.schema.json";
-
-/// The JSON Schema of a fixture format.
-struct Format {
-    validator: Validator,
+/// The members of a runtime or a package fixture.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(dead_code, reason = "to read them is the check")]
+struct Members {
+    title: String,
+    sources: Vec<Source>,
+    #[serde(default)]
+    features: Vec<String>,
+    #[serde(default)]
+    interpretations: Vec<String>,
+    #[serde(default)]
+    scenarios: Vec<String>,
+    session: Option<IgnoredAny>,
+    steps: Option<IgnoredAny>,
+    expect: Option<IgnoredAny>,
 }
 
-impl Format {
-    /// The format whose JSON Schema is `schema`, which may refer to the
-    /// definitions of `definitions`, the schema
-    /// `fixture-definitions.schema.json` beside it, by a reference relative to
-    /// its own location.
-    fn new(schema: &Value, definitions: &Value) -> Result<Self> {
-        // A schema without an `$id` has the base URI `json-schema:///`, so a
-        // relative reference to `fixture-definitions.schema.json` resolves to
-        // this URI.
-        let registry = jsonschema::Registry::new()
-            .add(DEFINITIONS_URI, definitions)?
-            .prepare()?;
-        let validator = jsonschema::options()
-            .with_registry(&registry)
-            .build(schema)
-            .map_err(|error| error.to_string())?;
-        Ok(Self { validator })
-    }
-
-    /// Each way a fixture departs from the format, as the location in the
-    /// fixture followed by the reason.
-    fn violations(&self, document: &Value) -> Vec<String> {
-        self.validator
-            .iter_errors(document)
-            .map(|error| {
-                let location = error.instance_path().to_string();
-                let location = if location.is_empty() { "/" } else { &location };
-                format!("{location}: {error}")
-            })
-            .collect()
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(dead_code, reason = "to read them is the check")]
+struct Source {
+    document: String,
+    section: String,
+    quote: Option<String>,
 }
 
-/// Each way one of `fixtures` violates the schema of its kind, which is the
-/// first component of its identifier: a `runtime/...` fixture that of
-/// `<schemas>/runtime-fixture.schema.json`.
-pub(crate) fn problems(fixtures: &[Fixture], schemas: &Path) -> Result<Vec<String>> {
-    let definitions = crate::read_json(&schemas.join(DEFINITIONS_SCHEMA))?;
-    let mut formats: HashMap<String, Format> = HashMap::new();
-    let mut problems = Vec::new();
-    for fixture in fixtures {
-        let kind = fixture.id.kind();
-        let format = match formats.entry(kind.to_owned()) {
-            Entry::Occupied(entry) => entry.into_mut(),
-            Entry::Vacant(entry) => {
-                let schema = schemas.join(format!("{kind}-fixture.schema.json"));
-                let schema = crate::read_json(&schema)?;
-                entry.insert(Format::new(&schema, &definitions)?)
-            }
-        };
-        problems.extend(
-            format
-                .violations(&fixture.document)
-                .into_iter()
-                .map(|violation| format!("{}: {violation}", fixture.id)),
-        );
-    }
-    Ok(problems)
+/// Each way a rendering fixture of `fixtures` violates the JSON Schema at
+/// `schema`, with the place in the fixture, and the first member of each other
+/// fixture that is missing, misspelt, or of another type.
+pub(crate) fn problems(fixtures: &[Fixture], schema: &Path) -> Result<Vec<String>> {
+    let schema = crate::read_json(schema)?;
+    let format = jsonschema::validator_for(&schema).map_err(|error| error.to_string())?;
+    let (rendering, others): (Vec<_>, Vec<_>) =
+        (fixtures.iter()).partition(|it| it.id.kind() == "rendering");
+    let problems = rendering.into_iter().flat_map(|fixture| {
+        format
+            .iter_errors(&fixture.document)
+            .map(|error| format!("{}: {}: {error}", fixture.id, error.instance_path()))
+    });
+    let unread = others.into_iter().filter_map(|fixture| {
+        let error = Members::deserialize(&fixture.document).err()?;
+        Some(format!("{}: {error}", fixture.id))
+    });
+    Ok(problems.chain(unread).collect())
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
-    use crate::test_material::Scratch;
-    use crate::{fixtures, test_material};
+    use crate::fixtures::FixtureId;
 
-    const RUNTIME_SCHEMA: &str =
-        include_str!("../../../../conformance/schemas/runtime-fixture.schema.json");
-    const DEFINITIONS: &str =
-        include_str!("../../../../conformance/schemas/fixture-definitions.schema.json");
-
-    fn runtime_format() -> Format {
-        let [schema, definitions] =
-            [RUNTIME_SCHEMA, DEFINITIONS].map(|text| serde_json::from_str(text).expect("JSON"));
-        Format::new(&schema, &definitions).expect("the schema compiles")
+    #[test]
+    fn a_misspelt_observation_of_a_rendering_fixture_is_named() {
+        let fixture = |id: &str, observation: &str| Fixture {
+            id: FixtureId::new(id),
+            directory: "unused".into(),
+            document: json!({
+                "title": "A word is highlighted",
+                "sources": [],
+                "subject": { "item": "item.xml" },
+                "expect": { "shown": [{ "text": "moon", observation: "yellow" }] },
+            }),
+        };
+        let schema = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../conformance/schemas/rendering-fixture.schema.json");
+        let fixtures = [
+            fixture("rendering/highlight", "highlight"),
+            fixture("rendering/misspelt", "hilight"),
+        ];
+        let problems = problems(&fixtures, &schema).expect("the schema compiles");
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].starts_with("rendering/misspelt: /expect/shown/0: "));
     }
 
-    /// The location of each violation in the fixture.
-    fn locations(violations: &[String]) -> Vec<&str> {
-        violations
-            .iter()
-            .map(|violation| {
-                violation
-                    .split_once(": ")
-                    .map_or("", |(location, _)| location)
-            })
-            .collect()
-    }
-
-    /// The problems of a conformance directory whose runtime fixtures are
-    /// `documents`, by name.
-    fn checked(documents: &[(&str, Value)]) -> Vec<String> {
-        let root = Scratch::new();
-        for (name, document) in documents {
-            root.write(
-                &format!("fixtures/runtime/{name}/fixture.json"),
-                &document.to_string(),
+    #[test]
+    fn a_missing_or_misspelt_member_of_another_fixture_is_named() {
+        let source = json!({ "document": "A", "section": "1", "quote": "a word" });
+        let whole = json!({ "title": "A", "sources": [source], "features": ["P-4"], "expect": {} });
+        let without = |member: &str, misspelt: Option<&str>| {
+            let mut document = whole.clone();
+            let object = match member {
+                "quote" => &mut document["sources"][0],
+                _ => &mut document,
+            };
+            let object = object.as_object_mut().expect("an object");
+            let value = object.remove(member).expect("the member");
+            object.extend(misspelt.map(|name| (name.to_owned(), value)));
+            document
+        };
+        let named = |document| {
+            let fixture = Fixture {
+                id: FixtureId::new("package/moon"),
+                directory: "unused".into(),
+                document,
+            };
+            let schema = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../conformance/schemas/rendering-fixture.schema.json");
+            problems(&[fixture], &schema)
+                .expect("the schema compiles")
+                .concat()
+        };
+        assert_eq!(named(whole.clone()), "");
+        for (document, problem) in [
+            (without("title", None), "missing field `title`"),
+            (without("sources", None), "missing field `sources`"),
+            (
+                without("features", Some("featurs")),
+                "unknown field `featurs`",
+            ),
+            (without("quote", Some("quot")), "unknown field `quot`"),
+        ] {
+            let named = named(document);
+            assert!(
+                named.starts_with(&format!("package/moon: {problem}")),
+                "{named}"
             );
         }
-        root.write("schemas/runtime-fixture.schema.json", RUNTIME_SCHEMA);
-        root.write(&format!("schemas/{DEFINITIONS_SCHEMA}"), DEFINITIONS);
-        problems(
-            &fixtures::discover(&root.path().join("fixtures")).expect("the fixtures are found"),
-            &root.path().join("schemas"),
-        )
-        .expect("the schemas compile")
-    }
-
-    #[test]
-    fn the_sample_fixture_matches_the_format() {
-        assert_eq!(
-            runtime_format().violations(&test_material::example()),
-            Vec::<String>::new()
-        );
-    }
-
-    /// qti/conformance-suite#Fixture without a citation
-    #[test]
-    fn a_fixture_without_a_document_and_a_section_is_named() {
-        let mut without_sources = test_material::example();
-        without_sources
-            .as_object_mut()
-            .expect("the fixture is an object")
-            .remove("sources");
-        let mut empty = test_material::example();
-        empty["sources"] = serde_json::json!([]);
-        let mut blank = test_material::example();
-        blank["sources"] =
-            serde_json::json!([{ "document": "QTI 3 Beginner's Guide", "section": " " }]);
-        let mut unnamed = test_material::example();
-        unnamed["sources"] = serde_json::json!([{ "section": "2" }]);
-        let problems = checked(&[
-            ("without-sources", without_sources),
-            ("empty", empty),
-            ("blank", blank),
-            ("unnamed", unnamed),
-        ]);
-        let named: Vec<&str> = problems
-            .iter()
-            .map(|problem| problem.split_once(": /").map_or("", |(fixture, _)| fixture))
-            .collect();
-        assert_eq!(
-            named,
-            [
-                "runtime/blank",
-                "runtime/empty",
-                "runtime/unnamed",
-                "runtime/without-sources"
-            ],
-            "{problems:?}"
-        );
-    }
-
-    #[test]
-    fn malformed_steps_are_located() {
-        let format = runtime_format();
-        let mut fixture = test_material::example();
-        fixture["steps"][0]["at"] = "yesterday".into();
-        assert_eq!(locations(&format.violations(&fixture)), ["/steps/0/at"]);
-
-        let mut fixture = test_material::example();
-        fixture["steps"][1]["input"] = serde_json::json!({ "type": "respond" });
-        assert_eq!(locations(&format.violations(&fixture)), ["/steps/1/input"]);
-
-        let mut fixture = test_material::example();
-        fixture["steps"][0]["input"] = serde_json::json!({ "type": "jump" });
-        assert_eq!(
-            locations(&format.violations(&fixture)),
-            ["/steps/0/input/type"]
-        );
-    }
-
-    #[test]
-    fn a_fixture_whose_session_is_rejected_has_no_steps_and_reports_nothing() {
-        let format = runtime_format();
-        let mut fixture = test_material::example();
-        fixture["session"]["expect"] = serde_json::json!({ "rejected": true });
-        fixture["steps"] = serde_json::json!([]);
-        assert_eq!(format.violations(&fixture), Vec::<String>::new());
-
-        let mut with_steps = fixture.clone();
-        with_steps["steps"] = test_material::example()["steps"].clone();
-        assert_eq!(locations(&format.violations(&with_steps)), ["/steps"]);
-
-        let mut with_report = fixture.clone();
-        with_report["session"]["expect"]["item"] = serde_json::json!({ "state": "initial" });
-        assert_eq!(
-            locations(&format.violations(&with_report)),
-            ["/session/expect/item"]
-        );
-
-        let mut accepted = test_material::example();
-        accepted["steps"] = serde_json::json!([]);
-        assert_eq!(locations(&format.violations(&accepted)), ["/steps"]);
-    }
-
-    #[test]
-    fn values_follow_the_json_binding() {
-        let format = runtime_format();
-        let mut fixture = test_material::example();
-        fixture["steps"][1]["input"]["responses"]["RESPONSE"] =
-            serde_json::json!({ "base": { "identifier": "ChoiceA" } });
-        assert_eq!(format.violations(&fixture), Vec::<String>::new());
-        fixture["steps"][1]["input"]["responses"]["RESPONSE"] = serde_json::json!({ "record": [
-            { "name": "distance", "base": { "float": "-INF" } },
-            { "name": "time", "base": { "duration": "INF" } },
-        ] });
-        assert_eq!(format.violations(&fixture), Vec::<String>::new());
-        fixture["steps"][1]["input"]["responses"]["RESPONSE"] = serde_json::json!("ChoiceA");
-        assert_eq!(
-            locations(&format.violations(&fixture)),
-            ["/steps/1/input/responses/RESPONSE"]
-        );
-    }
-
-    #[test]
-    fn matchers_cannot_be_combined_with_a_captured_value() {
-        let format = runtime_format();
-        let mut fixture = test_material::example();
-        fixture["session"]["expect"]["item"]["order"]["RESPONSE"] =
-            serde_json::json!({ "$captured": "order", "$permutationOf": ["A", "B"] });
-        assert_eq!(
-            locations(&format.violations(&fixture)),
-            ["/session/expect/item/order/RESPONSE"]
-        );
-    }
-
-    #[test]
-    fn each_malformed_fixture_is_named_by_its_identifier() {
-        let problems = checked(&[
-            ("valid", test_material::example()),
-            ("malformed", serde_json::json!({})),
-        ]);
-        // One violation for each of the five required members.
-        assert_eq!(problems.len(), 5, "{problems:?}");
-        assert!(
-            problems
-                .iter()
-                .all(|problem| problem.starts_with("runtime/malformed: /: ")),
-            "{problems:?}"
-        );
     }
 }

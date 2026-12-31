@@ -48,7 +48,7 @@ Memuat ulang halaman tidak mengubah tempat Anda. Tab atau browser baru meminta k
 2. Tunggu. Waktu Anda belum berjalan. Saat pengawas menerima Anda, halamannya berganti sendiri: "Anda boleh mulai, …."
 3. Bila halaman meminta **Token**, ketik token yang diumumkan pengawas di ruangan.
 4. Bila diminta, lakukan [uji perangkat](#uji-perangkat).
-5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti.
+5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, batas lulus tiap skor, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti.
 6. Tekan **Mulai ujian**. Waktu yang tertulis di halamannya berjalan sejak itu, kecuali tertulis bahwa setiap bagian menurut jam.
 
 Bila ujiannya menerima Anda hanya dengan kode, Anda langsung ke langkah 3, dan beri tahu pemberi kode bila ada masalah.
@@ -82,12 +82,13 @@ flowchart TB
 | Menandai soal untuk dilihat lagi | Tekan **Tandai**. Tandanya tersimpan di perangkat ini |
 | Menyembunyikan waktu | Tekan **Sembunyikan waktu**. Waktu tampil lagi sendiri saat tinggal beberapa menit |
 | Menyorot kata | Blok kata-katanya, lalu tekan **Sorot**. Dengan papan ketik, tekan itu dulu, lalu pilih kata-katanya dengan tombol panah dan Enter. Tekan sorotan untuk menambah **Catatan**, bila catatan disediakan, atau untuk **Hapus sorotan**. Sorotan dan catatan tersimpan di perangkat ini |
+| Mendengar rekaman yang tidak mulai sendiri | Tekan **Putar** di sampingnya. Waktu soal tetap berjalan |
+| Menjawab lisan saat halaman menyebut "Belum ada suara yang terdengar" | Bicaralah lebih keras, atau periksa apakah mikrofon tersambung dan menyala. Perekaman tetap berjalan |
+| Mengecek jawaban, bila disediakan | Tekan **Cek jawaban saya** di bawah soal, lalu baca pembahasannya. "Sisa kesempatan: …" menyebut berapa kali Anda masih boleh mengubah jawaban dan mengeceknya lagi. Jawaban yang tidak Anda cek tetap dihitung |
 | Beristirahat, bila Anda boleh | Tekan **Istirahat**. Soalnya ditutup, waktu Anda berhenti, dan halamannya menampilkan sisa waktu istirahat. Tekan **Lanjutkan tes** saat Anda kembali. Setelah waktu istirahat habis, waktu tes berjalan lagi sendiri. Istirahat mengakhiri rekaman yang sedang berjalan |
 | Memakai teks lebih besar atau warna lain, bila disediakan | Tekan **Tampilan**, lalu pilih **Ukuran** dan **Warna**. Soalnya langsung berubah. **Standar** dan ukuran 100% mengembalikannya seperti semula. Pilihan Anda tersimpan di perangkat ini |
 
 Di sebagian ujian Anda tidak bisa kembali. Soal pertama menyebutnya: "Setelah lanjut dari sebuah soal, Anda tidak bisa kembali ke soal itu." **Lanjut** pada soal yang belum dijawab bertanya sekali lagi, dengan **Lanjut tanpa menjawab**.
-
-Bila jawaban pertama yang Anda konfirmasi bersifat final, pilih satu opsi, lalu tekan **Konfirmasi “…” sebagai jawaban final**.
 
 Bila jaringan terputus, teruskan menjawab. Jawaban Anda disimpan di perangkat ini dan dikirim begitu jaringan kembali. Jangan tutup halamannya.
 
@@ -114,15 +115,28 @@ Sebagian ujian menampilkan hasil Anda begitu Anda selesai, dan membiarkan Anda m
 | Pilihan | Akibatnya |
 |---|---|
 | **Pertahankan hasil** | Hasilnya tetap, dan dirilis untuk Anda |
-| **Batalkan hasil**, lalu **Batalkan hasil selamanya** | Hasilnya tidak pernah dirilis, dan tidak diberi peringkat. Ini tidak bisa diubah. **Kembali** membiarkannya belum dipilih |
+| **Batalkan hasil**, lalu **Ya, batalkan hasil** | Hasilnya tidak dirilis dan tidak diberi peringkat. **Kembali** membiarkannya belum dipilih |
 
-Anda bisa memilih sampai ujian ditutup. Bila halamannya tertutup lebih dulu, masukkan kode yang sama lagi.
+Anda bisa memilih sampai ujian ditutup, yang waktunya tertulis di halaman itu. Bila Anda tidak memilih, hasilnya dipertahankan. Bila halamannya tertutup lebih dulu, masukkan kode yang sama lagi. Selama skor ujian dihitung ulang, halaman menyebutnya, dan menawarkan pilihannya setelah skor Anda ada. Bila skor Anda berubah setelah Anda membacanya, atau dihitung ulang saat Anda memilih, halaman menyebutkan bahwa pilihan Anda tidak disimpan, dan menampilkan skor itu untuk dipilih lagi.
+
+Hasil yang dibatalkan tetap batal, dengan satu pengecualian: bila skor kelak dihitung ulang dan skor Anda berubah, kode yang sama menampilkannya, dan Anda masih bisa mempertahankannya kapan saja.
 
 ## Hasil Anda
 
 Masukkan kode yang sama lagi setelah hasil Anda dirilis. Sebelum itu: "Hasilnya belum dirilis. Masukkan kode yang sama lagi nanti." Bila hasil tidak ditampilkan di sini, pemberi kode memberitahukannya kepada Anda.
 
-**Hasil Anda** menampilkan skor Anda sebagai "… dari …", dan, bila ujiannya menampilkannya, "Peringkat … dari …": sebelum ujian ditutup ini peringkat sejauh ini, yang bisa baru muncul setelah setengah menit dan bisa berubah sampai ujian ditutup. Bila Anda boleh mengerjakannya beberapa kali, halaman menyebut percobaan pertama atau terakhir tiap orang yang menentukan peringkat, dan berapa kali lagi Anda bisa mengerjakannya. Bila sebagian jawaban masih menunggu penilai, halaman menyebut bahwa hasil ini bisa berubah. Bila ujiannya menampilkannya, **Komentar penilai** menyebut alasan penilai memberi skor itu. Bila Anda masih punya kesempatan, halaman dengan **Mulai ujian** menampilkan hasil sebelumnya, beserta jawaban dan laporannya.
+**Hasil Anda** menampilkan skor Anda sebagai "… dari …", dan, bila ujiannya menampilkannya, "Peringkat … dari …": sebelum ujian ditutup ini peringkat sejauh ini, yang bisa baru muncul setelah setengah menit dan bisa berubah sampai ujian ditutup. Bila Anda boleh mengerjakannya beberapa kali, halaman menyebut percobaan pertama atau terakhir tiap orang yang menentukan peringkat, dan berapa kali lagi Anda bisa mengerjakannya. Bila sebagian jawaban masih menunggu penilai, atau ada skor yang menyusul, halaman menyebut bahwa hasil ini bisa berubah. Selama skor ujian dihitung ulang, halaman menyebutnya, dan kode yang sama menampilkan skor Anda nanti. Bila ujiannya menampilkannya, **Komentar penilai** menyebut alasan penilai memberi skor itu. Bila Anda masih punya kesempatan, halaman dengan **Mulai ujian** menampilkan hasil sebelumnya, beserta jawaban dan laporannya.
+
+| Tulisannya | Artinya |
+|---|---|
+| Skor "… dari …", atau "… pada skala … sampai …" | Skor Anda, dan yang paling tinggi; atau juga yang paling rendah, bila itu bukan 0 |
+| "(batas lulus …)" di belakang skor | Skor terendah yang lulus. Untuk lulus, Anda harus mencapainya di setiap skor yang punya batas |
+| Skor tanpa keduanya, misalnya "Skor standar 612,4" | Seberapa jauh Anda di atas atau di bawah peserta lain di ujian ini: di tryout, 500 adalah titik tengahnya. Skor ini bergantung pada siapa saja yang ikut, jadi tidak bisa dibandingkan dengan ujian lain |
+| "Tidak ada skor" | Skor dari jawaban Anda tidak bisa dihitung. Tanyakan kelanjutannya kepada pemberi kode Anda |
+| "Lulus", dengan Ya atau Tidak | Apakah skor Anda cukup untuk lulus, secara keseluruhan dan di tiap bagian yang meminta skor sendiri |
+| "Anda masuk dalam batas peringkat", atau "di luar" | Apakah peringkat Anda termasuk yang diterima oleh aturan di sampingnya |
+
+Selisih beberapa poin bisa jadi kebetulan.
 
 | Untuk | Tekan |
 |---|---|
@@ -148,7 +162,7 @@ Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 | "Kodenya terdiri dari 12 huruf dan angka. Kurang … lagi." | Ketik sisa kodenya |
 | "Kode ini tidak dikenal. Periksa lagi, atau tanya pemberi kode ini." | Cocokkan tiap huruf dan angka dengan kartu login |
 | "Giliran Anda mulai …. Masukkan kodenya lagi saat itu." | Kembali pada waktu itu |
-| "Kode ini tidak dipakai lagi, karena Anda dipindahkan ke ujian lain. … Ujiannya dibuka pada …:" | Minta kode barunya kepada pemberi kode, lalu masukkan saat ujian yang disebut di situ dibuka |
+| "Kode ini tidak dipakai lagi, karena Anda dipindahkan ke ujian lain. … Giliran Anda mulai …:" | Minta kode barunya kepada pemberi kode, lalu masukkan saat ujian yang disebut di situ dibuka |
 | "Anda tidak lagi terdaftar di ujian ini. Jika Anda tidak tahu alasannya, tanya pemberi kode Anda." | Tanyakan. Bila Anda dimasukkan lagi, kode yang sama berlaku lagi, dan menampilkan hasil Anda seperti semula |
 | "Anda sudah mengerjakan ujian ini, dan jawaban Anda tersimpan." | Tidak perlu apa-apa: Anda sudah selesai. Kode yang sama menampilkan hasil Anda setelah dirilis |
 | "Ujian Anda dihentikan, dan jawaban Anda tersimpan. Anda tidak punya kesempatan lagi." | Tanyakan alasannya kepada pemberi kode. Bila keliru, Anda diberi ujian lain, dengan kode baru |

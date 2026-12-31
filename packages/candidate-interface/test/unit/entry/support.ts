@@ -10,7 +10,7 @@ import type {
   ProblemCode,
   ReportDocumentRequest,
 } from "@provatia/platform-client";
-import type { PositionChange } from "@provatia/player";
+import type { AttemptLeft, PositionChange } from "@provatia/player";
 import { afterEach, beforeEach, expect, onTestFinished, vi } from "vitest";
 
 import * as enteredFlow from "../../../src/entry/accepted-code/flow.ts";
@@ -147,6 +147,9 @@ export function tab(entryToken?: string) {
   );
   const answering = platform();
   const loadPlayer = vi.fn(() => Promise.resolve(true));
+  const leaveAttempt = vi.fn<() => Promise<AttemptLeft | undefined>>(() =>
+    Promise.resolve(undefined),
+  );
   const loadEntered = vi.fn<() => Promise<typeof enteredFlow | undefined>>(() =>
     Promise.resolve(enteredFlow),
   );
@@ -176,6 +179,7 @@ export function tab(entryToken?: string) {
       languages.push(asked);
     },
   });
+  way.leaveAttempt = leaveAttempt;
   const { choose, complete, downloadReport, retake, review } = enteredFlow;
   // What the controls of the pages and the page itself do.
   const flow = {
@@ -199,6 +203,7 @@ export function tab(entryToken?: string) {
     flow,
     endpoints: answering,
     loadPlayer,
+    leaveAttempt,
     loadEntered,
     schedule,
     views,

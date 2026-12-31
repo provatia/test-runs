@@ -61,7 +61,8 @@
     }
   },
   "edition": {
-    "edition": "UTBK SNBT 2027",
+    "id": "UTBK SNBT 2027",
+    "en": "UTBK SNBT 2027",
     "cites": [
       { "document": "I27", "at": "pp. 23 and 25", "quote": "Pelaksanaan UTBK" },
       {
@@ -91,31 +92,31 @@
       "read": [
         {
           "outcome": "PU_COHORT",
-          "label": "Penalaran Umum, perkiraan simulasi (simulation estimate)"
+          "label": "Penalaran Umum"
         },
         {
           "outcome": "PPU_COHORT",
-          "label": "Pengetahuan dan Pemahaman Umum, perkiraan simulasi (simulation estimate)"
+          "label": "Pengetahuan dan Pemahaman Umum"
         },
         {
           "outcome": "PBM_COHORT",
-          "label": "Pemahaman Bacaan dan Menulis, perkiraan simulasi (simulation estimate)"
+          "label": "Pemahaman Bacaan dan Menulis"
         },
         {
           "outcome": "PK_COHORT",
-          "label": "Pengetahuan Kuantitatif, perkiraan simulasi (simulation estimate)"
+          "label": "Pengetahuan Kuantitatif"
         },
         {
           "outcome": "LIP_COHORT",
-          "label": "Literasi Ilmu Pengetahuan, perkiraan simulasi (simulation estimate)"
+          "label": "Literasi Ilmu Pengetahuan"
         },
         {
           "outcome": "LBING_COHORT",
-          "label": "Literasi Bahasa Inggris, perkiraan simulasi (simulation estimate)"
+          "label": "Literasi Bahasa Inggris"
         },
         {
           "outcome": "PM_COHORT",
-          "label": "Penalaran Matematika, perkiraan simulasi (simulation estimate)"
+          "label": "Penalaran Matematika"
         }
       ],
       "cites": [
@@ -280,7 +281,7 @@
           }
         ],
         "demands": ["time-limit-of-a-part"],
-        "note": "The sum of the three groups' 10 minutes, 30 together, each of which ends on its own."
+        "note": "The sum of the three groups' 10 minutes, 30 minutes together, each of which ends on its own."
       },
       "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [

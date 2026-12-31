@@ -37,6 +37,13 @@ export const ACCEPTED_INCOMPLETE: readonly AcceptedIncomplete[] = [
   },
   {
     rule: "color-contrast",
+    messageKey: "elmPartiallyObscured",
+    elements: ["td"],
+    holds:
+      "A table wider than its column goes on past the edge of the region that scrolls it, where axe-core finds the page over it; its cells there have the colours of those in sight, which axe-core measures.",
+  },
+  {
+    rule: "color-contrast",
     messageKey: "emptyValue",
     elements: ["input"],
     part: "dashes",

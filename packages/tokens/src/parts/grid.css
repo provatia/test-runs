@@ -1,0 +1,32 @@
+/*
+ * The tables of a text, for its author as for its readers: a line around each
+ * cell, room within it, and its heads on a ground of their own. A table that
+ * only places what it holds has none, and any style of the text's own decides,
+ * as do the attributes align and valign, which every rule here would outweigh.
+ */
+:where(.provatia-grid table:not([role="presentation"])) {
+  border-collapse: collapse;
+}
+
+:where(.provatia-grid table:not([role="presentation"]) :is(td, th)) {
+  min-inline-size: var(--provatia-semantic-size-target);
+  padding: var(--provatia-semantic-space-gap-small);
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-default);
+}
+
+:where(
+  .provatia-grid table:not([role="presentation"]) :is(td, th):not([align])
+) {
+  text-align: start;
+}
+
+:where(
+  .provatia-grid table:not([role="presentation"]) :is(td, th):not([valign])
+) {
+  vertical-align: top;
+}
+
+:where(.provatia-grid table:not([role="presentation"]) th) {
+  background: var(--provatia-semantic-color-surface-sunken);
+}

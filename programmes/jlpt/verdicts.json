@@ -1,52 +1,26 @@
 {
-  "admission-closes": {
-    "verdict": "met",
-    "runs": ["skd-cpns/browser: no start after admission closes"]
-  },
-  "furigana-shown": {
-    "verdict": "met",
-    "runs": ["browser: reading over kanji"]
-  },
-  "identity-check-before-start": {
-    "verdict": "met",
-    "runs": ["skd-cpns/browser: refused at the check"]
-  },
-  "kinds-of-question": {
-    "verdict": "met",
-    "runs": ["pass.json", "browser: four options"]
-  },
-  "level-from-score": {
-    "verdict": "met",
-    "runs": ["pass.json", "sectional-fail.json", "browser: all scores read"]
-  },
-  "non-latin-scripts-shown": {
-    "verdict": "met",
-    "runs": ["browser: japanese in its font"]
-  },
-  "overall-from-part-scores": {
-    "verdict": "met",
-    "runs": ["pass.json", "total-fail.json"]
-  },
-  "part-score": { "verdict": "met", "runs": ["pass.json"] },
-  "part-scores-shown-to-candidate": {
-    "verdict": "met",
-    "runs": ["browser: all scores read"]
-  },
-  "recording-continues-across-questions": {
-    "verdict": "met",
-    "runs": ["browser: recording plays on", "browser: recording plays once"]
-  },
-  "results-released-later": {
-    "verdict": "met",
-    "runs": ["browser: result comes later", "browser: result after release"]
-  },
-  "scaled-score-from-a-table": {
-    "verdict": "met",
-    "runs": ["pass.json", "sectional-fail.json"]
-  },
-  "threshold-per-part": {
-    "verdict": "met",
-    "runs": ["pass.json", "sectional-fail.json"]
-  },
-  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
+  "admission-closes": ["skd-cpns/browser: no start after admission closes"],
+  "furigana-shown": ["browser: reading over kanji"],
+  "identity-check-before-start": ["skd-cpns/browser: refused at the check"],
+  "kinds-of-question": ["pass.json", "browser: four options"],
+  "level-from-score": [
+    "pass.json",
+    "sectional-fail.json",
+    "browser: all scores read"
+  ],
+  "non-latin-scripts-shown": ["browser: japanese in its font"],
+  "overall-from-part-scores": ["pass.json", "total-fail.json"],
+  "part-score": ["pass.json"],
+  "part-scores-shown-to-candidate": ["browser: all scores read"],
+  "recording-continues-across-questions": [
+    "browser: recording plays on",
+    "browser: recording plays once"
+  ],
+  "results-released-later": [
+    "browser: result comes later",
+    "browser: result after release"
+  ],
+  "scaled-score-from-a-table": ["pass.json", "sectional-fail.json"],
+  "threshold-per-part": ["pass.json", "sectional-fail.json"],
+  "time-limit-of-a-part": ["time-limit.json"]
 }

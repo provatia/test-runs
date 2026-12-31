@@ -291,10 +291,10 @@ class ProvatiaSliderInteraction extends FieldInteraction {
   }
 
   /**
-   * Gives `input` the value recorded in place of the one the candidate moved
-   * it to while the interaction is read-only, as a range has no read-only state
-   * of its own: by pointer, key, or assistive technology, also where the move
-   * began before.
+   * Gives `input` the value recorded in place of the one it was moved to: by a
+   * touch that turned out to scroll the page, and, while the interaction is
+   * read-only, as a range has no read-only state of its own, by pointer, key,
+   * or assistive technology, also where the move began before.
    */
   #giveWay(input: HTMLInputElement): void {
     this.#passed = undefined;
@@ -384,8 +384,16 @@ class ProvatiaSliderInteraction extends FieldInteraction {
               const input = event.currentTarget as HTMLInputElement;
               if (this.readOnly) {
                 this.#giveWay(input);
-              } else {
+              } else if (this.#passed !== undefined) {
                 this.#choose(input);
+              }
+            }}
+            @pointercancel=${({ currentTarget, pointerId }: PointerEvent) => {
+              // The touch scrolls the page. Chromium has moved the range
+              // before, and still sends the change of it.
+              if (pointerId === this.#pointer) {
+                this.#pointer = undefined;
+                this.#giveWay(currentTarget as HTMLInputElement);
               }
             }}
             @pointerdown=${({ pointerId }: PointerEvent) => {

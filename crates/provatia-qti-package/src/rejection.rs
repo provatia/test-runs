@@ -5,8 +5,7 @@ use std::error::Error;
 use std::fmt::{self, Write};
 
 use provatia_qti::{
-    CappedList, Diagnostic, DocumentError, Identifier, MAX_DIAGNOSTICS_REPORTED, Position, excerpt,
-    xml,
+    CappedList, Diagnostic, DocumentError, Identifier, MAX_DIAGNOSTICS_REPORTED, excerpt, xml,
 };
 use thiserror::Error;
 
@@ -331,14 +330,6 @@ pub enum PackageFailure {
         #[source]
         cause: Box<dyn Error + Send + Sync>,
     },
-    /// An `xi:include` of the file cannot be resolved.
-    #[error("{position}: {failure}")]
-    Inclusion {
-        /// Where the `xi:include` is in the file.
-        position: Position,
-        /// Why it cannot be resolved.
-        failure: InclusionFailure,
-    },
 }
 
 impl PackageError {
@@ -410,100 +401,6 @@ impl Found {
             }
         }
     }
-}
-
-/// Why an `xi:include` cannot be resolved. An `href` it quotes is cut as
-/// [`PackageFailure`] cuts a value.
-#[derive(Debug, Error)]
-pub enum InclusionFailure {
-    /// It names no file declared as a fragment or by the including
-    /// resource, and holds no `xi:fallback`.
-    #[error(
-        "xi:include names {href}, which no fragment resource or the including resource declares, and holds no xi:fallback"
-    )]
-    Unresolved {
-        /// Its `href` as written.
-        href: String,
-    },
-    /// Its `href` holds a fragment identifier, which XInclude 1.0, section
-    /// 3.1, makes a fatal error.
-    #[error("xi:include names {href}, whose fragment identifier XInclude does not allow")]
-    FragmentIdentifier {
-        /// Its `href` as written.
-        href: String,
-    },
-    /// It carries an `xpointer`, which would include part of a file.
-    #[error("xi:include carries an xpointer; only whole files are included")]
-    Partial,
-    /// It includes as XML with an empty or absent `href`, which XInclude
-    /// 1.0 allows only with an `xpointer`: section 3.1 requires one where
-    /// `href` is absent, and without one an empty `href` includes the
-    /// document in itself, which section 4.2.7 makes a fatal error.
-    #[error("xi:include includes as XML and names no file in its href")]
-    MissingHref,
-    /// It holds a second `xi:fallback`, which XInclude 1.0, section 3.1,
-    /// makes a fatal error.
-    #[error("xi:include holds more than one xi:fallback")]
-    SecondFallback,
-    /// It holds an element of the XInclude namespace other than
-    /// `xi:fallback`, which XInclude 1.0, section 3.1, makes a fatal error.
-    #[error("xi:include holds an XInclude element other than xi:fallback")]
-    XIncludeChild,
-    /// An `xi:fallback` stands outside an `xi:include`, which XInclude 1.0,
-    /// section 3.2, makes a fatal error.
-    #[error("xi:fallback stands outside xi:include")]
-    StrayFallback,
-    /// It includes a file that the inclusions leading to it include
-    /// already.
-    #[error("xi:include includes {href}, which the inclusions leading to it include already")]
-    Loop {
-        /// Its `href` as written.
-        href: String,
-    },
-    /// With it, the files the document includes pass the limit on one file.
-    #[error(
-        "the inclusions expand the document beyond the limit of {limit_bytes} bytes for one file"
-    )]
-    FileTooLarge {
-        /// The limit, in bytes.
-        limit_bytes: u64,
-    },
-    /// With it, the files the documents of the package include, and the
-    /// files of the package, pass the limit on a package.
-    #[error(
-        "the inclusions expand the package beyond the limit of {limit_bytes} bytes for a package"
-    )]
-    PackageTooLarge {
-        /// The limit, in bytes.
-        limit_bytes: u64,
-    },
-    /// It includes as text a file that holds this character, which XInclude
-    /// 1.0, section 4.3, makes a fatal error.
-    #[error(
-        "xi:include includes {href} as text, which holds U+{:04X}, no XML character",
-        u32::from(*.character)
-    )]
-    NotXmlCharacter {
-        /// Its `href` as written.
-        href: String,
-        /// The first such character.
-        character: char,
-    },
-    /// The content it leads to nests the document's elements, or the
-    /// inclusions that lead to it, each through a file or an `xi:fallback`,
-    /// deeper than [`provatia_qti::xml::MAX_DEPTH`].
-    #[error(
-        "the inclusions nest the document's elements or one another deeper than {}",
-        xml::MAX_DEPTH
-    )]
-    TooDeep,
-    /// With what it leads to, the document holds more elements and
-    /// attributes than [`provatia_qti::xml::MAX_NODES`].
-    #[error(
-        "the inclusions expand the document beyond {} elements and attributes",
-        xml::MAX_NODES
-    )]
-    TooManyNodes,
 }
 
 /// The problems of a package found so far, each once, up to

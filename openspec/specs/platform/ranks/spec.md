@@ -26,7 +26,7 @@ An examination MAY state a `rank`: as `outcomes`, 1 to 5 outcome variables the t
 - **THEN** the assessment platform refuses with 422, naming `/rank/shown_to_candidates`
 
 ### Requirement: Rank
-In an examination that states a rank, the assessment platform SHALL rank each entry that is not withdrawn by its last completed attempt that is not cancelled, once its result is `final` and no choice to cancel it is open: by the rank's first outcome, highest first, then by each next outcome in turn, a NULL value below every other. Entries equal in every outcome SHALL share a rank, and the next SHALL have the rank that counts them all, as 1, 2, 2, 4. Until then, the entry SHALL have no rank.
+Where an examination states a rank, the assessment platform SHALL rank each entry that is not withdrawn by its last completed attempt that is not cancelled, once its result is `final` and can no longer be cancelled: by the rank's first outcome, highest first, then by each next outcome in turn, a NULL value of one of these below every other. Entries equal in every outcome SHALL share a rank, and the next SHALL have the one that counts them all: 1, 2, 2, 4. Until then, it SHALL have none.
 
 #### Scenario: Tie broken by the next outcome
 - **WHEN** an examination ranks by `SCORE` and then `TKP`, and three final results hold `SCORE` 412, 398, and 398 with `TKP` 170, 165, and 172
@@ -109,7 +109,7 @@ Each change of what the ranks of an examination depend on SHALL show in them wit
 - **THEN** the entry has no rank
 
 ### Requirement: Rank beside its result
-A rank, and its place as to the cut, SHALL be returned only beside the result it was computed from. Where the result returned with it holds another value of an outcome the rank compares, or of the cut's `eligible`, the entry SHALL be returned without a rank until its rank is computed again: to staff, to its candidate, and in an export.
+A rank, and its place as to the cut, SHALL be returned only beside the result it was computed from. Where the result returned with it is not `final`, or holds another value of an outcome the rank compares, or of the cut's `eligible`, the entry SHALL be returned without a rank until its rank is computed again: to staff, to its candidate, and in an export.
 
 #### Scenario: Corrected mark read before the next computation
 - **WHEN** an examination ranks by `SCORE` with a cut of 1 place, its ranks give the entry of 3 the first and that of 2 the second, and a second after the mark of 2 is corrected to 4 its candidate and staff read the results
@@ -124,7 +124,7 @@ A rank, and its place as to the cut, SHALL be returned only beside the result it
 - **THEN** the entry is returned without a rank, and not as outside the cut
 
 ### Requirement: No rank while a rescoring goes on
-While a rescoring of its examination goes on ("Progress of a rescoring" of `specs/platform/rescoring`), no entry SHALL be returned with a rank or its place as to the cut: to staff, to its candidate, who reads that it is still to come, and in an export. Until then some scores are those of the corrected version and others are not.
+While a rescoring of its examination goes on, in which no result counts (`specs/platform/rescoring` "Results while a rescoring goes on"), no entry SHALL be returned with a rank or its place as to the cut, to staff or to its candidate, who SHALL read that it is still to come.
 
 #### Scenario: Ranks read while a rescoring goes on
 - **WHEN** of two entries with every answer right, a rescoring that doubles their points has revised the first alone, and staff read the results, and again once it has ended
@@ -160,8 +160,15 @@ To a request with `results:read`, each entry's rank and the number of entries ra
 - **WHEN** the same candidate reads their result a second after they ended, before a computation has counted it
 - **THEN** the reading holds no rank, and says that one is still to come
 
+### Requirement: No rank without a score
+An entry whose deciding result is final and holds NULL as the rank's first outcome, such as the ability of a CAT engine that staff go without, SHALL have no rank, SHALL NOT be counted among the ranked, and SHALL be neither within the cut nor outside it. No earlier attempt SHALL rank in its place.
+
+#### Scenario: Ability that never came
+- **WHEN** an examination of three entries ranks by an ability, with a cut of 2 places, and staff go without that of the third, which the CAT engine never sent
+- **THEN** the other two have the ranks 1 and 2, of 2 ranked, and the third has no rank, and its candidate reads neither one still to come nor a place as to the cut
+
 ### Requirement: Reading why an entry has no rank
-The results of an examination returned to a request with `results:read` SHALL say of each attempt whether a request terminated it. A candidate who reads their rank SHALL read that it is still to come while their entry is to be ranked and has none, before the close and after it, and SHALL NOT where "No rank of a terminated attempt" leaves it without one.
+The results of an examination returned to a request with `results:read` SHALL say of each attempt whether a request terminated it. A candidate who reads their rank SHALL read that it is still to come while their entry is to be ranked and has none, before the close and after it, and SHALL NOT where "No rank of a terminated attempt" or "No rank without a score" leaves it without one.
 
 #### Scenario: Terminated attempt read by staff
 - **WHEN** an administrator reads the results of an examination that ranks, in which an invigilator terminated the attempt of one entry and a close on request ended that of another
@@ -206,11 +213,11 @@ In an examination whose rank states a cut ("Cut of a rank"), the assessment plat
 - **THEN** it is neither within the cut nor outside it, and is not counted for the others
 
 ### Requirement: Reading the cut
-To a request with `results:read`, whether each entry is within the cut, and how many are, SHALL be returned with the results of its examination. A candidate who reads their rank ("Reading a rank") once the examination is closed SHALL read with it whether they are within the cut, with its label, and words of their locale saying that the cut applies that rule of the testing programme and is no decision of its owner.
+To a request with `results:read`, whether each entry is within the cut, and how many are, SHALL be returned with the results of its examination. A candidate who reads their rank ("Reading a rank") once the examination is closed SHALL read with it whether they are within the cut, with its label, and that the organisation, by its name, applies this rule to the ranks of the examination.
 
 #### Scenario: Cut read by a candidate
 - **WHEN** a candidate ranked 2 of 119, within a cut labelled "3 × kebutuhan, Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13", reads their result after the close
-- **THEN** the candidate reads the rank 2 of 119, that they are within the cut, the label, and that the cut applies the programme's rule and is no decision of its owner
+- **THEN** the candidate reads the rank 2 of 119, that they are within the cut, the label, and that "Assessment School applies this rule to the ranks of this examination."
 
 #### Scenario: Cut read by staff
 - **WHEN** an administrator reads the results of that examination, in which 360 entries are within the cut

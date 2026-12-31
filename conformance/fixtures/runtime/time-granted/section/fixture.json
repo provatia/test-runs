@@ -9,12 +9,7 @@
   ],
   "interpretations": ["INT-024", "INT-036"],
   "scenarios": ["qti/test-processing#Ten minutes added to a section"],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "test": {
         "remaining": {

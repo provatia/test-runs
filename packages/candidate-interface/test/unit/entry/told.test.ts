@@ -42,6 +42,30 @@ test("before the start a candidate reads their time, their questions, and until 
   expect(aboutTime(entry, "id")).toEqual([ATTEMPT_STRINGS.id.fromStart]);
 });
 
+/** platform/results-release#Told what a score asks for */
+test("before the start a candidate reads what each score asks for", () => {
+  const entry = {
+    ...ENTRY,
+    to_pass: [
+      { identifier: "SCORE", maximum: 100, pass_score: 60 },
+      {
+        identifier: "S2",
+        label: "Mathematics",
+        maximum: 10,
+        pass_score: 6,
+      },
+    ],
+  };
+  expect(allowed(entry, "en")[0]).toEqual([
+    "To pass, at least",
+    "Score 60 of 100 and Mathematics 6 of 10",
+  ]);
+  expect(allowed(entry, "id")[0]).toEqual([
+    "Batas lulus",
+    "Skor 60 dari 100 dan Mathematics 6 dari 10",
+  ]);
+});
+
 test("what the kernel did not tell in time is left out, and a start on another day has its date", () => {
   const tomorrow = new Date(2027, 0, 17, 8, 30).toISOString();
   expect(allowed({ ...ENTRY, closes_at: tomorrow }, "en")).toEqual([
@@ -174,6 +198,13 @@ test("the end page offers to leave Safe Exam Browser however the attempt ended, 
     expect(mayLeave({ ...cancelling, result: "awaited" })).toBe(false);
     expect(mayLeave({ ...cancelling, choice: outcomes })).toBe(false);
     expect(mayLeave({ ...cancelling, chosen: "cancelled" })).toBe(true);
+    // One cancelled before stays so, and may be kept from anywhere.
+    const reopened = {
+      ...cancelling.entry,
+      result_choice: "reopened",
+    } as const;
+    const offered = { ...cancelling, entry: reopened, choice: outcomes };
+    expect(mayLeave(offered)).toBe(true);
   }
 });
 
@@ -185,6 +216,11 @@ test("a candidate with attempts left reads how many and until when, and one whom
   expect(
     whatFollows({ ...ended(entry), end: "terminated" }, "en"),
   ).not.toContain(left);
+  const closed = { ...entry, examination_state: "closed" } as const;
+  expect(whatFollows(ended(closed), "en")).toEqual([
+    WORDS.readLater(false, undefined),
+    WORDS.mayClose,
+  ]);
   const made = { ...entry, state: "completed", attempts: 2 } as const;
   expect(whatFollows(ended(made), "en")).not.toContain(
     ATTEMPT_STRINGS.en.attemptsLeft(0, "08:30"),

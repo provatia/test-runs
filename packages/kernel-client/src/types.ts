@@ -1,8 +1,6 @@
-import type { components, operations } from "./openapi.js";
+import type * as Schemas from "./openapi.js";
 
 declare const identifies: unique symbol;
-
-type Schemas = components["schemas"];
 
 /**
  * A string that identifies one kind of thing: a string of another kind, or
@@ -48,14 +46,14 @@ export type FileId = Identifier<"file">;
  * title where it has one, and the seconds left before its maximum time
  * elapses.
  */
-export type RemainingTime = Schemas["RemainingTime"];
+export type RemainingTime = Schemas.RemainingTime;
 
 /**
  * The breaks of a candidate who is granted them: the seconds left of them
  * where the delivery limits them, and, on a break, the save identifier of
  * the request that started it.
  */
-export type CandidateBreaks = Omit<Schemas["CandidateBreaks"], "current"> & {
+export type CandidateBreaks = Omit<Schemas.CandidateBreaks, "current"> & {
   readonly current?: SaveId;
 };
 
@@ -66,7 +64,7 @@ export type CandidateBreaks = Omit<Schemas["CandidateBreaks"], "current"> & {
  * each active timed unit the candidate sees, the test's first.
  */
 export type AttemptStatus = Omit<
-  Schemas["AttemptStatus"],
+  Schemas.AttemptStatus,
   "attempt" | "position" | "breaks"
 > & {
   readonly attempt: AttemptId;
@@ -75,13 +73,13 @@ export type AttemptStatus = Omit<
 };
 
 /** The members of a response that carry the attempt's status. */
-type StatusMember = keyof Schemas["AttemptStatus"];
+type StatusMember = keyof Schemas.AttemptStatus;
 
 /**
  * What a candidate session token authorises: its attempt, until its
  * expiry.
  */
-export type CandidateSession = Omit<Schemas["CandidateSession"], StatusMember> &
+export type CandidateSession = Omit<Schemas.CandidateSession, StatusMember> &
   AttemptStatus;
 
 /**
@@ -89,18 +87,18 @@ export type CandidateSession = Omit<Schemas["CandidateSession"], StatusMember> &
  * element: `active` from the start, `offered` for the candidate to turn on,
  * and `prohibited`, which neither of the others holds.
  */
-export type Supports = Schemas["Supports"];
+export type Supports = Schemas.Supports;
 
 /**
  * A catalog card the attempt's PNP document selects in a document of an
  * item view or a review: the `qti-card`, the `id` of the catalog that holds
  * it, and the document whose content refers to the catalog.
  */
-export type CatalogCard = Schemas["CatalogCard"];
+export type CatalogCard = Schemas.CatalogCard;
 
 /** The moves available at the candidate's position. */
 export type AvailableMoves = Omit<
-  Schemas["AvailableMoves"],
+  Schemas.AvailableMoves,
   "items" | "answered"
 > & {
   readonly items: ItemKey[];
@@ -111,7 +109,7 @@ export type AvailableMoves = Omit<
  * A variable value in the JSON binding of QTI values of the QTI 3 Best
  * Practices and Implementation Guide, Appendix C.
  */
-export type QtiValue = Schemas["QtiValue"];
+export type QtiValue = Schemas.QtiValue;
 
 /**
  * The item the candidate is at, as the candidate sees it: its markup
@@ -119,7 +117,7 @@ export type QtiValue = Schemas["QtiValue"];
  * moves available.
  */
 export type ItemView = Omit<
-  Schemas["ItemView"],
+  Schemas.ItemView,
   StatusMember | "item" | "moves" | "responses"
 > &
   AttemptStatus & {
@@ -133,7 +131,7 @@ export type ItemView = Omit<
  * item session's current one is refused as stale.
  */
 export type SaveResponses = Omit<
-  Schemas["SaveResponses"],
+  Schemas.SaveResponses,
   "save" | "responses"
 > & {
   readonly save: SaveId;
@@ -146,7 +144,7 @@ export type SaveResponses = Omit<
  * the candidate's comment on it.
  */
 export type SavedResponses = Omit<
-  Schemas["SavedResponses"],
+  Schemas.SavedResponses,
   StatusMember | "item" | "responses"
 > &
   AttemptStatus & {
@@ -157,22 +155,22 @@ export type SavedResponses = Omit<
 /**
  * An upload of a file as the response to an upload or drawing interaction,
  * stating the revision of the item session it is based on and carrying a
- * save identifier, as a save does.
+ * save identifier, as a save does, and the file's name, as the candidate's
+ * device gives it, from 1 to 255 characters.
  */
-export type UploadFile = Omit<
-  operations["upload_file"]["parameters"]["query"],
-  "response" | "save"
-> & {
+export interface UploadFile {
   readonly response: ResponseId;
   readonly save: SaveId;
-};
+  readonly revision: number;
+  readonly name?: string;
+}
 
 /**
  * A play of the media of a media interaction, counted in the response the
  * interaction is bound to, stating the revision of the item session it is
  * based on and carrying a save identifier, as a save does.
  */
-export type PlayMedia = Omit<Schemas["PlayMedia"], "response" | "save"> & {
+export type PlayMedia = Omit<Schemas.PlayMedia, "response" | "save"> & {
   readonly response: ResponseId;
   readonly save: SaveId;
 };
@@ -182,7 +180,7 @@ export type PlayMedia = Omit<Schemas["PlayMedia"], "response" | "save"> & {
  * of the item session it is based on and carrying a save identifier, as a
  * save does.
  */
-export type SaveComment = Omit<Schemas["SaveComment"], "save"> & {
+export type SaveComment = Omit<Schemas.SaveComment, "save"> & {
   readonly save: SaveId;
 };
 
@@ -192,7 +190,7 @@ export type SaveComment = Omit<Schemas["SaveComment"], "save"> & {
  * identifier, as a save does, so that one sent again moves them once.
  */
 export type MoveCandidate = Omit<
-  Schemas["MoveCandidate"],
+  Schemas.MoveCandidate,
   "save" | "from" | "item"
 > & {
   readonly save: SaveId;
@@ -204,7 +202,7 @@ export type MoveCandidate = Omit<
  * A submission of an item, based on a revision of its session and carrying an
  * identifier, as a save does, so that one sent again submits it once.
  */
-export type SubmitItem = Omit<Schemas["SubmitItem"], "save"> & {
+export type SubmitItem = Omit<Schemas.SubmitItem, "save"> & {
   readonly save: SaveId;
 };
 
@@ -212,7 +210,7 @@ export type SubmitItem = Omit<Schemas["SubmitItem"], "save"> & {
  * A request for a break, which carries an identifier, as a save does, so
  * that one sent again starts no other.
  */
-export type TakeBreak = Omit<Schemas["TakeBreak"], "save"> & {
+export type TakeBreak = Omit<Schemas.TakeBreak, "save"> & {
   readonly save: SaveId;
 };
 
@@ -220,7 +218,7 @@ export type TakeBreak = Omit<Schemas["TakeBreak"], "save"> & {
  * A return from the break that `break`, the save identifier of the request
  * that started it, names.
  */
-export type ReturnFromBreak = Omit<Schemas["ReturnFromBreak"], "break"> & {
+export type ReturnFromBreak = Omit<Schemas.ReturnFromBreak, "break"> & {
   readonly break: SaveId;
 };
 
@@ -229,10 +227,7 @@ export type ReturnFromBreak = Omit<Schemas["ReturnFromBreak"], "break"> & {
  * further responses: an adaptive item, or one allowing further attempts,
  * stays `interacting`.
  */
-export type SubmittedItem = Omit<
-  Schemas["SubmittedItem"],
-  StatusMember | "item"
-> &
+export type SubmittedItem = Omit<Schemas.SubmittedItem, StatusMember | "item"> &
   AttemptStatus & {
     readonly item: ItemKey;
   };
@@ -247,7 +242,7 @@ export type MoveOutcome = ItemView | AttemptStatus;
  * What a candidate may see of a completed attempt besides the test feedback
  * shown at its end.
  */
-export type ReviewPolicy = Schemas["ReviewPolicy"];
+export type ReviewPolicy = Schemas.ReviewPolicy;
 
 /**
  * An item as the candidate reviews it: its markup and responses, the
@@ -256,7 +251,7 @@ export type ReviewPolicy = Schemas["ReviewPolicy"];
  * its correct responses and outcomes.
  */
 export type ReviewedItem = Omit<
-  Schemas["ReviewedItem"],
+  Schemas.ReviewedItem,
   "item" | "responses" | "correct_responses"
 > & {
   readonly item: ItemKey;
@@ -271,7 +266,7 @@ export type ReviewedItem = Omit<
  * control let the candidate review.
  */
 export type AttemptReview = Omit<
-  Schemas["AttemptReview"],
+  Schemas.AttemptReview,
   StatusMember | "items"
 > &
   AttemptStatus & {
@@ -279,25 +274,25 @@ export type AttemptReview = Omit<
   };
 
 /** Where an attempt stands. */
-export type AttemptState = Schemas["AttemptState"];
+export type AttemptState = Schemas.AttemptState;
 
 /** Why the candidate's position last changed. */
-export type PositionChange = Schemas["PositionChange"];
+export type PositionChange = Schemas.PositionChange;
 
 /**
  * A problem document, RFC 9457, with which the kernel refuses a request.
  */
-export type Problem = Schemas["Problem"];
+export type Problem = Schemas.Problem;
 
 /**
  * The kind of a problem, which a client acts on rather than on its
  * `detail`.
  */
-export type ProblemCode = Schemas["Code"];
+export type ProblemCode = Schemas.Code;
 
 /**
  * The constraint an interaction declares that a refused response breaks,
  * named for its QTI attribute, such as `min_choices` for `min-choices`,
  * which an entry of an `invalid_response` problem's `errors` gives.
  */
-export type ResponseConstraint = Schemas["ResponseConstraint"];
+export type ResponseConstraint = Schemas.ResponseConstraint;

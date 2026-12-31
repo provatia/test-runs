@@ -135,7 +135,7 @@ test("the codes are saved as a workbook, each with whose it is", async () => {
 
   await expect.poll(() => saved.mock.calls.length).toBe(1);
   const workbook = await readWorkbook(saved.mock.calls[0]?.[0] as Blob);
-  expect(workbook.map(({ cells }) => cells)).toEqual([
+  expect(workbook.rows.map(({ cells }) => cells)).toEqual([
     ["Nomor", "Nama", "Ruang", "Nomor ujian", "Kode akses", "Tautan"],
     ["0042", "Budi Santoso", "Lab 1", "73104", "AAAA BBBB CCCC", LINK],
   ]);
@@ -270,6 +270,21 @@ function Printed({
 function codeOf(entry: string, isHeld: boolean): DisclosedAccessCode {
   return { ...BUDI, entry, has_photo: isHeld };
 }
+
+/** platform/staff-interface/examinations#Slips printed two days before */
+test("a slip printed early says when the photo is printed, unless there is none", () => {
+  const { host } = showScreen(
+    <Printed
+      codes={[BUDI, codeOf("ent_2", true), codeOf("ent_3", false)]}
+      photo={{ is: "later", note: "From 07:00." }}
+    />,
+  );
+  expect(
+    [...host.querySelectorAll(".staff-slips > li")].map(({ textContent }) =>
+      textContent.includes("From 07:00."),
+    ),
+  ).toEqual([true, true, false]);
+});
 
 /** A photo that loads. */
 const PHOTO = document.createElement("canvas").toDataURL();

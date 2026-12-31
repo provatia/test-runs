@@ -24,7 +24,8 @@
     "KEPRI": { "$ref": "../tka/format.json#/documents/KEPRI" }
   },
   "edition": {
-    "edition": "TKA 2026 for SD/MI and SMP/MTs, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026",
+    "id": "TKA 2026 untuk SD/MI dan SMP/MTs, menurut Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026",
+    "en": "TKA 2026 for SD/MI and SMP/MTs, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026",
     "cites": [
       { "document": "K56", "at": "title page" },
       { "document": "K56", "at": "Bab VIII A" },
@@ -58,21 +59,18 @@
     {
       "score": "The score of each subject, with its category where that is Istimewa",
       "read": [
-        {
-          "outcome": "MAT_SCALED",
-          "label": "Matematika dan Numerasi, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "MAT_SCALED", "label": "Matematika dan Numerasi" },
         {
           "outcome": "MAT_SCALED_LEVEL",
-          "label": "Predikat Matematika dan Numerasi, perkiraan simulasi (simulation estimate)"
+          "label": "Predikat Matematika dan Numerasi"
         },
         {
           "outcome": "BIN_SCALED",
-          "label": "Bahasa Indonesia dan Literasi Membaca, perkiraan simulasi (simulation estimate)"
+          "label": "Bahasa Indonesia dan Literasi Membaca"
         },
         {
           "outcome": "BIN_SCALED_LEVEL",
-          "label": "Predikat Bahasa Indonesia dan Literasi Membaca, perkiraan simulasi (simulation estimate)"
+          "label": "Predikat Bahasa Indonesia dan Literasi Membaca"
         }
       ],
       "cites": [
@@ -132,13 +130,7 @@
         "demands": ["time-limit-of-a-part"],
         "note": "The reference simulation holds the two days in one test, with one practice at its start."
       },
-      "navigation": {
-        "mode": "nonlinear",
-        "placeholder": {
-          "reason": "No document of the ministry says whether a candidate may go back to a question; the reference simulation opens any question of a subject until its time is over.",
-          "sought": ["K56", "JT26", "SIM", "SP256"]
-        }
-      },
+      "navigation": { "$ref": "../tka/format.json#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "LATIHAN",

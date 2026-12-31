@@ -234,16 +234,12 @@ The kernel SHALL record, with the kernel time at which it occurred, every entry 
 - **WHEN** a candidate in a linear test part with individual submission saves a response to an item and moves to the next item
 - **THEN** the attempt's trail holds the response saved, then the item submitted at the item's next revision, then the navigation
 
-#### Scenario: Item submitted by a final answer
-- **WHEN** a candidate in a delivery whose `answers_final_when_chosen` is true chooses `C2` for an item of a linear test part with individual submission
-- **THEN** the attempt's trail holds the response saved, then the item submitted, both at the revision the save gave the item
-
 #### Scenario: Time limit of a unit that allows late submission
 - **WHEN** the test's maximum time elapses while the candidate is in a section whose maximum time elapsed before, and which allows late submission
 - **THEN** the attempt's trail records the elapsed time limit of the test, and none of the section, which was not ended
 
 #### Scenario: Time limits applied late
-- **WHEN** a section's maximum time elapses 1 minute into an attempt and the test's 10 minutes into it, while the kernel does not run, and the kernel applies both when it starts again 15 minutes into the attempt
+- **WHEN** a section's maximum time elapses 1 minute into an attempt and the test's 10 minutes into it, and the kernel, which serves all along, comes to both only 15 minutes into the attempt
 - **THEN** the attempt's trail records the section's elapsed time limit at 1 minute, and the test's, with the completion, at 10
 
 #### Scenario: Adaptive stage in the trail

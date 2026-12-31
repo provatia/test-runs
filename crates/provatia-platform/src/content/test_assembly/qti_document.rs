@@ -24,8 +24,9 @@ use reqwest::Url;
 use super::paper_points::maximum;
 use super::{
     Assembly, AssemblyPart, AssemblySection, ExplanationsShown, NavigationMode, PartSection, Rules,
-    ScoreScale, ShownEach,
+    ScoreScale,
 };
+use crate::content::outlines::titled_by;
 use crate::content::question_sets::{self, StoredSet};
 
 /// The identifier of the outcome a test sums its items' scores in, and of
@@ -69,6 +70,26 @@ pub(super) fn extents(
         };
         let select = select.and_then(|select| usize::try_from(select).ok());
         (items, select.filter(|select| *select < items))
+    })
+}
+
+/// The title of each section of `assembly`, in order; `sets` are its question
+/// sets, in order.
+///
+/// # Panics
+///
+/// Panics if a question set of it is missing in `sets`.
+pub(super) fn titles<'a>(
+    assembly: &'a Assembly,
+    sets: &'a [PlacedSet],
+) -> impl Iterator<Item = &'a str> {
+    let mut sets = sets.iter().map(|set| &set.stored.question_set);
+    assembly.sections().map(move |section| match section {
+        PartSection::Stated(section) => section.title.as_str(),
+        PartSection::QuestionSet(_) => {
+            let set = sets.next().expect("each question set is placed");
+            set.title.as_str()
+        }
     })
 }
 
@@ -312,12 +333,15 @@ pub fn document(
             TestPartSection::SectionRef(section_ref(identifier, href(&set.path)))
         }
     };
+    let mut titles = titles(assembly, placed_sets);
     let parts = assembly
         .parts
         .iter()
         .map(|stated| {
+            let of_sections = titled_by(titles.by_ref().take(stated.sections.len()));
+            let title = stated.title.clone().unwrap_or(of_sections);
             let sections = stated.sections.iter().map(&mut placed_section).collect();
-            part(assembly, stated, sections)
+            part(assembly, (stated, title), sections)
         })
         .collect();
     let (mut outcome_declarations, mut rules) = outcomes((assembly, placed_sets), maxima);
@@ -358,11 +382,7 @@ fn outcomes(
     let score = Identifier::from_static(SCORE);
     let shown = assembly.scores_shown.as_ref();
     let label = shown.map(|shown| shown.total_label.as_str());
-    let mut sets = sets.iter().map(|set| &set.stored.question_set);
-    let mut titles = assembly.sections().map(|section| match section {
-        PartSection::Stated(section) => &section.title,
-        PartSection::QuestionSet(_) => &sets.next().expect("each question set is placed").title,
-    });
+    let mut titles = titles(assembly, sets);
     let mut reached: Vec<Expression> = assembly
         .pass_score
         .map(|least| reaches(score.clone(), least))
@@ -373,7 +393,11 @@ fn outcomes(
         ScoreScale::Points => points,
         ScoreScale::OutOf100 => out_of_100(points),
     };
-    let mut outcomes = vec![scored(score_declaration(score, maxima.test, label), points)];
+    let total = OutcomeDeclaration {
+        mastery_value: assembly.pass_score.map(Lexical::new),
+        ..score_declaration(score, maxima.test, label)
+    };
+    let mut outcomes = vec![scored(total, points)];
     for (stated, (maximum, section_maxima)) in assembly.parts.iter().zip(&maxima.parts) {
         let part = identified(stated.qti_identifier.as_deref());
         let sections = stated
@@ -383,9 +407,16 @@ fn outcomes(
             .zip(titles.by_ref())
             .map(|((section, maximum), title)| {
                 let identifier = identified(section.qti_identifier());
-                let label = assembly.shows(ShownEach::Section).then_some(title.as_str());
+                let least = section.pass_score();
+                let is_read = assembly.shows_score_of(section);
                 let points = sum_of([scores_of(items_of(&identifier))]);
-                scored(score_declaration(identifier, *maximum, label), points)
+                let declared = OutcomeDeclaration {
+                    view: is_read.then(|| Views(vec![View::Candidate])),
+                    interpretation: (is_read || least.is_some()).then(|| title.to_owned()),
+                    mastery_value: least.map(Lexical::new),
+                    ..score_declaration(identifier, *maximum, None)
+                };
+                scored(declared, points)
             });
         let sections: Vec<_> = sections.collect();
         let summed = sections
@@ -413,13 +444,13 @@ fn outcomes(
     (declarations, rules)
 }
 
-/// The test part `stated` by `assembly`, which holds `sections`. The time of
-/// the only section is that of the test part, since the next opens as the time
-/// of the one before ends, and a section whose time has ended keeps its
-/// candidates.
+/// The test part `stated` by `assembly`, titled `title`, which holds
+/// `sections`. The time of the only section is that of the test part, since the
+/// next opens as the time of the one before ends, and a section whose time has
+/// ended keeps its candidates.
 fn part(
     assembly: &Assembly,
-    stated: &AssemblyPart,
+    (stated, title): (&AssemblyPart, String),
     mut sections: Vec<TestPartSection>,
 ) -> TestPart {
     let time_limits = match &mut sections[..] {
@@ -428,7 +459,7 @@ fn part(
     };
     TestPart {
         identifier: identified(stated.qti_identifier.as_deref()),
-        title: Some(stated.title.clone()),
+        title: Some(title),
         class: None,
         navigation_mode: match assembly.navigation_mode {
             NavigationMode::Linear => provatia_qti::NavigationMode::Linear,

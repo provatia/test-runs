@@ -57,7 +57,7 @@ const PNP_XSD: &str =
     "conformance/sources/purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_afa3p0pnp_v1p0.xsd";
 const COVERAGE_EXCLUSIONS: &str = "conformance/coverage-exclusions.tsv";
 const FIXTURES: &str = "conformance/fixtures";
-const SCHEMAS: &str = "conformance/schemas";
+const RENDERING_SCHEMA: &str = "conformance/schemas/rendering-fixture.schema.json";
 const README: &str = "conformance/README.md";
 const INTERPRETATIONS: &str = "conformance/interpretations.md";
 const SOURCES: &str = "conformance/sources";
@@ -133,7 +133,7 @@ fn check(fixtures: &[Fixture]) -> Result<ExitCode> {
     let documents = PublicDocuments::new(&read(Path::new(README))?, Path::new(SOURCES))?;
     let information_model = InformationModel::new(&read(Path::new(INFORMATION_MODEL))?);
     let record = read(Path::new(INTERPRETATIONS))?;
-    let mut problems = schema::problems(fixtures, Path::new(SCHEMAS))?;
+    let mut problems = schema::problems(fixtures, Path::new(RENDERING_SCHEMA))?;
     for fixture in fixtures {
         problems.extend(documents.problems(fixture));
         problems.extend(information_model.fixture_problems(fixture));

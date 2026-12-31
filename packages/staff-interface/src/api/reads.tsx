@@ -8,14 +8,12 @@ import {
   type ReactNode,
   useEffect,
   useId,
-  useLayoutEffect,
-  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 
 import { Button, type ButtonVariant } from "../components/index.ts";
-import { focusHeading } from "../heading.ts";
+import { focusHeading, handOver } from "../heading.ts";
 import { useStrings } from "../locales/localization.tsx";
 import { type Refusal, RefusalNotice } from "./refusal.tsx";
 
@@ -127,36 +125,10 @@ export function RetryInPlace({
   readonly variant?: ButtonVariant;
 }): ReactNode {
   const strings = useStrings();
-  const own = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const { current: shown } = own;
-    return () => {
-      if (shown?.contains(document.activeElement) !== true) {
-        return;
-      }
-      // What says that it is awaited stands before it, or has gone already;
-      // what was read comes next, or why it will not be.
-      const { parentElement: place, previousElementSibling: before } = shown;
-      queueMicrotask(() => {
-        const read =
-          before === null
-            ? place?.firstElementChild
-            : before.nextElementSibling;
-        if (
-          read instanceof HTMLElement &&
-          document.activeElement === document.body
-        ) {
-          if (read.tabIndex < 0) {
-            // It is no control, and takes the focus from a script alone.
-            read.tabIndex = -1;
-          }
-          read.focus({ preventScroll: true });
-        }
-      });
-    };
-  }, []);
+  // What says that it is awaited stands before it, or has gone already; what
+  // was read comes next, or why it will not be.
   return (
-    <div ref={own} data-stays-open="">
+    <div ref={handOver} data-stays-open="">
       <Button {...look} onPress={onPress}>
         {strings.retry}
       </Button>

@@ -207,6 +207,7 @@ test.each([
     await expect.poll(() => form?.querySelector("[name=code]")).toBeTruthy();
     enter("code", "123456");
     await expect.poll(() => headingOf(host)).not.toBe(ENGLISH.signIn.title);
+    await expect.poll(() => document.activeElement?.tagName).toBe("H1");
     expect(keptOf("sought")).toBe(sought);
   },
 );

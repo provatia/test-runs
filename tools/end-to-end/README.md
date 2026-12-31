@@ -123,7 +123,7 @@ No browser waits out an hour: in the package it takes, the least time of a part 
 | `simulations/steps/each-hand.ts` | The test of the two hands, which each programme calls with the settings and the entries that it needs |
 | `simulations/steps/question-screen.ts` | The runs on the start page and the question screen that the journeys of several programmes share |
 | `simulations/steps/skd.ts` | SKD, which two programmes hold: its options, its question screen, and its scores |
-| `simulations/steps/delivery.ts` | The runs of the demands of delivering a real examination, which several programmes make alike: the signed report, the questions two examinations share, the cut of a rank, and the start page before Start |
+| `simulations/steps/delivery.ts` | The runs of the demands of delivering a real examination, which several programmes make alike: the signed report, the questions two examinations share, the cut of a rank, the order of equal scores, and the start page before Start |
 | `simulations/steps/room.ts` | The day of a room, which SKD CPNS shows for every programme, since none of it differs with the test: a slip with a photo and a room, the photo beside a waiting candidate, one refused at the check, the start code that a coordinator releases and an invigilator announces, a candidate moved to another examination, and one who comes after the close |
 | `simulations/steps/results.ts` | The runs of the demands on results that several programmes make alike: the rank of each entry, the score board read while an attempt is in progress and after the close, a score report downloaded by its candidate, verified by the signature of its QR code and looked up by its number, the reports of the examination downloaded by staff in one document, and no report for an attempt an invigilator ended |
 | `simulations/steps/runs.ts`, `simulations/steps/verdicts.ts` | A test of a testing programme with its runs, and what the verdicts say of each |
@@ -137,7 +137,6 @@ What VoiceOver says of what the reference simulations add to the candidate pages
 | JLPT | A sentence in Japanese, with the reading of its kanji after it, once |
 | EPS-TOPIK | A sentence in Korean |
 | JFT-Basic | The Play control of a recording, that it pauses, and the volume beside it |
-| EPS-TOPIK, a final answer | That the first answer confirmed is final, the control that confirms it, and that it is final |
 | TOEIC Listening, a question's time | That the time of a question is up, as the next opens by itself |
 | JFT-Basic, a question passed over | That it does not open again, and the control that goes on |
 | TOEIC Writing | The controls that keep the answer in its box, and Undo and Redo pressed |

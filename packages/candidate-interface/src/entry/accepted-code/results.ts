@@ -15,7 +15,12 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { BOARD_STRINGS } from "../../locales/board.ts";
 import { COMMENT_STRINGS } from "../../locales/comments.ts";
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
-import { outcomeLabel, shownValue } from "../../page/outcome-value.ts";
+import {
+  isNull,
+  measureOf,
+  outcomeLabel,
+  shownValue,
+} from "../../page/outcome-value.ts";
 import { refusalNotice } from "../../page/refusal-notice.ts";
 import { isInSafeExamBrowser } from "../../page/safe-exam-browser.ts";
 import { VALUE_LIST_STYLES, valueList } from "../../page/value-list.ts";
@@ -116,30 +121,50 @@ export function boardRow(
 }
 
 /**
- * An outcome of a result: its value, and its maximum where it has one, or
- * that it awaits a mark. The first value of a result stands large, as the
+ * What a result awaits that is not final, by its `status`: in the place of a
+ * value that rests on it, and said of the result.
+ */
+function awaitedBy(
+  status: CandidateResult["status"],
+  strings: Strings["result"],
+): { readonly value: string; readonly notice: string } {
+  switch (status) {
+    case "awaiting_marking":
+      return { value: strings.awaitsMark, notice: strings.awaitingMarks };
+    case "awaiting_outcome":
+      return { value: strings.stillToCome, notice: strings.awaitingScore };
+    default:
+      return { value: strings.beingComputed, notice: strings.computedAgain };
+  }
+}
+
+/**
+ * An outcome of a result: its value, with the range declared for it, or
+ * what the result awaits. The first value of a result stands large, as the
  * score.
  */
 function outcomeValue(
-  { value, maximum }: CandidateOutcome,
+  outcome: CandidateOutcome,
+  status: CandidateResult["status"],
   language: Language,
   strings: Strings["result"],
 ): TemplateResult {
+  const { value } = outcome;
   if (value === undefined) {
-    return html`<span class="of">${strings.awaitsMark}</span>`;
+    return html`<span class="of">${awaitedBy(status, strings).value}</span>`;
   }
-  const of =
-    maximum == null
-      ? nothing
-      : html` <span class="of"
-          >${strings.of(new Intl.NumberFormat(language).format(maximum))}</span
-        >`;
-  return html`${shownValue(value, language)}${of}`;
+  if (isNull(value)) {
+    return html`<span class="of">${strings.noScore}</span>`;
+  }
+  const measure = measureOf(outcome, language);
+  return html`${shownValue(value, language)}${
+    measure === undefined ? nothing : html` <span class="of">${measure}</span>`
+  }`;
 }
 
 /** The outcomes of a result, the first as its score and the others below. */
 function outcomesOf(
-  outcomes: readonly CandidateOutcome[],
+  { outcomes, status }: CandidateResult,
   language: Language,
   strings: Strings["result"],
 ): TemplateResult {
@@ -149,8 +174,14 @@ function outcomesOf(
       ? nothing
       : html`<div class="total">
           <p class="label">${outcomeLabel(first, strings)}</p>
-          <p class=${first.value === undefined ? nothing : "score"}>
-            ${outcomeValue(first, language, strings)}
+          <p
+            class=${
+              first.value === undefined || isNull(first.value)
+                ? nothing
+                : "score"
+            }
+          >
+            ${outcomeValue(first, status, language, strings)}
           </p>
         </div>`
   }
@@ -160,7 +191,7 @@ function outcomesOf(
       : valueList(
           others.map((outcome) => [
             outcomeLabel(outcome, strings),
-            outcomeValue(outcome, language, strings),
+            outcomeValue(outcome, status, language, strings),
           ]),
         )
   }`;
@@ -223,18 +254,25 @@ function commentOf(
 }
 
 /**
- * A result: its outcomes, that it may still change while a mark is awaited,
- * and that a failure ended a part of it early.
+ * A result: its outcomes, what it awaits until it is final, and that a failure
+ * ended a part of it early.
  */
 export function resultOf(
   result: CandidateResult,
   language: Language,
   strings: Strings["result"],
 ): TemplateResult {
-  return html`${outcomesOf(result.outcomes, language, strings)}
+  return html`${outcomesOf(result, language, strings)}
   ${
-    result.status === "awaiting_marking"
-      ? html`<p class="provatia-notice">${strings.awaitingMarks}</p>`
+    result.status === "final"
+      ? nothing
+      : html`<p class="provatia-notice">
+          ${awaitedBy(result.status, strings).notice}
+        </p>`
+  }
+  ${
+    result.outcomes.some(({ value }) => isNull(value))
+      ? html`<p class="provatia-notice">${strings.withoutScore}</p>`
       : nothing
   }
   ${
@@ -247,8 +285,8 @@ export function resultOf(
 
 /**
  * The candidate's rank among those ranked, by which attempt of each, with
- * until when it may change, or whether they are within its cut; or that it is
- * still to come.
+ * until when it may change, or whether they are within the cut that
+ * `organization` applies; or that it is still to come.
  */
 export function rankOf(
   {
@@ -258,8 +296,8 @@ export function rankOf(
     rank_given_at: givenAt,
     cut_label: cutLabel,
   }: CandidateResults,
-  language: Language,
-  strings: Strings["result"],
+  organization: string | undefined,
+  { language, strings: { result: strings } }: Locale,
 ): TemplateResult | typeof nothing {
   if (rank === undefined) {
     return isToCome
@@ -290,7 +328,11 @@ export function rankOf(
               ${rank.cut.within ? strings.withinCut : strings.outsideCut}:
               <span lang="">${cutLabel}</span>
             </p>
-            <p class="beside">${strings.cutRule}</p>`
+            ${
+              organization === undefined
+                ? nothing
+                : html`<p class="beside">${strings.cutRule(organization)}</p>`
+            }`
     }
   </div>`;
 }
@@ -331,7 +373,13 @@ function reportOf(
     return absence === undefined
       ? nothing
       : html`<p class="beside">
-          ${absence === "pending" ? words.reportPending : words.noReport}
+          ${
+            {
+              pending: words.reportPending,
+              terminated: words.noReport,
+              no_score: words.noReportWithoutScore,
+            }[absence]
+          }
         </p>`;
   }
   if (isInSafeExamBrowser()) {
@@ -360,10 +408,12 @@ function reportOf(
  */
 export function resultsOf(
   view: ViewOf<"result">,
-  { language, strings }: Locale,
+  locale: Locale,
   actions: ResultActions,
+  organization: string | undefined,
   isBefore = false,
 ): TemplateResult {
+  const { language, strings } = locale;
   const { read, unopened, isSuspended } = view;
   const { results } = read;
   const words = strings.result;
@@ -382,7 +432,7 @@ export function resultsOf(
           : html`<h2 id="result-${attempt}">${words.heading(completed)}</h2>`
       }
       ${resultOf(result, language, words)}
-      ${attempt === ranked ? rankOf(read, language, words) : nothing}
+      ${attempt === ranked ? rankOf(read, organization, locale) : nothing}
       ${
         isAlone
           ? html`<p class="beside">${words.completedAt(completed)}</p>`
@@ -430,8 +480,8 @@ export function resultPage(
       </p>
     </header>
     <div id="result">
-      ${resultsOf(view, locale, actions)} ${attemptsLeft(view.read, words)}
-      ${boardRow(view.board, locale.language)}
+      ${resultsOf(view, locale, actions, entry?.organization_name)}
+      ${attemptsLeft(view.read, words)} ${boardRow(view.board, locale.language)}
       ${
         entry?.safe_exam_browser === true && isInSafeExamBrowser()
           ? quitLink(locale.strings)

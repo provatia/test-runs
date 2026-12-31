@@ -38,12 +38,7 @@
       "quote": "If the shuffle characteristic is true then the delivery engine must randomize the order in which the choices are initially presented, subject to the value of the fixed attribute of each choice."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "item": {
         "order": {

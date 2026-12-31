@@ -9,13 +9,6 @@
   ],
   "interpretations": ["INT-151"],
   "scenarios": ["qti/test-processing#Feedback that rests on an awaited score"],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

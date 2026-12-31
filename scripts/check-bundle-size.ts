@@ -83,7 +83,7 @@ const PART_BUDGET_BYTES = 12_400;
  * The budget of what the parts loaded later load, but for the font, summed: a
  * chunk that several import counts for each, as each loads it.
  */
-const PARTS_BUDGET_BYTES = 219_100;
+const PARTS_BUDGET_BYTES = 220_800;
 
 /** The part that holds the font of formulas, and its budget, in bytes. */
 const FORMULA_FONT = { name: "built-formula-font.js", budgetBytes: 207_000 };
@@ -112,7 +112,7 @@ const INTERFACES: readonly Interface[] = [
       "src/locales/first/english.ts",
       "src/locales/first/indonesian.ts",
     ],
-    budgetBytes: 14_600,
+    budgetBytes: 14_800,
   },
   {
     name: "score board",
@@ -122,7 +122,7 @@ const INTERFACES: readonly Interface[] = [
     ),
     manifest: ".vite/board-manifest.json",
     firstParts: [],
-    budgetBytes: 11_100,
+    budgetBytes: 11_300,
   },
   {
     name: "lookup page of score reports",

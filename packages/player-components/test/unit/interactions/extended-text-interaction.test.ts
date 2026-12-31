@@ -64,6 +64,26 @@ test("several paragraphs typed are recorded with their line breaks, in a field o
   });
 });
 
+/** player/rendering#Number whose point may mark thousands */
+test("bound to a float in an Indonesian question, a number that may be two is not taken with a line break after it either", async () => {
+  const { item, fields, reported } = await placeFields(
+    itemMarkup(
+      '<qti-extended-text-interaction response-identifier="RESPONSE" xml:lang="id"/>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>',
+    ),
+  );
+  const [field] = fields;
+  if (!field) {
+    throw new Error("the extended text shows no field");
+  }
+  await userEvent.type(field, "1.500{Enter}");
+  await item.readResponses();
+  expect(reported.get("RESPONSE")).toEqual({ base: null });
+  await userEvent.fill(field, "1500\n");
+  await item.readResponses();
+  expect(reported.get("RESPONSE")).toEqual({ base: { float: 1500 } });
+});
+
 test("bound to a container, a field is offered for each string max-strings allows, and each string typed is recorded", async () => {
   const { fields, reported } = await placeFields(
     itemMarkup(

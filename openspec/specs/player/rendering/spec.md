@@ -78,17 +78,9 @@ Once the kernel states an item closed, as after the last attempt it allows or as
 - **WHEN** the time of a question ends while the focus is on "Remove" of a pair that the kernel has refused as late
 - **THEN** the pair goes, and the focus is on the first choice of the question
 
-#### Scenario: Confirmation that goes
-- **WHEN** the time of a question whose answer is final once chosen ends while the focus is on the confirmation of an option
-- **THEN** the focus is on the question
-
 #### Scenario: Return to a closed question
 - **WHEN** a candidate returns to a question of a part with individual submission whose only attempt they submitted with the choice `A`, and activates the choice `B`
 - **THEN** the question shows `A` chosen, and the player sends no response
-
-#### Scenario: Option not confirmed as the question closes
-- **WHEN** a question whose answer is final once chosen (`specs/player/shell` "Answer final once chosen") closes while an option the candidate chose waits for its confirmation
-- **THEN** the question shows no option chosen, as none is recorded, and offers no confirmation
 
 ### Requirement: Item kept while its asset URLs are renewed
 When the host gives the item on screen again and nothing but its asset URLs' grants differ, the player SHALL keep the item as shown, with the focus and what the candidate is doing in it, and SHALL use the new URLs for what is still to be loaded. An item that holds a portable custom interaction that runs in a frame, which loads files by the grant it was made with, is rendered again.
@@ -119,6 +111,36 @@ The player SHALL show a shared stimulus alongside each item that references it, 
 #### Scenario: Return to a recording that plays once
 - **WHEN** the candidate returns from `item-4`, which references `listening-2`, to `item-3`, after 40 seconds of the recording of `listening-1`, which has `autoplay` and no `controls`, and again once it has ended
 - **THEN** the recording goes on from 0:40 at the first return, and does not play at the second
+
+### Requirement: Content wider than its column
+Where a table, a formula, or preformatted text of the content is wider than the column it stands in, the player SHALL show it in a region of its own that scrolls sideways, also by the keyboard, and SHALL say beneath it that there is more to the side. It SHALL lie under nothing, and the page SHALL be no wider for it. Columns that content sets by the shared vocabulary SHALL stand one beneath another where they have less room than 30 times the size of their text.
+
+#### Scenario: Table beside a question
+- **WHEN** a passage holds a table of ten columns beside its question on a screen 1024 CSS pixels wide
+- **THEN** no cell lies beneath the question, and the table scrolls sideways to its last column
+
+#### Scenario: Table on a phone
+- **WHEN** a question holds a table of eight columns on a screen 360 CSS pixels wide
+- **THEN** the page is as wide as the screen, and the candidate reaches the last column by the arrow keys once the focus is on the table
+
+#### Scenario: Long formula in an answer to choose
+- **WHEN** a candidate goes by Tab to a formula wider than its column, which stands in a choice of a match or a hottext question, and presses each of the four arrow keys
+- **THEN** the formula scrolls sideways, and no answer is given or changed
+
+#### Scenario: Long formula in running text
+- **WHEN** a formula of nine terms in a sentence is wider than its column, which then becomes wide enough
+- **THEN** it stands on a line of its own and scrolls, and then stands in the sentence
+
+#### Scenario: Columns of the content at twice the size
+- **WHEN** a question sets two texts side by side by `qti-layout-col6` on a screen 900 CSS pixels wide, and the candidate has the text at twice its size
+- **THEN** the second stands beneath the first, each over the whole width
+
+### Requirement: Tables of the content
+The player SHALL draw a line around each cell of a table of the content and leave room within it, as the author sees it in the text editor of a question. A stylesheet of the content SHALL decide otherwise where it does, and a table of the role `presentation` SHALL have neither.
+
+#### Scenario: Numbers beside each other
+- **WHEN** a question holds a table with a row of the numbers 1 234, 2 469, and 3 703
+- **THEN** a line stands between each two of them
 
 ### Requirement: Rubric blocks
 The player SHALL show with an item the rubric blocks the kernel returns for the item's position, and SHALL keep one that the next item shows too, as "Shared stimuli" states.
@@ -181,7 +203,7 @@ The player SHALL render an audio or a video of content as its attributes ask (IN
 - **THEN** the player shows it with the browser's controls
 
 ### Requirement: Recording that plays once
-Media of content with `autoplay` and without `controls` SHALL play once, also where it has `loop`, with no control that plays it again: once for all the questions that show its stimulus or rubric block, and once each time the question is shown whose own it is.
+Media of content with `autoplay` and without `controls` SHALL play once, also where it has `loop`, with no control that plays it again, and none of the browser or the device that moves it: once for all the questions that show its stimulus or rubric block, and once each time the question is shown whose own it is.
 
 #### Scenario: Recording that plays once
 - **WHEN** a shared stimulus holds an audio with `autoplay` and without `controls`, and its play has ended
@@ -192,11 +214,11 @@ Media of content with `autoplay` and without `controls` SHALL play once, also wh
 - **THEN** the audio plays once more
 
 ### Requirement: Recording that stands still
-Wherever media that plays once stands still before its end, as where the browser refuses to start it, it does not load, or the device takes the sound for a call, the player SHALL offer a control that plays it on, which the keyboard reaches and assistive technology names, until it plays.
+Wherever media that plays once stands still before its end, as where the browser refuses to start it, it does not load, or the device takes the sound for a call, the player SHALL offer a control that plays it on, which the keyboard reaches and assistive technology names, until it plays. Where the browser refused to start it, the player SHALL say so under the control, and announce it.
 
 #### Scenario: Recording that starts by itself, refused
 - **WHEN** the browser refuses to start an audio of a shared stimulus with `autoplay` and without `controls`
-- **THEN** the player offers a control named "Play" that starts it, and shows it no more once the audio plays
+- **THEN** the player offers a control named "Play" that starts it, says that the audio did not start by itself and to press "Play", and shows neither once the audio plays
 
 #### Scenario: Recording that starts by itself, not loaded
 - **WHEN** an audio of a shared stimulus with `autoplay` and without `controls` does not load, and the candidate presses "Play" once it can
@@ -240,9 +262,12 @@ Where the media of an interaction with `autostart` waits for the candidate, as "
 - **WHEN** a call pauses the media of a media interaction with `autostart="true"` and `max-plays="1"` that names `none` in `data-qti-media-player-controls`, at 0:40
 - **THEN** the player offers the control again, by which the media goes on from 0:40, and its response counts 1 play
 
+### Requirement: Media autostart refused
+Where the browser refuses to start the media of an interaction with `autostart`, the player SHALL say, until the media plays, that it did not start by itself and which control starts it, and announce it.
+
 #### Scenario: Autostart the browser refuses
 - **WHEN** the browser refuses to start the media of a media interaction with `autostart="true"` that offers the control that plays and pauses it
-- **THEN** the media waits, and once the candidate presses that control it plays, and its response counts 1 play
+- **THEN** the media waits, the player says that it did not start by itself and to press "Play", and once the candidate presses that control it plays, the words go, and its response counts 1 play
 
 ### Requirement: Media at a break
 Media that plays when a break starts SHALL stop, and SHALL go on from the same position once the candidate returns, by the control of its interaction or, where it offers none, on its own. The break SHALL count as no further play. A page loaded anew does not know the position, during a break as at any other time: the media is at its start, and the play it stopped stays counted.
@@ -425,6 +450,10 @@ The player SHALL render the hotspot, select point, graphic order, graphic associ
 - **WHEN** a candidate orders the hotspots `H1`, `H2`, and `H3` of a graphic order interaction as `H2`, `H1`, `H3`
 - **THEN** the response sent is the ordered list `H2`, `H1`, `H3`
 
+#### Scenario: Maximum of an order without a minimum
+- **WHEN** a graphic order interaction of three hotspots declares `max-choices="2"` and no `min-choices`
+- **THEN** the candidate orders all three
+
 #### Scenario: Graphic associate
 - **WHEN** a candidate connects the hotspots `H1` and `H3`
 - **THEN** the response sent holds the pair `H1 H3`
@@ -451,6 +480,10 @@ A point that a candidate marks, the point under an object that they drop, and a 
 #### Scenario: Picture drawn in a part of its box
 - **WHEN** a stylesheet of the content shows an image of 400 by 300 units with `object-fit: contain` in a box of 600 by 300 CSS pixels, and a candidate presses it where its point 80, 120 is drawn
 - **THEN** the response sent holds the point `80 120`, and the mark stands where the candidate pressed
+
+#### Scenario: Drawing of another shape than its declared size
+- **WHEN** an image declares 400 by 300 units, its file is a drawing twice as wide as high, which a browser shows in the middle of that box, and a candidate presses the box at its point 300, 210
+- **THEN** the response sent holds the point `300 210`
 
 #### Scenario: Stylesheet that loads after the picture
 - **WHEN** that stylesheet loads once the picture is shown in its box, whose size stays, and the candidate then presses it where its point 80, 120 is drawn
@@ -499,7 +532,7 @@ An interaction SHALL refuse a choice that takes part in as many matches, pairs, 
 - **THEN** the response sent holds `IMG1` there alone, and a screen reader hears that `IMG2` was taken out
 
 ### Requirement: Answer taken back
-An interaction whose answer a candidate replaces but cannot undo, being a choice, hottext, hotspot, or match interaction answered by radio buttons, a slider, an order of every choice, a drawing, or an upload, SHALL offer a control beneath it, once it has an answer, that gives the response no value. Its place SHALL be kept while it does not show. It SHALL NOT be offered where a minimum asks for an answer, where an answer is final once chosen, or once the item takes none.
+An interaction whose answer a candidate replaces but cannot undo, being a choice, hottext, hotspot, or match interaction answered by radio buttons, a slider, an order of every choice, a drawing, or an upload, SHALL offer a control beneath it, once it has an answer, that gives the response no value. Its place SHALL be kept while it does not show. It SHALL NOT be offered where a minimum asks for an answer, or once the item takes none.
 
 #### Scenario: Answer cleared
 - **WHEN** a candidate chooses `B` of a choice interaction whose `max-choices` is 1, and then presses Enter twice on "Clear my answer"
@@ -557,6 +590,10 @@ A slider SHALL name the two ends of its range, each step where `step-label` asks
 - **WHEN** a candidate selects words of a question with the pointer, and releases it over the range of a slider that has no answer
 - **THEN** the slider has none still
 
+#### Scenario: Page scrolled past a slider
+- **WHEN** a finger lands on the range of a slider and moves up, so that the page scrolls
+- **THEN** the slider has no answer still, or the one that it had
+
 #### Scenario: Slider
 - **WHEN** a candidate moves a slider whose step is 2 to the value 6
 - **THEN** the response sent is 6 and values between steps cannot be chosen
@@ -564,6 +601,10 @@ A slider SHALL name the two ends of its range, each step where `step-label` asks
 #### Scenario: Media with a play limit
 - **WHEN** a media interaction declares `max-plays="2"` and the candidate has played it twice
 - **THEN** the player offers no further play and the kernel records 2 plays
+
+#### Scenario: Recording taken back by the phone's own controls
+- **WHEN** a candidate moves a recording that may be heard once from 0:17 to 0:00, by the bar that the phone shows on its locked glass
+- **THEN** the recording goes on from 0:17
 
 #### Scenario: Loop of the media element
 - **WHEN** a media interaction declares `max-plays="1"`, its audio element declares `loop`, and the candidate plays it
@@ -837,8 +878,8 @@ Once a candidate operates by the keyboard the image on which they place points o
 - **WHEN** a candidate moves the focus by the keyboard to the image of a select point interaction, goes on to the next control, and then presses the image with the pointer
 - **THEN** what the arrow keys and Enter do stands below the image from the first of these to the last
 
-### Requirement: Media on a poor network
-A media interaction SHALL count a play once the media plays, and SHALL say beside its controls that media did not load, until it plays.
+### Requirement: Media that does not play
+A media interaction SHALL count a play once the media goes on from where it began, and neither while it loads nor where the device gives the play up. It SHALL say beside its controls, until the media plays, that it did not load, or that the device could not play it and that headphones or speakers have to be connected.
 
 #### Scenario: Media loaded anew
 - **WHEN** the browser loads the recording of a media interaction anew while it plays, which stops it
@@ -847,6 +888,10 @@ A media interaction SHALL count a play once the media plays, and SHALL say besid
 #### Scenario: Media that does not load
 - **WHEN** a candidate without a connection presses Play on a recording that may be played once, and presses it again once the connection is back
 - **THEN** the interaction says that the recording could not be loaded, counts no play, and then plays it and counts one
+
+#### Scenario: Recording on a device without headphones or speakers
+- **WHEN** a candidate presses Play on a recording that may be played once, on a computer whose browser gives the play up as it finds nothing to hear it by
+- **THEN** the interaction says to connect headphones or speakers, counts no play, and still offers to play the recording
 
 ### Requirement: Font of formulas
 The player SHALL draw a formula with a font that has mathematics tables: the device's, or where it has none, one that the player brings, which it loads with the first formula and at no other time.
@@ -969,6 +1014,10 @@ Where the browser lets a page set the volume, the player SHALL offer with the co
 - **WHEN** a candidate moves the volume control of a recording from 100% down by 5 presses of the down arrow key
 - **THEN** the recording plays at 50%, and a screen reader reads the control as volume 50%
 
+#### Scenario: Page scrolled past the volume
+- **WHEN** a finger lands on the volume control of a recording at 70%, near its lower end, and moves up, so that the page scrolls
+- **THEN** the recording plays on at 70%
+
 #### Scenario: Volume of the next recording
 - **WHEN** a candidate has set the volume to 50% at one item, and moves to an item that holds another recording
 - **THEN** the other recording plays at 50%
@@ -987,6 +1036,13 @@ Once the microphone is granted, the recording interaction, a portable custom int
 #### Scenario: Preparation and response
 - **WHEN** a candidate whose microphone is granted reaches a recording interaction whose `data-preparation-seconds` is 15 and whose `data-response-seconds` is 45
 - **THEN** the interaction counts down 15 seconds, records for 45, and the kernel records an audio file as the response
+
+### Requirement: Microphone asked for before what is heard
+Media of a question with a recording interaction that starts by itself, and of its stimulus, SHALL wait until the browser has answered for the microphone.
+
+#### Scenario: Question for the microphone over a recording
+- **WHEN** a phone asks a candidate for the microphone at an item whose recording starts by itself and is heard once
+- **THEN** the recording starts once they have answered, whether they allow the microphone or refuse it
 
 ### Requirement: Preparation after what is heard
 Where a media interaction of the same item starts by itself, the recording interaction SHALL say that it waits, and SHALL start its preparation once the media has played to its end, as often as `loop` and `max-plays` have it play, or once where they set no end. It SHALL start the preparation all the same once the media has stood still for 20 seconds, multiplied as its counts are, as where it does not load, is not allowed to start, or is paused. Time limits run on meanwhile.
@@ -1099,6 +1155,25 @@ Where the browser's recorder does not start, or hands nothing over when it ends 
 - **WHEN** another page of the candidate starts a break as the recording starts, before the recorder holds anything, and the candidate returns
 - **THEN** the interaction counts the whole preparation down again and records, and the player tells of no answer that was not saved
 
+### Requirement: Microphone that hears nobody
+Where nothing louder than an empty room has come from the microphone for the first 5 seconds of a recording, the recording interaction SHALL say so beside the recording that goes on, once to assistive technology, with what the candidate can do, until something is heard. A recording in which not a sound came SHALL hold nothing. Where the browser does not measure the sound, the interaction SHALL claim no silence. What is measured SHALL be neither kept nor sent.
+
+#### Scenario: Nobody heard
+- **WHEN** a candidate says nothing for the first 6 seconds of a recording, and then speaks
+- **THEN** the interaction says after 5 seconds that nothing is heard, and to speak up or check the microphone, says it no longer once they speak, and gives the recording as the response
+
+#### Scenario: Voice heard at once
+- **WHEN** a candidate speaks as the recording starts, and then thinks for 7 seconds
+- **THEN** the interaction says nothing of silence
+
+#### Scenario: Microphone that gives nothing
+- **WHEN** a microphone that is switched off gives no sound for a whole recording
+- **THEN** the interaction gives no response and says that nothing was recorded, and it records once the candidate uses its control
+
+#### Scenario: Silence that the browser does not measure
+- **WHEN** the browser holds the measuring of sound back until the candidate presses something, or a page held up misses a second of it
+- **THEN** the interaction says nothing of a silence it has not measured for 5 seconds, and gives what it recorded as the response
+
 ### Requirement: Break during a recording
 Where a recording interaction is recording, the control for a break SHALL first say that the recording ends and is kept as the answer, and SHALL start the break once the candidate confirms and the recording is saved. A break during the preparation SHALL have the candidate meet the preparation again from its start, as "Recording cut short" states of a suspension.
 
@@ -1156,7 +1231,7 @@ Where the `data-begin-early` of a recording interaction is true, it SHALL offer 
 - **THEN** the recording goes on
 
 ### Requirement: Recording heard by the candidate
-Where the `data-playback` of a recording interaction is true, it SHALL offer a control that ends the recording, and, once the answer is recorded, one that plays the recording and stops it, with its volume, as often as the candidate likes. Where the recording cannot be played, it SHALL say so, and that the answer is recorded all the same. An interaction that states neither attribute SHALL offer none of these controls.
+Where the `data-playback` of a recording interaction is true, it SHALL offer a control that ends the recording, and, once the answer is recorded, one that plays the recording and stops it, with its volume, as often as the candidate likes; it falls silent as the test is paused. Where the recording cannot be played, it SHALL say so, and that the answer is recorded all the same. An interaction that states neither attribute SHALL offer none of these controls.
 
 #### Scenario: Recording ended and heard by its candidate
 - **WHEN** a candidate ends a recording by the keyboard, plays it, and stops it as it plays
@@ -1165,6 +1240,10 @@ Where the `data-playback` of a recording interaction is true, it SHALL offer a c
 #### Scenario: Recorded answer heard on return
 - **WHEN** a candidate returns to an item whose recording the kernel holds, plays it, and moves to another item as it plays
 - **THEN** the recording is heard, and falls silent as they move
+
+#### Scenario: Recorded answer heard as the test is paused
+- **WHEN** the test is paused as a candidate plays their recording
+- **THEN** the recording falls silent, and the interaction offers to play it again
 
 #### Scenario: Recorded answer that cannot be played
 - **WHEN** a candidate without a connection plays a recording that the kernel alone holds
@@ -1186,7 +1265,11 @@ Where the browser refuses the microphone or finds none, or the microphone is gon
 - **THEN** the interaction first says that no microphone was found, and then counts down 20 seconds before it records
 
 ### Requirement: Microphone for the recording interaction alone
-The player SHALL run the recording interaction with a component of its own, loaded from the player's own assets in place of any module the content names for it, and SHALL delegate the microphone, by the `allow` attribute of a frame of the page's origin that holds no content and runs no script, to that interaction's frame alone; the frames of the content have opaque origins, to which a browser grants no microphone.
+The player SHALL run the recording interaction with a component of its own, loaded from the player's own assets in place of any module the content names for it, and SHALL ask for the microphone as the page itself, as a browser that grants it to one frame alone, such as Safari on an iPhone, then asks the candidate once in a test. The frames of the content have opaque origins, to which a browser grants no microphone.
+
+#### Scenario: Second spoken question on an iPhone
+- **WHEN** a candidate has allowed the microphone at the device check, and reaches the second spoken question of a test in Safari on an iPhone
+- **THEN** its preparation starts, with no question of the browser over it
 
 #### Scenario: Interaction of the content asking for the microphone
 - **WHEN** the module of a portable custom interaction of another type identifier asks the browser for the microphone
@@ -1197,7 +1280,7 @@ The player SHALL run the recording interaction with a component of its own, load
 - **THEN** the player loads nothing of that module, and runs its own
 
 ### Requirement: Page that cannot record
-On a host page whose permissions policy does not let the player delegate the microphone, the recording interaction SHALL say before any preparation that this page cannot record, and give no response.
+On a host page whose permissions policy keeps the microphone from it, the recording interaction SHALL say before any preparation that this page cannot record, and give no response.
 
 #### Scenario: Host page that does not allow the microphone
 - **WHEN** a candidate reaches a recording interaction on a host page whose permissions policy allows the microphone to no origin

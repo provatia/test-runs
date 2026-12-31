@@ -12,6 +12,7 @@ import { actorName, useActorNames } from "../../../api/actor-names.tsx";
 import { type Read, useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
 import { Button, TextField } from "../../../components/index.ts";
+import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
 import { useSentDraft } from "../../../forms/drafts.tsx";
 import {
   enteredDecimal,
@@ -146,13 +147,16 @@ export function OutcomeForm({
               {words.give}
             </Button>
           )}
-          <Button
+          <ConfirmedButton
             variant="text"
-            label={words.leaveOutOf(name)}
-            onPress={() => save(() => give(null))}
-          >
-            {words.leaveOut}
-          </Button>
+            label={words.leaveOut}
+            name={words.leaveOutOf(name)}
+            confirmation={{
+              title: words.leaveOutTitle(name),
+              consequences: words.leaveOutConsequences,
+            }}
+            onConfirm={() => save(() => give(null))}
+          />
           {onCancel === undefined ? null : (
             <Button onPress={onCancel}>{cancel}</Button>
           )}
@@ -220,10 +224,13 @@ export function AwaitedScores({
   const entered = result.engine_outcomes.filter(
     (outcome) => outcome.awaited || outcome.identifier === taken,
   );
-  const missing = needed.filter(({ identifier }) =>
-    result.outcomes.some(
-      (one) => one.identifier === identifier && one.value === undefined,
-    ),
+  // A result that waits for something else shows no score that was given.
+  const missing = needed.filter(
+    ({ identifier }) =>
+      result.status === "awaiting_outcome" &&
+      result.outcomes.some(
+        (one) => one.identifier === identifier && one.value === undefined,
+      ),
   );
   const names = [...awaited, ...missing].map(calledOf);
   // A cancelled result waits for nothing.

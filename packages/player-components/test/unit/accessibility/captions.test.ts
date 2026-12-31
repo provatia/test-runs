@@ -112,6 +112,24 @@ test("with captions on, a video shows those of a region of the item's language b
   ).toEqual(["disabled", "showing"]);
 });
 
+/** player/accessibility#Captions on from the start */
+test("with captions on, the video of a media interaction shows its captions, though the code of the interaction loads later", async () => {
+  const item = placeItem(
+    itemMarkup(
+      '<qti-media-interaction response-identifier="RESPONSE" min-plays="0" max-plays="1" autostart="false"><video width="320" height="180"><track kind="captions" src="fr.vtt" srclang="fr"/><track kind="captions" src="en.vtt" srclang="en"/></video></qti-media-interaction>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>',
+    ).replace('title="Item"', 'title="Item" xml:lang="en"'),
+  );
+  item.supports = turnedOn(["captions"]);
+  await customElements.whenDefined("provatia-media-interaction");
+  await item.updateComplete;
+  expect(
+    [...(bodyRoot(item).querySelector("video")?.textTracks ?? [])].map(
+      (track) => track.mode,
+    ),
+  ).toEqual(["disabled", "showing"]);
+});
+
 /** player/accessibility#Captions prohibited */
 test("with captions prohibited, neither a video nor a media interaction offers its caption tracks, and each keeps its other tracks", async () => {
   const tracks =

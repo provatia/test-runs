@@ -2,6 +2,7 @@ import type { CorrectedContent, Scope } from "@provatia/platform-client";
 import { expect, onTestFinished, test } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
+import { INDONESIAN } from "../../../../../src/locales/examinations/indonesian.ts";
 import { Rescoring } from "../../../../../src/screens/examinations/results/rescoring.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
 import {
@@ -103,6 +104,15 @@ test("what was corrected is listed with what it is, when, and by whom, and resco
   expect(sent).toEqual([
     ["/v1/examinations/exm_1/rescoring", { item: "itm_1", version: 3 }],
   ]);
+});
+
+test("the page says before the press, in either language, that released results change too", async () => {
+  const { host } = await shown([QUESTION]);
+  expect(host.textContent).toContain(WORDS.rescoreConsequences);
+  expect(WORDS.rescoreConsequences).toContain("released results change too");
+  expect(INDONESIAN.results.rescoreConsequences).toContain(
+    "hasil yang sudah dirilis ikut berubah",
+  );
 });
 
 test("the scoring of a corrected test is asked for by the version of the test", async () => {

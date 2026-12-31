@@ -69,7 +69,8 @@
     }
   },
   "edition": {
-    "edition": "The TOEFL iBT test updated from 21 January 2026, as its blueprint and overview state it",
+    "id": "TOEFL iBT yang berlaku sejak 21 Januari 2026",
+    "en": "the TOEFL iBT test updated from 21 January 2026",
     "cites": [
       { "document": "BP", "at": "title page" },
       {
@@ -123,15 +124,15 @@
       "read": [
         {
           "outcome": "SCORE",
-          "label": "Overall, perkiraan simulasi (simulation estimate)"
+          "label": "Overall"
         },
         {
           "outcome": "SCORE_COMPARABLE",
-          "label": "Overall, 0–120, perkiraan simulasi (simulation estimate)"
+          "label": "Overall, 0–120"
         },
         {
           "outcome": "SCORE_LEVEL",
-          "label": "CEFR, perkiraan simulasi (simulation estimate)"
+          "label": "CEFR"
         }
       ],
       "cites": [
@@ -147,19 +148,19 @@
       "read": [
         {
           "outcome": "READING_SCALED",
-          "label": "Reading, perkiraan simulasi (simulation estimate)"
+          "label": "Reading"
         },
         {
           "outcome": "LISTENING_SCALED",
-          "label": "Listening, perkiraan simulasi (simulation estimate)"
+          "label": "Listening"
         },
         {
           "outcome": "WRITING_SCALED",
-          "label": "Writing, perkiraan simulasi (simulation estimate)"
+          "label": "Writing"
         },
         {
           "outcome": "SPEAKING_SCALED",
-          "label": "Speaking, perkiraan simulasi (simulation estimate)"
+          "label": "Speaking"
         }
       ],
       "cites": [
@@ -359,13 +360,13 @@
           "title": "Reading, module 1",
           "told": [
             {
-              "id": "Sebagian soal tidak dinilai dan tidak diberi tanda, seperti pada tes aslinya.",
-              "en": "Some questions do not count and are not marked as such, as in the real test.",
+              "id": "Sebagian soal Reading dan Listening tidak dinilai, dan tidak diberi tanda. Pada tes aslinya, soal seperti itu hanya ada di salah satu dari keduanya.",
+              "en": "Some questions of Reading and of Listening do not count, and are not marked as such. The real test has such questions in only one of the two.",
               "cites": [
                 {
                   "document": "TF",
                   "at": "Q2",
-                  "quote": "Pretest questions are unscored and designed solely for research purposes."
+                  "quote": "All test takers will encounter these questions embedded within either the Reading or Listening section."
                 },
                 {
                   "document": "TM",

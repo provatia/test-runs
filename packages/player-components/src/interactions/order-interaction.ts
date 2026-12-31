@@ -5,6 +5,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { copyAria, copySupportAttributes } from "../content/html-subset.js";
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { applyChoicesContainerWidth } from "../content/shared-css.js";
+import { isFull, mostOrdered } from "./choice-selection.js";
 import { DRAG_STYLES } from "./drag-styles.js";
 import { type DragPoint, followDrag, startsDrag } from "./dragging.js";
 import { GRIP_ICON } from "./icons.js";
@@ -286,8 +287,7 @@ class ProvatiaOrderInteraction extends InteractionElement {
 
   /** Whether the order holds as many choices as it may. */
   get #isFull(): boolean {
-    const most = Number(this.interaction.getAttribute("max-choices") ?? "0");
-    return most > 0 && this.#order.length >= most;
+    return isFull(this.#order, mostOrdered(this.interaction));
   }
 
   /** Gives `order` as the candidate's. */

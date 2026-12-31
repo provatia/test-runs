@@ -103,6 +103,34 @@ test("the access code of an entry whose result awaits its choice offers the resu
   }
 });
 
+/** platform/candidate-interface#Cancelled result whose score a rescoring corrected */
+test("a cancelled result that a rescoring changed is offered again after the close, before those released, which show it once it is kept", async () => {
+  const held = tab();
+  held.endpoints.enter.mockResolvedValueOnce(
+    entered({
+      ...CANCELLING,
+      state: "completed",
+      examination_state: "closed",
+      results_readable: true,
+      result_choice: "reopened",
+    }),
+  );
+  held.endpoints.choice.mockResolvedValueOnce(ok(RESULT));
+  await held.flow.enter("7K3M-9QX2-T4HW");
+  expect(held.views.at(-1)).toMatchObject({ page: "end", choice: RESULT });
+
+  held.endpoints.choose.mockResolvedValueOnce(
+    ok({ attempt: "att_1", choice: "kept" }),
+  );
+  held.endpoints.results.mockResolvedValueOnce(ok(RESULTS));
+  await held.flow.choose("kept");
+  expect(held.views.at(-1)).toMatchObject({
+    page: "end",
+    chosen: "kept",
+    result: { read: RESULTS },
+  });
+});
+
 /** platform/results-release#Code entered again after the attempt */
 test("the access code of an entry whose result was released as its last attempt ended shows the result before the close", async () => {
   const held = tab();

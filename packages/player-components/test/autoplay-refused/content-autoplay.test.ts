@@ -17,7 +17,7 @@ import { silence } from "../silence.ts";
  * player/rendering#Recording that plays once
  * player/rendering#Recording with controls
  */
-test("a stimulus's recording that starts by itself without controls waits for the control that starts it, plays once, and offers nothing that plays it again; one with controls keeps them", async () => {
+test("a stimulus's recording that starts by itself without controls says that it waits for the control that starts it, plays once, and offers nothing that plays it again; one with controls keeps them", async () => {
   const item = placeItem(itemMarkup("<p>Question 1</p>"));
   item.stimuli = [
     {
@@ -43,11 +43,15 @@ test("a stimulus's recording that starts by itself without controls waits for th
     .then(() => start.shadowRoot?.querySelector("button"));
   expect(once.paused).toBe(true);
   expect(control?.textContent.trim()).toBe(ENGLISH.strings.media.play);
+  const told = () =>
+    start.shadowRoot?.querySelector('[role="alert"]')?.textContent.trim();
+  await expect.poll(told).toBe(ENGLISH.strings.media.refused);
   control?.focus();
   await userEvent.keyboard("{Enter}");
   // A break takes it from the page while it plays, and it goes on after.
   await expect.poll(() => once.currentTime).toBeGreaterThan(0.1);
   await start.updateComplete;
+  expect(told()).toBeUndefined();
   // The control left with the focus on it.
   expect(root.activeElement?.localName).toBe("provatia-volume-control");
   item.remove();

@@ -71,6 +71,8 @@ fn the_time_of_a_section_counts_while_the_candidate_is_in_it() {
         .item_session(&content, &ItemKey::from(i1.clone()))
         .expect("the first item has a session");
     assert_eq!(i1_session.state(), ItemState::Closed);
+    let i1_content = content.item(&i1).expect("the first item");
+    assert_eq!(i1_session.submissions_left(i1_content), Some(0));
     let i2_session = session
         .item_session(&content, &ItemKey::from(i2))
         .expect("the second item has a session");

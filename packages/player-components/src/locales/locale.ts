@@ -7,7 +7,6 @@ import type { ENGLISH_BREAKS } from "./breaks-english.js";
 import type { ENGLISH_DISPLAY } from "./display-english.js";
 import type { ENGLISH_EDITING } from "./editing-english.js";
 import type { ENGLISH_STRINGS } from "./english.js";
-import type { ENGLISH_FINAL_ANSWER } from "./final-answer-english.js";
 import type { ENGLISH_HIGHLIGHTS } from "./highlights-english.js";
 import type { ENGLISH_LATER } from "./later-english.js";
 import type { ENGLISH_PART_SCHEDULE } from "./part-schedule-english.js";
@@ -52,9 +51,6 @@ export type HighlightStrings = typeof ENGLISH_HIGHLIGHTS;
 /** The words of the controls of a written answer kept in its box. */
 export type EditingStrings = typeof ENGLISH_EDITING;
 
-/** The words of the confirmation of a final answer. */
-export type FinalAnswerStrings = typeof ENGLISH_FINAL_ANSWER;
-
 /**
  * The interface strings of the player and its components, which a
  * {@link Locale} holds in one language. Those that may be left out load with
@@ -69,7 +65,6 @@ export type Strings = typeof ENGLISH_STRINGS & {
   readonly breaks?: BreakStrings;
   readonly highlights?: HighlightStrings;
   readonly editing?: EditingStrings;
-  readonly finalAnswer?: FinalAnswerStrings;
 };
 
 /**

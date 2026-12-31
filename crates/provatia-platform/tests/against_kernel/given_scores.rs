@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::instance::{Answer, Instance};
 use crate::release_at_completion::{answer, read_results, started};
+use crate::score_reports::{all_checked, issued, look_up, reports_once};
 use crate::support::{
     Published, Unserved, end, examination_of, examination_with_entries, import_package,
     open_window, organization_of, publish, second_stage_package, signed_in, the_attempt, within,
@@ -19,13 +20,24 @@ use crate::support::{
 /// An examination of a second stage with one entry, conducted by an
 /// administrator, that releases each result as its attempt ends.
 async fn second_stage(kernel_url: &str) -> Published {
+    second_stage_of(kernel_url, &released_at_completion()).await
+}
+
+/// The members of an examination open now that releases each result as its
+/// attempt ends.
+fn released_at_completion() -> Value {
     let mut members = open_window();
     members["results_released"] = json!("at_completion");
     members["candidates_read"] = json!("score");
+    members
+}
+
+/// As [`second_stage`], of the members `members`.
+async fn second_stage_of(kernel_url: &str, members: &Value) -> Published {
     Published::as_staff(
         Unserved::new(kernel_url).await,
         (&second_stage_package(), 1),
-        &members,
+        members,
         &[Role::Administrator],
     )
     .await
@@ -120,6 +132,8 @@ async fn exported(published: &Published) -> [String; 4] {
 /// platform/entries#Score put right after the release
 /// platform/results#Candidate without the score of an earlier stage
 /// platform/results#Score from elsewhere changed after the release
+/// platform/results-release#Score from elsewhere still to come
+/// platform/events#Score from elsewhere changed after the release
 #[tokio::test]
 async fn a_score_given_after_the_test_completes_the_result_and_another_with_its_reason_corrects_it()
 {
@@ -128,6 +142,7 @@ async fn a_score_given_after_the_test_completes_the_result_and_another_with_its_
     let entry_token = taken(&published).await;
     let awaited = result(&published).await;
     let without = exported(&published).await;
+    let to_come = read_results(&published, &entry_token).await;
 
     let first = give_skd(&published, json!({ "value": 350 })).await;
     let settled = result(&published).await;
@@ -137,6 +152,11 @@ async fn a_score_given_after_the_test_completes_the_result_and_another_with_its_
 
     assert_eq!(awaited.0, "awaiting_outcome");
     assert_eq!(without, ["awaiting_outcome", "25.0", "", ""]);
+    assert_eq!(to_come["results"][0]["status"], "awaiting_outcome");
+    assert_eq!(
+        to_come["results"][0]["outcomes"],
+        json!([{ "identifier": "NILAI_AKHIR", "label": "NILAI_AKHIR" }])
+    );
     assert_eq!(first.status(), StatusCode::OK, "{}", first.text());
     assert_eq!(with[..3], ["final", "25.0", "350.0"]);
     assert!(with[3].starts_with("28.45"), "{with:?}");
@@ -163,6 +183,13 @@ async fn a_score_given_after_the_test_completes_the_result_and_another_with_its_
         "{told}"
     );
     assert_eq!(told["engine_outcomes"], json!([]));
+    assert_eq!(
+        published.told_of_results().await,
+        [
+            json!(["result.finalized", 1, 2]),
+            json!(["result.revised", 1, 3])
+        ]
+    );
 }
 
 /// platform/results#Two people give an entry one score
@@ -268,6 +295,100 @@ async fn a_result_whose_candidate_has_no_such_score_is_final_without_it() {
     assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
     assert_eq!(given.json::<Value>()["outcomes"], json!({ "SKD": null }));
     assert_eq!(result(&published).await, ("final".to_owned(), None));
+}
+
+/// platform/entries#Score put right before a release
+#[tokio::test]
+async fn a_result_holds_no_score_until_the_kernel_has_the_one_its_entry_was_given() {
+    let proxy = RecordingProxy::start().await;
+    let published = second_stage_of(proxy.url().as_str(), &open_window()).await;
+    taken(&published).await;
+    let first = give_skd(&published, json!({ "value": 350 })).await;
+    assert_eq!(first.status(), StatusCode::OK, "{}", first.text());
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let settled = result(&published).await;
+
+    let sent = proxy.hold_change("/result/scores");
+    let released = async || -> Value { published.release(&published.session, None).await.json() };
+    let (corrected, (awaiting, row, early)) =
+        tokio::join!(give_skd(&published, json!({ "value": 450 })), async {
+            sent.arrived().await;
+            let awaiting = result(&published).await;
+            let row = exported(&published).await;
+            let early = released().await;
+            sent.release();
+            (awaiting, row, early)
+        });
+
+    assert_eq!(settled, ("final".to_owned(), Some(28.455)));
+    assert_eq!(corrected.status(), StatusCode::OK, "{}", corrected.text());
+    assert_eq!(awaiting, ("awaiting_outcome".to_owned(), None));
+    assert_eq!(row, ["awaiting_outcome", "", "", ""]);
+    let entry = published.entry();
+    assert_eq!(
+        early,
+        json!({
+            "released": [],
+            "not_released": [{ "entry": entry, "reason": "result_not_final" }],
+        })
+    );
+    assert_eq!(result(&published).await, ("final".to_owned(), Some(35.727)));
+    assert_eq!(released().await["released"], json!([entry]));
+}
+
+/// The follower reads of the revision before the request that sent the score
+/// has its answer, while no score of the result counts yet.
+///
+/// platform/entries#Score put right after its report
+#[tokio::test]
+async fn a_rank_and_a_report_follow_a_corrected_score_whose_answer_from_the_kernel_is_late() {
+    let proxy = RecordingProxy::start().await;
+    let mut members = released_at_completion();
+    members["score_reports"] = json!(true);
+    members["rank"] = json!({ "outcomes": ["NILAI_AKHIR"], "shown_to_candidates": false });
+    let published = second_stage_of(proxy.url().as_str(), &members).await;
+    taken(&published).await;
+    let first = give_skd(&published, json!({ "value": 350 })).await;
+    assert_eq!(first.status(), StatusCode::OK, "{}", first.text());
+    let (session, entry) = (&published.session, published.entry());
+    let earlier = issued(&published, session, entry).await;
+    let rank = async || {
+        published.compute_ranks().await;
+        let path = format!("/v1/examinations/{}/results", published.examination);
+        published.instance.read(&path, session).await["data"][0]["rank"]["rank"].clone()
+    };
+    within(Duration::from_secs(30), async || rank().await == 1).await;
+
+    let answered = proxy.hold_answer("/result/scores");
+    let corrected = json!({ "value": 450, "reason": "Mistyped" });
+    let (corrected, (meanwhile, withdrawn)) =
+        tokio::join!(give_skd(&published, corrected), async {
+            within(Duration::from_secs(30), async || {
+                sqlx::query_scalar(
+                    "SELECT coalesce(numeric_outcomes -> 'SKD' = '450', false) FROM entry_attempts",
+                )
+                .fetch_one(&published.instance.database.pool)
+                .await
+                .expect("the outcomes read")
+            })
+            .await;
+            let meanwhile = rank().await;
+            let withdrawn = reports_once(&published, session, entry, |reports| {
+                reports.iter().all(|report| report["state"] != "issued")
+            })
+            .await;
+            all_checked(&published).await;
+            answered.release();
+            (meanwhile, withdrawn)
+        });
+
+    assert_eq!(corrected.status(), StatusCode::OK, "{}", corrected.text());
+    assert_eq!(meanwhile, Value::Null);
+    assert_eq!(withdrawn[0]["number"], earlier);
+    assert_eq!(rank().await, 1);
+    let later = issued(&published, session, entry).await;
+    let (_, shown) = look_up(&published, &later).await;
+    assert_eq!(final_score(&shown), Some(35.727), "{shown}");
 }
 
 /// platform/entries#Kernel gone as the score is given

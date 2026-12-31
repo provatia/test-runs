@@ -3,17 +3,24 @@ import { FOCUS } from "@provatia/tokens/parts/focus";
 import { css, html, nothing, type PropertyValues } from "lit";
 
 import { LocalizedElement } from "../localized-element.js";
-import { hasFailed, playMedia } from "./play-media.js";
+import {
+  hasFailed,
+  isRefusal,
+  keepPlace,
+  microphoneAnswered,
+  playMedia,
+} from "./play-media.js";
 
 /**
  * The control that starts `media`, an audio or a video of content with
  * `autoplay` and without `controls`, wherever it stands still before its end:
  * the browser refused to start media that no person started, the media did not
- * load, or the device took the sound for a call. It goes as the media plays,
- * its focus to the volume control before it, and nothing starts media that has
- * ended, so that it plays once (`specs/player/rendering` "Recording that plays
- * once", INT-105). Media that left the page, as at a break, goes on once it is
- * back. Media whose `autoplay` a media interaction took away is not started.
+ * load, or the device took the sound for a call. Where the browser refused,
+ * words under it say so. It goes as the media plays, its focus to the volume
+ * control before it, and nothing starts media that has ended, so that it plays
+ * once (`specs/player/rendering` "Recording that plays once", INT-105). Media that
+ * left the page, as at a break, goes on once it is back. Media whose
+ * `autoplay` a media interaction took away is not started.
  */
 class ProvatiaMediaStart extends LocalizedElement {
   static override properties = {
@@ -31,6 +38,12 @@ class ProvatiaMediaStart extends LocalizedElement {
         line-height: var(--provatia-semantic-font-line-height-body);
         vertical-align: middle;
       }
+      [role="alert"] {
+        display: block;
+        margin-block-start: var(--provatia-semantic-space-gap-small);
+        background: var(--provatia-semantic-color-surface-default);
+        color: var(--provatia-semantic-color-status-error);
+      }
     `,
   ];
 
@@ -39,6 +52,8 @@ class ProvatiaMediaStart extends LocalizedElement {
 
   /** The media, once it was to start by itself. */
   #started: HTMLMediaElement | undefined;
+  /** Whether the browser refused to start it. */
+  #isRefused = false;
 
   constructor() {
     super();
@@ -63,7 +78,9 @@ class ProvatiaMediaStart extends LocalizedElement {
       return;
     }
     this.#started = media;
+    keepPlace(media);
     media.addEventListener("playing", () => {
+      this.#isRefused = false;
       if (this.shadowRoot?.activeElement) {
         // The control leaves, and its focus would be lost with it. Where the
         // volume has no control, as on an iPhone, the focus keeps its place.
@@ -75,7 +92,16 @@ class ProvatiaMediaStart extends LocalizedElement {
     for (const stop of ["pause", "error"]) {
       media.addEventListener(stop, () => this.requestUpdate());
     }
-    this.#start();
+    const answered = microphoneAnswered(this);
+    if (answered === undefined) {
+      this.#start();
+    } else {
+      // The browser starts it as soon as it can, maybe before this code came.
+      media.autoplay = false;
+      media.pause();
+      media.currentTime = 0;
+      void answered.then(() => this.#start());
+    }
   }
 
   /** Whether the media stands still in the page before its end. */
@@ -92,7 +118,10 @@ class ProvatiaMediaStart extends LocalizedElement {
   /** Starts the media where it stands still. */
   #start(): void {
     if (this.#isWaiting) {
-      this.#started?.play().catch(() => this.requestUpdate());
+      this.#started?.play().catch((error: unknown) => {
+        this.#isRefused = isRefusal(error);
+        this.requestUpdate();
+      });
     }
   }
 
@@ -102,18 +131,25 @@ class ProvatiaMediaStart extends LocalizedElement {
       >${
         this.#isWaiting
           ? html`<button
-              class="provatia-button"
-              part="start"
-              lang=${language}
-              @click=${() => {
-                // A play that fails leaves the control, which starts it again.
-                if (this.#started !== undefined) {
-                  playMedia(this.#started).catch(() => undefined);
-                }
-              }}
-            >
-              ${strings.media.play}
-            </button>`
+                class="provatia-button"
+                part="start"
+                lang=${language}
+                @click=${() => {
+                  // A play that fails leaves the control, which starts it again.
+                  if (this.#started !== undefined) {
+                    playMedia(this.#started).catch(() => undefined);
+                  }
+                }}
+              >
+                ${strings.media.play}
+              </button>
+              ${
+                this.#isRefused
+                  ? html`<span role="alert" lang=${language}
+                      ><bdi>${strings.media.refused}</bdi></span
+                    >`
+                  : nothing
+              }`
           : nothing
       }</span
     >`;

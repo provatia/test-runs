@@ -14,6 +14,7 @@ import {
 } from "../../../language/entered-number.ts";
 import type { Contents } from "../listed.ts";
 import { isBlank } from "../question/words.ts";
+import { ownTitle } from "../sections.ts";
 import {
   type Draft,
   type DraftItem,
@@ -102,7 +103,10 @@ export function draftOf(
     );
     const ofPart = {
       qtiIdentifier: part.qti_identifier ?? "",
-      title: part.title === drafts[0]?.title ? undefined : part.title,
+      title: ownTitle(
+        part.title,
+        drafts.map(({ title }) => title),
+      ),
       rules: part.rules ?? {},
     };
     return drafts.map((section, index): DraftSection => ({
@@ -267,11 +271,11 @@ function sentParts(draft: Draft): readonly object[] {
       ({ part }) => part !== undefined && !stated.has(part.qtiIdentifier),
     )?.part;
     stated.add(kept?.qtiIdentifier ?? "");
-    const [first] = sections;
+    const title = kept?.title;
     const set = sections.find(({ questionSet }) => questionSet !== undefined);
     const rules = set?.rules ?? kept?.rules ?? {};
     return {
-      title: kept?.title ?? (first && titleOf(draft, first)),
+      ...(title === undefined ? {} : { title }),
       ...identified(kept?.qtiIdentifier ?? ""),
       ...ruled(rules, takesSingleAnswers(draft)),
       sections: sections.map((section) => sentSection(draft, section, rules)),

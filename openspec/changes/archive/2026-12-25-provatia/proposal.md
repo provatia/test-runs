@@ -22,7 +22,7 @@ No self-hostable service stores QTI 3 content without loss, runs all of it, and 
 | Questions and tests | Questions written without a word of QTI on the screen, pasted, or imported; an item bank with topics and question sets; tests assembled from sections, or made from the template of a testing programme |
 | Candidates and examinations | Candidate records with groups, access needs, and photos; examinations with their window, rooms, subjects, and rules; access codes on printed slips, or as the link that a [shop](../../../../docs/platform-api/selling.md) gives each buyer |
 | Conduct | Admission by an invigilator or automatic, start codes, breaks, incidents, make-up examinations, Safe Exam Browser, and a signed report |
-| Marking and results | Blind marking, release, corrections, rescoring, and annulled questions; ranks with their cut, cohort scores, and a score board; signed score reports, and documents of QTI Results Reporting |
+| Marking and results | Blind marking, release, corrections, rescoring, and annulled questions; ranks with their cut, cohort scores, and a score board; and signed score reports |
 
 ### Not in this change
 
@@ -55,7 +55,7 @@ No self-hostable service stores QTI 3 content without loss, runs all of it, and 
 | An examination entered from a learning platform through LTI | No simulated programme asks for it |
 | A break for a candidate whose PNP document grants none, a limit of its own for one candidate, and breaks for everyone between the parts of a test | An invigilator suspends the attempt, or every attempt |
 | A PNP document in a launch from a learning platform, and so a break in the LTI tool | The assessment platform holds the access needs of a candidate with their record |
-| An export of usage data | At 30 candidates a share of right answers of 50 % is known to ±18 points, and a discrimination of 0.3 to ±0.33 (95 % intervals). The results give a psychometrician's program every response, from which it computes its own |
+| An export of usage data | At 30 candidates a share of right answers of 50 % is known to ±18 points, and a discrimination of 0.3 to ±0.33 (95 % intervals). The results name the questions that these numbers let a teacher doubt, and give a psychometrician's program every response, from which it computes its own |
 | Importing results | They would have no attempt and no pinned version, and nobody here could rescore them |
 | Interfaces in other languages than English and Indonesian | The content of a test is in any language |
 | The look of a testing programme | It is its owner's (design decision "The same behaviour, not the same look") |
@@ -64,5 +64,5 @@ No self-hostable service stores QTI 3 content without loss, runs all of it, and 
 
 - **Services**: the kernel, which needs PostgreSQL and an object store, and the optional LTI tool and assessment platform, which each need PostgreSQL and a kernel. Content that names a CAT engine needs that engine.
 - **APIs**: two public HTTP APIs under `/v1`, the kernel's and the assessment platform's, and the LTI endpoints of the tool, compatible as [Releasing](../../../../docs/releasing.md#compatibility) states.
-- **Standards**, from public documents alone: QTI 3.0.1 with its content packages, its portable custom interactions, its profile of AccessForAll PNP 3.0, and QTI Results Reporting 3.0; CAT 1.0; LTI 1.3 with Deep Linking 2.0 and Assignment and Grade Services 2.0; TOTP (RFC 6238); and the keys of Safe Exam Browser.
+- **Standards**, from public documents alone: QTI 3.0.1 with its content packages, its portable custom interactions, and its profile of AccessForAll PNP 3.0; CAT 1.0; LTI 1.3 with Deep Linking 2.0 and Assignment and Grade Services 2.0; TOTP (RFC 6238); and the keys of Safe Exam Browser.
 - **Licences**: what others build into their own product, the QTI libraries, the player with its components and tokens, and the clients of both APIs, is under Apache-2.0. Everything else is under AGPL-3.0-only.

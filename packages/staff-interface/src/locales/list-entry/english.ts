@@ -9,6 +9,7 @@ export const ENGLISH = {
   downloadEmpty: "Download the empty list",
   filled: "2. Enter the one you filled in",
   filledNote: "Excel or CSV.",
+  own: "A list of your own will do too, with columns such as “Student ID” and “Full name”.",
   enter: "Enter the list",
   reading: "The list is being read.",
   unreadable:
@@ -26,8 +27,21 @@ export const ENGLISH = {
   others: (count: number) => `And ${shown(count)} more.`,
   chooseCorrected: "Choose the corrected file",
   missing: "The file needs this column",
+  once: "Only one column may have this heading",
   alsoAt: (row: number) => `This number stands in line ${shown(row)} too`,
   quote: 'A text with " is saved between two of them, as in an Excel file',
+  /** Of a table that shows how a list was read. */
+  firstLines: "The first lines of the list",
+  /** A column by its name here and what the file calls it. */
+  named: (name: string, heading: string) => `${name} (${heading})`,
+  hidden: (count: number) =>
+    `${counted(count, "line that the file hides is", "lines that the file hides are")} among them.`,
+  notRead: (parts: string) => `Not read: ${parts}.`,
+  unread: {
+    heading: (name: string) => `“${name}”`,
+    column: (letters: string) => `column ${letters}`,
+    sheet: (name: string) => `sheet “${name}”`,
+  },
   headings: {
     reference: "Number",
     name: "Name",

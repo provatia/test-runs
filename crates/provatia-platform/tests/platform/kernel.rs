@@ -13,7 +13,7 @@ use axum::extract::RawQuery;
 use axum::response::Response;
 use axum::routing::{any, delete, get, post};
 use axum::{Json, Router};
-use futures_util::{Stream, StreamExt, stream};
+use futures_util::{FutureExt, Stream, StreamExt, stream};
 use provatia_kernel_client::{ApiCredential, AttemptId, Client, DeliveryId, KernelUrl};
 use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
@@ -186,23 +186,30 @@ async fn an_import_the_kernel_never_answers_is_refused_30_seconds_after_it_is_se
 }
 
 /// What the kernel tells of a test is left out, and the rest is read whatever
-/// becomes of it, by the staff and by a candidate.
+/// becomes of it, by the staff and by a candidate; and what it tells late is
+/// there for the next.
 ///
 /// platform/access#Examination read while the kernel does not answer
+/// platform/access#Examination read again once the kernel has answered late
 /// platform/admission#Kernel that does not describe the test
 #[tokio::test]
-async fn what_shows_a_test_is_read_without_it_1_second_after_a_silent_kernel_is_asked() {
-    let asked = Arc::new(Notify::new());
+async fn what_the_kernel_tells_of_a_test_after_1_second_is_left_out_until_the_next_read() {
+    let (asked, awaited) = (Arc::new(Notify::new()), Arc::new(Semaphore::new(0)));
+    let (asks, answers) = (Arc::clone(&asked), Arc::clone(&awaited));
+    let describe = async move || {
+        asks.notify_one();
+        let _answered = answers.acquire().await.expect("a kernel that answers");
+        Json(answer("ContentDescription", json!({ "title": "Planets" })))
+    };
     let asks = Arc::clone(&asked);
-    let silent = get(async move || {
+    let silent = async move || {
         asks.notify_one();
         std::future::pending::<Response>().await
-    });
-    // An answer to the request for the document would end the wait as well.
+    };
     let version = "/v1/content/{test}/versions/{version}";
     let app = Router::new()
-        .route(&format!("{version}/description"), silent)
-        .route(version, get(std::future::pending::<Response>));
+        .route(&format!("{version}/description"), get(describe))
+        .route(version, get(silent));
     let kernel = LocalServer::start(std::future::ready(app)).await;
     let instance = Instance::start_with_test_clock(kernel.url().as_str()).await;
     let (instance, organization, examination, entries) = published_on(instance, 1).await;
@@ -216,6 +223,7 @@ async fn what_shows_a_test_is_read_without_it_1_second_after_a_silent_kernel_is_
 
     let path = format!("/v1/examinations/{examination}");
     let (read, ()) = tokio::join!(instance.get(&path, &session), a_second());
+    // The document alone is asked for: the description is awaited since.
     let (entered, ()) = tokio::join!(instance.enter(&entries[0].1), a_second());
 
     let read = read.json_with(StatusCode::OK);
@@ -228,6 +236,16 @@ async fn what_shows_a_test_is_read_without_it_1_second_after_a_silent_kernel_is_
     for told in ["maximum_seconds", "questions"] {
         assert_eq!(entered.get(told), None);
     }
+
+    awaited.add_permits(1);
+    let read = instance
+        .get(&path, &session)
+        .await
+        .json_with(StatusCode::OK);
+    assert_eq!(read["test_title"], "Planets");
+    assert!(read["candidate_needs"].is_object(), "{read}");
+    let asked_again = asked.notified().now_or_never();
+    assert_eq!(asked_again, None, "the kernel was asked once more");
 }
 
 /// platform/api-conventions#Admission while the kernel is down
@@ -447,9 +465,9 @@ async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
                                 released_by_id = gen_random_uuid()",
             "INSERT INTO interventions
                  (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id,
-                  kernel_key, asked_at, recorded_at)
+                  stated_reason, kernel_key, asked_at, recorded_at)
              SELECT organization_id, gen_random_uuid(), entry_id, attempt_id, 'termination',
-                    'staff_member', gen_random_uuid(), attempt_id, now(), now()
+                    'staff_member', gen_random_uuid(), 'A second telephone', attempt_id, now(), now()
              FROM entry_attempts",
             "UPDATE entries SET state = 'withdrawn'",
             "UPDATE entry_attempts SET chosen = 'cancelled'",
@@ -469,6 +487,69 @@ async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
         .map(|rank| [&rank.to_string(), "", "false", "false", "final"].map(String::from))
         .collect();
     assert_eq!(export.columns(columns), rows);
+}
+
+/// While the kernel is asked for the results of the first hundred entries of
+/// 101, a rescoring ends that was asked for since the export began, then a
+/// computation of the cohort scores, and then another rescoring is asked for.
+///
+/// platform/results#Rescoring begun during an export
+#[tokio::test]
+async fn an_export_ends_without_its_last_chunk_where_the_scores_were_given_again_meanwhile() {
+    let (asked, answered) = (Arc::new(Semaphore::new(0)), Arc::new(Semaphore::new(0)));
+    let (asking, answer) = (Arc::clone(&asked), Arc::clone(&answered));
+    let results = async move |query: RawQuery| {
+        asking.add_permits(1);
+        answer.acquire().await.expect("the test answers").forget();
+        final_results(query, |_| 4.0)
+    };
+    let kernel = LocalServer::start(std::future::ready(kernel_with_results(get(results)))).await;
+    let (instance, organization, examination, entries) =
+        published_entries(kernel.url().as_str(), 101).await;
+    let pool = &instance.database.pool;
+    rank_by_scores(pool, &entries, &[4.0; 101]).await;
+    let change = async |statement| {
+        let changed = sqlx::query(statement).execute(pool).await;
+        assert_eq!(changed.expect("the change").rows_affected(), 1);
+    };
+    change(
+        r#"UPDATE examinations SET cohort_scores = '[{ "method": "standardised", "source": "SCORE",
+           "target": "SCALED", "mean": 500, "standard_deviation": 100 }]'"#,
+    )
+    .await;
+    change(
+        "INSERT INTO cohort_computations (organization_id, examination_id, ended_at, scale)
+         SELECT organization_id, examination_id, now() - interval '1 minute', '[]'
+         FROM examinations",
+    )
+    .await;
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Administrator])
+        .await;
+
+    let path = format!("/v1/examinations/{examination}/results/export");
+    for meanwhile in [
+        "UPDATE examinations SET rescorings_ended = 1",
+        "UPDATE cohort_computations SET ended_at = now()",
+        "INSERT INTO rescorings
+             (organization_id, rescoring_id, examination_id, content_id, version, actor, actor_id,
+              kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'staff_member',
+                gen_random_uuid(), 'corrected', now()
+         FROM examinations",
+    ] {
+        let export = instance.with_session(Method::GET, &path, &session).send();
+        let (export, ()) = tokio::join!(export, async {
+            asked.acquire().await.expect("the kernel is asked").forget();
+            change(meanwhile).await;
+            answered.add_permits(2);
+        });
+        let export = export.expect("the head of the export");
+        assert_eq!(export.status(), StatusCode::OK, "{meanwhile}");
+        let received = export.bytes().await;
+        assert!(received.is_err(), "{meanwhile}: {received:?}");
+        asked.acquire().await.expect("the second part").forget();
+    }
 }
 
 /// The kernel holds back the results it is asked for: two lists of one
@@ -528,7 +609,7 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
             CandidateRecordId::from(record)
         ),
         format!("{list}/export"),
-        format!("{list}/documents"),
+        format!("{list}/answers"),
     ];
     let read = |path: &str, session: &str| {
         let reading = instance.with_session(Method::GET, path, session);

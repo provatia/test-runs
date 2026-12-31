@@ -17,12 +17,27 @@ A format sheet SHALL state the edition of its testing programme, the hosts on wh
 - **WHEN** the format sheet of SKD CPNS names `bkn.go.id` and `menpan.go.id` as its owner's hosts, and cites for a value only an article at `news.example`
 - **THEN** the check fails, naming the sheet and the value
 
-### Requirement: Numbers a candidate is told
-Each time, each end of a scale, each least score of a pass, and each number of a table that scores give levels or other scores by, which a candidate is told as they stand, SHALL stand in what is quoted of the document it cites, a time there in seconds, minutes, or hours, or in the note that says how it follows; 0 needs neither. The check SHALL fail where one stands in none of them, naming it.
+### Requirement: Edition a simulation follows
+Above the first questions a candidate meets, a reference simulation SHALL say, in Indonesian and in English, which edition of its testing programme it follows, and the coverage matrix SHALL name it. Where a testing programme has several levels or forms and the simulation is of one, its title SHALL name that one. A test template SHALL name no edition.
+
+#### Scenario: Edition before a later regulation
+- **WHEN** the format sheet of PPPK states the selection of 2024, and a candidate opens the first question of its reference simulation
+- **THEN** they read above it "This simulation follows the PPPK selection of the budget year 2024", with the decree, and the matrix names the same beside PPPK
+
+#### Scenario: One level of several
+- **WHEN** the reference simulation of JLPT is imported, whose format sheet states N5 alone
+- **THEN** its test is titled "JLPT N5"
+
+### Requirement: Values a candidate is told
+Each time, each least number of words, each end of a scale, each least score of a pass, and each number and name of a table that gives levels or other scores, SHALL stand in what is quoted of the document it cites, or in the note that says how it follows: a time with its unit, in seconds, minutes, or hours, and a number of words with "words" or "kata". 0 needs neither. The check SHALL fail where one stands in none of them, naming it.
 
 #### Scenario: Time copied wrongly
 - **WHEN** the format sheet of JLPT states 2500 seconds for a part, and quotes its owner's "40 min"
-- **THEN** the check fails, naming the part and the 2500
+- **THEN** the check fails, naming the part and the 2500 seconds
+
+#### Scenario: Level copied wrongly
+- **WHEN** the format sheet of TOEIC gives the level "C2" from 180 points of Speaking, and quotes its owner's table, which ends with C1
+- **THEN** the check fails, naming the table and "C2"
 
 ### Requirement: Format sheet states the tasks
 Where the owner shows the tasks of its testing programme, the format sheet SHALL state them: the kind of each question, the number of its options or gaps, what a candidate is given to answer it, and which questions share a passage, a recording, or a schedule. A sheet that lacks the number of options, the most words, or the seconds of an answer, or the length of a passage, SHALL be refused. The numbers of questions of a section's kinds, and those of its groups, SHALL each add up to the section's.
@@ -102,11 +117,11 @@ Where the owner lets nobody leave a question before its recording has played, or
 - **THEN** they stay at it, and come to the second text once 90 have passed
 
 ### Requirement: Placeholder values
-A value that a reference simulation needs and that the owner keeps to itself, such as a table of scaled scores or a routing cut, SHALL be a placeholder of its format sheet, with the reason, the owner's documents looked through for it, and no citation, and the coverage matrix SHALL list it under its testing programme. A fact found only outside those documents SHALL make no demand, and be no value but a placeholder whose reason begins with `Unconfirmed: ` and names where it was found.
+A value that a reference simulation needs and that the owner keeps to itself, such as a table of scaled scores or a routing cut, SHALL be a placeholder of its format sheet, with the reason, the owner's documents looked through for it, and no citation, and the coverage matrix SHALL list it with its testing programme. A fact found only outside those documents SHALL make no demand, and be no value but a placeholder whose reason begins with `Unconfirmed: ` and names where it was found.
 
 #### Scenario: Placeholder of a scaled score table
 - **WHEN** the format sheet of TOEFL ITP marks its table of scaled scores as a placeholder, with the reason that ETS does not publish it and the handbook and the research report that were looked through for it, and cites nothing for it
-- **THEN** the check passes for it, and the matrix lists the table under TOEFL ITP as a placeholder
+- **THEN** the check passes for it, and the matrix lists the conversion of points into a score as a placeholder of TOEFL ITP
 
 #### Scenario: Placeholder without a reason
 - **WHEN** a format sheet marks a value as a placeholder and gives no reason
@@ -143,11 +158,11 @@ A placeholder for a table of scaled scores of which the owner says nothing furth
 - **THEN** the check fails, naming the score, its scale, its points, and the steps
 
 ### Requirement: Scores estimated from placeholders
-A score a candidate reads that is computed from a placeholder SHALL be labelled as the simulation's estimate, in Indonesian and in English, and the check SHALL fail where its label does not say so.
+A score a candidate reads that is computed from a placeholder SHALL be labelled as the simulation's estimate, in Indonesian and in English, whatever the format sheet calls it.
 
 #### Scenario: Score read from a placeholder
-- **WHEN** a candidate of TOEIC reads Listening, converted by a table that is a placeholder, under the label "Listening"
-- **THEN** the check fails, naming the label; and under "Listening, perkiraan simulasi (simulation estimate)" it passes
+- **WHEN** the format sheet of TOEIC labels a score "Listening", which a table converts that is a placeholder
+- **THEN** a candidate reads it as "Listening, perkiraan simulasi (simulation estimate)", and as "Listening" were the table cited
 
 ### Requirement: Estimates told to a candidate
 Above the questions of each section, a candidate SHALL read, in Indonesian and in English, which values they meet there are placeholders: the number, form, order, and points of the questions, what these share, the times, whether one can go back, and which part follows. Beneath SHALL stand what the format sheet, citing the owner, tells them of a rule that the simulation cannot hold or only a score shows. A test template SHALL hold the first for what its author does not set, and not the second.
@@ -196,6 +211,13 @@ A format sheet SHALL state, in the order a candidate reads them, the scores its 
 #### Scenario: Skills profile left out
 - **WHEN** the format sheet of PTE Academic leaves out the skills profile, since Pearson publishes neither how it is computed nor its scale
 - **THEN** the check passes for it, and the matrix lists it under PTE Academic with that reason
+
+### Requirement: Values that need a pass
+Where the owner gives a level or another score only to a candidate who passes, the reference simulation SHALL leave it without a value for whoever fails, whatever their total.
+
+#### Scenario: Percentile rank after a failed section
+- **WHEN** a candidate of JLPT N5 has 99 points in all, above the pass mark of 80, and 18 in Listening, below its pass mark of 19
+- **THEN** they read that they did not pass, and no percentile rank
 
 ### Requirement: Journey sheet cites its owner
 A journey sheet SHALL state, in the order a candidate meets them, the screens of its testing programme and what the candidate can do on each: how an answer is given, where the candidate may move, what the time does, and which tools there are. Each statement SHALL cite the practice material, tutorial, or handbook of the owner that shows it, as "Format sheet cites its owner" states.
@@ -367,6 +389,13 @@ Each score that the test of a reference simulation sets itself SHALL be expected
 - **WHEN** the scripts of a reference simulation expect 0 of one section's score, or never state it
 - **THEN** the check fails, naming the reference simulation and the score
 
+### Requirement: Time limits are read by a script
+What is left of the time of each test part with a time limit SHALL be expected at a step of a script of its reference simulation. Where an owner's sentence gives the times of several parts, the check of what is quoted takes any of them for each, and the script tells them apart.
+
+#### Scenario: Time limit that no script reads
+- **WHEN** no script of TKA expects what is left of the time of Kimia
+- **THEN** the check fails, naming TKA's scripts and the part
+
 ### Requirement: Unmet demands say what was seen
 A verdict `unmet` SHALL state what the run observed in place of what the demand asks.
 
@@ -384,6 +413,17 @@ The repository SHALL hold a coverage matrix, generated from the sheets and the v
 #### Scenario: Matrix not generated again
 - **WHEN** a verdict changes from `unmet` to `met` and the committed matrix still shows `unmet`
 - **THEN** the check fails, naming the matrix
+
+### Requirement: Ranks in the owner's order
+Where an owner ranks candidates, the format sheet SHALL state the scores by which it does, each breaking the ties of those before, and the coverage matrix SHALL name them in that order for the staff who set up an examination. A run SHALL show candidates with equal scores in the order that the owner's rule gives them, which the run states itself.
+
+#### Scenario: Three equal totals
+- **WHEN** three candidates of SKD CPNS have 5 points each, one for an answer of TWK, one for one of TIU, and one for one of TKP
+- **THEN** the one with the answer of TKP ranks first, that of TIU second, and that of TWK third
+
+#### Scenario: Scores that break a tie
+- **WHEN** the format sheet of SKB CPNS ranks by the final score and then by that of SKD
+- **THEN** the matrix names the two in that order beside SKB CPNS
 
 ### Requirement: What differs from the real test
 A format sheet SHALL say, in words for whoever chooses a testing programme, what a candidate still meets in its reference simulation otherwise than in the real test. Beside each programme the coverage matrix SHALL give this and the exception of each demand that the programme makes, and once what holds for every simulation. The check SHALL fail for a sheet that does not say it.

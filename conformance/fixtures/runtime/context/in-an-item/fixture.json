@@ -21,10 +21,7 @@
   "scenarios": [
     "qti/item-processing#Expression reading the candidate identifier"
   ],
-  "subject": { "item": "item.xml" },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "context": {
       "candidateIdentifier": "candidate-0417",
       "environmentIdentifier": "lab-3",

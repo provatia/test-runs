@@ -66,6 +66,10 @@ The board SHALL show the examination's title and, for each released entry that i
 - **WHEN** the entry numbered 77, released with `SCORE` 400 from its first attempt of an attempt limit of 2, completes a second with `SCORE` 450 whose candidate has not chosen
 - **THEN** the row of 77 shows 400 until the choice, then 450 if the second is kept, or 400 still if it is cancelled
 
+#### Scenario: Board read while a rescoring goes on
+- **WHEN** a person reads the board of two released entries before a rescoring of the examination has ended
+- **THEN** both rows show no value, and the board counts two entries that await a score
+
 #### Scenario: Entry withdrawn after its release
 - **WHEN** a board shows the rows of 1, 2, and 3, and an invigilator withdraws the entry numbered 2
 - **THEN** the next reading of the board has the rows of 1 and 3 alone
@@ -75,11 +79,11 @@ The board SHALL show the examination's title and, for each released entry that i
 - **THEN** the board has no row of 3
 
 ### Requirement: Maximum of an outcome on the board
-A page of the board SHALL name the maximum of an outcome where every result it shows was scored under that maximum, and none where two versions of the test gave them two, as while a rescoring goes on (`specs/platform/rescoring` "Results while a rescoring goes on").
+A page of the board SHALL name the maximum of an outcome where every result it shows was scored under that maximum, and none where two versions of the test gave them two (`specs/platform/rescoring` "Version that gave a score").
 
-#### Scenario: Board read while a rescoring goes on
-- **WHEN** of the two entries of a board a rescoring has revised the first from 2 of 2 to 4 of 4, and not the second, with 2 of 2
-- **THEN** the board shows 4 and 2 under the outcome's label, and names no maximum until both results have the same
+#### Scenario: Board of an attempt that a rescoring skipped
+- **WHEN** a rescoring that doubles the points of a test of 2 points skipped the second of the two results of a board
+- **THEN** the board shows 4 and 2 under the outcome's label, and names no maximum until a later rescoring has scored both
 
 ### Requirement: Row by the first attempt
 In an examination whose `solutions_shown` is `at_completion`, a row SHALL show the first such attempt in place of the last, as `specs/platform/ranks` "Rank by the first attempt" ranks it, also where the examination ranks no entry.
@@ -125,19 +129,23 @@ Each instance of the assessment platform SHALL read which entries a board shows,
 - **THEN** the kernel is asked for them no more often than for one of the 10, and each is answered 503
 
 ### Requirement: Pages of the board
-The board SHALL list its entries in the order of their numbers, those whose result still awaits a mark after every other, 100 to a page, with a control to each other page, and SHALL say how many await one, whichever page is shown.
+The board SHALL list its entries in the order of their numbers, those whose result still awaits a score after every other, 100 to a page, with a control to each other page, and SHALL say how many await one, whichever page is shown. Where the page shown is gone, it SHALL show the last one.
 
 #### Scenario: Examination of 250 released entries
 - **WHEN** 250 entries of an examination are released
 - **THEN** the board's first page lists the 100 of the lowest numbers, and its third the 50 of the highest
 
+#### Scenario: Entry withdrawn from the last page
+- **WHEN** 101 entries are released, a person has the board's second page open, and one of the entries is withdrawn
+- **THEN** the page shows the 100 that are left, and never that no result is released
+
 #### Scenario: Entry that awaits a mark
 - **WHEN** the entries numbered 4 and 5 are released, and the result of 4 awaits the mark of its essay, which is then given
-- **THEN** the board lists 5 before 4 and says that one result awaits a mark, and after the mark lists 4 before 5 and says nothing of a mark
+- **THEN** the board lists 5 before 4 and says that one result awaits a score, and after the mark lists 4 before 5 and says nothing of a score awaited
 
 #### Scenario: Result that awaits its score again
 - **WHEN** a rescoring leaves the final result of the only entry of a board without a score, since the response processing of the new version stops
-- **THEN** the board shows no value of the entry, and says that one result awaits a mark
+- **THEN** the board shows no value of the entry, and says that one result awaits a score
 
 ### Requirement: Board after the close
 After the examination closes, the board SHALL stay reachable while it is on, SHALL say that the examination is closed, and SHALL show the values the results hold.

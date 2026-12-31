@@ -13,7 +13,7 @@ import { html, type TemplateResult } from "lit";
 import type { Language } from "../locales/locale.ts";
 import { REPORT_STRINGS } from "../locales/report.ts";
 import { SCORE_STRINGS } from "../locales/score.ts";
-import { outcomeLabel, shownValue } from "../page/outcome-value.ts";
+import { measureOf, outcomeLabel, shownValue } from "../page/outcome-value.ts";
 import { valueList } from "../page/value-list.ts";
 
 /** A report that is issued. */
@@ -41,15 +41,12 @@ export function zonedTime(instant: string, language: Language): string {
   return zoned(instant, format);
 }
 
-/** The value of `outcome`, of its maximum where it has one. */
-function valueOf(
-  { value, maximum }: CandidateOutcome,
-  language: Language,
-): string {
+/** The value of `outcome`, with the range the test declares for it. */
+function valueOf(outcome: CandidateOutcome, language: Language): string {
+  const { value } = outcome;
   const shown = value === undefined ? "–" : shownValue(value, language);
-  return maximum === undefined
-    ? shown
-    : `${shown} ${SCORE_STRINGS[language].of(new Intl.NumberFormat(language).format(maximum))}`;
+  const measure = measureOf(outcome, language);
+  return measure === undefined ? shown : `${shown} ${measure}`;
 }
 
 /**

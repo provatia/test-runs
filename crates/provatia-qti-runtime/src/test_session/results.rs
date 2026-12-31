@@ -5,7 +5,6 @@
 
 use std::collections::BTreeMap;
 
-use provatia_qti::results::SessionStatus;
 use provatia_qti::{Canonical, Identifier, VariableValue, Views};
 use serde_json::{Map, Value as Json, json};
 
@@ -90,12 +89,8 @@ impl ResultOf<'_> {
         result.insert("sequenceIndex".to_owned(), json!(self.sequence));
         result.insert("datestamp".to_owned(), json!(self.datestamp));
         let responded = item.responded(content);
-        let status = if responded {
-            SessionStatus::Final
-        } else {
-            SessionStatus::Initial
-        };
-        result.insert("sessionStatus".to_owned(), json!(status.token()));
+        let status = if responded { "final" } else { "initial" };
+        result.insert("sessionStatus".to_owned(), json!(status));
         let orders: BTreeMap<&Identifier, &[Identifier]> = item.choice_orders().collect();
         let responses: Vec<Json> = content
             .response_identifiers()

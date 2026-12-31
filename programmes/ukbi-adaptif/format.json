@@ -79,7 +79,8 @@
     }
   },
   "edition": {
-    "edition": "UKBI Adaptif as Badan Bahasa's pages state it on 26 December 2026",
+    "id": "UKBI Adaptif seperti diterangkan laman Badan Bahasa pada Desember 2026",
+    "en": "UKBI Adaptif as Badan Bahasa's pages state it in December 2026",
     "cites": [
       {
         "document": "UM",
@@ -116,31 +117,31 @@
       "read": [
         {
           "outcome": "SCORE",
-          "label": "Perkiraan skor simulasi (simulation estimate of the score)"
+          "label": "Skor"
         },
         {
           "outcome": "SCORE_LEVEL",
-          "label": "Perkiraan predikat simulasi (simulation estimate of the level)"
+          "label": "Predikat"
         },
         {
           "outcome": "MENDENGARKAN_SCALED",
-          "label": "Seksi I Mendengarkan, perkiraan simulasi (simulation estimate)"
+          "label": "Seksi I Mendengarkan"
         },
         {
           "outcome": "MERESPONS_KAIDAH_SCALED",
-          "label": "Seksi II Merespons Kaidah, perkiraan simulasi (simulation estimate)"
+          "label": "Seksi II Merespons Kaidah"
         },
         {
           "outcome": "MEMBACA_SCALED",
-          "label": "Seksi III Membaca, perkiraan simulasi (simulation estimate)"
+          "label": "Seksi III Membaca"
         },
         {
           "outcome": "MENULIS_SCALED",
-          "label": "Seksi IV Menulis, perkiraan simulasi (simulation estimate)"
+          "label": "Seksi IV Menulis"
         },
         {
           "outcome": "BERBICARA_SCALED",
-          "label": "Seksi V Berbicara, perkiraan simulasi (simulation estimate)"
+          "label": "Seksi V Berbicara"
         }
       ],
       "cites": [
@@ -390,7 +391,8 @@
           "quote": "Ada pula yang tidak mendapat predikat, yaitu peserta yang meraih skor kurang dari 251."
         }
       ],
-      "demands": ["level-from-score"]
+      "demands": ["level-from-score"],
+      "note": "US numbers the peringkat in the order of the predikat: I Istimewa, II Sangat Unggul, III Unggul, IV Madya, V Semenjana, VI Marginal, and VII Terbatas."
     }
   ],
   "parts": [

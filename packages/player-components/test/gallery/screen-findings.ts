@@ -26,7 +26,8 @@ export const MIN_SIZES: MinSizes = { width: 320, target: 44 };
  * rules for `least`, but for those of every page (`layoutFindings`):
  *
  * - an element scrolls its own content horizontally, its `overflow-x` being
- *   `auto` or `scroll`;
+ *   `auto` or `scroll`, but for a region that the keyboard reaches, as of a
+ *   table wider than its column;
  * - a control's target measures less than `least.target` in either
  *   dimension;
  * - a text of the interface stands out of its order, as an English sentence
@@ -125,6 +126,7 @@ export function screenFindings(least: MinSizes): string[] {
       }
       if (
         ["auto", "scroll"].includes(style.overflowX) &&
+        !element.matches('[role="region"][tabindex="0"]') &&
         element.scrollWidth > element.clientWidth
       ) {
         found.push(

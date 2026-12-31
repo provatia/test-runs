@@ -67,8 +67,9 @@ fn values(score: &Value, attempts: Vec<Completed>) -> Vec<f64> {
         cohort.add(completed);
     }
     cohort
-        .compute(&[(None, None)])
+        .compute(&[(None, None)], None)
         .expect("the scores are computed")
+        .0
         .into_iter()
         .map(|written| written.value.expect("every attempt is covered"))
         .collect()

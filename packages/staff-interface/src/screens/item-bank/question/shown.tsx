@@ -144,6 +144,18 @@ export function TextShown({
   return <ItemShown answered={answered} />;
 }
 
+/** Says of `sounds` for whoever assigns access needs if one tests listening. */
+function Listening({
+  sounds = [],
+}: {
+  readonly sounds: StoredPassage["passage"]["sounds"];
+}): ReactNode {
+  const { contentPage: words } = itemBankStrings.useStrings();
+  return sounds.some(({ tests_listening: isTested }) => isTested === true) ? (
+    <p>{words.testsListening}</p>
+  ) : null;
+}
+
 /** The question `stored`, with its right answer marked. */
 export function QuestionShown({
   stored,
@@ -169,7 +181,7 @@ export function QuestionShown({
       });
     });
   }, [file, root, path]);
-  const { explanation, language } = question;
+  const { explanation, language, sounds } = question;
   return answered === undefined ? (
     <ReadInPlace
       isAwaited={refusal === undefined}
@@ -179,6 +191,7 @@ export function QuestionShown({
   ) : (
     <div className="staff-shown">
       <ItemShown answered={answered} isSolution />
+      <Listening sounds={sounds} />
       {explanation === undefined ? null : (
         <section className="staff-section">
           <h2>{words.explanation}</h2>
@@ -195,6 +208,11 @@ export function PassageShown({
 }: {
   readonly stored: StoredPassage;
 }): ReactNode {
-  const { text, language } = stored.passage;
-  return <TextShown markup={text} language={language} place={stored} />;
+  const { text, language, sounds } = stored.passage;
+  return (
+    <div className="staff-shown">
+      <TextShown markup={text} language={language} place={stored} />
+      <Listening sounds={sounds} />
+    </div>
+  );
 }

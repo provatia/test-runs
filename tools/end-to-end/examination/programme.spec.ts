@@ -327,10 +327,10 @@ test("UTBK SNBT is written in the editor, put into its template, taken, and scor
   // Staff read the points that the script states.
   const { results } = EXAMINATIONS;
   const { SCORE: total, ...subtests } = script.scores;
+  const sections = parts.flatMap((part) => part.sections);
   /** The points of the subtest `name`, whose sections are named after it. */
   const greatest = (name = "") =>
-    parts
-      .flatMap(({ sections }) => sections)
+    sections
       .filter(({ identifier }) => identifier.startsWith(name))
       .flatMap(({ questions }) => questions)
       .reduce((sum, each) => sum + (points.get(each) ?? 1), 0);
@@ -345,8 +345,12 @@ test("UTBK SNBT is written in the editor, put into its template, taken, and scor
     rowOf(results.total, results.scoreOf(String(total), String(greatest()))),
   ).toBeVisible();
   for (const [outcome, score] of Object.entries(subtests)) {
+    const only = sections.find(({ identifier }) => identifier === outcome);
     await expect(
-      rowOf(outcome, results.scoreOf(String(score), String(greatest(outcome)))),
+      rowOf(
+        only?.title ?? outcome,
+        results.scoreOf(String(score), String(greatest(outcome))),
+      ),
     ).toBeVisible();
   }
 

@@ -93,7 +93,8 @@ function closingUnits({ item, timers }: Snapshot): readonly RemainingTime[] {
  * needs no dismissal, as the attempt controller's snapshots show it:
  *
  * - that the connection is gone, once it has been for 3 seconds, what becomes
- *   of their answers and of what they asked for, and that it is back;
+ *   of their answers and of what they asked for, or that the time is up
+ *   without it, and that it is back;
  * - that what they asked for goes on by itself, once it has taken 3 seconds,
  *   and to load the page again where a page of the player has not loaded
  *   within 30;
@@ -165,7 +166,7 @@ export class ProvatiaNotices extends LocalizedElement {
    * What the candidate asked for that has not come yet, if anything: a move or
    * the end, which the kernel answers, or the page before either, which loads.
    */
-  declare asked: "move" | "end" | "check" | undefined;
+  declare asked: "move" | "end" | "check" | "submission" | undefined;
 
   /** Whether the kernel refused to go on until the question is answered. */
   declare held: boolean;
@@ -196,8 +197,12 @@ export class ProvatiaNotices extends LocalizedElement {
   #elapsed: readonly Place[] = [];
   /** The times left that are told, as they were when they were first told. */
   #timesLeft: readonly Limit[] = [];
-  /** Whether the candidate is told that the connection is gone, or is back. */
-  #connection: "offline" | "online" | undefined;
+  /**
+   * Whether the candidate is told that the connection is gone, or is back. Of
+   * one that has returned nothing is told until every answer is saved, which
+   * takes as long as a pause does.
+   */
+  #connection: "offline" | "returned" | "online" | undefined;
   /**
    * Waits before the candidate is told that the connection is gone, or no
    * longer that it is back.
@@ -221,6 +226,11 @@ export class ProvatiaNotices extends LocalizedElement {
     this.oneWay = false;
     this.lostAnswers = [];
     this.lostComments = [];
+  }
+
+  /** The number or the title of `item`, where the candidate could open it. */
+  placeOf(item: ItemKey): Place | undefined {
+    return this.#places.get(item);
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -382,21 +392,27 @@ export class ProvatiaNotices extends LocalizedElement {
   #followConnection(before: Snapshot | undefined, snapshot: Snapshot): void {
     const wasConnected = before?.isConnected ?? true;
     if (!snapshot.isConnected) {
-      if (wasConnected && this.#connection !== "offline") {
+      if (this.#connection === "returned") {
+        this.#connection = "offline";
+      } else if (wasConnected && this.#connection !== "offline") {
         clearTimeout(this.#connectionTimer);
         this.#connection = undefined;
         this.#tellAfter(TOLD_MILLISECONDS, "offline");
       }
-    } else if (this.#connection !== "offline") {
+    } else if (
+      this.#connection !== "offline" &&
+      this.#connection !== "returned"
+    ) {
       if (!wasConnected) {
         clearTimeout(this.#connectionTimer);
       }
     } else if (!snapshot.isHolding) {
       this.#connection = "online";
       this.#tellAfter(ONLINE_MILLISECONDS, undefined);
-    } else if (snapshot.unsentItems.length > 0) {
-      // What to do about the answer still held is told by itself.
-      this.#connection = undefined;
+    } else {
+      // What to do about an answer that could not be sent is told by itself.
+      this.#connection =
+        snapshot.unsentItems.length > 0 ? undefined : "returned";
     }
   }
 
@@ -407,6 +423,7 @@ export class ProvatiaNotices extends LocalizedElement {
     // and a suspended tenant's kernel has answered.
     if (
       this.#connection === undefined ||
+      this.#connection === "returned" ||
       snapshot.isTenantSuspended ||
       snapshot.breaks?.state === "running"
     ) {
@@ -420,12 +437,23 @@ export class ProvatiaNotices extends LocalizedElement {
         },
       ];
     }
+    // The kernel ends the unit by its own clock, and takes nothing later.
+    if (
+      snapshot.untilDeliveryEnd === 0 ||
+      snapshot.timers.some(({ seconds }) => seconds === 0)
+    ) {
+      return [
+        { key: "connection", text: notices.offlineTimeUp, isError: true },
+      ];
+    }
     const text =
       this.asked === "end"
         ? notices.offlineEnd
         : this.asked === "move"
           ? notices.offlineMove
-          : notices.offline;
+          : this.asked === "submission"
+            ? notices.offlineCheck
+            : notices.offline;
     return [
       {
         key: "connection",

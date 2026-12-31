@@ -16,28 +16,35 @@ export class RowError extends Error {
   }
 }
 
-/** What stands between two values: what its first line holds most of. */
+/**
+ * What stands between two values: what the most lines hold, since a title
+ * above the headings may hold a comma, and so may a name.
+ */
 function separatorOf(text: string): string {
-  const [heading = ""] = text.replaceAll(/"[^"]*"/g, "").split(/[\r\n]/, 1);
-  const count = (separator: string) => heading.split(separator).length;
-  return [",", ";", "\t"].reduce((most, separator) =>
+  const lines = text.replaceAll(/"[^"]*"/g, "").split(/[\r\n]/);
+  const count = (separator: string) =>
+    lines.filter((line) => line.includes(separator)).length;
+  // Of two that as many lines hold, the one that text holds more seldom.
+  return ["\t", ";", ","].reduce((most, separator) =>
     count(separator) > count(most) ? separator : most,
   );
 }
 
 /**
- * The rows of `text` that hold any text.
+ * The rows of `text` that hold any text, each read as it is asked for, with
+ * its values between `separator`, a comma as the assessment platform writes.
  *
  * @throws {RowError} for a row with a double quote out of its place, which
  * would take what follows it into one value.
  */
-export function readSeparatedValues(text: string): readonly SheetRow[] {
-  const separator = separatorOf(text);
+export function* separatedRows(
+  text: string,
+  separator = ",",
+): Generator<SheetRow, void> {
   const value = new RegExp(
     `(?:"([^"]*(?:""[^"]*)*)"|([^"\r\n${separator}]*))(${separator}|\r\n?|\n|$)`,
     "y",
   );
-  const rows: SheetRow[] = [];
   let cells: string[] = [];
   let number = 1;
   let end: string | undefined;
@@ -50,13 +57,18 @@ export function readSeparatedValues(text: string): readonly SheetRow[] {
     end = read[3];
     if (end !== separator) {
       if (cells.some((cell) => cell !== "")) {
-        rows.push({ number, cells });
+        yield { number, cells };
       }
       cells = [];
       number += 1;
     }
   }
-  return rows;
+}
+
+/** All of the rows that {@link separatedRows} reads of `text`, by the
+ * separator that most of its lines hold. */
+export function readSeparatedValues(text: string): readonly SheetRow[] {
+  return [...separatedRows(text, separatorOf(text))];
 }
 
 /** `rows` as comma-separated values, as the assessment platform reads them. */

@@ -485,6 +485,33 @@ test("text that is not the number asked for is said not to be saved, until it is
   }
 });
 
+/** player/rendering#Text that is no number */
+test.each([ENGLISH, INDONESIAN])(
+  "each number that the words beside a field give as an example is taken, in $language",
+  async ({ language, strings }) => {
+    const { number, notNumber, notWhole } = strings.answer;
+    for (const [baseType, words] of [
+      ["float", number],
+      ["float", notNumber],
+      ["integer", notWhole],
+    ] as const) {
+      const { item, field, reported } = await placeField(
+        numberIn(language, baseType),
+      );
+      const examples = words.match(/\d[\d.,]*\d/g) ?? [];
+      expect(examples).toContain("1500");
+      for (const example of examples) {
+        await userEvent.fill(field, example);
+        await item.readResponses();
+        expect(reported.get("RESPONSE")).toEqual({
+          base: { [baseType]: Number(example) },
+        });
+      }
+      item.remove();
+    }
+  },
+);
+
 /** player/rendering#Number whose point may mark thousands */
 test.each([
   ["id", ENGLISH, "1.500", "1500", "1.5"],

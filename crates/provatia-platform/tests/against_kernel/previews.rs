@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 use crate::context::subjects_package;
 use crate::instance::{Answer, Instance};
+use crate::passages::{rivers, write};
 use crate::questions::{created, red_planet, test_of};
 use crate::support::{
     Unserved, adaptive_package, import_package, kernel, package_of, signed_in, signed_in_to,
@@ -152,6 +153,7 @@ async fn a_preview_of_a_test_version_is_taken_as_a_candidate_would_and_no_examin
     let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
     let files = provatia_service_testing::content::files();
     imported(&instance, &session, &files, "test").await;
+    let files = provatia_service_testing::content::revised(files);
     let test = imported(&instance, &session, &files, "test")
         .await
         .remove(0);
@@ -602,9 +604,16 @@ async fn content_is_deleted_though_it_is_previewed() {
     let question = created(&instance, &session, &red_planet()).await["id"].clone();
     let files = provatia_service_testing::content::files();
     let test = json!(imported(&instance, &session, &files, "test").await[0]);
+    let rivers = rivers("Water ran there.");
+    let passage = (write(&instance, &session, "/v1/passages", &rivers, "rivers").await)
+        .json_with(StatusCode::CREATED)["id"]
+        .clone();
+    let mut about_it = red_planet();
+    about_it["passage"] = passage.clone();
 
     for (content, previewed) in [
         (&question, json!({ "item": question, "version": 1 })),
+        (&passage, json!({ "question": about_it })),
         (&test, json!({ "test": test, "test_version": 1 })),
     ] {
         let (preview, _, _) = started(&instance, &session, &previewed).await;
@@ -615,7 +624,7 @@ async fn content_is_deleted_though_it_is_previewed() {
         assert_eq!(refused.status(), StatusCode::CONFLICT);
         assert_eq!(
             refused.json::<Value>()["referenced_by"],
-            json!({ "examinations": 0, "test_versions": [], "deliveries": [] })
+            json!({ "examinations": 0, "test_versions": [], "content": [], "deliveries": [] })
         );
         assert!(has_ended(&instance, &preview).await);
         within(Duration::from_secs(15), || async {

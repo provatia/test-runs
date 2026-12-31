@@ -669,7 +669,10 @@ export function TextEditor({
         {label}
       </span>
       <div className="staff-text-row">
-        <div className="staff-text provatia-text-frame" data-line={isLine}>
+        <div
+          className="staff-text provatia-text-frame provatia-grid"
+          data-line={isLine}
+        >
           {isLine ? null : (
             <Toolbar
               label={words.toolbar(label)}

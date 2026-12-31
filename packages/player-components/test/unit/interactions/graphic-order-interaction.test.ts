@@ -6,12 +6,10 @@ import { itemMarkup } from "../../../samples/items.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
 import { placeHotspots } from "../../stand-in-images.ts";
 
-/** A graphic order interaction of three planets, of `maxChoices` if any. */
-function planets(maxChoices?: number): string {
-  const most =
-    maxChoices === undefined ? "" : ` max-choices="${String(maxChoices)}"`;
+/** A graphic order interaction of three planets, with `bounds` if any. */
+function planets(bounds = ""): string {
   return itemMarkup(
-    `<qti-graphic-order-interaction response-identifier="RESPONSE"${most}><qti-prompt>Order the planets from the largest.</qti-prompt><img src="/orbits.svg" alt="Three planets" width="400" height="200"/><qti-hotspot-choice identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury"/><qti-hotspot-choice identifier="H2" shape="circle" coords="240,100,30" hotspot-label="Earth"/><qti-hotspot-choice identifier="H3" shape="circle" coords="340,100,30" hotspot-label="Mars"/></qti-graphic-order-interaction>`,
+    `<qti-graphic-order-interaction response-identifier="RESPONSE" ${bounds}><qti-prompt>Order the planets from the largest.</qti-prompt><img src="/orbits.svg" alt="Three planets" width="400" height="200"/><qti-hotspot-choice identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury"/><qti-hotspot-choice identifier="H2" shape="circle" coords="240,100,30" hotspot-label="Earth"/><qti-hotspot-choice identifier="H3" shape="circle" coords="340,100,30" hotspot-label="Mars"/></qti-graphic-order-interaction>`,
     '<qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"/>',
   );
 }
@@ -100,9 +98,23 @@ test("read-only, the hotspots refuse the pointer, touch, and the keyboard, and k
   expect(reported).toEqual(new Map());
 });
 
+/** player/rendering#Maximum of an order without a minimum */
+test("a maximum without a minimum bounds no order", async () => {
+  const { hotspot, reported } = await placeHotspots(
+    planets('max-choices="2"'),
+    "provatia-graphic-order-interaction",
+  );
+  for (const identifier of ["H2", "H1", "H3"]) {
+    await userEvent.click(hotspot(identifier));
+  }
+  expect(reported.get("RESPONSE")).toEqual({
+    list: { identifier: ["H2", "H1", "H3"] },
+  });
+});
+
 test("once max-choices hotspots are ordered, the others refuse activation with the message of the maximum", async () => {
   const { component, hotspot, reported } = await placeHotspots(
-    planets(1),
+    planets('min-choices="1" max-choices="1"'),
     "provatia-graphic-order-interaction",
   );
   await userEvent.click(hotspot("H3"));

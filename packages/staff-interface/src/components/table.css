@@ -13,6 +13,11 @@
   white-space: nowrap;
 }
 
+/* What one value opens to leaves the others beside its first line. */
+.provatia-table tr:has(details) > :is(th, td) {
+  vertical-align: baseline;
+}
+
 /* On a narrow screen a row is its values, each beside its column's name. */
 @media screen and (width < 40rem) {
   .provatia-table,

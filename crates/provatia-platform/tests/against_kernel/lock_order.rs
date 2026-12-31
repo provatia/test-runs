@@ -17,7 +17,6 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::cohort_scores::standardised;
-use crate::first_releases::keep;
 use crate::instance::{Answer, sealing_key, wait_for_locks};
 use crate::release_at_completion::started;
 use crate::score_reports::{issued, taken_and_ended, with_reports};
@@ -128,7 +127,7 @@ async fn a_result_is_kept_as_its_entry_is_moved() {
     let mut moving = impatient(&published).await;
     run(&mut moving, "SELECT FROM entries FOR UPDATE").await;
 
-    let (kept, ()) = tokio::join!(keep(&published, &entry_token, &attempt), async {
+    let (kept, ()) = tokio::join!(published.choose(&entry_token, &attempt, "kept"), async {
         wait_for_locks(&published.instance.database.pool, 1).await;
         score_reports::queue(&mut moving, &[published.entry()])
             .await
@@ -243,7 +242,7 @@ async fn a_list_names_a_candidate_as_they_are_erased() {
 }
 
 /// The examination of one written essay, which one marker marks, with cohort
-/// scores, for which a close, an erasure, and a mark lock the examination.
+/// scores, whose computation a close, an erasure, and a mark make due.
 async fn essay_of_a_cohort() -> Published {
     let published = essays_written(1, &essay_package(), &json!({ "markers": 1 })).await;
     sqlx::query("UPDATE examinations SET cohort_scores = $1")
@@ -274,8 +273,7 @@ async fn a_candidate_is_erased_as_their_examination_is_closed() {
     assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
 }
 
-/// An essay is marked as an erasure, which locks its examination, reaches
-/// it.
+/// An essay is marked as an erasure, which locks its entry, reaches it.
 #[tokio::test]
 async fn an_essay_is_marked_as_an_erasure_reaches_it() {
     let published = essay_of_a_cohort().await;
@@ -285,7 +283,7 @@ async fn an_essay_is_marked_as_an_erasure_reaches_it() {
     let taken: Value = published.take(&marker).await.json();
     let response = taken["id"].as_str().expect("an identifier");
     let mut erasing = impatient(&published).await;
-    run(&mut erasing, "SELECT FROM examinations FOR NO KEY UPDATE").await;
+    run(&mut erasing, "SELECT FROM entries FOR UPDATE").await;
 
     let values = json!({ "SCORE": 4 });
     let (answered, ()) = tokio::join!(published.mark(&marker, response, &values), async {

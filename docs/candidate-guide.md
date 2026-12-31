@@ -48,7 +48,7 @@ A reload keeps your place. A new tab or a new browser asks for the code again.
 2. Wait. Your time has not begun. When the invigilator lets you in, the page changes by itself: "You may start, …."
 3. Where the page asks for a **Start code**, type the one your invigilator announces in the room.
 4. Where it asks, [check your device](#device-check).
-5. Read what the page says of your attempt: your time, the number of questions, until when you may start, and, where it does, when everyone stops.
+5. Read what the page says of your attempt: your time, the number of questions, what each score needs to pass, until when you may start, and, where it does, when everyone stops.
 6. Press **Start**. The time that the page gives you begins now, unless it says that the parts follow the clock.
 
 Where the examination lets you in with your code alone, you go straight to step 3, and tell whoever gave you the code when something is wrong.
@@ -82,12 +82,13 @@ flowchart TB
 | Mark a question to come back to | Press **Flag**. The flag stays on this device |
 | Hide the time | Press **Hide the time**. It shows itself again when a few minutes are left |
 | Highlight words | Select the words, and press **Highlight**. By the keyboard, press it first, and choose the words with the arrow keys and Enter. Press a highlight to add a **Note**, where notes are offered, or to **Take the highlight off**. Highlights and notes stay on this device |
+| Hear a recording that did not start by itself | Press **Play** beside it. The time of the question runs meanwhile |
+| Speak an answer when the page says "Nothing is heard so far" | Speak up, or check that the microphone is connected and switched on. The recording goes on meanwhile |
+| Have an answer checked, where offered | Press **Check my answer** below the question, and read the explanation. "Tries left: …" says how often you may change your answer and check it again. An answer you do not check counts all the same |
 | Take a break, where you may | Press **Take a break**. The question closes, your time stands still, and the page shows the break time left. Press **Go on with the test** when you are back. Once your break time is used up, the time of the test runs again by itself. A break ends a recording under way |
 | Use larger text or other colours, where offered | Press **Display**, and choose the **Size** and the **Colours**. The question changes at once. **Standard** and the size 100% bring back how it was. Your choice stays on this device |
 
 In some examinations you cannot go back. The first question says so: "Once you go on from a question, you cannot come back to it." **Next** on a question you have not answered asks once more, with **Go on without an answer**.
-
-Where the first answer you confirm is final, choose an option, then press **Confirm “…” as your final answer**.
 
 When the network fails, keep answering. Your answers are kept on this device and sent when the network is back. Leave the page open.
 
@@ -114,15 +115,28 @@ Some examinations show your result as you end, and let you choose.
 | Choice | What follows |
 |---|---|
 | **Keep the result** | It stands, and is released to you |
-| **Cancel the result**, then **Cancel the result for good** | It is never released, nor ranked. This cannot be undone. **Go back** leaves it open |
+| **Cancel the result**, then **Yes, cancel the result** | It is neither released nor ranked. **Go back** leaves it open |
 
-You can choose until the examination closes. If you closed the page first, enter the same code again.
+You can choose until the examination closes, which the page tells. If you do not choose, the result is kept. If you closed the page first, enter the same code again. While the scores of the examination are computed again, the page says so, and offers the choice once yours is there. If your score changed after you read it, or was computed again as you chose, the page says that your choice was not saved, and shows the score to choose on.
+
+A cancelled result stays cancelled, with one exception: where the scores are computed again later and yours changes, the same code shows it and lets you keep it after all, at any time.
 
 ## Your result
 
 Enter the same code again once your result is released. Until then: "The results are not released yet. Enter the same code again later." Where results are not shown here, whoever gave you the code tells you yours.
 
-**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …": before its close the rank so far, which may take half a minute to appear and may change until the close. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, it says that this result may change. Where the examination shows it, **The marker's comment** says why a marker gave the score. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
+**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …": before its close the rank so far, which may take half a minute to appear and may change until the close. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, or a score is still to come, it says that this result may change. While the scores of the examination are computed again, it says so, and the same code shows yours later. Where the examination shows it, **The marker's comment** says why a marker gave the score. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
+
+| It says | It means |
+|---|---|
+| A score "… of …", or "… on a scale from … to …" | What you scored, and the most there is; or also the least, where that is not 0 |
+| "(… to pass)" behind a score | The least that passes. To pass, you need it in each score that has one |
+| A score without either, as "Standard score 612.4" | How far above or below the others of this examination you are: in a tryout, 500 is the middle. It rests on who took part, so it does not compare with that of another examination |
+| "No score" | None could be computed from your answers. Ask whoever gave you the code what happens now |
+| "Passed", with Yes or No | Whether you have what it takes to pass, over the whole and in each section that asks for a score of its own |
+| "You are within the cut", or "outside" | Whether your rank is among those that the rule beside it takes |
+
+A few points more or less may be chance.
 
 | To | Press |
 |---|---|
@@ -148,7 +162,7 @@ For anyone shown a score report, such as a school or an employer.
 | "The code has 12 letters and digits. … are missing." | Type the rest of the code |
 | "This code is not known. Check it, or ask whoever gave you the code." | Check each letter and digit against the slip |
 | "Your turn is from …. Enter the code again then." | Come back at that time |
-| "This code is no longer used, as you were moved to another examination. … It opens on …:" | Ask whoever gave you the code for the new one, and enter it once the examination named there opens |
+| "This code is no longer used, as you were moved to another examination. … Your turn is from …:" | Ask whoever gave you the code for the new one, and enter it once the examination named there opens |
 | "You are no longer registered for this examination. If you do not know why, ask whoever gave you the code." | Ask them. If you are let back in, the same code works again, and shows your result as before |
 | "You have already taken this examination, and your answers are saved." | Nothing: you are done. The same code shows your result once released |
 | "Your examination was ended for you, and your answers are saved. You have no other attempt." | Ask whoever gave you the code why. If it was a mistake, they give you another examination, with a new code |

@@ -1,6 +1,6 @@
 //! Creating content: a QTI document that a request submits at a path of a
-//! root, read with its parts, and stored as the first version of a new
-//! content object or as the next version of one.
+//! root, read, and stored as the first version of a new content object or as
+//! the next version of one.
 
 use std::collections::BTreeMap;
 
@@ -20,14 +20,13 @@ use provatia_qti_runtime::image_files;
 use provatia_service::transactions::uninterrupted;
 use serde::Deserialize;
 
-use super::documents::{Document, Measure};
+use super::documents::{self, Document, Measure};
 use super::item_summary::ItemSummary;
 use super::objects::{self, ContentObject, Hold};
-use super::parts::Resolved;
 use super::pins::{self, Pins, TestVersion};
 use super::versions::{self, NewDocument, NewVersion, version_number};
 use super::{
-    Location, LocationQuery, assets, modules, not_found, packages, parts, references, roots,
+    Location, LocationQuery, assets, modules, not_found, packages, references, roots,
     section_files, test_content,
 };
 use crate::api::blocking;
@@ -64,9 +63,13 @@ impl Default for DocumentTurns {
     tag = "content",
     summary = "Create a content object",
     description = "Creates the item, the test, the section, or the stimulus that a QTI document is, as its root element \
-                   names it, with the document as its first version, at a path of a root. The version of a test pins the \
-                   version that the path each of its references names within the root holds: the section documents of \
-                   its section references, at any depth, the items of its item references and of those of its section \
+                   names it, with the document as its first version, at a path of a root. The root holds by then what \
+                   the document refers to: the content that its references name, and as assets the files it shows, the \
+                   modules of its portable custom interactions with their module resolution files, and the files of its \
+                   adaptive sections. A document that includes a file, or an item that locates a response processing \
+                   template of its own, is refused: it holds what the file does. The version of a test pins the version \
+                   that the path each of its references names within the root holds: the section documents of its \
+                   section references, at any depth, the items of its item references and of those of its section \
                    documents, and the stimuli of those items.",
     params(
         LocationQuery,
@@ -177,16 +180,16 @@ struct Existing {
     follows: Option<i32>,
 }
 
-/// A document a request submits at a location, read with its parts.
+/// A document a request submits at a location, read.
 #[derive(Debug)]
 struct Submitted {
     /// Where the document is placed.
     location: Location,
     /// The document as submitted.
     text: String,
-    /// The document read, its parts resolved within its root.
+    /// The document read.
     document: Document,
-    /// The document's tree, its inclusions resolved.
+    /// The document's tree.
     tree: Element,
     /// What the document takes.
     measure: Measure,
@@ -239,17 +242,17 @@ async fn submit(
 }
 
 /// Reads the document `body`, submitted at `location` for the content object
-/// `existing` or for a new one, with its parts resolved within its root, and
-/// the modules of an item among the assets of its root, whose module
-/// resolution files are read from `storage`. The document is read off the
-/// asynchronous workers.
+/// `existing` or for a new one, and the modules of an item among the assets
+/// of its root, whose module resolution files are read from `storage`. The
+/// document is read off the asynchronous workers.
 ///
 /// # Errors
 ///
 /// Refuses a path whose name makes a file one that no package may hold, a root
-/// the tenant does not have, a document that does not read with its parts, one
-/// that names a file its root does not hold or that a style loads from another
-/// host, and an item naming a module that does not resolve within its root.
+/// the tenant does not have, a document that is no valid content, one that
+/// names a file its root does not hold or that a style loads from another
+/// host, and an item naming a template that is not standard, or a module that
+/// does not resolve within its root.
 async fn read(
     (credential, storage): (&Credential, &Storage),
     existing: Option<Existing>,
@@ -269,7 +272,7 @@ async fn read(
     ]
     .map(String::into_bytes);
     let path = location.path.clone();
-    let (text, fingerprint) = blocking::run(move || {
+    let (text, fingerprint, tree, document, measure, named) = blocking::run(move || {
         packages::refuse_unpackable(&path, body.clone())?;
         let text = std::str::from_utf8(&body)
             .map_err(|_| ApiError::new(Code::InvalidContent, "the document is not UTF-8"))?;
@@ -277,18 +280,17 @@ async fn read(
             operation,
             &[&parts[0], &parts[1], &parts[2], &parts[3], &body],
         );
-        Ok((text.to_owned(), fingerprint))
+        let tree = documents::read_tree(&path, text)?;
+        let document = Document::read_tree(&tree).map_err(documents::invalid)?;
+        document.refuse_own_template(&tree)?;
+        let measure = document.measure();
+        let named = assets::references(&tree);
+        Ok((text.to_owned(), fingerprint, tree, document, measure, named))
     })
     .await?;
-    let keep = |resolved: Resolved| {
-        let measure = resolved.document.measure();
-        (measure, assets::references(&resolved.tree), resolved)
-    };
-    let (measure, named, resolved) =
-        parts::read_submitted(credential, &location, &text, keep).await?;
     let assets = assets::require_assets(credential, &location, &named).await?;
-    packages::refuse_unpackable_styles(&location.path, &resolved.tree)?;
-    let modules = match &resolved.document {
+    packages::refuse_unpackable_styles(&location.path, &tree)?;
+    let modules = match &document {
         Document::Item(item) => {
             refuse_image_problem(credential, &location, item).await?;
             modules::read_submitted(credential, storage, &location, item).await?
@@ -298,8 +300,8 @@ async fn read(
     Ok(Submitted {
         location,
         text,
-        document: resolved.document,
-        tree: resolved.tree,
+        document,
+        tree,
         measure,
         assets,
         modules,

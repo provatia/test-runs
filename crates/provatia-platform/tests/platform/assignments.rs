@@ -999,7 +999,7 @@ async fn an_invigilator_takes_nothing_along_from_an_entry_of_another_room() {
     let rooms = Rooms::open().await;
     let pool = &rooms.instance.database.pool;
     // Two more examinations of the same test: in the first the candidate of
-    // the 21st entry, who sat in "Lab 3", sits in Sari's room.
+    // the 21st entry, who sat in "Lab 3", is the only one in Sari's room.
     let [seen, make_up] = [8, 9].map(|place| ExaminationId::from(Uuid::from_u128(place)));
     for examination in [seen, make_up] {
         sqlx::query(
@@ -1015,14 +1015,15 @@ async fn an_invigilator_takes_nothing_along_from_an_entry_of_another_room() {
     }
     sqlx::query(
         "INSERT INTO entries (organization_id, entry_id, examination_id, candidate_record_id, room)
-         SELECT organization_id, gen_random_uuid(), $1, candidate_record_id, 'Lab 2'
-         FROM entries WHERE entry_id = $2",
+         SELECT organization_id, gen_random_uuid(), $1, candidate_record_id,
+                CASE entry_id WHEN $2 THEN 'Lab 2' ELSE 'Lab 3' END
+         FROM entries",
     )
     .bind(seen.uuid())
     .bind(rooms.entries[20].0.uuid())
     .execute(pool)
     .await
-    .expect("the entry in the room of the invigilator");
+    .expect("the entries, one in the room of the invigilator");
     let assigned = [rooms.examination, seen, make_up]
         .map(|examination| json!({ "examination": examination, "room": "Lab 2" }));
     let assigned = rooms.assign("sari@example.org", &json!(assigned)).await;
@@ -2200,7 +2201,7 @@ const REACHES: [(Reach, &[(&str, &str)]); 6] = [
         Reach::Lacking,
         &[
             ("GET", "/results"),
-            ("GET", "/results/documents"),
+            ("GET", "/results/answers"),
             ("GET", "/results/export"),
             ("POST", "/results/reports"),
             ("GET", "/release"),
@@ -2590,21 +2591,23 @@ async fn a_candidate_of_another_room_is_not_entered_in_an_examination_of_ones_ow
     let other = rooms.record_in("Lab 3").await;
     let examination = draft(&rooms.instance, &rooms.sari).await;
     let entries = format!("/v1/examinations/{examination}/entries");
+    let record = format!("/v1/candidate-records/{other}");
+    let known = rooms.read(&rooms.administrator, &record).await;
 
-    let refused = rooms
-        .instance
-        .post(
-            &entries,
-            &rooms.sari,
-            &json!({ "candidate_records": [other] }),
-        )
-        .await;
+    for (path, asked) in [
+        (entries.clone(), json!({ "candidate_records": [other] })),
+        (
+            format!("{entries}/import"),
+            json!({ "candidates": [{ "reference": known["reference"] }] }),
+        ),
+    ] {
+        let refused = rooms.instance.post(&path, &rooms.sari, &asked).await;
+        let refused = refused.json_with(StatusCode::FORBIDDEN);
+        assert_eq!(refused["code"], "not_assigned", "{path}");
+    }
 
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-    assert_eq!(refused.json::<Value>()["code"], "not_assigned");
     let listed = rooms.send(&rooms.sari, Method::GET, &entries).await;
     assert_eq!(listed.json::<Value>()["data"], json!([]));
-    let record = format!("/v1/candidate-records/{other}");
     let read = rooms.send(&rooms.sari, Method::GET, &record).await;
     assert_eq!(read.status(), StatusCode::FORBIDDEN);
 }

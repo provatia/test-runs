@@ -36,6 +36,9 @@ pub fn bounded(text: &str, max_characters: usize) -> Result<String, TextError> {
 /// The characters without a width that shape the letters beside them.
 const JOINERS: [char; 2] = ['\u{200C}', '\u{200D}'];
 
+/// The control characters that a text of several lines holds.
+const OF_LINES: [char; 3] = ['\t', '\n', '\r'];
+
 /// `text` without what shows nothing at its ends, so that two names that look
 /// alike are one: white space, and the characters without a width that a copy
 /// from a page or a spreadsheet brings. A control character stays, to be
@@ -43,7 +46,13 @@ const JOINERS: [char; 2] = ['\u{200C}', '\u{200D}'];
 /// nothing else stands there.
 #[must_use]
 pub fn trimmed(text: &str) -> &str {
-    let shown = text.trim_matches(shows_nothing);
+    without_ends(text, shows_nothing)
+}
+
+/// `text` without the characters at its ends that `are_nothing`, and empty
+/// where joiners alone are left of it.
+fn without_ends(text: &str, are_nothing: impl Fn(char) -> bool) -> &str {
+    let shown = text.trim_matches(are_nothing);
     if shown.trim_matches(JOINERS).is_empty() {
         ""
     } else {
@@ -69,17 +78,20 @@ fn shows_nothing(character: char) -> bool {
         )
 }
 
-/// `text`, which may have several lines, such as a comment, when it has 1
-/// to `max_characters` characters, none of them a control character but
-/// tabs, line feeds, and carriage returns, nor U+FFFE or U+FFFF.
+/// `text`, which may have several lines, such as a comment, [`trimmed`] and
+/// without tabs and line breaks at its ends, when it then has 1 to
+/// `max_characters` characters, none of them a control character but tabs, line
+/// feeds, and carriage returns, nor U+FFFE or U+FFFF.
 ///
 /// # Errors
 ///
 /// Refuses text of another length, or that holds another control
 /// character.
 pub fn bounded_lines(text: &str, max_characters: usize) -> Result<String, TextError> {
+    let is_nothing = |character| shows_nothing(character) || OF_LINES.contains(&character);
+    let text = without_ends(text, is_nothing);
     check_length(text, max_characters)?;
-    check_controls(text, &['\t', '\n', '\r'])?;
+    check_controls(text, &OF_LINES)?;
     Ok(text.to_owned())
 }
 
@@ -153,6 +165,21 @@ mod tests {
     }
 
     #[test]
+    fn a_text_of_several_lines_loses_the_line_breaks_at_its_ends_and_is_refused_without_more() {
+        let text = "Phone under the desk.\n\n\tTaken at 9:20.";
+        assert_eq!(
+            bounded_lines(&format!("\n {text} \r\n"), 200),
+            Ok(text.to_owned())
+        );
+        let refused = Err(TextError::Length {
+            max_characters: 200,
+        });
+        for blank in [" ", "\r\n", "\n\u{200B}\t\u{200D}"] {
+            assert_eq!(bounded_lines(blank, 200), refused, "{blank:?}");
+        }
+    }
+
+    #[test]
     fn only_text_of_several_lines_holds_tabs_and_line_breaks_and_none_another_control_character() {
         for character in ['\0', '\u{1B}', '\u{7F}', '\u{85}', '\u{FFFE}', '\u{FFFF}'] {
             let text = format!("Budi{character}Santoso");
@@ -161,7 +188,7 @@ mod tests {
             assert_eq!(bounded_lines(&text, 200), refused);
             assert_eq!(check_one_line(&text), refused.map(drop));
         }
-        for character in ['\t', '\n', '\r'] {
+        for character in OF_LINES {
             let text = format!("Budi{character}Santoso");
             assert_eq!(bounded(&text, 200), Err(TextError::Character(character)));
             assert_eq!(bounded_lines(&text, 200), Ok(text));

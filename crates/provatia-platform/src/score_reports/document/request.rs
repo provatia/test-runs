@@ -202,22 +202,25 @@ impl Printed {
         outcome.label.as_deref().unwrap_or(own)
     }
 
-    /// The value of `outcome`, of its maximum where it has one, as the
-    /// result pages show it.
+    /// The value of `outcome`, with the range it is declared in and what it
+    /// asks for, as the result pages show it.
     pub(super) fn value_of(&self, outcome: &CandidateOutcome) -> String {
+        let words = &self.strings;
         let value = outcome
             .value
             .as_ref()
             .map_or_else(|| "–".to_owned(), |value| self.single(value));
-        match outcome.maximum {
-            None => value,
-            // The maximum first, so that no text of the value is replaced.
-            Some(maximum) => self
-                .strings
-                .value_of_maximum
-                .replacen("{maximum}", &self.number(maximum), 1)
-                .replacen("{value}", &value, 1),
-        }
+        let range = match (outcome.minimum, outcome.maximum) {
+            (_, None) => String::new(),
+            (None, Some(maximum)) => words.of_maximum.replace("{maximum}", &self.number(maximum)),
+            (Some(minimum), Some(maximum)) => (words.on_scale)
+                .replace("{minimum}", &self.number(minimum))
+                .replace("{maximum}", &self.number(maximum)),
+        };
+        let asked = outcome.pass_score.map_or_else(String::new, |least| {
+            words.to_pass.replace("{least}", &self.number(least))
+        });
+        format!("{value}{range}{asked}")
     }
 
     /// The text of the single value `value`, in the JSON binding of QTI

@@ -32,9 +32,11 @@ pub(super) struct Words {
     /// and of whether the candidate passed.
     pub(super) score: &'static str,
     pub(super) passed: &'static str,
-    /// A value with its maximum, where `{value}` and `{maximum}` stand
-    /// once each: `{value} of {maximum}`.
-    pub(super) value_of_maximum: &'static str,
+    /// What follows a value: its `{maximum}`, or both ends of a scale that
+    /// does not begin at 0, and then the `{least}` value that passes.
+    pub(super) of_maximum: &'static str,
+    pub(super) on_scale: &'static str,
+    pub(super) to_pass: &'static str,
     /// A value that is true or false.
     pub(super) yes: &'static str,
     pub(super) no: &'static str,
@@ -62,6 +64,7 @@ pub(super) struct Words {
     pub(super) not_final: &'static str,
     pub(super) not_released: &'static str,
     pub(super) not_issued: &'static str,
+    pub(super) no_score: &'static str,
     pub(super) not_printable: &'static str,
     /// What stands between the whole part of a number and its fraction.
     pub(super) decimal_separator: &'static str,
@@ -84,7 +87,9 @@ const ENGLISH: Words = Words {
     scores: "Scores",
     score: "Score",
     passed: "Passed",
-    value_of_maximum: "{value} of {maximum}",
+    of_maximum: " of {maximum}",
+    on_scale: " on a scale from {minimum} to {maximum}",
+    to_pass: " ({least} to pass)",
     yes: "Yes",
     no: "No",
     qr_code: "QR code of this report",
@@ -103,6 +108,7 @@ const ENGLISH: Words = Words {
     not_final: "Not final yet",
     not_released: "Not released",
     not_issued: "Not issued yet",
+    no_score: "Has no score",
     not_printable: "Has letters that cannot be printed",
     decimal_separator: ".",
     group_separator: ",",
@@ -135,7 +141,9 @@ const INDONESIAN: Words = Words {
     scores: "Skor",
     score: "Skor",
     passed: "Lulus",
-    value_of_maximum: "{value} dari {maximum}",
+    of_maximum: " dari {maximum}",
+    on_scale: " pada skala {minimum} sampai {maximum}",
+    to_pass: " (batas lulus {least})",
     yes: "Ya",
     no: "Tidak",
     qr_code: "Kode QR laporan ini",
@@ -154,6 +162,7 @@ const INDONESIAN: Words = Words {
     not_final: "Belum final",
     not_released: "Belum dirilis",
     not_issued: "Belum diterbitkan",
+    no_score: "Tidak ada skornya",
     not_printable: "Ada huruf yang tidak bisa dicetak",
     decimal_separator: ",",
     group_separator: ".",

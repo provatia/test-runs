@@ -20,10 +20,13 @@ import {
   ADMITTED,
   admitted,
   answerWith,
+  AWAITING_INTERVIEW,
   AWAITING_MARK,
   board,
   CHOICE,
   COMMENTED,
+  COMPLETED,
+  COMPUTED_AGAIN,
   CUT_LABEL,
   endedBy,
   entered,
@@ -31,7 +34,6 @@ import {
   MOVED_TO,
   OFFERED,
   ON_BOARD,
-  OUTCOMES,
   PRACTISED,
   read,
   REFUSED,
@@ -42,6 +44,7 @@ import {
   REVIEW_TOKEN,
   REVIEWED,
   WAITING,
+  WITH_LEAST_VALUES,
 } from "./stand-in.ts";
 
 /** Every word of the pages in `language`, whose first and later ones `pages` are. */
@@ -74,7 +77,7 @@ export const DATA = [
   WAITING.organization_name,
   MOVED_TO,
   REPORT.organization_name,
-  ...OUTCOMES.map(({ label = "" }) => label),
+  ...AWAITING_INTERVIEW.outcomes.map(({ label = "" }) => label),
   CUT_LABEL,
   ...ITEM_TEXT,
   ...(COMMENTED.marker_comments ?? []).map(({ comment }) => comment),
@@ -169,7 +172,11 @@ export const statesIn = ({
   start: { answers: admitted() },
   "start, with a score board and an earlier result": {
     answers: {
-      ...admitted({ ...ON_BOARD, results_readable: true }),
+      ...admitted({
+        ...ON_BOARD,
+        results_readable: true,
+        to_pass: WITH_LEAST_VALUES.slice(1),
+      }),
       "GET /v1/entry/results": read([RESULT], { reviewable: true }),
     },
   },
@@ -242,23 +249,47 @@ export const statesIn = ({
       see(pages.choice.cancelled),
     ),
   },
+  // platform/candidate-interface#Cancelled result whose score a rescoring corrected
+  "end, a cancelled result whose score changed": {
+    answers: {
+      ...OFFERED,
+      "POST /v1/entry": entered({ ...COMPLETED, result_choice: "reopened" }),
+    },
+  },
   "result, of one outcome, a mark awaited": {
     answers: released([AWAITING_MARK]),
+  },
+  // platform/candidate-interface#Interview still to come
+  "result, an interview still to come": {
+    answers: released([AWAITING_INTERVIEW]),
+  },
+  // platform/candidate-interface#Scores computed again
+  "result, its scores computed again": {
+    answers: released([COMPUTED_AGAIN]),
   },
   // platform/candidate-interface#Section scores and rank
   // platform/candidate-interface#Four outcomes on a small screen
   // platform/ranks#Cut read by a candidate
   "result, with a rank, a review, and a score report": {
-    answers: released([{ ...RESULT, report_number: REPORT.number }], {
-      reviewable: true,
-      cut_label: CUT_LABEL,
-      rank: {
-        rank: 2,
-        ranked: 119,
-        attempt: RESULT.attempt,
-        cut: { entries_within: 120, within: true },
+    answers: released(
+      [
+        {
+          ...RESULT,
+          outcomes: WITH_LEAST_VALUES,
+          report_number: REPORT.number,
+        },
+      ],
+      {
+        reviewable: true,
+        cut_label: CUT_LABEL,
+        rank: {
+          rank: 2,
+          ranked: 119,
+          attempt: RESULT.attempt,
+          cut: { entries_within: 120, within: true },
+        },
       },
-    }),
+    ),
   },
   // platform/candidate-interface#Practice test read at its end
   "result, of the first of three attempts at a practice test": {
@@ -266,6 +297,19 @@ export const statesIn = ({
   },
   "result, with the comments of its markers": {
     answers: released([COMMENTED]),
+  },
+  // platform/candidate-interface#Result without a score
+  "result, without a score": {
+    answers: released([
+      {
+        ...RESULT,
+        outcomes: RESULT.outcomes
+          .slice(0, 1)
+          .map((outcome) => ({ ...outcome, value: { base: null } })),
+        report_absence: "no_score",
+      },
+    ]),
+    then: see(pages.result.withoutScore),
   },
   // platform/score-reports#Terminated attempt
   // platform/score-reports#Result before its report
@@ -298,7 +342,7 @@ export const statesIn = ({
   "score board": {
     at: "/candidate/board.html#exm_1",
     answers: {
-      "GET /v1/score-boards/exm_1": board(4, { awaiting_marking: 1, pages: 3 }),
+      "GET /v1/score-boards/exm_1": board(4, { awaiting_score: 1, pages: 3 }),
     },
   },
   "score board, closed and empty": {
@@ -421,7 +465,7 @@ export const saidIn = ({
     },
     then: each(press(pages.choice.keep), see(pages.choice.kept)),
   },
-  "result, without a score": {
+  "result, of a test that names none": {
     answers: released([{ ...RESULT, outcomes: [] }]),
     then: see(opening(pages.result.completedAt)),
   },

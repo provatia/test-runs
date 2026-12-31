@@ -154,11 +154,6 @@ function choiceContent(
  * the focus to the control.
  */
 class ProvatiaChoiceInteraction extends InteractionElement {
-  static override properties = {
-    ...InteractionElement.properties,
-    finalOnceChosen: { attribute: false },
-  };
-
   static override styles = [
     INTERACTION_STYLES,
     CHECK,
@@ -262,6 +257,11 @@ class ProvatiaChoiceInteraction extends InteractionElement {
       .choice-label {
         flex: none;
       }
+      /* No wider than the question, whatever the choice holds. */
+      .choice,
+      .choice > ::slotted(*) {
+        min-width: 0;
+      }
       .masked {
         display: flex;
         flex: none;
@@ -286,18 +286,11 @@ class ProvatiaChoiceInteraction extends InteractionElement {
     `,
   ];
 
-  declare finalOnceChosen: boolean;
-
   #choices: readonly Choice[] = [];
   /** The choices the candidate has revealed, or selected. */
   readonly #revealed = new Set<string>();
   #layout: ChoiceLayout = { columns: 1, byColumn: false };
   readonly #selection: ChoiceSelection = new ChoiceSelection(this);
-
-  constructor() {
-    super();
-    this.finalOnceChosen = false;
-  }
 
   protected override renderContent(): void {
     const choices = [...this.interaction.children].filter(
@@ -408,11 +401,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
           data-choice-identifier=${choice.identifier}
           aria-label=${this.nameOf?.(choice.element) ?? nothing}
           .checked=${checked}
-          aria-disabled=${
-            (isFull || (this.finalOnceChosen && this.readOnly)) && !checked
-              ? "true"
-              : nothing
-          }
+          aria-disabled=${isFull && !checked ? "true" : nothing}
           aria-readonly=${this.readOnly && !isOneOf ? "true" : nothing}
           ${onRender((input) => {
             exposeAria(choice.element, input, this, states);
@@ -467,8 +456,7 @@ class ProvatiaChoiceInteraction extends InteractionElement {
             : this.#choices.map((shown, index) => choice(shown, index + 1))
         }
       </div>
-      ${isOneOf && !this.finalOnceChosen ? this.clearTemplate() : nothing}
-      ${this.messagesTemplate()}`;
+      ${isOneOf ? this.clearTemplate() : nothing} ${this.messagesTemplate()}`;
   }
 }
 

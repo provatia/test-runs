@@ -29,8 +29,6 @@
     "qti/item-processing#Attempt closed by its test after a hint",
     "qti/item-processing#Answer kept after a hint"
   ],
-  "subject": { "test": "test.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {

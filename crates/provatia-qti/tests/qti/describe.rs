@@ -303,7 +303,7 @@ fn adaptive(identifier: &'static str) -> AdaptiveSection {
 /// A test of one part holding `sections`.
 fn test(sections: &str) -> AssessmentTest {
     AssessmentTest::read(&format!(
-        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xi="http://www.w3.org/2001/XInclude" identifier="planets" title="Planets">
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
   <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">{sections}</qti-test-part>
 </qti-assessment-test>"#
     ))
@@ -329,7 +329,7 @@ fn a_tests_declared_score_range_is_described() {
     let test = AssessmentTest::read(
         r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
             identifier="geography" title="Geography">
-          <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="40"/>
+          <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="40" mastery-value="24"/>
           <qti-outcome-declaration identifier="PASSED" cardinality="single" base-type="boolean"/>
           <qti-outcome-declaration identifier="BAND" cardinality="single" base-type="integer" normal-minimum="1" normal-maximum="5"/>
           <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
@@ -356,14 +356,16 @@ fn a_tests_declared_score_range_is_described() {
             score.cardinality,
             score.base_type,
             score.minimum,
-            score.maximum
+            score.maximum,
+            score.mastery
         ),
         (
             "SCORE",
             Cardinality::Single,
             Some(BaseType::Float),
             None,
-            Some(40.0)
+            Some(40.0),
+            Some(24.0)
         )
     );
     let passed = &description.outcomes[1];
@@ -655,23 +657,6 @@ fn a_document_that_several_references_name_is_described_once() {
         1,
         "the section document stands in the place of the first reference to it"
     );
-}
-
-#[test]
-fn an_item_in_a_fallback_is_described() {
-    let mars = item(
-        "mars",
-        "integer",
-        r#"<p>Mars has <qti-text-entry-interaction response-identifier="RESPONSE"/> moons.</p>"#,
-    );
-    let test = test(
-        r#"<qti-assessment-section identifier="S" title="Planets" visible="true"><xi:include href="pool.xml"><xi:fallback><qti-assessment-item-ref identifier="I" href="items/mars.xml"/></xi:fallback></xi:include></qti-assessment-section>"#,
-    );
-    let description = test.describe(
-        |_, href| (href == "items/mars.xml").then_some(&mars),
-        |_, _| None,
-    );
-    assert_eq!(support::kinds(&description), [InteractionKind::TextEntry]);
 }
 
 #[test]

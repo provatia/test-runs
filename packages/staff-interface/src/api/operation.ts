@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { endOffer, hush } from "../toast.tsx";
 import { isUnconfirmed, request, requestFile } from "./api.ts";
-import { isMerged } from "./merge-patch.ts";
+import { isMerged, isUntouched } from "./merge-patch.ts";
 import type { Refusal } from "./refusal.tsx";
 
 /**
@@ -26,6 +26,11 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** A resource as a screen read it, which a change is made on. */
 export interface Read {
+  /**
+   * The resource as the screen shows it, by which a `PATCH` tells what
+   * somebody else changed after one whose answer was lost.
+   */
+  readonly value?: unknown;
   /** The entity tag it was read with. */
   readonly tag: string | undefined;
   /** Reads it again, and resolves once that is answered. */
@@ -135,17 +140,19 @@ const unanswered = new Map<string, Unanswered>();
 
 /**
  * The tag on which to send the change `body` of `path`, of which the screen
- * shows what it read with the tag `shown`, or the answer to it, where it needs
- * no sending. After a change whose answer was lost the resource is read first.
- * It may hold `body` already. Where it holds the lost change, or nothing new
- * since that was sent, `body` is sent on what was read, and otherwise on
- * `shown`, so that the platform refuses it for what somebody else changed.
+ * shows what it read as `changes`, or the answer to it, where it needs no
+ * sending. After a change whose answer was lost the resource is read first.
+ * It may hold `body` already. Where nothing changed since the lost change was
+ * sent, or it holds that one and the rest of what `body` changes is as the
+ * screen shows it, `body` is sent on what was read, and otherwise on what the
+ * screen shows, so that the platform refuses it for what somebody else changed.
  */
 async function lookedFor<Value>(
   path: string,
-  shown: string | undefined,
+  changes: Read | undefined,
   body: unknown,
 ): Promise<Answer<Value> | { readonly tag: string | undefined }> {
+  const shown = changes?.tag;
   const before = unanswered.get(path);
   if (before === undefined || before.shown !== shown) {
     return { tag: shown };
@@ -154,7 +161,10 @@ async function lookedFor<Value>(
   if (!now.ok || isMerged(now.value, body)) {
     return now;
   }
-  const isOwn = now.tag === before.sentOn || isMerged(now.value, before.body);
+  const isOwn =
+    now.tag === before.sentOn ||
+    (isMerged(now.value, before.body) &&
+      isUntouched(body, before.body, changes?.value, now.value));
   return { tag: isOwn ? now.tag : shown };
 }
 
@@ -281,7 +291,7 @@ export function useOperation({
         }
         const isChange = method === "PATCH";
         const on = isChange
-          ? await lookedFor<Value>(path, changes?.tag, sent.body)
+          ? await lookedFor<Value>(path, changes, sent.body)
           : { tag: changes?.tag };
         if ("ok" in on) {
           return on;
@@ -291,7 +301,7 @@ export function useOperation({
           path,
           {
             ...options,
-            ...(on.tag === undefined ? {} : { ifMatch: on.tag }),
+            ifMatch: on.tag,
             ...(method === "POST"
               ? {
                   idempotencyKey:

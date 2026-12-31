@@ -1,27 +1,31 @@
 /**
  * The scores of a result. Those the candidate reads come first, with their
  * rank, since who answers a candidate looks for them; the others of the test
- * stand apart. A score from outside the test is changed from beside it.
+ * stand apart, but for one that is another over again, as that of the only
+ * section is, unless it is told in points beside a total out of 100. A score
+ * from outside the test is changed from beside it.
  */
 import type {
   CandidateOutcome,
   ExaminationInFull,
   ResultOfOneAttempt,
   Scope,
+  Test,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
 import type { Read } from "../../../api/operation.ts";
 import { Button, Modal, Row, Rows } from "../../../components/index.ts";
-import { useLanguage } from "../../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { ActionLink } from "../../../navigation/routing.tsx";
+import { namedOutcomes } from "../outcomes.ts";
 import {
   candidateOf,
   type EngineOutcome,
   OutcomeForm,
 } from "./engine-outcomes.tsx";
-import { shownValue } from "./values.tsx";
+import { inItsRange, shownValue } from "./values.tsx";
 
 /** A line of the list: a score, or the rank. */
 interface Line {
@@ -42,6 +46,7 @@ export function Scores({
   result,
   read: readAs,
   examination,
+  test,
   scopes,
   onChanged,
 }: {
@@ -51,22 +56,22 @@ export function Scores({
   readonly read: Read;
   /** The examination, once it is read. */
   readonly examination: ExaminationInFull | undefined;
+  /** The test, once it is read, by whoever may. */
+  readonly test: Test | undefined;
   readonly scopes: readonly Scope[];
   readonly onChanged: () => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().results;
+  const { scores: called } = useStrings();
   const language = useLanguage();
   const number = new Intl.NumberFormat(language);
   const [changing, setChanging] = useState<Line>();
   const { candidate_outcomes: read, engine_outcomes: fromOutside } = result;
   const mayChange =
     scopes.includes("results:write") && result.status !== "cancelled";
-  const scores: readonly CandidateOutcome[] = areRead
-    ? read
-    : result.outcomes.filter(
-        ({ identifier }) => !read.some((one) => one.identifier === identifier),
-      );
-  const lines = scores.map(({ identifier, label, value, maximum }): Line => {
+  const declared = test === undefined ? [] : namedOutcomes(test, called);
+  const lineOf = (outcome: CandidateOutcome): Line => {
+    const { identifier, label, value } = outcome;
     const isIt = (one: { readonly identifier: string }) =>
       one.identifier === identifier;
     const outside = fromOutside.find(isIt);
@@ -78,15 +83,14 @@ export function Scores({
         label ??
         outside?.label ??
         elsewhere?.label ??
-        (identifier === "SCORE" ? words.total : identifier),
+        (identifier === "SCORE" ? words.total : declared.find(isIt)?.name) ??
+        identifier,
       value:
         value === undefined && result.status !== "cancelled"
           ? words.awaited
           : shown === undefined
             ? words.noValue
-            : maximum === undefined
-              ? shown
-              : words.scoreOf(shown, number.format(maximum)),
+            : inItsRange(shown, outcome, language, words),
       changeable: mayChange && outside?.awaited === false ? outside : undefined,
       isOutdated: outside?.outdated,
       changedAt:
@@ -94,7 +98,25 @@ export function Scores({
           ? candidateOf(result)
           : undefined,
     };
-  });
+  };
+  const isRepeated = ({ id }: Line) =>
+    declared.some((one) => one.identifier === id && one.isRepeated);
+  const ofRead = read.map(lineOf);
+  const others = result.outcomes
+    .map(lineOf)
+    .filter(({ id }) => !ofRead.some((one) => one.id === id));
+  const inOrder = [
+    ...ofRead,
+    ...others.filter((line) => !isRepeated(line)),
+    ...others.filter(isRepeated),
+  ];
+  const lines = areRead
+    ? ofRead
+    : others.filter(
+        (line) =>
+          !isRepeated(line) ||
+          inOrder.find(({ value }) => value === line.value) === line,
+      );
   const { rank } = result;
   if (rank && examination?.rank?.shown_to_candidates === areRead) {
     lines.push({
@@ -111,7 +133,8 @@ export function Scores({
   }
   const label = !areRead
     ? words.otherScores
-    : examination?.candidates_read === "nothing"
+    : examination?.candidates_read === "nothing" ||
+        result.status === "cancelled"
       ? words.scores
       : words.candidateReads;
   const close = () => setChanging(undefined);

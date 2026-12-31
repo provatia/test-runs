@@ -60,3 +60,11 @@ test("Enter breaks the line in a field of several lines, and submits the form of
   await userEvent.keyboard("A telephone{Enter}");
   expect(submitted).toBe(1);
 });
+
+/** platform/staff-interface/accessibility#Required field left to fill in */
+test("an empty field that is required is not invalid", () => {
+  const { host } = showScreen(<TextField label="Email address" isRequired />);
+  const field = host.querySelector("input");
+  expect(field?.ariaRequired).toBe("true");
+  expect(field?.validity.valid).toBe(true);
+});
