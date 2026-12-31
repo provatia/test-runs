@@ -192,6 +192,13 @@ Each hour that a candidate page shows SHALL be in the time zone of the browser a
 - **WHEN** a candidate in Makassar, whose phone is set to the time of Jakarta, may start until 08:30 there
 - **THEN** the start page says to start by 08:30 WIB
 
+### Requirement: Clock that the pages go by
+What the pages of the candidate interface tell by the present time SHALL go by the time that the last answer of the assessment platform states, whatever the clock of the device says: how long it is until a turn, which hour is one of today, whether an attempt may still be started, and when the candidate ended one.
+
+#### Scenario: Device whose clock is wrong
+- **WHEN** a candidate ends the first of 2 attempts at 08:00, the second to be started by 08:30, at a computer whose clock is a day ahead
+- **THEN** the page says that the attempt ended at 08:00, and that one is left, to be started by 08:30, without a date
+
 ### Requirement: Details that are not the candidate's
 The start page SHALL say that a candidate whose details these are not presses nothing and tells the invigilator, or, where entries are admitted automatically, whoever gave them the access code.
 
@@ -364,7 +371,7 @@ The page SHALL ask the browser to offer no translation of itself, which would ch
 - **THEN** nothing is laid over the question that offers to translate it
 
 ### Requirement: Reload continues the attempt
-The candidate interface SHALL keep its entry token for the browser tab only, so that reloading the tab continues the attempt without an access code, and a new tab or a restarted browser asks for the access code. A browser gives the duplicate of a tab its entry token too, so that a tab SHALL take the attempt again only while it is shown, and a start page SHALL leave an attempt that it did not begin where it is.
+The candidate interface SHALL keep its entry token for the browser tab only, so that reloading the tab continues the attempt without an access code, and a new tab or a restarted browser asks for the access code. A browser gives the duplicate of a tab its entry token too, so that a tab SHALL take the attempt again only while it is shown, and then each time it has lost it, and a start page SHALL leave an attempt that it did not begin where it is.
 
 #### Scenario: Page reloaded
 - **WHEN** an admitted candidate reloads the tab
@@ -382,9 +389,28 @@ The candidate interface SHALL keep its entry token for the browser tab only, so 
 - **WHEN** a candidate duplicates the tab of their attempt, writes on in the first, and later goes to the duplicate, which had loaded behind it
 - **THEN** the attempt goes on undisturbed in the first until the duplicate is shown, which then takes it
 
+#### Scenario: Answers in a tab that lost the attempt twice
+- **WHEN** a candidate opens the duplicate of their attempt's tab twice within a minute, closes it each time, and changes an answer in the first tab after each
+- **THEN** the first tab takes the attempt again both times and saves both answers, which the device then holds no more
+
 #### Scenario: Attempt begun in a duplicate of the tab
 - **WHEN** a candidate duplicates the tab of the start page, and presses Start in one of the two
 - **THEN** the attempt goes on undisturbed there, and the other still offers Start
+
+### Requirement: Page that asks on
+Where what a tab asks for its entry is not answered, or the player of an open attempt does not load, the page that says so SHALL ask again by itself, after the pauses of `specs/player/attempt-controller` "Pauses between retries", each after the time that a `Retry-After` of the refusal gives, at most 60 seconds, or as the device comes online, and, hidden, not until it is shown.
+
+#### Scenario: Attempt taken again once the network is back
+- **WHEN** a candidate loads the page of an open attempt again while the assessment platform cannot be reached, which can be a minute later
+- **THEN** the page says that it could not be loaded, and then shows the item the candidate was on, who has pressed nothing
+
+#### Scenario: Entry answered for, and the attempt not
+- **WHEN** the assessment platform answers for the entry of an open attempt, and gives no candidate session token for minutes
+- **THEN** the pauses between two requests for one grow to 30 seconds all the same
+
+#### Scenario: Platform that asks to be left alone for a time
+- **WHEN** the assessment platform refuses to take an attempt again with status 503 and `Retry-After: 45`
+- **THEN** the page asks again more than 45 seconds later, and at most 46
 
 ### Requirement: Attempt continued in another browser
 When the kernel refuses the candidate session token and a readmission has replaced the entry token, the candidate interface SHALL stop the player, SHALL say that the attempt continues in another browser, SHALL show no item, and SHALL offer the entry page.
@@ -403,7 +429,11 @@ When the kernel refuses the candidate session token and a readmission has replac
 
 #### Scenario: Moved to another examination during the attempt
 - **WHEN** an invigilator moves an entry whose attempt is open to a make-up examination, and the page learns of it as the kernel refuses its candidate session token
-- **THEN** the page shows no item and says that the examination is over and that the responses saved are kept, and not that the attempt continues in another browser
+- **THEN** the page shows no item, and says that the candidate was moved, to which examination, when it opens, whom to ask for its code, and that the responses saved are kept, and neither that the examination is over nor that the attempt continues in another browser
+
+#### Scenario: Moved to another examination before Start
+- **WHEN** staff move an admitted entry to another examination while its candidate has the start page open
+- **THEN** the entry page says to which one, when it opens, and whom to ask for its code, and takes that code
 
 ### Requirement: Entry token that has expired
 Once its entry token has expired, 12 hours after its issue, the candidate interface SHALL ask for the access code again and say why. It SHALL NOT say that the candidate waits, or that the attempt continues, elsewhere, and SHALL keep the responses that the device holds, for the attempt taken again.
@@ -476,6 +506,10 @@ The end page SHALL name the examination and the candidate, and SHALL say when th
 #### Scenario: Examination closed before its hour
 - **WHEN** a candidate has ended an attempt, an administrator closes the examination 3 hours before its `closes_at`, and the candidate enters the access code again before the release
 - **THEN** the page says that the same access code shows the result once it is released, and names no hour
+
+#### Scenario: Result cancelled before an early close
+- **WHEN** a candidate cancels the result of the first of 2 attempts, an administrator closes the examination before its `closes_at`, and the candidate enters the access code again
+- **THEN** the page says that the result is never released, and of no attempt left
 
 ### Requirement: Result at the end
 Where the examination's candidates may cancel a result, the end page SHALL first offer the choice of "Choosing to keep or cancel a result". Where the entry's result is released at completion, the end page SHALL then show the result as "Released result" does, in place of how the attempt ended. Where either is not answered for, the page SHALL say that it could not be loaded, SHALL keep the entry token, and SHALL offer a control that tries again.

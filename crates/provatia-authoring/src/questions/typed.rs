@@ -31,10 +31,12 @@ const DASHES: &str = "‐‑‒–—―−－";
 
 /// The characters that a number may be typed in for each of ASCII, which
 /// stands first: in full width, as an input method of Japanese or Chinese
-/// types them, in those of Arabic, and in those of Persian and Urdu.
+/// types them, in those of Arabic, and in those of Persian and Urdu. The
+/// Arabic mark of thousands, `٬`, does not stand beside the comma, which may
+/// come before decimals.
 const NUMBER_CHARACTERS: [&str; 13] = [
     "0０٠۰", "1１١۱", "2２٢۲", "3３٣۳", "4４٤۴", "5５٥۵", "6６٦۶", "7７٧۷", "8８٨۸", "9９٩۹",
-    ".．٫", ",，٬", "+＋",
+    ".．٫", ",，", "+＋",
 ];
 
 /// The characters that a word processor writes, or a page has, for each that a
@@ -144,9 +146,10 @@ impl Number {
 
     /// The pattern of the ways to type the number: with a decimal point or
     /// a decimal comma, with zeros that say nothing, and with its thousands
-    /// parted by another mark than the one before its decimals. A mark that
-    /// stands twice, as in `3.000.000`, parts thousands, and one alone, as in
-    /// `1.384`, is always that before decimals.
+    /// parted by another mark than the one before its decimals, by a space, or
+    /// by the Arabic mark of thousands. A point or a comma that stands twice, as in
+    /// `3.000.000`, parts thousands, and one alone, as in `1.384`, is always
+    /// that before decimals.
     fn pattern_in_ascii(&self) -> String {
         if self.0 == "0" {
             return format!("\\s*[-+{DASHES}]?(0+([.,]0*)?|[.,]0+)\\s*");
@@ -158,13 +161,13 @@ impl Number {
         let digits = match digits.split_once('.') {
             Some(("0", decimals)) => format!("[.,]{decimals}0*"),
             Some((whole, decimals)) if whole.len() > 3 => {
-                let [points, commas] = ["[.\\s]?", "[,\\s]?"].map(|mark| in_threes(whole, mark));
+                let [points, commas] = ["[.\\s٬]?", "[,\\s٬]?"].map(|mark| in_threes(whole, mark));
                 format!("({points},|{commas}\\.){decimals}0*")
             }
             Some((whole, decimals)) => format!("{whole}[.,]{decimals}0*"),
             None if digits.len() > 3 => {
                 let [points, commas, spaces] =
-                    ["[.\\s]?", "[,\\s]?", "\\s?"].map(|mark| in_threes(digits, mark));
+                    ["[.\\s٬]?", "[,\\s٬]?", "[\\s٬]?"].map(|mark| in_threes(digits, mark));
                 let mut ways = vec![format!("{points},0*"), format!("{commas}\\.0*"), spaces];
                 if digits.len() > 6 {
                     ways.extend(["\\.", ","].map(|mark| in_threes(digits, mark)));
@@ -194,7 +197,7 @@ impl Number {
         };
         let digits = [
             ("([.,]0*)?", ""),
-            ("[.\\s]?", ""),
+            ("[.\\s٬]?", ""),
             ("(", ""),
             ("\\s*", ""),
             ("\\+?", ""),
@@ -546,7 +549,7 @@ mod tests {
         assert_eq!(hundreds.pattern_in_ascii(), "\\s*\\+?0*384[.,]50*\\s*");
         assert_eq!(
             hundreds.pattern(),
-            "\\s*[+＋]?[0０٠۰]*[3３٣۳][8８٨۸][4４٤۴][.．٫,，٬][5５٥۵][0０٠۰]*\\s*"
+            "\\s*[+＋]?[0０٠۰]*[3３٣۳][8８٨۸][4４٤۴][.．٫,，][5５٥۵][0０٠۰]*\\s*"
         );
         assert_eq!(Number::of_pattern("[a-z]*"), None);
         for text in ["", "-", "3,5", "1.", ".5", "+1", "1e3", "−1"] {

@@ -9,9 +9,8 @@
  * platform answers, and none rejects. One that starts aborts the one before,
  * whose answer would lead away from its page.
  *
- * The entry token is kept in the tab's session storage, which a reload
- * keeps and a new tab or a restarted browser does not, until the tab has no
- * more use for it.
+ * The entry token is kept in the tab's session storage, for a reload, until the
+ * tab has no more use for it.
  */
 import type {
   Answer,
@@ -25,16 +24,13 @@ import { isInSafeExamBrowser } from "../page/safe-exam-browser.ts";
 import { CODE_SYMBOLS, symbolsOf } from "../page/symbols.ts";
 import type { EntryRefusal, ResultView, TurnRefusal, View } from "./views.ts";
 
-/** The key of the entry token in the storage. */
 export const ENTRY_TOKEN_KEY = "provatia-entry-token";
 
-/** The requests of the candidate endpoints, as `api.ts` sends them. */
 export type Endpoints = typeof import("./api.ts");
 
 /** The steps that follow an accepted access code. */
 type EnteredFlow = typeof import("./accepted-code/flow.ts");
 
-/** What a flow is given. */
 interface FlowOptions {
   readonly endpoints: Endpoints;
   /**
@@ -89,6 +85,8 @@ export interface Way {
    * The pages of an accepted code give it as they load.
    */
   leaveAttempt?: () => Promise<AttemptLeft | undefined>;
+  /** How often in a row what the page asks for was not answered. */
+  unanswered?: number;
 }
 
 /** The way of the candidates of a tab that has shown no page yet. */
@@ -158,7 +156,6 @@ export function begin(way: Way): AbortSignal {
   return way.operation.signal;
 }
 
-/** Shows `view`. */
 export function show(way: Way, view: View): void {
   way.view = view;
   way.options.show(view, way.entry?.interface_languages ?? []);
@@ -195,10 +192,28 @@ export function askAnew(
 }
 
 /**
+ * Takes `step` once the steps that follow an accepted access code have
+ * loaded, or says, where they do not, that the page could not be loaded.
+ */
+async function goOn(
+  way: Way,
+  signal: AbortSignal,
+  step: (steps: EnteredFlow) => Promise<void> | void,
+): Promise<void> {
+  const steps = await way.options.loadEntered();
+  if (signal.aborted) {
+    return;
+  }
+  if (steps === undefined) {
+    show(way, { page: "unanswered" });
+  } else {
+    await step(steps);
+  }
+}
+
+/**
  * Shows the page of `entry`, whose token is `entryToken`, or of how the
- * token ended, and goes on, once the steps that follow an accepted access
- * code have loaded; or, where they do not, that the page could not be
- * loaded.
+ * token ended, and goes on.
  */
 export async function follow(
   way: Way,
@@ -207,20 +222,12 @@ export async function follow(
   signal: AbortSignal,
 ): Promise<void> {
   way.entry = entry;
-  const steps = await way.options.loadEntered();
-  if (signal.aborted) {
-    return;
-  }
-  if (steps === undefined) {
-    show(way, { page: "unanswered" });
-  } else {
-    await steps.showEntry(way, entryToken, signal);
-  }
+  await goOn(way, signal, (steps) => steps.showEntry(way, entryToken, signal));
 }
 
 /**
  * Reads the entry of `entryToken` and shows its page, or the page of how
- * the token ended.
+ * the token ended; and reads it again where it is not answered for.
  */
 export async function read(
   way: Way,
@@ -240,7 +247,7 @@ export async function read(
   } else if (answer.status === 401) {
     askAnew(way);
   } else {
-    show(way, { page: "unanswered" });
+    await goOn(way, signal, (steps) => steps.askOn(way, entryToken, signal));
   }
 }
 

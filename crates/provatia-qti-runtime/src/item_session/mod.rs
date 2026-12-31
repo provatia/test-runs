@@ -21,7 +21,7 @@ mod visibility;
 pub use content::{AnnulmentError, ItemContent};
 pub use error::{BrokenConstraint, ItemInput, ItemInputError, RefusedResponse};
 pub use graphic::image_files;
-pub use interaction::{InvalidResponse, Violation};
+pub use interaction::{InvalidResponse, RECORDING_INTERACTION, Violation};
 pub use presentation::Feedback;
 pub use setup::{Context, ItemSetup};
 
@@ -536,8 +536,16 @@ impl ItemSession {
 
     /// Whether the responses are lost and nothing has scored the item without
     /// them, as its annulment does, or a person whose mark is all it counts.
-    pub(crate) fn lacks_responses(&self) -> bool {
-        self.responses_lost && self.stopped_processing.is_some()
+    /// Only its annulment does so for an item that takes a response and
+    /// declares no external score: where its own rules score none, the test's
+    /// may.
+    pub(crate) fn lacks_responses(&self, content: &ItemContent) -> bool {
+        let item = content.item();
+        let mut outcomes = item.outcome_declarations.iter();
+        let awaits_annulment = !content.is_annulled()
+            && !item.response_declarations.is_empty()
+            && outcomes.all(|outcome| outcome.external_scored.is_none());
+        self.responses_lost && (self.stopped_processing.is_some() || awaits_annulment)
     }
 
     /// Whether what an expression of a test reads of `variable` rests on a
@@ -549,7 +557,7 @@ impl ItemSession {
             self.responses.contains_key(variable)
                 || BuiltIn::from_token(variable.as_str()).is_some()
         };
-        self.lacks_responses() && is_of_the_candidate()
+        self.lacks_responses(content) && is_of_the_candidate()
             || self.unsettled_outcomes(content).contains(variable)
     }
 

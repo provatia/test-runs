@@ -1,10 +1,9 @@
 /**
- * The pages of the candidate interface that its first load shows, the entry
- * page and a message, each a template of native elements that wear the parts
- * of `@provatia/tokens`, with the strings of the candidate's locale. The
- * heading of a page takes the focus as the page arrives, and what it says
- * stands in its description, so that a screen reader reads both. The pages
- * of a candidate whose code is accepted are in `accepted-code/`.
+ * The pages that the first load shows, the entry page and a message, each a
+ * template of native elements that wear the parts of `@provatia/tokens`. The
+ * heading of a message takes the focus as the page arrives, and what it says
+ * stands in its description, so that a screen reader reads both. The pages of a
+ * candidate whose code is accepted are in `accepted-code/`.
  */
 import wordmark from "@provatia/tokens/wordmark.svg";
 import { html, nothing, type TemplateResult } from "lit";

@@ -1,7 +1,8 @@
 -- Tenancy: tenants, API credentials, and the roles the kernel acts through.
 --
--- The kernel never queries as the owner of these tables. Every transaction
--- first takes one of two roles with SET LOCAL ROLE:
+-- The kernel never queries as the owner of these tables. Every transaction on
+-- them, and on what the kernel holds of a tenant, first takes one of two roles
+-- with SET LOCAL ROLE:
 --
 -- provatia_tenant    reads and writes tenant data, and only the rows of the
 --                    tenant named by the transaction setting provatia.tenant;
@@ -10,8 +11,7 @@
 --                    state of each, and cannot read their data.
 --
 -- A third role, provatia_queue, owns the functions through which
--- provatia_directory claims rows of the queues of background work, and is
--- the only role besides provatia_tenant that a policy lets read a queue. A
+-- provatia_directory claims rows of the queues of background work. A
 -- fourth, provatia_metrics, owns the functions through which
 -- provatia_directory reads the counts of the operational metrics and whom an
 -- outage met, and a fifth, provatia_expiry, those through which it deletes

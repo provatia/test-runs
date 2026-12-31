@@ -10,6 +10,7 @@ import type {
   CandidatesRead,
   Choice,
   EndedEntryToken,
+  ExaminationMovedTo,
 } from "@provatia/platform-client";
 import type { AttemptLeft } from "@provatia/player";
 
@@ -85,7 +86,8 @@ export type StartRefusal =
   | "unavailable";
 
 /** How an attempt ended, or the examination with it. */
-export type End = "ended" | "timeElapsed" | "terminated" | "cutShort" | "over";
+export type End =
+  "ended" | "timeElapsed" | "terminated" | "cutShort" | "over" | "moved";
 
 /** The row of an entry on its examination's score board. */
 export interface BoardPlace {
@@ -143,9 +145,11 @@ export interface EndView {
   readonly unconfirmed?: AttemptLeft["unconfirmed"];
   /** The entry, or how its token ended, as last read, if it was. */
   readonly entry: CandidateEntry | EndedEntryToken | undefined;
+  /** Where the candidate goes on, where the move of their entry ended it. */
+  readonly movedTo?: ExaminationMovedTo;
   /**
    * When the attempt ended: as its result says, or before that by the clock
-   * of the device, where the candidate ended it on this page.
+   * of the platform, where the candidate ended it on this page.
    */
   readonly endedAt?: string | undefined;
   /**

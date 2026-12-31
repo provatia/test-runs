@@ -229,6 +229,7 @@ fn a_typed_text_is_scored_by_its_letters() {
 
 /// platform/questions#Number as Indonesian writes it
 /// platform/questions#Number in full width
+/// platform/questions#Arabic mark of thousands
 /// platform/questions#Whole number beside one with decimals
 /// platform/questions#Zero beside a number with decimals
 #[test]
@@ -287,7 +288,17 @@ fn a_typed_number_with_decimals_is_scored_by_its_value() {
             (text("3.000,000"), 0.0),
             (text("３．０００．０００"), 2.0),
             (text("٣٬٠٠٠٬٠٠٠"), 2.0),
+            (text("١٬٣٨٤"), 2.0),
+            (text("٢٬٥"), 0.0),
             (text("30.00.000"), 0.0),
+        ],
+    );
+    assert_scores(
+        &typed(numbers(&["1.384", "1.5"]), "0"),
+        &[
+            (text("١٫٣٨٤"), 2.0),
+            (text("١٬٣٨٤"), 0.0),
+            (text("١٬٣٨٤٫٠"), 0.0),
         ],
     );
     assert_scores(

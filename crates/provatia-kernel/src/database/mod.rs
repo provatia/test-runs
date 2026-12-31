@@ -110,9 +110,9 @@ impl Database {
     }
 }
 
-/// A transaction of the kernel, observed: it is a span of the current trace
-/// and a measurement of transaction durations, ended when it commits or is
-/// dropped. It dereferences to its connection, on which statements run.
+/// A transaction of the kernel, observed: it is a span of the current trace,
+/// ended when it commits or is dropped. It dereferences to its connection, on
+/// which statements run.
 pub struct Transaction {
     inner: transactions::Transaction,
     observation: Observation,
@@ -259,7 +259,8 @@ fn acting(role: Role, tenant: Option<TenantId>) -> String {
 /// Opens a transaction that acts for `tenant`: it takes the role
 /// `provatia_tenant` and names the tenant in the setting `provatia.tenant`,
 /// so that row-level security limits every statement to that tenant's rows.
-/// It is the only way the kernel opens a transaction on tenant data.
+/// Whatever else reads or writes a tenant's data takes the same role and
+/// setting: `tenant_snapshot`, and `Transaction::act_for`.
 ///
 /// # Errors
 ///

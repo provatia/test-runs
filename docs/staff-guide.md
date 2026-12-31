@@ -318,6 +318,8 @@ A formula comes as text on one line, such as "1/3", with "[formula]" behind it, 
 
 **… to check**, above the rest, lists what was stored and will not work: a question on which nobody can score, whose key has an answer that nobody can give, or that comes with a calculator or a document, which Provatia does not show to candidates. Open it to read what is wrong.
 
+What an imported test itself says at its end, such as who has passed, candidates read above their answers, and only where the examination lets them read these.
+
 A package imported again gives a new version to each question that changed; the others stay as they were. Examinations keep the version they were given.
 
 **… put back to an earlier version** stands first where the package is older than what is here: it undid a change made since, such as a corrected key. Press **See version …** to see the version it replaced, and make it again where it was right.
@@ -568,7 +570,7 @@ On a published examination, press **Share the codes**, or open **Access codes**.
 
 Candidates who use a device of their own need Chrome or Edge 135, Firefox 136, Safari 16.4, or a later version, and on an iPhone or iPad iOS 16.4 or later. Tell them before the day, and have them open the address on it: the page should ask for the code.
 
-**Reading aloud** uses a voice of the device, which needs one for the language of the test. Where it has none, the candidate is told so, and nothing is read. On Windows, press the Windows logo key, Ctrl, and N, choose to add voices, press "Add voices" under "Manage voices", and choose the language. Do so before the day on each computer at which such a candidate sits.
+**Reading aloud** uses a voice of the device, which needs one for the language of the test. Where it has none, the candidate is told so, and nothing is read. A voice that Chrome or Edge fetches from the network does not count, as the question would go to its maker. On Windows, press the Windows logo key, Ctrl, and N, choose to add voices, press "Add voices" under "Manage voices", and choose the language. Do so before the day on each computer at which such a candidate sits.
 
 | To | Do |
 |---|---|
@@ -837,7 +839,7 @@ Some imported questions keep an old score, and so does [what a CAT engine comput
 |---|---|---|
 | Gives hints between tries | Of a candidate who tried more than once, since only the last answer is kept | Gives no hints between tries, and scores every candidate by their last answer |
 | Shows each candidate numbers of their own | Of a candidate to whom the version would have shown other numbers | Shows the same numbers, and corrects only how the answer is scored |
-| Has an answer that could not be read when the examination ended | Of that candidate, who has no score for the question | None. Press **Correct …**, then **Give everyone its points** |
+| Has an answer that could not be read when the examination ended | Of that candidate, who has no score for the question | None. Press **Correct …**, then **Give everyone its points**. That is refused for an imported question that adds a marker's points to those of a choice, or whose points the test gives itself: the result stays without a score, and the candidate needs another examination |
 
 #### When a score comes from a CAT engine
 

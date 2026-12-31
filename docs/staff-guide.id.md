@@ -318,6 +318,8 @@ Rumus menjadi teks satu baris, misalnya "1/3", dengan "[rumus]" di belakangnya, 
 
 **… perlu diperiksa**, di atas isi lainnya, mencantumkan yang tersimpan tetapi tidak akan berfungsi: soal yang tidak bisa memberi poin kepada siapa pun, yang kuncinya memuat jawaban yang tidak bisa diberikan siapa pun, atau yang membawa kalkulator atau dokumen, yang tidak ditampilkan Provatia kepada peserta. Buka soalnya untuk membaca apa yang salah.
 
+Yang dikatakan tes yang diimpor di akhirnya, misalnya siapa yang lulus, dibaca peserta di atas jawaban mereka, dan hanya bila ujiannya mengizinkan mereka membaca jawaban itu.
+
 Paket yang diimpor lagi memberi versi baru kepada setiap soal yang berubah; soal lainnya tetap. Ujian tetap memakai versi yang sudah diberikan kepadanya.
 
 **… kembali ke versi lama** muncul paling atas bila paketnya lebih lama daripada yang ada di sini: impornya membatalkan perubahan sesudahnya, misalnya kunci yang sudah dibetulkan. Tekan **Lihat versi …** untuk melihat versi yang digantikan, lalu ubah lagi bila perubahan itu benar.
@@ -568,7 +570,7 @@ Pada ujian yang sudah terbit, tekan **Bagikan kode**, atau buka **Kode akses**. 
 
 Peserta yang memakai perangkat sendiri memerlukan Chrome atau Edge 135, Firefox 136, Safari 16.4, atau versi yang lebih baru, dan di iPhone atau iPad iOS 16.4 atau yang lebih baru. Beri tahu mereka sebelum hari ujian, dan minta mereka membuka alamatnya di perangkat itu: halamannya harus meminta kode.
 
-**Pembacaan nyaring** memakai suara dari perangkatnya, yang harus punya suara untuk bahasa tesnya. Bila tidak ada, peserta diberi tahu, dan tidak ada yang dibacakan. Di Windows, tekan tombol logo Windows, Ctrl, dan N, pilih untuk menambahkan suara, tekan "Tambahkan suara" di bawah "Kelola suara", lalu pilih bahasanya. Lakukan sebelum hari ujian di setiap komputer yang akan dipakai peserta tersebut.
+**Pembacaan nyaring** memakai suara dari perangkatnya, yang harus punya suara untuk bahasa tesnya. Bila tidak ada, peserta diberi tahu, dan tidak ada yang dibacakan. Suara yang diambil Chrome atau Edge dari jaringan tidak dihitung, karena soalnya akan terkirim ke pembuatnya. Di Windows, tekan tombol logo Windows, Ctrl, dan N, pilih untuk menambahkan suara, tekan "Tambahkan suara" di bawah "Kelola suara", lalu pilih bahasanya. Lakukan sebelum hari ujian di setiap komputer yang akan dipakai peserta tersebut.
 
 | Untuk | Lakukan |
 |---|---|
@@ -837,7 +839,7 @@ Beberapa soal hasil impor tetap memakai skor lama, begitu juga [yang dihitung me
 |---|---|---|
 | Memberi petunjuk di antara percobaan | Peserta yang mencoba lebih dari sekali, karena hanya jawaban terakhir yang disimpan | Tidak memberi petunjuk di antara percobaan, dan menilai semua peserta dari jawaban terakhirnya |
 | Menampilkan angka yang berbeda bagi tiap peserta | Peserta yang akan melihat angka lain dengan versi itu | Menampilkan angka yang sama, dan hanya memperbaiki penskorannya |
-| Punya jawaban yang tidak dapat dibaca saat ujian berakhir | Peserta itu, yang belum punya skor untuk soal tersebut | Tidak ada. Tekan **Perbaiki …**, lalu **Semua dapat poinnya** |
+| Punya jawaban yang tidak dapat dibaca saat ujian berakhir | Peserta itu, yang belum punya skor untuk soal tersebut | Tidak ada. Tekan **Perbaiki …**, lalu **Semua dapat poinnya**. Ini tidak bisa untuk soal impor yang menjumlahkan poin dari penilai dengan poin dari pilihan jawaban, atau yang poinnya diberikan oleh tesnya sendiri: hasilnya tetap tanpa skor, dan pesertanya perlu mengikuti ujian lain |
 
 #### Bila skornya dari mesin CAT
 

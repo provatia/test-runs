@@ -272,6 +272,8 @@ export const INDONESIAN: typeof ENGLISH = {
       "Inilah yang dilihat peserta. Jawaban Anda di sini tidak disimpan.",
     previewStarting: "Sedang dimulai.",
     previewCompleted: "Anda sudah sampai di akhir.",
+    previewTestEnd:
+      "Yang dikatakan tes itu sendiri di akhirnya, misalnya siapa yang lulus, dibaca peserta di atas jawaban mereka, dan hanya bila ujiannya mengizinkan mereka membaca jawaban itu.",
     previewDeleted: "Pratinjau ini berakhir, karena isinya sedang dihapus.",
     previewAgain: "Mulai lagi",
     previewOptions: "Atur konteks",

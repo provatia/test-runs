@@ -164,7 +164,8 @@ provatia_api::named_values! {
         /// The version presents a stimulus the delivery does not.
         Passage = "passage",
         /// The version of an item has another highest score than the one that
-        /// the test counts.
+        /// the test counts or that scores the item, or cannot be annulled as
+        /// the item is.
         Points = "points",
         /// The kernel does not deliver the version, or not in this test.
         Content = "content",

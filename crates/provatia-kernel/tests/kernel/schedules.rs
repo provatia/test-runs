@@ -240,9 +240,10 @@ async fn an_attempt_awaits_the_next_part_and_a_waiting_request_returns_as_it_ope
     assert_eq!(
         (
             &state["awaiting_test_part"]["identifier"],
-            &state["awaiting_test_part"]["title"]
+            &state["awaiting_test_part"]["title"],
+            &state["awaiting_test_part"]["number"]
         ),
-        (&json!("english"), &json!("Bahasa Inggris"))
+        (&json!("english"), &json!("Bahasa Inggris"), &json!(2))
     );
     assert!(
         state["awaiting_test_part"]["opens_at"].is_string(),
@@ -331,6 +332,7 @@ async fn a_part_closes_for_a_candidate_who_sends_nothing_with_the_responses_save
 
 /// kernel/candidate-session#Candidate who missed a part
 /// kernel/candidate-session#Test part closed before the attempt started
+/// kernel/candidate-session#Timed test part named by its place
 #[tokio::test]
 async fn an_attempt_started_after_a_part_closed_begins_in_the_next_and_names_the_part() {
     let (attempt, now) = scheduled(-60, -1, 60).await;
@@ -341,7 +343,13 @@ async fn an_attempt_started_after_a_part_closed_begins_in_the_next_and_names_the
     assert_eq!(state["position"], "I3");
     assert_eq!(
         state["test_parts_closed_before_start"],
-        json!([{ "identifier": "math", "title": "Matematika Dasar" }])
+        json!([{ "identifier": "math", "title": "Matematika Dasar", "number": 1 }])
+    );
+    let time = &state["remaining_times"][0];
+    assert_eq!(
+        (&time["unit"], &time["identifier"], &time["number"]),
+        (&json!("test_part"), &json!("english"), &json!(2)),
+        "{state}"
     );
     assert_seconds_until(
         &json!(seconds_left(&state, "english")),

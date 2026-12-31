@@ -138,9 +138,8 @@ function awaitedBy(
 }
 
 /**
- * An outcome of a result: its value, with the range declared for it, or
- * what the result awaits. The first value of a result stands large, as the
- * score.
+ * An outcome of a result: its value, with the range declared for it, or what
+ * the result awaits.
  */
 function outcomeValue(
   outcome: CandidateOutcome,

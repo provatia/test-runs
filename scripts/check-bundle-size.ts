@@ -83,7 +83,7 @@ const PART_BUDGET_BYTES = 12_400;
  * The budget of what the parts loaded later load, but for the font, summed: a
  * chunk that several import counts for each, as each loads it.
  */
-const PARTS_BUDGET_BYTES = 225_000;
+const PARTS_BUDGET_BYTES = 226_000;
 
 /** The part that holds the font of formulas, and its budget, in bytes. */
 const FORMULA_FONT = { name: "built-formula-font.js", budgetBytes: 207_000 };

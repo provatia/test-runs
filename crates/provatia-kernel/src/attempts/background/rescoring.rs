@@ -1,8 +1,8 @@
 //! The bulk job of a rescoring: it re-evaluates every completed attempt of the
 //! delivery, one attempt at a time in the order of their identifiers, writing
-//! a result revision for each attempt whose outcomes, the versions that gave
-//! them, or the items left out of it change, and skipping one whose stored
-//! state cannot be re-evaluated.
+//! a result revision for each attempt whose result then says something else
+//! ([`result::revise`]), and skipping one whose stored state cannot be
+//! re-evaluated.
 
 use std::sync::Arc;
 
@@ -45,10 +45,9 @@ pub(crate) async fn load_next(
 
 /// Re-evaluates the completed attempt `attempt` of `tenant`, which a step of
 /// the job of `rescoring` found, against the replacements of its delivery's
-/// rescorings, with the content of `cache`, in a transaction of its own,
-/// writing a result revision when other versions score it. An attempt whose
-/// stored state or content cannot be used is counted as skipped, in a
-/// transaction of its own, unless the database failed, which leaves it to
+/// rescorings, with the content of `cache`, in a transaction of its own. An
+/// attempt whose stored state or content cannot be used is counted as skipped,
+/// in a transaction of its own, unless the database failed, which leaves it to
 /// be found again. An attempt removed since, or that reflects the latest
 /// rescoring, is left as it is, so repeating the step changes nothing.
 pub(crate) async fn rescore_attempt(
@@ -88,9 +87,9 @@ pub(crate) async fn rescore_attempt(
 
 /// Locks and restores `attempt` of `tenant`, completed, with every item and
 /// the content of `cache`, re-evaluates it, and writes what that changes:
-/// the record, each item session that changed, a result revision when its
-/// outcomes or the items left out change, and the progress of `rescoring`,
-/// which the job that found the attempt runs.
+/// the record, each item session that changed, a result revision where its
+/// result says something else, and the progress of `rescoring`, which the job
+/// that found the attempt runs.
 async fn rescore_completed(
     transaction: &mut Transaction,
     cache: &Arc<ContentCache>,

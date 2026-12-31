@@ -7,8 +7,11 @@ import {
   mayLeave,
   whatFollows,
 } from "../../../src/entry/accepted-code/told.ts";
+import { platformNow } from "../../../src/entry/platform-clock.ts";
 import { ATTEMPT_STRINGS } from "../../../src/locales/attempt.ts";
 import { WAITING } from "../../entry.ts";
+
+vi.mock("../../../src/entry/platform-clock.ts", { spy: true });
 
 const WORDS = ATTEMPT_STRINGS.en;
 
@@ -33,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.mocked(platformNow).mockReset();
   vi.useRealTimers();
 });
 
@@ -227,7 +231,11 @@ test("a candidate with attempts left reads how many and until when, and one whom
   expect(
     whatFollows({ ...ended(entry), end: "terminated" }, "en"),
   ).not.toContain(left);
-  const closed = { ...entry, examination_state: "closed" } as const;
+  const closed = {
+    ...entry,
+    examination_state: "closed",
+    admission_closed: true,
+  } as const;
   expect(whatFollows(ended(closed), "en")).toEqual([
     WORDS.readLater(false, undefined),
     WORDS.mayClose,
@@ -238,4 +246,33 @@ test("a candidate with attempts left reads how many and until when, and one whom
   );
   vi.setSystemTime(new Date(2027, 0, 16, 9));
   expect(whatFollows(ended(entry), "en")).not.toContain(left);
+});
+
+/** platform/candidate-interface#Device whose clock is wrong */
+test("a device whose clock is a day ahead tells the attempts left, and the hours of today, by the platform's clock", () => {
+  vi.mocked(platformNow).mockReturnValue(Date.now());
+  vi.setSystemTime(new Date(2027, 0, 17, 9));
+  expect(whatFollows(ended({ ...ENTRY, attempt_limit: 2 }), "en")).toEqual([
+    WORDS.readLater(false, `Saturday, January 16, 2027 at 17:00 ${ZONE}`),
+    WORDS.attemptsLeft(1, `08:30 ${ZONE}`),
+    WORDS.mayClose,
+  ]);
+});
+
+/** platform/candidate-interface#Result cancelled before an early close */
+test("whoever cancelled a result reads of no further attempt once staff closed the examination before its hour", () => {
+  const entry = {
+    ...ENTRY,
+    state: "completed",
+    attempts: 1,
+    attempt_limit: 2,
+    examination_state: "closed",
+    admission_closed: true,
+  } as const;
+  const view = {
+    ...ended(entry),
+    end: undefined,
+    chosen: "cancelled",
+  } as const;
+  expect(whatFollows(view, "en")).toEqual([WORDS.mayClose]);
 });

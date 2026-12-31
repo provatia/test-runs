@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 import { storedSaves } from "@provatia/player-testing/indexed-db";
 
+import { ENTRY_TOKEN_KEY } from "../../src/entry/flow.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
 import { expectPage, PAGES } from "../page.ts";
 import {
@@ -64,6 +65,46 @@ test("the browser's Back leaves the question in sight, however often it is press
   }
   await page.reload();
   await expect(place).toBeVisible();
+});
+
+/** platform/candidate-interface#Answers in a tab that lost the attempt twice */
+test("an answer refused in a tab whose duplicate took the attempt is saved there, the second time as the first", async ({
+  page,
+  context,
+}) => {
+  const examination = await publishedExamination("nothing");
+  await startAttempt(page, examination);
+  const token = await page.evaluate(
+    (key) => sessionStorage.getItem(key),
+    ENTRY_TOKEN_KEY,
+  );
+  const duplicate = await context.newPage();
+  await duplicate.addInitScript(
+    ([key, kept]) => {
+      sessionStorage.setItem(key, kept);
+    },
+    [ENTRY_TOKEN_KEY, token ?? ""] as const,
+  );
+
+  for (const answer of ["One", "Two"]) {
+    await duplicate.goto(PAGES);
+    await expect(itemOf(duplicate)).toBeVisible();
+    // Left, so that it does not take the attempt back.
+    await duplicate.goto("about:blank");
+    const refused = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith("/responses") &&
+        response.status() === 401,
+    );
+    await page.getByRole("radio", { name: answer }).click();
+    await refused;
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(storedSaves, {})).toEqual([]);
+  }
+
+  await duplicate.goto(PAGES);
+  await expect(duplicate.getByRole("radio", { name: "Two" })).toBeChecked();
 });
 
 /** platform/candidate-interface#Attempt that the kernel refuses to open */

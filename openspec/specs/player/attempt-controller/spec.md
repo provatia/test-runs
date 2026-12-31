@@ -74,7 +74,7 @@ While a client has the attempt suspended, the attempt controller SHALL hold each
 - **THEN** the answer is on the item once the attempt resumes, and the kernel has it
 
 ### Requirement: Durable holding
-The attempt controller SHALL store a response durably on the device, in the device's store, before reporting it as held, and held responses SHALL survive the page or application being closed. Without storage on the device, the attempt controller SHALL refuse to open unless the host names a store, which holds responses for as long as it keeps them, as one in memory does for the life of the process.
+The attempt controller SHALL store a response durably on the device, in the device's store, before reporting it as held, and held responses SHALL survive the page or application being closed and the device losing its power. Without storage on the device, the attempt controller SHALL refuse to open unless the host names a store, which holds responses for as long as it keeps them, as one in memory does for the life of the process.
 
 #### Scenario: Runtime without storage on the device
 - **WHEN** a host opens an attempt in a runtime without IndexedDB and names no store
@@ -84,12 +84,20 @@ The attempt controller SHALL store a response durably on the device, in the devi
 - **WHEN** a candidate answers the item on screen while offline, closes the browser, and reopens the attempt on the same device with a connection
 - **THEN** the response is sent and reported as saved
 
+#### Scenario: Power lost while offline
+- **WHEN** a candidate answers the item on screen while offline, the attempt controller reports the response as held, and the device loses its power
+- **THEN** the response is still on the device once it has power again
+
 ### Requirement: Store that fails
 A store that fails, or does not answer within 5 seconds, SHALL NOT stop the sending of responses: the attempt controller exposes the failure and sends from memory. It SHALL NOT wait for a store that did not answer in time again until that store answers.
 
 #### Scenario: Store that does not answer
 - **WHEN** the device's store answers nothing while a candidate gives a response and ends the attempt
 - **THEN** the kernel records the response and then the end, and the attempt controller exposes the store's failure
+
+#### Scenario: Store slow to take a response
+- **WHEN** the device's store has not answered the writing of a response within 1 second, and then does
+- **THEN** the attempt controller exposes until then that the device does not hold the response, and then that it is held
 
 #### Scenario: Store that answers late
 - **WHEN** the store lists the responses it holds only after the attempt controller has opened the attempt without them, and the candidate has answered one of the two questions they are for again
@@ -454,6 +462,10 @@ A response that the device has held for more than 10 seconds, or since an earlie
 - **WHEN** the kernel records an answer whose acknowledgement is lost, and the candidate gives another in the same page that waits for the connection for 11 seconds, or until the attempt is opened again
 - **THEN** the kernel records the later answer too
 
+#### Scenario: Earlier answer sent by another page
+- **WHEN** the device takes an answer given without a connection but not the one after it, another page of the device sends the first, and the attempt is opened again in the page that has the second
+- **THEN** the kernel records the second too
+
 #### Scenario: Hesitation between two answers
 - **WHEN** the first computer holds choice `B` and then `C` of one question, both given without a connection, and the candidate selects `B` on a second
 - **THEN** the attempt controller drops both, and `B` stays recorded
@@ -500,6 +512,10 @@ While the attempt is open, the attempt controller SHALL keep a waiting request f
 #### Scenario: Suspension by a client
 - **WHEN** a client suspends the attempt
 - **THEN** the attempt controller exposes the attempt as suspended without any action by the candidate
+
+#### Scenario: Attempt put back while its page is open
+- **WHEN** a candidate has answered the second question, and the kernel goes back to a backup made at the first, the version of the attempt moved on
+- **THEN** the attempt controller exposes the first question, and after the next move the second, without the answer
 
 #### Scenario: End of a suspension that is lost on its way
 - **WHEN** a client suspends the attempt and resumes it, and the waiting request sent in between gets no answer
@@ -679,6 +695,13 @@ The attempt controller SHALL expose whether the device's store failed to take a 
 #### Scenario: Response the device does not hold
 - **WHEN** a candidate gives a response and the store refuses it
 - **THEN** the attempt controller exposes so until the kernel has saved the response
+
+### Requirement: New candidate session token
+An attempt controller that is opened after another one of the same page and attempt, as with a new candidate session token, SHALL take up the responses that the device's store did not take from that one, with those that the store holds.
+
+#### Scenario: New candidate session token on a device that is full
+- **WHEN** the kernel refuses the candidate session token of a response that the store refuses too, and the attempt is opened again with a new one after the controller before
+- **THEN** the kernel records the response, and the attempt controller exposes until then that the device does not hold it
 
 ### Requirement: Response given again
 The attempt controller SHALL expose the items with a response that is sent no more, as an intermediary refused it, until the candidate gives it again, and SHALL remove the one refused from the device once the kernel has saved the later one, which it would otherwise replace as the attempt opens again.

@@ -59,6 +59,7 @@ test.for([
           status: {
             awaiting_test_part: {
               identifier: "part",
+              number: 2,
               title: TITLE,
               opens_at: "2026-12-19T02:25:00Z",
             },

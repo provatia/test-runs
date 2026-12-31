@@ -74,7 +74,7 @@ export interface Found {
   readonly number: number;
   /** Its words, by which it is known however the text around it changes. */
   readonly words: string;
-  /** What its text says, or else what a picture of it shows. */
+  /** What it is named by: its text, or else a picture, or a line beneath. */
   readonly name: string;
   readonly block: Asking;
   /** Whether the text holds it more than once. */

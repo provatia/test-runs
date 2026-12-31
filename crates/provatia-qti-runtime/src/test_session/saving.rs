@@ -102,9 +102,9 @@ impl TestSession {
     ///
     /// Each part that does not restore is returned beside the session, which
     /// has in the place of an item's session one that closed after an attempt
-    /// without responses, whose response processing stopped
-    /// ([`ItemSession::stopped_processing`]) and whose responses are lost
-    /// ([`ItemSession::responses_lost`]), and in the place of the
+    /// without responses, which are lost ([`ItemSession::responses_lost`]),
+    /// and whose response processing stopped if it scores any
+    /// ([`ItemSession::stopped_processing`]), and in the place of the
     /// test-level part one that gave the candidate every item, whose outcome
     /// processing stopped ([`TestSession::outcome_processing_stopped`]) until
     /// the outcomes are processed again.
@@ -184,7 +184,7 @@ impl TestSession {
         if let Some((place, instance)) = place.zip(self.items.get(&position)) {
             let initial = instance.initial_session(content, place, self.context.as_ref());
             if let Some(instance) = self.items.get_mut(&position) {
-                instance.session = Some(initial.closed_without_responses());
+                instance.session = Some(initial.closed_without_responses(&place.item));
             }
         }
     }

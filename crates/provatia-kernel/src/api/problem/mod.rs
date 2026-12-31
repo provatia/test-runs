@@ -397,8 +397,8 @@ provatia_api::named_values! {
         /// The credential lacks the scope the operation needs, which `detail` and
         /// `WWW-Authenticate` name.
         MissingScope = "missing_scope",
-        /// The tenant of the API credential or the candidate session token is
-        /// suspended.
+        /// The tenant of the API credential, the candidate session token, or
+        /// the asset URL is suspended.
         TenantSuspended = "tenant_suspended",
         /// An asset URL has expired; a newly retrieved item carries a valid one.
         GrantExpired = "grant_expired",
@@ -457,8 +457,8 @@ provatia_api::named_values! {
         /// A candidate's change states an item session revision that is no longer
         /// current; `current_revision` gives the current one.
         StaleRevision = "stale_revision",
-        /// A candidate's move states a position that is no longer current; the
-        /// problem reports the current one.
+        /// A candidate's move states a position that is no longer current;
+        /// `detail` names the current one.
         StalePosition = "stale_position",
         /// The version to store follows one that is no longer the latest of its
         /// content object.
@@ -504,8 +504,10 @@ provatia_api::named_values! {
         InvalidRequest = "invalid_request",
         /// The submitted document does not validate; `errors` lists each fault.
         InvalidContent = "invalid_content",
-        /// The test version uses a feature the kernel does not deliver, which
-        /// `detail` names; `errors` lists each element whose behaviour a vendor
+        /// The kernel does not deliver the version of the test or of the item,
+        /// as `detail` says: it presents no item, uses what the kernel does not
+        /// run, or holds an adaptive section that the kernel cannot create on
+        /// its CAT engine. `errors` lists each element whose behaviour a vendor
         /// defines.
         ContentNotDeliverable = "content_not_deliverable",
         /// A CAT engine or its token endpoint is at an address the kernel does

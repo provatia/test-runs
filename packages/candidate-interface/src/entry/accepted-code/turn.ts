@@ -4,10 +4,11 @@
  */
 import { whenShownAfter } from "@provatia/platform-client";
 import { timeZoneName } from "@provatia/player-components/time-zone";
-import { html } from "lit";
+import { html, type TemplateResult } from "lit";
 
 import type { FirstStrings, Language, Locale } from "../../locales/locale.ts";
 import type { ToldTurn } from "../pages.ts";
+import { platformNow } from "../platform-clock.ts";
 import type { TurnRefusal } from "../views.ts";
 
 const MINUTE_MILLISECONDS = 60_000;
@@ -20,7 +21,9 @@ export function shownHour(instant: string, language: Language): string {
   const at = new Date(instant);
   return at.toLocaleString(language, {
     dateStyle:
-      at.toDateString() === new Date().toDateString() ? undefined : "medium",
+      at.toDateString() === new Date(platformNow()).toDateString()
+        ? undefined
+        : "medium",
     timeStyle: "short",
     hourCycle: "h23",
   });
@@ -75,7 +78,7 @@ function turnAhead(
   const line = document.createElement("p");
   line.id = "ahead";
   const write = () => {
-    const left = Math.max(0, Date.parse(instant) - Date.now());
+    const left = Math.max(0, Date.parse(instant) - platformNow());
     line.textContent = entry.begins(
       shownWait(Math.ceil(left / MINUTE_MILLISECONDS), language),
     );
@@ -91,6 +94,19 @@ function turnAhead(
   return line;
 }
 
+/**
+ * Says that the candidate was moved to the examination `title`, which opens at
+ * `opensAt`, and whom to ask for its code.
+ */
+export function toldMove(
+  title: string,
+  opensAt: string,
+  { language, strings: { entry } }: Locale<FirstStrings>,
+): TemplateResult {
+  return html`${entry.moved(shownSoon(opensAt, language))}
+    <span lang="">${title}</span>`;
+}
+
 /** Tells of the turn that `refusal` names, in `locale`. */
 export function tellTurn(
   refusal: TurnRefusal,
@@ -100,12 +116,12 @@ export function tellTurn(
     language,
     strings: { entry },
   } = locale;
-  const time = shownSoon(refusal.opensAt, language);
+  const { opensAt } = refusal;
   return {
     told:
       refusal.reason === "moved"
-        ? html`${entry.moved(time)} <span lang="">${refusal.title}</span>`
-        : entry.notOpen(time, refusal.room),
-    ahead: turnAhead(refusal.opensAt, locale),
+        ? toldMove(refusal.title, opensAt, locale)
+        : entry.notOpen(shownSoon(opensAt, language), refusal.room),
+    ahead: turnAhead(opensAt, locale),
   };
 }

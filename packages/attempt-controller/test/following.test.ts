@@ -502,3 +502,29 @@ test("an item whose time ends while the candidate stays at it is shown closed", 
     controller.close();
   }
 });
+
+/** player/attempt-controller#Attempt put back while its page is open */
+test("a page open while the kernel goes back shows the question where the attempt stands again, and the next one without the answer that is lost", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("went-back"));
+  try {
+    await controller.navigate({ move: "next" });
+    controller.respond(SECOND_ITEM, RESPONSE, CHOICE_B);
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.saves[RESPONSE] === "saved",
+    );
+    kernel.goBack();
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.item?.item === FIRST_ITEM,
+    );
+    await controller.navigate({ move: "next" });
+    expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
+    expect(controller.snapshot.responses).toEqual({
+      [RESPONSE]: { base: null },
+    });
+  } finally {
+    controller.close();
+  }
+});

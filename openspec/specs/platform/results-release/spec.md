@@ -39,6 +39,10 @@ A request with `results:release` SHALL release the results of a closed examinati
 - **WHEN** an administrator releases the results of a closed examination in which 29 entries have final results and 1 awaits marking
 - **THEN** 29 entries are released and the response names the 1 that was not, with the code `result_not_final`
 
+#### Scenario: Result that rests on an unread answer
+- **WHEN** an administrator releases the results of a closed examination whose one entry has a result that awaits no score, and of which the test scores an answer that the kernel could not read (`specs/kernel/attempts` "Score of an item that could not be read")
+- **THEN** no entry is released, and the response names the entry with the code `result_not_final`
+
 #### Scenario: Absent entry
 - **WHEN** an administrator releases the results of a closed examination in which 1 entry made no attempt
 - **THEN** that entry is not released and the response does not name it

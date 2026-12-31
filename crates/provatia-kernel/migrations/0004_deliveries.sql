@@ -2,7 +2,7 @@
 -- their ends. A delivery's test version never changes; a client changes its
 -- title, review policy, end, keys of Safe Exam Browser, credentials of its
 -- CAT engines, and, until an attempt starts, the schedule of its test parts;
--- closes it; and deletes it.
+-- rescores it; closes it; and deletes it.
 
 CREATE TABLE deliveries (
     tenant_id          uuid        NOT NULL REFERENCES tenants (tenant_id),

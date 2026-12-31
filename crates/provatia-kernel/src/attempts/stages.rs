@@ -53,15 +53,24 @@ pub(super) async fn request(
 /// Queues, for the attempt `attempt` of `delivery` of `tenant`, `report`, the
 /// last of an adaptive section it has left: the call that it awaited a stage
 /// from holds the same items, and otherwise Submit Results does, with the item
-/// results `item_results` gives. One given up, whose engine session is ended,
-/// is not queued again.
+/// results `item_results` gives. One that `holds_unread`, an item whose answer
+/// the kernel could not read, is not sent, as the engine would count that
+/// nothing was answered: its session is ended, and what the result awaits of it
+/// only a client gives. One given up, whose engine session is ended, is not
+/// queued again.
 pub(super) async fn report(
     transaction: &mut Transaction,
     (tenant, attempt, delivery): (TenantId, AttemptId, DeliveryId),
-    report: &StageRequest,
+    (report, holds_unread): (&StageRequest, bool),
     item_results: impl FnOnce() -> Option<serde_json::Value>,
 ) -> Result<(), ApiError> {
-    if !calls::stop_awaiting(transaction, attempt, &report.section).await? {
+    if calls::stop_awaiting(transaction, attempt, &report.section).await? {
+        return Ok(());
+    }
+    if holds_unread {
+        let section = std::slice::from_ref(&report.section);
+        end_sessions(transaction, tenant, &[attempt], Some(section)).await?;
+    } else {
         let ids = (tenant, attempt, delivery);
         submit(transaction, ids, (report, item_results), false).await?;
     }

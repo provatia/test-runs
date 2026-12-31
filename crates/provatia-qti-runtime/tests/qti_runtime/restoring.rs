@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use provatia_qti::{AssessmentItem, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{
-    ExternalScore, ItemContent, ItemInputError, ItemSession, ItemState, LostPart, Move,
-    RestoreError, Restored, SavedTestSession, StoppedProcessing, TestContent, TestInputError,
+    AnnulmentError, ExternalScore, ItemContent, ItemInputError, ItemSession, ItemState, LostPart,
+    Move, RestoreError, Restored, SavedTestSession, StoppedProcessing, TestContent, TestInputError,
     TestSession,
 };
 use serde_json::{Value as Json, json};
@@ -1022,24 +1022,158 @@ fn a_mark_settles_no_score_that_counts_a_lost_answer_too() {
     );
     let item = ended.item_session(&content, &key("I1"));
     let item = item.expect("the test has the item");
-    let content_of_item = content.item(&Identifier::from_static("I1"));
+    let content_of_item = content.shared_item(&Identifier::from_static("I1"));
+    let content_of_item = content_of_item.expect("the test has I1");
     assert_eq!(
-        item.unsettled_outcomes(content_of_item.expect("the test has I1")),
+        item.unsettled_outcomes(content_of_item),
         [&Identifier::from_static("SCORE")].into()
     );
     assert!(unsettled(&ended, &content).contains(&"SCORE"));
+    assert_eq!(
+        content_of_item.annulled(content_of_item).err(),
+        Some(AnnulmentError::ScoredExternally(Identifier::from_static(
+            "ESSAY"
+        )))
+    );
 }
 
 /// qti/test-processing#Lost essay that a person marks
 #[test]
 fn a_mark_settles_the_score_that_counts_it_alone_though_the_answer_is_lost() {
     let content = read_in_each_way(&scored_by(MARK));
+    let awaited = unsettled(&first_answer_lost(&content), &content);
+    assert!(awaited.contains(&"ANSWERED"), "{awaited:?}");
+    assert!(awaited.contains(&"FIRST"), "{awaited:?}");
+
     let ended = marked(&content);
     assert_eq!(
         first_item(&ended, &content),
         (None, Some(VariableValue::Single(Single::Float(3.0))))
     );
     assert_eq!(unsettled(&ended, &content), Vec::<&str>::new());
+}
+
+/// The item of [`individual`] without response processing.
+fn unprocessed() -> String {
+    let item = support::document("submission/individual/item.xml");
+    let (item, _) = item
+        .split_once("<qti-response-processing")
+        .expect("the item has response processing");
+    format!("{item}</qti-assessment-item>")
+}
+
+/// The test of [`individual`] with [`unprocessed`] in the place of both its
+/// items, whose outcome processing ends with `rules`.
+fn processed_by_the_test(rules: &str) -> TestContent {
+    let edited = individual_with(|test| {
+        test.replace(
+            "</qti-outcome-processing>",
+            &format!("{rules}</qti-outcome-processing>"),
+        )
+    });
+    let item = AssessmentItem::read(&unprocessed()).expect("the item reads");
+    let items = ["I1", "I2"].map(|it| (Identifier::from_static(it), item.clone()));
+    TestContent::new(edited.test().clone(), &BTreeMap::new(), items.into())
+        .expect("the test takes the item")
+}
+
+/// qti/test-processing#Lost answer that the test scores itself
+#[test]
+fn what_a_test_scores_itself_of_a_lost_answer_is_awaited_until_the_item_is_annulled() {
+    let point = |item: &str| {
+        format!(
+            r#"<qti-outcome-condition><qti-outcome-if><qti-match><qti-variable identifier="{item}.RESPONSE"/><qti-base-value base-type="identifier">B</qti-base-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">1</qti-base-value></qti-sum></qti-set-outcome-value></qti-outcome-if></qti-outcome-condition>"#
+        )
+    };
+    let content = processed_by_the_test(&(point("I1") + &point("I2")));
+    let mut ended = first_answer_lost(&content);
+    assert_eq!(first_item(&ended, &content).0, None);
+    assert_eq!(unsettled(&ended, &content), ["SCORE"]);
+    let counted = read_in_each_way(&unprocessed());
+    let counts = unsettled(&first_answer_lost(&counted), &counted);
+    assert!(counts.contains(&"ANSWERED"), "{counts:?}");
+
+    let first = Identifier::from_static("I1");
+    let item = content.shared_item(&first).expect("the test has I1");
+    let worth_5 = read_in_each_way(&scored_by(POINTS));
+    let version = worth_5.item(&first).expect("the test has I1");
+    let annulled = item.annulled(version).expect("the item can be annulled");
+    ended
+        .reevaluate(&content, at(10_000), &key("I1"), &annulled)
+        .expect("the item is annulled");
+    let content = content
+        .with_item_version(&first, annulled)
+        .expect("the test takes the item annulled");
+    assert_eq!(unsettled(&ended, &content), Vec::<&str>::new());
+    assert_eq!(
+        score(&ended),
+        Some(&VariableValue::Single(Single::Float(6.0)))
+    );
+}
+
+/// qti/test-processing#Lost answer that nothing scores
+#[test]
+fn a_lost_answer_that_neither_its_item_nor_the_test_reads_is_not_awaited() {
+    let content = processed_by_the_test("");
+    let ended = first_answer_lost(&content);
+    assert_eq!(first_item(&ended, &content).0, None);
+    assert_eq!(unsettled(&ended, &content), Vec::<&str>::new());
+}
+
+/// qti/test-processing#Lost page of instructions
+#[test]
+fn a_lost_page_of_instructions_awaits_nothing() {
+    let individual = individual_with(|test| {
+        test.replace(
+            "<qti-test-part",
+            r#"<qti-outcome-declaration identifier="ANSWERED" cardinality="single" base-type="integer"/><qti-test-part"#,
+        )
+        .replace(
+            "</qti-outcome-processing>",
+            r#"<qti-set-outcome-value identifier="ANSWERED"><qti-number-responded/></qti-set-outcome-value></qti-outcome-processing>"#,
+        )
+    });
+    let question = individual.shared_item(&Identifier::from_static("I2"));
+    let question = question.expect("the test has I2").item().clone();
+    for adaptive in [false, true] {
+        let page = format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="page" title="Instructions" adaptive="{adaptive}" time-dependent="false"><qti-item-body><p>Read each question.</p></qti-item-body></qti-assessment-item>"#
+        );
+        let page = AssessmentItem::read(&page).expect("the page reads");
+        let items = [("I1", page), ("I2", question.clone())]
+            .map(|(reference, item)| (Identifier::from_static(reference), item));
+        let content = TestContent::new(individual.test().clone(), &BTreeMap::new(), items.into());
+        let content = content.expect("the test takes the page");
+        let mut session = TestSession::new(&content, at(0), 3);
+        session.begin(&content, at(0)).expect("the page begins");
+        session
+            .navigate(&content, at(5_000), Move::Next)
+            .expect("the candidate moves on");
+        session
+            .begin(&content, at(5_000))
+            .expect("the question begins");
+        session
+            .respond(&content, at(9_000), &key("I2"), choice("B"))
+            .expect("the question takes the answer");
+        let mut saved = session.save();
+        let first = saved.items.get_mut(&0).expect("the test has I1");
+        first.session = Some(json!({ "version": 0 }));
+
+        let (ended, lost) = restored_as_ended(&content, &saved);
+
+        assert_eq!(lost.len(), 1);
+        let page = ended.item_session(&content, &key("I1"));
+        let page = page.expect("the test has the page");
+        assert!(page.responses_lost());
+        assert_eq!(page.stopped_processing(), None);
+        assert_eq!(unsettled(&ended, &content), Vec::<&str>::new());
+        assert_eq!(
+            score(&ended),
+            Some(&VariableValue::Single(Single::Float(1.0)))
+        );
+        let restored = TestSession::restore(&content, &ended.save(), Restored::All);
+        assert_eq!(restored.expect("an ended session restores"), ended);
+    }
 }
 
 /// qti/test-processing#Test-level part that does not restore

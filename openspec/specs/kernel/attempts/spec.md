@@ -229,7 +229,7 @@ An attempt whose stored order of items or position is not one its test can give,
 - **THEN** the attempt is completed with a result that scores the responses recorded before `ends_at`
 
 ### Requirement: Part of an attempt that cannot be read
-Where the kernel completes an attempt an item session of which it cannot read, the result SHALL give the item without a response and its response processing as stopped, and where it cannot read what the test session holds beside its items, the test's outcome processing as stopped (`specs/kernel/results` "Processing that stopped"). The kernel SHALL keep in the attempt what it could not read, and SHALL log each such part as an error, with the attempt and the item.
+Where the kernel completes an attempt an item session of which it cannot read, the result SHALL give the item without a response and, if it scores one, its response processing as stopped, and where it cannot read what the test session holds beside its items, the test's outcome processing as stopped (`specs/kernel/results` "Processing that stopped"). The kernel SHALL keep in the attempt what it could not read, and SHALL log each such part as an error, with the attempt and the item.
 
 #### Scenario: Termination of an attempt with an item that cannot be read
 - **WHEN** a candidate has answered two items right, the kernel cannot read the session of the first, and a client terminates the attempt
@@ -244,11 +244,23 @@ Where the kernel completes an attempt an item session of which it cannot read, t
 - **THEN** the attempt is completed with a result of the status `pending_external_scoring`, which scores both items and says that outcome processing stopped
 
 ### Requirement: Score of an item that could not be read
-An item whose session the kernel could not read as the attempt ended SHALL await its score until it is annulled or, where its processing scores no response, until a scorer has given each of its external scores (`specs/qti/test-processing` "Item whose responses are lost").
+An item whose session the kernel could not read as the attempt ended SHALL await its score until it is annulled or, where its processing scores no response, until a scorer has given each of its external scores (`specs/qti/test-processing` "Item whose responses are lost"). One that scores no response and declares no external score SHALL await nothing, but the result SHALL NOT be `final` while an outcome of the test reads its response.
 
 #### Scenario: Score given beside an answer that could not be read
 - **WHEN** the `SCORE` of an item adds the points of a choice to the `ESSAY` that a person gives, that of another is the `ESSAY` alone, the kernel can read neither session as their attempts end, and a scorer gives each `ESSAY` 3
-- **THEN** the first result stays `pending_external_scoring`, with the item's response processing as stopped and its `SCORE` not settled, and the second is `final` with a `SCORE` of 3
+- **THEN** the first result stays `pending_external_scoring`, with the item's response processing as stopped and its `SCORE` not settled, and annulling that item is refused, naming `ESSAY`; the second is `final` with a `SCORE` of 3
+
+#### Scenario: Unread answer that the test scores itself
+- **WHEN** a test of two choices without response processing gives a point for each that is right, a candidate answers both right, and the kernel cannot read the session of the first as the attempt ends
+- **THEN** the result is `pending_external_scoring` and names the test's `SCORE` as not settled and no processing that stopped, and the kernel says that the item cannot be annulled, since it does not say how many points it gives
+
+#### Scenario: Unread answer that nothing scores
+- **WHEN** no outcome of that test reads an answer
+- **THEN** the result is `final`
+
+#### Scenario: Page of instructions that could not be read
+- **WHEN** a candidate answers right the one question of a test that begins with a page of instructions, and the kernel cannot read the session of the page as the attempt ends
+- **THEN** the result is `final` with the points of the question, and names no processing of the page that stopped
 
 ### Requirement: Concurrent interventions
 Suspension, resumption, granting time, and termination SHALL take effect whatever the candidate is doing, and SHALL NOT lose a response already acknowledged to the candidate.

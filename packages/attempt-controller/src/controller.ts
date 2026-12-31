@@ -99,6 +99,8 @@ const OVERTAKEN: ReadonlySet<ProblemCode | undefined> = new Set([
 
 /** What the kernel has told of an item. */
 interface Recorded {
+  /** The version of the attempt as it last told of the item. */
+  readonly version: number;
   /** The latest revision known of its session. */
   readonly revision: number;
   /** The responses it had recorded, as it last told them. */
@@ -128,6 +130,13 @@ export interface OpenOptions {
    * which then rejects with a {@link ControllerClosedError}.
    */
   readonly signal?: AbortSignal;
+  /**
+   * The controller, closed since, that had an attempt open in this page. If it
+   * is the same attempt, as with a new candidate session token, the responses
+   * that the device did not take from it are taken up with those it holds.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-use-before-define -- a controller may be opened after another
+  readonly previous?: AttemptController | undefined;
 }
 
 /**
@@ -299,6 +308,7 @@ export class AttemptController {
     {
       store = deviceStore(),
       signal = new AbortController().signal,
+      previous,
     }: OpenOptions = {},
   ): Promise<AttemptController> {
     // What is no URL throws here, as no repeat mends it.
@@ -316,6 +326,9 @@ export class AttemptController {
         controller.#update();
       }
     });
+    if (previous?.snapshot.attempt === client.attempt) {
+      controller.#saves.takeOver(previous.#saves);
+    }
     await controller.#requests.send(
       (signal) => controller.#showPosition(signal),
       isRefusedRetrieval,
@@ -490,8 +503,9 @@ export class AttemptController {
 
   /**
    * The operations on the candidate's highlights and notes, once their
-   * code has loaded, which it does at the first call; the snapshot shows
-   * those the device holds soon after. They send nothing.
+   * code has loaded, which it does at the first call, and at the next one
+   * where it did not; the snapshot shows those the device holds soon after.
+   * They send nothing.
    */
   highlights(): Promise<Highlighting> {
     this.#highlighting ??= import("./highlight-holding.js").then(
@@ -506,6 +520,10 @@ export class AttemptController {
           fail: (error) => this.#fail(error),
           isCompleted: () => this.#snapshot.state === "completed",
         }),
+      (error: unknown) => {
+        this.#highlighting = undefined;
+        throw error;
+      },
     );
     return this.#highlighting;
   }
@@ -1123,7 +1141,9 @@ export class AttemptController {
               throw error;
             }
             this.#recorded.set(item, {
-              responses: this.#recorded.get(item)?.responses ?? {},
+              version: this.#version,
+              responses: {},
+              ...this.#recorded.get(item),
               revision: error.problem.current_revision,
               isOutdated: true,
             });
@@ -1146,9 +1166,9 @@ export class AttemptController {
    * the candidate has given here and that are not saved yet.
    */
   #learn(saved: SavedResponses): void {
-    const { item, revision, responses } = saved;
+    const { item, version, revision, responses } = saved;
     const before = this.#recorded.get(item)?.responses ?? {};
-    this.#recorded.set(item, { revision, responses });
+    this.#recorded.set(item, { version, revision, responses });
     const changed = (Object.keys(responses) as ResponseId[]).filter(
       (response) =>
         !isSame(before[response], responses[response]) &&
@@ -1395,20 +1415,25 @@ export class AttemptController {
    * Shows `view` as the item on screen, the responses not yet saved over
    * those the kernel recorded, unless it is out of date: the attempt has gone
    * on since to another item, or to none, as on a break, or the kernel has
-   * saved a response that the view lacks.
+   * saved a response that the view lacks. At a later version of the attempt a
+   * lower revision is no older: the kernel went back to a backup.
    */
   #present(view: ItemView): void {
     const { item } = view;
     const { item: shown, status, breaks } = this.#snapshot;
+    const told = this.#recorded.get(item);
     if (
       view.version < (shown?.version ?? 0) ||
-      view.revision < this.#revisionOf(item) ||
+      (told !== undefined &&
+        view.version <= told.version &&
+        view.revision < told.revision) ||
       (view.version < this.#version &&
         (status?.position === undefined || breaks?.state === "running"))
     ) {
       return;
     }
     this.#recorded.set(item, {
+      version: view.version,
       revision: view.revision,
       responses: view.responses,
     });

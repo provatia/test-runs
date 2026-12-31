@@ -1,12 +1,13 @@
 //! Exporting content as a content package: a test version with what it pins, or
 //! a set of item versions with the stimuli they refer to, each document as
 //! stored at its path, with the assets of its root, those of what is placed in
-//! the test's root under the directory it is placed in. A file of a root an
-//! import created is declared by the resource that declared it in the package,
-//! with that resource's metadata, unless it is a document's version the import
-//! did not store. The metadata of an item is completed with what its document
-//! states. When every document is a version one import stored, the package's
-//! identifier and metadata name the export.
+//! the test's root under the directory it is placed in. A reference of a test
+//! or a section names a document where the package holds it. A file of a root
+//! an import created is declared by the resource that declared it in the
+//! package, with that resource's metadata, unless it is a document's version
+//! the import did not store. The metadata of an item is completed with what its
+//! document states. When every document is a version one import stored, the
+//! package's identifier and metadata name the export.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -819,7 +820,8 @@ struct Files {
 
 /// A file of an export.
 struct ExportedFile {
-    /// Its bytes, as stored.
+    /// Its bytes, as stored, but for the references of a test or a section
+    /// to what the package holds at another path.
     bytes: Bytes,
     /// What it is in its root, which decides the resource that declares
     /// it.

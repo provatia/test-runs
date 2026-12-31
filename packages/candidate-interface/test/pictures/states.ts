@@ -97,6 +97,9 @@ export const CODE = "7K3M9QX2T4HW";
 /** The address with an access code, as a QR code opens it. */
 export const WITH_CODE = `${PAGES}#${CODE}`;
 
+/** The examination that an entry was moved to. */
+const MOVED = { title: MOVED_TO, opens_at: "2027-01-18T01:00:00Z" } as const;
+
 /** When each page is shown: the day before the examination. */
 const DAY_BEFORE = "2027-01-10T02:00:00Z";
 
@@ -390,11 +393,29 @@ export const saidIn = ({
   "entry, moved to another examination": {
     answers: {
       "POST /v1/entry": refusal(409, "entry_moved", {
-        examination_title: MOVED_TO,
-        opens_at: "2027-01-18T01:00:00Z",
+        examination_title: MOVED.title,
+        opens_at: MOVED.opens_at,
       }),
     },
     then: see(MOVED_TO),
+  },
+  // platform/candidate-interface#Moved to another examination during the attempt
+  "end, moved to another examination": {
+    answers: {
+      "POST /v1/entry": entered(WAITING),
+      "GET /v1/entry": {
+        ...REFUSED,
+        ended: "completed",
+        safe_exam_browser: true,
+        moved_to: MOVED,
+      },
+    },
+    then: each(
+      see(pages.end.moved),
+      see(MOVED_TO),
+      see(pages.end.savedKept),
+      see(pages.end.quitSafeExamBrowser),
+    ),
   },
   "entry, no attempt left": {
     answers: { "POST /v1/entry": refusal(409, "attempt_limit_reached") },

@@ -81,6 +81,33 @@ test("highlights made in two pages of one attempt are both held, and shown once 
   await expect(highlighted(first)).toHaveText(["Which", "is"]);
 });
 
+/** player/shell#Highlight whose code does not load at first */
+test("a highlight is told of once it is made, also where its code did not load at first", async ({
+  page,
+}) => {
+  const code = "highlight-holding";
+  await page.route(`**/${code}*`, (route) => route.abort());
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
+  await Promise.all([
+    page.waitForEvent("requestfailed", (request) =>
+      request.url().includes(code),
+    ),
+    openHostPage(page, candidateSessionToken),
+  ]);
+  const told = page.getByRole("status").getByText("Highlighted: Which");
+  await Promise.all([
+    page.waitForEvent("requestfailed", (request) =>
+      request.url().includes(code),
+    ),
+    highlightWords(page, 0, 0),
+  ]);
+  await expect(told).toHaveCount(0);
+  await page.unroute(`**/${code}*`);
+  await highlightWords(page, 0, 0);
+  await expect(highlighted(page)).toHaveText(["Which"]);
+  await expect(told).toHaveCount(1);
+});
+
 /** player/attempt-controller#Highlights of an attempt that ended */
 test("ending the attempt leaves no highlight and no note on the device", async ({
   page,

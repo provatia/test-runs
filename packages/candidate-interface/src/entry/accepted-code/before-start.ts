@@ -100,11 +100,9 @@ export function waitingPage(
 
 /**
  * The start page, on which the candidate checks their details and starts the
- * attempt with `onStart`, with the results of earlier attempts, if any;
- * where the examination asks for a start code, with the code typed beside
- * Start, which a refusal of it keeps and says what was wrong under. Where
- * the examination asks for a device check, Start is shown once the check
- * is taken.
+ * attempt with `onStart`, beside a field for the start code where the
+ * examination asks for one. Where it asks for a device check, Start is shown
+ * once the candidate has passed the check, or goes on without it.
  */
 export function startPage(
   locale: Locale,

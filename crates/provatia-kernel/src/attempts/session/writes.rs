@@ -39,7 +39,12 @@ impl AttemptSession {
         }
         for report in self.session.last_reports(content) {
             if !self.stages.owed.contains(&report.section) {
-                stages::report(transaction, ids, &report, || item_results(&report)).await?;
+                let holds_unread = report.reported.iter().any(|item| {
+                    let session = self.session.item_session(content, item);
+                    session.is_some_and(|session| session.responses_lost())
+                });
+                let results = || item_results(&report);
+                stages::report(transaction, ids, (&report, holds_unread), results).await?;
             }
         }
         let mut finished = stages.finished.clone();

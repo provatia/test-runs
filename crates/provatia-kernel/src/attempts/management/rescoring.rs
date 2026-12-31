@@ -4,10 +4,8 @@
 //! alike, or the scoring of its test with that of another version that nothing
 //! else of the test differs in, with the later versions of its items that this
 //! one pins; the delivery records the replacements, and a bulk job re-evaluates
-//! every completed attempt against them, one attempt at a time in the order of
-//! their identifiers, writing a result revision for each attempt whose
-//! outcomes, the versions that gave them, or the items left out of it change,
-//! and skipping one whose stored state cannot be re-evaluated.
+//! every completed attempt against them
+//! (`src/attempts/background/rescoring.rs`).
 //! An item found faulty is annulled so: every candidate given it has the points
 //! of the version that scores the delivery, whatever they answered.
 //! Neither the items an attempt presented nor its plan change.

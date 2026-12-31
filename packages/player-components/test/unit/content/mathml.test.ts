@@ -104,6 +104,29 @@ test("a letter and a digit of a mathvariant are those that Unicode has for it, a
   }
 });
 
+/** player/rendering#Vector and operator outside an identifier */
+test("a bold letter and a bold operator are drawn so in every element, and a bold word stays one that a screen reader reads", async () => {
+  const bold = (name: string, text: string) =>
+    `<${name} mathvariant="bold">${text}</${name}>`;
+  const { body } = await renderBody(
+    itemMarkup(
+      `<p><math xmlns="${MATHML}">${bold("mtext", "v")}${bold("mo", "∇")}${bold("ms", "a")}<mstyle mathvariant="bold-italic"><mo>∂</mo></mstyle>${bold("mtext", "jika")}<mtext>v</mtext></math></p>`,
+    ),
+  );
+  const tokens = [...body.querySelectorAll("mtext, mo, ms")];
+  expect(tokens.map(({ textContent }) => textContent)).toEqual([
+    "𝐯",
+    "𝛁",
+    "𝐚",
+    "𝝏",
+    "jika",
+    "v",
+  ]);
+  expect(
+    tokens.map((token) => Number(getComputedStyle(token).fontWeight) > 400),
+  ).toEqual([false, false, false, false, true, false]);
+});
+
 test("an element of mathematics named as every object's constructor takes nothing of the item with it", async () => {
   const item = placeItem(
     itemMarkup(
