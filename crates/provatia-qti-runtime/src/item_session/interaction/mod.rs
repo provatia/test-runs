@@ -17,6 +17,7 @@ pub use constraint::Violation;
 pub(crate) use constraint::{Constraint, constraints};
 pub(crate) use end_attempt::EndAttempt;
 pub(crate) use media::Media;
+pub use portable::RECORDING_INTERACTION;
 pub(crate) use text::{read_typed, string_binding, typed_strings};
 
 use std::collections::BTreeMap;

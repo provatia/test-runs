@@ -21,7 +21,7 @@ mod visibility;
 pub use content::{AnnulmentError, ItemContent};
 pub use error::{BrokenConstraint, ItemInput, ItemInputError, RefusedResponse};
 pub use graphic::image_files;
-pub use interaction::{InvalidResponse, Violation};
+pub use interaction::{InvalidResponse, RECORDING_INTERACTION, Violation};
 pub use presentation::Feedback;
 pub use setup::{Context, ItemSetup};
 
