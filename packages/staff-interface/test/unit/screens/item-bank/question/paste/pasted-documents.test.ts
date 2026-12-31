@@ -338,7 +338,7 @@ test("what a document raises or lowers is written so, wherever it stands, and a 
     ];
     expect(pasted(paragraphs(...lines)).text.split("\n")).toEqual([
       "1. An area of 5 m² holds 3,2 x 10⁻⁴ g of",
-      ...["A. H₂O, at 20 °C", "B. ¹⁴C", "C. x^(a+b)", "D. none"],
+      ...["A. H₂O, at 20 °C", "B. ¹⁴C", "C. x[sup]a+b[/sup]", "D. none"],
     ]);
   }
 });
@@ -408,7 +408,7 @@ test("spaces and line ends are shown as the document sets them", () => {
     pasted(
       `<div>One\n   line<br>and <b>\n another</b><br></div><pre>Kept\n  so</pre><div style="white-space: pre-wrap">a\tb<span style="white-space: normal">\n c</span></div><p>&nbsp;</p><p>End<span style='mso-tab-count:2'>   </span>.</p>`,
     ).text,
-  ).toBe("One line\nand another\nKept\nso\na\tb c\n\nEnd\t\t.");
+  ).toBe("One line\nand [b]another[/b]\nKept\nso\na\tb c\n\nEnd\t\t.");
 });
 
 /** platform/staff-interface/questions#Table of figures */

@@ -15,8 +15,10 @@ import { CHOICE_LABELS, LANGUAGE_NAMES } from "../../src/locales/languages.ts";
 import type { Language, Strings } from "../../src/locales/locale.ts";
 import { REPORT_STRINGS } from "../../src/locales/report.ts";
 import { SCORE_STRINGS } from "../../src/locales/score.ts";
+import { NOT_FOUND_STRINGS } from "../../src/locales/not-found.ts";
 import { PRODUCT } from "../../src/page/title.ts";
 import { PAGES } from "../page.ts";
+import { addressOfReport, NOT_KEPT } from "./signed-report.ts";
 import {
   ADMITTED,
   admitted,
@@ -36,6 +38,7 @@ import {
   OFFERED,
   ON_BOARD,
   PRACTISED,
+  rankOf,
   read,
   REFUSED,
   released,
@@ -55,6 +58,7 @@ const wordsIn = (language: Language, pages: Strings) => ({
   board: BOARD_STRINGS[language],
   comments: COMMENT_STRINGS[language],
   report: REPORT_STRINGS[language],
+  notFound: NOT_FOUND_STRINGS[language],
   score: SCORE_STRINGS[language],
   choice: CHOICE_LABELS[language],
   languages: LANGUAGE_NAMES,
@@ -81,7 +85,7 @@ export const DATA = [
   ...AWAITING_INTERVIEW.outcomes.map(({ label = "" }) => label),
   CUT_LABEL,
   ...ITEM_TEXT,
-  ...(COMMENTED.marker_comments ?? []).map(({ comment }) => comment),
+  ...(COMMENTED.marker_comments ?? []).flatMap(({ comments }) => comments),
   // Numbers, a report's in groups, times, the address of the score board, and
   // what stands after a rank or for a value that is not there.
   /^\d+%?$/,
@@ -144,6 +148,7 @@ const each =
 export const statesIn = ({
   pages,
   report,
+  notFound,
 }: Words): Readonly<Record<string, Shown>> => ({
   entry: { at: "/candidate/" },
   "entry, the code not known": {
@@ -187,7 +192,11 @@ export const statesIn = ({
         ...ON_BOARD,
         results_readable: true,
         to_pass: WITH_LEAST_VALUES.slice(1),
-        penalty: { sections: [], spares_blanks: true },
+        penalty: {
+          wrong_answer: "points",
+          sections: [],
+          no_answer: "nothing",
+        },
       }),
       "GET /v1/entry/results": read([RESULT], { reviewable: true }),
     },
@@ -276,6 +285,7 @@ export const statesIn = ({
   "result, its scores computed again": {
     answers: released([COMPUTED_AGAIN]),
   },
+  // platform/results-release#Score corrected after release
   // platform/candidate-interface#Section scores and rank
   // platform/candidate-interface#Four outcomes on a small screen
   // platform/ranks#Cut read by a candidate
@@ -285,20 +295,23 @@ export const statesIn = ({
         {
           ...RESULT,
           outcomes: WITH_LEAST_VALUES,
+          corrected_at: "2027-02-03T10:00:00Z",
           report_number: REPORT.number,
         },
       ],
       {
         reviewable: true,
         cut_label: CUT_LABEL,
-        rank: {
-          rank: 2,
-          ranked: 119,
-          attempt: RESULT.attempt,
-          cut: { entries_within: 120, within: true },
-        },
+        rank: rankOf({ cut: { entries_within: 120, within: true } }),
       },
     ),
+  },
+  // platform/candidate-interface#Rank read before the last mark
+  "result, a rank that is not final": {
+    answers: released([RESULT], {
+      cut_label: CUT_LABEL,
+      rank: rankOf({ rank: 1, ranked: 28, final: false, to_rank: 1 }),
+    }),
   },
   // platform/candidate-interface#Practice test read at its end
   "result, of the first of three attempts at a practice test": {
@@ -374,7 +387,12 @@ export const statesIn = ({
     answers: {
       [`GET /v1/reports/${REPORT.number}`]: refusal(404, "not_found"),
     },
-    then: see(report.lookUp.unknown),
+    then: see(notFound.unknown),
+  },
+  "lookup, a report not kept": {
+    at: addressOfReport(),
+    answers: NOT_KEPT,
+    then: see(notFound.signed()),
   },
 });
 
@@ -514,12 +532,24 @@ export const saidIn = ({
   "result, outside the cut": {
     answers: released([RESULT], {
       cut_label: CUT_LABEL,
-      rank: {
+      rank: rankOf({
         rank: 121,
         ranked: 1190,
-        attempt: RESULT.attempt,
         cut: { entries_within: 120, within: false },
-      },
+      }),
+    }),
+    then: see(pages.result.outsideCut),
+  },
+  // platform/candidate-interface#Place changed by the mark of another
+  "result, a final rank that changed": {
+    answers: released([RESULT], {
+      cut_label: CUT_LABEL,
+      rank: rankOf({
+        rank: 121,
+        ranked: 1190,
+        cut: { entries_within: 120, within: false },
+        changed_at: "2027-02-05T03:00:00Z",
+      }),
     }),
     then: see(pages.result.outsideCut),
   },
@@ -597,9 +627,13 @@ export const saidIn = ({
         number: REPORT.number,
         state: "withdrawn",
         withdrawn_at: "2027-02-03T10:00:00Z",
+        replaced: true,
       } satisfies LookedUpReport,
     },
-    then: see(opening(report.lookUp.withdrawn)),
+    then: each(
+      see(opening(report.lookUp.withdrawn)),
+      see(report.lookUp.isReplaced),
+    ),
   },
   // platform/score-reports#Lookup in Indonesian
   "lookup, a report signed again": {
@@ -608,7 +642,11 @@ export const saidIn = ({
       [`GET /v1/reports/${REPORT.number}`]: {
         ...REPORT,
         signed_again_at: "2027-02-03T10:00:00Z",
-      },
+        replaces: {
+          number: "4HW8RNC7K3M9QX2T",
+          withdrawn_at: "2027-01-12T01:00:00Z",
+        },
+      } satisfies LookedUpReport,
     },
     then: see(opening(report.lookUp.signedAgain)),
   },

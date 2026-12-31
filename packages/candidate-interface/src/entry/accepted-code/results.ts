@@ -8,7 +8,7 @@ import type {
   CandidateOutcome,
   CandidateResult,
   CandidateResults,
-  MarkerComment,
+  MarkerComments,
 } from "@provatia/platform-client";
 import { css, html, nothing, type TemplateResult } from "lit";
 
@@ -16,7 +16,7 @@ import { COMMENT_STRINGS } from "../../locales/comments.ts";
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
 import {
   isNull,
-  measureOf,
+  measureAmong,
   outcomeLabel,
   shownValue,
 } from "../../page/outcome-value.ts";
@@ -77,14 +77,19 @@ export const RESULT_STYLES = [
       color: var(--provatia-semantic-color-text-muted);
       font-size: var(--provatia-semantic-font-size-small);
     }
-    .comment {
+    .comments {
       display: grid;
       width: 100%;
       gap: var(--provatia-semantic-space-gap-small);
     }
-    .comment [lang] {
+    .comments [lang] {
       overflow-wrap: anywhere;
       white-space: pre-wrap;
+    }
+    .comments [lang] + [lang] {
+      padding-block-start: var(--provatia-semantic-space-gap-small);
+      border-block-start: var(--provatia-semantic-size-border-default) solid
+        var(--provatia-semantic-color-border-subtle);
     }
     .values .of {
       font-size: var(--provatia-semantic-font-size-body);
@@ -154,10 +159,13 @@ function outcomeValue(
   if (isNull(value)) {
     return html`<span class="of">${strings.noScore}</span>`;
   }
-  const measure = measureOf(outcome, language);
-  return html`${shownValue(value, language)}${
-    measure === "" ? nothing : html` <span class="of">${measure}</span>`
-  }`;
+  const shown = shownValue(value, language);
+  const measure = measureAmong(outcome, language);
+  // The space is of the value's own text: Chromium leaves one that stands
+  // alone out of the description of the page's heading.
+  return measure === ""
+    ? html`${shown}`
+    : html`${`${shown} `}<span class="of">${measure}</span>`;
 }
 
 /** The outcomes of a result, the first as its score and the others below. */
@@ -230,30 +238,30 @@ export function attemptsLeft(
 }
 
 /**
- * What the marker of a response wrote, as plain text with its line breaks,
- * and that its score was corrected since, where it was.
+ * What the markers of a response wrote, each as plain text with its line
+ * breaks, and that its score was corrected since, where it was.
  */
-function commentOf(
-  { number, comment, score_corrected: isCorrected }: MarkerComment,
+function commentsOf(
+  { number, comments, score_corrected: isCorrected }: MarkerComments,
   language: Language,
 ): TemplateResult {
   const words = COMMENT_STRINGS[language];
-  return html`<div class="comment">
+  return html`<div class="comments">
     <p class="label">
-      ${number === undefined ? words.comment : words.commentOn(String(number))}
+      ${words.commentsOn(comments.length, number?.toString())}
     </p>
-    <p lang="" dir="auto">${comment}</p>
+    ${comments.map((comment) => html`<p lang="" dir="auto">${comment}</p>`)}
     ${
       isCorrected
-        ? html`<p class="beside">${words.correctedSince}</p>`
+        ? html`<p class="beside">${words.correctedSince(comments.length)}</p>`
         : nothing
     }
   </div>`;
 }
 
 /**
- * A result: its outcomes, what it awaits until it is final, and that a failure
- * ended a part of it early.
+ * A result: its outcomes, when they were corrected after the release, what it
+ * awaits until it is final, and that a failure ended a part of it early.
  */
 export function resultOf(
   result: CandidateResult,
@@ -261,6 +269,13 @@ export function resultOf(
   strings: Strings["result"],
 ): TemplateResult {
   return html`${outcomesOf(result, language, strings)}
+  ${
+    result.corrected_at === undefined
+      ? nothing
+      : html`<p class="provatia-notice">
+          ${strings.corrected(shownTime(result.corrected_at, language))}
+        </p>`
+  }
   ${
     result.status === "final"
       ? nothing
@@ -278,12 +293,13 @@ export function resultOf(
       ? html`<p class="provatia-notice">${strings.cutShort}</p>`
       : nothing
   }
-  ${(result.marker_comments ?? []).map((comment) => commentOf(comment, language))}`;
+  ${(result.marker_comments ?? []).map((written) => commentsOf(written, language))}`;
 }
 
 /**
- * The candidate's rank among those ranked, by which attempt of each, with
- * until when it may change, or whether they are within the cut that
+ * The candidate's rank among those ranked, by which attempt of each: the one
+ * so far, with until when, or for how many results, it may change, or the
+ * final one, with when that changed, and whether they are within the cut that
  * `organization` applies; or that it is still to come.
  */
 export function rankOf(
@@ -291,7 +307,7 @@ export function rankOf(
     rank,
     rank_to_come: isToCome,
     ranked_attempt: by,
-    rank_given_at: givenAt,
+    closes_at: closesAt,
     cut_label: cutLabel,
   }: CandidateResults,
   organization: string | undefined,
@@ -303,12 +319,18 @@ export function rankOf(
       : nothing;
   }
   const number = new Intl.NumberFormat(language);
-  const words = givenAt === undefined ? strings.rank : strings.rankSoFar;
+  const words = rank.final ? strings.rank : strings.rankSoFar;
+  const { changed_at: changedAt, to_rank: awaited } = rank;
   const beside = [
     ...(by === undefined ? [] : [strings.rankedBy[by]]),
-    ...(givenAt === undefined
+    ...(closesAt !== undefined
+      ? [strings.rankOpenUntil(shownTime(closesAt, language))]
+      : rank.final
+        ? []
+        : [strings.rankAwaits(awaited, number.format(awaited))]),
+    ...(changedAt === undefined
       ? []
-      : [strings.rankOpenUntil(shownTime(givenAt, language))]),
+      : [strings.rankChanged(shownTime(changedAt, language))]),
   ];
   return html`<div class="standing">
     <p class="rank">

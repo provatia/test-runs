@@ -112,10 +112,13 @@ const PRESSES: Readonly<Record<string, readonly Press[]>> = {
     { key: "Space", spoken: /^selected Deimos toggle button/ },
     { key: "Tab", spoken: /^Phobos toggle button/ },
     { key: "Tab", spoken: /^Titan toggle button/ },
-    { key: "Tab", spoken: /^Empty gap button Complete the sentence\. group/ },
+    {
+      key: "Tab",
+      spoken: /^Answer 1 of \d Empty gap button Complete the sentence\. group/,
+    },
     { key: "Space" },
-    { key: "Tab", spoken: /^Empty gap button/ },
-    { key: "Shift+Tab", spoken: /^Deimos button/ },
+    { key: "Tab", spoken: /^Answer 2 of \d Empty gap button/ },
+    { key: "Shift+Tab", spoken: /^Answer 1 of \d Deimos button/ },
   ],
   INLINE_CHOICE: [
     {

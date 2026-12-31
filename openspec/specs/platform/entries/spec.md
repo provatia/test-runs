@@ -55,7 +55,7 @@ A published examination SHALL have at most 999,999 entries, as many as there are
 - **THEN** the first request is refused with 422 and `too_many_entries` and adds none, and the second gives the 2 entries the 2 numbers left
 
 ### Requirement: Access codes
-An access code SHALL be 12 characters of the 32-symbol alphabet of digits and capital letters without `I`, `L`, `O`, and `U`, chosen at random and unique among the entries of the installation. The assessment platform SHALL read a code a candidate types without regard to case, spaces, or hyphens, taking `I` and `L` as `1` and `O` as `0`.
+An access code SHALL be 12 characters of the 32-symbol alphabet of digits and capital letters without `I`, `L`, `O`, and `U`, chosen at random and unique among the entries of the installation. The assessment platform SHALL read a code a candidate types without regard to case, spaces, hyphens, or characters that show nothing, taking `I` and `L` as `1` and `O` as `0`.
 
 #### Scenario: Code typed in lower case with hyphens
 - **WHEN** the entry's access code is `7K3M9QX2T4HW` and the candidate types `7k3m-9qx2-t4hw`
@@ -66,7 +66,7 @@ An access code SHALL be 12 characters of the 32-symbol alphabet of digits and ca
 - **THEN** the assessment platform reads it as that entry's access code
 
 ### Requirement: Disclosing access codes
-The assessment platform SHALL return the access codes of a published examination, each with its entry's number and the link that enters with it (`specs/platform/candidate-interface` "Access code in the address"), a page at a time, to a request with `entries:write` and to no other, with the candidate's name and reference where it also has `candidates:read`. Every other answer that discloses a code SHALL hold its link too.
+The assessment platform SHALL return the access codes of a published examination, each with its entry's number and the link that enters with it (`specs/platform/candidate-interface` "Access code in the address"), a page at a time, to a request with `entries:write` and to no other, with the candidate's name, reference, and the names of their groups where it also has `candidates:read`. Every other answer that discloses a code SHALL hold its link too.
 
 #### Scenario: List for the examination room
 - **WHEN** an invigilator reads the access codes of an examination with 30 entries
@@ -74,7 +74,11 @@ The assessment platform SHALL return the access codes of a published examination
 
 #### Scenario: List without candidate records
 - **WHEN** a platform credential with `entries:write` and without `candidates:read` reads the access codes of that examination
-- **THEN** there are 30, each with an entry number, an access code, and its link, and no name or reference
+- **THEN** there are 30, each with an entry number, an access code, and its link, and no name, reference, or groups
+
+#### Scenario: Codes of the classes of a school
+- **WHEN** an invigilator reads the access codes of an examination whose candidates are Budi, in the groups "XI IPA 2" and "Olimpiade", and Citra, in none
+- **THEN** the code of Budi holds "Olimpiade" and "XI IPA 2", and that of Citra an empty list of groups
 
 #### Scenario: Link of a new code
 - **WHEN** an invigilator adds a candidate record to a published examination, and then replaces the access code of the entry
@@ -263,6 +267,13 @@ From the moment an entry with a completed attempt is given a score from elsewher
 - **WHEN** a ranked entry with a score report is given another score, and the kernel's log tells of the revised result before the kernel answers the request that gave the score
 - **THEN** until that answer the entry has no rank and no issued report, and within 60 seconds after it a rank, and a report that holds the new final score
 
+### Requirement: Each score from elsewhere kept
+An entry SHALL keep each score from elsewhere that a request gave it, with who gave it, when, and why where the request said so, and its record (`specs/platform/invigilation` "Record of an entry") SHALL list them. They SHALL go with the entry.
+
+#### Scenario: Score given twice before the attempt
+- **WHEN** an administrator gives an entry 350 for `SKD`, and a colleague's list then gives it 450 with the reason "Objection 14 upheld"
+- **THEN** the record of the entry lists both, each with its time and who gave it, the second with the reason
+
 ### Requirement: Score changed after the release
 A request that replaces a score from elsewhere that an entry whose results are released holds SHALL state its reason, of 1 to 2,000 characters, and SHALL be refused with 422 naming `reason` otherwise. The first score of such an entry, whose result awaited it, needs none.
 
@@ -337,6 +348,17 @@ On request, the assessment platform SHALL answer what a list would do, and chang
 #### Scenario: Somebody withdrawn in the list
 - **WHEN** a list names P001, whose entry was withdrawn, and P004, who is not entered
 - **THEN** P004 alone is entered, the entry of P001 is still withdrawn, and the answer says that 1 row names a withdrawn entry
+
+### Requirement: List taken as it was looked at
+The answer to what a list would change SHALL carry the entity tag of what it found of each candidate: that they were not entered, or the room, values, and scores of their entry. The list sent with that tag as `If-Match` SHALL be refused whole, with 412 and `precondition_failed`, where it finds otherwise, unless it changes nothing. A list without `If-Match` replaces what is there.
+
+#### Scenario: Score corrected since a list was looked at
+- **WHEN** an administrator asks what a list would change that gives P001, who holds 350 for `SKD`, the same 350, and P002 387, a colleague then corrects P001 to 450, and the administrator sends the list with the `If-Match` of the answer
+- **THEN** the assessment platform refuses with 412 and `precondition_failed`, P001 holds 450, and P002 what they held
+
+#### Scenario: List sent again after a lost answer
+- **WHEN** a list that was looked at is taken, and is sent again with the same `If-Match`
+- **THEN** the second answer says that every row changes nothing
 
 ### Requirement: Released scores changed by a list
 A list that replaces a score from elsewhere of entries whose results are released SHALL state one reason for all of them, of 1 to 2,000 characters, and SHALL be refused with 422 naming `reason` otherwise. The assessment platform SHALL compute the results of the entries it changes again within 1 minute, or within 5 minutes of the kernel's answering again.
@@ -536,7 +558,7 @@ A move SHALL name the attempt that the entry had when it was read, or none, and 
 - **THEN** the assessment platform refuses with 422, naming `/attempt` and `/attempt_open`
 
 ### Requirement: Move refused
-A move SHALL be refused, changing nothing, where the withdrawal would be for a cause other than an open attempt, with 409 and the code `entry_moved` where its reinstatement would be, with 409 and the code `examination_closed` where the other examination is closed, and with 409 and the code `entry_exists` where the candidate record has an entry in it.
+A move SHALL be refused, changing nothing, where the withdrawal would be for a cause other than an open attempt, with 409 and the code `entry_moved` where its reinstatement would be, with 409 and the code `examination_closed` where either examination is closed, and with 409 and the code `entry_exists` where the candidate record has an entry in it.
 
 #### Scenario: Entry waiting to be moved
 - **WHEN** an invigilator moves an entry that waits for admission with no attempt

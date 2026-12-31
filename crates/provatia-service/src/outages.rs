@@ -6,7 +6,9 @@
 //! nothing. The first note after more than 15 seconds without one ends an
 //! outage, which the service records in the transaction of the note. The
 //! service's time, the function `provatia_time` of its schema, is refused
-//! until that commits, so nothing is decided before.
+//! until that commits, so nothing is decided before. Where instances end
+//! soon after they start, one after the other, a gap of more than 6 seconds is
+//! an outage too, since each of them would otherwise cost up to 15.
 
 use std::panic::AssertUnwindSafe;
 use std::time::Duration;
@@ -31,6 +33,15 @@ const RETRY_INTERVAL: Duration = Duration::from_secs(1);
 /// The longest time between two notes that is no outage, which leaves room for
 /// a restart. Chosen, not measured.
 pub(crate) const LONGEST_GAP: Duration = Duration::from_secs(15);
+
+/// The longest time that an instance which serves leaves between two notes, one
+/// that failed among them: after more, no instance served as another starts.
+const LONGEST_SERVED: Duration = NOTE_INTERVAL.saturating_add(RETRY_INTERVAL);
+
+/// How long after an instance started with no other serving the next that does
+/// ends an outage, though the gap is no longer than [`LONGEST_GAP`]. Chosen, not
+/// measured.
+const RESTARTING: Duration = Duration::from_mins(5);
 
 /// How long after an outage an hour is one that whoever was interrupted runs
 /// into: a day, which leaves the end of an examination that is taken over
@@ -69,58 +80,73 @@ impl Outage {
 }
 
 /// Notes in `transaction` that an instance serves, and returns the outage that
-/// this ends, if one does, for the transaction to record.
+/// this ends, if one does, for the transaction to record. A database's clock
+/// that was set forward since the last note looks the same, and is one too.
+/// `starts` says that it is the instance's first.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn note(transaction: &mut PgConnection) -> Result<Option<Outage>, sqlx::Error> {
+pub async fn note(
+    transaction: &mut PgConnection,
+    starts: bool,
+) -> Result<Option<Outage>, sqlx::Error> {
     // The server ends a transaction that sends nothing for as long, so that an
     // instance that stands still in the midst of its note, the row locked,
     // keeps the others from theirs for no longer.
-    let served_until: Option<OffsetDateTime> = sqlx::query_scalar(
-        "SELECT serves_until
-         FROM serving, set_config('idle_in_transaction_session_timeout', $1, true)
-         FOR UPDATE OF serving",
-    )
-    .bind(format!("{}ms", NOTE_INTERVAL.as_millis()))
-    .fetch_one(&mut *transaction)
-    .await?;
+    let (served_until, restarted_at): (Option<OffsetDateTime>, Option<OffsetDateTime>) =
+        sqlx::query_as(
+            "SELECT serves_until, restarted_at
+             FROM serving, set_config('idle_in_transaction_session_timeout', $1, true)
+             FOR UPDATE OF serving",
+        )
+        .bind(format!("{}ms", NOTE_INTERVAL.as_millis()))
+        .fetch_one(&mut *transaction)
+        .await?;
     // Read once the row is locked, so that each note is later than the last.
-    let now: OffsetDateTime = sqlx::query_scalar(
-        "UPDATE serving SET serves_until = clock_timestamp() + $1 RETURNING serves_until - $1",
+    let (now, restarts_at): (OffsetDateTime, Option<OffsetDateTime>) = sqlx::query_as(
+        "UPDATE serving SET serves_until = clock_timestamp() + $1,
+                            restarted_at = CASE
+                                WHEN $2 AND clock_timestamp() + $1 - serves_until > $3
+                                THEN clock_timestamp() ELSE restarted_at END
+         RETURNING serves_until - $1, restarted_at",
     )
     .bind(LONGEST_GAP)
+    .bind(starts)
+    .bind(LONGEST_SERVED)
     .fetch_one(transaction)
     .await?;
+    let restarts_again =
+        restarts_at != restarted_at && restarted_at.is_some_and(|last| now < last + RESTARTING);
     Ok(served_until
-        .filter(|until| *until < now)
+        .filter(|until| *until < now || restarts_again)
         .map(|until| Outage {
             began_at: until - LONGEST_GAP,
             ended_at: now,
         }))
 }
 
-/// Has `note_once` note that this instance serves, and goes on for as long as
-/// the task returned is kept. It returns once the database holds the first
-/// note, so that whatever starts after it finds the service's time.
+/// Has `note_once` note that this instance serves, given whether it starts, and
+/// goes on for as long as the task returned is kept. It returns once the
+/// database holds the first note, so that whatever starts after it finds the
+/// service's time.
 ///
 /// # Errors
 ///
 /// Returns the database's error of the first note.
 pub async fn keep_noting<F>(
-    note_once: impl Fn() -> F + Send + 'static,
+    note_once: impl Fn(bool) -> F + Send + 'static,
 ) -> Result<Background, sqlx::Error>
 where
     F: Future<Output = Result<(), sqlx::Error>> + Send + 'static,
 {
-    unless_server_gone(note_once()).await?;
+    unless_server_gone(note_once(true)).await?;
     Ok(Background::start(async move {
         let mut wait = NOTE_INTERVAL;
         loop {
             tokio::time::sleep(wait).await;
             // A panic, which printed why, ends the note and not those after it.
-            let noted = AssertUnwindSafe(unless_server_gone(note_once()));
+            let noted = AssertUnwindSafe(unless_server_gone(note_once(false)));
             wait = match noted.catch_unwind().await {
                 Ok(Ok(())) => NOTE_INTERVAL,
                 Ok(Err(error)) => {

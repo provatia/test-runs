@@ -54,6 +54,8 @@ export interface Answer {
   state: SaveState;
   /** Whether the kernel refused the response last given. */
   isRefused?: boolean;
+  /** Whether a response was given, and not a state alone. */
+  hasResponse?: boolean;
   /** The versions not settled, in the order they were given. */
   versions: readonly Version[];
 }
@@ -169,10 +171,15 @@ export class SaveQueue {
     }
   }
 
-  /** What a snapshot with `item` on screen shows of the saves. */
+  /**
+   * What a snapshot with `item` on screen shows of the saves: of a state given
+   * alone, which is no answer of the candidate's, only that it was refused.
+   */
   shown(item: ItemKey | undefined) {
     const { answers } = this;
-    const waiting = answers.flatMap(({ versions }) => versions);
+    const waiting = answers
+      .flatMap(({ versions }) => versions)
+      .filter(({ save }) => !isStateAlone(save));
     const unsent = answers.filter(({ order, versions }) =>
       versions.some(({ save, isUnsent }) => isUnsent && save.order === order),
     );
@@ -180,7 +187,7 @@ export class SaveQueue {
     return {
       saves: Object.fromEntries(
         answers
-          .filter((answer) => answer.item === item)
+          .filter((answer) => answer.item === item && answer.hasResponse)
           .map(({ response, state }) => [response, state]),
       ),
       isHolding: waiting.length > 0,
@@ -469,11 +476,13 @@ export class SaveQueue {
   }
 
   /**
-   * Notes how far a save has come, if no later version of `answer` is given. A
-   * state given alone leaves a response before it refused.
+   * Notes that `answer` has a response, if `save` holds one, and how far the
+   * save has come, if no later version is given. A state given alone leaves a
+   * response before it refused.
    */
   #mark(answer: Answer, save: HeldSave, state: SaveState): void {
     const isState = isStateAlone(save);
+    answer.hasResponse ||= !isState;
     if (save.order === answer.order && !(isState && answer.isRefused)) {
       answer.state = state;
       answer.isRefused = !isState && state === "refused";

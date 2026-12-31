@@ -48,9 +48,11 @@ function microphoneAt(level: number): (level: number) => void {
 
 /** What `component` says beside the recording that goes on. */
 function told(component: Element): string {
-  const [, beside] =
-    component.shadowRoot?.querySelectorAll('[role="status"]') ?? [];
-  return beside?.textContent.trim() ?? "";
+  return (
+    component.shadowRoot
+      ?.querySelector('.left ~ [role="status"]')
+      ?.textContent.trim() ?? ""
+  );
 }
 
 /** player/rendering#Microphone that gives nothing */

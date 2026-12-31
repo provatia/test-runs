@@ -361,11 +361,9 @@ test("a refused response stays refused, with the constraints it breaks, once a s
     );
     kernel.refusal = undefined;
     controller.respond(FIRST_ITEM, RESPONSE, undefined, "second");
-    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
-    expect(kernel.received.at(-1)).toMatchObject({
-      responses: {},
-      states: { [RESPONSE]: "second" },
-    });
+    await expect
+      .poll(() => kernel.received.at(-1))
+      .toMatchObject({ responses: {}, states: { [RESPONSE]: "second" } });
     expect(controller.snapshot).toMatchObject({
       saves: { [RESPONSE]: "refused" },
       hasRefused: true,
@@ -376,20 +374,23 @@ test("a refused response stays refused, with the constraints it breaks, once a s
   }
 });
 
-test("a state refused alone is exposed as refused until a later one is saved", async () => {
+/** player/attempt-controller#State without a response, refused */
+test("a state refused alone is exposed as refused until a later one is saved, and never as a response", async () => {
   const kernel = new ScriptedKernel();
   const controller = await kernel.open(storeForEnvironment("state-refused"));
   try {
     kernel.refusal = ITEM_NOT_OPEN;
     controller.respond(FIRST_ITEM, RESPONSE, undefined, "first");
-    await firstSnapshot(controller, ({ hasRefused }) => hasRefused);
+    const { saves } = await firstSnapshot(
+      controller,
+      ({ hasRefused }) => hasRefused,
+    );
+    expect(saves).toEqual({});
     kernel.refusal = undefined;
     controller.respond(FIRST_ITEM, RESPONSE, undefined, "second");
-    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
-    expect(controller.snapshot).toMatchObject({
-      saves: { [RESPONSE]: "saved" },
-      hasRefused: false,
-    });
+    await firstSnapshot(controller, ({ hasRefused }) => !hasRefused);
+    await expect.poll(() => kernel.received).toHaveLength(2);
+    expect(controller.snapshot.saves).toEqual({});
   } finally {
     controller.close();
   }
@@ -565,6 +566,7 @@ async function answerBesideClosedPage(
   await firstSnapshot(closing, ({ saves }) => saves[RESPONSE] === "held");
   closing.close();
   await backOnline(kernel, other);
+  await expect.poll(() => kernel.received).toHaveLength(1);
   other.close();
   expect(kernel.received).toHaveLength(1);
 
@@ -613,10 +615,11 @@ async function holdStateOfSecondPage(
   first.respond(FIRST_ITEM, RESPONSE, CHOICE_B, "first");
   vi.advanceTimersByTime(1000);
   second.respond(FIRST_ITEM, RESPONSE, undefined, "second");
-  for (const page of [first, second]) {
-    await firstSnapshot(page, ({ saves }) => saves[RESPONSE] === "held");
-    page.close();
-  }
+  await expect
+    .poll(async () => (await store.list(first.snapshot.attempt)).saves)
+    .toHaveLength(2);
+  first.close();
+  second.close();
   kernel.online = true;
 }
 
@@ -631,12 +634,18 @@ test("an answer given offline in one page of a device is sent before the state t
       responses: { [RESPONSE]: CHOICE_B },
       states: { [RESPONSE]: "second" },
     });
-    await firstSnapshot(reopened, ({ isHolding }) => !isHolding);
-    expect(kernel.received).toMatchObject([
-      { responses: { [RESPONSE]: CHOICE_B }, states: { [RESPONSE]: "first" } },
-      { responses: {}, states: { [RESPONSE]: "second" } },
-    ]);
-    expect((await store.list(reopened.snapshot.attempt)).saves).toEqual([]);
+    await expect
+      .poll(() => kernel.received)
+      .toMatchObject([
+        {
+          responses: { [RESPONSE]: CHOICE_B },
+          states: { [RESPONSE]: "first" },
+        },
+        { responses: {}, states: { [RESPONSE]: "second" } },
+      ]);
+    await expect
+      .poll(async () => (await store.list(reopened.snapshot.attempt)).saves)
+      .toEqual([]);
   } finally {
     reopened.close();
   }
@@ -997,28 +1006,35 @@ test("the state an interaction reports is saved with its response, shown at once
 });
 
 /** player/attempt-controller#State without a response */
-test("a state given alone is sent without a response, and with the one before it that the kernel does not hold yet", async () => {
+/** player/attempt-controller#State without a response is no response held */
+test("a state given alone is sent without a response, and with the one before it that the kernel does not hold yet, and is told as no response of the candidate's", async () => {
   const kernel = new ScriptedKernel();
   const controller = await kernel.open(storeForEnvironment("state-alone"));
-  const saved = (points: number) =>
-    firstSnapshot(
-      controller,
-      ({ saves, states }) =>
-        saves[RESPONSE] === "saved" &&
-        states[RESPONSE] === `{"points":${String(points)}}`,
-    );
   try {
     const { responses } = controller.snapshot;
+    const told: unknown[] = [];
+    const unsubscribe = controller.subscribe(({ saves, isHolding }) => {
+      told.push([saves, isHolding]);
+    });
     controller.respond(FIRST_ITEM, RESPONSE, undefined, '{"points":0}');
     expect(controller.snapshot.responses).toEqual(responses);
-    await saved(0);
-    expect(kernel.received.at(-1)).toMatchObject({
-      responses: {},
-      states: { RESPONSE: '{"points":0}' },
-    });
+    await expect
+      .poll(() => kernel.received.at(-1))
+      .toMatchObject({
+        responses: {},
+        states: { RESPONSE: '{"points":0}' },
+      });
+    await expect
+      .poll(() => controller.snapshot.states)
+      .toHaveProperty(RESPONSE);
+    expect(told.length).toBeGreaterThan(0);
+    expect(new Set(told.map((each) => JSON.stringify(each)))).toEqual(
+      new Set(["[{},false]"]),
+    );
+    unsubscribe();
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B, '{"points":3}');
     controller.respond(FIRST_ITEM, RESPONSE, undefined, '{"points":4}');
-    await saved(4);
+    await firstSnapshot(controller, ({ saves }) => saves[RESPONSE] === "saved");
     expect(kernel.received.at(-1)).toMatchObject({
       responses: { RESPONSE: CHOICE_B },
       states: { RESPONSE: '{"points":4}' },

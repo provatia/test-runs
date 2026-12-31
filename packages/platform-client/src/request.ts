@@ -11,8 +11,8 @@ export type Answer<Value> =
       readonly value: Value;
       /**
        * The entity tag of what a change of the resource changes, which a
-       * `GET` and a `PATCH` of one answer with: the `ifMatch` of its next
-       * change.
+       * `GET` and a `PATCH` of one answer with, and a list that is looked at:
+       * the `ifMatch` of its next change.
        */
       readonly tag?: string;
     }

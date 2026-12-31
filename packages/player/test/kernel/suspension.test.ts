@@ -47,7 +47,9 @@ test("while a client suspends the attempt, the player shows it suspended, record
   element.addEventListener(ResponseChangedEvent.type, (event) => {
     reported.push(event);
   });
-  await userEvent.click(choice);
+  expect(choice.getAttribute("aria-disabled")).toBe("true");
+  // The pointer presses it all the same, which Playwright would wait with.
+  await userEvent.click(choice, { force: true });
   expect(choice.checked).toBe(false);
   expect(reported).toEqual([]);
 
@@ -61,6 +63,7 @@ test("while a client suspends the attempt, the player shows it suspended, record
     "Which planet is known as the red planet?",
   );
   expect((resumed as HTMLInputElement).checked).toBe(false);
+  expect(resumed.getAttribute("aria-disabled")).toBeNull();
   expect(
     requests().filter(
       ({ method, url }) => method === "POST" && url.endsWith("/responses"),

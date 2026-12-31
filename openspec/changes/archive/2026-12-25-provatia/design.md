@@ -148,7 +148,7 @@ The kernel may carry out an act of which the platform hears nothing more. The cl
 
 #### Events and audit records are two tables of rows that nothing changes
 
-An event tells a client that a state changed. An audit record tells an administrator who asked for what, refusals and sign-ins included. Both name people by identifier alone, so an erasure leaves each row as it was, and nothing that says whose identifier it held.
+An event tells a client that a state changed. An audit record tells an administrator who asked for what, refusals and sign-ins included. Both name people by identifier alone, so an erasure leaves each row as it was, and nothing that says whose identifier it held. A change of an examination, or of a candidate's additional time, names its fields, and tells the times, numbers, and choices among them, since who moved an end is asked with from when to when. A text is named alone, as a title may hold a person's name.
 
 *Alternative: one table.* Every client that reads events would read who signed in, and what was refused.
 
@@ -222,6 +222,8 @@ A selection draws each item as likely as any other, so an author who wants fewer
 Each instance notes in the database every 5 seconds that it serves, and the first note after a gap records it (`specs/kernel/outages`). The database holds the last note, so that a restored backup tells how long it was away. The assessment platform keeps notes of its own (`specs/platform/outages`): while it alone is away, attempts go on, and those it would have let in lose the time.
 
 *Alternative: staff give everyone more time.* They cannot give it to whoever's time was up meanwhile, whose attempt the first instance to come back completes.
+
+*Alternative: an instance that served all along tells by its own clock that the database's was set forward, and leaves the ends.* Where the step is the mistake, they come early by it and complete attempts that nobody can open again, while an end that moved can be set back.
 
 #### A break is a suspension that its candidate starts and ends
 
@@ -482,7 +484,7 @@ Until then its marker changes it: the new mark is a row of its own, and the one 
 
 #### No answer tells a marker whether two marks agree
 
-A marker who learned it could try one value after another until theirs does. A mark is therefore answered without where its response stands, and one that awaits an adjudicator counts as marked to those who gave its two marks.
+A marker who learned it could try one value after another until theirs does. A mark is therefore answered without where its response stands, and one that awaits an adjudicator counts as marked to those who gave its two marks. A third marker who takes the response is the one exception: neither mark can be changed any more, so its marker may conclude that the two differ, and has no other value to try.
 
 *Alternative: say the state once the response is settled.* That it is not said would tell the same.
 
@@ -518,9 +520,13 @@ An engine hears of a stage once all of it is answered, so an attempt that ends w
 
 *Alternative: parameters fitted from the cohort.* They need a cohort far larger than a simulation has, and the owners do not publish how they fit theirs.
 
+*Alternative: an annulled question counts as answered right.* Its points are lifted alike for everyone, but an ability is not: it rises the more, the harder the question and the weaker the candidate, on an answer that says nothing of either.
+
+*Alternative: a part of the points counts as wrong, or as right.* Either makes one answer of two that the author valued apart. A model of partial credit has other parameters, which no owner of a simulated programme names.
+
 #### A cohort score counts only with the computation of everybody's
 
-A score over the cohort compares with the scores of the same computation and with no other. So from the moment another is due, as after a corrected key, none of those written before counts, though the kernel still holds them (`specs/platform/cohort-scoring` "Cohort scores that count no more").
+A score over the cohort compares with the scores of the same computation and with no other. So from the moment another is due, as after a corrected key, none of those written before counts, though the kernel still holds them (`specs/platform/cohort-scoring` "Cohort scores that count no more"). What the test makes of one counts no more either, which the platform reads from the rules in the test's document: the kernel names what rests on a score that is awaited, and does not know that one it holds is due again.
 
 *Alternative: take the scores back in the kernel.* An external score can be replaced there and not taken back, and a request for each attempt, which may fail half-way, would say what one row says of the examination.
 
@@ -534,7 +540,7 @@ A candidate cancels on the score they read. A wrong key makes that score wrong, 
 
 #### The scale of the first release stands
 
-Once a result is released, a score that staff correct or give changes the cohort score of its own candidate alone, by the means and spreads of the last computation, which the examination keeps (`specs/platform/cohort-scoring` "Scale of the first release"). One interview put right would otherwise move the score, the rank, and the report of everybody by an amount that says nothing of them. A rescoring changes the points of many for one reason, and computes a new scale.
+Once a result is released, a score that staff correct or give changes the cohort score of its own candidate alone, by the means and spreads of the last computation, which the examination keeps (`specs/platform/cohort-scoring` "Scale of the first release"). One interview put right would otherwise move the score, the rank, and the report of everybody by an amount that says nothing of them. A rescoring changes the points of many for one reason, and computes a new scale. Whoever then lacks the score that it is computed from, is not released, and has no cohort score yet waits alone: to have everybody wait would take released scores back, and withdraw their reports, for one interview that is missing. Where the last scale counted the one who lacks it, a scale without them would move everybody else's score as surely, so a new one is refused until staff give the score or withdraw the entry.
 
 *Alternative: a new scale with each change.* Two reports of one candidate would differ though nothing of theirs was put right, and each change would hold back the results of all until it is computed.
 
@@ -543,6 +549,20 @@ Once a result is released, a score that staff correct or give changes the cohort
 Where a section has a least score of its own, its candidates read that section's score, whatever else the author shows them, and each score with a least one says it, before the test and beside the result (`specs/platform/test-assembly` "Least score that candidates read"). "75 of 100, Passed: No" beside another's "60 of 100, Passed: Yes" reads as an error otherwise, and nobody whom the candidate asks could explain it.
 
 *Alternative: name the section that failed the test, and no score of it.* The candidate would learn that a mark was missed, and neither which nor by how much.
+
+#### A correction is told from the revisions of the result
+
+Whether a released result was corrected, and when, is read from the kernel's revisions as its candidate reads it, and only where the last is later than the release: a mark, a score given, a rescoring, and a cohort score each end in one. The lookup of a withdrawn score report says that a newer one is issued, not its number, since whoever holds the first may be nobody the candidate would show the second.
+
+*Alternative: each of these changes stores that it corrected a released result.* Each would have to know which outcomes candidates read, and one that forgot would leave a candidate with the score they read first.
+
+#### A correction is offered to the next examination, and never taken by itself
+
+A draft names what a rescoring corrected in another examination that shares its questions, and its page gives it a version of the test that holds that (`specs/platform/staff-interface/examinations` "Corrected questions before the publication"). An assembled test then takes the latest version of each question for which none was chosen, as every change of it does. A question that was changed and used to rescore nothing is not named, since most changes correct nothing. Another examination like one begins with the latest version of the test, and says so.
+
+*Alternative: a draft offers the latest version of its test, whichever that is, until its publication.* A coordinator who read the paper through would publish another than the one they had read.
+
+*Alternative: refuse the publication of a version with a question corrected elsewhere.* An examination that is to be the same as another's, as a make-up under the same rules, could not be held.
 
 #### No result counts while its examination is rescored
 

@@ -12,7 +12,6 @@ use super::authentication::Candidate;
 use super::changes::{Change, ItemPath, SavedResponses, record};
 use crate::api::body::Members;
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems};
-use crate::attempts::rejections::{Input, input_rejected};
 use crate::content::cache::ContentCache;
 use crate::id::AttemptId;
 use crate::timestamps::timestamp;
@@ -104,15 +103,9 @@ pub(crate) async fn comment(
         item,
         change,
         |attempt, item, at| {
-            attempt
-                .session
-                .comment(
-                    &attempt.record.content,
-                    timestamp(at),
-                    item,
-                    &request.comment,
-                )
-                .map_err(|rejection| input_rejected(Input::Save(item), &rejection))
+            attempt.change_item(item, |session, content| {
+                session.comment(content, timestamp(at), item, &request.comment)
+            })
         },
     )
     .await?;

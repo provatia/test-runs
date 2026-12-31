@@ -16,8 +16,8 @@ import type {
   EntryRecord,
   ExaminationInFull,
   ExaminationOfQuestion,
+  GivenMark,
   Group,
-  LastMark,
   ListedContent,
   ListedExamination,
   MarkersCompared,
@@ -44,6 +44,7 @@ import type {
 } from "@provatia/platform-client";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 
+import { NO_RESULT } from "../release-counts.ts";
 import {
   CIVIL_SERVICE,
   ENGLISH_FOR_GUIDES,
@@ -126,7 +127,7 @@ export const INVIGILATOR: Me = {
 export const MARKER: Me = {
   ...ADMINISTRATOR,
   roles: ["marker"],
-  scopes: ["marks:read", "marks:write"],
+  scopes: ["marks:write"],
 };
 
 /** The candidates, one with a name that needs two lines. */
@@ -173,7 +174,7 @@ export const GROUPS: readonly Group[] = [
 }));
 
 /** The test the examinations are of. */
-const TEST: Test = {
+export const TEST: Test = {
   id: identifier("tst", 1),
   title: "Physics",
   version: 3,
@@ -297,15 +298,20 @@ export const DRAFT: ExaminationInFull = {
   entries_waiting: 0,
   rooms: [],
   without_room: { entries: 5, without_attempt: 5 },
+  latest_test_version: OPEN.test_version,
   shared_items: [
     {
       examination: OPEN.id,
       title: OPEN.title,
+      opens_at: OPEN.opens_at,
       same_test: false,
       items: 2,
       titles: ["Pendulum", "Free fall"],
       annulled: 1,
       annulled_titles: ["Pendulum"],
+      corrected_items: [
+        { item: identifier("itm", 1), version: 2, title: "Free fall" },
+      ],
     },
   ],
 };
@@ -332,6 +338,7 @@ export const PRACTICE: ExaminationInFull = {
   id: identifier("exm", 4),
   title: "Practice test",
   admitted_by: "automatic",
+  results_released: "at_completion",
   opens_at: "2026-11-01T02:00:00Z",
   closes_at: "2027-05-31T10:00:00Z",
   entries_waiting: 0,
@@ -1060,17 +1067,11 @@ const CHANGES: readonly RescoringChange[] = RESULTS.slice(0, 3).map(
 
 /** What a release would release. */
 export const RELEASE: ReleaseCounts = {
+  ...NO_RESULT,
   not_final: 1,
   releasable: 3,
   releasable_entries: ENTRIES.slice(0, 3).map(({ id }) => id),
-  releasable_with_incidents: [],
-  released: 0,
   results: 5,
-  not_rescored: 0,
-  keys_to_check: [],
-  keys_unchecked: [],
-  keys_counted: true,
-  wrong_options_lead: false,
   corrected_content: [
     { id: ITEM.id, kind: "item", title: ITEM.title, annulled: true },
   ],
@@ -1144,13 +1145,25 @@ const RESPONSES = {
 };
 
 /** The mark that the marker gave last. */
-const LAST_MARK: LastMark = {
+const LAST_MARK: GivenMark = {
   response: identifier("rsp", 2),
   item: "sky",
   number: 12,
   title: "Why the sky is blue",
   values: { SCORE: 3 },
+  marked_at: "2027-01-11T02:18:00Z",
 };
+
+/** Those the marker gave, the last first. */
+const OWN_MARKS: readonly GivenMark[] = [
+  LAST_MARK,
+  {
+    ...LAST_MARK,
+    response: identifier("rsp", 1),
+    values: { SCORE: 5 },
+    marked_at: "2027-01-10T09:36:00Z",
+  },
+];
 
 /** The response taken. */
 export const TAKEN: TakenResponse = {
@@ -1199,6 +1212,7 @@ export const RESULT: ResultOfOneAttempt = {
       given: [],
       changed: [],
       annulled: [],
+      rescorings: [],
     },
   ],
   items: [
@@ -1267,7 +1281,6 @@ const PROGRESS: MarkingProgress = {
       },
     },
   ],
-  last_mark: LAST_MARK,
 };
 
 /** The markers of its essay beside each other. */
@@ -1278,7 +1291,7 @@ const COMPARED: MarkersCompared = {
       item: "sky",
       title: "Why the sky is blue",
       number: 12,
-      means: { SCORE: 3.24 },
+      means: { SCORE: 3.8 },
       markers: [
         {
           marker: identifier("stf", 1),
@@ -1300,12 +1313,13 @@ const COMPARED: MarkersCompared = {
 };
 
 /** The access codes of the entries. */
-const CODES: readonly DisclosedAccessCode[] = ENTRIES.map(
+export const CODES: readonly DisclosedAccessCode[] = ENTRIES.map(
   ({ id, name = "", reference = "", room }, index) => ({
     entry: id,
     name,
     reference,
     room,
+    groups: GROUPS.slice(index % 2, (index % 2) + 1).map((group) => group.name),
     access_code: `7K3M9QX2T4H${String(index)}`,
     entry_url: `https://platform.example/candidate/#7K3M9QX2T4H${String(index)}`,
     has_photo: false,
@@ -1360,6 +1374,7 @@ export const MARKERS = {
 /** What staff did. */
 const AUDITED: readonly AuditRecord[] = (
   [
+    ["examination.update", OPEN.id],
     ["examination.publish", OPEN.id],
     ["group.update", GROUPS[0]?.id],
     ["staff.change_email_address", MEMBERS[1]?.id],
@@ -1370,6 +1385,18 @@ const AUDITED: readonly AuditRecord[] = (
   resource,
   actor: ADMINISTRATOR.id,
   recorded_at: `2027-01-11T01:${String(50 - index * 7)}:00Z`,
+  ...(action === "examination.update"
+    ? {
+        changes: [
+          {
+            field: "/ends_at",
+            before: "2027-01-11T03:00:00Z",
+            after: "2027-01-11T03:30:00Z",
+          },
+          { field: "/title" },
+        ],
+      }
+    : {}),
 }));
 
 /** The addresses of each of `resources`, answered with it. */
@@ -1461,6 +1488,7 @@ function ofExamination(id: string): Answers {
     [`${at}/report`]: ({ searchParams }: URL) =>
       reportIn(searchParams.get("room")),
     [`${at}/marking-progress`]: PROGRESS,
+    [`${at}/own-marks`]: page(OWN_MARKS),
     [`${at}/markers`]: { markers: [] },
     [`${at}/markers/comparison`]: COMPARED,
     [`${at}/results`]: page(RESULTS),
@@ -1522,6 +1550,9 @@ export const ORGANIZATION: Answers = {
       title: CLOSED.title,
       responses: PROGRESS.items[0]?.responses,
     },
+  ]),
+  "GET /v1/examinations-marked": page([
+    { id: PRACTICE.id, title: PRACTICE.title },
   ]),
   ...each("/v1/examinations", EXAMINATIONS),
   ...ofExamination(OPEN.id),

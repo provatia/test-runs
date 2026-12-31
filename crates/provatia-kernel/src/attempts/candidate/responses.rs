@@ -23,7 +23,6 @@ use super::changes::{
 use crate::api::body::{self, Members};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid};
 use crate::attempts::interaction_states::{self, MAX_STATE_BYTES};
-use crate::attempts::rejections::{Input, input_rejected};
 use crate::attempts::session::AttemptSession;
 use crate::content::cache::ContentCache;
 use crate::id::AttemptId;
@@ -205,15 +204,9 @@ pub(crate) async fn play(
         item,
         change,
         |attempt, item, at| {
-            attempt
-                .session
-                .play(
-                    &attempt.record.content,
-                    timestamp(at),
-                    item,
-                    &request.response,
-                )
-                .map_err(|rejection| input_rejected(Input::Save(item), &rejection))
+            attempt.change_item(item, |session, content| {
+                session.play(content, timestamp(at), item, &request.response)
+            })
         },
     )
     .await?;
@@ -237,10 +230,9 @@ fn apply_save(
         Some(states) => decode_states(content.item(), states)?,
         None => BTreeMap::new(),
     };
-    attempt
-        .session
-        .respond(&attempt.record.content, timestamp(at), item, responses)
-        .map_err(|rejection| input_rejected(Input::Save(item), &rejection))?;
+    attempt.change_item(item, |session, content| {
+        session.respond(content, timestamp(at), item, responses)
+    })?;
     attempt.report_states(item_index(attempt, item)?, states)
 }
 

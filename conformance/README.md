@@ -413,6 +413,8 @@ A fixture counts at the lowest level that requires every feature it carries, and
 
 CI writes both reports of Provatia's own, and fails unless every fixture passed. That is not the whole of the Advanced level, which Provatia does not claim: the level requires `I-19`, the shared interaction vocabulary, in full, and the player leaves out what [Shared vocabulary](../docs/player.md#shared-vocabulary) names, each with its reason. No fixture asks for it, nor for the labels of choices, such as those of `qti-labels-upper-alpha`.
 
+Nor does Provatia do what section 3 of the guide asks of every certified application, "to ignore or remove the unsupported data": it refuses a package with a part that it does not support whole, with the file and the reason, since a question without that part would be another question.
+
 `S-0`, which the Basic level requires, counts at the Advanced one, since a section document reaches a session through a reference, `S-9`. `P-7`, which the Advanced level requires, counts at none, since the fields of its metadata are elective, `M-1` to `M-10`.
 
 No fixture asks for what the information model leaves open: the direction of a slider whose `reverse` is true, "a hint to rendering systems" (5.134.6); the refusal of a file that an upload interaction does not name among "The expected set of mime-types" (5.165.1); and that a section draws its items at random, of which `select`, "The number of child elements to be selected" (5.129.1), says nothing. Nor for what the best practices guide leaves open: that a test whose draw a vendor's algorithm makes is refused, where "A delivery engine [...] should ignore the qti-selection entirely" (4.5.1, INT-132); and the words of the "clue to the student" that time counts (4.3).

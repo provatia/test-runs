@@ -8,16 +8,16 @@ use std::collections::BTreeMap;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
     AttemptId, AttemptResult, Client, ContentDescription, ItemId, QtiIdentifier, QtiValue,
-    RequestError, RevisionChange,
+    RequestError, RevisionChange, ScoredItem,
 };
 use serde::Serialize;
-use serde::de::IgnoredAny;
 use serde_json::Value;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::annulments::{self, AnnulledItem};
 use super::candidate::outcomes_for_candidates;
+use super::rescored_versions::RescoringOfResult;
 use crate::cohort_scoring;
 use crate::content::outcome_labels::label_of;
 use crate::kernel::REQUESTS_AT_ONCE;
@@ -30,7 +30,7 @@ provatia_api::named_values! {
         Completion = "completion",
         /// The marks of a response settled it.
         Mark = "mark",
-        /// An administrator corrected a score of a settled response.
+        /// A score of a settled response was corrected.
         Correction = "correction",
         /// A score from outside the test was given.
         OutcomeGiven = "outcome_given",
@@ -72,6 +72,9 @@ pub(crate) struct Revision {
     changed: Vec<OutcomeChange>,
     /// Each question annulled that the candidate has the points of since.
     annulled: Vec<AnnulledItem>,
+    /// Each rescoring that put another version of a question or of the test in
+    /// place, of one that is `rescored`.
+    rescorings: Vec<RescoringOfResult>,
 }
 
 /// An outcome of the test before and after a change of a result.
@@ -98,28 +101,61 @@ pub(super) struct OutcomeChange {
 /// counts as 0 until it is given.
 type Held<'r> = BTreeMap<&'r QtiIdentifier, &'r QtiValue>;
 
-/// The revisions before `current`, the current result of `attempt`, in order.
-pub(super) async fn read_earlier<Items>(
+/// The revisions of the result of `attempt` before the one numbered `end`, in
+/// order.
+pub(super) async fn read_before(
     client: &Client,
     attempt: &AttemptId,
-    current: &AttemptResult<Items>,
-) -> Result<Vec<AttemptResult<IgnoredAny>>, RequestError> {
-    stream::iter(1..current.revision)
+    end: u32,
+) -> Result<Vec<AttemptResult<Vec<ScoredItem>>>, RequestError> {
+    stream::iter(1..end)
         .map(|number| client.get_result_revision(attempt, number))
         .buffered(REQUESTS_AT_ONCE)
         .try_collect()
         .await
 }
 
+/// When one of `revisions`, those of a result in order, last gave an outcome
+/// that candidates read, in `read`, another value than the one it held, after
+/// `since`; `None` where none did. A value that takes the place of an awaited
+/// score corrects nothing.
+pub(super) fn last_correction(
+    revisions: &[AttemptResult<Vec<ScoredItem>>],
+    read: &[(QtiIdentifier, Option<String>)],
+    since: OffsetDateTime,
+) -> Option<OffsetDateTime> {
+    let mut stood = Held::new();
+    let mut corrected = None;
+    for revision in revisions {
+        let now = held(revision);
+        for (outcome, _) in read {
+            if revision.unsettled_outcomes.contains(outcome) {
+                continue;
+            }
+            let after = now.get(outcome).copied();
+            let before = match after {
+                Some(value) => stood.insert(outcome, value),
+                None => stood.remove(outcome),
+            };
+            if before.is_some() && before != after && revision.revised_at > since {
+                corrected = Some(revision.revised_at);
+            }
+        }
+    }
+    corrected
+}
+
 /// Every revision of `current`, a result of the test `described` describes,
 /// whose earlier ones are `earlier`, in order, with those of `annulments`, the
-/// questions annulled in its examination, that each is the first to hold.
+/// questions annulled in its examination, that each is the first to hold, and
+/// with `rescorings`, those that each took in, by its number.
 pub(super) fn list<Items>(
-    earlier: &[AttemptResult<IgnoredAny>],
-    current: &AttemptResult<Items>,
+    (earlier, current): (&[AttemptResult<Vec<ScoredItem>>], &AttemptResult<Items>),
     described: &ContentDescription,
     annulments: &[AnnulledItem],
+    mut rescorings: BTreeMap<u32, Vec<RescoringOfResult>>,
 ) -> Vec<Revision> {
+    let mut taken_in = |number| rescorings.remove(&number).unwrap_or_default();
     let read = outcomes_for_candidates(described);
     let mut before = Held::new();
     let mut annulled: &[ItemId] = &[];
@@ -128,6 +164,7 @@ pub(super) fn list<Items>(
         let after = held(result);
         revisions.push(Revision {
             annulled: annulments::first_held(annulments, result, annulled),
+            rescorings: taken_in(result.revision),
             ..revision(result, (&before, &after), &read, described)
         });
         before = after;
@@ -135,6 +172,7 @@ pub(super) fn list<Items>(
     }
     revisions.push(Revision {
         annulled: annulments::first_held(annulments, current, annulled),
+        rescorings: taken_in(current.revision),
         ..revision(current, (&before, &held(current)), &read, described)
     });
     revisions
@@ -172,6 +210,7 @@ fn revision<Items>(
         given: Vec::new(),
         changed: Vec::new(),
         annulled: Vec::new(),
+        rescorings: Vec::new(),
     };
     match &result.change {
         None => {

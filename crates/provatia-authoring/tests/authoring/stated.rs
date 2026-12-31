@@ -5,7 +5,7 @@ use std::fmt::Debug;
 
 use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
-use provatia_api::{InvalidField, text::trimmed};
+use provatia_api::{InvalidField, text};
 use provatia_authoring::questions::gaps::{Filled, TypedGap};
 use provatia_authoring::questions::typed::Accepted;
 use provatia_authoring::questions::{Answers, Question};
@@ -196,9 +196,11 @@ async fn an_accepted_text_is_kept_as_a_reader_sees_it() {
 /// platform/questions#Apostrophe of a word processor
 /// platform/questions#Range of years
 /// platform/questions#Title in quotation marks
+/// platform/questions#Hyphen that a telephone types as a dash
+/// platform/questions#Backtick for an apostrophe
 #[tokio::test]
-async fn a_text_is_accepted_as_a_keyboard_types_it_and_as_a_word_processor_writes_it() {
-    let cases: [(&str, &[&str], &str); 13] = [
+async fn a_text_is_accepted_with_any_dash_and_apostrophe_and_as_a_word_processor_writes_it() {
+    let cases: [(&str, &[&str], &str); 20] = [
         ("Al-Qur’an", &["Al-Qur'an", "AL-QUR’AN"], "Al-Quran"),
         ("Isra' Mi'raj", &["Isra’ Mi’raj"], "Isra Miraj"),
         ("‘Isya’", &["'Isya'", "’Isya’"], "Isya"),
@@ -209,9 +211,47 @@ async fn a_text_is_accepted_as_a_keyboard_types_it_and_as_a_word_processor_write
         ("(\"'Aku'\")", &["(“‘Aku’”)"], "(“Aku”)"),
         ("dan…", &["dan..."], "dan"),
         ("dan...", &["dan…"], "dan.."),
-        ("1945–1949", &["1945-1949"], "1945—1949"),
-        ("Qur’an – 1945", &["Qur'an - 1945", "Qur’an - 1945"], "-"),
+        (
+            "1945–1949",
+            &["1945-1949", "1945—1949", "1945−1949"],
+            "19451949",
+        ),
+        (
+            "anak-anak",
+            &[
+                "anak–anak",
+                "Anak—anak",
+                "anak‑anak",
+                "anak‐anak",
+                "anak−anak",
+            ],
+            "anak - anak",
+        ),
+        (
+            "Jum'at",
+            &["Jum`at", "Jumʼat", "Jum´at", "Jum‘at", "Jumʿat", "Jum＇at"],
+            "Jum\"at",
+        ),
+        ("Jum`at", &["Jum'at", "Jum’at", "Jum´at"], "Jumat"),
+        (
+            "Qur’an – 1945",
+            &[
+                "Qur'an - 1945",
+                "Qur’an - 1945",
+                "Qur’an — 1945",
+                "Qur`an - 1945",
+            ],
+            "-",
+        ),
+        (
+            "Al-Qur'an - 1945",
+            &["Al-Qur'an – 1945", "Al-Qur’an — 1945", "Al–Qur’an – 1945"],
+            "Al-Qur'an 1945",
+        ),
+        ("5-3", &["5–3"], "5 - 3"),
+        ("10", &[" 10 "], "10-5"),
         ("`ls`", &["`LS`"], "'ls'"),
+        ("'ls' -a", &["‘ls’ –a"], "`ls` -a"),
     ];
     for (stated, typed, other) in cases {
         let question = accepting(&[stated]).await;
@@ -246,16 +286,10 @@ async fn an_answer_that_one_before_it_accepts_is_not_kept() {
         "hue\u{301}",
         "1945-1949",
         "1945–1949",
+        "1945—1949",
     ];
     let question = accepting(&texts).await;
-    let kept = [
-        "Mars",
-        "Al-Qur’an",
-        "Straße",
-        "Hué",
-        "1945-1949",
-        "1945–1949",
-    ];
+    let kept = ["Mars", "Al-Qur’an", "Straße", "Hué", "1945-1949"];
     let kept = Accepted::Text(kept.map(str::to_owned).to_vec());
     assert_eq!(accepted(&question.answers), &kept);
 
@@ -274,9 +308,24 @@ async fn an_answer_that_one_before_it_accepts_is_not_kept() {
 #[test]
 fn what_shows_nothing_in_a_name_shows_nothing_in_an_answer() {
     for character in (' '..=char::MAX).filter(|character| !character.is_control()) {
-        let written = format!("م{character}");
-        let shows_nothing = [trimmed(&written), &as_seen(&written)].map(|text| text == "م");
-        assert_eq!(shows_nothing[0], shows_nothing[1], "{character:?}");
+        for (before, after) in [("م", ""), ("A", "A")] {
+            let written = format!("{before}{character}{after}");
+            let bare = format!("{before}{after}");
+            let shows_nothing =
+                [text::as_seen(&written), as_seen(&written)].map(|seen| seen == bare);
+            let directs = matches!(
+                character,
+                '\u{61C}'
+                    | '\u{200E}'
+                    | '\u{200F}'
+                    | '\u{202A}'..='\u{202E}'
+                    | '\u{2066}'..='\u{2069}'
+            );
+            // A mark of direction stays within a name.
+            if !directs || after.is_empty() {
+                assert_eq!(shows_nothing[0], shows_nothing[1], "{written:?}");
+            }
+        }
     }
 }
 

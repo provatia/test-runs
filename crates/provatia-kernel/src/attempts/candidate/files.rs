@@ -25,7 +25,7 @@ use super::changes::{Change, ItemPath, SavedResponses, applies, record};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid};
 use crate::attempts::AttemptState;
 use crate::attempts::files::{self, NewFile};
-use crate::attempts::rejections::{Input, input_rejected, suspended};
+use crate::attempts::rejections::suspended;
 use crate::attempts::session::{AttemptSession, begin_reading};
 use crate::attempts::trail::TrailKind;
 use crate::content::assets::{self, UploadRoom, declared_media_type};
@@ -247,22 +247,18 @@ async fn receive(
 ) -> Result<SavedResponses, ApiError> {
     let (media_type, mime_type) = declared_type(headers)?;
     provatia_api::require_length(body, MAX_FILE_BYTES)?;
-    let file = FileId::generate();
+    // A marker reads it, and is not to learn when the candidate answered.
+    let file = FileId::random();
     let value = VariableValue::Single(Single::File(File {
         reference: file.to_string(),
         media_type: mime_type,
         name: upload.name.clone(),
     }));
     let respond = |attempt: &mut AttemptSession<HeldKeys>, item: &ItemKey, at: OffsetDateTime| {
-        attempt
-            .session
-            .respond(
-                &attempt.record.content,
-                timestamp(at),
-                item,
-                BTreeMap::from([(upload.response.clone(), value.clone())]),
-            )
-            .map_err(|rejection| input_rejected(Input::Save(item), &rejection))
+        attempt.change_item(item, |session, content| {
+            let response = BTreeMap::from([(upload.response.clone(), value.clone())]);
+            session.respond(content, timestamp(at), item, response)
+        })
     };
     let mut change = Change {
         save: &upload.save,

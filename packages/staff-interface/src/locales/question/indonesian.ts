@@ -482,23 +482,29 @@ export const INDONESIAN: typeof ENGLISH = {
     fromSpreadsheet:
       "Dari spreadsheet, setiap baris berisi satu soal, pilihannya, huruf jawaban yang benar, dan pembahasannya jika ada.",
     exampleOfSeveral:
-      'Jika beberapa pilihan benar, sebutkan semuanya, misalnya "Jawaban: A, C".',
+      "Jika beberapa pilihan benar, sebutkan semuanya, misalnya \u201cJawaban: A, C\u201d.",
     exampleOfStatements:
       "Sebagai ganti baris jawabannya, tabel boleh diberi tanda centang di kolom yang benar untuk setiap pernyataan.",
     exampleOfExplanation:
       "Pembahasan boleh tidak ada, boleh sebelum jawaban, dan boleh beberapa baris. Pembahasan berakhir di nomor berikutnya, atau di baris kosong jika soalnya tidak bernomor.",
     exampleOfKeys:
-      'Kuncinya boleh juga ditulis bersama setelah semua soal, masing-masing dengan nomor soalnya, misalnya "Kunci: 1. B 2. A".',
+      "Kuncinya boleh juga ditulis bersama setelah semua soal, masing-masing dengan nomor soalnya, misalnya \u201cKunci: 1. B 2. A\u201d.",
     ownPoints: (least, most) =>
       `Di subbagian ini tiap pilihan punya poinnya sendiri, dari ${shown(least)} sampai ${shown(most)}.`,
     scoresOtherwise: (must) =>
       `Penskorannya lain dari subbagiannya: ${must}. Ubah baris jawabannya di atas, atau keluarkan soalnya`,
     exampleOfPoints:
-      'Jika setiap pilihan punya poinnya sendiri, akhiri dengan baris seperti "Jawaban: A5 B4 C3".',
+      "Jika setiap pilihan punya poinnya sendiri, akhiri dengan baris seperti \u201cJawaban: A5 B4 C3\u201d.",
     exampleOfEssay:
-      'Soal tanpa pilihan menjadi esai. Tulis contoh jawabannya sebagai ganti hurufnya, misalnya "Jawaban: Debunya mengandung oksida besi." Hanya penilai yang membacanya.',
+      "Soal tanpa pilihan menjadi esai. Tulis contoh jawabannya sebagai ganti hurufnya, misalnya \u201cJawaban: Debunya mengandung oksida besi.\u201d Hanya penilai yang membacanya.",
     points: "Poin per soal",
-    marks: { picture: "[gambar]", formula: "[rumus]", table: "[tabel]" },
+    marks: {
+      picture: "[gambar]",
+      formula: "[rumus]",
+      table: "[tabel]",
+      strike: "coret",
+      color: "warna",
+    },
     found: (count) => `${String(count)} soal ditemukan`,
     asSeen: "Seperti yang dilihat peserta.",
     numbered: (number) => `Soal ${String(number)}`,
@@ -524,6 +530,10 @@ export const INDONESIAN: typeof ENGLISH = {
       picture: "Ada gambar yang tidak ikut",
       formula: "Ada rumus yang menjadi teks biasa",
       table: "Ada tabel yang tidak ikut",
+      strike: "Ada coretan yang tidak ikut",
+      color: "Ada warna atau stabilo yang tidak ikut",
+      look: "Kata yang tebal, miring, atau bergaris bawah menjadi biasa",
+      marked: "Tidak terlihat kata mana yang ditandai setiap huruf",
     },
     losses: "Tersimpan tanpa sebagian isinya",
     lossesPurpose:

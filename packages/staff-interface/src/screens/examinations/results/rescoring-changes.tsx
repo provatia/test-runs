@@ -144,8 +144,8 @@ export function RescoringChanges({ id }: { readonly id: string }): ReactNode {
   const cause = ({ kind, title, version, reason, ...asked }: RescoredWith) => {
     const time = shownMoment(asked.asked_at, language);
     return version === undefined
-      ? words.changed.annulled(title, reason ?? "", time, asked.asked_by)
-      : words.changed.by[kind](title, version, time, asked.asked_by);
+      ? words.changed.annulled(title, reason, time, asked.asked_by)
+      : words.changed.by[kind](title, version, reason, time, asked.asked_by);
   };
   const number = new Intl.NumberFormat(language);
   const became = ({ before, after }: Score) =>

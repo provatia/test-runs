@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::Path;
 use axum::extract::rejection::PathRejection;
@@ -17,6 +18,7 @@ use utoipa::ToSchema;
 
 use super::authentication::Candidate;
 use crate::api::problem::{ApiError, Code};
+use crate::attempts::AttemptState;
 use crate::attempts::files::{self, NewFile};
 use crate::attempts::recorded;
 use crate::attempts::rejections::item_not_open;
@@ -80,6 +82,13 @@ pub(super) const MAX_RESPONSE_BYTES: i64 = 4 * 1024 * 1024;
 /// for each byte of a text.
 const VALUE_BYTES: usize = 150;
 
+/// How long after a client has suspended an attempt it still takes what the
+/// candidate did at an item before (`specs/kernel/attempts` "Changes given
+/// before a suspension"): 60 s, in which the player learns of the suspension,
+/// ends a recording, and sends it, for which one of 7 minutes takes 21 s at
+/// the 750 kbit/s of `specs/player/performance` "Reference device".
+const GIVEN_BEFORE_SUSPENSION: Duration = Duration::from_secs(60);
+
 /// The acknowledgement of a change to an item: the item session's revision,
 /// the responses it now records, and the candidate's comment.
 #[derive(Debug, Serialize, ToSchema)]
@@ -122,7 +131,8 @@ pub(super) struct Change<'a> {
 /// it records, and acknowledges it, saying whether it was applied. A change
 /// sent again is acknowledged without being applied again; another is
 /// refused when the attempt, the item, or its revision does not allow it, or
-/// when `input` refuses it.
+/// when `input` refuses it. A suspended attempt stays suspended as it takes
+/// one.
 pub(super) async fn record(
     candidate: &Candidate,
     cache: &Arc<ContentCache>,
@@ -191,10 +201,11 @@ pub(super) async fn record(
 /// The plan index of the item of `item` in `attempt`, and whether the change
 /// identified by `save`, based on `revision` and recorded in the trail as
 /// `kind`, applies to it: a change applied before does not; another is refused
-/// unless the attempt is in progress and the change is based on the item's
-/// current revision. The trail tells a change applied before, whatever
-/// revision it states: a page opened again states the one it finds. It is not
-/// read for an item no change was made to.
+/// unless the attempt is in progress, or, but for a submission, was suspended
+/// by a client within [`GIVEN_BEFORE_SUSPENSION`], and the change is based on
+/// the item's current revision. The trail tells a change applied before,
+/// whatever revision it states: a page opened again states the one it finds.
+/// It is not read for an item no change was made to.
 pub(super) async fn applies<P: Following>(
     transaction: &mut Transaction,
     attempt: &AttemptSession<P>,
@@ -207,7 +218,14 @@ pub(super) async fn applies<P: Following>(
     {
         return Ok((index, false));
     }
-    attempt.require_in_progress()?;
+    let is_late = attempt.record.state == AttemptState::Suspended
+        && matches!(kind, TrailKind::ResponseSaved)
+        && trail::suspended_by_client(transaction, attempt.record.id)
+            .await?
+            .is_some_and(|at| attempt.record.now - at <= GIVEN_BEFORE_SUSPENSION);
+    if !is_late {
+        attempt.require_in_progress()?;
+    }
     require_revision(attempt, item, index, revision)?;
     Ok((index, true))
 }

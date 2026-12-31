@@ -26,6 +26,7 @@ const LAST = {
       kind: "item",
       title: "Public policy cycle",
       version: 3,
+      reason: "C is right, and not B",
       asked_at: "2027-01-09T07:10:00Z",
       asked_by: "Citra Dewi",
     },
@@ -113,7 +114,7 @@ test("each score and rank that changed is listed before and after, under what th
     "1 score and 2 ranks changed",
   );
   expect(host.querySelector(".staff-lead")?.textContent).toContain(
-    `The question “Public policy cycle” was rescored with version 3 by Citra Dewi, ${shownMoment(LAST.rescored_with[0]?.asked_at ?? "", "en")}.`,
+    `The question “Public policy cycle” was rescored with version 3 by Citra Dewi, ${shownMoment(LAST.rescored_with[0]?.asked_at ?? "", "en")}: “C is right, and not B”.`,
   );
   await expect
     .poll(() => rowsOf(host))
@@ -255,6 +256,7 @@ test("two rescorings that ran at once are both named, and compared as one", asyn
           kind: "test",
           title: "SKB",
           version: 2,
+          reason: "The pass mark was 65",
           asked_at: "2027-01-09T07:10:02Z",
         },
       ],

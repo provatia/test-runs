@@ -121,7 +121,7 @@ test("an answer reported once a break of another page has started is held, and i
 });
 
 /** player/attempt-controller#Answer given as a client suspends the attempt in a break */
-test("an answer reported once a client has suspended the attempt in a break is held, and is on the item and in the kernel once it resumes", async () => {
+test("an answer reported once a client has suspended the attempt in a break is saved at once, and is on the item once it resumes", async () => {
   const { kernel, controller } = await openWithBreaks();
   try {
     await controller.takeBreak();
@@ -133,14 +133,15 @@ test("an answer reported once a client has suspended the attempt in a break is h
       item: undefined,
       isHolding: true,
     });
+    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+    expect(controller.snapshot.state).toBe("suspended");
+    expect(kernel.recorded).toEqual({ [RESPONSE]: CHOICE_B });
     kernel.resume();
     const resumed = await firstSnapshot(
       controller,
       ({ item }) => item !== undefined,
     );
     expect(resumed.responses).toEqual({ [RESPONSE]: CHOICE_B });
-    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
-    expect(sent(kernel).at(-1)).toBe("responses");
   } finally {
     controller.close();
   }

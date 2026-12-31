@@ -358,6 +358,209 @@ test("keys are of the questions between them and the keys before", () => {
   ]);
 });
 
+/** platform/staff-interface/questions#Keys beneath the headings of the parts */
+test("keys beneath the heading of a part are of its questions, however many the lines of another part are", () => {
+  const essays = ["B. URAIAN", "1. Jelaskan hujan!", "2. Sebutkan 3 awan!"];
+  const guides = ["B. Uraian:", "1. Air menguap.", "2. Sirus."];
+  const [first, second] = [WITHOUT_KEYS.slice(0, 6), WITHOUT_KEYS.slice(3, 6)];
+  const asked = [
+    "unread: A. PILIHAN GANDA",
+    ...withKeys("B", "A", "").slice(0, 2),
+    "unread: B. URAIAN 1. Jelaskan hujan! 2. Sebutkan 3 \u2026",
+  ];
+  for (const heading of [["A. Pilihan Ganda"], []]) {
+    expect(
+      read(
+        ...["A. PILIHAN GANDA", ...first, ...essays],
+        ...["KUNCI JAWABAN", ...heading, "1. B", "2. A", ...guides],
+      ),
+    ).toEqual([...asked, "unread: B. Uraian: 1. Air menguap. 2. Sirus."]);
+  }
+  expect(
+    read(
+      ...["BAGIAN 1", ...first, "BAGIAN 2", ...first, "BAGIAN 3", ...second],
+      ...["KUNCI JAWABAN", "BAGIAN 1", "1. B 2. A", "BAGIAN 2", "1. A", "2. B"],
+      ...["BAGIAN 3", "1. A 2. B"],
+    ),
+  ).toEqual([
+    "unread: BAGIAN 1",
+    ...withKeys("B", "A", "").slice(0, 2),
+    "unread: BAGIAN 2",
+    ...withKeys("A", "B", "").slice(0, 2),
+    "unread: BAGIAN 3",
+    "Blue? | A Neptune, B Mars | B",
+    "unread: BAGIAN 3 1. A",
+  ]);
+  expect(
+    read(
+      ...["BAGIAN 1", ...first, "BAGIAN 2", "Jodohkan!", "1. Io", "2. Mars"],
+      ...["KUNCI JAWABAN", "BAGIAN 2", "1. B 2. A"],
+    ),
+  ).toEqual([
+    "unread: BAGIAN 1",
+    ...withKeys("?", "?", "").slice(0, 2),
+    "unread: BAGIAN 2 Jodohkan! 1. Io 2. Mars",
+    "unread: KUNCI JAWABAN 1. B 2. A",
+  ]);
+});
+
+/** A part whose items are counted as questions are, with what they match. */
+const TO_MATCH = [
+  ...["1. Capital of Bali", "2. Capital of Aceh", "3. Capital of Java"],
+  ...["a. Bandung", "b. Denpasar", "c. Banda Aceh"],
+];
+
+/** platform/staff-interface/questions#Keys of a matching part alone */
+test("a part that asks to match is no question, and no question takes a key that may be of its items", () => {
+  const asked = ["A. PILIHAN GANDA", ...WITHOUT_KEYS];
+  const unanswered = withKeys("?", "?", "?");
+  for (const heading of [["B. MENJODOHKAN"], ["B. JODOH"], ["Matching"], []]) {
+    expect(
+      read(
+        ...[...asked, "B. MENJODOHKAN", ...TO_MATCH],
+        ...["KUNCI JAWABAN", ...heading, "1. B", "2. A", "3. B"],
+      ).filter((each) => !each.startsWith("unread")),
+    ).toEqual(unanswered);
+  }
+  expect(
+    read(
+      ...[...asked, "B. MENJODOHKAN", ...TO_MATCH],
+      ...["KUNCI JAWABAN", "1. B", "2. A", "3. B"],
+    ),
+  ).toEqual([
+    "unread: A. PILIHAN GANDA",
+    ...unanswered,
+    "unread: B. MENJODOHKAN 1. Capital of Bali 2. Capital \u2026",
+    "unread: KUNCI JAWABAN 1. B 2. A 3. B",
+  ]);
+});
+
+/** platform/staff-interface/questions#Matching part before the questions */
+test("beside a part that asks to match, keys are of the part that the label or the words above them name", () => {
+  for (const heading of ["B. PG", "II. Pilihan Ganda", "PILIHAN GANDA"]) {
+    const [part, ...others] = read(
+      ...["A. MENJODOHKAN", ...TO_MATCH, "B. PILIHAN GANDA", ...WITHOUT_KEYS],
+      ...["KUNCI JAWABAN", "A. JODOH", "1. B", "2. A", "3. A"],
+      ...[heading, "1. A", "2. B", "3. A"],
+    );
+    expect(part).toMatch(/^unread: A\. MENJODOHKAN 1\. Capital of Bali/);
+    expect(others.filter((each) => !each.startsWith("unread"))).toEqual(
+      withKeys("A", "B", "A"),
+    );
+  }
+});
+
+/** platform/staff-interface/questions#Numbers that run on through a matching part */
+test("a key is of the question whose number no item to match has", () => {
+  expect(
+    read(
+      ...["A. PILIHAN GANDA", ...WITHOUT_KEYS, "B. MENJODOHKAN"],
+      ...["4. Capital of Bali", "5. Capital of Aceh", "a. Aceh", "b. Bali"],
+      ...["KUNCI JAWABAN", "1. B 2. A 3. B 4. b 5. a"],
+    ),
+  ).toEqual([
+    "unread: A. PILIHAN GANDA",
+    ...withKeys("B", "A", "B"),
+    "unread: B. MENJODOHKAN",
+    "unread: Capital of Bali",
+    "unread: Capital of Aceh Aceh Bali",
+    "unread: KUNCI JAWABAN 4. b 5. a",
+  ]);
+});
+
+/** platform/staff-interface/questions#Matching part without a heading */
+test("without headings, no question takes a key that may be of a line without options that asks nothing", () => {
+  const items = TO_MATCH.slice(0, 2);
+  const keys = ["KUNCI JAWABAN", "1. B 2. A"];
+  for (const lines of [
+    [...WITHOUT_KEYS, ...items],
+    [...items, ...WITHOUT_KEYS],
+    ["ULANGAN HARIAN", ...WITHOUT_KEYS, ...items],
+  ]) {
+    const blocks = read(...lines, ...keys);
+    expect(blocks.filter((each) => !each.startsWith("unread"))).toEqual(
+      withKeys("?", "?", "?"),
+    );
+    expect(blocks.at(-1)).toBe("unread: KUNCI JAWABAN 1. B 2. A");
+  }
+  expect(
+    read(...WITHOUT_KEYS, "1. Why is Mars red?", "2. Describe it.", ...keys),
+  ).toEqual([
+    ...withKeys("B", "A", "?"),
+    "unread: Why is Mars red?",
+    "unread: Describe it.",
+  ]);
+  expect(read("1. The red planet", "Explanation: Mars.")).toEqual([
+    "The red planet | essay | \u2192 Mars.",
+  ]);
+});
+
+/** platform/staff-interface/questions#Matching part behind the model answers */
+test("a part that asks to match is found behind the model answers of another", () => {
+  const essays = ["II. ESAI", "1. Jelaskan!", "2. Uraikan!", "3. Hitunglah!"];
+  const answers = ["1. Karena debu.", "2. Karena angin.", "3. Lima."];
+  for (const part of [
+    ["III. MENJODOHKAN", ...TO_MATCH.slice(0, 2)],
+    ["Match each word with its meaning.", ...TO_MATCH],
+  ]) {
+    const blocks = read(
+      ...["I. PILIHAN GANDA", ...WITHOUT_KEYS, ...essays],
+      ...["Kunci jawaban:", ...answers, ...part],
+      ...["Kunci jawaban:", "1. B", "2. A"],
+    );
+    expect(blocks.slice(1, 4)).toEqual(withKeys("?", "?", "?"));
+    expect(blocks.at(-1)).toBe("unread: Kunci jawaban: 1. B 2. A");
+  }
+});
+
+/** platform/staff-interface/questions#Question about a list of pairs */
+test("a question that asks about a list of pairs is no part to match, and what follows a text on matching is read", () => {
+  const list = ["Look at the matching pairs:", "1. Io, Mars", "2. Moon, Earth"];
+  const text = list.join("\n");
+  const options = ["A. The first", "B. The second"];
+  expect(read(...list, "Which is right?", ...options)).toEqual([
+    `${text}\nWhich is right? | A The first, B The second | ?`,
+  ]);
+  expect(read(...list, ...options, "Answer: B")).toEqual([
+    `${text} | A The first, B The second | B`,
+  ]);
+  const matched = ["Perhatikan!", "Pasangkan!", "1. Io", "2. Titan"];
+  expect(
+    read(`1. ${matched.join("\n")}`, "A. 1-a, 2-b", "B. 1-b, 2-a"),
+  ).toEqual([`${matched.join("\n")} | A 1-a, 2-b, B 1-b, 2-a | ?`]);
+  expect(
+    read("Her matching shoes", "1. Why?", "Explanation: She likes them."),
+  ).toEqual([
+    "unread: Her matching shoes",
+    "Why? | essay | \u2192 She likes them.",
+  ]);
+});
+
+/** platform/staff-interface/questions#Statements answered by their numbers */
+test("beside a part that asks to match, answers of the statements in a question are of no other", () => {
+  expect(
+    read(
+      ...["A. MENJODOHKAN", "4. Bali", "5. Aceh", "a. Aceh", "b. Bali"],
+      ...["B. PG", ...WITHOUT_KEYS.slice(0, 6), "3. True or false?"],
+      ...["1. Mars is red.", "2. Venus is cold.", "Jawaban: 1. B 2. S"],
+    ).slice(-4),
+  ).toEqual([
+    ...withKeys("?", "?", "").slice(0, 2),
+    "unread: True or false? 1. Mars is red. 2. \u2026",
+    "unread: Jawaban: 1. B 2. S",
+  ]);
+  expect(
+    read(
+      ...[...WITHOUT_KEYS.slice(0, 6), "3. True (B) or false (S)"],
+      ...["1. Mars is red", "2. Venus is cold", "Jawaban: 1. B 2. S"],
+    ),
+  ).toEqual([
+    ...withKeys("?", "?", "").slice(0, 2),
+    "unread: True (B) or false (S) 1. Mars is \u2026",
+    "unread: Jawaban: 1. B 2. S",
+  ]);
+});
+
 /** platform/staff-interface/questions#Statements that look like keys */
 test("numbered letters in the text of a question, or in an explanation, are no keys", () => {
   expect(
@@ -1117,6 +1320,7 @@ test("a row of a spreadsheet without headings is not read where it may hold more
     ["Which is red?\t2\tVenus\tMars\tB", "Blue?\t1\tNeptune\tMars\tA"],
     ["Which is red?\tC1\tVenus\tMars\tB"],
     ["Which is red?\tVenus\tMars\tB\t2"],
+    ["Which is red?\tVenus\tMars\tB\tC1"],
   ]) {
     expect(
       read(...rows).filter((block) => !block.startsWith("unread: ")),
@@ -1310,6 +1514,7 @@ describe("a text whose lines a pattern could try in many ways", () => {
     `1. Why?\nJawaban:\n${"2. x\n".repeat(many)}Pembahasan: y`,
     `Why?\n${"Jawaban:\nx\n".repeat(many)}`,
     `**${"a*".repeat(many)}`,
+    `${"B. PG\n".repeat(many / 10)}${asked.repeat(many / 10)}Matching\n1. x\n2. y\nKunci\n1. A`,
   ])("is read at once (%#)", (text) => {
     blocksOf(text);
   });

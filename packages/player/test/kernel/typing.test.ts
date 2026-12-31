@@ -11,6 +11,7 @@ import type {
 } from "@provatia/kernel-client";
 import {
   attemptResult,
+  issueCandidateSessionToken,
   resumeAttempt,
   startAttemptOf,
   suspendAttempt,
@@ -206,15 +207,23 @@ test("text typed until the kernel has ended the attempt is not recorded, and the
 /**
  * A player showing the essay of a new attempt, in whose field the candidate
  * typed "Iron." just before the player learnt that a client had suspended the
- * attempt.
+ * attempt, and whose saves leave the device once `saving` resolves. Resolves
+ * once the candidate is told `notice`.
  */
-async function typeAsSuspended() {
+async function typeAsSuspended(
+  notice: "suspended" | "suspendedUnsent",
+  saving: Promise<unknown> = Promise.resolve(),
+) {
   const { attempt, candidateSessionToken } = await startAttemptOf(SAMPLE);
   await moveTo(candidateSessionToken, ESSAY);
   const typed = Promise.withResolvers<undefined>();
   interceptRequests(
-    ({ url }) => url.includes("/state?"),
-    async (send) => {
+    ({ url }) => url.includes("/state?") || url.endsWith("/responses"),
+    async (send, { url }) => {
+      if (url.endsWith("/responses")) {
+        await saving;
+        return send();
+      }
       const answer = await send();
       await typed.promise;
       return answer;
@@ -227,31 +236,72 @@ async function typeAsSuspended() {
   typed.resolve(undefined);
   await expect
     .poll(() => noticesOf(player))
-    .toEqual([ENGLISH.strings.notices.suspended]);
+    .toEqual([ENGLISH.strings.notices[notice]]);
   return { attempt, candidateSessionToken, player };
 }
 
-/** player/rendering#Page closed while the attempt is suspended */
-test("text typed as a client suspends the attempt is in its field, and in the kernel, where the page is closed before the attempt resumes", async () => {
-  const { attempt, candidateSessionToken, player } = await typeAsSuspended();
+/** The response of a result, or of an item view, that holds what was typed. */
+const TYPED = { RESPONSE: { base: { string: "Iron." } } };
+
+/** player/rendering#Suspended while typing */
+test("text typed as a client suspends the attempt is in the kernel before the player says that the answers are kept, for another computer to go on with", async () => {
+  const { attempt, player } = await typeAsSuspended("suspended");
   player.remove();
-  const again = placePlayer(candidateSessionToken);
+  const client = await candidateClient(
+    await issueCandidateSessionToken(attempt),
+  );
   await resumeAttempt(attempt);
-  expect((await fieldOf(again)).value).toBe("Iron.");
-  const client = await candidateClient(candidateSessionToken);
-  await expect
-    .poll(async () => (await client.item()).responses)
-    .toEqual({ RESPONSE: { base: { string: "Iron." } } });
+  expect((await client.item()).responses).toEqual(TYPED);
 });
 
-/** player/shell#Attempt ended while it is suspended */
-test("text typed as a client suspends the attempt is told as not saved where the attempt ends before it resumes", async () => {
-  const { attempt, player } = await typeAsSuspended();
+/** player/shell#Attempt ended a moment after a pause */
+test("text typed as a client suspends the attempt counts where the attempt ends before it resumes", async () => {
+  const { attempt, player } = await typeAsSuspended("suspended");
   const completed = nextEvent<AttemptCompletedEvent>(
     player,
     AttemptCompletedEvent.type,
   );
   await terminateAttempt(attempt);
+  expect((await completed).allSaved).toBe(true);
+  expect(noticesOf(player)).toEqual([]);
+  const { items } = (await attemptResult(attempt)) as {
+    items: { key: string; responses: unknown }[];
+  };
+  expect(items.find(({ key }) => key === ESSAY)?.responses).toEqual(TYPED);
+});
+
+/**
+ * player/rendering#Page closed while the attempt is suspended
+ * player/shell#Answer that does not go during a pause
+ */
+test("text typed as a client suspends the attempt that has not reached the kernel is told as not saved, and is in its field, and in the kernel, where the page is closed and opened again", async () => {
+  const saving = Promise.withResolvers<undefined>();
+  const { attempt, candidateSessionToken, player } = await typeAsSuspended(
+    "suspendedUnsent",
+    saving.promise,
+  );
+  player.remove();
+  saving.resolve(undefined);
+  const again = placePlayer(candidateSessionToken);
+  await resumeAttempt(attempt);
+  expect((await fieldOf(again)).value).toBe("Iron.");
+  const client = await candidateClient(candidateSessionToken);
+  await expect.poll(async () => (await client.item()).responses).toEqual(TYPED);
+});
+
+/** player/shell#Attempt ended while it is suspended */
+test("text typed as a client suspends the attempt is told as not saved where it has not reached the kernel as the attempt ends", async () => {
+  const saving = Promise.withResolvers<undefined>();
+  const { attempt, player } = await typeAsSuspended(
+    "suspendedUnsent",
+    saving.promise,
+  );
+  const completed = nextEvent<AttemptCompletedEvent>(
+    player,
+    AttemptCompletedEvent.type,
+  );
+  await terminateAttempt(attempt);
+  saving.resolve(undefined);
   expect((await completed).allSaved).toBe(false);
   await expect
     .poll(() => noticesOf(player))

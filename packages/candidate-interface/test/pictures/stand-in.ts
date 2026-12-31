@@ -136,17 +136,33 @@ export const COMMENTED: CandidateResult = {
   marker_comments: [
     {
       number: 3,
-      comment: "Use <b>more</b> detail\nSee line 2.",
+      comments: ["Use <b>more</b> detail\nSee line 2."],
       score_corrected: false,
     },
     {
       number: 4,
-      comment:
+      comments: [
         "You answer the question in the first paragraph and give two reasons for it. The second reason repeats the first in other words, so the essay ends where it began. Name one thing that would change your mind.",
+        "Clear and well ordered. A third reason would carry it further.",
+      ],
       score_corrected: true,
     },
   ],
 };
+
+/** A final rank of {@link RESULT}, 2 of 119, in place of which `more` stands. */
+export function rankOf(
+  more: Partial<NonNullable<CandidateResults["rank"]>> = {},
+): NonNullable<CandidateResults["rank"]> {
+  return {
+    rank: 2,
+    ranked: 119,
+    attempt: RESULT.attempt,
+    final: true,
+    to_rank: 0,
+    ...more,
+  };
+}
 
 /** The label of the cut of a rank. */
 export const CUT_LABEL = "3 times the 40 places";
@@ -172,8 +188,8 @@ export const PRACTISED = read([RESULT], {
   solutions_readable: true,
   attempts_left: 2,
   ranked_attempt: "first",
-  rank: { rank: 3, ranked: 812, attempt: RESULT.attempt },
-  rank_given_at: "2027-03-31T16:59:00Z",
+  rank: rankOf({ rank: 3, ranked: 812, final: false, to_rank: 4 }),
+  closes_at: "2027-03-31T16:59:00Z",
 });
 
 /** The score report of {@link RESULT}, as anyone looks it up. */

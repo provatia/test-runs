@@ -33,6 +33,7 @@ use crate::content::outcome_labels::label_of;
 use crate::examinations::entries::{self, ReadOutcomes};
 use crate::examinations::{self, Examination, needs};
 use crate::id::{AttemptId, EntryId, ExaminationId, OrganizationId};
+use crate::kernel::SETTLING_TIME;
 use crate::marking::corrections;
 use crate::records::{AuditRecord, unconfirmed};
 use crate::state::ApiState;
@@ -280,6 +281,7 @@ async fn have_taken(
         authenticated.staff_actor(),
         &key,
         &AuditRecord::new(UNCONFIRMED, &resource),
+        SETTLING_TIME,
         client.supply_external_scores_on(given.attempt, &supplied, &key, given.read),
     )
     .await?;

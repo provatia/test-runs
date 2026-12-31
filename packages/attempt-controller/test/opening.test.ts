@@ -217,12 +217,12 @@ test("an attempt opened while suspended with a response held shows its item as i
   await firstSnapshot(first, (snapshot) => snapshot.saves[RESPONSE] === "held");
   first.close();
   kernel.online = true;
-  kernel.suspend();
+  kernel.suspend(61);
   vi.useFakeTimers();
   const second = await kernel.open(store);
   try {
     await pass(31_000);
-    expect(kernel.received).toEqual([]);
+    expect(kernel.received).toHaveLength(1);
     kernel.resume();
     const resumed = Date.now();
     while (
@@ -396,7 +396,7 @@ test("a response the store lists late is sent, though the kernel has saved a sta
   const { controller, held, list } = await openUnlisted(kernel);
   try {
     controller.respond(FIRST_ITEM, RESPONSE, undefined, "started");
-    await firstSnapshot(controller, ({ saves }) => saves[RESPONSE] === "saved");
+    await expect.poll(() => kernel.received).toHaveLength(1);
     list();
     await expect.poll(held).toEqual([]);
     expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_C });

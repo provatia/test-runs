@@ -225,7 +225,7 @@ test("a file whose write to the device ends once the controller is closed is not
     },
   });
   const { attempt } = controller.snapshot;
-  kernel.suspend();
+  kernel.suspend(61);
   await firstSnapshot(controller, ({ state }) => state === "suspended");
   controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
   await expect

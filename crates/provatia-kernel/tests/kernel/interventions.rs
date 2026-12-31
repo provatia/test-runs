@@ -123,6 +123,110 @@ async fn a_suspended_attempt_shows_its_state_and_acknowledges_an_earlier_save() 
     );
 }
 
+/// kernel/attempts#Answer on its way at a pause
+#[tokio::test]
+async fn an_answer_on_its_way_as_a_client_suspends_the_attempt_is_recorded() {
+    let attempt = timed().await;
+    let suspended = intervened(&attempt, "suspension").await;
+    attempt.pass(Duration::from_secs(50)).await;
+    let before = attempt.follow(None, 0).await;
+    let saved = attempt.save("I1", "save-1", 0, "ChoiceA").await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    let saved = saved.json();
+    assert_eq!(
+        (&saved["revision"], &saved["state"], &saved["version"]),
+        (&json!(1), &json!("suspended"), &before["version"]),
+        "the attempt stays as it is, but for the answer"
+    );
+    let read = attempt
+        .tenant
+        .client
+        .get(&format!("/v1/attempts/{}", attempt.id))
+        .await
+        .json();
+    assert_eq!(
+        (
+            &read["state"],
+            &read["items_responded"],
+            seconds_left(&read, "planets")
+        ),
+        (
+            &json!("suspended"),
+            &json!(1),
+            seconds_left(&suspended, "planets")
+        ),
+        "the time stands still"
+    );
+    let deadlines: i64 = sqlx::query_scalar("SELECT count(*) FROM attempt_deadlines")
+        .fetch_one(&attempt.tenant.database())
+        .await
+        .expect("the deadlines are counted");
+    assert_eq!(deadlines, 0, "no time runs out for the answer");
+    intervened(&attempt, "resumption").await;
+    let view = attempt.view().await;
+    assert_eq!(view["responses"], choice("ChoiceA"));
+}
+
+/// Only the last suspension counts, and one by a client.
+///
+/// kernel/attempts#Candidate save while suspended
+#[tokio::test]
+async fn an_answer_is_taken_for_60_seconds_after_each_suspension() {
+    let attempt = timed().await;
+    intervened(&attempt, "suspension").await;
+    attempt.pass(Duration::from_secs(61)).await;
+    let late = attempt.save("I1", "save-1", 0, "ChoiceA").await;
+    assert_eq!(
+        (late.status, late.code()),
+        (StatusCode::CONFLICT, json!("attempt_suspended"))
+    );
+    intervened(&attempt, "resumption").await;
+    intervened(&attempt, "suspension").await;
+    let saved = attempt.save("I1", "save-1", 0, "ChoiceA").await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+}
+
+/// kernel/attempts#Two windows at a pause
+#[tokio::test]
+async fn an_answer_on_its_way_at_a_pause_takes_the_place_of_no_later_one() {
+    let attempt = timed().await;
+    let saved = attempt.save("I1", "other-window", 0, "ChoiceB").await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    intervened(&attempt, "suspension").await;
+    let stale = attempt.save("I1", "this-window", 0, "ChoiceA").await;
+    assert_eq!(
+        (stale.status, stale.code()),
+        (StatusCode::CONFLICT, json!("stale_revision")),
+        "{}",
+        stale.text()
+    );
+    intervened(&attempt, "resumption").await;
+    assert_eq!(attempt.view().await["responses"], choice("ChoiceB"));
+}
+
+/// kernel/attempts#At another computer within the pause
+#[tokio::test]
+async fn a_computer_that_the_candidate_has_left_changes_nothing_after_a_pause() {
+    let attempt = timed().await;
+    intervened(&attempt, "suspension").await;
+    let issued = attempt
+        .tenant
+        .client
+        .post_json(
+            &format!("/v1/attempts/{}/candidate-session-tokens", attempt.id),
+            &json!({ "revoke_earlier": true }),
+            None,
+        )
+        .await;
+    assert_eq!(issued.status, StatusCode::CREATED, "{}", issued.text());
+    let refused = attempt.save("I1", "save-1", 0, "ChoiceA").await;
+    assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+    let token = issued.json()["token"].as_str().expect("a token").to_owned();
+    let there = attempt.with_token(token);
+    let saved = there.save("I1", "save-1", 0, "ChoiceB").await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+}
+
 /// kernel/attempts#Resuming a completed attempt
 #[tokio::test]
 async fn an_attempt_is_suspended_only_in_progress_and_resumed_only_suspended() {

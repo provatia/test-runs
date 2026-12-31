@@ -1,6 +1,6 @@
-//! Results: the kernel's results of the attempts entries were admitted to.
-//! The module owns the tables of `ranks`, `rescorings`, `rescoring_changes`,
-//! and `right_answers`, and no other.
+//! Results: the kernel's results of the attempts that entries made. The module
+//! owns the tables of `ranks`, `rescorings`, `rescoring_changes`, and
+//! `right_answers`, and no other.
 
 pub(crate) mod annulled_elsewhere;
 pub(crate) mod annulments;
@@ -8,6 +8,7 @@ pub(crate) mod answers;
 pub(crate) mod candidate;
 pub(crate) mod choices;
 pub(crate) mod corrected_content;
+pub(crate) mod corrected_elsewhere;
 pub(crate) mod endpoints;
 pub(crate) mod export;
 pub(crate) mod files;
@@ -16,6 +17,7 @@ pub(crate) mod of_attempt;
 pub(crate) mod outcomes;
 pub mod ranks;
 pub mod releases;
+mod rescored_versions;
 pub mod rescoring_changes;
 pub mod rescorings;
 mod revisions;
@@ -36,7 +38,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 
 pub use self::standing::Standing;
-pub(crate) use self::standing::settle;
+pub(crate) use self::standing::{Rules, settle};
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::examinations::Examination;
@@ -155,6 +157,9 @@ pub(crate) struct TestResult<Outcomes = Values> {
     pub(crate) standing: Standing,
     /// When the attempt completed.
     pub(crate) completed_at: OffsetDateTime,
+    /// Its last revision, and when that was made.
+    pub(crate) revision: u32,
+    pub(crate) revised_at: OffsetDateTime,
     /// The version of the test that scored it.
     pub(crate) scored_test_version: u32,
     /// The test's outcomes.
@@ -294,7 +299,8 @@ pub(crate) async fn read_described(
     named: &[&AdmittedAttempt],
 ) -> Result<(Results, ScoringVersions), ApiError> {
     let failed = |error| kernel::failure(&error);
-    let read = read(client, examination, named, |values| values).await;
+    let rules = state.kernel.rules(client, organization);
+    let read = read(rules, examination, named, |values| values).await;
     let results = read.map_err(failed)?;
     let (test, _) = examination.settings.tested();
     let scored_by: BTreeSet<u32> = results
@@ -310,10 +316,10 @@ pub(crate) async fn read_described(
 }
 
 /// The result of each of `named`, attempts of `examination`, that has one, as
-/// the kernel holds it now, with what `keep` gives of its outcomes, read as many
-/// as a request may name at a time.
+/// the kernel that `rules` ask holds it now, with what `keep` gives of its
+/// outcomes, read as many as a request may name at a time.
 pub(crate) async fn read<Outcomes>(
-    client: &Client,
+    rules: Rules<'_>,
     examination: &Examination,
     named: &[&AdmittedAttempt],
     keep: impl Fn(Values) -> Outcomes,
@@ -326,22 +332,24 @@ pub(crate) async fn read<Outcomes>(
     for attempts in named.chunks(ATTEMPTS_A_REQUEST) {
         let named: Vec<AttemptId> = attempts.iter().map(|attempt| attempt.id.clone()).collect();
         // The delivery is gone where the examination is being deleted.
-        let read = if_held(read_pages(client, delivery, &named).await)?;
-        let read = read.into_iter().flatten();
-        results.extend(read.filter_map(|mut result| {
-            let attempt = attempts
-                .iter()
-                .find(|attempt| attempt.id == result.attempt)?;
+        let read = if_held(read_pages(rules.client, delivery, &named).await)?;
+        for mut result in read.into_iter().flatten() {
+            let mut attempts = attempts.iter();
+            let Some(attempt) = attempts.find(|attempt| attempt.id == result.attempt) else {
+                continue;
+            };
             let kept = TestResult {
-                standing: settle(&mut result, examination, attempt),
+                standing: settle(&mut result, examination, attempt, rules).await?,
                 completed_at: result.completed_at,
+                revision: result.revision,
+                revised_at: result.revised_at,
                 scored_test_version: result.scored_test_version,
                 outcomes: keep(result.test_outcomes),
                 unsettled: result.unsettled_outcomes,
                 sections_cut_short: result.sections_cut_short,
             };
-            Some((result.attempt, kept))
-        }));
+            results.insert(result.attempt, kept);
+        }
     }
     Ok(results)
 }

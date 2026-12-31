@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
+use provatia_platform::id::EntryId;
 use provatia_service_testing::content;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -308,6 +309,166 @@ fn placed(rank: &Value) -> Value {
     json!([rank["rank"], rank["cut"]["within"]])
 }
 
+/// A closed examination of two essays, both ended and neither marked, whose
+/// rank has a cut of 1 place, with the entry token of each.
+async fn closed_with_two_essays() -> (Published, Vec<String>) {
+    let mut members = open_window();
+    members["candidates_read"] = json!("score");
+    members["rank"] = json!({
+        "outcomes": ["SCORE"],
+        "shown_to_candidates": true,
+        "cut": { "places": 1, "multiple": 1, "label": "1 × kebutuhan" },
+    });
+    let published = Published::by_administrator((&essay_package(), 2), &members).await;
+    let mut tokens = Vec::new();
+    for (entry, _) in &published.codes {
+        let entry_token = published.started(*entry).await;
+        write_essay_and_end(&published, &entry_token).await;
+        tokens.push(entry_token);
+    }
+    within(Duration::from_secs(30), || async {
+        published.responses().await == 2
+    })
+    .await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    (published, tokens)
+}
+
+/// Marks the next essay of `published` with `value` as `marker`, the `nth` that
+/// is marked. Returns its response.
+async fn mark_next(published: &Published, marker: &str, (nth, value): (i64, u32)) -> String {
+    let taken: Value = published.take(marker).await.json();
+    let response = taken["id"].as_str().expect("an identifier").to_owned();
+    let recorded = published
+        .mark(marker, &response, &json!({ "SCORE": value }))
+        .await;
+    assert_eq!(recorded.status(), StatusCode::CREATED);
+    published.final_results(nth).await;
+    response
+}
+
+/// Releases every final result of `published`, and computes the ranks. Returns
+/// the position of the first entry released.
+async fn release_and_rank(published: &Published) -> usize {
+    let released = published.release(&published.session, None).await;
+    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
+    published.compute_ranks().await;
+    let entry = &released.json::<Value>()["released"][0];
+    let of = |(code, _): &(EntryId, String)| *entry == code.to_string();
+    published.codes.iter().position(of).expect("the entry")
+}
+
+/// The essay of one candidate is marked and released before that of the other
+/// is marked better.
+///
+/// platform/ranks#Essay marked after a release
+/// platform/results#Export before the last mark
+/// platform/results-release#Release before the last mark
+#[tokio::test]
+async fn a_rank_is_final_and_says_who_is_within_the_cut_once_every_essay_is_marked() {
+    let (published, tokens) = closed_with_two_essays().await;
+    let marker = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    let path = format!("/v1/examinations/{}", published.examination);
+    let staff_read = async |of| {
+        let path = format!("{path}/{of}");
+        published.instance.read(&path, &published.session).await
+    };
+
+    let mut first = None;
+    let mut readings = Vec::new();
+    for (nth, value) in [(1, 3), (2, 4)] {
+        mark_next(&published, &marker, (nth, value)).await;
+        let counts = staff_read("release").await;
+        assert_eq!(counts["to_rank"], 2 - nth, "{counts}");
+        let released = release_and_rank(&published).await;
+        let position = *first.get_or_insert(released);
+        let read = read_results(&published, &tokens[position]).await;
+        let listed = staff_read("results").await;
+        let entry = of_entry(&published, &listed, position);
+        assert_eq!(entry["rank"], read["rank"]);
+        let exported = published
+            .instance
+            .get(&format!("{path}/results/export"), &published.session)
+            .await;
+        let mut rows = exported.columns(["rank", "rank_final", "within_cut"]);
+        rows.sort_unstable();
+        let expected = if nth == 1 {
+            [["", "", ""], ["1", "false", ""]]
+        } else {
+            [["1", "true", "true"], ["2", "true", "false"]]
+        };
+        assert_eq!(rows, expected);
+        readings.push(read);
+    }
+
+    let [so_far, last] = &readings[..] else {
+        panic!("two readings");
+    };
+    let attempt = &so_far["results"][0]["attempt"];
+    let so_far_rank =
+        json!({ "rank": 1, "ranked": 1, "final": false, "to_rank": 1, "attempt": attempt });
+    assert_eq!(
+        (&so_far["rank"], so_far.get("cut_label")),
+        (&so_far_rank, None)
+    );
+    let last_rank = json!({
+        "rank": 2, "ranked": 2, "final": true, "to_rank": 0, "attempt": attempt,
+        "cut": { "within": false, "entries_within": 1 },
+    });
+    assert_eq!(
+        (&last["rank"], &last["cut_label"]),
+        (&last_rank, &json!("1 × kebutuhan"))
+    );
+}
+
+/// The better of two essays, marked and released, is corrected to a worse
+/// score, and then to one that moves nobody.
+///
+/// platform/ranks#Mark corrected after the release
+#[tokio::test]
+async fn a_final_rank_that_a_correction_changes_says_when() {
+    let (published, tokens) = closed_with_two_essays().await;
+    let marker = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    mark_next(&published, &marker, (1, 3)).await;
+    let better = mark_next(&published, &marker, (2, 4)).await;
+    release_and_rank(&published).await;
+
+    // Each entry's rank, and when it changed.
+    let ranked = async || {
+        published.compute_ranks().await;
+        let mut ranked = Vec::new();
+        for token in &tokens {
+            let rank = read_results(&published, token).await["rank"].clone();
+            assert_eq!(rank["final"], true, "{rank}");
+            ranked.push((rank["rank"].clone(), rank.get("changed_at").cloned()));
+        }
+        ranked
+    };
+    let correct = async |value: u32| {
+        let correction = json!({ "outcome": "SCORE", "value": value, "reason": "Misread" });
+        let corrected = published
+            .instance
+            .correct(&better, &published.session, &correction)
+            .await;
+        assert_eq!(corrected.status(), StatusCode::CREATED);
+        published.final_results(2).await;
+    };
+
+    let before = ranked().await;
+    assert!(before.iter().all(|(_, at)| at.is_none()), "{before:?}");
+    correct(2).await;
+    let changed = ranked().await;
+    for ((was, _), (is, at)) in before.iter().zip(&changed) {
+        assert!(was != is && at.is_some(), "{before:?} {changed:?}");
+    }
+    correct(1).await;
+    assert_eq!(ranked().await, changed);
+}
+
 /// The answer key of the first question is corrected to what the second
 /// candidate chose, 15 seconds and less after the ranks were computed.
 ///
@@ -495,7 +656,7 @@ async fn a_terminated_attempt_has_no_rank_and_no_row_of_the_board_and_one_a_clos
             .json();
         assert!(results["results"][0]["outcomes"].is_array(), "{results}");
         assert_eq!(results["rank_to_come"], false, "{results}");
-        told.push(["rank", "rank_given_at"].map(|member| results.get(member).is_some()));
+        told.push(["rank", "closes_at"].map(|member| results.get(member).is_some()));
     }
     assert_eq!(told, [[false, false], [true, true]]);
 

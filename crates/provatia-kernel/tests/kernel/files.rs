@@ -6,6 +6,7 @@ use std::pin::pin;
 use std::time::Duration;
 
 use futures_util::future::join_all;
+use provatia_api::base32_decode;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tokio::time::timeout;
@@ -46,7 +47,11 @@ async fn uploading(accepted: Option<&str>) -> CandidateAttempt {
 
 /// [`uploading`], with the files stored on `backend`.
 async fn uploading_to(backend: Backend, accepted: Option<&str>) -> CandidateAttempt {
-    let tenant = Tenant::on_backend(backend, &SCOPES).await;
+    uploading_as(Tenant::on_backend(backend, &SCOPES).await, accepted).await
+}
+
+/// [`uploading`] as `tenant`.
+async fn uploading_as(tenant: Tenant, accepted: Option<&str>) -> CandidateAttempt {
     let attempt = CandidateAttempt::start_of(tenant, &upload_package(accepted)).await;
     attempt.view().await;
     attempt
@@ -82,7 +87,7 @@ async fn assert_nothing_recorded(attempt: &CandidateAttempt) {
 /// kernel/attempts#Candidate save while suspended
 #[tokio::test]
 async fn a_suspended_attempt_refuses_the_candidates_uploads_and_downloads() {
-    let attempt = uploading(None).await;
+    let attempt = uploading_as(Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await, None).await;
     let uploaded = attempt
         .upload(
             "I1",
@@ -98,6 +103,7 @@ async fn a_suspended_attempt_refuses_the_candidates_uploads_and_downloads() {
     let client = &attempt.tenant.client;
     let suspended = intervene(client, &attempt.id, "suspension", None).await;
     assert_eq!(suspended.status, StatusCode::OK);
+    attempt.pass(Duration::from_secs(61)).await;
     let downloaded = attempt
         .get(
             &format!("/v1/attempts/{}/files/{id}", attempt.id),
@@ -117,6 +123,33 @@ async fn a_suspended_attempt_refuses_the_candidates_uploads_and_downloads() {
             (refused.status, refused.code()),
             (StatusCode::CONFLICT, json!("attempt_suspended"))
         );
+    }
+}
+
+/// A recording takes some of the 60 seconds to arrive, whose end counts.
+///
+/// kernel/attempts#Recording on its way at a pause
+#[tokio::test]
+async fn a_file_on_its_way_as_the_attempt_is_suspended_is_recorded_within_60_seconds() {
+    let file = ("answer.m4a", "audio/mp4");
+    for (seconds, answered) in [(50, "HTTP/1.1 200"), (61, "HTTP/1.1 409")] {
+        let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
+        let attempt = uploading_as(tenant, None).await;
+        let database = attempt.tenant.database();
+        let upload = attempt
+            .begin_upload(&database, "I1", ("upload-1", 0), file, b"Mars is ")
+            .await;
+        let client = &attempt.tenant.client;
+        let suspended = intervene(client, &attempt.id, "suspension", None).await;
+        assert_eq!(suspended.status, StatusCode::OK, "{}", suspended.text());
+        attempt.pass(Duration::from_secs(seconds)).await;
+        let answer = upload.finish(b"red.").await;
+        assert!(answer.starts_with(answered), "{seconds} s: {answer}");
+        let resumed = intervene(client, &attempt.id, "resumption", None).await;
+        assert_eq!(resumed.status, StatusCode::OK, "{}", resumed.text());
+        if seconds > 60 {
+            assert_nothing_recorded(&attempt).await;
+        }
     }
 }
 
@@ -529,6 +562,7 @@ async fn a_png_uploaded_to_an_interaction_accepting_only_pdf_is_refused() {
 
 /// kernel/candidate-session#File of another attempt
 /// kernel/candidate-session#File retrieved by a reviewer
+/// kernel/candidate-session#Identifier of a file
 #[tokio::test]
 async fn a_file_is_retrieved_by_its_attempts_candidate_and_by_a_reviewer_only() {
     let attempt = uploading(None).await;
@@ -544,6 +578,9 @@ async fn a_file_is_retrieved_by_its_attempts_candidate_and_by_a_reviewer_only() 
         .as_str()
         .expect("the file has an identifier")
         .to_owned();
+    let written = file.strip_prefix("fil_").and_then(base32_decode);
+    let version = written.expect("a UUID").get_version_num();
+    assert_eq!(version, 4, "{file} tells when it was uploaded");
     let client = &attempt.tenant.client;
     let (other, other_token) = client
         .start_attempt(&attempt.delivery, &format!("{CANDIDATE}-other"))

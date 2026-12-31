@@ -121,6 +121,13 @@ The description of a content version SHALL give, with each outcome that is looke
 - **WHEN** an author imports a question whose table gives `GRADE` the value `C` from 0 and `A` from 50, in this order
 - **THEN** its description gives 50 for `GRADE`
 
+### Requirement: Entries of a mapping that no answer reaches
+The description of an item version SHALL give, for each response variable, the keys of the entries of its mapping that no answer reaches (`specs/qti/content-inspection` "Entries of a mapping that no answer reaches").
+
+#### Scenario: Imported question with an exact spelling after any
+- **WHEN** an author imports a question whose mapping gives 0.5 for `York` in any case, and after it 1 for `York` in its exact case
+- **THEN** its description gives `York` for its response variable
+
 ### Requirement: What will not work in an item
 The answer of an import and the description of an item version SHALL say whether nobody can score on it, or else its key holds an answer that no candidate can give, and which kinds of companion material it declares, which Provatia does not show to candidates. The description SHALL also give each such answer, the number allowed where the key holds more, the options, the line and column of the key, and what the author calls each material. The import SHALL store such an item as any other.
 
@@ -242,6 +249,13 @@ The assessment platform SHALL delete a content object with all its versions at a
 - **WHEN** an invigilator gives a draft the test "Planets" while an author deletes that test
 - **THEN** either the deletion is refused with 409, stating one examination, or the change is refused with 422, naming `/test`, and no examination offers a test the item bank no longer holds
 
+### Requirement: Deletion of what was read
+A deletion that names as `If-Match` the `ETag` of the content object as its client read it SHALL be refused once the object has another version or topic.
+
+#### Scenario: Version stored since the content was read
+- **WHEN** an author reads a question, a colleague stores another version of it, and the author deletes it with the `If-Match` of the `ETag` read
+- **THEN** the assessment platform refuses with 412 and `precondition_failed`, and both versions are kept
+
 ### Requirement: What keeps content from being deleted
 A refused deletion SHALL state, of a test, how many examinations offer it, or else the deliveries that another client of the tenant created of it, and of other content the test versions that reference it, each with the title of its test, and the questions and question sets whose latest version refers to it, each with its title.
 
@@ -350,7 +364,7 @@ Where the question in the place declares no maximum, or the document of either q
 - **THEN** the test gains a version, and the answer names that place as not checked
 
 ### Requirement: Tests whose questions cannot be exchanged
-An exchange, and a read of "Questions of a test", SHALL be refused with 409 and `questions_not_exchangeable` for a test whose own document names a file beside it, such as the settings of a CAT engine, a picture, or a section that its package brought, and for one that names more than 1,000 questions itself or whose document is longer than 2 MiB. Both SHALL be refused with 409 and `test_assembled` for a test the assessment platform assembled, whose assembly is revised instead.
+An exchange, and a read of "Questions of a test", SHALL be refused with 409 and `questions_not_exchangeable` for a test whose own document names a file beside it, such as the settings of a CAT engine, a picture, or a section that its package brought, and for one that names more than 1,000 questions itself. Both SHALL be refused with 409 and `test_assembled` for a test the assessment platform assembled, whose assembly is revised instead.
 
 #### Scenario: Adaptive test
 - **WHEN** an author exchanges a question of an imported test with an adaptive section whose settings are a file of the package
