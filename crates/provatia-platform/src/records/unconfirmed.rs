@@ -10,20 +10,20 @@
 
 use provatia_kernel_client::RequestError;
 use sqlx::{PgConnection, PgPool};
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use uuid::ContextV7;
 
 use super::{AuditRecord, StaffActor, generated_at, identifier_at};
 use crate::database::{organization_transaction, read_time};
 use crate::id::OrganizationId;
-use crate::kernel::SETTLING_TIME;
 use crate::queue::{self, Kind};
 use crate::results::outcomes;
 
 /// What the kernel answers `request` with, which `actor`, of `organization`,
 /// makes under the idempotency key `kernel_key`, and which `record`
-/// describes should its answer be lost. Once it succeeds, the transaction
-/// that records what it did calls [`delete`].
+/// describes should its answer be lost. It is no longer at work once
+/// `settling` has passed. Once it succeeds, the transaction that records what
+/// it did calls [`delete`].
 ///
 /// # Errors
 ///
@@ -35,10 +35,19 @@ pub(crate) async fn ask<T>(
     actor: StaffActor,
     kernel_key: &str,
     record: &AuditRecord,
+    settling: Duration,
     request: impl Future<Output = Result<T, RequestError>>,
 ) -> Result<Result<T, RequestError>, sqlx::Error> {
     let mut transaction = organization_transaction(pool, organization).await?;
-    let first = insert(&mut transaction, organization, actor, kernel_key, record).await?;
+    let first = insert(
+        &mut transaction,
+        organization,
+        actor,
+        kernel_key,
+        record,
+        settling,
+    )
+    .await?;
     transaction.commit().await?;
     let answered = request.await;
     if first
@@ -54,9 +63,9 @@ pub(crate) async fn ask<T>(
 }
 
 /// Stores `record` of what `actor`, of the organisation `organization`, which
-/// `transaction` acts for, asks of the kernel now under `kernel_key`, and
-/// returns whether it did: a repeat under the same key asks for what the
-/// record stored first describes.
+/// `transaction` acts for, asks of the kernel now under `kernel_key`, to enter
+/// the audit trail after `settling`, and returns whether it did: a repeat
+/// under the same key asks for what the record stored first describes.
 ///
 /// # Errors
 ///
@@ -67,21 +76,24 @@ pub async fn insert(
     actor: StaffActor,
     kernel_key: &str,
     record: &AuditRecord,
+    settling: Duration,
 ) -> Result<bool, sqlx::Error> {
     let now = read_time(&mut *transaction).await?;
     let id = identifier_at(now, &ContextV7::new()).uuid();
     let asked_at = generated_at(id);
+    let due_at = asked_at + settling;
     let first = sqlx::query(
         "INSERT INTO unconfirmed_records
-           (organization_id, kernel_key, audit_record_id, recorded_at, actor, actor_id, action,
-            resource)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           (organization_id, kernel_key, audit_record_id, recorded_at, due_at, actor, actor_id,
+            action, resource)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (organization_id, kernel_key) DO NOTHING",
     )
     .bind(organization)
     .bind(kernel_key)
     .bind(id)
     .bind(asked_at)
+    .bind(due_at)
     .bind(actor.kind())
     .bind(actor.uuid())
     .bind(record.action)
@@ -90,12 +102,7 @@ pub async fn insert(
     .await?
     .rows_affected()
         == 1;
-    queue::insert(
-        transaction,
-        Kind::UnconfirmedRecords,
-        asked_at + SETTLING_TIME,
-    )
-    .await?;
+    queue::insert(transaction, Kind::UnconfirmedRecords, due_at).await?;
     Ok(first)
 }
 
@@ -117,17 +124,13 @@ pub(crate) async fn delete(
 pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT min(recorded_at) + make_interval(secs => $1) FROM unconfirmed_records",
-    )
-    .bind(SETTLING_TIME.as_seconds_f64())
-    .fetch_one(transaction)
-    .await
+    sqlx::query_scalar("SELECT min(due_at) FROM unconfirmed_records")
+        .fetch_one(transaction)
+        .await
 }
 
-/// Moves into the audit trail of `organization` each record of what was asked
-/// [`SETTLING_TIME`] ago or earlier, whose request is no longer at work, with
-/// the time at which it was asked.
+/// Moves into the audit trail of `organization` each record that is due, whose
+/// request is no longer at work, with the time at which it was asked.
 pub(crate) async fn settle_each(
     pool: &PgPool,
     organization: OrganizationId,
@@ -136,7 +139,7 @@ pub(crate) async fn settle_each(
     let lost: Vec<(String, String)> = sqlx::query_as(
         "WITH lost AS (
              DELETE FROM unconfirmed_records
-             WHERE recorded_at <= now() - make_interval(secs => $1)
+             WHERE due_at <= now()
              RETURNING organization_id, audit_record_id, recorded_at, actor, actor_id, action,
                        resource
          )
@@ -145,7 +148,6 @@ pub(crate) async fn settle_each(
          SELECT * FROM lost
          RETURNING action, resource",
     )
-    .bind(SETTLING_TIME.as_seconds_f64())
     .fetch_all(&mut *transaction)
     .await?;
     outcomes::settle_unconfirmed(&mut transaction, &lost).await?;
