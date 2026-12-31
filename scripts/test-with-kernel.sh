@@ -14,14 +14,14 @@ cd "$(dirname "$0")/.."
 source scripts/lib/services.sh
 
 # Every suite by its path, the kernel's guide first, since it needs a tenant
-# without content. A line holds what one machine of CI runs, 11 to 16 minutes.
+# without content. A line holds what one machine of CI runs, 9 to 12 minutes.
 # The suite of the reference simulations is cut by their testing programmes:
 # those also taken in Firefox and WebKit stand beside `launch`, which needs
-# these browsers too.
+# these browsers too. Playwright cuts that of the staff interface, in four.
 SUITES="
-scripts/test-kernel-api-guide.ts scripts/test-platform-api-guide.ts packages/kernel-client packages/player tools/end-to-end/attempts tools/end-to-end/examination
-crates/provatia-platform
-packages/staff-interface
+scripts/test-kernel-api-guide.ts scripts/test-platform-api-guide.ts packages/kernel-client packages/player tools/end-to-end/attempts tools/end-to-end/examination packages/staff-interface/2-of-4
+crates/provatia-platform packages/staff-interface/4-of-4
+packages/staff-interface/1-of-4 packages/staff-interface/3-of-4
 tools/end-to-end/launch tools/end-to-end/simulations/pte-academic,tka-sd-smp,ielts-academic,toefl-itp,toefl-ibt,skd-cpns,tka,eps-topik,utbk-snbt,jft-basic,jlpt packages/attempt-controller crates/provatia-kernel-client
 tools/end-to-end/simulations/tbs-lpdp,ukbi-adaptif,toeic,seleksi-kedinasan,ielts-general-training,ielts-for-ukvi,skb-cpns,pppk,simak-ui packages/candidate-interface packages/player-components crates/provatia-lti-tool
 "
@@ -32,9 +32,13 @@ fi
 
 # Runs the suite $1, stopped well after the longest of its kind ends on CI.
 run_suite() {
-  local suite programmes
+  local suite programmes cut
   case $1 in
     scripts/*) bounded 900 node "$1" ;;
+    packages/*/*)
+      cut=${1##*/}
+      bounded 3600 pnpm --filter "./${1%/*}" test-kernel --shard "${cut/-of-//}" --output "test-results/$cut"
+      ;;
     packages/*) bounded 3600 pnpm --filter "./$1" test-kernel ;;
     crates/*) bounded 1800 cargo test --locked --no-fail-fast --package "${1#crates/}" --test against_kernel ;;
     tools/end-to-end/*)
@@ -51,13 +55,14 @@ failed=
 # without any, every one, each also after one that failed, so that one run
 # tells of all; or the arguments as a command, when the first names no suite.
 run_suites() {
-  local suite
+  local suite named
   if (($# > 0)) && [[ " ${SUITES//$'\n'/ } " != *" $1"[\ /]* ]]; then
     "$@"
     return
   fi
+  named=$(IFS='|' && echo "$*")
   for suite in $SUITES; do
-    if [[ " $* " == *" $suite "* || " $* " == *" ${suite%/*} "* || $# == 0 ]]; then
+    if (($# == 0)) || [[ $suite/ =~ ^($named)/ ]]; then
       run_suite "$suite" || failed+=" $suite"
     fi
   done

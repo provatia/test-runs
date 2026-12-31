@@ -72,10 +72,21 @@ test("CI runs every suite against a kernel, on one machine each", () => {
     }),
   ) as string[];
   const cut = "tools/end-to-end/simulations";
+  const cutByNumber = "packages/staff-interface";
   const suites = shares.flatMap((share) => share.split(" "));
   expect(
-    [...suites.filter((suite) => !suite.startsWith(`${cut}/`)), cut].toSorted(),
+    [
+      ...suites.filter(
+        (suite) => !/^[^/]+\/[^/]+\/(simulations\/|\d)/.test(suite),
+      ),
+      cut,
+      cutByNumber,
+    ].toSorted(),
   ).toEqual([...packages, ...others].toSorted());
+  const cuts = suites.filter((suite) => suite.startsWith(`${cutByNumber}/`));
+  expect(cuts.toSorted()).toEqual(
+    cuts.map((_, at) => `${cutByNumber}/${at + 1}-of-${cuts.length}`),
+  );
   const programmes = repositoryPaths().flatMap(
     (path) =>
       /^.*\/simulations\/programmes\/(.*)\.spec\.ts$/.exec(path)?.[1] ?? [],
