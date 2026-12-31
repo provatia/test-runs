@@ -248,7 +248,7 @@ impl AssessmentItem {
             Expression::Variable(of) => self.outcome_declaration(&of.identifier).is_some(),
             Expression::MapResponse(of) => (self.response_declaration(&of.identifier))
                 .and_then(|response| least_mapped(response, offers.get(&of.identifier)))
-                .zip(self.number_for_blank(value))
+                .zip(self.number_for_blank(value, None))
                 .is_some_and(|(least, blank)| least.min(blank) >= 0.0),
             Expression::MapResponsePoint(of) => {
                 (self.response_declaration(&of.identifier)).is_some_and(maps_areas_to_no_less)
@@ -294,24 +294,13 @@ impl AssessmentItem {
     }
 
     /// The score of an attempt that answers nothing after `rules`, which each
-    /// set it to a number or add one to it, from `score`.
+    /// set it to what [`Self::number_for_blank`] reads, from `score`.
     fn scored_by(&self, rules: &[ResponseRule], mut score: f64) -> Option<f64> {
         for rule in rules.iter().filter(|rule| may_score(rule)) {
             let ResponseRule::SetOutcomeValue(set) = rule else {
                 return None;
             };
-            let (before, value) = match &set.expression {
-                Expression::Sum(terms) => match &terms[..] {
-                    [Expression::Variable(so_far), value]
-                        if so_far.identifier.as_str() == SCORE =>
-                    {
-                        (score, value)
-                    }
-                    _ => return None,
-                },
-                value => (0.0, value),
-            };
-            score = before + self.number_for_blank(value)?;
+            score = self.number_for_blank(&set.expression, Some(score))?;
         }
         Some(score)
     }
@@ -350,7 +339,7 @@ impl AssessmentItem {
             }
             Expression::Binary(BinaryOperator::Gte, operands, _) => {
                 let [points, least] = &**operands;
-                let given = self.number_for_blank(points).zip(stated(least));
+                let given = self.number_for_blank(points, None).zip(stated(least));
                 given.is_some_and(|(given, least)| given < least)
             }
             Expression::Binary(..)
@@ -366,17 +355,31 @@ impl AssessmentItem {
         }
     }
 
-    /// The number that `value` is where every response is NULL.
-    fn number_for_blank(&self, value: &Expression) -> Option<f64> {
-        let Expression::MapResponse(of) = value else {
-            return stated(value);
+    /// The number that `value` is where every response is NULL, and `SCORE` is
+    /// `score` so far.
+    fn number_for_blank(&self, value: &Expression, score: Option<f64>) -> Option<f64> {
+        let of_each = |terms: &[Expression]| -> Option<Vec<f64>> {
+            let terms = terms.iter();
+            terms
+                .map(|term| self.number_for_blank(term, score))
+                .collect()
         };
-        let declaration = self.response_declaration(&of.identifier)?;
-        // NULL maps as an empty container does (interpretation INT-031).
-        let bounds = &declaration.mapping.as_ref()?.attributes;
-        let least = bounds.lower_bound.as_ref().map_or(0.0, number).max(0.0);
-        let most = bounds.upper_bound.as_ref().map(number);
-        Some(least.min(most.unwrap_or(least)))
+        match value {
+            Expression::Variable(so_far) if so_far.identifier.as_str() == SCORE => score,
+            Expression::Sum(terms) => Some(of_each(terms)?.iter().sum()),
+            Expression::Binary(BinaryOperator::Subtract, terms, _) => of_each(&terms[..])?
+                .into_iter()
+                .reduce(|from, taken| from - taken),
+            Expression::MapResponse(of) => {
+                // NULL maps as an empty container does (interpretation INT-031).
+                let declaration = self.response_declaration(&of.identifier)?;
+                let bounds = &declaration.mapping.as_ref()?.attributes;
+                let least = bounds.lower_bound.as_ref().map_or(0.0, number).max(0.0);
+                let most = bounds.upper_bound.as_ref().map(number);
+                Some(least.min(most.unwrap_or(least)))
+            }
+            value => stated(value),
+        }
     }
 
     fn is_response(&self, expression: &Expression) -> bool {

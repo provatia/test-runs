@@ -398,6 +398,14 @@ Of such an item, the library SHALL report that no answer takes points away where
 - **WHEN** the rules of an item give -1 where the response is NULL, 4 where it matches the correct one, and 0 otherwise
 - **THEN** the library reports that no answer takes points away, and that a wrong one takes none
 
+#### Scenario: No answer whose number is computed
+- **WHEN** the rules of an item subtract 1 from `SCORE` where the response is NULL, and give any other answer 0 or more
+- **THEN** the library reports that no answer takes points away, and that a wrong one takes none
+
+#### Scenario: No answer whose rules do not show their number
+- **WHEN** the rules of an item multiply 1 by -1 where the response is NULL, and give any other answer 0 or more
+- **THEN** the library reports that the item does not show what no answer takes, and that a wrong one takes none
+
 #### Scenario: Mapping of no answer
 - **WHEN** a mapping has an `upper-bound` of -1
 - **THEN** the library reports that no answer takes nothing where the item names `map_response`, whose rules give 0 for it, and that it takes points where the item's own rules set `SCORE` to `qti-map-response` for any response

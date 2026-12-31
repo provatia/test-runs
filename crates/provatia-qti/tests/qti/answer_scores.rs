@@ -521,6 +521,53 @@ fn takes(wrong_answer: Cost, no_answer: Cost) -> Penalty {
     }
 }
 
+/// qti/content-inspection#No answer whose number is computed
+/// qti/content-inspection#No answer whose rules do not show their number
+#[test]
+fn what_no_answer_takes_is_read_where_its_rule_adds_and_subtracts() {
+    let null = r#"<qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null>"#;
+    let so_far = r#"<qti-variable identifier="SCORE"/>"#;
+    let less =
+        |from: &str, taken: &str| format!("<qti-subtract>{from}{}</qti-subtract>", points(taken));
+    let times = |factor: &str| {
+        format!(
+            "<qti-product>{}{}</qti-product>",
+            points("1"),
+            points(factor)
+        )
+    };
+    let nested = format!(
+        "<qti-response-condition><qti-response-if>{null}{}</qti-response-if></qti-response-condition>",
+        set(&points("-0.25"))
+    );
+    for (for_none, no_answer) in [
+        (set(&less(&points("1"), "2")), Some(Points)),
+        (set(&less(so_far, "1")), Some(Points)),
+        (
+            set(&format!(
+                "<qti-sum>{so_far}{}</qti-sum>",
+                less(&points("2"), "1")
+            )),
+            None,
+        ),
+        (set(&times("1")), None),
+        (set(&times("-1")), Some(NotShown)),
+        (nested, Some(NotShown)),
+    ] {
+        let processing = rules(&format!(
+            "<qti-response-condition><qti-response-if>{null}{for_none}</qti-response-if><qti-response-else>{}</qti-response-else></qti-response-condition>",
+            set(r#"<qti-map-response identifier="RESPONSE"/>"#)
+        ));
+        let item = item(
+            &(mapped("single", &[("A", "4")], "0") + SCORE),
+            &choice("RESPONSE", 1, &["A", "B"]),
+            &processing,
+        );
+        let expected = no_answer.map(|no_answer| takes(Nothing, no_answer));
+        assert_eq!(item.penalty(), expected, "{for_none}");
+    }
+}
+
 /// qti/content-inspection#Mapping of no answer
 #[test]
 fn a_greatest_score_below_0_counts_for_no_answer_only_where_the_rules_map_it() {
@@ -544,15 +591,9 @@ fn a_greatest_score_below_0_counts_for_no_answer_only_where_the_rules_map_it() {
     let one = mapped("single", &[("A", "1")], r#"0" upper-bound="-1"#) + SCORE;
     let of_response = r#"<qti-map-response identifier="RESPONSE"/>"#;
     let least = format!("<qti-min>{of_response}{}</qti-min>", points("1"));
-    let kept = set(r#"<qti-variable identifier="SCORE"/>"#);
-    let asked_first = format!(
-        r#"<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null>{kept}</qti-response-if></qti-response-condition>{}"#,
-        set(of_response)
-    );
     for (processing, wrong_answer, no_answer) in [
         (set(of_response), Nothing, Points),
         (set(&least), NotShown, NotShown),
-        (asked_first, Nothing, NotShown),
     ] {
         let item = item(
             &one,
@@ -734,7 +775,7 @@ fn an_item_whose_rules_are_not_read_may_take_points_only_where_they_hold_less_th
         (&plain, judged(&is("C"), "2", "-1"), may(Points)),
         (&plain, rules(&less("1")), None),
         (&plain, rules(&less("-1")), may(NotShown)),
-        (&plain, rules(&subtracted), may(NotShown)),
+        (&plain, rules(&subtracted), may(Points)),
         (
             &(declared.to_owned() + &from("SCORE", "1")),
             judged(null, "0", "0"),

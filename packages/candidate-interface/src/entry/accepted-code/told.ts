@@ -69,8 +69,7 @@ function shownToPass(
 
 /**
  * What a wrong answer costs, and a question left unanswered, by the `penalty`
- * of an entry: a label and its value, or none where neither is known to take
- * points.
+ * of an entry: a label and its value, or none where neither takes points.
  */
 function shownPenalty(
   {
@@ -82,9 +81,9 @@ function shownPenalty(
 ): readonly (readonly [string, string])[] {
   const words = ATTEMPT_STRINGS[language];
   if (wrongAnswer === "nothing") {
-    return noAnswer === "points"
-      ? [[words.unanswered, words.takePoints()]]
-      : [];
+    return noAnswer === "nothing"
+      ? []
+      : [[words.unanswered, words.takePoints()]];
   }
   const where =
     sections.length === 0

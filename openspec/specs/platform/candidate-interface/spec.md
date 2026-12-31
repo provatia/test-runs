@@ -208,7 +208,7 @@ What the pages of the candidate interface tell by the present time SHALL go by t
 - **THEN** the page says that the attempt ended at 08:00, without a date
 
 ### Requirement: What a wrong answer costs is said before it
-The start page, and the waiting page of a new attempt, SHALL say what the entry reads of the cost of an answer (`specs/platform/admission` "What a wrong answer costs"): that wrong answers can take points away, where they do or may, in which places where the entry names some, and that a question left unanswered can take some too, or takes none. Where the entry reads that this is not shown, the page SHALL say nothing of it.
+The start page, and the waiting page of a new attempt, SHALL say what the entry reads of the cost of an answer (`specs/platform/admission` "What a wrong answer costs"): that wrong answers can take points away, where they do or may, in which places where the entry names some, and that a question left unanswered can take some too, or takes none. Where the entry reads that the latter is not shown, the page SHALL say that it can take some where a wrong answer takes none, and otherwise nothing of it.
 
 #### Scenario: Wrong answers that cost points in one part
 - **WHEN** a candidate is admitted to a test in whose part "Verbal" a wrong answer takes a point and no answer takes none
@@ -217,6 +217,10 @@ The start page, and the waiting page of a new attempt, SHALL say what the entry 
 #### Scenario: Unanswered questions that cost points
 - **WHEN** both a wrong answer and no answer take a point in a test, and in another no answer alone does
 - **THEN** the start page of the first says that wrong answers can take points away, and a question left unanswered too, and that of the second that unanswered questions can
+
+#### Scenario: Unanswered questions that may cost points
+- **WHEN** an entry reads that a wrong answer takes nothing, and that what no answer takes is not shown
+- **THEN** the start page says that unanswered questions can take points away
 
 ### Requirement: Marking that is still being read
 Where the entry reads that the test is not described (`specs/platform/admission` "What an attempt allows"), the start page, and the waiting page of a new attempt, SHALL say so before Start, which is offered all the same, and SHALL show what an attempt allows once the entry reads it.
