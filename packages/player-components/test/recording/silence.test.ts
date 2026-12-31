@@ -158,3 +158,65 @@ test("a browser that holds its measuring back until a press has the interaction 
   expect(reported.at(-1)?.state).toBe("recorded");
   item.remove();
 });
+
+/**
+ * Has the clock of each sound context stand still for its first `seconds`,
+ * though it says that it runs, as while the browser opens the sound output.
+ */
+function holdClock(seconds: number): void {
+  const clock = Object.getOwnPropertyDescriptor(
+    BaseAudioContext.prototype,
+    "currentTime",
+  );
+  const held = vi
+    .spyOn(BaseAudioContext.prototype, "currentTime", "get")
+    .mockImplementation(function (this: BaseAudioContext) {
+      return Math.max(0, Number(clock?.get?.call(this)) - seconds);
+    });
+  onTestFinished(() => held.mockRestore());
+}
+
+/** player/rendering#Sound output that is slow to open */
+test.each([
+  ["never goes", Infinity, 3],
+  ["goes after a second and a half", 1.5, 3],
+  ["goes as a recording of a second ends", 0.9, 1],
+])(
+  "where the clock of what measures the sound %s, a recording of which nothing was heard is the answer",
+  async (_, seconds, response) => {
+    microphoneAt(0);
+    holdClock(seconds);
+    const { item, component, reported } = await placeRecording({
+      preparation: 0,
+      response,
+    });
+    await waitToSay(component, ENGLISH_RECORDING.recorded);
+    expect(reported.at(-1)?.state).toBe("recorded");
+    item.remove();
+  },
+);
+
+test("where that clock goes after half a second, a microphone that gives nothing is told of all the same", async () => {
+  microphoneAt(0);
+  holdClock(0.5);
+  const { item, component } = await placeRecording({
+    preparation: 0,
+    response: 3,
+  });
+  const heard = await waitToSay(component, ENGLISH_RECORDING.empty);
+  expect(heard).not.toContain(ENGLISH_RECORDING.recorded);
+  item.remove();
+});
+
+test("the microphone is measured without a sound output, which may be slow to open", async () => {
+  microphoneAt(0.1);
+  const analysers = vi.spyOn(BaseAudioContext.prototype, "createAnalyser");
+  onTestFinished(() => analysers.mockRestore());
+  const { item, component } = await placeRecording({
+    preparation: 0,
+    response: 1,
+  });
+  await waitToSay(component, ENGLISH_RECORDING.recorded);
+  expect(analysers.mock.contexts).toMatchObject([{ sinkId: { type: "none" } }]);
+  item.remove();
+});

@@ -25,6 +25,7 @@ import { commands, userEvent } from "vitest/browser";
 import { AttemptCompletedEvent, type ProvatiaPlayer } from "../../src/index.ts";
 import {
   candidateClient,
+  commentField,
   endTest,
   interceptRequests,
   moveTo,
@@ -89,14 +90,6 @@ function checkedChoice(item: ProvatiaItem | undefined): string | undefined {
     ?.shadowRoot?.querySelector<HTMLInputElement>("input:checked")?.dataset[
     "choiceIdentifier"
   ];
-}
-
-/** The field of the comment component `element` shows, once shown. */
-async function commentField(
-  element: ProvatiaPlayer,
-): Promise<HTMLTextAreaElement> {
-  const comment = await whenShown(element, "provatia-comment");
-  return (await whenShown(comment, '[part="field"]')) as HTMLTextAreaElement;
 }
 
 /** player/shell#Review not permitted */

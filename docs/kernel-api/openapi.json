@@ -10849,7 +10849,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does. One that reads an answer that\nthe kernel could not read is among them until the item is annulled."
+            "description": "The test's outcomes whose value rests on a score still awaited, of an\nitem or of the test, in the order declared: those of\n`awaiting_scores`, and each that a rule of outcome processing reads\nfrom such a score, or sets where one decides whether it does. Until a\nscore is given, its outcome holds the value it starts with, 0 unless\ndeclared otherwise, so a total that counts it is no result yet. An\nitem whose processing stopped awaits its scores, and where outcome\nprocessing stopped, every outcome does. One that reads an answer that\nthe kernel could not read, or what only a CAT engine may have given\nits item, is among them until the item is annulled."
           }
         }
       },

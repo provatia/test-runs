@@ -1648,8 +1648,8 @@ async fn a_rescoring_asked_for_as_another_ends_reaches_every_result() {
     assert_eq!(holding.waiting(&database, 1).await, 1, "the job ends");
 
     tokio::join!(rescore_accepted(&attempt, &item, third), async {
-        // The job, and the request behind it.
-        holding.waiting(&database, 2).await;
+        let waiting = holding.waiting(&database, 2).await;
+        assert_eq!(waiting, 2, "and the request behind it");
         holding.release().await;
     });
 

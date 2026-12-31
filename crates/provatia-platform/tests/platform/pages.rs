@@ -88,10 +88,13 @@ async fn the_lookup_page_of_score_reports_is_served_at_reports_and_under_it_with
         "/reports/index.html",
         "/reports/ABCD2345EFGH6789",
     ] {
-        assert!(
-            is_page_of(get(&instance, path).await, "report lookup").await,
+        let response = get(&instance, path).await;
+        assert_eq!(
+            response.headers()["permissions-policy"],
+            "microphone=(self), camera=()",
             "{path}"
         );
+        assert!(is_page_of(response, "report lookup").await, "{path}");
     }
 }
 

@@ -83,17 +83,13 @@ impl Pages {
     /// the lookup page of a score report under `reports/`, and the staff
     /// interface for every other path.
     pub(crate) fn router(&self) -> Router {
+        let permissions =
+            SetResponseHeaderLayer::overriding(CANDIDATE_PERMISSIONS.0, CANDIDATE_PERMISSIONS.1);
+        let report = self.candidate.page(REPORT_PAGE).layer(permissions.clone());
+        let candidate = self.candidate.router(None).layer(permissions);
         Router::new()
-            .nest_service(REPORTS_PATH, self.candidate.page(REPORT_PAGE))
-            .nest_service(
-                CANDIDATE_PATH,
-                self.candidate
-                    .router(None)
-                    .layer(SetResponseHeaderLayer::overriding(
-                        CANDIDATE_PERMISSIONS.0,
-                        CANDIDATE_PERMISSIONS.1,
-                    )),
-            )
+            .nest_service(REPORTS_PATH, report)
+            .nest_service(CANDIDATE_PATH, candidate)
             .fallback_service(self.staff.router(Some(PAGE)))
     }
 }

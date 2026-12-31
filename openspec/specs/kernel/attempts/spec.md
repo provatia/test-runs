@@ -244,7 +244,7 @@ Where the kernel completes an attempt an item session of which it cannot read, t
 - **THEN** the attempt is completed with a result of the status `pending_external_scoring`, which scores both items and says that outcome processing stopped
 
 ### Requirement: Score of an item that could not be read
-An item whose session the kernel could not read as the attempt ended SHALL await its score until it is annulled or, where its processing scores no response, until a scorer has given each of its external scores (`specs/qti/test-processing` "Item whose responses are lost"). One that scores no response and declares no external score SHALL await nothing, but the result SHALL NOT be `final` while an outcome of the test reads its response.
+An item whose session the kernel could not read as the attempt ended SHALL await its score until it is annulled or, where its processing scores no response, until a scorer has given each of its external scores (`specs/qti/test-processing` "Item whose responses are lost"). One that scores no response and declares no external score SHALL await nothing, but the result SHALL NOT be `final` while an outcome of the test reads its response, or what only a CAT engine may have given it.
 
 #### Scenario: Score given beside an answer that could not be read
 - **WHEN** the `SCORE` of an item adds the points of a choice to the `ESSAY` that a person gives, that of another is the `ESSAY` alone, the kernel can read neither session as their attempts end, and a scorer gives each `ESSAY` 3

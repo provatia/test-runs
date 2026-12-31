@@ -217,7 +217,7 @@ async fn process(
     (mut place, of_long): (OwnedSemaphorePermit, &Arc<Semaphore>),
 ) {
     let pool = tenant.database.pool();
-    let work = Box::pin(carry_out(tenant, claim.kind));
+    let work = unless_server_gone(Box::pin(carry_out(tenant, claim.kind)));
     let longest = longest(claim.kind);
     let renewals = stream::unfold((&mut *claim, &mut place), |(claim, place)| async move {
         let renewed = unless_server_gone(queue::renew(pool, claim)).await;
@@ -314,6 +314,9 @@ async fn ended(
                     renews_at = Instant::now() + RENEWAL_RETRY_WAIT;
                     continue;
                 }
+                Ok(Some(Some(false))) => {
+                    return Err(Some("another worker may hold the row".to_owned()));
+                }
                 _ => {}
             }
         }
@@ -404,7 +407,8 @@ mod tests {
         let started = Instant::now();
         let taken = ended(computation(), started, longest, stream::repeat(Some(false))).await;
         assert_eq!(started.elapsed(), RENEWAL_INTERVAL);
-        taken.expect_err("another worker may process the row");
+        let cause = taken.expect_err("the row is held no more");
+        assert_eq!(cause.as_deref(), Some("another worker may hold the row"));
     }
 
     /// Of each three renewals two find no connection.

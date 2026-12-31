@@ -270,7 +270,8 @@ impl Variables for RunningVariables<'_> {
             return duration;
         }
         self.item(identifier, |session, place, variable| {
-            if session.is_unsettled(&place.item, variable) {
+            let in_adaptive = self.content.in_adaptive(place);
+            if session.is_unsettled(&place.item, in_adaptive, variable) {
                 self.reads_unsettled.set(true);
             }
             session.submitted(variable)

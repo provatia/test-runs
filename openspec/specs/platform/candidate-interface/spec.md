@@ -193,11 +193,19 @@ Each hour that a candidate page shows SHALL be in the time zone of the browser a
 - **THEN** the start page says to start by 08:30 WIB
 
 ### Requirement: Clock that the pages go by
-What the pages of the candidate interface tell by the present time SHALL go by the time that the last answer of the assessment platform states, whatever the clock of the device says: how long it is until a turn, which hour is one of today, whether an attempt may still be started, and when the candidate ended one.
+What the pages of the candidate interface tell by the present time SHALL go by the time that the last answer of the assessment platform states, whatever the clock of the device says: how long it is until a turn, which hour is one of today, whether an attempt may still be started, and when the candidate ended one, which the answer after the end tells. A page that tells how long it is until a turn, and whose device's clock was set meanwhile, SHALL ask for that time anew before it tells it again.
 
 #### Scenario: Device whose clock is wrong
 - **WHEN** a candidate ends the first of 2 attempts at 08:00, the second to be started by 08:30, at a computer whose clock is a day ahead
 - **THEN** the page says that the attempt ended at 08:00, and that one is left, to be started by 08:30, without a date
+
+#### Scenario: Clock set right before a turn
+- **WHEN** a computer whose clock is 3 hours behind is set right a minute after its page said that a turn begins in 1 hour 35 minutes
+- **THEN** the page says that it begins in 1 hour 34 minutes, and says no other wait while the assessment platform does not answer
+
+#### Scenario: Clock set right during an attempt
+- **WHEN** a computer whose clock was a day ahead as an attempt began is set right during it, and the candidate ends the attempt at 08:00
+- **THEN** the page says that the attempt ended at 08:00, without a date
 
 ### Requirement: Details that are not the candidate's
 The start page SHALL say that a candidate whose details these are not presses nothing and tells the invigilator, or, where entries are admitted automatically, whoever gave them the access code.
@@ -398,7 +406,7 @@ The candidate interface SHALL keep its entry token for the browser tab only, so 
 - **THEN** the attempt goes on undisturbed there, and the other still offers Start
 
 ### Requirement: Page that asks on
-Where what a tab asks for its entry is not answered, or the player of an open attempt does not load, the page that says so SHALL ask again by itself, after the pauses of `specs/player/attempt-controller` "Pauses between retries", each after the time that a `Retry-After` of the refusal gives, at most 60 seconds, or as the device comes online, and, hidden, not until it is shown.
+Where what a tab asks for its entry is not answered, or the player of an open attempt does not load, the page that says so SHALL ask again by itself, after the pauses of `specs/player/attempt-controller` "Pauses between retries", each after the time that a `Retry-After` of the refusal gives, at most 60 seconds, or as the device comes online, and, hidden, not until it is shown. Where the files of the pages after the entry page do not load, it SHALL ask for them again within 30 seconds.
 
 #### Scenario: Attempt taken again once the network is back
 - **WHEN** a candidate loads the page of an open attempt again while the assessment platform cannot be reached, which can be a minute later
@@ -411,6 +419,10 @@ Where what a tab asks for its entry is not answered, or the player of an open at
 #### Scenario: Platform that asks to be left alone for a time
 - **WHEN** the assessment platform refuses to take an attempt again with status 503 and `Retry-After: 45`
 - **THEN** the page asks again more than 45 seconds later, and at most 46
+
+#### Scenario: Files missing for a while
+- **WHEN** a candidate opens the page of their entry on a computer that holds none of its files, and all but those of the entry page are answered with status 502 for a minute
+- **THEN** the page says that it could not be loaded, and shows the page of the entry within 30 seconds after the files are there, without a press
 
 ### Requirement: Attempt continued in another browser
 When the kernel refuses the candidate session token and a readmission has replaced the entry token, the candidate interface SHALL stop the player, SHALL say that the attempt continues in another browser, SHALL show no item, and SHALL offer the entry page.

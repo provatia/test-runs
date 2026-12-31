@@ -292,7 +292,8 @@ pub(crate) struct AttemptResult {
     /// declared otherwise, so a total that counts it is no result yet. An
     /// item whose processing stopped awaits its scores, and where outcome
     /// processing stopped, every outcome does. One that reads an answer that
-    /// the kernel could not read is among them until the item is annulled.
+    /// the kernel could not read, or what only a CAT engine may have given
+    /// its item, is among them until the item is annulled.
     #[schema(value_type = Vec<String>)]
     unsettled_outcomes: Vec<Identifier>,
     /// The test's outcomes that hold what a CAT engine set, or a scorer gave
