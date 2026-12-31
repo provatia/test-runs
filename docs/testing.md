@@ -80,7 +80,7 @@ CI runs the same commands (`.github/workflows/ci.yml`), and `scripts/changed-par
 | npm packages alone | The same with the tests and the galleries of every npm package in place of the crates' |
 | Anything else | Everything |
 
-A machine runs one line of the suites in `scripts/test-with-kernel.sh`: keep the lines about as long as one another when a suite grows, and move a testing programme of the suite `simulations` from one to another.
+A machine runs one line of the suites in `scripts/test-with-kernel.sh`: keep the lines about as long as one another when a suite grows, and move a testing programme of the suite `simulations`, or a cut of the staff interface's, from one to another.
 
 The tests of a Rust suite begin in the order of their names. A module whose tests last a minute and more has a name that begins with `a_`, such as `a_successor`: as the last of the alphabet, that test of the kernel's ran alone for 140 s once the others had ended.
 
