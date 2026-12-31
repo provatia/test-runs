@@ -31,6 +31,7 @@ use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{filter_text, kernel};
 use crate::database::organization_transaction;
 use crate::state::ApiState;
+use crate::text::deserialize_name;
 
 /// The media type of a QTI document.
 const XML: &str = "application/xml";
@@ -113,6 +114,7 @@ pub(crate) struct ContentFilter {
     kind: Option<String>,
     /// Only content objects whose latest version's title contains this
     /// text, compared without regard to case.
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     title: Option<String>,
     /// Only items that hold a question of this kind.
@@ -120,6 +122,7 @@ pub(crate) struct ContentFilter {
     question_kind: Option<String>,
     /// Only items of this topic, compared without regard to case or to
     /// white space around it.
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     topic: Option<String>,
 }

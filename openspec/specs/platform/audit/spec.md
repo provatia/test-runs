@@ -33,11 +33,11 @@ An audit record SHALL exist whenever the change it describes took effect, and no
 - **THEN** the examination is still published and the request is answered with an error
 
 ### Requirement: Imports, assemblies, and outcomes recorded first
-The assessment platform SHALL record an import, an assembly, and an outcome staff give before asking the kernel, so that one whose answer is lost is in the audit trail within 3 minutes, with its actor and when it was asked, as `content.import_unconfirmed`, `content.assemble_unconfirmed`, or `outcome.supply_unconfirmed`, of the organisation, or of the test revised or the attempt's outcome. One whose outcome is learnt SHALL leave only that record; one known not to be carried out SHALL leave none.
+The assessment platform SHALL record an import, an assembly, and an outcome staff give before asking the kernel, so that one whose answer is lost is in the audit trail within 3 minutes, an import within 13, with its actor and when it was asked, as `content.import_unconfirmed`, `content.assemble_unconfirmed`, or `outcome.supply_unconfirmed`, of the organisation, the test revised, or the attempt's outcome. One whose outcome is learnt SHALL leave only that record, or none when not carried out.
 
 #### Scenario: Import whose outcome is not known
 - **WHEN** the author `stf_02` imports a package at 2027-01-11T08:02:10Z, and the assessment platform's database fails once the kernel has the package
-- **THEN** the audit trail holds, within 3 minutes, a record with that time, the actor `stf_02`, and the action `content.import_unconfirmed`
+- **THEN** the audit trail holds, within 13 minutes, a record with that time, the actor `stf_02`, and the action `content.import_unconfirmed`
 
 #### Scenario: Import repeated until it is recorded
 - **WHEN** the import of a package fails likewise and its client repeats it with the same `Idempotency-Key` within a minute, which succeeds
@@ -131,8 +131,8 @@ Before it answers with a version of a question and its key, or of a passage, the
 - **THEN** the audit trail holds two `content.read` records of them, one naming version 1 of the test and one the version of the question
 
 #### Scenario: Right options read before a release
-- **WHEN** an administrator reads twice within an hour the questions of an examination whose keys are to be checked, which name the right option of one, and a staff member holding only the results role reads them
-- **THEN** the audit trail holds one `content.read` record of them, naming the administrator and the version of the test the examination offers
+- **WHEN** an administrator reads twice within an hour the questions of an examination whose keys are to be checked, which name the right option of one, and a staff member holding only the results role reads them before the close and after it
+- **THEN** the audit trail holds two `content.read` records of them, one naming the administrator and one, of the reading after the close, the staff member, each with the version of the test the examination offers
 
 #### Scenario: Responses taken to mark
 - **WHEN** a marker takes three responses to one question within an hour, and reads the last again

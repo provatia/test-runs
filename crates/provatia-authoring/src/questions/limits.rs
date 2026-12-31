@@ -26,6 +26,11 @@ pub(crate) const MAX_ANSWERS: usize = 20;
 /// beside a number with decimals, whose digits cost half as much.
 pub(crate) const MAX_PATTERN_DIGITS: usize = 2_000;
 
+/// The ways to write the accepted texts of a question, together, each an entry
+/// of a mapping. A text has up to 63, and a QTI document 100,000 elements and
+/// attributes at most, of which an entry is three.
+pub(crate) const MAX_WAYS: usize = 10_000;
+
 /// The characters of an accepted text.
 pub(crate) const MAX_ACCEPTED_CHARACTERS: usize = 200;
 
@@ -76,8 +81,10 @@ pub(super) fn exceeded(counts: impl IntoIterator<Item = Count>) -> Vec<Obstacle>
 /// How many `question` has of each thing.
 pub(super) fn of_question(question: &Question) -> Vec<Count> {
     let mut counts = of_answers(&question.asked, &question.answers);
-    let digits = pattern_digits(&question.answers);
+    let digits = of_typed(&question.answers, &Accepted::pattern_digits);
     counts.push(("digits of accepted numbers", digits, MAX_PATTERN_DIGITS));
+    let ways = of_typed(&question.answers, &Accepted::ways);
+    counts.push(("ways to write accepted texts", ways, MAX_WAYS));
     counts.extend(of_help(&question.common.help));
     counts
 }
@@ -144,16 +151,17 @@ fn of_answers(asked: &Asked, answers: &Answers) -> Vec<Count> {
     counts
 }
 
-/// How many digits the numbers have that `answers` compare by patterns.
-fn pattern_digits(answers: &Answers) -> usize {
+/// The sum of what `count` gives for each answer that `answers` have typed.
+fn of_typed(answers: &Answers, count: &impl Fn(&Accepted) -> usize) -> usize {
     match answers {
-        Answers::Typed(typed) => typed.accepted.pattern_digits(),
+        Answers::Typed(typed) => count(&typed.accepted),
         Answers::Gaps(Gaps {
             filled: Filled::Typed { gaps, .. },
             ..
-        }) => gaps.iter().map(|gap| gap.accepted.pattern_digits()).sum(),
+        }) => gaps.iter().map(|gap| count(&gap.accepted)).sum(),
         Answers::Parts(Parts { parts }) => {
-            parts.iter().map(|part| pattern_digits(&part.answers)).sum()
+            let of_part = |part: &Part| of_typed(&part.answers, count);
+            parts.iter().map(of_part).sum()
         }
         _ => 0,
     }

@@ -132,7 +132,7 @@ macro_rules! is_final {
 }
 pub(crate) use {awaits_given, awaits_scale, counts, is_final};
 
-/// An attempt an entry was admitted to.
+/// An attempt of an entry.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -144,7 +144,8 @@ pub(crate) struct AdmittedAttempt {
     pub(crate) id: AttemptId,
     /// When the kernel started it.
     pub(crate) started_at: OffsetDateTime,
-    /// Whether the kernel's event that it is completed was applied.
+    /// Whether it is known to be completed: by the kernel's event of it, or by
+    /// a move, which records that itself.
     pub(crate) completed: bool,
     /// What its candidate chose to do with its result, if they chose.
     pub(crate) chosen: Option<Choice>,
@@ -196,10 +197,10 @@ impl AdmittedAttempt {
     }
 }
 
-/// Every attempt the entries of `examination` were admitted to whose completion
-/// the follower of the kernel's events has yet to apply, of the organisation
-/// `transaction` acts for: one that is open, and one that a move has recorded
-/// as completed before the kernel completes it, of which no result is kept yet.
+/// Every attempt of an entry of `examination` whose completion the follower of
+/// the kernel's events has yet to apply, of the organisation `transaction` acts
+/// for: one that is open, and one that a move has recorded as completed before
+/// the kernel completes it, of which no result is kept yet.
 pub(crate) async fn list_unfollowed_attempts(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -228,24 +229,30 @@ pub(crate) struct CompletedAttempt {
     pub(crate) attempt: AttemptId,
     /// When the kernel started it.
     pub(crate) started_at: OffsetDateTime,
+    /// Whether a request terminated it, the measure for misconduct.
+    pub(crate) terminated: bool,
+    /// Whether the entry's results are released.
+    pub(crate) released: bool,
 }
 
-/// Every completed attempt the entries of `examination` that are not
-/// withdrawn, or `entry` alone, were admitted to, whose result is not
-/// cancelled, of the organisation `transaction` acts for.
+/// Every completed attempt of the entries of `examination` that are not
+/// withdrawn, or of `entry` alone, whose result is not cancelled, of the
+/// organisation `transaction` acts for.
 pub(crate) async fn list_completed_attempts(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     entry: Option<EntryId>,
 ) -> Result<Vec<CompletedAttempt>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT attempt.entry_id, attempt.attempt_id, attempt.started_at
+    sqlx::query_as(concat!(
+        "SELECT attempt.entry_id, attempt.attempt_id, attempt.started_at, ",
+        terminated!("attempt"),
+        " AS terminated, entry.released_at IS NOT NULL AS released
          FROM entry_attempts AS attempt JOIN entries AS entry USING (organization_id, entry_id)
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
            AND attempt.completed_at IS NOT NULL
            AND attempt.chosen IS DISTINCT FROM 'cancelled'
            AND ($2 IS NULL OR entry.entry_id = $2)",
-    )
+    ))
     .bind(examination)
     .bind(entry)
     .fetch_all(transaction)
@@ -266,16 +273,13 @@ macro_rules! admitted_columns {
             $attempt,
             ".chosen, ",
             // Compared to 8 decimals, as `decimals::settled` has it. One that
-            // awaits a score holds no value.
+            // awaits a score holds no value, and so no other.
             $attempt,
             ".chosen = 'cancelled' AND EXISTS (
                  SELECT FROM jsonb_each_text(",
             $attempt,
             ".cancelled_values) AS read (outcome, value)
-                 WHERE read.outcome <> ALL (",
-            $attempt,
-            ".awaiting_outcomes)
-                   AND round(read.value::numeric, 8)
+                 WHERE round(read.value::numeric, 8)
                        <> round((",
             $attempt,
             ".numeric_outcomes ->> read.outcome)::numeric, 8)) AS reopened, ",
@@ -306,8 +310,8 @@ macro_rules! admitted_columns {
 }
 pub(crate) use admitted_columns;
 
-/// The attempts `entry`, of the organisation `transaction` acts for, was
-/// admitted to, in the order they started.
+/// The attempts of `entry`, of the organisation `transaction` acts for, in the
+/// order they started.
 pub(crate) async fn list_attempts_of(
     transaction: &mut PgConnection,
     entry: EntryId,
@@ -325,9 +329,8 @@ struct AttemptOfEntry {
     attempt: AdmittedAttempt,
 }
 
-/// The attempts each of `entries`, of the organisation `transaction` acts
-/// for, was admitted to, in the order they started; an entry admitted to
-/// none is left out.
+/// The attempts of each of `entries`, of the organisation `transaction` acts
+/// for, in the order they started; an entry without one is left out.
 pub(crate) async fn list_attempts_of_each(
     transaction: &mut PgConnection,
     entries: &[EntryId],
@@ -384,6 +387,22 @@ pub(crate) async fn list_answered_attempts(
     ))
     .bind(examination)
     .fetch_all(transaction)
+    .await
+}
+
+/// Whether an attempt of an entry of `examination`, of the organisation
+/// `transaction` acts for, has started.
+pub(crate) async fn load_any_started(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM entry_attempts
+                        JOIN entries USING (organization_id, entry_id)
+                        WHERE examination_id = $1)",
+    )
+    .bind(examination)
+    .fetch_one(transaction)
     .await
 }
 
@@ -530,9 +549,9 @@ pub(crate) struct ReadOutcomes {
     revision: u32,
     /// Whether the result is final.
     is_final: bool,
-    /// The numeric value of each test outcome that rests on no score still
-    /// awaited, by identifier, which a rank compares (`specs/platform/ranks`
-    /// "Rank").
+    /// The numeric value of each test outcome that rests neither on a score
+    /// still awaited nor on processing that stopped, by identifier, which a
+    /// rank compares (`specs/platform/ranks` "Rank").
     numeric: HashMap<String, f64>,
     /// A digest of every outcome of the test and of its items.
     digest: Vec<u8>,

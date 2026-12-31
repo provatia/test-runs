@@ -13,6 +13,7 @@ import {
   type ActiveSupports,
   CheckAnswersEvent,
   defaultRegistry,
+  deliveryEndAhead,
   EndTestEvent,
   FlagItemEvent,
   initialSupports,
@@ -905,6 +906,7 @@ export class ProvatiaPlayer extends LitElement {
           performance.now() - this.#askedAt > DOUBLE_CLICK_MILLISECONDS)
       ) {
         ignorePresses(this, "item");
+        ignorePresses(this, "navigation");
       }
       this.dispatchEvent(new PositionChangedEvent(position));
       if (this.#asked === undefined) {
@@ -1793,7 +1795,7 @@ export class ProvatiaPlayer extends LitElement {
           <slot name="timers">
             <provatia-timers
               .timers=${snapshot?.timers ?? []}
-              .deliveryEnd=${snapshot?.untilDeliveryEnd}
+              .deliveryEnd=${snapshot && deliveryEndAhead(snapshot)}
               .place=${title ?? numbers}
               .warningMinutes=${snapshot?.timeWarningMinutes}
               .locale=${locale}

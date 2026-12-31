@@ -5,7 +5,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use provatia_kernel_client::{Client, ContentDescription, RequestError};
+use provatia_api::InvalidField;
+use provatia_kernel_client::{Client, ContentDescription, ProblemCode, RequestError, TestId};
 use provatia_service::transactions::uninterrupted;
 use tokio::time::timeout;
 
@@ -91,13 +92,26 @@ pub(crate) async fn numbering_of(
         .map_err(|error| kernel::failure(&error))
 }
 
+/// The answer to a request for whose examination the kernel did not serve the
+/// version `version` of `test`: `invalid_request` in the words in which the
+/// kernel refuses a delivery and a rescoring, where it holds no such version,
+/// and otherwise as [`kernel::failure`] answers.
+pub(crate) fn unread_version((test, version): (&TestId, u32), error: &RequestError) -> ApiError {
+    if error.is_refused_with(&ProblemCode::NotFound) {
+        let detail = format!("the test {test} has no version {version}");
+        let fault = InvalidField::new("/test_version", detail);
+        return provatia_api::RequestError::Invalid(vec![fault]).into();
+    }
+    kernel::failure(error)
+}
+
 /// The description of the test version `settings`, of an examination of
 /// `organization`, offers, which the instance asks of the kernel once and
 /// keeps; one kept is read without the credential.
 ///
 /// # Errors
 ///
-/// Answers as [`kernel::failure`] when the kernel does not describe it.
+/// Answers as [`unread_version`] when the kernel does not describe it.
 pub(crate) async fn read_description(
     state: &ApiState,
     organization: OrganizationId,
@@ -115,7 +129,7 @@ pub(crate) async fn read_description(
         .descriptions
         .of_test(&client, organization, (&test, version))
         .await
-        .map_err(|error| kernel::failure(&error))
+        .map_err(|error| unread_version((&test, version), &error))
 }
 
 /// Refuses with `examination_changed` where `examination`, now locked, offers
@@ -143,7 +157,7 @@ pub(crate) fn refuse_changed(
 /// The test `examination` offers, and the number of the version whose scoring
 /// gives its results: the version it offers, or the one a rescoring that has
 /// ended put in its place.
-pub(crate) fn scored_by(examination: &Examination) -> (provatia_kernel_client::TestId, u32) {
+pub(crate) fn scored_by(examination: &Examination) -> (TestId, u32) {
     let (test, offered) = examination.settings.tested();
     let version = examination.scored_test_version.map_or(offered, |version| {
         u32::try_from(version).expect("a test version is positive")

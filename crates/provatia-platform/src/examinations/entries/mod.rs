@@ -1,7 +1,7 @@
-//! Entries: each places one candidate record in one examination, at most
-//! once, holds the access code with which the candidate enters it once the
-//! examination is published, and records each attempt in the kernel it was
-//! admitted to. The module owns the tables `entries` and `entry_attempts`.
+//! Entries: each places one candidate record in one examination, at most once,
+//! holds the access code with which the candidate enters it once the
+//! examination is published, and records each attempt that the candidate starts
+//! in the kernel. The module owns the tables `entries` and `entry_attempts`.
 
 mod attempts;
 pub(crate) mod endpoints;
@@ -31,16 +31,16 @@ pub(crate) use self::attempts::{
     ReadOutcomes, admitted_columns, awaits_given, awaits_scale, counts, is_final,
     list_answered_attempts, list_attempts_of, list_attempts_of_each, list_completed_attempts,
     list_ended_by_close, list_granting_breaks, list_kept_revisions, list_silences,
-    list_unfinalized_attempts, list_unfollowed_attempts, load_last_end, load_open_attempt,
-    update_chosen, update_completed_at, update_outcomes, update_silences, update_skipped,
-    update_told,
+    list_unfinalized_attempts, list_unfollowed_attempts, load_any_started, load_last_end,
+    load_open_attempt, update_chosen, update_completed_at, update_outcomes, update_silences,
+    update_skipped, update_told,
 };
 pub use self::attempts::{StartedAttempt, insert_attempt};
 pub(crate) use self::given_scores::remove_scores;
 pub use self::given_scores::{GivenScores, update_given_scores};
 pub(crate) use self::query::{
     EntryQuery, count_awaiting, count_by_parts, count_not_taken, count_without, list,
-    list_attempted_by_reference, list_used, unreleased,
+    list_exported, list_used, unreleased,
 };
 pub(crate) use self::storage::{
     EntrySettings, count_by_room, count_in_room, delete, end_unanswered_start, list_access_codes,
@@ -172,8 +172,8 @@ impl Entry {
             && (scores.keys()).any(|outcome| self.outcomes.contains_key(outcome))
     }
 
-    /// The event that the attempt the entry was last admitted to is
-    /// completed, and the entry with it.
+    /// The event that the attempt its candidate last started is completed, and
+    /// the entry with it.
     pub(crate) fn completed_event(&self) -> Event {
         Event {
             kind: EventType::EntryCompleted,

@@ -3,6 +3,7 @@ import type { ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { Select, TextField } from "../../../components/index.ts";
+import { asSeen } from "../../../language/entered-text.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { roomChoices } from "./rooms.ts";
 
@@ -23,7 +24,7 @@ export function roomIn({
   room,
   isOther,
 }: ChosenRoom): string | null | undefined {
-  const name = room.trim();
+  const name = asSeen(room);
   return name !== "" ? name : isOther ? undefined : null;
 }
 

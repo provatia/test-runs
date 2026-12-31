@@ -30,7 +30,7 @@ provatia_api::named_values! {
         Completion = "completion",
         /// The marks of a response settled it.
         Mark = "mark",
-        /// An administrator corrected a score of a settled response.
+        /// A score of a settled response was corrected.
         Correction = "correction",
         /// A score from outside the test was given.
         OutcomeGiven = "outcome_given",
@@ -98,17 +98,48 @@ pub(super) struct OutcomeChange {
 /// counts as 0 until it is given.
 type Held<'r> = BTreeMap<&'r QtiIdentifier, &'r QtiValue>;
 
-/// The revisions before `current`, the current result of `attempt`, in order.
-pub(super) async fn read_earlier<Items>(
+/// The revisions of the result of `attempt` before the one numbered `end`, in
+/// order.
+pub(super) async fn read_before(
     client: &Client,
     attempt: &AttemptId,
-    current: &AttemptResult<Items>,
+    end: u32,
 ) -> Result<Vec<AttemptResult<IgnoredAny>>, RequestError> {
-    stream::iter(1..current.revision)
+    stream::iter(1..end)
         .map(|number| client.get_result_revision(attempt, number))
         .buffered(REQUESTS_AT_ONCE)
         .try_collect()
         .await
+}
+
+/// When one of `revisions`, those of a result in order, last gave an outcome
+/// that candidates read, in `read`, another value than the one it held, after
+/// `since`; `None` where none did. A value that takes the place of an awaited
+/// score corrects nothing.
+pub(super) fn last_correction(
+    revisions: &[AttemptResult<IgnoredAny>],
+    read: &[(QtiIdentifier, Option<String>)],
+    since: OffsetDateTime,
+) -> Option<OffsetDateTime> {
+    let mut stood = Held::new();
+    let mut corrected = None;
+    for revision in revisions {
+        let now = held(revision);
+        for (outcome, _) in read {
+            if revision.unsettled_outcomes.contains(outcome) {
+                continue;
+            }
+            let after = now.get(outcome).copied();
+            let before = match after {
+                Some(value) => stood.insert(outcome, value),
+                None => stood.remove(outcome),
+            };
+            if before.is_some() && before != after && revision.revised_at > since {
+                corrected = Some(revision.revised_at);
+            }
+        }
+    }
+    corrected
 }
 
 /// Every revision of `current`, a result of the test `described` describes,
