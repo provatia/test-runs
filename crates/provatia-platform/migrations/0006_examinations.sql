@@ -232,10 +232,12 @@ GRANT SELECT, INSERT ON examination_items TO provatia_platform_organization;
 -- why; from outcomes_due_at on, the queue sends them to the kernel for its
 -- completed attempts. From cohort_scores_due_at on, the queue computes its own
 -- cohort scores by the scale that stands: infinity while they wait for a mark
--- or for a score from elsewhere, and once that computation was refused. Its
--- candidate sits in room, as staff name it, or in none; an examination one of
--- whose entries has a room binds an invigilator or a coordinator who is not
--- an administrator to the entries their assignments cover.
+-- or for a score from elsewhere, and once a computation was refused for it.
+-- cohort_score_bounded says that one of those written lay beyond a bound of
+-- its outcome, which it holds instead. Its candidate sits in room, as staff
+-- name it, or in none; an examination one of whose entries has a room binds an
+-- invigilator or a coordinator who is not an administrator to the entries their
+-- assignments cover.
 CREATE TABLE entries (
     organization_id     uuid        NOT NULL,
     entry_id            uuid        NOT NULL,
@@ -258,6 +260,7 @@ CREATE TABLE entries (
     outcomes            jsonb       NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(outcomes) = 'object'),
     outcomes_due_at     timestamptz,
     cohort_scores_due_at timestamptz,
+    cohort_score_bounded boolean    NOT NULL DEFAULT false,
     starting_until      timestamptz,
     number              integer     CHECK (number BETWEEN 1 AND 999999),
     room                text        CHECK (char_length(room) BETWEEN 1 AND 100),
@@ -296,13 +299,16 @@ CREATE INDEX entries_outcomes_due ON entries (organization_id, outcomes_due_at)
 CREATE INDEX entries_cohort_scores_due
     ON entries (organization_id, examination_id, cohort_scores_due_at)
     WHERE cohort_scores_due_at IS NOT NULL;
+-- How many of an examination hold a bound in the place of a cohort score.
+CREATE INDEX entries_cohort_score_bounded ON entries (organization_id, examination_id)
+    WHERE cohort_score_bounded;
 
 CALL provatia_isolate('entries');
 
 GRANT SELECT, INSERT, DELETE,
       UPDATE (state, access_code, access_code_digest, attempt_id, released_at, released_by,
               released_by_id, context_values, additional_seconds, outcomes, outcomes_due_at,
-              cohort_scores_due_at, starting_until, number, room)
+              cohort_scores_due_at, cohort_score_bounded, starting_until, number, room)
     ON entries TO provatia_platform_organization;
 
 -- An assignment of a staff member to an examination, or to one room of it,
@@ -605,12 +611,14 @@ GRANT SELECT, INSERT, DELETE, UPDATE (attempt_id, rank, within_cut, basis) ON en
 -- close, the end of a rescoring, and, a day ahead, an attempt that ends while
 -- results are released at completion set due_at. The queue then counts the
 -- results the kernel holds, in the order of their entries, and keeps in counted
--- what it has counted up to the entry counted_to; the end of the count clears
--- due_at and both.
+-- what it has counted up to the entry counted_to. An attempt that ends
+-- meanwhile, which the count may have passed, sets next_due_at. The end of the
+-- count moves that to due_at, and clears what it counted.
 CREATE TABLE right_answers (
     organization_id uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
     due_at          timestamptz,
+    next_due_at     timestamptz,
     counted_to      uuid,
     counted         jsonb       NOT NULL DEFAULT '[]',
     to_check        jsonb       NOT NULL DEFAULT '[]',
@@ -632,8 +640,8 @@ CREATE INDEX right_answers_doubted ON right_answers (organization_id, examinatio
 CALL provatia_isolate('right_answers');
 
 GRANT SELECT, INSERT, DELETE,
-    UPDATE (due_at, counted_to, counted, to_check, unchecked, confirmed, doubted,
-            wrong_options_lead)
+    UPDATE (due_at, next_due_at, counted_to, counted, to_check, unchecked, confirmed,
+            doubted, wrong_options_lead)
     ON right_answers TO provatia_platform_organization;
 
 -- The event that an access code made an entry wait, that it was admitted, or
