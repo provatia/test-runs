@@ -10,7 +10,6 @@ import "./popover.css";
 import { moveFocus } from "@provatia/tokens/presses";
 import { type ReactNode, useId, useRef, useState } from "react";
 
-/** The properties of a popover. */
 interface PopoverProps {
   /** What the button that opens it shows. */
   readonly label: ReactNode;

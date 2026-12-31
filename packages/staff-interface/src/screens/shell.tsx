@@ -191,10 +191,7 @@ export async function preloadFirstScreen(
 
 /** What the shell gives the screen of one's own account. */
 interface AccountProps {
-  /**
-   * Is given the staff member after a change of their language, or of what
-   * their organisation holds.
-   */
+  /** Is given the staff member as they are after a change. */
   readonly onChanged: (me: Me) => void;
   /** Is called once the staff session has ended. */
   readonly onSignedOut: () => void;

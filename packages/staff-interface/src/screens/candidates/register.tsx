@@ -16,7 +16,6 @@ import { Page } from "../../navigation/page.tsx";
 import { Link } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
 
-/** The screen. */
 export function RegisterCandidate(): ReactNode {
   const strings = useStrings();
   const words = candidatesStrings.useStrings();

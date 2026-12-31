@@ -235,6 +235,8 @@ An error is an RFC 9457 problem details document, served as `application/problem
 { "type": "about:blank", "title": "Forbidden", "status": 403, "code": "missing_scope", "detail": "this operation needs the scope content:read, which the credential does not have" }
 ```
 
+A request whose head cannot be read is answered without a body: with 400 where it is not HTTP, 414 where its target is longer than 65,534 bytes, and 431 where it has more than 100 headers, or some hundred kilobytes of them. The 416 of an [asset's range](assets.md#byte-ranges) has none either.
+
 A problem lists each fault in `errors`, up to 100, and `detail` counts the rest. An entry names:
 
 | Fault in | Named by |
@@ -265,74 +267,7 @@ A [save](candidate.md#saving-responses) or a [submission](candidate.md#submittin
 { "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_response", "detail": "responses break constraints their interactions declare; errors lists each", "errors": [ { "pointer": "/responses/MOONS", "constraint": "min_choices", "detail": "the response to MOONS selects fewer choices than the 2 required" }, { "pointer": "/responses/NAME", "constraint": "pattern_mask", "detail": "the response to NAME does not match its pattern mask" } ] }
 ```
 
-Each `constraint` is named for the QTI 3 attribute that declares it, and a later release may add values:
-
-| `constraint` | Broken by a response with |
-|---|---|
-| `min_choices` | Fewer choices or points than the interaction's `min-choices`; fewer than every choice shown, for an order or graphic order interaction without one; or no choice, for an inline choice interaction whose `required` is true |
-| `max_choices` | More choices or points than the interaction's `max-choices` |
-| `min_associations` | Fewer pairs than the interaction's `min-associations` |
-| `max_associations` | More pairs than the interaction's `max-associations` |
-| `match_min` | A choice in fewer pairs than its `match-min`, one entry for each such choice |
-| `match_max` | A choice in more pairs than its `match-max`, or a gap holding more than one choice |
-| `required_gap` | A gap whose `required` is true left unfilled, one entry for each such gap |
-| `min_strings` | Fewer strings that are not empty than the interaction's `min-strings` |
-| `max_strings` | More strings than the interaction's `max-strings` |
-| `pattern_mask` | A string the interaction's `pattern-mask` does not match |
-| `min_plays` | Fewer plays of the media than the interaction's `min-plays` |
-
-| Status | Code | Condition |
-|---|---|---|
-| 400 | `malformed_request` | The path or the query cannot be decoded, or the body cannot be received whole or is not JSON within its [bounds](#representation) |
-| 401 | `unauthenticated` | No credential, or one that is unknown, revoked, or expired; `WWW-Authenticate` holds the challenge |
-| 403 | `missing_scope` | The credential lacks the scope the operation needs, which `detail` and `WWW-Authenticate` name |
-| 403 | `tenant_suspended` | The tenant of the valid API credential or candidate session token is [suspended](../kernel.md#suspending-a-tenant); `WWW-Authenticate` holds the challenge, without an error |
-| 403 | `grant_expired` | An asset URL has expired; a newly retrieved item carries a valid one |
-| 403 | `safe_exam_browser_required` | The attempt is open in a delivery taken in Safe Exam Browser, and the candidate's request carries not the hashes of its keys; an attempt in progress is suspended ([Safe Exam Browser](candidate.md#safe-exam-browser)) |
-| 403 | `breaks_not_granted` | The PNP document of the attempt grants its candidate no [breaks](candidate.md#taking-a-break) |
-| 404 | `not_found` | No endpoint or resource at the path, or an identifier of another type, whose expected type `detail` states |
-| 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
-| 408 | `request_timeout` | Nothing of the body arrived for 1 minute, or a JSON body or a QTI document was not whole within 1 minute; the request may be sent again |
-| 409 | `path_in_use` | The path of the root already holds another content object or an asset, or lies in the directory of an item or a section placed there |
-| 409 | `qti_identifier_in_use` | Content of the same kind already has the QTI identifier |
-| 409 | `content_in_use` | A delivery, a test version, or the latest version of other content references the content to delete, which `referenced_by` lists, or a delivery whose removal is in progress does |
-| 409 | `delivery_closed` | The delivery is closed, so it starts no new attempt, and its end and its keys of Safe Exam Browser do not change; or the last of its scheduled test parts has closed, so it starts none either |
-| 409 | `nothing_presented` | The attempt would present no item with the context values given, so it does not start: the pre-conditions of the test pass over every test part that has not closed, as for a candidate who has chosen none |
-| 409 | `delivery_in_use` | An attempt of the delivery is open, so the delivery is not deleted |
-| 409 | `attempt_started` | An attempt of the delivery has started, so the schedule of its test parts does not change |
-| 409 | `attempt_not_in_progress` | The attempt is completed |
-| 409 | `attempt_suspended` | The attempt is suspended, so it accepts no change but its resumption, termination, or time granted |
-| 409 | `attempt_not_suspended` | The attempt is not suspended, so it cannot be resumed |
-| 409 | `breaks_used_up` | The breaks of the attempt have taken the time its delivery allows them |
-| 409 | `timed_unit_ended` | The timed unit granted time has ended, the candidate has left it for good, or the attempt does not present it |
-| 409 | `stale_revision` | A candidate's change states an item session revision that is no longer current; `current_revision` gives the current one |
-| 409 | `stale_position` | A candidate's move states a position that is no longer current |
-| 409 | `stale_version` | The version to store `follows` one that is no longer the latest of the content object; read it again |
-| 409 | `item_not_open` | The item is not presented, or is closed, so its responses cannot change |
-| 409 | `move_not_available` | The move goes where the test part does not let the candidate go |
-| 409 | `minimum_time_not_elapsed` | The move or the end leaves a timed unit before its minimum time has passed; `seconds_until_allowed` gives the seconds, to the millisecond, until it has |
-| 409 | `items_unanswered` | The delivery's end waits for every answer, and questions the candidate can still answer are not answered; `detail` names those within their reach |
-| 409 | `simultaneous_submission` | The test part submits its items together when it ends, so an item is not submitted on its own |
-| 409 | `comment_not_allowed` | The item's session control allows no comment |
-| 409 | `attempt_not_completed` | The attempt is not completed, so it has no review |
-| 409 | `awaiting_stage` | The attempt awaits the next stage of an adaptive section from its CAT engine, so it presents no item until the stage arrives |
-| 409 | `awaiting_opening` | The attempt awaits the opening of a scheduled test part, so it presents no item until the part opens |
-| 410 | `position_expired` | Events after the position given are [deleted](events.md#how-long-events-are-kept); `position` is the one to go on after |
-| 412 | `precondition_failed` | A [change](#changes) of a resource changed since its `ETag` was read; read it again |
-| 413 | `body_too_large` | The body is longer than the endpoint takes |
-| 413 | `body_too_slow` | A package or a file was not whole within the [time](#representation) it has, so it is too long for the connection |
-| 415 | `unsupported_media_type` | The body is not in the media type the endpoint takes |
-| 422 | `invalid_request` | Request fields are missing or invalid; `errors` names each |
-| 422 | `invalid_content` | The submitted document does not validate; `errors` lists each diagnostic |
-| 422 | `content_not_deliverable` | The test version uses a feature the kernel does not deliver, which `detail` names; `errors` lists each element whose behaviour a vendor defines |
-| 422 | `cat_engine_refused` | A CAT engine or its token endpoint is at an address the kernel does not call: one without `https`, or an internal one |
-| 422 | `item_pool_mismatch` | The item pool a CAT engine reports for an adaptive section differs from the items the section references; `errors` names each item |
-| 422 | `invalid_response` | A response is not a value the item accepts, or breaks a constraint of its interaction; `errors` names each response, once for each constraint it breaks; or the responses of the attempt would take more than [4 MiB](candidate.md) together |
-| 422 | `idempotency_key_reused` | The idempotency key was used for a different request within 24 hours |
-| 428 | `precondition_required` | A [change](#changes) without `If-Match` |
-| 500 | `internal_error` | The kernel failed; the request may be repeated |
-| 502 | `cat_engine_failed` | A CAT engine or its token endpoint could not be reached, or did not accept a call; the request may be repeated |
-| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored in the [time](../kernel.md#collection) it has, the instance was at work on the packages, the documents, the tests, the files, or the adaptive sections of other requests for 10 s, or for 25 when the request sends a candidate file, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, the kernel has yet to record the [outage](../kernel.md#outages) after which it serves again, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, lacked disk or memory, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on what other requests sent, and 1 otherwise |
+[`openapi.json`](openapi.json) says of each code, in the schema `ProblemCode`, when a request is refused with it, and in `ResponseConstraint` what each constraint asks for. An operation lists the codes that refuse it by their status.
 
 ## Answers in a browser
 

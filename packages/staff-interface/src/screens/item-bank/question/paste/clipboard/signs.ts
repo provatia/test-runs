@@ -17,7 +17,10 @@ const SYMBOL = [
   [0xf5, "⌡"],
 ] as const;
 
-/** The signs of the other fonts that a paper has: ticks, boxes, and arrows. */
+/**
+ * The signs of the other fonts that a paper has: ticks, boxes, bullets, and
+ * arrows.
+ */
 const DRAWN = {
   wingdings: {
     ...{ 0x6c: "●", 0x6e: "■", 0x6f: "□", 0x70: "□", 0x71: "□", 0x72: "□" },

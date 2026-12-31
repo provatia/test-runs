@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 
 import { expect, onTestFinished, test } from "vitest";
@@ -7,6 +7,12 @@ import { repositoryFiles, ROOT } from "../lib/workspace.ts";
 
 /** A command that starts another every few milliseconds, as a suite does. */
 const BUSY = "bash -c 'echo begun; while :; do sleep 60 & sleep 0.01; done'";
+
+/** How many processes of the process group `group` there are. */
+function countProcesses(group: number): number {
+  const { stdout } = spawnSync("pgrep", ["-g", String(group)]);
+  return stdout.toString().split("\n").filter(Boolean).length;
+}
 
 test.each([
   ["in the background", "is told to stop", `sleep 60 & bounded 60 ${BUSY}`],
@@ -50,8 +56,12 @@ test.each([
     clearInterval(again);
   });
 
-  // The output closes once every process that has it has ended.
-  await once(script, "close");
+  await once(script, "exit");
+  // Bash holds SIGTERM back while it starts a process, which then outlives it:
+  // so ended 2 of 3,000 scripts on GitHub.
+  await expect
+    .poll(() => countProcesses(pid), { timeout: 10_000 })
+    .toBeLessThanOrEqual(1);
   // A process that Bash has only just started has its shell's trap still, and
   // runs it too on Ctrl-C.
   expect(printed).toMatch(/^begun\n(stops\n)+$/);

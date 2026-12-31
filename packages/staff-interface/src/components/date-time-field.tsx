@@ -103,7 +103,6 @@ function valueOf(
   return instant ?? entered.join(PARTED);
 }
 
-/** The properties of a field for each of the parts of a time. */
 interface PartsFieldProps {
   /** The label of the whole field, its accessible name. */
   readonly label: string;
@@ -120,7 +119,6 @@ interface PartsFieldProps {
   readonly description?: string;
   /** Why the value is refused; the field is shown invalid while it is given. */
   readonly errorMessage?: string;
-  /** Whether a value is required. */
   readonly isRequired?: boolean;
   /** Whether the field takes no value until it is possible. */
   readonly isDisabled?: boolean;

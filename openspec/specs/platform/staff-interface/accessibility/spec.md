@@ -196,6 +196,13 @@ While the sentence of a new examination holds a date or a time of the day that d
 - **WHEN** a coordinator enters 31 November 2027 as another day for a new examination, presses beside the menu that asks for it, which closes, and creates the examination
 - **THEN** no examination is created, and the menu is open again at the field, which holds what was entered and says that the date must exist
 
+### Requirement: Keys that a field calls up
+On a device used by touch, a field SHALL call up the keys of a number alone only where these can write whatever it takes. One that takes minutes and seconds, or a number that may be below 0, SHALL call up every key.
+
+#### Scenario: Seven and a half minutes typed on a telephone
+- **WHEN** an invigilator opens the page of a candidate on a telephone, and touches the field of the candidate's own time, that of a score from 0, and that of a score from -4
+- **THEN** the first and the third call up every key, and the second those of a number with decimals
+
 ### Requirement: Numbers that may be thousands
 The interface SHALL read a point and a comma in a number as the mark before its decimals, and the first of the two in a right answer that holds both as parting its thousands. It SHALL say what a right answer counts as where that may have been meant as thousands. With more than 2 decimals it SHALL take neither points, nor a mark, nor a score that may reach 1,000.
 

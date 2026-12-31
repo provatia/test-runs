@@ -228,6 +228,7 @@ fn a_typed_text_is_scored_by_its_letters() {
 }
 
 /// platform/questions#Number as Indonesian writes it
+/// platform/questions#Number in full width
 /// platform/questions#Whole number beside one with decimals
 /// platform/questions#Zero beside a number with decimals
 #[test]
@@ -258,6 +259,14 @@ fn a_typed_number_with_decimals_is_scored_by_its_value() {
             (text("1 384,740"), 2.0),
             (text("1384.740"), 2.0),
             (text("-20.500,125"), 2.0),
+            (text("１３８４．７４"), 2.0),
+            (text("１，３８４．７４"), 2.0),
+            (text("١٣٨٤٫٧٤"), 2.0),
+            (text("١٬٣٨٤٫٧٤"), 2.0),
+            (text("۱۳۸۴٫۷۴"), 2.0),
+            (text("＋１３８４．７４"), 2.0),
+            (text("－２０５００．１２５"), 2.0),
+            (text("１３８４．７５"), 0.0),
             (text("1.384.740"), 0.0),
             (text("1,384,740"), 0.0),
             (text("13.84,74"), 0.0),
@@ -276,6 +285,8 @@ fn a_typed_number_with_decimals_is_scored_by_its_value() {
             (text("1,384"), 0.0),
             (text("3.000000"), 0.0),
             (text("3.000,000"), 0.0),
+            (text("３．０００．０００"), 2.0),
+            (text("٣٬٠٠٠٬٠٠٠"), 2.0),
             (text("30.00.000"), 0.0),
         ],
     );
@@ -289,6 +300,9 @@ fn a_typed_number_with_decimals_is_scored_by_its_value() {
             (text("−,00"), 2.0),
             (text("00."), 2.0),
             (text("–2,5"), 2.0),
+            (text("－０"), 2.0),
+            (text("٠٫٠"), 2.0),
+            (text("．"), 0.0),
             (text("."), 0.0),
             (text("-"), 0.0),
             (text("0.01"), 0.0),

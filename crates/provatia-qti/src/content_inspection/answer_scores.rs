@@ -11,7 +11,7 @@ use crate::item::AssessmentItem;
 use crate::processing::{Condition, ResponseRule, StandardTemplate, TemplateRule, each_rule};
 use crate::simple_types::{Identifier, Lexical};
 use crate::variable_value::Single;
-use crate::variables::{Cardinality, ResponseDeclaration};
+use crate::variables::{Cardinality, ExternalScored, ResponseDeclaration};
 
 /// The outcome variable that holds the score of an item.
 pub(super) const SCORE: &str = "SCORE";
@@ -82,8 +82,10 @@ impl AssessmentItem {
     /// What an answer to each response gives, if the item shows it.
     fn scores_by_response(&self) -> Option<Vec<AnswerScores>> {
         let score = self.outcome_declaration(&Identifier::from_static(SCORE))?;
-        if score.external_scored.is_some() {
-            let minimum = score.normal_minimum.as_ref().map_or(0.0, number);
+        if let Some(scorer) = score.external_scored {
+            let least = score.normal_minimum.as_ref().map(number);
+            let by_default = (scorer == ExternalScored::Human).then_some(0.0);
+            let minimum = least.or(by_default)?;
             let maximum = number(score.normal_maximum.as_ref()?);
             return Some(vec![AnswerScores { minimum, maximum }]);
         }

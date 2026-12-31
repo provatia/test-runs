@@ -6,7 +6,6 @@ use provatia_kernel_client::DeliveryId;
 use sqlx::PgPool;
 
 use super::admission::AdmittedAttempt;
-use super::choices;
 use crate::attempts::{self, LaunchedAttempt};
 use crate::database::registration_transaction;
 use crate::id::RegistrationId;
@@ -35,8 +34,7 @@ pub(super) enum Recording {
 /// through the learning platform of `registration_id`. The line item of
 /// `launched` joins those of the attempt's earlier launches, and its scores go
 /// through this launch's registration and deployment from now on. In the same
-/// transaction its launch, `launching`, ends, and `choice`, by which the learner
-/// took a further attempt, if they did, starts no other.
+/// transaction its launch, `launching`, ends.
 ///
 /// # Errors
 ///
@@ -47,7 +45,6 @@ pub(super) async fn record(
     (delivery, attempt): (&DeliveryId, &AdmittedAttempt),
     launched: &LaunchedAttempt,
     launching: Launching,
-    choice: Option<&str>,
 ) -> Result<Recording, sqlx::Error> {
     let mut transaction = registration_transaction(pool, registration_id).await?;
     let started = (&attempt.id, delivery, attempt.created_at);
@@ -76,9 +73,6 @@ pub(super) async fn record(
         None => return Ok(Recording::Settled),
         Some(read) if read != launching.deletions => return Ok(Recording::DeletionRead(read)),
         Some(_) => {}
-    }
-    if let Some(choice) = choice {
-        choices::update_started(&mut transaction, choice, &attempt.id).await?;
     }
     if !is_result_passed_over {
         starts::end(&mut transaction, launching.start).await?;
@@ -122,20 +116,16 @@ mod tests {
     use reqwest::Url;
     use time::OffsetDateTime;
 
-    use super::super::LearnerLaunch;
-    use crate::binding::Binding;
-    use crate::pages::strings::Locale;
     use crate::registrations::tests::register;
     use crate::score_publication::Unrecorded;
 
     /// Launches `attempt`, which its learner has completed unless it is new,
-    /// through `registration` with `line_item`, by `choice` if one is given.
+    /// through `registration` with `line_item`.
     async fn launch(
         pool: &PgPool,
         registration: RegistrationId,
         attempt: &AdmittedAttempt,
         line_item: Option<&str>,
-        choice: Option<&str>,
     ) -> (Recording, Launching) {
         let launched = launched(line_item);
         let delivery = DeliveryId::from("dlv_1".to_owned());
@@ -144,7 +134,7 @@ mod tests {
             .await
             .expect("the launch under way");
         let started = (&delivery, attempt);
-        let recording = record(pool, registration, started, &launched, start, choice)
+        let recording = record(pool, registration, started, &launched, start)
             .await
             .expect("the launched attempt");
         (recording, start)
@@ -200,7 +190,7 @@ mod tests {
             (second, Some("2"), Recording::LineItemAdded, 0),
             (second, Some("3"), Recording::LineItemAdded, 1),
         ] {
-            let (recording, start) = launch(pool, registration, &attempt, line_item, None).await;
+            let (recording, start) = launch(pool, registration, &attempt, line_item).await;
             assert_eq!(recording, expected, "{line_item:?}");
             if recording == Recording::LineItemAdded {
                 end_with_result(pool, registration, start, Some(result(&attempt, 1)))
@@ -233,60 +223,6 @@ mod tests {
         assert_eq!(under_way, 0);
     }
 
-    /// The row of the choice is held while its attempt is recorded, as where
-    /// the tool is stopped between the two.
-    ///
-    /// lti/launches#Tool stopped after the attempt was started
-    #[tokio::test]
-    async fn a_choice_and_the_attempt_it_started_are_recorded_at_once() {
-        let database = ToolDatabase::create().await;
-        let pool = &database.pool;
-        let registration_id = register(pool, "client-1").await;
-        let completed = attempt("att_1", 0);
-        launch(pool, registration_id, &completed, None, None).await;
-        let asked = LearnerLaunch {
-            registration_id,
-            binding: Binding {
-                delivery: DeliveryId::from("dlv_1".to_owned()),
-                attempt_limit: None,
-            },
-            launched: launched(None),
-        };
-        choices::insert(pool, "choice-1", &asked, &completed.id, Locale::English)
-            .await
-            .expect("the choice");
-        let recorded = async || -> (i64, i64) {
-            sqlx::query_as(
-                "SELECT (SELECT count(*) FROM attempts WHERE attempt_id = 'att_2'),
-                        (SELECT count(*) FROM launch_choices WHERE started_attempt_id = 'att_2')",
-            )
-            .fetch_one(pool)
-            .await
-            .expect("what is recorded")
-        };
-
-        let mut held = registration_transaction(pool, registration_id)
-            .await
-            .expect("a transaction");
-        sqlx::query("SELECT FROM launch_choices FOR UPDATE")
-            .fetch_one(&mut *held)
-            .await
-            .expect("the choice");
-        let further = AdmittedAttempt {
-            is_new: true,
-            ..attempt("att_2", 1)
-        };
-        tokio::join!(
-            launch(pool, registration_id, &further, None, Some("choice-1")),
-            async {
-                wait_for_locks(pool, 1).await;
-                assert_eq!(recorded().await, (0, 0));
-                held.commit().await.expect("the row released");
-            }
-        );
-        assert_eq!(recorded().await, (1, 1));
-    }
-
     /// A launch adds the score of the later attempt to a line item while the
     /// result of the earlier one, rescored, is read: both wait for the row of
     /// the score pending, the launch first.
@@ -298,7 +234,7 @@ mod tests {
         let pool = &database.pool;
         let registration = register(pool, "client-1").await;
         let [earlier, later] = [attempt("att_a", 0), attempt("att_b", 1)];
-        let (recording, start) = launch(pool, registration, &earlier, Some("1"), None).await;
+        let (recording, start) = launch(pool, registration, &earlier, Some("1")).await;
         assert_eq!(recording, Recording::LineItemAdded);
         end_with_result(pool, registration, start, Some(result(&earlier, 1)))
             .await
@@ -311,7 +247,7 @@ mod tests {
                 .expect("the position")
         };
         assert!(follow(None, &read, &[]).await);
-        let (_, start) = launch(pool, registration, &later, Some("1"), None).await;
+        let (_, start) = launch(pool, registration, &later, Some("1")).await;
 
         let mut held = registration_transaction(pool, registration)
             .await

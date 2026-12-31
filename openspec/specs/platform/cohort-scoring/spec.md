@@ -234,6 +234,17 @@ Once a result of an examination is released, the scale of its last computation S
 - **WHEN** an administrator then asks for the cohort scores of the first of these examinations to be computed again
 - **THEN** both are computed over the two of them, and hold 600 and 400
 
+### Requirement: Cohort scores of many attempts
+A computation of cohort scores that takes longer than the 60 seconds of "When cohort scores are computed", as over the 50,000 attempts of a national examination, SHALL go on until every score is written, for 30 minutes at most, and an instance that stops half-way SHALL leave it to another within 2 minutes. One such computation SHALL hold up no other work but the cohort scores of the other examinations of its organisation.
+
+#### Scenario: Computation that takes minutes
+- **WHEN** the cohort scores of an examination take 10 minutes to compute
+- **THEN** one computation writes them all, and none begins again meanwhile
+
+#### Scenario: Mark during a computation that takes minutes
+- **WHEN** an examiner of the same organisation marks a response of another examination 2 minutes after such a computation began, and the instance stops before it has given the kernel the score
+- **THEN** another instance has given it within 60 seconds
+
 ### Requirement: Abilities at completion
 In an examination whose results are released `at_completion`, whose cohort scores are thus `irt_2pl` (`specs/platform/results-release` "When results are released"), the assessment platform SHALL compute them for each attempt, in place of "When cohort scores are computed": within 10 seconds after the kernel records its completion and before its entry is released or its candidate chooses, or, where its result awaits a mark, within 10 seconds after the last mark.
 

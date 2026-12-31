@@ -17,7 +17,6 @@ import {
 /** What a field that takes a list accepts. */
 export const LIST_TYPES = [".xlsx", ".csv", ".tsv", ".txt"];
 
-/** A column of a list. */
 export interface ListColumn {
   /** The identifier of the column, by which the API names it. */
   readonly id: string;
@@ -35,13 +34,12 @@ export interface ListColumn {
   readonly rule: string;
   /** Whether `content` may, for what is known without the platform. */
   readonly isAccepted?: (content: string) => boolean;
-  /** Whether a list has it. */
+  /** Whether a list must have it. */
   readonly isRequired?: boolean;
   /** Whether what is typed in it is a number. */
   readonly isNumber?: boolean;
 }
 
-/** A row of a list. */
 export interface ListRow {
   /** The number beside it in the spreadsheet. */
   readonly number: number;

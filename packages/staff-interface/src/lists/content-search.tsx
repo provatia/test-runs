@@ -17,7 +17,6 @@ export interface Sought {
   readonly question_kind: QuestionKind | "";
 }
 
-/** Anything. */
 export const ANYTHING: Sought = { title: "", topic: "", question_kind: "" };
 
 /** Whether `sought` is of questions alone. */

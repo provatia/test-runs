@@ -269,9 +269,10 @@ export const ENGLISH = {
       right: "Words on the right",
     },
     width: "Width of the field, in characters",
-    characters: (count: string) => `${count} characters`,
+    characters: (count: string) =>
+      `${count} ${count === "1" ? "character" : "characters"}`,
     lines: "Height of the field, in lines",
-    high: (count: string) => `${count} lines`,
+    high: (count: string) => `${count} ${count === "1" ? "line" : "lines"}`,
     usual: "Leave it empty for the usual one.",
   },
   none: "None",
@@ -572,7 +573,7 @@ export const ENGLISH = {
       `Only the first ${String(count)} are read at once. Paste the rest once these are saved.`,
     kept: "Nothing is saved yet.",
     keptOf: (saved: number, all: number) =>
-      `${String(saved)} of ${String(all)} are saved.`,
+      `${String(saved)} of ${String(all)} ${saved === 1 ? "is" : "are"} saved.`,
     save: (count: number) => `Save ${counted(count, "question")}`,
     saveOthers: (count: number) => `Save the other ${String(count)}`,
     isSaved: "Saved",

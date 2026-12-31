@@ -206,11 +206,11 @@ function withRegion(
  * rendered as that MathML element, and an SSML element as its content, since
  * its markup concerns speech alone; inside MathML or SSML, only elements of
  * MathML and SSML and the inline HTML that names no file are rendered
- * (INT-079). An element of the HTML subset without a
- * renderer of its own is rendered as that HTML element, except an `object`
- * whose type is not an image, audio, or video type, which shows its fallback
- * content; an interaction without one shows its prompt only; any other element
- * is not rendered.
+ * (INT-079). An element of the HTML subset without a renderer of its own is
+ * rendered as that HTML element, except an `object` whose type is SVG or not an
+ * image, audio, or video type, or whose URL is refused, which shows its
+ * fallback content; an interaction without one shows its prompt only; any other
+ * element is not rendered.
  *
  * @example
  * ```ts

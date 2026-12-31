@@ -8,7 +8,6 @@ import type { MouseEventHandler, ReactNode } from "react";
 
 import type { ButtonVariant } from "./button.tsx";
 
-/** The properties of a button link. */
 export interface ButtonLinkProps {
   /** What the link shows, its accessible name unless `label` gives one. */
   readonly children: ReactNode;
@@ -26,7 +25,6 @@ export interface ButtonLinkProps {
   readonly onNearing?: () => void;
 }
 
-/** A button link. */
 export function ButtonLink({
   children,
   label,

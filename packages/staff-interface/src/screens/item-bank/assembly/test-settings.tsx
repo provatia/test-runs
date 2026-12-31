@@ -16,7 +16,6 @@ import { InstructionsField } from "./instructions.tsx";
 import { saidOfTest } from "./said.ts";
 import { ScoresShownFields } from "./scores-shown.tsx";
 
-/** The settings of the test `draft`. */
 export function TestSettings({
   draft,
   items,

@@ -130,10 +130,10 @@ const STACKED_COLUMNS = `
  * The classes of section 2, "Shared CSS", of the QTI 3 Standardized Shared
  * Vocabulary and CSS Classes, 1.0, of 18 December 2023, but for those of
  * `FIRST_SHARED_CSS`. Their values are the document's, which is why
- * `scripts/check-component-styles.ts` exempts these modules. Where the document leaves a look to the delivery
- * platform, the content styles give it with design tokens: the border of
- * `qti-bordered` and the well of `qti-well`; the line of `qti-underline`
- * takes the colour of the text.
+ * `scripts/check-component-styles.ts` exempts these modules. Where the document
+ * leaves a look to the delivery platform, the content styles give it with
+ * design tokens: the border of `qti-bordered` and the well of `qti-well`; the
+ * line of `qti-underline` takes the colour of the text.
  *
  * Where these rules depart from the document's stylesheet:
  *

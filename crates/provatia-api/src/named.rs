@@ -16,7 +16,8 @@ pub struct UnknownNameError {
 /// Defines an enumeration of an API, each value written with its name. After
 /// the type's name stand what a value is, for the error of a name that names
 /// none, and the type's description in the API description, which lists after
-/// it each value that has a comment, with that comment.
+/// it each value that has a comment, with that comment; and `as` its name
+/// there, where that is not the type's.
 ///
 /// The type has the constant `ALL` of its values, in the order they are
 /// written, and `name`, and implements `Display`, `FromStr`, `Serialize`,
@@ -27,7 +28,7 @@ pub struct UnknownNameError {
 macro_rules! named_values {
     (
         $(#[$attribute:meta])*
-        $vis:vis enum $type:ident($what:literal, $description:literal $(,)?) {
+        $vis:vis enum $type:ident($what:literal, $description:literal $(, as $schema:literal)? $(,)?) {
             $(
                 $(#[doc = $meaning:literal])*
                 // `$default` matches nothing: only what names a variable can
@@ -115,7 +116,11 @@ macro_rules! named_values {
             }
         }
 
-        impl $crate::__private::utoipa::ToSchema for $type {}
+        impl $crate::__private::utoipa::ToSchema for $type {
+            $(fn name() -> ::std::borrow::Cow<'static, str> {
+                ::std::borrow::Cow::Borrowed($schema)
+            })?
+        }
 
         impl $crate::member::Enumeration for $type {}
 

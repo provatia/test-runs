@@ -634,3 +634,113 @@ fn the_rules_of_a_test_are_checked_against_the_items_it_is_read_with() {
     let alone = AssessmentTest::read_tree_with_documents(&test, |_, _| None, |_, _| None);
     assert!(alone.is_ok(), "{:?}", alone.err());
 }
+
+/// The items are four: in the section `WHOLE` two that declare `POINTS` an
+/// integer, one of them by a mapping of its `MARKS` that hides a `POINTS` of
+/// its own, and in `BROKEN` one that declares it a float; in `BOTH` around them
+/// a page that declares none.
+///
+/// qti/content-model#Sum of integers set to a float
+/// qti/content-model#Items that declare a variable of two types
+#[test]
+fn the_type_of_what_a_test_collects_is_the_one_its_items_declare() {
+    let item = |outcome: &str| {
+        let item = AssessmentItem::read(&format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">{outcome}</qti-assessment-item>"#
+        ));
+        DeclaredVariables::of(&item.expect("the item reads"))
+    };
+    let points = |name: &str, base_type: &str| {
+        format!(
+            r#"<qti-outcome-declaration identifier="{name}" cardinality="single" base-type="{base_type}"/>"#
+        )
+    };
+    let mapped = points("MARKS", "integer") + &points("POINTS", "float");
+    let items = [
+        ("page", item("")),
+        ("whole", item(&points("POINTS", "integer"))),
+        ("mapped", item(&mapped)),
+        ("broken", item(&points("POINTS", "float"))),
+    ];
+    let told = |outcome: &str, collected: &str, given: &[&str]| {
+        let test = provatia_qti::xml::parse(&format!(
+            r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="t">
+  <qti-outcome-declaration identifier="COUNT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>
+  <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="BOTH" title="B" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="page"/>
+      <qti-assessment-section identifier="WHOLE" title="W" visible="true">
+        <qti-assessment-item-ref identifier="I2" href="whole"/>
+        <qti-assessment-item-ref identifier="I3" href="mapped"><qti-variable-mapping source-identifier="MARKS" target-identifier="POINTS"/></qti-assessment-item-ref>
+      </qti-assessment-section>
+      <qti-assessment-section identifier="BROKEN" title="F" visible="true">
+        <qti-assessment-item-ref identifier="I4" href="broken" category="essay"/>
+      </qti-assessment-section>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="{outcome}"><qti-sum><qti-test-variables variable-identifier="POINTS" {collected}/></qti-sum></qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>"#
+        ))
+        .expect("the document parses");
+        let read = AssessmentTest::read_tree_with_documents(
+            &test,
+            |_, _| None,
+            |_, href| {
+                let mut known = items.iter().filter(|(name, _)| given.contains(name));
+                Some(&known.find(|(name, _)| *name == href)?.1)
+            },
+        );
+        read.map_or_else(
+            |error| support::diagnostics::<AssessmentTest>(Err(error)),
+            |_| Vec::new(),
+        )
+    };
+    let all = ["page", "whole", "mapped", "broken"];
+    let to_float = r#"17:5: qti-set-outcome-value gives TOTAL a value of type single integer, and TOTAL is of type single float; write it with base-type="float", or put qti-integer-to-float around it"#;
+    let to_integer = r#"17:5: qti-set-outcome-value gives COUNT a value of type single float, and COUNT is of type single integer; write it with base-type="integer", or put qti-round or qti-truncate around it"#;
+    for (outcome, collected, expected) in [
+        ("TOTAL", r#"section-identifier="WHOLE""#, vec![to_float]),
+        ("COUNT", r#"section-identifier="WHOLE""#, vec![]),
+        ("COUNT", r#"section-identifier="BROKEN""#, vec![to_integer]),
+        ("TOTAL", r#"section-identifier="BROKEN""#, vec![]),
+        ("TOTAL", "", vec![]),
+        ("COUNT", "", vec![]),
+        ("TOTAL", r#"exclude-category="essay""#, vec![]),
+        ("TOTAL", r#"base-type="float""#, vec![]),
+        (
+            "TOTAL",
+            r#"section-identifier="WHOLE" base-type="float""#,
+            vec![
+                "17:56: qti-test-variables collects POINTS of base type float, and the items declare POINTS of base type integer; leave out its base-type",
+            ],
+        ),
+        (
+            "COUNT",
+            r#"section-identifier="BROKEN" base-type="integer""#,
+            vec![
+                "17:56: qti-test-variables collects POINTS of base type integer, and the items declare POINTS of base type float; leave out its base-type",
+            ],
+        ),
+        (
+            "TOTAL",
+            r#"section-identifier="WHOLE" weight-identifier="W""#,
+            vec![],
+        ),
+        (
+            "COUNT",
+            r#"section-identifier="WHOLE" weight-identifier="W""#,
+            vec![to_integer],
+        ),
+    ] {
+        assert_eq!(
+            told(outcome, collected, &all),
+            expected,
+            "{outcome} {collected}"
+        );
+    }
+    let without_one = told("TOTAL", r#"section-identifier="WHOLE""#, &all[..3]);
+    assert!(without_one.is_empty(), "{without_one:?}");
+}

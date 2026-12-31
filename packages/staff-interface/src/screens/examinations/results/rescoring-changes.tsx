@@ -38,12 +38,14 @@ import { shownValue } from "./values.tsx";
 /** A score before and after. */
 type Score = RescoringChange["scores"][number];
 
+/** Whether a score is that of the whole test. */
+function isTotal({ identifier }: Score): boolean {
+  return identifier === "SCORE";
+}
+
 /** What the score `score` is called. */
-function nameOf(
-  { identifier, label }: Score,
-  words: ExaminationsStrings["results"],
-): string {
-  return label ?? (identifier === "SCORE" ? words.total : identifier);
+function nameOf(score: Score, words: ExaminationsStrings["results"]): string {
+  return score.label ?? (isTotal(score) ? words.total : score.identifier);
 }
 
 /**
@@ -195,7 +197,7 @@ export function RescoringChanges({ id }: { readonly id: string }): ReactNode {
                     {name}
                   </Link>
                 }
-                value={row.scores.slice(0, 1).map(became)}
+                value={row.scores.filter(isTotal).map(became)}
               >
                 <p>
                   {[
@@ -208,11 +210,11 @@ export function RescoringChanges({ id }: { readonly id: string }): ReactNode {
                 </p>
                 {row.cancelled ? <p>{words.statuses.cancelled}</p> : null}
                 {row.scores
-                  .slice(1)
                   .filter(
-                    ({ before, after }) =>
-                      shownValue(before, language, words) !==
-                      shownValue(after, language, words),
+                    (score) =>
+                      !isTotal(score) &&
+                      shownValue(score.before, language, words) !==
+                        shownValue(score.after, language, words),
                   )
                   .map((score) => (
                     <p key={score.identifier}>

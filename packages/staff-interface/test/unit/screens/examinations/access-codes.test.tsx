@@ -241,6 +241,21 @@ test("a photo is read once the slips are printed, and not as the codes are shown
   await expect.poll(photosAsked).toHaveLength(1);
 });
 
+/** platform/staff-interface/examinations#Slips after the close */
+test("a slip of a closed examination says nothing of a photo", async () => {
+  const slipOf = async (state: "closed" | "published") => {
+    const opens = { opens_at: "2099-01-06T00:00:00Z", state };
+    const host = showCodes({ has_photo: true }, opens, ADMITTING);
+    await expect
+      .poll(() => host.querySelector(".staff-slips li"))
+      .not.toBeNull();
+    return host.querySelector(".staff-slips")?.textContent;
+  };
+  const [note = ""] = WORDS.photoPrintedFrom("|").split("|");
+  expect(await slipOf("published")).toContain(note);
+  expect(await slipOf("closed")).not.toContain(note);
+});
+
 /** The slips of `codes`, with the photos of `path`, and the button of a print. */
 function Printed({
   codes,

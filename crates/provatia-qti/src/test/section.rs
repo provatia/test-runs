@@ -157,8 +157,8 @@ impl WriteXml for SectionMember {
 /// document, which stands in the reference's place as if written there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssessmentSectionRef {
-    /// The reference's identifier, unique in the test, though several
-    /// references may name one document.
+    /// The reference's identifier, unique in the test, as is the document it
+    /// names.
     pub identifier: Identifier,
     /// Its classes, as written.
     pub class: Option<String>,

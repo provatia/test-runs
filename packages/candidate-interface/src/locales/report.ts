@@ -5,7 +5,6 @@
  */
 import type { Language } from "./locale.ts";
 
-/** The English strings. */
 const ENGLISH = {
   number: "Report number",
   organization: "Issued by",
@@ -34,7 +33,6 @@ const ENGLISH = {
   },
 };
 
-/** The strings of the lookup page, by language. */
 export const REPORT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
   en: ENGLISH,
   id: {

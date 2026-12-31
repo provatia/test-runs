@@ -30,7 +30,6 @@ function decoded(text: string): Uint8Array<ArrayBuffer> | undefined {
   }
 }
 
-/** The bytes of `file` in base64. */
 async function base64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const chunks: string[] = [];

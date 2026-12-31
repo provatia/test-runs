@@ -67,7 +67,7 @@ flowchart LR
 
 ## Object store
 
-The object store holds what is too large for a row. An object is written before the transaction that names it, at a key no other write uses, and never changes:
+The object store holds what is too large for a row. An object is written before the transaction that names it, in a directory as far as the disk, at a key no other write uses, and never changes:
 
 | Object | Key |
 |---|---|
@@ -373,11 +373,11 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 
 | Size | At most |
 |---|---|
-| A package | 128 MiB; its files uncompressed, 100 MB each, a stylesheet 2 MiB, and 500 MB together |
+| A package | 128 MiB; its files uncompressed, 100 MB each, a stylesheet or a QTI document 2 MiB, and 500 MB together |
 | An export | 1,000 item versions; its files uncompressed, 128 MiB together, and its package, 128 MiB |
 | Packages an instance works on at once | 1; a further request waits, and an instance holds at most 256 MiB of packages, those it receives and the exports it sends included. An import goes on when its client leaves, and a repeat with the same idempotency key is answered with what it stored |
 | The documents of a package, read | 256 MiB of memory less the length of the package, or of the files of an export ([below](#the-memory-of-a-packages-documents)) |
-| A QTI document | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 1,000 references to assets and stimuli, each image of a `srcset` counted. 2 MiB when it is sent alone |
+| A QTI document | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 1,000 references to assets and stimuli, each image of a `srcset` counted. 2 MiB |
 | QTI documents, sent alone or described, and stylesheets sent alone, that an instance reads at once | 1; a further request waits its turn, and the instance holds at most 16 MiB of those received |
 | The rules that the response processing templates of a package write into its items | 500 MB together |
 | The documents a test sent alone refers to, read | 128 MiB of memory, counted as those of a package are |

@@ -1,9 +1,7 @@
 /**
  * An attempt of an entry as a row, as the results of an examination and
- * those of a candidate show it: its score, or why it has none, whether its
- * entry is withdrawn, whether it was terminated or a rescoring left a score
- * of it, the entry's rank where it is ranked by the attempt, and the entry's
- * score reports.
+ * those of a candidate show it: its score, or why it has none, and what a
+ * reader of the score is to know of the attempt and of its entry.
  */
 import { numberOf } from "@provatia/kernel-client";
 import type {
@@ -42,7 +40,6 @@ function attemptsOf<Value extends ResultsOfEntry>(
   );
 }
 
-/** The attempts of the entries of `pages`. */
 export function useAttempts<Value extends ResultsOfEntry>(
   pages: Pages<Value>,
 ): Pages<AttemptOf<Value>> {

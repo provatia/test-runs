@@ -45,7 +45,6 @@ const NO_ITEMS: Contents = new Map();
 /** The pointer in a request of a test of what {@link draftOfSet} makes. */
 const SECTION = "/parts/0/sections/0";
 
-/** How a question set is saved. */
 const SAVING = {
   requestOf: (draft: Draft) => ({
     path:

@@ -183,14 +183,14 @@ impl Client {
 
     /// Adds `seconds`, from 1 to 86,400, to the maximum time of the timed
     /// unit `unit` of `attempt`: the test, a test part, a section, or an
-    /// item reference. A request repeated with the same `idempotency_key`
-    /// within 24 hours returns the attempt again. Needs the scope
-    /// `attempts:write`.
+    /// item reference; or to the close of a scheduled test part. A request
+    /// repeated with the same `idempotency_key` within 24 hours returns the
+    /// attempt again. Needs the scope `attempts:write`.
     ///
     /// # Errors
     ///
     /// Returns the kernel's refusal, which is `invalid_request` naming
-    /// `/unit` when the unit has no maximum time, or the failure of the
+    /// `/unit` when the unit has neither, or the failure of the
     /// request.
     pub async fn grant_time(
         &self,

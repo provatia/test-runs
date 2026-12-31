@@ -703,6 +703,46 @@ async fn a_correction_is_listed_with_what_a_rescoring_would_be_refused_for() {
     assert_eq!(corrected(&reader, &attempt).await, [question]);
 }
 
+#[tokio::test]
+async fn a_corrected_item_that_the_test_pins_in_two_versions_is_listed_once() {
+    let attempt = answered().await;
+    let reader = reader(&attempt).await;
+    let client = &attempt.tenant.client;
+    let id = result(&reader, &attempt).await["items"][0]["item"].clone();
+    let id = id.as_str().expect("the item's identifier");
+    let package = package_of(TEST.to_owned(), one("ChoiceB"));
+    let root = client.import(&package).await.json()["root"].clone();
+    let root = root.as_str().expect("the import names its root");
+    let revise = async |path: &str, document: &str| {
+        let revised = client.create_version(id, root, path, document, None).await;
+        assert_eq!(revised.status, StatusCode::CREATED, "{}", revised.text());
+    };
+    revise("items/later.xml", &one("ChoiceA")).await;
+    let twice = [
+        (r#"identifier="planets""#, r#"identifier="twice""#),
+        ("items/two.xml", "items/later.xml"),
+    ];
+    let test = client
+        .create_content(root, "twice.xml", &edited(TEST, &twice), None)
+        .await
+        .created_id();
+    let delivery = client.deliver_test(&test).await;
+    let declared = "<qti-response-declaration ";
+    let further = r#"<qti-response-declaration identifier="NOTE" cardinality="single" base-type="string"/><qti-response-declaration "#;
+    revise(
+        "items/latest.xml",
+        &edited(&one("ChoiceA"), &[(declared, further)]),
+    )
+    .await;
+    let path = format!("/v1/deliveries/{delivery}/corrected-content");
+    let listed = read(&reader, &path).await["data"].take();
+    assert_eq!(listed.as_array().map(Vec::len), Some(1), "{listed}");
+    assert_eq!(
+        (&listed[0]["version"], &listed[0]["differences"]),
+        (&json!(3), &json!([{ "kind": "responses" }]))
+    );
+}
+
 /// The corrected content of a delivery reaches its reader page after page,
 /// the latest stored first, and none of it twice, though the item at the end
 /// of a page gains a version before the next is read.

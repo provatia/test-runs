@@ -12,7 +12,6 @@ import { settingsStrings } from "../../locales/part-strings.ts";
 import { shownDate } from "../../time/shown.ts";
 import { RetentionScreen } from "./retention-screen.tsx";
 
-/** The settings of closed examinations. */
 export function ClosedExaminationSettings(): ReactNode {
   const words = settingsStrings.useStrings().closedExaminations;
   const language = useLanguage();

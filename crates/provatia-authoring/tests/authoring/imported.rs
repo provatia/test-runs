@@ -503,3 +503,22 @@ fn what_a_question_would_lose_is_named() {
         "{refused:?}"
     );
 }
+
+/// Nobody can point at a place whose corners lie in one line.
+#[test]
+fn a_place_without_an_area_is_named() {
+    let read = |corners: &str| {
+        let hotspot = format!(
+            "<qti-hotspot-interaction response-identifier=\"RESPONSE\"><qti-prompt>Where?</qti-prompt>\
+             <img src=\"map.png\" alt=\"A map\" width=\"99\" height=\"99\"/>\
+             <qti-hotspot-choice identifier=\"B\" shape=\"poly\" coords=\"{corners}\"/></qti-hotspot-interaction>"
+        );
+        Question::read(&imported("", &hotspot)).err()
+    };
+    let shape = Obstacle::Attribute {
+        element: "qti-hotspot-choice".to_owned(),
+        name: "shape".to_owned(),
+    };
+    assert_ne!(read("0,1,10,6,20,12"), Some(vec![shape.clone()]));
+    assert_eq!(read("0,1,10,6,20,11"), Some(vec![shape]));
+}

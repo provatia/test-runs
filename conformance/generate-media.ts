@@ -90,9 +90,11 @@ const IMAGES: readonly (readonly [DrawnImage, readonly string[]])[] = [
     [
       "fixtures/rendering/drawing/stroke/canvas.png",
       "fixtures/rendering/interactions/global-attributes/canvas.png",
+      "fixtures/rendering/interactions/image-elements/map.png",
       "fixtures/rendering/suppressed-speech/interactions/canvas.png",
       "fixtures/rendering/catalog/interactions/canvas.png",
       "fixtures/runtime/drawing/canvas-format/canvas.png",
+      "fixtures/runtime/outcome-processing/mapped-point/canvas.png",
       "fixtures/runtime/select-point/area-in-percentages/canvas.png",
       "../packages/player-components/gallery/images/canvas.png",
     ],

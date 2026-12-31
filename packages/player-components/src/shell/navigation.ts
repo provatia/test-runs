@@ -159,7 +159,7 @@ export class ProvatiaNavigation extends LocalizedElement {
     this.busy = false;
   }
 
-  /** Dispatches `event`, the candidate's request, unless a move is in progress. */
+  /** Dispatches `event`, the candidate's request, unless the host is busy. */
   #ask(event: Event): void {
     if (!this.busy) {
       this.dispatchEvent(event);

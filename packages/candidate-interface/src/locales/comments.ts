@@ -1,11 +1,6 @@
-/**
- * The strings of markers' comments on a result, in each language, apart
- * from those of the candidate pages, which the score board and the lookup
- * page of score reports load too.
- */
+/** The strings of markers' comments on a result, in each language. */
 import type { Language } from "./locale.ts";
 
-/** The English strings of a marker's comment. */
 const ENGLISH = {
   /** Where the question has no number. */
   comment: "The marker's comment",
@@ -14,7 +9,6 @@ const ENGLISH = {
   correctedSince: "The score was corrected after this comment was written.",
 };
 
-/** The strings of markers' comments, by language. */
 export const COMMENT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
   en: ENGLISH,
   id: {

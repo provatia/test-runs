@@ -24,7 +24,6 @@ export interface Brought {
   readonly alt: string | null;
 }
 
-/** What is pasted. */
 export interface Pasted {
   readonly text: string;
   readonly pictures: readonly Brought[];

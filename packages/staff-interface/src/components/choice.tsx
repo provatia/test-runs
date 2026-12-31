@@ -7,7 +7,6 @@ import { type ReactNode, useId } from "react";
 import { type DescribedOption, spokenIn } from "./field-option.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
-/** The properties of a choice. */
 interface ChoiceProps {
   readonly type: "checkbox" | "radio";
   /** The label, whose words are the choice's accessible name. */

@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 
 import { ActorName } from "../../../api/actor-names.tsx";
 import { Table } from "../../../components/index.ts";
+import type { Language } from "../../../locales/locale.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
@@ -22,6 +23,26 @@ import { shownTime } from "../../../time/shown.ts";
 /** The outcomes markers give values to, as the marks `given` hold them. */
 export function markedOutcomes(given: MarksOfResponse): readonly string[] {
   return Object.keys(given.marks[0]?.values ?? {});
+}
+
+/** What the item says each outcome means that markers give, by identifier. */
+export type MarkedLabels = Readonly<Record<string, string>>;
+
+/** The marks `values` in one line, each with its name where they are several. */
+export function markText(
+  values: Mark["values"],
+  labels: MarkedLabels,
+  language: Language,
+): string {
+  const number = new Intl.NumberFormat(language);
+  const marks = Object.entries(values);
+  return marks
+    .map(([outcome, value]) =>
+      marks.length === 1
+        ? number.format(value)
+        : `${number.format(value)} (${labels[outcome] ?? outcome})`,
+    )
+    .join(" + ");
 }
 
 /** Why `given`, a mark or a correction, does not count, if so. */
@@ -40,12 +61,14 @@ export function whyUncounted(
 export function Marks({
   question,
   given,
+  labels,
   names,
   heading: Heading,
 }: {
   /** What the question is called, which names the tables. */
   readonly question: string;
   readonly given: MarksOfResponse;
+  readonly labels: MarkedLabels;
   /** The names of those who act, by identifier, as far as they are known. */
   readonly names: ReadonlyMap<string, string>;
   /** The level of the headings, one below that of what holds them. */
@@ -85,7 +108,10 @@ export function Marks({
             },
             ...outcomes.map((outcome) => ({
               id: `outcome-${outcome}`,
-              name: outcomes.length === 1 ? words.mark : outcome,
+              name:
+                outcomes.length === 1
+                  ? words.mark
+                  : (labels[outcome] ?? outcome),
               cell: ({ values }: Mark) => {
                 const value = values[outcome];
                 return value === undefined ? "" : number.format(value);
@@ -129,7 +155,8 @@ export function Marks({
                     {
                       id: "outcome",
                       name: words.correctedOutcome,
-                      cell: ({ outcome }: Correction) => <code>{outcome}</code>,
+                      cell: ({ outcome }: Correction) =>
+                        labels[outcome] ?? outcome,
                     },
                   ]),
               {

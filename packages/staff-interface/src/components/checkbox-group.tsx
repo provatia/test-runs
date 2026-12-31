@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 
 import { ChoiceGroup, type ChoiceGroupProps } from "./choice.tsx";
 
-/** The properties of a checkbox group. */
 interface CheckboxGroupProps<
   Value extends string,
 > extends ChoiceGroupProps<Value> {
@@ -16,7 +15,6 @@ interface CheckboxGroupProps<
   readonly onChange?: (value: readonly Value[]) => void;
 }
 
-/** A checkbox group. */
 export function CheckboxGroup<Value extends string>({
   value,
   onChange,

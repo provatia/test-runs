@@ -159,9 +159,9 @@ flowchart LR
 | `deletions` | Deletes the closed examinations whose [retention](staff-guide.md#have-old-examinations-deleted) has passed, the first 10 closed, settles the deletions [asked of the kernel](#requests-to-the-kernel), and removes the rows left of each examination deleted, 1,000 entries a transaction, for 5 seconds at a time | When the first retention passes, as each close and each change of the retention finds it; 2 minutes after a request; at once while rows are left | 15 seconds |
 | `ends`, `interventions`, `rescorings`, `content_deletions` | Settles what was [asked of the kernel](#requests-to-the-kernel) | 2 minutes after it was asked, and at once after an outage | 15 seconds; 1 minute for content |
 
-The worker of an instance processes up to three rows at once: two of any kind, and a third of `closes`, `ends`, `interventions`, or `ranks` alone. Of one organisation it processes at most one row of these four kinds and one of the others, so work that runs long delays no close and no rank beyond the 15 seconds the worker waits between looks; only closes that run long themselves, in every place, make another wait.
+The worker of an instance processes two rows of any kind at once, a third of `closes`, `ends`, `interventions`, or `ranks` alone, and beside them one computation of cohort scores that has taken more than 50 seconds, which leaves its place then. Of one organisation it processes at most one row of these four kinds and one of the others beside its cohort scores, so work that runs long delays no close and no rank beyond the 15 seconds the worker waits between looks; only closes that run long themselves, in every place, make another wait.
 
-A row whose instance stops is claimed again by any other, so each kind is written to be repeated. Processing that has not ended after 50 seconds is cut off as a failure, before the claim ends.
+A row whose instance stops is claimed again by any other, so each kind is written to be repeated. Processing that has not ended after 50 seconds is cut off as a failure, before the claim ends. A computation of cohort scores, which begins anew each time, renews its claim instead, for 30 minutes at most. Meanwhile the cohort scores of the organisation's other examinations wait, and only where three organisations have such computations at once on one instance does the other work of all wait for the first to end.
 
 ## Locks
 
@@ -316,9 +316,10 @@ The bounds that no spec states.
 |---|---|
 | A waiting request for an entry's state, and the kernel's waiting reads | 55 seconds, 5 less than the 60 after which a proxy closes an idle connection by default |
 | A request to the kernel | 10 seconds to connect and 30 seconds in all, a minute with its repeats, beyond the wait of a waiting read, and for a package or a file 30 seconds for its head; then the request it serves is answered with 503 and `kernel_unavailable` |
+| Attempts of an examination that staff suspend or resume at once | None: one follows another, and 10,000 take some 16 seconds |
 | Requests to the kernel that one request, or one queued row, makes at once | 8, a quarter of the connections a kernel instance holds to its database by default |
 | The result of one attempt with its responses, or an item of it | 64 MiB; a longer one is not shown, and ends an export of the answers early, while its scores are read, listed, and exported from an answer of up to 1 GiB, of which the responses are passed over |
-| The answer to an import, and a description of content | 151 MB and 300 MB, more than the kernel writes for the 65,535 files of a package and a document of 100 MB |
+| The answer to an import, and a description of content | 151 MB and 300 MB, more than the kernel writes for the 65,535 files of a package, and for a test that takes the most it [may](kernel.md#limits) |
 | Answers of the kernel of more than 1 MiB that an instance holds while it reads them | 64 MiB together; another waits for room within the 30 seconds of its request |
 | Descriptions of content, and the numbers of the items of tests, that an instance keeps | 16 MiB, and 4 MiB |
 | A connection, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated. A connection is waited for less long while an instance is [asked for more than it serves](kernel.md#limits). The statement that removes an organisation has no limit: it takes 9 seconds at 100,000 entries, and 59 at 400,000 |

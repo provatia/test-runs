@@ -180,11 +180,16 @@ test("a score from outside the test that changes a released result is sent with 
 test.each([
   { given: { SCORE: 6 }, shown: "Score: 6" },
   { given: { BAND: 6 }, shown: "BAND 6" },
+  { given: { LANGUAGE: 6, CONTENT: 5 }, shown: "Language 6" },
 ])(
   "a mark of $given is corrected beside what it gave, $shown",
   async ({ given, shown }) => {
     const outcomes = Object.entries({ SCORE: 12, ...given }).map(
-      ([identifier, float]) => ({ identifier, value: { base: { float } } }),
+      ([identifier, float]) => ({
+        identifier,
+        value: { base: { float } },
+        ...(identifier === "LANGUAGE" ? { label: "Language" } : {}),
+      }),
     );
     answerRequests((path) =>
       path.endsWith("/marks")
@@ -210,6 +215,7 @@ test.each([
     );
     await expect.poll(() => host.textContent).toContain(shown);
     expect(host.textContent).not.toContain("12");
+    expect(host.textContent).not.toContain("LANGUAGE");
   },
 );
 

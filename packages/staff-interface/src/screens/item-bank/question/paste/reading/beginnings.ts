@@ -161,7 +161,8 @@ function countsQuestions(
  * is followed by the next number, but for a step of the explanation; by
  * another, only where an answer or an explanation of its own shows it to be a
  * question. One without a number is followed by what stands after an empty
- * line, but for the line of its answer, or by the line before the next options.
+ * line, but for the line of its answer, or by the line before the next options
+ * or before a table.
  */
 export function endsExplanation(
   lines: readonly Line[],
