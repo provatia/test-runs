@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use super::{
     AttemptResult, ItemProcessing, ItemResult, OutcomeScore, ResultStatus, RevisionChange,
-    RevisionReason,
+    RevisionReason, entity_tag,
 };
 use crate::api::problem::ApiError;
 use crate::attempts::recorded;
@@ -432,6 +432,7 @@ impl ResultRow {
             .transpose()?;
         let (items, unopened_items) = items.unzip();
         Ok(AttemptResult {
+            etag: entity_tag(self.attempt, self.revision),
             id: self.id,
             attempt: self.attempt,
             delivery: self.delivery,

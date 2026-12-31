@@ -270,8 +270,9 @@ async fn an_adaptive_test_is_published_with_its_engines_credentials_kept_nowhere
     let rows = every_row(&draft.instance).await;
     assert!(!rows.contains(&secret));
     assert!(!rows.contains(&base16ct::lower::encode_string(secret.as_bytes())));
+    let is_of_publication = |record: &Value| record.to_string().contains("/publication");
+    served.logged(is_of_publication).await;
     let log = served.log();
-    assert!(log.iter().any(|line| line.contains("/publication")));
     assert!(!log.iter().any(|line| line.contains(CLIENT_SECRET)));
 }
 
