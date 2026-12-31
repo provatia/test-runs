@@ -10,6 +10,7 @@ import {
   answerRequests,
   buttonOf,
   giveList,
+  refused,
   shownButton,
   showScreen,
 } from "../../../support.tsx";
@@ -91,6 +92,34 @@ test("a row with two faults is one to correct, on the screen and in the name of 
   await expect
     .element(page.getByRole("region", { name: LISTS.toCorrect(1) }))
     .toBeVisible();
+});
+
+/**
+ * platform/staff-interface/actions#Error of a formula in separated values
+ * platform/staff-interface/actions#Lines within a cell
+ */
+test("the error of a formula is refused in every column, and a line that breaks among groups", async () => {
+  answerRequests(() => ({
+    created: 3,
+    changed: 0,
+    regrouped: 0,
+    unchanged: 0,
+    renamed: [],
+    score_reports: 0,
+  }));
+  const { host } = showScreen(<ImportCandidates />);
+  const list =
+    'Number,Name,Groups\nP1,#REF!,X\nP2,Budi,#N/A\n#N/A,Ani,\nP4,"Siti\nAminah","XII\nPagi"\n';
+  giveList(host, list, "x-1.csv");
+  const { headings, formulaError, broken } = LISTS;
+  await expect
+    .poll(() => cellsOf(host))
+    .toEqual([
+      ["2", headings.name, "#REF!", formulaError],
+      ["3", headings.groups, "#N/A", formulaError],
+      ["4", headings.reference, "#N/A", formulaError],
+      ["5", headings.groups, "XII Pagi", broken],
+    ]);
 });
 
 /** platform/staff-interface/actions#Two without a number */
@@ -271,4 +300,45 @@ test("whoever holds a number under another name is renamed only once that is tic
       `${PATH}?preview=true&replace_names=true`,
       `${PATH}?replace_names=true`,
     ]);
+});
+
+/** platform/staff-interface/candidates#Name corrected while a list is looked at */
+test("a list is not entered once a colleague has corrected a name of it, and shows what it would change then", async () => {
+  const held = { name: "Siti Aminah", tag: '"1"' };
+  const requests = answerRequests((path, _, headers) => {
+    const renamed =
+      held.tag === '"1"' ? [] : [{ reference: "P001", name: held.name }];
+    return path.includes("preview=") || headers.get("if-match") === held.tag
+      ? Response.json(
+          {
+            created: 0,
+            changed: renamed.length,
+            regrouped: 0,
+            unchanged: 2 - renamed.length,
+            renamed,
+            score_reports: 0,
+          },
+          { headers: { ETag: held.tag } },
+        )
+      : refused(412, "precondition_failed");
+  });
+  const { host } = showScreen(<ImportCandidates />);
+  giveList(host, LIST, "january.csv");
+  const enter = await shownButton(host, WORDS.import(2));
+  expect(host.textContent).toContain(WORDS.wouldImport.unchanged(2));
+  Object.assign(held, { name: "Siti Amina", tag: '"2"' });
+  await userEvent.click(enter);
+
+  await expect.poll(() => host.textContent).toContain(WORDS.changedSince);
+  expect(host.textContent).toContain(
+    WORDS.becomes("Siti Amina", "Siti Aminah"),
+  );
+  await userEvent.click(buttonOf(host, WORDS.import(2)));
+  await expect.poll(() => host.textContent).toContain(WORDS.replaceNamesRule);
+  host.querySelector<HTMLInputElement>("[type=checkbox]")?.click();
+  await userEvent.click(buttonOf(host, WORDS.import(2)));
+  const look = `${PATH}?preview=true&replace_names=true`;
+  await expect
+    .poll(requests)
+    .toEqual([look, PATH, look, `${PATH}?replace_names=true`]);
 });

@@ -26,6 +26,9 @@ const FORMATS: Readonly<Record<Language, string>> = { en: "en-GB", id: "id" };
 /** What each language says before a time within a sentence. */
 const AT: Readonly<Record<Language, string>> = { en: "at", id: "pukul" };
 
+/** `part` of a date or a time, in two digits. */
+const two = (part: number) => String(part).padStart(2, "0");
+
 /** `instant` with the parts `options` name, in `language`. */
 function formatted(
   instant: string,
@@ -174,6 +177,12 @@ export function printedMoment(instant: string, language: Language): string {
   return `${printedDay(instant, language)}, ${shownClock(instant, language)} ${timeZoneName(language)}`;
 }
 
+/** `instant` for the name of a file, such as `2027-01-11 16.41`. */
+export function fileMoment(instant: string): string {
+  const clock = wallClockOf(instant, localTimeZone());
+  return `${String(clock.year)}-${two(clock.month)}-${two(clock.day)} ${two(clock.hour)}.${two(clock.minute)}`;
+}
+
 /**
  * `minutes` in words, such as `4 minutes`, or in hours where they are whole or
  * a half.
@@ -198,7 +207,6 @@ export function minutesSince(instant: string): number {
 /** `seconds` left as hours, minutes, and seconds, such as `1:29:57`. */
 export function shownRemaining(seconds: number): string {
   const whole = Math.floor(seconds);
-  const two = (part: number) => String(part).padStart(2, "0");
   return [
     String(Math.floor(whole / HOUR_SECONDS)),
     two(Math.floor((whole % HOUR_SECONDS) / MINUTE_SECONDS)),

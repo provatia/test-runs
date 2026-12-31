@@ -187,6 +187,9 @@ pub(crate) struct Intervened {
     /// The attempts the request changed. One that stood so already, or has
     /// ended meanwhile, is neither among them nor in `not_changed`.
     changed: usize,
+    /// Of these, those whose candidate is on a break: after a resumption, on
+    /// the one that the suspension had taken over, which it gave back.
+    on_break: usize,
     /// Each entry whose attempt the request could not change, with its
     /// reason: `kernel_unavailable` for each not yet asked for once the
     /// kernel does not answer. A suspension or a resumption with another
@@ -400,6 +403,7 @@ async fn intervene_in_each(
     authorize(pool, organization, actor, Scope::InvigilationWrite).await?;
     let repeated = Intervened {
         changed: 0,
+        on_break: 0,
         not_changed: Vec::new(),
     };
     let once = key.of(requested.fingerprint(&[
@@ -420,7 +424,7 @@ async fn intervene_in_each(
     // the suspension of some rooms holds no start.
     let of_everyone = match (&requested, &rooms) {
         (Requested::Act(Act::Suspend), None) => Some((true, "examination.suspend")),
-        (Requested::Act(Act::Resume), None) => Some((false, "examination.resume")),
+        (Requested::Act(Act::ResumeKeepingBreak), None) => Some((false, "examination.resume")),
         _ => None,
     };
     if let Some((suspended, action)) = of_everyone
@@ -443,9 +447,8 @@ async fn intervene_in_each(
     let act = requested
         .act(state, &client, organization, &held_in)
         .await?;
-    if let (Act::Resume, Some(delivery)) = (&act, &held_in.delivery) {
-        // Those in progress are not asked for: a break that starts
-        // meanwhile would end.
+    if let (Act::ResumeKeepingBreak, Some(delivery)) = (&act, &held_in.delivery) {
+        // The kernel would refuse each of the others.
         let suspended = open_attempts::list_to_resume(&client, delivery)
             .await
             .map_err(|error| kernel::failure(&error))?;
@@ -512,11 +515,17 @@ async fn act_on_each(
     }
     let mut report = Intervened {
         changed: 0,
+        on_break: 0,
         not_changed: Vec::new(),
     };
     for (entry, outcome) in outcomes {
         match outcome {
-            Ok(_) => report.changed += 1,
+            Ok(attempt) => {
+                report.changed += 1;
+                if attempt.current_break.is_some() {
+                    report.on_break += 1;
+                }
+            }
             Err(error)
                 if matches!(
                     error.code(),
@@ -538,7 +547,7 @@ async fn act_on_each(
     tag = "invigilation",
     summary = "Suspend an attempt",
     description = "Suspends the entry's open attempt in the kernel: its time stops, and its candidate's \
-                   requests are refused until it is resumed. It ends a break of the candidate, who then cannot \
+                   requests are refused until it is resumed. It takes over a break of the candidate, who then cannot \
                    return by themselves, and the time from then on counts as no break.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
@@ -577,7 +586,7 @@ pub(crate) async fn suspend(
     tag = "invigilation",
     summary = "Resume an attempt",
     description = "Resumes the entry's suspended attempt, whose time runs again from where it stopped, also \
-                   one whose candidate is on a break, which ends.",
+                   one whose candidate is on a break, or was as it was suspended: the break ends.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -659,9 +668,9 @@ pub(crate) async fn grant_time(
     description = "Completes the entry's open attempt with the responses saved so far. The entry is \
                    `completed` once the assessment platform has followed the kernel's event of it. This is the \
                    measure for misconduct: the attempt has no score report, and the entry no rank and no further \
-                   attempt. The report of the examination and the record of the entry hold the reason. An entry \
-                   whose candidate cannot go on for another cause, as one taken ill, is moved to another \
-                   examination instead.",
+                   attempt, until whoever may release results lifts it. The report of the examination and the \
+                   record of the entry hold the reason. An entry whose candidate cannot go on for another cause, as \
+                   one taken ill, is moved to another examination instead.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -745,7 +754,10 @@ pub(crate) async fn suspend_each(
     tag = "invigilation",
     summary = "Resume an examination",
     description = "Resumes every suspended attempt of the examination, one suspended before the \
-                   examination was included, but leaves one whose candidate is on a break, and answers with the number resumed and each entry whose attempt could not be. \
+                   examination was included, but leaves one whose candidate is on a break, and gives back a break \
+                   that the suspension took over: the candidate is on it again, with the time of breaks that was \
+                   left then. It answers with the number resumed, how many of these are on a break again, and each \
+                   entry whose attempt could not be. \
                    A request that names a room acts on the attempts of that room alone. In an examination with rooms, \
                    an invigilator or a coordinator who is not an administrator acts on the attempts their assignments \
                    cover alone. A repeat with the idempotency key of a request that completed changes none, and \
@@ -775,7 +787,7 @@ pub(crate) async fn resume_each(
         &authenticated,
         key,
         (examination, room),
-        Requested::Act(Act::Resume),
+        Requested::Act(Act::ResumeKeepingBreak),
     )
     .await
 }

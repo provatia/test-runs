@@ -83,7 +83,7 @@ api "$PROVATIA_URL/v1/credential" --header "Authorization: Bearer $PROVATIA_CRED
 
 ## Identifiers
 
-A resource's identifier is a UUIDv7 written as a type prefix, `_`, and 26 characters of Crockford's base32 alphabet in lower case, such as `itm_01m92px12tetsrnqd61a3davm3`. The identifiers one kernel instance makes sort in the order it created their resources; instances whose clocks differ may order theirs differently. That of an asset is a UUIDv8, made of its root and its path. An identifier in the path with another type's prefix is answered as not found, and one in a body member or a query parameter is refused with `invalid_request`, naming the member or parameter. An identifier of another tenant's resource is answered exactly as one that names no resource, so a request learns nothing of another tenant's resources ("Tenant isolation" in `specs/kernel/access`).
+A resource's identifier is a UUIDv7 written as a type prefix, `_`, and 26 characters of Crockford's base32 alphabet in lower case, such as `itm_01m92px12tetsrnqd61a3davm3`. The identifiers one kernel instance makes sort in the order it created their resources; instances whose clocks differ may order theirs differently. That of an asset is a UUIDv8, made of its root and its path, and that of a candidate file a random UUIDv4, which does not tell when it was uploaded. An identifier in the path with another type's prefix is answered as not found, and one in a body member or a query parameter is refused with `invalid_request`, naming the member or parameter. An identifier of another tenant's resource is answered exactly as one that names no resource, so a request learns nothing of another tenant's resources ("Tenant isolation" in `specs/kernel/access`).
 
 An attempt's identifier where a delivery's is expected names no delivery:
 
@@ -235,7 +235,7 @@ An error is an RFC 9457 problem details document, served as `application/problem
 { "type": "about:blank", "title": "Forbidden", "status": 403, "code": "missing_scope", "detail": "this operation needs the scope content:read, which the credential does not have" }
 ```
 
-A request whose head cannot be read is answered without a body: with 400 where it is not HTTP, 414 where its target is longer than 65,534 bytes, and 431 where it has more than 100 headers, or some hundred kilobytes of them. The 416 of an [asset's range](assets.md#byte-ranges) has none either.
+A request whose head cannot be read is answered without a body: with 400 where it is not HTTP, 414 where its target is longer than 65,534 bytes, and 431 where it has more than 100 headers or is longer than 408 KiB. The 416 of an [asset's range](assets.md#byte-ranges) has none either.
 
 A problem lists each fault in `errors`, up to 100, and `detail` counts the rest. An entry names:
 

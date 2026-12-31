@@ -113,7 +113,8 @@ async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_stan
         counts,
         json!({
             "waiting": 1, "waiting_to_go_on": 0, "suspended": 1, "on_break": 0, "cut_off": 0, "awaiting_engine": 0, "writing": 28,
-            "not_started": 0, "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0, "may_start_again": 0, "withdrawn": 0,
+            "not_started": 0, "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0, "may_start_again": 0,
+            "may_cancel_result": 0, "withdrawn": 0,
             "examination_suspended": false,
             "longest_remaining_seconds": counts["longest_remaining_seconds"],
             "timed_units": ["timed"],
@@ -355,7 +356,7 @@ async fn an_entry_admitted_and_not_started_is_not_counted_as_writing() {
         json!({
             "waiting": 1, "waiting_to_go_on": 0, "suspended": 0, "on_break": 0, "cut_off": 0, "awaiting_engine": 0, "writing": 0, "not_started": 1,
             "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0,
-            "may_start_again": 0, "withdrawn": 0, "examination_suspended": false,
+            "may_start_again": 0, "may_cancel_result": 0, "withdrawn": 0, "examination_suspended": false,
             "timed_units": [],
         })
     );

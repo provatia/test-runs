@@ -6,9 +6,12 @@ import type {
   ListedExamination,
   Me,
   ObservationCounts,
+  ObservedEntry,
   Test,
 } from "@provatia/platform-client";
 import { onTestFinished, vi } from "vitest";
+
+import type { Read } from "../../../../src/api/operation.ts";
 
 /**
  * Holds the clock until the test finishes on the morning of 4 January 2027,
@@ -81,6 +84,29 @@ export function titledTest(
   };
 }
 
+/** What a test reads that changes nothing of it. */
+export const READ_ONCE: Read = { tag: '"1"', renew: () => Promise.resolve() };
+
+/** The candidate `name`, who writes, and of whom nothing was heard `since`. */
+export function cutOffEntry(name: string, since: string): ObservedEntry {
+  return {
+    id: `ent_${name}`,
+    candidate_record: `cnd_${name}`,
+    name,
+    room: null,
+    state: "admitted",
+    attempt: {
+      id: `att_${name}`,
+      state: "in_progress",
+      break_held: false,
+      items_presented: 3,
+      items_responded: 2,
+      remaining_times: [],
+      last_heard_at: since,
+    },
+  };
+}
+
 /** The counts of a room in which nobody is. */
 export const EMPTY_ROOM: ObservationCounts = {
   waiting: 0,
@@ -96,6 +122,7 @@ export const EMPTY_ROOM: ObservationCounts = {
   refused: 0,
   completed: 0,
   may_start_again: 0,
+  may_cancel_result: 0,
   withdrawn: 0,
   examination_suspended: false,
   timed_units: [],
@@ -220,6 +247,7 @@ export const AFTERNOON: ExaminationInFull = {
     {
       examination: "exm_1",
       title: "UTBK, morning",
+      opens_at: "2027-01-10T02:00:00Z",
       same_test: false,
       items: 2,
       titles: ["Kinship", "Tides"],

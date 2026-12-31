@@ -46,6 +46,7 @@ function writing(units: readonly string[]): ObservedEntry {
     attempt: {
       id: "att_1",
       state: "in_progress",
+      break_held: false,
       items_presented: 3,
       items_responded: 2,
       remaining_times: units.map((identifier) => ({
@@ -92,7 +93,7 @@ function answerFor(units: readonly string[]): (readonly [string, unknown])[] {
   answerRequests((path, body) => {
     if (body !== undefined) {
       given.push([path, JSON.parse(body)]);
-      return { changed: 1, not_changed: [] };
+      return { changed: 1, on_break: 0, not_changed: [] };
     }
     return path === "/v1/examinations/exm_1"
       ? { ...DRAFT, state: "published" }
@@ -171,7 +172,7 @@ test("time for everyone is offered while everyone is paused", async () => {
   answerRequests((path, body) => {
     if (body !== undefined) {
       given.push([path, JSON.parse(body)]);
-      return { changed: 3, not_changed: [] };
+      return { changed: 3, on_break: 0, not_changed: [] };
     }
     return path === "/v1/examinations/exm_1"
       ? { ...DRAFT, state: "published" }
@@ -196,7 +197,7 @@ test("time for everyone whose answer was lost is asked for once more under its k
       if (keys.length === 1) {
         throw new TypeError("Failed to fetch");
       }
-      return { changed: 0, not_changed: [] };
+      return { changed: 0, on_break: 0, not_changed: [] };
     }
     return path === "/v1/examinations/exm_1"
       ? { ...DRAFT, state: "published" }

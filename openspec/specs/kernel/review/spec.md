@@ -56,6 +56,13 @@ Where a review gives the correct response of an item, the kernel SHALL say wheth
 - **WHEN** the correct pair of an associate item is Antonio and Prospero, and a candidate chooses Prospero first, completes the attempt, and reviews it with its solutions
 - **THEN** the review says that the answer is right
 
+### Requirement: Greatest score in review
+Where a review gives the outcomes of an item, the kernel SHALL give beside them the greatest `SCORE` that the item declares, where it declares one, and of an annulled item the points that everyone has, so that a candidate learns what their points are out of.
+
+#### Scenario: Wrong answer beside its greatest score
+- **WHEN** a candidate answers a question worth 1 point wrong and reviews the attempt with its solutions, before and after the question is annulled
+- **THEN** both reviews give 1 as the greatest score, the first with 0 points and the second with 1
+
 ### Requirement: Annulled item in review
 Where a review gives the outcomes of an item, the kernel SHALL say whether the item is annulled (`specs/kernel/results` "Annulling an item"). Of an annulled one it SHALL give no correct response, and only the feedback that the item shows before any answer: what it was annulled for may be the answer that the rest names.
 

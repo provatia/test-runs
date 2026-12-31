@@ -935,6 +935,60 @@ async fn a_save_carries_the_seconds_until_the_delivery_s_end() {
     );
 }
 
+/// The planets, the first in a test part `P1` and the others in `P2`, each part
+/// of which allows 30 minutes.
+fn two_timed_parts() -> Vec<(String, Vec<u8>)> {
+    let limits = r#"<qti-time-limits max-time="1800"/>"#;
+    let mut files = provatia_service_testing::content::edited(
+        "test.xml",
+        r#"<qti-assessment-item-ref identifier="I2""#,
+        &format!(
+            r#"</qti-assessment-section></qti-test-part><qti-test-part identifier="P2" navigation-mode="linear" submission-mode="individual">{limits}<qti-assessment-section identifier="S2" title="Moons" visible="true"><qti-assessment-item-ref identifier="I2""#
+        ),
+    );
+    for (_, bytes) in files.iter_mut().filter(|(name, _)| name == "test.xml") {
+        let test = String::from_utf8_lossy(bytes);
+        let opening = r#"submission-mode="individual">"#;
+        *bytes = test
+            .replacen(opening, &format!("{opening}{limits}"), 1)
+            .into_bytes();
+    }
+    files
+}
+
+/// kernel/candidate-session#End weeks after the time limits of the test parts
+#[tokio::test]
+async fn every_response_says_that_an_end_weeks_after_the_parts_time_does_not_come_first() {
+    let end = OffsetDateTime::now_utc() + Duration::from_hours(31 * 24);
+    let members = json!({ "ends_at": written(end) });
+    let attempt =
+        CandidateAttempt::start_of_package_delivered_with(&two_timed_parts(), &members).await;
+    for response in [
+        attempt.item().await.json(),
+        attempt.save("I1", "save-1", 0, "ChoiceB").await.json(),
+        attempt.follow(None, 0).await,
+    ] {
+        assert_eq!(response["delivery_end_comes_first"], false, "{response}");
+    }
+}
+
+/// kernel/candidate-session#End before the last test part can end
+#[tokio::test]
+async fn time_granted_to_a_later_part_lets_the_delivery_s_end_come_first() {
+    let end = OffsetDateTime::now_utc() + Duration::from_mins(65);
+    let members = json!({ "ends_at": written(end) });
+    let attempt =
+        CandidateAttempt::start_of_package_delivered_with(&two_timed_parts(), &members).await;
+    let begun = attempt.item().await.json();
+    assert_eq!(begun["delivery_end_comes_first"], false, "{begun}");
+    let granted = json!({ "unit": "P2", "seconds": 600 });
+    let path = format!("/v1/attempts/{}/time", attempt.id);
+    let answered = attempt.tenant.client.post_json(&path, &granted, None).await;
+    assert_eq!(answered.status, StatusCode::OK, "{}", answered.text());
+    let longer = attempt.follow(None, 0).await;
+    assert_eq!(longer["delivery_end_comes_first"], true, "{longer}");
+}
+
 /// kernel/candidate-session#Suspension does not move the end
 #[tokio::test]
 async fn a_suspension_does_not_stop_the_seconds_until_the_end() {
@@ -1043,5 +1097,7 @@ async fn a_save_in_a_delivery_without_an_end_carries_no_time_until_one() {
     attempt.view().await;
     let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await;
     assert_eq!(saved.status, StatusCode::OK);
-    assert!(saved.json().get("seconds_until_delivery_end").is_none());
+    for member in ["seconds_until_delivery_end", "delivery_end_comes_first"] {
+        assert!(saved.json().get(member).is_none(), "{member}");
+    }
 }

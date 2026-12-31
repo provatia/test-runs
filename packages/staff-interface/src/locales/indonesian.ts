@@ -67,9 +67,12 @@ export const INDONESIAN: Strings = {
   tooManyRequests:
     "Terlalu banyak permintaan dari jaringan ini. Coba lagi setelah satu menit.",
   fileChanged: "Berkas ini berubah setelah dipilih. Pilih lagi.",
+  fileCutShort: "Berkasnya tidak terunduh utuh. Unduh lagi.",
   underWay: "Masih diproses.",
   changedMeanwhile: (now) =>
     `Ini ${now === undefined ? "diubah" : now === "" ? "dikosongkan" : `diubah menjadi “${now}”`} setelah Anda membukanya. Menyimpan akan menggantinya dengan isian Anda.`,
+  resultOf: (name) =>
+    name === undefined ? "Hasil yang dimaksud" : `Hasil ${name}`,
   problems: {
     administrator_required:
       "Hanya administrator yang boleh. Mungkin peran Anda berubah: muat ulang halaman ini.",
@@ -97,6 +100,8 @@ export const INDONESIAN: Strings = {
     entry_moved: "Peserta ini sudah dipindahkan ke ujian lain.",
     entry_not_waiting: "Peserta ini tidak menunggu lagi.",
     entry_waiting: "Peserta ini sedang menunggu diterima.",
+    entry_withdrawn:
+      "Peserta ini sudah dikeluarkan, dengan alasan lain. Alasan Anda tidak disimpan.",
     examination_changed:
       "Ujian ini berubah pada saat yang sama. Lihat lagi, lalu ulangi.",
     examination_closed: "Ujian sudah ditutup, jadi ini tidak bisa dilakukan.",
@@ -155,6 +160,8 @@ export const INDONESIAN: Strings = {
       "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa diubah.",
     results_released:
       "Hasil sudah dirilis, jadi yang dilihat peserta tetap seperti sekarang.",
+    source_missing:
+      "Ada peserta yang sudah punya skor kohort, tetapi skor yang menjadi dasarnya kini tidak ada. Bila dihitung ulang sekarang, skor kohort semua peserta lain ikut berubah. Isi dulu skor itu, atau keluarkan peserta itu.",
     temporarily_unavailable: "Sedang terlalu sibuk. Coba lagi.",
     test_not_assembled:
       "Tes ini tidak disusun di sini. Hanya soalnya yang bisa ditukar.",

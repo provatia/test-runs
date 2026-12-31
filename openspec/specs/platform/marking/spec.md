@@ -98,6 +98,17 @@ The assessment platform SHALL list to a request with `marks:write` the examinati
 - **WHEN** a marker has given the first mark of each of the 4 responses of an examination with 2 markers, and they and a second marker list the examinations to mark
 - **THEN** the examination is not returned to the first, and is returned to the second with 4 awaiting a second mark
 
+### Requirement: Examinations that a marker has marked
+The assessment platform SHALL list to a request with `marks:write` the examinations that have no response left for its marker ("Examinations to mark") and a mark of theirs that they may still change ("Mark changed by its marker"), the newest first, each with its identifier and its title.
+
+#### Scenario: Last response marked
+- **WHEN** a marker gives the last response left to them in each of two examinations a mark, and an administrator then releases the results of the first
+- **THEN** both are returned after the marks, the newer first, and neither among those to mark, and after the release the second alone is
+
+#### Scenario: Examination with responses left
+- **WHEN** a marker has marked one of the two responses of an examination, and a second marker none
+- **THEN** the examination is returned to neither among those marked, and to both among those to mark
+
 ### Requirement: Marking progress
 The assessment platform SHALL return to a request with `marks:write`, for an examination, each item that has responses to mark, with its title and its number in the test, and with how many responses its marker can give a first mark, a second mark, and an adjudication, how many they have marked await another's mark, and how many are marked, whether or not the kernel holds their scores yet, each counted once. One that awaits an adjudicator SHALL count as marked to the markers of its two marks.
 
@@ -168,6 +179,13 @@ A taken response SHALL hold the item in the kernel's `scorer` view, with its tit
 - **WHEN** the second marker takes a response whose first mark was 4
 - **THEN** the response holds no mark and no sign that it was marked before
 
+### Requirement: Nothing of when a candidate answered
+What a marker reads of a response SHALL NOT tell when its candidate answered or ended, by which someone who saw them leave would know whose it is: the identifiers of the response and of its files SHALL be random, a response SHALL be taken at random among those that await a mark, and no time but those of the marker's own reservation and marks SHALL stand beside it.
+
+#### Scenario: Marker who saw a candidate leave
+- **WHEN** a marker takes the essay and the drawing of a candidate whose attempt they saw end
+- **THEN** no part of the identifiers of the two responses and of the file is a time
+
 ### Requirement: Marker's own mark that counts no more
 Where its marker gave the response a mark that counts no more ("Scores that a rescoring lets go"), a taken response SHALL hold the last such mark, with its comment, and SHALL NOT say which score was refused, since another marker may have given it.
 
@@ -213,7 +231,7 @@ A marker SHALL record, for a response they have taken, a value for each outcome 
 - **THEN** the assessment platform refuses with 409 and the code `response_not_reserved`
 
 ### Requirement: Marker told who reads the comment
-A taken response SHALL say, as `comment_shown`, whether the candidate may read the comment of its mark with their result: what the examination's `marker_comments_shown` stated when the marker took it, whatever it states later, and the same whether the mark is the first, the second, or an adjudication. The mark SHALL keep what its marker was told.
+A taken response SHALL say, as `comment_shown`, whether the candidate may read the comment of its mark with their result, where a score rests on the mark (`specs/platform/results-release` "Marks that a score rests on"): what the examination's `marker_comments_shown` stated when the marker took it, whatever it states later, and the same whether the mark is the first, the second, or an adjudication. The mark SHALL keep what its marker was told.
 
 #### Scenario: Choice turned on while a response is taken
 - **WHEN** a marker takes a response, an administrator sets `marker_comments_shown` to true, and the marker reads the response again and records a mark with a comment
@@ -344,11 +362,19 @@ A marker SHALL replace the values and the comment of a mark of theirs that count
 - **THEN** both are answered with the mark of 5, the kernel's result gains one revision, and one mark is returned as replaced
 
 ### Requirement: Marks that their marker may change
-The assessment platform SHALL name to a marker, with the marking progress of an examination and with each response they take, the last mark that they gave in it and may still change, with its response, its item, and its values. It SHALL return such a response to that marker by its identifier as it was given to them, with their mark, its comment, and its time, with the mark they gave before it, and with nothing that tells of another's mark but what they were shown to decide.
+The assessment platform SHALL list to a marker the marks they gave in an examination and may still change, the last first, and SHALL name the last with each response they take, each with its response, item, values, and time. It SHALL return such a response to that marker by its identifier as it was given to them, with their mark, its comment, and its time, with the mark they gave before it, and with nothing that tells of another's mark but what they were shown to decide.
 
 #### Scenario: Marks of an evening
 - **WHEN** a marker who gave three responses 5, 3, and 4, one after another, and whose colleague marked others between them, takes the next, reads the response of the mark that it names, and goes on so
 - **THEN** 4, 3, and 5 are named in this order, the 5 names none before it, and none names the colleague's
+
+#### Scenario: Own marks of an examination
+- **WHEN** the same marker lists their marks of the examination, changes the 5 to 2, and lists them again
+- **THEN** they read 4, 3, and 5, and then 2, 4, and 3, each with its time, and none of the colleague's
+
+#### Scenario: Marks that stand
+- **WHEN** a marker lists their marks of an examination after an administrator has corrected the score of one, a third marker has taken another for adjudication, and the result of a third is released
+- **THEN** none of the three is listed
 
 #### Scenario: Mark that a colleague's differs from
 - **WHEN** the marker of a 2 reads its response, which awaits adjudication between 2 and 5

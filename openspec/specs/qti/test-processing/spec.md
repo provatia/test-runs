@@ -191,11 +191,15 @@ The library SHALL evaluate an item reference's template defaults, which may read
 - **THEN** the template variable of `I2` starts at 0, the score `I1` held when the part started
 
 ### Requirement: Pre-conditions
-In a linear test part, the library SHALL evaluate the pre-conditions of an item reference or section before entering it and SHALL skip it when any is false. It SHALL ignore those of the sections and item references of a nonlinear test part.
+In a linear test part, the library SHALL evaluate the pre-conditions of an item reference or section before entering it and SHALL skip it unless each is true, so also when one is NULL. It SHALL ignore those of the sections and item references of a nonlinear test part.
 
 #### Scenario: Section skipped
 - **WHEN** a section's pre-condition requires an earlier outcome to exceed 5 and that outcome is 3
 - **THEN** the session skips the section and presents none of its items
+
+#### Scenario: Pre-condition without a value
+- **WHEN** of an item's two pre-conditions one is true and the other NULL
+- **THEN** the session skips the item
 
 #### Scenario: Section whose pre-condition draws a random number
 - **WHEN** the pre-condition of a section of three items holds when a random integer from 0 to 1 is 0
@@ -206,7 +210,7 @@ In a linear test part, the library SHALL evaluate the pre-conditions of an item 
 - **THEN** the item remains available to the candidate
 
 ### Requirement: Pre-conditions of a test part
-The library SHALL evaluate the pre-conditions of a test part once, as the session comes to it, whatever its navigation mode, and SHALL skip it when any is false, so that a session awaits the opening of no scheduled part (`specs/kernel/candidate-session` "Test part awaiting its opening") that it then skips. A score supplied later SHALL NOT bring back a part skipped.
+The library SHALL evaluate the pre-conditions of a test part once, as the session comes to it, whatever its navigation mode, and SHALL skip it unless each is true, so that a session awaits the opening of no scheduled part (`specs/kernel/candidate-session` "Test part awaiting its opening") that it then skips. A score supplied later SHALL NOT bring back a part skipped.
 
 #### Scenario: Pre-condition on a test part
 - **WHEN** the second of two nonlinear test parts carries a pre-condition that is false when the first part ends
@@ -579,7 +583,7 @@ The library SHALL extend the maximum time of a timed unit of a session in progre
 - **THEN** 640 seconds remain in the test and 100 in the section
 
 ### Requirement: Suspension
-The library SHALL suspend and resume a test session on request, including one that awaits a stage of an adaptive section. A suspended session SHALL accept no candidate input and no second suspension. A session suspended while it awaits a stage SHALL await it again when resumed; a stage supplied while it is suspended SHALL be taken, and the session SHALL present the stage's first item, or move past the section that a stage of no items ends, when resumed.
+The library SHALL suspend and resume a test session on request, including one that awaits a stage of an adaptive section. A suspended session SHALL accept no second suspension, and no candidate input but as "Answer given before a suspension" states. A session suspended while it awaits a stage SHALL await it again when resumed; a stage supplied meanwhile SHALL be taken, and the session SHALL present the stage's first item, or move past the section that a stage of no items ends, when resumed.
 
 #### Scenario: Input while suspended
 - **WHEN** a candidate responds, submits the item, requests the next one, or ends the test in a suspended session
@@ -592,6 +596,13 @@ The library SHALL suspend and resume a test session on request, including one th
 #### Scenario: Stage supplied while suspended
 - **WHEN** a stage is supplied to a suspended session that awaits it, and the session is then resumed
 - **THEN** the session accepts no input before it is resumed, and then presents the first item of the stage
+
+### Requirement: Answer given before a suspension
+At a host's request, the library SHALL apply to a suspended session a change to an item that the candidate made before the suspension, as an answer, a comment, or a play: to any item that would have taken it then, with no time passing, and with the session suspended as before. While the session awaits a stage or the opening of a test part, it SHALL reject one.
+
+#### Scenario: Answer given before a suspension
+- **WHEN** a session is suspended 10 seconds after the candidate began its second item, a host applies an answer to the first and one to the second 30 seconds later, and the session is resumed and the second submitted 5 seconds after that
+- **THEN** both items hold their answers, and the duration of the second is 15 seconds
 
 ### Requirement: Intervals excluded from time
 The library SHALL exclude from every duration and time limit the intervals during which a session is suspended or awaits a stage of an adaptive section, as entry INT-006 of the interpretation record reads the time limits of the QTI 3.0.1 XSD. The wait for a stage SHALL NOT put off the close of a scheduled test part (`specs/kernel/candidate-session` "Test part ended at its close").

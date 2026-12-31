@@ -11,13 +11,19 @@ import type {
   ListedExamination,
   Me,
   MovedEntry,
+  ObservedEntry,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
 import { useLoaded } from "../../../api/loading.ts";
 import { type Operation, useOperation } from "../../../api/operation.ts";
 import { errorAt, RefusalNotice } from "../../../api/refusal.tsx";
-import { Button, Select, TextField } from "../../../components/index.ts";
+import {
+  Button,
+  Notice,
+  Select,
+  TextField,
+} from "../../../components/index.ts";
 import { Form } from "../../../forms/form.tsx";
 import { focusHeading } from "../../../heading.ts";
 import { sentenceCase } from "../../../language/sentence-case.ts";
@@ -34,8 +40,11 @@ import {
 } from "../left-out.tsx";
 import { NewCodes } from "../new-codes.tsx";
 import { describedBy, useOthers } from "../others.ts";
+import { type Reach, roomsWithin } from "../reach.ts";
 import { hoursOf, roomChoices } from "../rooms/rooms.ts";
-import { nameOf } from "./observation.ts";
+import { StandardisedNote } from "../standardised-note.tsx";
+import { nameOf, OBSERVED_AFTER_MILLISECONDS } from "./observation.ts";
+import { Unsaved } from "./unsaved.tsx";
 
 /** The lines the reason starts with. */
 const REASON_LINES = 3;
@@ -51,12 +60,13 @@ export interface Move {
 }
 
 /**
- * The form that asks where the entries of the candidate records `records`, of
- * the examination `id`, go on, and why. `submit` names its button once an
- * examination is chosen, and before.
+ * The form that asks `me` where the entries of the candidate records
+ * `records`, of the examination `id`, go on, and why. `submit` names its
+ * button once an examination is chosen, and before.
  */
 export function MoveForm({
   id,
+  me,
   records,
   moving,
   submit,
@@ -64,6 +74,7 @@ export function MoveForm({
   onMove,
 }: {
   readonly id: string;
+  readonly me: Reach;
   readonly records: readonly string[];
   readonly moving: Operation;
   readonly submit: (to: ListedExamination | undefined) => string;
@@ -84,7 +95,10 @@ export function MoveForm({
   const [reason, setReason] = useState("");
   // One read before stays until that of another examination is read.
   const chosen = target.value?.id === to ? target.value : undefined;
-  const rooms = chosen === undefined ? [] : roomChoices(chosen, language);
+  const all = chosen === undefined ? [] : roomChoices(chosen, language);
+  const within = chosen && roomsWithin(me, chosen, all);
+  // All of them stay, since an administrator may assign them meanwhile.
+  const rooms = within ?? all;
   const only = rooms.length === 1 ? rooms[0]?.name : chosenRoom;
   const room = only === "" ? undefined : only;
   const { told, mayGo } = useLeftOut(id, moving);
@@ -130,14 +144,20 @@ export function MoveForm({
           }}
           {...errorAt(moving.refusal, words.rules, "/examination")}
         />
-        {rooms.length < 2 ? null : (
+        {chosen !== undefined && within === undefined ? (
+          <Notice tone="error">{words.toBeAssigned(chosen.title)}</Notice>
+        ) : null}
+        <StandardisedNote scores={first.value?.cohort_scores} isLeft />
+        {all.length < 2 ? null : (
           <Select
             label={words.room}
             options={[
-              { value: "", label: words.chooseRoom },
+              ...(rooms.length === 1
+                ? []
+                : [{ value: "", label: words.chooseRoom }]),
               ...rooms.map(({ name, label }) => ({ value: name, label })),
             ]}
-            value={chosenRoom}
+            value={room ?? ""}
             onChange={setRoom}
             {...errorAt(moving.refusal, words.rules, ROOM)}
           />
@@ -208,6 +228,10 @@ export function MoveEntryScreen({
   const moving = useOperation();
   const path = `/v1/examinations/${id}/entries/${entry}`;
   const held = useLoaded<Entry>(path);
+  const observed = useLoaded<ObservedEntry>(
+    held.value?.attempt_open === true ? `${path}/observation` : undefined,
+    { isAside: true, followedAfter: OBSERVED_AFTER_MILLISECONDS },
+  ).value;
   const [moved, setMoved] = useState<{
     readonly to: ExaminationInFull;
     readonly added: Entry;
@@ -259,9 +283,14 @@ export function MoveEntryScreen({
             ? words.standing.notBegun
             : words.standing.ended}
       </p>
-      {isOpen ? null : <p>{words.takeBack}</p>}
+      {isOpen ? (
+        <Unsaved entries={observed === undefined ? [] : [observed]} isAlone />
+      ) : (
+        <p>{words.takeBack}</p>
+      )}
       <MoveForm
         id={id}
+        me={me}
         records={[held.value.candidate_record]}
         moving={moving}
         submit={() => words.move(name)}

@@ -27,7 +27,8 @@ provatia_api::named_values! {
         /// Admitting and refusing waiting entries, and seeing their photos.
         AdmissionWrite = "admission:write",
         /// Observing attempts, and reading the start code, incidents, records
-        /// of entries, and reports.
+        /// of entries, with each score from elsewhere they were given, and
+        /// reports.
         InvigilationRead = "invigilation:read",
         /// Suspending, resuming, granting time, terminating, recording
         /// incidents, reading the quit password of Safe Exam Browser, and
@@ -45,8 +46,8 @@ provatia_api::named_values! {
         /// Releasing results, turning score boards on or off, setting
         /// `candidates_may_cancel` or `score_reports` to true, or, beyond a
         /// practice examination, `results_released` or `solutions_shown` to
-        /// `at_completion`, and withdrawing and reinstating entries of a closed
-        /// examination.
+        /// `at_completion`, withdrawing and reinstating entries of a closed
+        /// examination, and lifting the termination of an attempt.
         ResultsRelease = "results:release",
         /// Correcting a score, giving an outcome, rescoring, and computing
         /// cohort scores again.

@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use sqlx::AssertSqlSafe;
+use time::OffsetDateTime;
 
 use crate::TestDatabase;
 
@@ -128,12 +129,14 @@ impl StatementLog {
     }
 
     /// What `operation` returns, and the statements the server logs for
-    /// `database` while it runs, those of every session, in order.
+    /// `database` until it has ended, and every transaction begun meanwhile,
+    /// those of every session, in order: a transaction that a request drops is
+    /// rolled back beside the answer.
     ///
     /// # Panics
     ///
-    /// Panics if the server does not log them within 10 s, or its log cannot
-    /// be read.
+    /// Panics if such a transaction does not end within 10 s, the server does
+    /// not log the statements within as long, or its log cannot be read.
     pub async fn statements_of<T>(
         &self,
         database: &TestDatabase,
@@ -157,7 +160,28 @@ impl StatementLog {
                 .expect("the server answers a mark");
         };
         send(&marks[0]).await;
+        let mut server = database.connect_to_server().await;
+        let begins: OffsetDateTime = sqlx::query_scalar("SELECT clock_timestamp()")
+            .fetch_one(&mut server)
+            .await
+            .expect("the server has a clock");
         let returned = operation.await;
+        let deadline = Instant::now() + LOG_DEADLINE;
+        while sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = $1 AND xact_start >= $2)",
+        )
+        .bind(database.name())
+        .bind(begins)
+        .fetch_one(&mut server)
+        .await
+        .expect("the server tells what its sessions do")
+        {
+            assert!(
+                Instant::now() < deadline,
+                "a transaction begun in the operation has not ended after {LOG_DEADLINE:?}"
+            );
+            tokio::time::sleep(READ_INTERVAL).await;
+        }
         send(&marks[1]).await;
         let marked = |statements: &[LoggedStatement], mark: &String| {
             statements

@@ -52,6 +52,7 @@ use crate::marking::corrections;
 use crate::marking::outcome_values::least;
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
+use crate::records::field_change::FieldChange;
 use crate::results;
 use crate::state::ApiState;
 
@@ -101,6 +102,14 @@ pub(crate) fn changed(held: &GivenScores, given: &GivenScores) -> GivenScores {
         .collect()
 }
 
+/// The audit record of `scores` given to `entry`, which names their outcomes
+/// and no value: that stands in the record of the entry, and goes with it.
+pub(super) fn supplied(entry: &EntryId, scores: &GivenScores) -> AuditRecord {
+    let named =
+        (scores.keys()).map(|outcome| FieldChange::alone(json_pointer(&["outcomes", outcome])));
+    AuditRecord::new("outcome.supply", entry).naming(named.collect())
+}
+
 /// Gives each entry of `given`, all of one examination, the scores beside it,
 /// in the place of those of the same outcomes, and returns the entries whose
 /// completed attempts the kernel is to be sent them for, by the queue once
@@ -131,6 +140,13 @@ pub async fn update_given_scores(
              FROM unnest($1::uuid[], $2::jsonb[]) AS given (entry_id, outcomes)
              WHERE entry.entry_id = given.entry_id
              RETURNING entry.entry_id, entry.examination_id, entry.outcomes_due_at
+         ), kept AS (
+             INSERT INTO entry_scores
+               (organization_id, entry_id, outcome, value, given_by, reason, given_at)
+             SELECT organization_id, entry_id, key, value -> 'value', value ->> 'given_by',
+                    value ->> 'reason', clock_timestamp()
+             FROM unnest($1::uuid[], $2::jsonb[]) AS given (entry_id, scores)
+             JOIN entries USING (entry_id), jsonb_each(scores)
          )
          SELECT * FROM given WHERE outcomes_due_at IS NOT NULL",
     )
@@ -333,7 +349,7 @@ pub(crate) async fn supply(
         };
         let revision = result.revision.to_be_bytes();
         let by = (&*given.given_by, given.reason.as_deref());
-        match supply_scores(client, attempt, &revision, by, &[score]).await? {
+        match supply_scores(client, attempt, &revision, by, &[score], None).await? {
             Some(with_score) => result = with_score,
             None => return Ok(None),
         }
@@ -374,9 +390,9 @@ pub(crate) fn no_reason() -> InvalidField {
     description = "Gives an entry a score that comes from elsewhere, such as that of an earlier stage: a test outcome \
                    that `candidate_needs` of the examination names under `scores`, before the attempt, during it, or \
                    after it. The results of the entry's completed attempts are computed again with it at once, or, \
-                   where the kernel does not answer, as soon as it does; one that is still to end is computed with it. The same value \
-                   again changes nothing. It is given on the entry as it was read, by its entity tag, or with `*` in \
-                   the place of any score the entry holds.",
+                   where the kernel does not answer, as soon as it does; one that is still to end is computed with it. \
+                   The same value again changes nothing. It is given on the entry as it was read, by its entity tag, \
+                   or with `*` in the place of any score the entry holds.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -388,7 +404,7 @@ pub(crate) fn no_reason() -> InvalidField {
         (status = 200, description = "The entry with its scores", body = EntryView),
         (status = 404, description = "The examination has no such entry, or its test needs no such score from elsewhere: `not_found`"),
         (status = 409, description = "The test or the cohort scores that the score was checked against were changed meanwhile: `examination_changed`"),
-        (status = 422, description = "The value is neither a number of the outcome's type within its range nor `null`, or it replaces a score of an entry whose results are released, and no reason is given: `invalid_request`"),
+        (status = 422, description = "The value is neither a number of the outcome's type within its range nor `null`, or it replaces a score of an entry whose results are released, and no reason is given, or the item bank lacks the version of the examination's test, named as `/test_version`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
@@ -453,11 +469,12 @@ pub(crate) async fn give(
             if locked.needs_reason(&scores) && !is_reasoned {
                 return Err(RequestError::Invalid(vec![no_reason()]).into());
             }
+            let record = supplied(&entry, &scores);
             let given = [(entry, scores)];
             let due = update_given_scores(transaction, &given, LEFT_TO_THE_REQUEST).await?;
             Ok(Changed::new(
                 (read_entry(transaction, examination, entry).await?, due),
-                AuditRecord::new("outcome.supply", &entry),
+                record,
                 Vec::new(),
             ))
         },

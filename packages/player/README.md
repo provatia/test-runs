@@ -35,6 +35,10 @@
 | `locale` | The `Locale` of `@provatia/player-components` the interface strings come from, over `language`; a shipped locale when the host sets none |
 | `registry` | The `Registry` of `@provatia/player-components` that renders the content, in which a host replaces the renderer of a QTI element; `defaultRegistry` when the host sets none |
 
+| Method | Does |
+|---|---|
+| `focusQuestion()` | Moves the focus to the question on screen once all of it is there. The player leaves the focus where the host has it as the first question comes, so a host whose page is there for the attempt alone calls it then, for a screen reader to say the question |
+
 | Event | Class | Dispatched when |
 |---|---|---|
 | `provatia-attempt-loaded` | `AttemptLoadedEvent` | The attempt is shown, or is completed already |

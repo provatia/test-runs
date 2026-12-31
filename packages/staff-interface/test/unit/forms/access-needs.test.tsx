@@ -1,6 +1,6 @@
 /** The access needs in a form: read, stated, and said in one line. */
 import type { AccessNeeds, CandidateRecord } from "@provatia/platform-client";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import {
@@ -13,7 +13,15 @@ import { INDONESIAN } from "../../../src/locales/access-needs/indonesian.ts";
 import { ENGLISH as WORDS } from "../../../src/locales/english.ts";
 import { CandidateRecordScreen } from "../../../src/screens/candidates/candidate-record.tsx";
 import { Toasts } from "../../../src/toast.tsx";
-import { answerRequests, buttonOf, press, showScreen } from "../../support.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  giveFiles,
+  press,
+  refused,
+  shownButton,
+  showScreen,
+} from "../../support.tsx";
 
 /** No access need. */
 const NONE: AccessNeeds = {
@@ -37,6 +45,9 @@ const ALL: AccessNeeds = {
     { support: "keyword-translation", language: "ar" },
   ],
 };
+
+/** A PNP document, as a record holds it. */
+const DOCUMENT = "<access-for-all-pnp/>";
 
 /** The record of Budi with `needs`, in the PNP document `document`. */
 function record(
@@ -147,9 +158,66 @@ test("the needs are said in one line of plain words, in each language", () => {
   expect(saidNeeds(NONE, ENGLISH, "en")).toBeUndefined();
 });
 
+/** platform/staff-interface/candidates#Reading aloud beside a screen reader */
+test("reading aloud and a screen reader are never chosen together, and the form says so before it is sent", async () => {
+  const sent: unknown[] = [];
+  answerRequests((_, body) => {
+    if (body !== undefined) {
+      sent.push(JSON.parse(body));
+    }
+    return record(
+      { ...NONE, active: [{ support: "screen-reader" }] },
+      DOCUMENT,
+    );
+  });
+  const host = showRecord();
+  await open(host, ENGLISH.change);
+  const { spoken, "screen-reader": screenReader } = ENGLISH.supports;
+  const choice = (label: string) => {
+    const found = [...host.querySelectorAll("label")].find(
+      ({ textContent }) => textContent === label,
+    );
+    const input = found?.querySelector("input");
+    if (!input) {
+      throw new Error(`${label} is not shown`);
+    }
+    const description = input.getAttribute("aria-describedby") ?? "";
+    return {
+      input,
+      state: [
+        input.checked,
+        input.disabled,
+        document.getElementById(description)?.textContent,
+      ],
+    };
+  };
+  expect(choice(screenReader.label).state).toEqual([
+    true,
+    false,
+    screenReader.description,
+  ]);
+  expect(choice(spoken.label).state).toEqual([
+    false,
+    true,
+    ENGLISH.oneOfTwo(screenReader.label),
+  ]);
+
+  choice(screenReader.label).input.click();
+  await expect
+    .poll(() => choice(spoken.label).state)
+    .toEqual([false, false, spoken.description]);
+  choice(spoken.label).input.click();
+  await expect
+    .poll(() => choice(screenReader.label).state)
+    .toEqual([false, true, ENGLISH.oneOfTwo(spoken.label)]);
+  press(buttonOf(host, ENGLISH.save));
+  await expect
+    .poll(() => sent)
+    .toEqual([{ access_needs: { active: [{ support: "spoken" }] } }]);
+});
+
 /** platform/staff-interface/candidates#Need set by mistake */
 test("needs set by mistake are taken back where that is said, those of a record that had none too", async () => {
-  const document = "<access-for-all-pnp/>";
   let held = record(NONE, null);
   const sent: unknown[] = [];
   answerRequests((_, body) => {
@@ -157,7 +225,7 @@ test("needs set by mistake are taken back where that is said, those of a record 
       sent.push(JSON.parse(body));
       held =
         sent.length === 1
-          ? record({ ...NONE, breaks: true }, document)
+          ? record({ ...NONE, breaks: true }, DOCUMENT)
           : record(NONE, null);
     }
     return held;
@@ -181,11 +249,10 @@ test("needs set by mistake are taken back where that is said, those of a record 
 /** platform/staff-interface/candidates#Document from elsewhere in the form */
 test("the page names what the document states that no field shows, and that it is kept", async () => {
   answerRequests(() =>
-    record(
-      { ...NONE, more_time: { kind: "minutes", minutes: 15 } },
-      "<access-for-all-pnp/>",
-      { stated: ["text-appearance/font-color"], prohibited: ["captions"] },
-    ),
+    record({ ...NONE, more_time: { kind: "minutes", minutes: 15 } }, DOCUMENT, {
+      stated: ["text-appearance/font-color"],
+      prohibited: ["captions"],
+    }),
   );
   const host = showRecord();
   await expect
@@ -219,7 +286,7 @@ test("a size that is no number is refused at its field, and stays as typed", asy
         )
       : record(
           { ...NONE, active: [{ support: "text-appearance", font_size: 18 }] },
-          "<access-for-all-pnp/>",
+          DOCUMENT,
         ),
   );
   const host = showRecord();
@@ -235,4 +302,42 @@ test("a size that is no number is refused at its field, and stays as typed", asy
     .toBe(ENGLISH.aboveZeroRule);
   expect(size.value).toBe("large");
   expect(document.activeElement).toBe(size);
+});
+
+/** platform/staff-interface/candidates#Removal of needs that is not taken back */
+test("access needs whose removal cannot be taken back say why", async () => {
+  let isRemoved = false;
+  answerRequests((_, body) => {
+    if (body === undefined) {
+      return record({ ...NONE, breaks: true }, DOCUMENT);
+    }
+    if (isRemoved) {
+      return refused(503, "temporarily_unavailable");
+    }
+    isRemoved = true;
+    return record(NONE, null);
+  });
+  const host = showRecord();
+  press(await shownButton(host, ENGLISH.remove));
+  press(await shownButton(host, WORDS.undo));
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toContain(WORDS.problems.temporarily_unavailable);
+});
+
+test("a PNP document corrected since it was chosen is refused as that", async () => {
+  answerRequests(() => record(NONE, DOCUMENT));
+  const reading = vi
+    .spyOn(Blob.prototype, "text")
+    .mockRejectedValue(new DOMException("changed", "NotReadableError"));
+  onTestFinished(() => reading.mockRestore());
+  const host = showRecord();
+  await open(host, ENGLISH.change);
+  await open(host, ENGLISH.document);
+  giveFiles(host, new File(["<pnp/>"], "pnp.xml"));
+  await expect.poll(() => host.textContent).toContain("pnp.xml");
+  press(await shownButton(host, ENGLISH.replaceDocument));
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(WORDS.fileChanged);
 });

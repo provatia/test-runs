@@ -33,11 +33,11 @@ An audit record SHALL exist whenever the change it describes took effect, and no
 - **THEN** the examination is still published and the request is answered with an error
 
 ### Requirement: Imports, assemblies, and outcomes recorded first
-The assessment platform SHALL record an import, an assembly, and an outcome staff give before asking the kernel, so that one whose answer is lost is in the audit trail within 3 minutes, with its actor and when it was asked, as `content.import_unconfirmed`, `content.assemble_unconfirmed`, or `outcome.supply_unconfirmed`, of the organisation, or of the test revised or the attempt's outcome. One whose outcome is learnt SHALL leave only that record; one known not to be carried out SHALL leave none.
+The assessment platform SHALL record an import, an assembly, and an outcome staff give before asking the kernel, so that one whose answer is lost is in the audit trail within 3 minutes, an import within 13, with its actor and when it was asked, as `content.import_unconfirmed`, `content.assemble_unconfirmed`, or `outcome.supply_unconfirmed`, of the organisation, the test revised, or the attempt's outcome. One whose outcome is learnt SHALL leave only that record, or none when not carried out.
 
 #### Scenario: Import whose outcome is not known
 - **WHEN** the author `stf_02` imports a package at 2027-01-11T08:02:10Z, and the assessment platform's database fails once the kernel has the package
-- **THEN** the audit trail holds, within 3 minutes, a record with that time, the actor `stf_02`, and the action `content.import_unconfirmed`
+- **THEN** the audit trail holds, within 13 minutes, a record with that time, the actor `stf_02`, and the action `content.import_unconfirmed`
 
 #### Scenario: Import repeated until it is recorded
 - **WHEN** the import of a package fails likewise and its client repeats it with the same `Idempotency-Key` within a minute, which succeeds
@@ -131,8 +131,8 @@ Before it answers with a version of a question and its key, or of a passage, the
 - **THEN** the audit trail holds two `content.read` records of them, one naming version 1 of the test and one the version of the question
 
 #### Scenario: Right options read before a release
-- **WHEN** an administrator reads twice within an hour the questions of an examination whose keys are to be checked, which name the right option of one, and a staff member holding only the results role reads them
-- **THEN** the audit trail holds one `content.read` record of them, naming the administrator and the version of the test the examination offers
+- **WHEN** an administrator reads twice within an hour the questions of an examination whose keys are to be checked, which name the right option of one, and a staff member holding only the results role reads them before the close and after it
+- **THEN** the audit trail holds two `content.read` records of them, one naming the administrator and one, of the reading after the close, the staff member, each with the version of the test the examination offers
 
 #### Scenario: Responses taken to mark
 - **WHEN** a marker takes three responses to one question within an hour, and reads the last again
@@ -149,8 +149,55 @@ The assessment platform SHALL record a change of the retention of closed examina
 - **WHEN** the retention that the administrator `stf_01` gave passes for an examination with 2 entries, whose candidate records have no other entry and no group
 - **THEN** the audit trail holds an `organization.set_examination_retention`, an `examination.expire` of the examination, and a `candidate.expire` of each candidate record, all of `stf_01`, and no `examination.delete`
 
+### Requirement: Changes named by their fields
+The audit record of a change to an examination SHALL name each field changed, and that of a change to an entry's time or context values each timed unit or variable, with the value before and after of a time, a number, or a choice. A title, a room's name, a context variable, and any other text SHALL be named without its value. A change to an entry SHALL leave a record for each of its context values, its additional time, and its room that it changes, each of an action of its own.
+
+#### Scenario: End moved by a colleague
+- **WHEN** an administrator moves the end of a published examination from 10:00 to 10:30 and changes its title
+- **THEN** the record of the change names `/ends_at` with both times, and `/title` without either title
+
+#### Scenario: Twice the time for one candidate
+- **WHEN** an administrator gives an entry in one request 3,600 additional seconds in the timed unit `P1`, a room, and a value of a context variable
+- **THEN** the audit trail holds three records of the entry, of three actions: the one of its context values names the variable, and the one of its additional time alone holds a value, 3,600 after, for `P1`
+
+### Requirement: Roles and retentions named with their values
+The audit record of a change to a staff member SHALL name each field changed, the roles with those before and after, and a display name and the assignments without a value. That of a change to a retention SHALL name it with its days before and after.
+
+#### Scenario: Administrator for an hour
+- **WHEN** an administrator gives an invigilator the role of an administrator too, and takes it back an hour later
+- **THEN** the audit trail holds two records of `staff.update`: one names `/roles` with `invigilator` before and both after, and the other the reverse
+
+#### Scenario: Retention of closed examinations changed
+- **WHEN** an administrator changes the retention of closed examinations from 30 days to 3,650, and then takes it away
+- **THEN** the audit trail holds two records, which name `/examination_retention_days` with 30 before and 3,650 after, and with 3,650 before and nothing after
+
+### Requirement: Rooms and test parts told apart
+The audit record of a change to an examination's rooms or schedule of test parts SHALL compare each room, one that its entries alone state included, with the one of the same name, or of the name it was renamed from, and each test part with the one of the same identifier, whatever their places. It SHALL name one that is gone by its place before, and one that is new by its place after, each with its times, and of each that stayed the fields changed, by its place after.
+
+#### Scenario: Room taken out and another added
+- **WHEN** an administrator gives a draft with "Lab 1" until 08:10, "Lab 2" until 08:20, and "Lab 3" until 08:30 the rooms "Lab 2" and "Lab 3" as they were, and "Lab 4" until 08:40
+- **THEN** the record names `/rooms/0` with the times of "Lab 1" before, `/rooms/2` with those of "Lab 4" after, and nothing else
+
+#### Scenario: Room of a list renamed and given hours
+- **WHEN** a list has entered a candidate in "Lab 9", which the draft does not name, and an administrator renames it "Lab 9A", the first of its rooms, and gives it hours
+- **THEN** the record names `/rooms/0/name`, and `/rooms/0/opens_at` and `/rooms/0/closes_at` with their times after
+
+### Requirement: Score from elsewhere named by its outcome
+The audit record of a score from elsewhere that an entry is given SHALL name the test outcome, and no value, since the audit trail outlives the entry.
+
+#### Scenario: Score replaced
+- **WHEN** an administrator gives an entry that holds 350 for `SKD` the score 450
+- **THEN** the record names `/outcomes/SKD`, and neither number
+
+### Requirement: Deleted content named
+The audit record and the event of a deletion of content SHALL give the QTI identifier that the content had, which nothing else holds then.
+
+#### Scenario: Question deleted
+- **WHEN** an author deletes the question with the QTI identifier `mars`
+- **THEN** the record names `/qti_identifier` with `mars` before and nothing after, and the `content.deleted` event holds `mars`
+
 ### Requirement: Audit records hold no secret and no name
-An audit record SHALL hold identifiers and SHALL hold no candidate's name or reference, no access code, no password, link, or one-time password, no mark's value, and no content.
+An audit record SHALL hold identifiers and the values that "Changes named by their fields", "Roles and retentions named with their values", and "Deleted content named" give, and SHALL hold no candidate's name or reference, no access code, no password, link, or one-time password, no mark's value, and no content.
 
 #### Scenario: Candidate record created
 - **WHEN** an invigilator creates a candidate record named "Budi Santoso"

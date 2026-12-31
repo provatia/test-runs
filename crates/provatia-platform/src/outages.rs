@@ -4,8 +4,8 @@
 //! event log tells of them, which staff read with an examination. The module
 //! owns the tables `serving` and `kernel_outages`.
 
-use provatia_service::outages;
-use provatia_service::{Background, log};
+use provatia_service::log;
+use provatia_service::outages::{self, Noting};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
@@ -29,26 +29,26 @@ pub(crate) struct KernelOutage {
 }
 
 /// Notes on the database of `pool` that this instance serves it, and goes on
-/// for as long as the task returned is kept, so that whatever starts after the
+/// for as long as what it returns is kept, so that whatever starts after the
 /// first note finds the hours moved.
 ///
 /// # Errors
 ///
 /// Returns the database's error of the first note.
-pub(crate) async fn keep_noting(pool: PgPool) -> Result<Background, sqlx::Error> {
-    outages::keep_noting(move || {
+pub(crate) async fn keep_noting(pool: PgPool) -> Result<Noting, sqlx::Error> {
+    outages::keep_noting(move |starts| {
         let pool = pool.clone();
-        async move { note(&pool).await }
+        async move { note(&pool, starts).await }
     })
     .await
 }
 
-/// Notes on the database of `pool` that an instance serves it, and moves the
-/// hours of every organisation's examinations after the outage that this ends,
-/// if one does.
-async fn note(pool: &PgPool) -> Result<(), sqlx::Error> {
+/// Notes on the database of `pool` that an instance serves it, or `starts` to,
+/// and moves the hours of every organisation's examinations after the outage
+/// that this ends, if one does.
+async fn note(pool: &PgPool, starts: bool) -> Result<(), sqlx::Error> {
     let mut transaction = directory_transaction(pool).await?;
-    let Some(outage) = outages::note(&mut transaction).await? else {
+    let Some(outage) = outages::note(&mut transaction, starts).await? else {
         return transaction.commit().await;
     };
     let mut moved = 0;
@@ -59,7 +59,8 @@ async fn note(pool: &PgPool) -> Result<(), sqlx::Error> {
     transaction.commit().await?;
     let told = json!(outage);
     log::warning(
-        "no instance served; what an examination had left of its hours, it has after the outage",
+        "no instance served, or the database's clock was set forward; what an examination had left of its hours, it \
+         has after that: after a clock set forward, staff set them back in its settings",
         [
             ("began_at", told["began_at"].clone()),
             ("ended_at", told["ended_at"].clone()),

@@ -2,8 +2,8 @@
  * The release of the results of a closed examination, of every entry whose
  * results are final or of those chosen. It cannot be taken back, so its button
  * names how many, asks once, saying what was corrected since, whether a key may
- * be wrong, and how many it leaves out, and releases those and none that became
- * final since.
+ * be wrong, whether the ranks are final, and how many it leaves out, and
+ * releases those and none that became final since.
  */
 import type { NotTakenOver, Released } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -22,6 +22,7 @@ export function Release({
   title,
   entries,
   others,
+  toRank,
   withIncidents,
   corrected,
   isCounting,
@@ -36,6 +37,8 @@ export function Release({
   readonly entries: readonly string[];
   /** How many others have results that are not released. */
   readonly others: number;
+  /** How many results are still to be ranked, where candidates read ranks. */
+  readonly toRank: number;
   /** Of how many of `entries` an incident is recorded. */
   readonly withIncidents: number;
   /** What was corrected and is not in force, where that could be checked. */
@@ -94,6 +97,7 @@ export function Release({
             ) : inDoubt === 0 ? null : (
               <p>{shared.keysInDoubt(inDoubt)}.</p>
             )}
+            {toRank === 0 ? null : <p>{words.releaseBeforeRanks(toRank)}</p>}
             <p>{words.releaseConsequences(others, withIncidents)}</p>
           </>
         ),

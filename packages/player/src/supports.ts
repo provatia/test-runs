@@ -9,6 +9,7 @@ import {
   ChooseDisplayEvent,
   type DisplayChoice,
   DisplayOffer,
+  elementNameOf,
   loadDisplayPanel,
   supportedVariant,
   surroundingColors,
@@ -64,7 +65,8 @@ export class CandidateSupports implements ReactiveController {
     this.#offer = new DisplayOffer(supports, given.document);
     const on = kept.read("supports");
     this.#on = this.#toggled.filter(
-      (support) => on?.includes(support) ?? given.names.has(support),
+      (support) =>
+        on?.includes(support) ?? given.names.has(elementNameOf(support)),
     );
     this.#choice = this.#choiceOf(kept.read("display"));
     this.#variant = new VariantOverride(player);
@@ -174,7 +176,9 @@ export class CandidateSupports implements ReactiveController {
   #made(): ActiveSupports {
     const names = new Set(this.#given.names);
     for (const support of this.#toggled) {
-      names[this.#on.includes(support) ? "add" : "delete"](support);
+      names[this.#on.includes(support) ? "add" : "delete"](
+        elementNameOf(support),
+      );
     }
     return this.#choice === undefined
       ? { ...this.#given, names }

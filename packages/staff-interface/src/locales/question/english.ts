@@ -162,7 +162,7 @@ export const ENGLISH = {
   countsAs: (value: number, thousands: number) =>
     `Counts as ${String(value)}. For ${String(thousands)}, write the digits alone.`,
   typedTextDescription:
-    "Capitals and the form of an apostrophe make no difference, and a hyphen can be typed for a dash. Add every spelling you accept.",
+    "Capitals, the form of an apostrophe, and a full stop typed after the answer make no difference, and a hyphen can be typed for a dash. Add every spelling you accept.",
   accepted: (number: number) =>
     number === 1 ? "Right answer" : `Right answer ${String(number)}`,
   addAccepted: "Accept another",
@@ -504,29 +504,35 @@ export const ENGLISH = {
       behind: "Answer: True, False",
     },
     fromSpreadsheet:
-      "From a spreadsheet, each row holds a question, its options, the letter of the right one, and an explanation if you have one.",
+      "From a spreadsheet, each row holds a question. Copy the headings above them too, such as \u201cQuestion\u201d, \u201cA\u201d, \u201cB\u201d, \u201cC\u201d, and \u201cAnswer\u201d: they say what each column holds.",
     exampleOfSeveral:
-      'Where several options are right, name them all, such as "Answer: A, C".',
+      "Where several options are right, name them all, such as \u201cAnswer: A, C\u201d.",
     exampleOfStatements:
       "In place of its answer line, a table may have a tick in the right cell of each statement.",
     exampleOfExplanation:
       "An explanation may be left out, stand before the answer, and take several lines. It ends at the next number, or at an empty line where questions have no numbers.",
     exampleOfKeys:
-      'The answers may also stand together after the questions, each with its number, such as "Answers: 1. B 2. A".',
+      "The answers may also stand together after the questions, each with its number, such as \u201cAnswers: 1. B 2. A\u201d.",
     ownPoints: (least: number, most: number) =>
       `In this section each option gives points of its own, from ${shown(least)} to ${shown(most)}.`,
     scoresOtherwise: (must: string) =>
       `Scores another way than its section: ${must}. Change its answer line above, or take the question out`,
     exampleOfPoints:
-      'Where each option gives points of its own, end with a line such as "Answer: A5 B4 C3".',
+      "Where each option gives points of its own, end with a line such as \u201cAnswer: A5 B4 C3\u201d.",
     exampleOfEssay:
-      'A question without options is an essay. Write its model answer in place of the letter, such as "Answer: Its dust holds iron oxide." Only markers read it.',
+      "A question without options is an essay. Write its model answer in place of the letter, such as \u201cAnswer: Its dust holds iron oxide.\u201d Only markers read it.",
     points: "Points for each question",
     /**
      * What stands in the text for what was left out of it, and, with a number,
      * for a picture that came along.
      */
-    marks: { picture: "[picture]", formula: "[formula]", table: "[table]" },
+    marks: {
+      picture: "[picture]",
+      formula: "[formula]",
+      table: "[table]",
+      strike: "strike",
+      color: "colour",
+    },
     found: (count: number) => `${counted(count, "question")} found`,
     asSeen: "As candidates see them.",
     numbered: (number: number) => `Question ${String(number)}`,
@@ -554,6 +560,10 @@ export const ENGLISH = {
       picture: "A picture was left out",
       formula: "A formula stands as plain text",
       table: "A table was left out",
+      strike: "A strike-through was left out",
+      color: "A colour or a highlight was left out",
+      look: "Bold, italic, or underlined words stand plain",
+      marked: "Nothing shows which words the letters mark",
     },
     losses: "Saved without a part",
     lossesPurpose:
@@ -566,9 +576,19 @@ export const ENGLISH = {
     unread: "Not read as questions",
     unreadOf: (count: number) => `${counted(count, "part")} not read`,
     unreadPurpose:
-      "These are not saved. A question has a text, and 2 to 20 options that begin with A, B, and so on, none empty or with a tick beside it, or a table of 1 to 20 statements; an essay has a model answer or an explanation instead. An answer at the end has the number of one question above it.",
+      "These are not saved. A question has a text, and 2 to 20 options that begin with A, B, and so on, none empty or with a tick beside it, or a table of 1 to 20 statements; an essay has a model answer or an explanation instead. An answer stands beneath its question, or at the end with the number of one question above it.",
+    withoutHeadings:
+      "No headings say what each column of your spreadsheet holds, so no question of it was read. Write one above each column, as in this row, and paste them with the questions.",
+    headings: "Headings",
+    headingsToCopy: "No\tQuestion\tA\tB\tC\tAnswer\tExplanation",
+    copyHeadings: "Copy the headings",
     tooMany: (count: number) =>
       `Only the first ${String(count)} are read at once. Paste the rest once these are saved.`,
+    rightAnswers: (answers: string) =>
+      `Compare the right answers with your own key: ${answers}.`,
+    none: "none",
+    notClear: "not clear",
+    statements: (count: number) => counted(count, "statement"),
     kept: "Nothing is saved yet.",
     keptOf: (saved: number, all: number) =>
       `${String(saved)} of ${String(all)} ${saved === 1 ? "is" : "are"} saved.`,

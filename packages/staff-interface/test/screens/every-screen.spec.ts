@@ -16,6 +16,7 @@ import {
 import { asStaff } from "@provatia/platform-testing/staff-session";
 
 import { ENGLISH } from "../../src/locales/english.ts";
+import { ENGLISH as EXAMINATIONS } from "../../src/locales/examinations/english.ts";
 import {
   SCREEN_PATHS,
   screenAt,
@@ -326,6 +327,15 @@ const UNREAD: ReadonlySet<ScreenPath> = new Set([
   "/settings/platform-credentials/new",
 ]);
 
+/**
+ * The screens that follow who is writing, which say what holds of the
+ * candidates in place of that there is no connection.
+ */
+const FOLLOWING: ReadonlySet<ScreenPath> = new Set([
+  "/examinations/:examination/invigilation",
+  "/examinations/:examination/invigilation/:entry",
+]);
+
 /** platform/staff-interface/loading#Slow or lost connection */
 test("every screen whose data is slow says that it is loading, one that gets none offers to try again, and it then shows what it is of", async ({
   page,
@@ -336,10 +346,12 @@ test("every screen whose data is slow says that it is loading, one that gets non
     .getByRole("status")
     .filter({ hasText: ENGLISH.fetching });
   const retry = page.getByRole("button", { name: ENGLISH.retry });
-  const alert = page
-    .getByRole("alert")
-    .filter({ hasText: ENGLISH.unavailable });
   for (const path of SCREEN_PATHS.filter((each) => !UNREAD.has(each))) {
+    const alert = page.getByRole("alert").filter({
+      hasText: FOLLOWING.has(path)
+        ? EXAMINATIONS.invigilation.isBehind
+        : ENGLISH.unavailable,
+    });
     // The staff session is read, and nothing that the screen is of.
     const held: Route[] = [];
     let isLost = false;

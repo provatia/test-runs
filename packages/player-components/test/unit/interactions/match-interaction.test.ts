@@ -216,6 +216,11 @@ test.each([
     expect(
       ["S1 TRUE", "S2 TRUE"].map((pair) => control(pair).getAttribute(state)),
     ).toEqual(["true", "false"]);
+    expect(
+      ["S1 TRUE", "S2 TRUE"].map((pair) =>
+        control(pair).getAttribute("aria-disabled"),
+      ),
+    ).toEqual(["true", "true"]);
     expect(component.querySelector('[slot="messages"] > span')).toBeNull();
     expect(component.response).toEqual(responses.RESPONSE);
     expect(reported).toEqual(new Map());

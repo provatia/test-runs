@@ -28,7 +28,7 @@ use crate::attempts::presentation::{
 };
 use crate::attempts::recorded;
 use crate::attempts::result::ResultStatus;
-use crate::attempts::right_answers::is_right;
+use crate::attempts::right_answers::{Score, is_right};
 use crate::attempts::session::AttemptSession;
 use crate::attempts::status::AttemptStatus;
 use crate::content::cache::ContentCache;
@@ -127,6 +127,12 @@ struct ReviewedItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, value_type = Option<BTreeMap<String, QtiValue>>)]
     outcomes: Option<BTreeMap<Identifier, Value>>,
+    /// Where `outcomes` is given: the greatest value the item declares its
+    /// `SCORE` normally takes, where it does, or the points of the item, where
+    /// it is annulled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    maximum_score: Option<f64>,
     /// Where `outcomes` is given: the outcomes it leaves out because they
     /// rest on an external score still awaited.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -376,6 +382,9 @@ impl Reviewed<'_> {
                 outcomes.retain(|outcome, _| !unsettled.contains(outcome));
                 outcomes
             }),
+            maximum_score: unsettled
+                .as_ref()
+                .and_then(|_| Score::of(content.item(), &session).attainable(content)),
             unsettled_outcomes: unsettled.map(|unsettled| unsettled.into_iter().cloned().collect()),
             portable_custom_interactions,
             catalog_cards: catalogs.into_cards(),

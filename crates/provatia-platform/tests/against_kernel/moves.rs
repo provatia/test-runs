@@ -67,7 +67,7 @@ pub(crate) async fn make_up(published: &Published) -> String {
 }
 
 /// The happenings of the record of `entry`, of `examination`.
-async fn record_of(published: &Published, examination: &str, entry: &str) -> Vec<Value> {
+pub(crate) async fn record_of(published: &Published, examination: &str, entry: &str) -> Vec<Value> {
     let record = published
         .instance
         .read(
@@ -141,6 +141,7 @@ async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_complete
 }
 
 /// platform/entries#Entry moved twice
+/// platform/entries#Withdrawn after a colleague's move
 /// platform/admission#Code of a moved entry
 /// platform/admission#Moved during the attempt
 #[tokio::test]
@@ -188,11 +189,11 @@ async fn a_moved_candidate_is_told_where_they_go_on_and_is_moved_no_second_time(
         .await
         .json();
     assert_eq!(told["moved_to"], there);
-    let reinstated = published
-        .act(&format!("entries/{entry}/reinstatement"))
-        .await;
-    assert_eq!(reinstated.status(), StatusCode::CONFLICT);
-    assert_eq!(reinstated.json::<Value>()["code"], "entry_moved");
+    for act in ["reinstatement", "withdrawal"] {
+        let refused = published.act(&format!("entries/{entry}/{act}")).await;
+        assert_eq!(refused.status(), StatusCode::CONFLICT, "{act}");
+        assert_eq!(refused.json::<Value>()["code"], "entry_moved", "{act}");
+    }
     let other = self::make_up(&published).await;
     let moved_again = move_entry(&published, &published.session, (&entry, &other), "Ill").await;
     assert_eq!(moved_again.status(), StatusCode::CONFLICT);

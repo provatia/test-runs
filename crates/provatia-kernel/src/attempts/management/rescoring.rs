@@ -257,12 +257,13 @@ async fn replacements(
         Replaced::Annulled(_) => BTreeMap::new(),
     };
     let mut next = latest;
-    let mut replacement = |replaced, version| {
+    let mut replacement = |replaced, version, with_test| {
         next += 1;
         Replacement {
             rescoring: next,
             replaced,
             version,
+            with_test,
         }
     };
     let items: Vec<Replacement> = items
@@ -274,9 +275,9 @@ async fn replacements(
                 .chain(annulled)
                 .map(move |replaced| (replaced, version))
         })
-        .map(|(replaced, version)| replacement(replaced, version))
+        .map(|(replaced, version)| replacement(replaced, version, true))
         .collect();
-    let asked = replacement(replaced, version);
+    let asked = replacement(replaced, version, false);
     if replaced == Replaced::Scoring {
         // The kernel runs the scoring with the items it brings.
         made.extend(items.iter().chain([&asked]));

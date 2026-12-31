@@ -93,14 +93,20 @@ pub(crate) fn offered(
     members.optional_each(name, ..=Need::ALL.len(), |entry| support(entry, &mut seen))
 }
 
-/// The support `entry` states, none that `seen` holds.
+/// The support `entry` states, none that `seen` holds, and none that a PNP
+/// document states by the same element as one of these.
 fn support(entry: &mut Members<ApiError>, seen: &mut HashSet<Need>) -> Option<SupportNeed> {
     let support = entry.required("support", |value| {
         let need = member::enumerated::<Need>(value)?;
-        if seen.insert(need) {
-            Ok(need)
-        } else {
-            Err("must not be stated twice".to_owned())
+        match (seen.iter()).find(|stated| stated.support_name() == need.support_name()) {
+            None => {
+                seen.insert(need);
+                Ok(need)
+            }
+            Some(stated) if *stated == need => Err("must not be stated twice".to_owned()),
+            Some(stated) => Err(format!(
+                "must not be stated beside {stated}, since a PNP document holds one of the two"
+            )),
         }
     })?;
     let mut stated = SupportNeed::of(support);

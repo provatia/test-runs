@@ -263,14 +263,37 @@ impl TestDatabase {
         .await
         .expect("the database's connections are allowed or not");
         if !allowed {
-            sqlx::query(
-                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1",
-            )
+            self.end_connections(&mut server).await;
+        }
+    }
+
+    /// Lets PostgreSQL write no file for the database that outgrows 64 kB, or
+    /// any again, and ends each connection the database holds, since only a new
+    /// one follows the setting. What needs no such file is written still, as on
+    /// a full disk.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the server does not do so.
+    pub async fn leave_room(&self, room: bool) {
+        let limit = if room { "-1" } else { "'64kB'" };
+        let mut server = self.connect_to_server().await;
+        sqlx::query(AssertSqlSafe(format!(
+            "ALTER DATABASE {} SET temp_file_limit = {limit}",
+            self.name
+        )))
+        .execute(&mut server)
+        .await
+        .expect("the size of files is limited or not");
+        self.end_connections(&mut server).await;
+    }
+
+    async fn end_connections(&self, server: &mut PgConnection) {
+        sqlx::query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1")
             .bind(&self.name)
-            .execute(&mut server)
+            .execute(server)
             .await
             .expect("the database's connections are ended");
-        }
     }
 
     /// What `pg_dump` of the test server writes of the database as SQL, with
@@ -437,13 +460,14 @@ pub async fn pass_time(database: impl PgExecutor<'_>, by: Duration) {
 }
 
 /// Waits until `count` connections to the database of `pool` wait for a lock
-/// another holds.
+/// another holds, for up to a minute, since a machine of CI has logged next to
+/// nothing for 8 s of such a wait.
 ///
 /// # Panics
 ///
-/// Panics if they do not within the connect timeout.
+/// Panics if they do not within [`TOTAL_TIMEOUT`].
 pub async fn wait_for_locks(pool: &PgPool, count: i64) {
-    timeout(CONNECT_TIMEOUT, async {
+    timeout(TOTAL_TIMEOUT, async {
         loop {
             let waiting: i64 = sqlx::query_scalar(
                 "SELECT count(*) FROM pg_stat_activity
@@ -467,7 +491,7 @@ pub async fn wait_for_locks(pool: &PgPool, count: i64) {
 ///
 /// # Panics
 ///
-/// Panics if they do not wait within the connect timeout, or the server ends
+/// Panics if they do not wait within [`TOTAL_TIMEOUT`], or the server ends
 /// another number of them.
 pub async fn end_waiting_connections(pool: &PgPool, count: i64) {
     wait_for_locks(pool, count).await;

@@ -24,6 +24,7 @@ import {
   type EnteredSupports,
   type EnteredTime,
   FIRST_SUPPORTS,
+  INSTEAD,
   MORE_SUPPORTS,
   neededLanguage,
   needRules,
@@ -176,9 +177,13 @@ function SettingField({
   }
 }
 
-/** The field of `support`, with what it takes once it is given. */
+/**
+ * The field of `support`, with what it takes once it is given. It takes no
+ * choice while `instead` is given, which cannot stand beside it.
+ */
 function SupportField({
   support,
+  instead,
   value,
   refusal,
   pointer,
@@ -186,6 +191,7 @@ function SupportField({
   onChange,
 }: NeedFieldsProps<EnteredSupport | undefined> & {
   readonly support: Need;
+  readonly instead: Need | undefined;
   readonly isStartAsked: boolean;
 }): ReactNode {
   const words = accessNeedsStrings.useStrings();
@@ -195,6 +201,12 @@ function SupportField({
     <>
       <Checkbox
         {...named}
+        {...(instead !== undefined && value === undefined
+          ? {
+              description: words.oneOfTwo(words.supports[instead].label),
+              isDisabled: true,
+            }
+          : {})}
         isSelected={value !== undefined}
         onChange={(isGiven) => {
           onChange(
@@ -268,23 +280,29 @@ export function SupportFields({
   const given =
     othersGiven +
     MORE_SUPPORTS.filter((support) => value[support] !== undefined).length;
-  const fieldOf = (support: Need) => (
-    <SupportField
-      key={support}
-      support={support}
-      value={value[support]}
-      refusal={refusal}
-      pointer={pointer}
-      isStartAsked={isStartAsked}
-      onChange={(entered) => {
-        onChange(
-          entered === undefined
-            ? without(value, support)
-            : { ...value, [support]: entered },
-        );
-      }}
-    />
-  );
+  const fieldOf = (support: Need) => {
+    const other = INSTEAD[support];
+    return (
+      <SupportField
+        key={support}
+        support={support}
+        instead={
+          other !== undefined && value[other] !== undefined ? other : undefined
+        }
+        value={value[support]}
+        refusal={refusal}
+        pointer={pointer}
+        isStartAsked={isStartAsked}
+        onChange={(entered) => {
+          onChange(
+            entered === undefined
+              ? without(value, support)
+              : { ...value, [support]: entered },
+          );
+        }}
+      />
+    );
+  };
   return (
     <>
       {FIRST_SUPPORTS.map(fieldOf)}

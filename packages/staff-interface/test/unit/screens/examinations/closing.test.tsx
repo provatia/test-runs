@@ -8,6 +8,7 @@ import { page } from "vitest/browser";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
+import { shownClock } from "../../../../src/time/shown.ts";
 import {
   answerRequests,
   press,
@@ -16,7 +17,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, EMPTY_ROOM, roomWith } from "./support.ts";
+import { cutOffEntry, DRAFT, EMPTY_ROOM, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -36,19 +37,24 @@ const LATER = roomWith("Lab 3", 3, {
   closes_at: "2099-01-11T14:00:00Z",
 });
 
+/** Since when nothing was heard of the one without a connection. */
+const SINCE = "2026-01-11T08:17:00Z";
+
 /** Asks to close an examination whose counts `answer` gives. */
 async function askToClose(answer: () => unknown): Promise<HTMLElement> {
   answerRequests((path) =>
     path.endsWith("/observation/counts")
       ? answer()
-      : {
-          ...DRAFT,
-          state: "published",
-          opens_at: "2026-01-11T08:00:00Z",
-          closes_at: "2099-01-11T14:00:00Z",
-          entries: 55,
-          rooms: [roomWith("Lab 1", 52), LATER],
-        },
+      : path.includes("standing=cut_off")
+        ? { data: [cutOffEntry("Budi", SINCE)] }
+        : {
+            ...DRAFT,
+            state: "published",
+            opens_at: "2026-01-11T08:00:00Z",
+            closes_at: "2099-01-11T14:00:00Z",
+            entries: 55,
+            rooms: [roomWith("Lab 1", 52), LATER],
+          },
   );
   const { host } = showScreen(
     <ExaminationScreen
@@ -67,7 +73,11 @@ async function askToClose(answer: () => unknown): Promise<HTMLElement> {
   return dialog.element() as HTMLElement;
 }
 
-/** platform/staff-interface/actions#Closing while candidates write */
+/**
+ * platform/staff-interface/actions#Closing while candidates write
+ * platform/staff-interface/actions#Closing before every result is chosen
+ * platform/staff-interface/invigilation#Close while one has no connection
+ */
 test("the close says for how many it ends the examination, as they are while it is asked about", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
@@ -90,12 +100,60 @@ test("the close says for how many it ends the examination, as they are while it 
     .poll(said)
     .toBe(`${WORDS.closeEnds(41)} ${WORDS.closeKeepsOut(5)}`);
   expect(dialog.textContent).toContain(WORDS.closeConsequences);
+  const lost = EXAMINATIONS.invigilation.unsaved.of(1, shownClock(SINCE, "en"));
+  await expect.poll(() => dialog.textContent).toContain(lost);
 
   counts = NOBODY;
   await vi.advanceTimersByTimeAsync(5_000);
   await expect
     .poll(said)
     .toBe(`${WORDS.closeEnds(0)} ${WORDS.closeKeepsOut(9)}`);
+  expect(dialog.textContent).not.toContain(lost);
+
+  counts = { ...EMPTY_ROOM, completed: 7, may_cancel_result: 2 };
+  await vi.advanceTimersByTimeAsync(5_000);
+  await expect
+    .poll(said)
+    .toBe(
+      `${WORDS.closeEnds(0)} ${WORDS.closeKeepsOut(3)} ${WORDS.closeKeepsResults(2)}`,
+    );
+});
+
+/** platform/staff-interface/actions#Draft published and closed while its deletion is asked about */
+test("a draft that a colleague publishes and closes while its deletion is asked about is kept, and shown closed", async () => {
+  let state: ExaminationInFull["state"] = "draft";
+  answerRequests((path, _, headers) => {
+    if (path !== "/v1/examinations/exm_1") {
+      return { data: [] };
+    }
+    const tag = JSON.stringify(state);
+    const read = headers.get("if-match") ?? tag;
+    return read === tag
+      ? Response.json({ ...DRAFT, state }, { headers: { ETag: tag } })
+      : refused(412, "precondition_failed");
+  });
+  const { host } = showScreen(
+    <ExaminationScreen
+      id="exm_1"
+      me={{
+        assignments: [],
+        roles: ["administrator"],
+        scopes: ["examinations:write", "records:delete"],
+      }}
+    />,
+  );
+  press(await shownButton(host, ENGLISH.more));
+  press(await shownButton(host, WORDS.delete));
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  state = "closed";
+  settle();
+  await dialog.getByRole("button", { name: WORDS.delete }).click();
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ENGLISH.problems.examination_changed);
+  expect(host.textContent).toContain(WORDS.stages.done);
 });
 
 test("the close says whom it ends the examination for while they are not counted", async () => {

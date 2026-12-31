@@ -218,6 +218,8 @@ const OF_SCOPES: [(Scope, &[Named]); 19] = [
         Scope::MarksWrite,
         &[
             ("GET", "/v1/examinations-to-mark"),
+            ("GET", "/v1/examinations-marked"),
+            ("GET", "/v1/examinations/{examination}/own-marks"),
             ("GET", "/v1/examinations/{examination}/marking-progress"),
             (
                 "POST",
@@ -236,7 +238,13 @@ const OF_SCOPES: [(Scope, &[Named]); 19] = [
     ),
     (
         Scope::ResultsRelease,
-        &[("POST", "/v1/examinations/{examination}/release")],
+        &[
+            ("POST", "/v1/examinations/{examination}/release"),
+            (
+                "POST",
+                "/v1/examinations/{examination}/entries/{entry}/termination-lifting",
+            ),
+        ],
     ),
     (
         Scope::ResultsWrite,

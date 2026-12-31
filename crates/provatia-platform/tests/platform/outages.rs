@@ -18,7 +18,7 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::instance::{Instance, PlatformDatabase};
+use crate::instance::{Instance, PlatformDatabase, Served, readiness_once};
 use crate::kernel::DELIVERY;
 use crate::support::{KERNEL, publish, published_on};
 
@@ -128,6 +128,107 @@ async fn an_examination_that_an_outage_met_ends_later_by_its_length_in_the_kerne
         recorded,
         [changed].map(|(kind, by)| (kind.to_owned(), by.to_owned()))
     );
+}
+
+/// platform/outages#Restarts one after the other
+#[tokio::test]
+async fn the_hours_move_after_each_restart_that_soon_follows_another() {
+    let database = PlatformDatabase::create_with_clock_off("0 s").await;
+    publish(&database, 1).await;
+    let mut instance = Instance::on(database, KERNEL).await;
+    let mut closes = Vec::new();
+    for restarts in 0..=3 {
+        if restarts > 0 {
+            let database = instance.into_database();
+            pass_time(&database.pool, Duration::from_secs(8)).await;
+            instance = Instance::on(database, KERNEL).await;
+        }
+        let read = sqlx::query_scalar::<_, OffsetDateTime>("SELECT closes_at FROM examinations");
+        closes.push(
+            read.fetch_one(&instance.database.pool)
+                .await
+                .expect("the examination"),
+        );
+    }
+
+    let moved: Vec<_> = closes.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    let outage = time::Duration::seconds(8)..time::Duration::seconds(15);
+    assert_eq!(moved[0], time::Duration::ZERO);
+    assert!(
+        moved[1..].iter().all(|by| outage.contains(by)),
+        "moved by {moved:?}"
+    );
+}
+
+/// platform/outages#Database's clock set forward
+#[tokio::test]
+async fn a_clock_set_forward_while_an_instance_serves_is_an_outage_whose_log_names_it() {
+    let database = PlatformDatabase::create_with_clock_off("0 s").await;
+    publish(&database, 1).await;
+    let closes = async || {
+        sqlx::query_scalar::<_, OffsetDateTime>("SELECT closes_at FROM examinations")
+            .fetch_one(&database.pool)
+            .await
+            .expect("the examination")
+    };
+    sqlx::query("UPDATE examinations SET closes_at = now() + interval '30 minutes'")
+        .execute(&database.pool)
+        .await
+        .expect("the examination closes soon");
+    let first = closes().await;
+    let executable = env!("CARGO_BIN_EXE_provatia-platform");
+    let served = Served::start(&database, executable, KERNEL, &[]).await;
+
+    pass_time(&database.pool, Duration::from_hours(1)).await;
+
+    let warning = served
+        .logged(|record| record.get("examinations_moved").is_some())
+        .await;
+    assert_eq!(warning["level"], "warning");
+    assert_eq!(warning["examinations_moved"], 1);
+    let message = warning["message"].as_str().expect("a message");
+    assert!(message.contains("clock was set forward"), "{message}");
+    let moved = closes().await - first;
+    let expected = time::Duration::hours(1)..time::Duration::minutes(61);
+    assert!(expected.contains(&moved), "{moved}");
+}
+
+/// platform/outages#Full disk of the database
+#[tokio::test]
+async fn an_examination_moves_by_the_time_in_which_the_database_had_no_room() {
+    let database = PlatformDatabase::create_with_clock_off("0 s").await;
+    let (instance, organization, examination, entries) =
+        published_on(Instance::on(database, KERNEL).await, 1).await;
+    let (_, access_code) = &entries[0];
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{examination}");
+    let first = instance.read(&path, &session).await;
+
+    instance.database.leave_room(false).await;
+
+    assert_eq!(
+        readiness_once(instance.url(), StatusCode::SERVICE_UNAVAILABLE).await,
+        Some(StatusCode::SERVICE_UNAVAILABLE)
+    );
+    pass_time(&instance.database.pool, Duration::from_mins(20)).await;
+    let refused = instance.enter(access_code).await;
+    assert_eq!(
+        refused.json_with(StatusCode::SERVICE_UNAVAILABLE)["code"],
+        "temporarily_unavailable"
+    );
+
+    instance.database.leave_room(true).await;
+
+    assert_eq!(
+        readiness_once(instance.url(), StatusCode::OK).await,
+        Some(StatusCode::OK)
+    );
+    let after = instance.read(&path, &session).await;
+    let moved = time_at(&after, "/closes_at") - time_at(&first, "/closes_at");
+    let expected = time::Duration::minutes(20)..time::Duration::minutes(21);
+    assert!(expected.contains(&moved), "{moved}");
 }
 
 /// Reads an examination that ends in the kernel, where its delivery is `state`,

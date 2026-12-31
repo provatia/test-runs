@@ -16,8 +16,8 @@ export const ENGLISH = {
     "No list can be read from this file. Save it as an Excel workbook, .xlsx, and choose that.",
   noRows: "The file has no line below the names of its columns.",
   toCorrect: (count: number) => `${counted(count, "line")} to correct`,
-  ofLines: (count: number, file: string) =>
-    `Of ${counted(count, "line")} in ${file}. Nothing has been entered yet.`,
+  ofLines: (count: number, file: string, taken?: string) =>
+    `Of ${counted(count, "line")} in ${file}. ${taken ?? "Nothing has been entered yet."}`,
   nothingEntered: (file: string) =>
     `${file} was read. Nothing has been entered yet.`,
   row: "Line",
@@ -29,6 +29,13 @@ export const ENGLISH = {
   missing: "The file needs this column",
   once: "Only one column may have this heading",
   alsoAt: (row: number) => `This number stands in line ${shown(row)} too`,
+  shortened:
+    "The number with all its digits. Format the column as text, then type or paste the numbers again",
+  formulaError:
+    "What belongs here. The formula of this cell gives an error instead",
+  date: "What belongs here. The spreadsheet took it for a date. Format the column as text, then type it again",
+  broken:
+    "Groups on one line, with ; between two. A line break or a tab in this cell leaves open where a group ends",
   quote: 'A text with " is saved between two of them, as in an Excel file',
   /** Of a table that shows how a list was read. */
   firstLines: "The first lines of the list",

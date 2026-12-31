@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { InvigilatedEntry } from "../../../../../src/screens/examinations/invigilation/entry.tsx";
+import { shownClock } from "../../../../../src/time/shown.ts";
 import { Toasts } from "../../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -13,12 +14,16 @@ import {
   settle,
   showScreen,
 } from "../../../../support.tsx";
-import { DRAFT } from "../support.ts";
+import { absentEntry, cutOffEntry, DRAFT } from "../support.ts";
 
 const { invigilation: WORDS, moves: MOVES } = EXAMINATIONS;
 const REASON = "A second telephone on the desk";
+const SINCE = "2027-01-11T08:17:00Z";
 
-/** platform/staff-interface/invigilation#Termination without a reason */
+/**
+ * platform/staff-interface/invigilation#Termination without a reason
+ * platform/staff-interface/invigilation#End and move of one without a connection
+ */
 test("an examination is ended for misconduct once the reason is entered, and nothing is done without it", async () => {
   const asked: unknown[] = [];
   const isEnded = () => asked.length > 1;
@@ -30,24 +35,9 @@ test("an examination is ended for misconduct once the reason is entered, and not
     return path === "/v1/examinations/exm_1"
       ? { ...DRAFT, state: "published" }
       : path.endsWith("/observation")
-        ? {
-            id: "ent_Ani",
-            candidate_record: "cnd_Ani",
-            name: "Ani",
-            room: null,
-            state: isEnded() ? "completed" : "admitted",
-            ...(isEnded()
-              ? {}
-              : {
-                  attempt: {
-                    id: "att_1",
-                    state: "in_progress",
-                    items_presented: 3,
-                    items_responded: 2,
-                    remaining_times: [],
-                  },
-                }),
-          }
+        ? isEnded()
+          ? absentEntry("Ani", { state: "completed" })
+          : cutOffEntry("Ani", SINCE)
         : path.endsWith("/record")
           ? { happenings: [] }
           : { data: [] };
@@ -71,6 +61,8 @@ test("an examination is ended for misconduct once the reason is entered, and not
   await userEvent.click(page.getByRole("button", end));
   const dialog = page.getByRole("alertdialog");
   await expect.element(dialog).toBeVisible();
+  const lost = WORDS.unsaved.ofOne(shownClock(SINCE, "en"));
+  await expect.element(dialog.getByText(lost)).toBeVisible();
   // The dialog leaves out a press that comes as it opens.
   await drawn();
   settle();

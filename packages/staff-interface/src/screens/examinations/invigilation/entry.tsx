@@ -20,7 +20,7 @@ import { sentenceCase } from "../../../language/sentence-case.ts";
 import { useSteady } from "../../../lists/steady.tsx";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
-import { Page, UnreadPage } from "../../../navigation/page.tsx";
+import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import {
   minutesSince,
@@ -28,9 +28,10 @@ import {
   shownMinutes,
   shownRemaining,
 } from "../../../time/shown.ts";
+import { useStableCallback } from "../../../stable-callback.ts";
 import { useToast } from "../../../toast.tsx";
 import type { Reach } from "../reach.ts";
-import { Behind } from "./behind.tsx";
+import { Behind, UnreadObservation } from "./behind.tsx";
 import { CommonEnd } from "./common-end.tsx";
 import { EndingButton } from "./ending.tsx";
 import { EntryRecordSection } from "./entry-record.tsx";
@@ -46,6 +47,9 @@ import {
   standingName,
 } from "./observation.ts";
 import { useUnitNames } from "./units.ts";
+
+/** What says that resuming the entry ends the break of its candidate. */
+const WARNING = "ends-break";
 
 /** Where `entry` stands, in words. */
 function Standing({
@@ -101,6 +105,9 @@ function Standing({
       {taken?.seconds_left === undefined ? null : (
         <p>{words.breaksLeft(shownRemaining(taken.seconds_left))}</p>
       )}
+      {attempt?.break_held === true ? (
+        <p id={WARNING}>{words.breakHeld}</p>
+      ) : null}
       {unheardSince === undefined ? null : <p>{words.cutOffHelp}</p>}
       {withoutEngine === undefined ? null : <p>{words.engineFails}</p>}
       {state === "waiting" && attempt !== undefined ? (
@@ -188,6 +195,10 @@ function Services({
     onDone();
   };
   const resume = () => serve("resumption", words.resumedOne(name));
+  // The break may have begun after the page was last read, before the pause.
+  const takeBack = useStableCallback(() =>
+    attempt?.break_held === true ? say(words.breakHeld) : resume(),
+  );
   return (
     <div ref={services} className="staff-services" onClickCapture={leaveOut}>
       {entry.state === "waiting" && scopes.includes("admission:write") ? (
@@ -219,6 +230,7 @@ function Services({
             <Button
               // Who waits at another computer is admitted to it first.
               variant={entry.state === "waiting" ? "secondary" : "primary"}
+              describedBy={attempt.break_held ? WARNING : undefined}
               onPress={resume}
             >
               {words.resume}
@@ -229,8 +241,8 @@ function Services({
                 serve(
                   "suspension",
                   words.pausedOne(name),
-                  // Resuming would not give a break back.
-                  isOnBreak(entry) ? {} : { undo: resume },
+                  // Resuming one candidate ends their break.
+                  isOnBreak(entry) ? {} : { undo: takeBack },
                 )
               }
             >
@@ -251,7 +263,12 @@ function Services({
               />
             </Popover>
           )}
-          <EndingButton path={path} move={move} name={name} onEnded={onDone} />
+          <EndingButton
+            path={path}
+            move={move}
+            entry={entry}
+            onEnded={onDone}
+          />
         </>
       )}
       {entry.state === "waiting" ||
@@ -297,7 +314,7 @@ export function InvigilatedEntry({
   };
   if (entry === undefined) {
     return (
-      <UnreadPage
+      <UnreadObservation
         title={parent.title}
         parent={parent}
         refusal={observation.refusal}

@@ -79,11 +79,26 @@ Where several of those who wait to go on have an attempt that staff paused, so t
 - **THEN** it names 3, those three are admitted, and the fourth still waits
 
 ### Requirement: Candidates without a connection
-The invigilation screen SHALL count and show among those who need the invigilator each candidate who is cut off (`specs/platform/invigilation` "Candidate who is cut off"), with the time since when and no control of its own. It SHALL say what may be the cause, that their time goes on, and how they go on. What is done for everyone SHALL reach them.
+The invigilation screen SHALL count and show among those who need the invigilator each candidate who is cut off (`specs/platform/invigilation` "Candidate who is cut off"), with the time since when and no control of its own. It SHALL say first that a page still open is to be left open, since it holds what they wrote and saves it once the network is back, and then how they go on where it is gone, and that their time goes on. What is done for everyone SHALL reach them.
 
 #### Scenario: Two cables pulled in a lab
 - **WHEN** nothing has been heard of two of 30 candidates for 4 minutes, and the CAT engine of one of them fails
 - **THEN** the heading says that 2 people need the invigilator, the screen names both, each without a connection since that time, and says what to do, and a pause of everyone is offered for 30
+
+### Requirement: Answers that nobody has yet
+Before an examination is closed, an attempt ended, or candidates whose attempt is open are moved, the staff interface SHALL say how many of those whom it concerns are cut off (`specs/platform/invigilation` "Candidate who is cut off"), since when the first is, and that what they wrote since then will be lost.
+
+#### Scenario: Close while one has no connection
+- **WHEN** an administrator chooses to close an examination that 41 candidates are taking, of one of whom nothing has been heard since 08:17
+- **THEN** the interface says that 1 of them has had no connection since 08:17, and that what they wrote since then will be lost, and no more so once they are heard again
+
+#### Scenario: End and move of one without a connection
+- **WHEN** an invigilator chooses to end the examination of a candidate of whom nothing has been heard since 08:17, or opens their move to another examination
+- **THEN** the interface says since when, and that what they wrote since then will be lost
+
+#### Scenario: Move of several, one without a connection
+- **WHEN** a coordinator chooses, among those of a room to be moved, a candidate of whom nothing has been heard since 09:12
+- **THEN** the page says that 1 of them has had no connection since 09:12, and that what they wrote since then will be lost, and says nothing of it once that candidate is left out again
 
 ### Requirement: Candidates whose CAT engine fails
 The invigilation screen SHALL count and show among those who need the invigilator each candidate who waits for a CAT engine that fails, and for how long it has, with no control of its own. It SHALL say that their time stands still, whom to tell, and what happens after 10 minutes.
@@ -104,7 +119,7 @@ Where nobody needs the invigilator, the heading of the invigilation screen SHALL
 - **THEN** the heading says that all is well
 
 ### Requirement: Examination that can be closed
-The invigilation screen SHALL say that an examination can be closed once every entry of it is completed or withdrawn and none may start again (`specs/platform/invigilation` "Candidates still to come"), and only to who sees every entry. Of the entries of a room alone, or of the rooms a staff member is assigned to, it SHALL say no more than that everyone there has finished. Where some may start again, it SHALL say how many, and until when.
+The invigilation screen SHALL say that an examination can be closed once each of its entries is completed or withdrawn, none may start again, and none has a result to keep or cancel (`specs/platform/invigilation` "Candidates still to come"), and only to who sees every entry. Of the entries of a room, or of the rooms a staff member is assigned to, it SHALL say no more than that everyone there has finished. Where some may start again, or have yet to choose, it SHALL say how many, and until when.
 
 #### Scenario: Room that is done first
 - **WHEN** the one candidate of "Lab 1" has finished, one of "Lab 2" writes, and a coordinator chooses the room "Lab 1"
@@ -113,6 +128,10 @@ The invigilation screen SHALL say that an examination can be closed once every e
 #### Scenario: Everyone after the first of two attempts
 - **WHEN** 3 candidates, who may take an examination twice until 02:09, have each finished once
 - **THEN** the screen says that everyone has finished, and that 3 may take it again until 02:09 at the latest, and not that the examination can be closed
+
+#### Scenario: Results not chosen yet
+- **WHEN** both candidates of an examination that closes at 08:05, who may cancel their result, have ended at 05:05, and have not chosen
+- **THEN** the screen says that everyone has finished, and that 2 may still keep or cancel their result until 08:05 at the latest, and not that the examination can be closed
 
 ### Requirement: Photo beside the waiting entry
 Where the organisation holds photos, the invigilation screen SHALL show, during the window, each waiting entry's photo beside its candidate's name and reference and the controls to admit and to refuse, with a text alternative that names the photo as the candidate's.
@@ -166,6 +185,13 @@ While the room chosen on the invigilation screen is awaited, the screen SHALL le
 - **WHEN** an invigilator who has "Lab 2" shown chooses "Lab 3", and the answer takes 2 seconds and is a refusal
 - **THEN** meanwhile nobody of "Lab 2" can be admitted, and the whole room cannot be paused, and then nobody of "Lab 2" is shown, and every room can be chosen again
 
+### Requirement: Invigilation in an outage
+While the invigilation screen, or that of one candidate, has had no answer for 8 seconds, or a server fails, it SHALL say that it keeps trying by itself, that candidates go on with their pages open, and where it is told afterwards whether their time stood still. It SHALL NOT say that the time stands still, which it cannot know: without the kernel it does, and not where only the platform or the staff's network is away.
+
+#### Scenario: Invigilation opened while the kernel is away
+- **WHEN** an invigilator opens the invigilation of an examination, or a candidate of it, while the platform refuses each reading since the kernel does not answer
+- **THEN** the screen says so after 8 seconds and until the kernel is back, and then shows who is writing with nothing pressed
+
 ### Requirement: Invigilator without an assignment
 The invigilation screen SHALL say to a staff member whose assignments cover no entry of an examination with entries that no candidate there is theirs, and who assigns them to a room, and not that all is well. To one whose assignments cover the whole of an examination without an entry it SHALL say that nobody takes it yet.
 
@@ -203,12 +229,27 @@ The invigilation screen SHALL show an entry on a break as such, with how long it
 - **WHEN** an invigilator opens an entry that has been on a break for 4 minutes, with 6 minutes of breaks left
 - **THEN** the page says both times, and offers to end the break and to pause the candidate
 
+### Requirement: Break that a pause took over
+Of an entry paused during its break the invigilation screen SHALL say, wherever it offers to resume that entry alone, that this ends the break and has the candidate's time run, and that resuming everyone gives the break back. Once everyone was resumed it SHALL say how many are on their break again.
+
+#### Scenario: Entry paused during its break
+- **WHEN** an invigilator opens the invigilation screen, or the page of the entry, after everyone was paused while its candidate was on a break
+- **THEN** each says beside the control that resumes the entry, and as its description to assistive technology, that its candidate was on a break, that the control ends the break and starts their time, and that resuming everyone gives it back
+
+#### Scenario: Everyone resumed after a pause in a break
+- **WHEN** an invigilator resumes everyone, 4 attempts being paused, one of them during a break
+- **THEN** the screen says that 3 go on and that 1 is on a break again
+
 ### Requirement: Pause that is not taken back
-The invigilation screen SHALL NOT offer to take back the pause of everyone where somebody was paused or on a break before it, nor the pause of a candidate on a break: resuming would let the first go on, and would not give the break back.
+The invigilation screen SHALL NOT offer to take back the pause of everyone where somebody was paused before it, nor the pause of a candidate on a break: resuming would let the first go on, and would end the break of the second. Offered all the same where the page had not read of the break, it SHALL resume nobody, and say so.
 
 #### Scenario: Everyone paused beside one who was paused before
-- **WHEN** an invigilator pauses everyone while one candidate is paused already, and in another examination a candidate who is on a break
-- **THEN** the screen says each time who is paused, and offers to take back neither
+- **WHEN** an invigilator pauses everyone while one candidate is paused already, and in another examination while one is on a break
+- **THEN** the screen says each time how many are paused, and offers to take back the second pause alone
+
+#### Scenario: Break that began a moment before the pause
+- **WHEN** an invigilator pauses one candidate who has begun a break since the page was last read, and presses "Undo"
+- **THEN** the candidate stays paused, and the page says that resuming them alone ends their break, and that resuming everyone gives it back
 
 ### Requirement: Examination paused as a whole
 While an examination is suspended as a whole (`specs/platform/invigilation` "Attempt started in a suspension"), the invigilation screen SHALL say that nobody can start, and not that all is well, also once every attempt was resumed by itself. It SHALL offer to resume the examination for everyone, whichever room is chosen, to a staff member who may act on every room, and SHALL say to any other who may.
@@ -242,6 +283,17 @@ The record of an entry and the report of its examination SHALL say in minutes ho
 #### Scenario: Time of seven minutes and a half
 - **WHEN** an invigilator has given a candidate 7.5 minutes more, and staff read the record of the entry and the report of the examination
 - **THEN** each says 7.5 minutes, and neither 8
+
+### Requirement: Scores from elsewhere in the record
+The record of an entry SHALL show each score from elsewhere that the candidate was given, with its outcome, the reason, and who gave it, or that they have none, and the examination from which it was taken along, if from one.
+
+#### Scenario: Objection to a score from elsewhere
+- **WHEN** a candidate was given 350.25 for `SKD`, then that they have no such score with "Mistyped", and staff read the record of the entry
+- **THEN** it names both, with who gave them, the second with its reason
+
+#### Scenario: Score that came from another examination
+- **WHEN** a candidate who was given 398 for `SKD` in the examination "TKA, day 1" is moved to a make-up examination, and staff read the record of the entry there
+- **THEN** it says that the 398 was taken along from "TKA, day 1"
 
 ### Requirement: Time given once though the answer is lost
 More time for everyone that is asked for again since its answer was lost SHALL be given once, and the invigilation screen SHALL say that it was given already.
@@ -277,7 +329,7 @@ Where an examination states when everyone stops, the invigilation screen and tha
 - **THEN** the page says that everyone stops at 12:30, paused or given more time or not, and to a coordinator assigned to the whole examination it offers to change that
 
 ### Requirement: Termination confirmed as the measure for misconduct
-The confirmation of a termination (`specs/platform/invigilation` "Terminating an attempt") SHALL say that termination is the measure for misconduct and leaves the attempt without a score report and without a rank, and SHALL offer in its place, for a candidate who cannot go on for another cause, such as illness, to move the entry to a make-up examination. It SHALL ask for the reason, and SHALL terminate nothing without one.
+The confirmation of a termination (`specs/platform/invigilation` "Terminating an attempt") SHALL say that termination is the measure for misconduct and leaves the attempt without a score report and without a rank until whoever may release results clears the candidate, and SHALL offer in its place, for a candidate who cannot go on for another cause, such as illness, to move the entry to a make-up examination. It SHALL ask for the reason, and SHALL terminate nothing without one.
 
 #### Scenario: Termination without a reason
 - **WHEN** an invigilator confirms a termination and has entered no reason
@@ -328,11 +380,11 @@ The report of an examination on the screen SHALL name who did each thing that ha
 - **THEN** the first says that the attempt was ended for misconduct, with the invigilator, and the second that the examination was closed, with the administrator
 
 ### Requirement: Lines of the report
-What a staff member did to a candidate a second time within a minute SHALL be a line of the report of its own, after the first. The line of a termination SHALL give its reason.
+What a staff member did to a candidate a second time within a minute SHALL be a line of the report of its own, after the first. The lines of a termination and of its lifting SHALL each give the reason.
 
 #### Scenario: Done again within a minute
 - **WHEN** an invigilator gives Ani 5 minutes twice, pauses and resumes Ani, and then pauses Ani and Budi, all within one minute
-- **THEN** the report says twice that Ani was given 5 minutes, then that Ani was paused, that Ani went on, and that 2 people were paused
+- **THEN** the report says twice that Ani was given 5 minutes, then that Ani was paused, that Ani was no longer paused, and that 2 people were paused
 
 ### Requirement: Report signed as it was read
 Where a report has changed since the screen read it, the control that signs it SHALL sign nothing, and the screen SHALL show the report as it is now and say so. The next press SHALL sign that.

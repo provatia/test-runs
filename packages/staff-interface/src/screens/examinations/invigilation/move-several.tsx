@@ -21,13 +21,14 @@ import { sentenceCase } from "../../../language/sentence-case.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
-import { useQuery } from "../../../navigation/routing.tsx";
+import { Link, useQuery } from "../../../navigation/routing.tsx";
 import { shownClock, shownDay, shownRemaining } from "../../../time/shown.ts";
 import { ChosenCandidates } from "../chosen-candidates.tsx";
 import { LeftBehindNotice } from "../left-out.tsx";
 import { NewCodes } from "../new-codes.tsx";
 import { Appointment, type Move, MoveForm } from "./move.tsx";
 import { cutOffSince, isOnBreak, nameOf, standingPath } from "./observation.ts";
+import { Unsaved } from "./unsaved.tsx";
 
 /**
  * What moving a candidate came to: their entry in `to` and what it lacks of
@@ -35,7 +36,7 @@ import { cutOffSince, isOnBreak, nameOf, standingPath } from "./observation.ts";
  */
 type Outcome =
   | {
-      readonly to: string;
+      readonly to: ExaminationInFull;
       readonly added: Entry;
       readonly leftOut: readonly LeftOut[];
     }
@@ -130,8 +131,16 @@ export function MoveCandidatesScreen({
   if (moved !== undefined) {
     const { to } = moved;
     const there = all.flatMap((outcome) =>
-      "added" in outcome && outcome.to === to.id ? [outcome] : [],
+      "added" in outcome && outcome.to.id === to.id ? [outcome] : [],
     );
+    const elsewhere = open.flatMap((entry) => {
+      const outcome = outcomes.get(entry.id);
+      return outcome !== undefined &&
+        "added" in outcome &&
+        outcome.to.id !== to.id
+        ? [{ entry, to: outcome.to }]
+        : [];
+    });
     const added = there.map((outcome) => outcome.added);
     // The code of one alone is shown without a name.
     const [only] = added.length === 1 ? added : [];
@@ -149,6 +158,17 @@ export function MoveCandidatesScreen({
         lead={<Appointment examination={to} room={moved.room} />}
       >
         {notMoved}
+        {elsewhere.length === 0 ? null : (
+          <ul className="staff-list">
+            {elsewhere.map(({ entry, to: { id: other, title } }) => (
+              <li key={entry.id}>
+                <Link to={`/examinations/${other}/access-codes`}>
+                  {words.moved(nameOf(entry), title)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         <LeftBehindNotice
           leftOut={there.flatMap((outcome) => outcome.leftOut)}
           title={to.title}
@@ -170,6 +190,7 @@ export function MoveCandidatesScreen({
   /** Moves `entry` as `move` says, or gives nothing where all are to wait. */
   const moveOne = async (
     entry: ObservedEntry,
+    to: ExaminationInFull,
     move: Move,
   ): Promise<Outcome | undefined> => {
     const answer = await moving.answerTo<MovedEntry>(
@@ -180,7 +201,7 @@ export function MoveCandidatesScreen({
     );
     if (answer?.ok === true) {
       const { added, left_out: leftOut } = answer.value;
-      return { to: move.examination, added, leftOut };
+      return { to, added, leftOut };
     }
     const code = answer?.problem?.code;
     if (code === "attempt_changed") {
@@ -197,7 +218,7 @@ export function MoveCandidatesScreen({
     }
     setIsMoving(true);
     for (const entry of chosen) {
-      const outcome = await moveOne(entry, move);
+      const outcome = await moveOne(entry, to, move);
       if (outcome === undefined) {
         // The form says why, and goes on with the rest at the next press.
         setIsMoving(false);
@@ -263,8 +284,10 @@ export function MoveCandidatesScreen({
               </Button>
             </div>
           )}
+          <Unsaved entries={chosen} />
           <MoveForm
             id={id}
+            me={me}
             records={chosen.map((entry) => entry.candidate_record)}
             moving={moving}
             isDisabled={chosen.length === 0}

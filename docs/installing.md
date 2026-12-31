@@ -32,7 +32,8 @@ flowchart LR
 | 5 GB of memory and 6 GB of disk beside these while the images are built, half an hour on 4 processors | The installation compiles the services on the machine, and so does each upgrade, beside those that serve |
 | Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, for the last 2 GB of each service's, and for the files that candidates are handing in, up to 20 MB each | A full disk stops PostgreSQL, and with it every save |
 | The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine over IPv4, if only from inside your network, and have no `AAAA` record | Browsers reach it by them, over HTTPS and IPv4 alone. A network that has IPv6 alone translates the address of a name [without such a record](https://www.rfc-editor.org/rfc/rfc6147#section-5.1.1), and meets a closed port at one that has it |
-| Ports 80 and 443 open to the Internet, or a [certificate of your own](#the-certificate) | Let's Encrypt issues a certificate for a name that it can ask, and so none for one that leads to the machine only from inside your network |
+| Ports 80 and 443 taken by no other program, at any address of the machine | The proxy listens there. `install` names a program that does |
+| Both open to the Internet, or a [certificate of your own](#the-certificate) | Let's Encrypt issues a certificate for a name that it can ask, and so none for one that leads to the machine only from inside your network |
 
 One machine is away until it is back, or its [backup](operating.md#backup) is restored on another. [Several](#on-several-machines) go on when one is lost.
 
@@ -50,16 +51,16 @@ The argument is the domain. The command obtains a [certificate](#the-certificate
 |---|---|
 | `installation.env` | The domain, the URLs, the passwords, and the keys, which the command makes |
 | `certificates/` | The certificate, `fullchain.pem`, and its key, `privkey.pem`, with what certbot renews them by |
+| `containers/` | What PostgreSQL and the proxy read of the checkout, which `install`, `restore`, and `upgrade` copy there, over what you [changed](#in-front-of-the-services) |
 | `compose.yaml` | [Settings](#configuration) that you add |
 | `restic.env` | The place and the password of the [copies of the backups](operating.md#a-plan-for-backups), which you choose |
 | `backups` | The path of where the last [backup](operating.md#backup) was written |
 
-Its owner alone can open it. Copy all of it to where the installation's [secrets are held](data-protection.md#keys-and-secrets), and again when you have changed something in it: it opens every backup, and nothing else does.
+Its owner alone can open it. Copy all of it to where the installation's [secrets are held](data-protection.md#keys-and-secrets), and again when you have changed something in it: no backup opens without it.
 
 - `installation/compose.yaml` and `installation/compose.proxy.yaml` describe the containers. Each service connects to PostgreSQL as a role of its own, `provatia`, `provatia_platform`, or `provatia_lti`, which owns its database, may create roles, and is no superuser. No other role may connect to that database.
 - No container gains a privilege, or writes to the disk but to `postgres`, to the kernel's `objects`, to `proxy`, which holds what is too large for the proxy's memory, and to `/etc/provatia/certificates`. The proxy, whose first process reads the certificate's key as root and gives the others to a user of their own, has the Linux capabilities `CHOWN`, `DAC_READ_SEARCH`, `SETGID`, and `SETUID`, and no other container has any.
 - Docker starts a service again that stopped by itself, such as one that reached its memory limit, and each one after the machine has started again.
-- Of the log of each service, Docker keeps at least the last 1.9 GB, which hold the records of about 7 million requests, and deletes what is older.
 
 `installation/installation.sh compose down --volumes` deletes the containers with their logs, the databases, and the object store. The images, `/etc/provatia`, and every backup stay. With `/etc/provatia/installation.env` removed too, `install` begins anew, as after a loss of power half-way. It uses the certificate that is there, since Let's Encrypt issues [five a week](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-exact-set-of-identifiers) for the same names.
 
@@ -122,6 +123,8 @@ A service holds up to 66 kB for each waiting request ([Capacity](kernel.md#capac
 | Lookups of score reports, `GET /v1/reports/`, beyond which one is answered 429 | 1 a second, in bursts of 10 | A person types a number or opens one QR code at a time; a script that tries numbers then needs 2<sup>79</sup> seconds on average to find one of 80 bits ([Score reports](threat-model.md#score-reports)). Chosen, not measured |
 | Requests to the assessment platform by which a password is given or set, those of a sign-in, a confirmation of who one is, a change of a password, and a link, beyond which one is answered 429 | 2 a second, 60 at once | Each has a hash computed, one at a time for each CPU, so an address that sends them without end keeps the staff of every organisation from signing in. The staff of a school may share its address as the day begins. Chosen, not measured |
 
+To change one, edit `/etc/provatia/containers/proxy/nginx.conf`, and have the proxy read it with `installation/installation.sh compose exec proxy nginx -s reload`. An upgrade puts the file of its release there, so make the change again after it.
+
 | Not counted | Because |
 |---|---|
 | Files: `/candidate/`, `/staff/`, `/player/`, and `/v1/assets/` | A page loads about ten at a time, and the proxy, which buffers them, holds them for a slow browser in place of the service |
@@ -129,6 +132,7 @@ A service holds up to 66 kB for each waiting request ([Capacity](kernel.md#capac
 
 - The proxy takes a body in whole before it passes it on, nginx in files on its volume, so that a candidate's file that arrives for half an hour holds nothing of the kernel meanwhile. Behind a proxy that passes it on as it comes, [51 candidates](kernel.md#limits) who send large files slowly keep the others' waiting.
 - It also takes an answer in as fast as a service writes it, nginx in files of up to 1 GB, and holds it for a client that reads slowly. One that does not would let a few slow clients keep every turn of the [exports of results](platform.md#limits), each of which lasts until its last byte is taken.
+- The proxy waits 13 minutes for an answer, and 3 for a service to take more of a body, since the kernel has [10 minutes](platform.md#limits) for an author's package or file. A proxy that gives up sooner, nginx after 60 seconds unless told otherwise, answers 504 while the import goes on.
 - A bound on connections would not do: over HTTP/2 one connection carries many requests. The player sends a save again after a 429 ([The life of an answer](player.md#the-life-of-an-answer)).
 - Over plain HTTP the proxy passes on the proof for a [certificate](#the-certificate), sends on to HTTPS only the pages of the assessment platform, whose address people type, and answers 403 to every API: a client given an `http` address by mistake would otherwise send its secret in the clear with each request, and nobody would learn of it.
 - The services speak plain HTTP to the proxy, so between machines their network encrypts ([Between the services](data-protection.md#between-the-services)).
@@ -218,6 +222,7 @@ Each service has a database of its own, of PostgreSQL 17 or later, and of the en
 
 - A server gives its databases the encoding of the locale it was set up with. Where that is another, the encoding is named: `CREATE DATABASE provatia OWNER provatia TEMPLATE template0 ENCODING 'UTF8'`. `migrate` refuses any other, since a database keeps the one it was created with.
 - The user of its URL owns it, and has `CREATEROLE`, since the migrations create the roles that keep one customer's rows from another's requests.
+- `temp_file_limit`, which only a superuser changes, allows its connections 700 kB or more, as it does unless it was set. The kernel and the assessment platform write a file of that size there before each [note](kernel.md#outages) that they serve, and do not start on a database that refuses it.
 - One server for all three lets a [backup](operating.md#backup), and a [standby](#on-several-machines), hold them as of one moment, which an entry that names an attempt needs.
 - A database on another machine is given with `?sslmode=verify-full`, or with `?sslmode=disable` for plain text inside a private network. A service refuses to start on a URL that states neither, since the connection would go on unencrypted when the server offers no TLS, or trust any certificate. Where a provider's certificate is of an authority of its own, `&sslrootcert=` after the first gives the path of its file in the container; where it does not name the host, as Cloud SQL's does not by default, choose an authority there whose certificates do, or run the provider's proxy beside the service and give its address with the second.
 
@@ -264,6 +269,15 @@ PostgreSQL's clock gives the kernel and the assessment platform their time, and 
 | LTI tool | The times in the messages it signs and checks | 60 seconds | Launches are refused, and a learning platform may refuse the tool's scores |
 
 So keep the computers of the instances on one time, as NTP does, and the computer of PostgreSQL with them, since a staff member's authenticator counts the periods of its codes by the time of day.
+
+When PostgreSQL's clock is wrong:
+
+| It | Then |
+|---|---|
+| Is behind | Examinations open and end later by as much, and whoever enters before is refused. What an instance that was lost had claimed before the clock went back, such as a rescoring, waits until the clock is right |
+| Is set forward by more than 10 seconds while the services serve, be it to set it right | They take the step for an [outage](kernel.md#outages), and log it as one: whoever is writing keeps the time they had, and the close and the end of what is open, if less than 24 hours away, come later by up to the step |
+
+Set it right between examinations, where that can wait. Where it cannot, have staff set back afterwards **Nobody starts after** and **Everyone stops at** of each examination that was open, first those of its rooms that have times of their own, and then in its **Settings**. A client of the kernel does so with the `ends_at` of its deliveries.
 
 A list that joins what two servers of PostgreSQL recorded, the kernel's and the assessment platform's, may show it in another order where their clocks differ: [everything that happened](staff-guide.md#help-one-candidate) to a candidate, and the [report](staff-guide.md#closing-and-the-report) of an examination. After a read that returned events, `provatia.platform.event_log.lag` counts from the time the kernel gave the first of them, by the clock of the assessment platform's computer, and is off by the difference until the next read ends, up to 55 seconds later: a clock 65 seconds ahead can raise its [alarm](operating.md#what-to-watch).
 

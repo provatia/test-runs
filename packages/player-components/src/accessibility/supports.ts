@@ -8,7 +8,7 @@
  */
 export { DisplayOffer } from "./display-offer.js";
 export type { DisplayChoice, DisplayColors } from "./display-offer.js";
-export { toggledSupports } from "./toggled-supports.js";
+export { elementNameOf, toggledSupports } from "./toggled-supports.js";
 export { surroundingColors } from "./pnp-presentation.js";
 export { supportedVariant, VariantOverride } from "./theme-variant.js";
 export {

@@ -13,6 +13,7 @@ import {
   type ResponseId,
   type SavedResponses,
   type SaveId,
+  secondsOnWay,
   UnexpectedResponseError,
 } from "@provatia/kernel-client";
 
@@ -47,6 +48,7 @@ import {
   emptied,
   isLate,
   newest,
+  responsesOf,
   saveIdentifier,
   SaveQueue,
   type Version,
@@ -197,6 +199,7 @@ export class AttemptController {
   readonly #listeners = new Set<SnapshotListener>();
   /** Aborted by {@link AttemptController.close}. */
   readonly #closing = new AbortController();
+  readonly #countdown = new Countdown(() => this.#update());
   readonly #requests = new RepeatedRequests(
     this.#closing.signal,
     (outcome) => {
@@ -206,9 +209,8 @@ export class AttemptController {
         isTenantSuspended: outcome === "tenant_suspended",
       });
     },
-    () => this.#countdown.untilNextZero,
+    this.#countdown,
   );
-  readonly #countdown = new Countdown(() => this.#update());
   /** What the kernel has recorded of each item it has told of. */
   readonly #recorded = new Map<ItemKey, Recorded>();
   /** The files asked for, but for those refused. */
@@ -229,11 +231,20 @@ export class AttemptController {
       }
     | undefined;
   /**
-   * Whether the kernel last told of a suspension, a client's or a break, until
-   * whose end it refuses every change. The snapshot may show it for longer:
-   * until the item is retrieved.
+   * Whether the kernel last told of a suspension, a client's or a break. The
+   * snapshot may show it for longer: until the item is retrieved.
    */
   #isSuspended = false;
+  /**
+   * Whether the kernel takes no change until the suspension ends: in a break,
+   * and in a client's suspension once it has refused one. For 90 seconds after
+   * a client suspended the attempt it takes what was given before
+   * (`specs/kernel/attempts` "Changes given before a suspension"), and by its
+   * clock alone, so that it is asked.
+   */
+  #takesNoChange = false;
+  /** The version at which it last refused a change for a suspension. */
+  #refusedAt: number | undefined;
   /**
    * The version as of which the item at the candidate's position has yet to be
    * shown, if it has.
@@ -282,6 +293,7 @@ export class AttemptController {
       isTenantSuspended: false,
       timers: [],
       untilDeliveryEnd: undefined,
+      deliveryEndComesFirst: false,
       untilOpening: undefined,
       breaks: undefined,
       timeWarningMinutes: DEFAULT_WARNING_MINUTES,
@@ -379,8 +391,9 @@ export class AttemptController {
    * A response to an item shown before, as text typed until the next item
    * arrived, is sent like any other, and the kernel decides whether that item
    * still takes it; a refusal is one of the snapshot's `refusals`. One given
-   * during a break, or while a client has the attempt suspended, is held, and
-   * saved once the attempt goes on.
+   * during a break is held, and saved once the attempt goes on, and so is one
+   * given while a client has the attempt suspended, unless the kernel takes it
+   * as one given before.
    *
    * Throws an {@link ItemNotOnScreenError} for an item that has not been
    * shown, holding and sending nothing.
@@ -961,7 +974,7 @@ export class AttemptController {
       const { refusals, brokenConstraints: broken } = this.#snapshot;
       const { value, order } = sent.save;
       this.#update(
-        order === answer.order
+        order === answer.responseOrder
           ? {
               refusals: [...refusals, { item, response, value, problem }],
               brokenConstraints:
@@ -1076,15 +1089,21 @@ export class AttemptController {
     }
   }
 
-  /** Has `answer` give way to the response the kernel has recorded. */
+  /**
+   * Has `answer` give way to the response the kernel has recorded, and tells
+   * so unless it holds states alone.
+   */
   async #giveWay(answer: Answer): Promise<void> {
     const { item, response } = answer;
-    const value = newest(answer)?.save.value;
+    const value = responsesOf(answer.versions).at(-1)?.save.value;
     const { refusals } = this.#snapshot;
     const dropping = this.#saves.drop(answer);
     // At once, so that nothing more is given on top of the answer dropped.
     this.#showRecorded(item, [response], {
-      refusals: [...refusals, { item, response, value, problem: undefined }],
+      refusals:
+        value === undefined
+          ? refusals
+          : [...refusals, { item, response, value, problem: undefined }],
     });
     await dropping;
   }
@@ -1126,7 +1145,9 @@ export class AttemptController {
   ): Promise<Saved> {
     return this.#requests.send(
       async (signal) => {
-        await this.#untilResumed();
+        while (this.#takesNoChange && !this.#isClosed()) {
+          await this.#requests.resumed();
+        }
         for (;;) {
           try {
             const saved = await send(signal);
@@ -1135,6 +1156,10 @@ export class AttemptController {
             }
             return saved;
           } catch (error) {
+            if (refusalCode(error) === "attempt_suspended") {
+              this.#refusedAt = this.#version;
+              this.#takesNoChange = this.#isSuspended;
+            }
             if (
               !(error instanceof ProblemError) ||
               error.problem.code !== "stale_revision" ||
@@ -1321,9 +1346,17 @@ export class AttemptController {
     if (status.version < (this.#due ?? this.#version)) {
       return;
     }
+    const { breaks, state, version } = status;
     const wasSuspended = this.#isSuspended;
-    this.#isSuspended = status.state === "suspended";
-    if (wasSuspended && !this.#isSuspended) {
+    const tookNoChange = this.#takesNoChange;
+    this.#isSuspended = state === "suspended";
+    this.#takesNoChange =
+      this.#isSuspended &&
+      (breaks?.current !== undefined || version === this.#refusedAt);
+    if (
+      (wasSuspended && !this.#isSuspended) ||
+      (tookNoChange && !this.#takesNoChange)
+    ) {
       this.#requests.resume();
     }
     if (this.#isTakenBack(status)) {
@@ -1374,7 +1407,11 @@ export class AttemptController {
     if (status.version < this.#version || this.#isTakenBack(status)) {
       return {};
     }
-    this.#countdown.report(status, status.version === this.#version);
+    this.#countdown.report(
+      status,
+      status.version === this.#version,
+      secondsOnWay(status),
+    );
     this.#version = status.version;
     const current = status.breaks?.current;
     if (current === this.#breakAskedFor) {
@@ -1638,6 +1675,7 @@ export class AttemptController {
       ...this.#saves.shown(next.item?.item),
       timers: this.#countdown.timers,
       untilDeliveryEnd: this.#countdown.untilDeliveryEnd,
+      deliveryEndComesFirst: next.status?.delivery_end_comes_first ?? false,
       untilOpening: this.#countdown.untilOpening,
       breaks: this.#breaks(next.status),
       highlights: next.item === undefined ? [] : this.#highlights,

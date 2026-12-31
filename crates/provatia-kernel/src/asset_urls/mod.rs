@@ -145,7 +145,7 @@ pub(crate) struct AssetPath {
                 ("Access-Control-Allow-Origin" = String, description = "`*`"),
             )
         ),
-        (status = 503, description = "The database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`"),
+        (status = 503, description = "The database or the object store was unavailable; the request may be repeated: `temporarily_unavailable`"),
         InternalErrorProblem,
     ),
 )]

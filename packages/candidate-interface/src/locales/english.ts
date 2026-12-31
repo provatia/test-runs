@@ -198,6 +198,7 @@ export const ENGLISH = {
     /** Heads one of several results, that of the attempt completed at `time`. */
     heading: (time: string) => `Your result of ${time}`,
     completedAt: (time: string) => `Completed on ${time}`,
+    corrected: (time: string) => `This result was corrected on ${time}.`,
     /** In the place of a value that rests on a score still awaited. */
     awaitsMark: "Awaiting a mark",
     awaitingMarks:
@@ -226,6 +227,16 @@ export const ENGLISH = {
     },
     rankOpenUntil: (time: string) =>
       `It may change until the examination closes, ${time}.`,
+    /** After the close, while `count` results, `shown`, are not ranked yet. */
+    rankAwaits: (count: number, shown: string) =>
+      `${
+        count === 0
+          ? "It may still change."
+          : `${shown} ${count === 1 ? "result is" : "results are"} still to come, so it may change.`
+      } The same code shows the final rank later.`,
+    /** Beside a final rank that was another before, or within the cut or not. */
+    rankChanged: (time: string) =>
+      `Your place among those ranked changed on ${time}.`,
     rankToCome: "Your rank is still to come. The same code shows it later.",
     /** Before the label of the cut. */
     withinCut: "You are within the cut",
@@ -244,6 +255,8 @@ export const ENGLISH = {
     report: "Download the score report",
     /** The name of the file it is saved as, without its extension. */
     reportFile: (number: string) => `Score report ${number}`,
+    reportReplaces: (number: string, time: string) =>
+      `This score report replaces report ${number}, which was withdrawn on ${time} and no longer holds.`,
     reportPending: "A score report is issued once this result is final.",
     noReport:
       "No score report is issued for this result: your examination was ended for you.",

@@ -34,7 +34,6 @@ const OF_CANDIDATES = [
   "attempt_terminated",
   "choice_closed",
   "entry_not_admitted",
-  "entry_withdrawn",
   "examination_not_open",
   "examination_settings_refused",
   "examination_suspended",

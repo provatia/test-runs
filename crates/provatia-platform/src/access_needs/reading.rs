@@ -238,6 +238,10 @@ fn stated(document: &PnpDocument, need: Need) -> Option<SupportNeed> {
             Some(Support::Spoken(spoken)) if is_read_aloud(spoken) => Some(bare),
             _ => None,
         },
+        Need::ScreenReader => match support {
+            Some(Support::Spoken(spoken)) if is_read_aloud(spoken) => None,
+            _ => Some(bare),
+        },
         Need::KeywordTranslation | Need::SignLanguage => match support {
             Some(Support::Language(_, mode)) => {
                 let language = mode.xml_lang.as_str().trim().parse().ok()?;
