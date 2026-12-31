@@ -543,6 +543,32 @@ The table that the results of an examination offer for download SHALL be an Exce
 - **WHEN** an administrator saves the results of a test that gives one candidate the grades "-" and "+1", and the two fields "A" and "B" in one outcome
 - **THEN** the cells of the workbook hold the texts "-", "+1", and "A, B"
 
+### Requirement: Candidates without an attempt in the workbook
+The sheet of the results SHALL also hold a row for each candidate who has made no attempt and is not withdrawn, with how they stand in the words of the list of the candidates, and no score.
+
+#### Scenario: Class of which two did not sit
+- **WHEN** an administrator downloads in Indonesian the results of an examination that Ani took, to which Budi never came, and to which Citra was not admitted
+- **THEN** Budi and Citra each have a row without a score, with "Tidak hadir" and "Ditolak" once the examination is closed, and with "Belum datang" for Budi before that
+
+### Requirement: Scores of the workbook in the words of the screens
+A score without a label SHALL be headed in the workbook as "Total" or "Passed", or, for whoever may read the test, by the title of its test part or section. One that repeats another SHALL be left out, as that of the only section of a test; beside a total out of 100, where it differs from it, it SHALL stand once, headed as the points.
+
+#### Scenario: Workbook of a test of one section that nobody named
+- **WHEN** a teacher downloads in Indonesian the results of a test assembled of one test part with one section and a pass mark, whose candidates read nothing
+- **THEN** the sheet has the columns "Total" and "Lulus", and none for the test part or the section
+
+#### Scenario: Workbook with points beside a score out of 100
+- **WHEN** a teacher downloads in Indonesian the results of such a test, in which a candidate has 26 of 35 points, and whose total is a score out of 100
+- **THEN** the candidate's row holds 74.29 under "Total" and 26 under "Poin", once
+
+#### Scenario: Workbook of a test of two sections
+- **WHEN** a teacher downloads the results of a test of the sections "Membaca" and "Menulis", whose candidates read the total alone
+- **THEN** the scores of the sections stand under "Membaca" and "Menulis"
+
+#### Scenario: Workbook for the results role
+- **WHEN** a staff member holding only the results role, who may not read the test, downloads the results of the same test as in the first scenario
+- **THEN** the columns are "Total", "Lulus", and the identifiers of the test part and the section
+
 ### Requirement: Questions and answers in the workbook
 The workbook SHALL also hold a sheet with a row for each question, how many opened it, how many were right, how often each answer was given, and the share of the points of the other questions that those who were right have on average, and that of the rest; and a sheet with a row for each answer. A candidate SHALL count by their first attempt. What was asked and answered SHALL be left out for whoever may not read it.
 

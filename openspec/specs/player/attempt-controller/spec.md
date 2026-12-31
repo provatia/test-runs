@@ -577,6 +577,13 @@ The attempt controller SHALL count each active timer that runs, and the time unt
 - **WHEN** the kernel's responses carry no time until a delivery's end
 - **THEN** the attempt controller exposes none
 
+### Requirement: Whether the delivery's end comes first
+Beside the time until the delivery's end the attempt controller SHALL expose whether that end comes first (`specs/kernel/candidate-session` "Delivery's end that comes first"), as the kernel's last response has it.
+
+#### Scenario: Time limits that end the attempt before the delivery's end
+- **WHEN** the kernel reports 36,000 seconds until the delivery's end, first that it does not come first, and in the next response that it does
+- **THEN** the attempt controller exposes both as they arrive
+
 ### Requirement: Asset URLs renewed before expiry
 While an item is on screen, the attempt controller SHALL retrieve it again once half the time its asset URLs remain valid has passed, counted from the arrival of the item view, or as the attempt goes on where it is suspended then. It SHALL send a failed retrieval again as "Pauses between retries" states, and SHALL expose the new URLs.
 

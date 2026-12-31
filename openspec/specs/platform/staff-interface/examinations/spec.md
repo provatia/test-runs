@@ -576,6 +576,17 @@ The staff interface SHALL print the access codes of an examination as slips, one
 - **WHEN** the invigilator assigned to the room "Lab 2" prints the slips of an examination with 20 entries in "Lab 2" and 20 in "Lab 3"
 - **THEN** the printed pages hold the 20 slips of "Lab 2", and say that the slips of the other rooms are printed by their staff
 
+### Requirement: Access codes of one group
+The screen of the access codes SHALL name each candidate's groups, as SHALL the slips printed from it. Where some of its codes are of a group and others are not, it SHALL offer to show those of one group, such as a class, and SHALL then print and save those alone, naming the group in the name of the file. The slips that entering or moving candidates gives name no group.
+
+#### Scenario: Slips of one class
+- **WHEN** the codes of an examination are those of Budi in "XI IPA 2", Citra in "XI IPA 1", and Dimas in "XI IPA 1", and an invigilator chooses "XI IPA 1"
+- **THEN** the screen lists the codes of Citra and Dimas, offers to print 2 slips, each of which names "XI IPA 1", and saves a workbook of those 2, whose name ends in "XI IPA 1"
+
+#### Scenario: Examination of one class
+- **WHEN** every candidate of an examination is in the group "XI IPA 1", and none in another
+- **THEN** the screen offers no choice of a group
+
 ### Requirement: Link of one candidate
 Beside each access code, the staff interface SHALL offer to copy the link that enters with it, as for a buyer who is handed theirs at once, and SHALL say whose link was copied, or that the browser did not let it.
 
