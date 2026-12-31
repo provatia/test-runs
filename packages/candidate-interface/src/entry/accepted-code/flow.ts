@@ -43,6 +43,12 @@ import { askTime } from "./ask-time.ts";
 /** The longest that a `Retry-After` adds to a pause, as in the player. */
 const MAX_RETRY_AFTER_SECONDS = 60;
 
+/**
+ * How soon after a page took the attempt again it loses it to another window
+ * that is shown and takes it again too. Chosen, not measured.
+ */
+const SOON_MILLISECONDS = 5_000;
+
 /** How long a page that stays shown lets the opening time it told stand. */
 const DAY_MILLISECONDS = 86_400_000;
 
@@ -452,14 +458,17 @@ async function awaitEntry(
  * Takes the attempt of the admitted entry of `entryToken`, once the page is
  * shown and the player has loaded. A tab and its duplicate hold the same entry
  * token, and each that takes the attempt ends the other's candidate session
- * token: only the one the candidate sees does.
+ * token: only the one the candidate sees does. Of two that are both seen, one
+ * that keeps losing the attempt pauses first, longer each time, so that the
+ * other can open it.
  */
 async function take(
   way: Way,
   entryToken: string,
   signal: AbortSignal,
 ): Promise<void> {
-  await pause(way, signal, 0);
+  const { losses = 0 } = way;
+  await pause(way, signal, losses === 0 ? 0 : pauseBeforeRetry(losses));
   const [access, isPlayerLoaded] = await Promise.all([
     way.options.endpoints.attemptAccess(entryToken, signal),
     way.options.loadPlayer(),
@@ -752,13 +761,28 @@ export async function startAttempt(
 
 /**
  * Takes the attempt again once the kernel has refused its candidate
- * session token.
+ * session token. A page that has only just done so reads its entry first,
+ * which tells of a readmission before the pause of {@link take}, unless the
+ * candidate is at work in it. A press allows one taking without a pause, so
+ * that two windows used in turns do not fight over the attempt.
  */
 export async function retake(way: Way): Promise<void> {
   const entryToken = entryTokenOf(way);
-  if (entryToken !== null) {
-    await take(way, entryToken, begin(way));
+  const { view, retaking, takenAgainAt = -Infinity, losses = 0 } = way;
+  const { hasActed = false } = way;
+  // The kernel refuses each request of the page until it has another token.
+  const isRetaking = retaking?.view === view && !retaking.signal.aborted;
+  if (entryToken === null || (isRetaking && (retaking.isAtOnce || !hasActed))) {
+    return;
   }
+  const signal = begin(way);
+  const isAtOnce =
+    hasActed || performance.now() - takenAgainAt >= SOON_MILLISECONDS;
+  way.hasActed = false;
+  way.retaking = { view, signal, isAtOnce };
+  way.losses = isAtOnce ? 0 : losses + 1;
+  await (isAtOnce ? take : read)(way, entryToken, signal);
+  way.takenAgainAt = performance.now();
 }
 
 /**

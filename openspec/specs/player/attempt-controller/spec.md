@@ -32,6 +32,13 @@ The attempt controller SHALL obtain everything it exposes and submit everything 
 - **WHEN** a candidate completes an attempt through the attempt controller
 - **THEN** every request made to the kernel was to a documented candidate endpoint
 
+### Requirement: One trip for a change
+The attempt controller SHALL send a save and a move so that the browser can use the answer to an earlier preflight for the same address again, which the kernel lets it keep. The request then reaches the kernel in one round trip.
+
+#### Scenario: Answer changed on a page of another origin
+- **WHEN** a candidate answers a question in Chrome and changes the answer, on a page of another origin than the kernel's
+- **THEN** the browser sends one preflight and two saves
+
 ### Requirement: Immediate acceptance
 The attempt controller SHALL accept a response and reflect it in its state without waiting for the kernel.
 

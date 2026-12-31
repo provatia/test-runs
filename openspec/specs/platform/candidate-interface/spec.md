@@ -371,6 +371,32 @@ The candidate interface SHALL present the attempt in the complete player of `spe
 - **WHEN** a candidate opens the review of a result, and the kernel refuses to open it
 - **THEN** the page shows the results again, and says that the answers could not be opened
 
+### Requirement: Windows that take the attempt from each other
+A tab that loses the attempt within 5 seconds after it took it again, as to a duplicate that is shown beside it, and in which the candidate has pressed nothing meanwhile, SHALL read its entry before it takes it once more, and SHALL show at once what that tells of a readmission or an end. It SHALL then leave the attempt to the other for half a second to a second, and for twice as long after each further such loss in a row. What the kernel refuses meanwhile SHALL NOT begin that time anew.
+
+#### Scenario: Three windows of an attempt, all shown
+- **WHEN** a candidate has the tab of their attempt and two duplicates in three windows, all shown, and presses Next in the one that has the attempt
+- **THEN** each window takes the attempt again three times at most, and none again until the candidate acts or a waiting request ends
+
+#### Scenario: Attempt lost again and again
+- **WHEN** a tab loses the attempt four times in a row, each time as soon as it has taken it again, and the kernel refuses another of its requests during each pause
+- **THEN** it takes the attempt again at once after the first loss, and once after each other, with pauses of at most 1, 2, and 4 seconds
+
+#### Scenario: Readmission right after the attempt was taken again
+- **WHEN** an invigilator admits a candidate on a second computer within 5 seconds after the tab on the first took the attempt again, and the kernel refuses the next request of the first
+- **THEN** the first says without a pause that the examination goes on elsewhere
+
+### Requirement: Attempt with the window the candidate works in
+Where the candidate has pressed a key or a control in a tab since it last lost the attempt, the tab SHALL take the attempt again at once as it loses it, and SHALL end a pause that has begun. Each press SHALL allow this once at most, so that windows used in turns come to rest too. What the tab sends by itself, as an answer held on the device, SHALL NOT count as a press.
+
+#### Scenario: Attempt lost beside a duplicate while the candidate works
+- **WHEN** a candidate has the tab of their attempt and its duplicate in two windows, both shown, and goes from question to question in one of them, whose attempt the other takes three times
+- **THEN** that one takes the attempt again without a pause each time, and the pauses of the other alone grow
+
+#### Scenario: Answer held beside a duplicate that is shown
+- **WHEN** the tab of an attempt and its duplicate, both shown, hold an answer that the kernel could not take, and both send it again and again
+- **THEN** both pause before they take the attempt from each other, as without the answer, and it is saved once the kernel can take it
+
 ### Requirement: Gestures of the browser leave the attempt
 While an attempt is shown, the browser's Back, by its button or by a swipe from the edge of a phone, SHALL leave the candidate at the question on screen, with the tab and its entry token. A page pulled down at its top SHALL not load again.
 
@@ -411,6 +437,10 @@ The candidate interface SHALL keep its entry token for the browser tab only, so 
 #### Scenario: Answers in a tab that lost the attempt twice
 - **WHEN** a candidate opens the duplicate of their attempt's tab twice within a minute, closes it each time, and changes an answer in the first tab after each
 - **THEN** the first tab takes the attempt again both times and saves both answers, which the device then holds no more
+
+#### Scenario: Answer beside a duplicate that is shown
+- **WHEN** a candidate has the tab of their attempt and its duplicate in two windows, both shown, and changes an answer in the first, from which the duplicate has just taken the attempt
+- **THEN** the first window takes the attempt again and saves the answer, while the duplicate goes on waiting for a change
 
 #### Scenario: Attempt begun in a duplicate of the tab
 - **WHEN** a candidate duplicates the tab of the start page, and presses Start in one of the two
