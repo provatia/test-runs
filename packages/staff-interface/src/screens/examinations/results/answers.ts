@@ -261,8 +261,8 @@ function count(
 /**
  * Judges the questions of `answers`, by the first attempt of each candidate,
  * whose answers stand together, and says how many answers there are. The keys
- * in doubt are among `keysToCheck`, each by its item or, for whoever reads no
- * content, by its number.
+ * in doubt are among `keysToCheck`, each by its item or, before the close for
+ * whoever reads no content, by its number.
  */
 export function judge(
   answers: Iterable<GivenAnswer>,

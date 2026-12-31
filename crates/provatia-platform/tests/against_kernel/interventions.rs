@@ -728,7 +728,7 @@ async fn a_suspension_is_recorded_though_the_request_it_repeats_is_refused() {
 /// Has the invigilator's request at `path` below the examination answered
 /// with a failure, since what `held` holds back is lost: the request to the
 /// kernel, or its answer.
-async fn lose(published: &Published, path: &str, held: &Held) {
+pub(crate) async fn lose(published: &Published, path: &str, held: &Held) {
     let (answered, ()) = tokio::join!(published.act(path), async {
         held.arrived().await;
         held.refuse_once(json!({
@@ -743,7 +743,7 @@ async fn lose(published: &Published, path: &str, held: &Held) {
 /// wait for, so that no request for it is at work, and runs the queue's work,
 /// after which none is left. The kernel's activity trail then gives each a
 /// time 5 minutes later, as where the kernel's clock is so far ahead.
-async fn settle(published: &Published) {
+pub(crate) async fn settle(published: &Published) {
     let pool = &published.instance.database.pool;
     sqlx::query("UPDATE interventions SET asked_at = asked_at - interval '5 minutes'")
         .execute(pool)
@@ -840,6 +840,7 @@ async fn an_intervention_whose_records_were_lost_is_recorded_by_the_queue() {
 /// where they happened, beside a resumption recorded before them.
 ///
 /// platform/invigilation#Suspension whose answer is lost
+/// platform/events#Suspension recorded after the resumption
 #[tokio::test]
 async fn interventions_whose_kernel_answers_are_lost_are_recorded_by_the_queue() {
     let proxy = RecordingProxy::start().await;
@@ -863,6 +864,17 @@ async fn interventions_whose_kernel_answers_are_lost_are_recorded_by_the_queue()
             "{action}"
         );
     }
+    let recorded = ["attempt.resumed", "attempt.suspended", "attempt.terminated"];
+    assert_eq!(attempt_events(&published).await, recorded);
+    let asked: Vec<String> = sqlx::query_scalar(
+        "SELECT type FROM events
+         WHERE type IN ('attempt.suspended', 'attempt.resumed') AND state ? 'asked_at'
+         ORDER BY (state->>'asked_at')::timestamptz",
+    )
+    .fetch_all(&published.instance.database.pool)
+    .await
+    .expect("the events");
+    assert_eq!(asked, ["attempt.suspended", "attempt.resumed"]);
     assert_eq!(published.close().await.status(), StatusCode::OK);
     assert_eq!(
         reported(&published).await,

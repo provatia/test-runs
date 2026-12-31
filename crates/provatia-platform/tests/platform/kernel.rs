@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use axum::body::Body;
-use axum::extract::RawQuery;
+use axum::extract::{Path, RawQuery};
 use axum::response::Response;
 use axum::routing::{any, delete, get, post};
 use axum::{Json, Router};
@@ -724,14 +724,13 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
     }
 }
 
-/// A package can bring a test and an item of more than the 2 MiB the kernel
-/// takes of a document alone, such as an item that holds its pictures, or one
-/// that declares thousands of outcomes. The kernel has no item to give here:
-/// none is asked for.
+/// The longest responses, to an item that declares thousands of outcomes, in a
+/// test of the longest document. No length of the item's document matters: the
+/// kernel refuses it here, and the response is to mark without it.
 ///
 /// platform/operations#Long responses to a long item
 #[tokio::test]
-async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
+async fn the_longest_responses_item_and_test_leave_a_response_to_mark() {
     let revoked = delete(async || StatusCode::NO_CONTENT);
     let result = async || {
         let essay = json!({
@@ -759,6 +758,15 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
             json!({ "title": "Red planet, essay", "outcomes": outcomes }),
         ))
     };
+    let test = r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
+      <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
+        <qti-assessment-section identifier="S" title="Planets" visible="true">
+          <qti-assessment-item-ref identifier="ESSAY" href="essay.xml"/>
+        </qti-assessment-section>
+      </qti-test-part>
+    </qti-assessment-test>"#;
+    // The kernel stores documents of at most 2 MiB.
+    let test = test.to_owned() + &" ".repeat(2 * 1024 * 1024 - test.len());
     let app = Router::new()
         .route(
             &format!("/v1/attempts/{ATTEMPT}/candidate-session-tokens"),
@@ -767,7 +775,13 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
         .route(&format!("/v1/attempts/{ATTEMPT}/result"), get(result))
         .route(
             "/v1/content/{content}/versions/1",
-            get(async || " ".repeat(2 * 1024 * 1024 + 1)),
+            get(async move |Path(content): Path<String>| {
+                if content == ITEM {
+                    Err(StatusCode::NOT_FOUND)
+                } else {
+                    Ok(test.clone())
+                }
+            }),
         )
         .route(
             "/v1/content/{content}/versions/1/description",
@@ -781,7 +795,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
             .fetch_one(&instance.database.pool)
             .await
             .expect("a response to mark");
-    assert_eq!(held, ("Red planet, essay".to_owned(), None));
+    assert_eq!(held, ("Red planet, essay".to_owned(), Some(1)));
 }
 
 /// A kernel that has done two deletions of content, and answers what it is

@@ -7,7 +7,7 @@
 //! ([`missing`]).
 //!
 //! Every word is the platform's, in the language the browser names, and the
-//! two dates in the time zone it names (`request.rs`, `strings.rs`); the
+//! dates in the time zone it names (`request.rs`, `strings.rs`); the
 //! values, the number, and the addresses come from the report. A run drawn
 //! right to left holds its text in logical order as its replacement text
 //! (14.9.4), which is what a reader extracts and speaks.
@@ -77,6 +77,8 @@ const SHRINK: f32 = 0.85;
 #[derive(Debug)]
 pub(crate) struct Report<'a> {
     pub(crate) number: &'a str,
+    /// The number of the report it took the place of, if any.
+    pub(crate) replaces: Option<&'a str>,
     pub(crate) held: &'a Held,
     /// The address of its lookup page.
     pub(crate) page: &'a str,
@@ -219,6 +221,10 @@ fn compose(fonts: &ReportFonts, report: &Report<'_>, request: &Printed, scale: f
         &format!("{}: {}", strings.number, grouped(report.number)),
         SUBHEADING,
     );
+    if let Some((replaced, day)) = report.replaces.zip(request.replaced_on.as_deref()) {
+        let said = (strings.replaces.replace("{number}", &grouped(replaced))).replace("{day}", day);
+        page.text(Role::Paragraph, &said, BODY);
+    }
     page.table(vec![
         (
             strings.organization,

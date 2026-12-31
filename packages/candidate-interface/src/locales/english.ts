@@ -198,6 +198,7 @@ export const ENGLISH = {
     /** Heads one of several results, that of the attempt completed at `time`. */
     heading: (time: string) => `Your result of ${time}`,
     completedAt: (time: string) => `Completed on ${time}`,
+    corrected: (time: string) => `This result was corrected on ${time}.`,
     /** In the place of a value that rests on a score still awaited. */
     awaitsMark: "Awaiting a mark",
     awaitingMarks:
