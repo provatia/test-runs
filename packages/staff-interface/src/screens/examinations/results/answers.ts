@@ -69,7 +69,7 @@ export interface JudgedQuestion {
   readonly doubt?: Doubt;
 }
 
-/** The answers known to be right or wrong at least for a doubt about a question. */
+/** The answers known to be right or wrong at least for a question to be hard or easy. */
 const MIN_JUDGED = 30;
 
 /** The shares of right answers beyond which a question is hard or easy. */
@@ -189,11 +189,14 @@ class Tally {
 
   /** What is to be looked at, the gravest first. */
   get doubt(): Doubt | undefined {
-    if (this.judged < MIN_JUDGED || this.isAnnulled) {
+    if (this.isAnnulled) {
       return undefined;
     }
     if (this.isKeyDoubted) {
       return "key";
+    }
+    if (this.judged < MIN_JUDGED) {
+      return undefined;
     }
     const share = this.right / this.judged;
     return share < HARD ? "hard" : share > EASY ? "easy" : undefined;
@@ -261,8 +264,8 @@ function count(
 /**
  * Judges the questions of `answers`, by the first attempt of each candidate,
  * whose answers stand together, and says how many answers there are. The keys
- * in doubt are among `keysToCheck`, each by its item or, for whoever reads no
- * content, by its number.
+ * in doubt are among `keysToCheck`, each by its item or, before the close for
+ * whoever reads no content, by its number.
  */
 export function judge(
   answers: Iterable<GivenAnswer>,

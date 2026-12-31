@@ -372,6 +372,8 @@ export class ScriptedKernel {
    * attempt carries; none for a delivery without an end.
    */
   untilDeliveryEnd: number | undefined;
+  /** Whether that end comes before the attempt's time limits can end it. */
+  deliveryEndComesFirst = true;
   /**
    * The seconds left of the breaks the candidate is granted, or `undefined`
    * where they are granted none.
@@ -409,6 +411,8 @@ export class ScriptedKernel {
   #position = FIRST_ITEM;
   #positionChange: PositionChange = "started";
   #isSuspended = false;
+  /** Until when a suspended attempt takes a change, by the device's clock. */
+  #takesChangesUntil = 0;
   /** The break the candidate is on. */
   #break: SaveId | undefined;
   #isAwaitingStage = false;
@@ -494,7 +498,7 @@ export class ScriptedKernel {
         title: "Service Unavailable",
         status: 503,
         code: "temporarily_unavailable",
-        detail: "the database did not answer in time",
+        detail: "the database was unavailable",
       });
       response.headers.set("Retry-After", unavailable.retryAfter);
       return response;
@@ -665,14 +669,16 @@ export class ScriptedKernel {
   }
 
   /**
-   * Has a client suspend an open attempt: the waiting requests open report it,
-   * and every other request of the candidate is refused until
-   * {@link ScriptedKernel.resume}. It takes a break of the candidate over.
+   * Has a client suspend an open attempt, `secondsAgo`: the waiting requests
+   * open report it, and every other request of the candidate is refused until
+   * {@link ScriptedKernel.resume}, but for a change to an item within 90 seconds
+   * of the suspension. It takes a break of the candidate over.
    */
-  suspend(): void {
+  suspend(secondsAgo = 0): void {
     if (this.state === "in_progress" || this.isOnBreak) {
       this.#break = undefined;
       this.#isSuspended = true;
+      this.#takesChangesUntil = Date.now() + (90 - secondsAgo) * 1000;
       this.#advance();
     }
   }
@@ -853,7 +859,10 @@ export class ScriptedKernel {
       time_warning_minutes: this.timeWarningMinutes,
       ...(this.completed || this.untilDeliveryEnd === undefined
         ? {}
-        : { seconds_until_delivery_end: this.untilDeliveryEnd }),
+        : {
+            seconds_until_delivery_end: this.untilDeliveryEnd,
+            delivery_end_comes_first: this.deliveryEndComesFirst,
+          }),
       ...(this.completed || this.secondsOfBreaks === undefined
         ? {}
         : {
@@ -886,6 +895,7 @@ export class ScriptedKernel {
       this.breaks.push(save);
       this.#break = save;
       this.#isSuspended = true;
+      this.#takesChangesUntil = 0;
       this.#advance();
     }
     return this.#acknowledge(jsonResponse(this.#status()));
@@ -1000,7 +1010,7 @@ export class ScriptedKernel {
    */
   #submit(item: ItemKey, { save, revision }: SubmitItem): Response {
     if (!this.submissions.has(save)) {
-      const problem = this.#refusal(item, revision);
+      const problem = this.#halt ?? this.#refusal(item, revision);
       if (problem !== undefined) {
         return problemResponse(problem);
       }
@@ -1014,13 +1024,10 @@ export class ScriptedKernel {
 
   /**
    * The refusal of a change to `item` that states `revision`, in the kernel's
-   * order: where the attempt is not in progress, the revision is another than
-   * the item's, or the item is open no more.
+   * order: where the revision is another than the item's, or the item is open
+   * no more.
    */
   #refusal(item: ItemKey, revision: number): Problem | undefined {
-    if (this.#halt !== undefined) {
-      return this.#halt;
-    }
     const kept = this.#kept(item);
     if (revision !== kept.revision) {
       return {
@@ -1310,7 +1317,12 @@ export class ScriptedKernel {
     }
     const kept = this.#kept(item);
     if (!kept.saves.has(request.save)) {
-      const problem = this.#refusal(item, request.revision) ?? this.refusal;
+      const isGivenBefore =
+        this.state === "suspended" && Date.now() <= this.#takesChangesUntil;
+      const problem =
+        (isGivenBefore ? undefined : this.#halt) ??
+        this.#refusal(item, request.revision) ??
+        this.refusal;
       if (problem !== undefined) {
         return problemResponse(problem);
       }

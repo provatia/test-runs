@@ -140,7 +140,11 @@ export async function moveCursor(
   keys: string,
 ): Promise<void> {
   text.focus();
-  await drawn();
+  // So long after the focus the editor puts its own cursor back, if that of
+  // the page stands where the focus put it: at the start, where `{Home}` leads.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 20);
+  });
   let said = selected();
   const note = () => {
     said = selected();
@@ -237,11 +241,20 @@ export async function cellsOf(
   return rows.map(({ cells }) => cells);
 }
 
-/** A refusal by the API with `status` and `code`, which names `fields`. */
+/** The text of the link in `host` to `path`, if it holds one. */
+export function linkTo(host: Element, path: string): string | undefined {
+  return host.querySelector(`a[href="${path}"]`)?.textContent;
+}
+
+/**
+ * A refusal by the API with `status` and `code`, which names `fields`, and
+ * `attempts` where it is for some.
+ */
 export function refused(
   status: number,
   code: string,
   fields: readonly string[] = [],
+  attempts?: readonly string[],
 ): Response {
   const detail = "refused";
   return Response.json(
@@ -250,6 +263,7 @@ export function refused(
       code,
       detail,
       errors: fields.map((field) => ({ field, detail })),
+      attempts,
     },
     { status, headers: { "Content-Type": "application/problem+json" } },
   );

@@ -48,8 +48,19 @@ The player SHALL make every standard interaction and every control of its own op
 - **WHEN** a candidate reaches by the keyboard a hotspot as large as its picture, of which a stylesheet of the content shows the middle, by `object-fit: cover`, in a box that is wider
 - **THEN** the ring around the hotspot shows past the edges that the picture has in common with its box, and nothing of it lies over the text above
 
+### Requirement: Options of a question that takes no answer
+While a question takes no answer, as once it is closed or in a review, the player SHALL keep each choice that a candidate selects in the order of focus, and SHALL expose it to assistive technology as unavailable, a radio button as well as a checkbox. The words of the choices SHALL keep the look they had.
+
+#### Scenario: Options of a closed question
+- **WHEN** a screen reader user moves through the radio buttons, or the checkboxes, of a question that takes no more answers
+- **THEN** each is announced with its state and as unavailable, and neither the space bar nor an arrow key changes the answer
+
+#### Scenario: Look of a closed question
+- **WHEN** a candidate comes back to a closed question in which they judged a statement as true, in a table or on a phone
+- **THEN** "True" and "False", and the mark of the answer they gave, have the colours that they had while the question took answers
+
 ### Requirement: Arrival at a question
-Whenever the player shows another question, or the same one again after a page of its own, it SHALL move the focus to the region of the question, whose first words are the question's number, once the region shows all of the question, since a screen reader says what is there as the focus comes. The name of the region SHALL be the same at every question. Where the candidate has moved the focus elsewhere meanwhile, the player SHALL leave it there.
+Whenever the player shows another question, or the same one again after a page of its own, it SHALL move the focus to the region of the question, whose first words are the question's number, once the region shows all of the question, and anew where the region has it, since a screen reader says what is there as the focus comes. The name of the region SHALL be the same at every question. Where the candidate has moved the focus elsewhere meanwhile, the player SHALL leave it there.
 
 #### Scenario: Question whose code still loads
 - **WHEN** a screen reader user presses Next, and the next question is the first of the attempt that asks for a file
@@ -62,6 +73,10 @@ Whenever the player shows another question, or the same one again after a page o
 #### Scenario: Candidate faster than the code of a question
 - **WHEN** a candidate presses Next, and goes to the list of questions before the words of the next question are there
 - **THEN** the focus stays on the control that opens the list
+
+#### Scenario: Question that the time brings to the region with the focus
+- **WHEN** a candidate reads a question without moving the focus from its region, and its time ends in a linear part
+- **THEN** the focus leaves the region and comes to it again once the next question is there
 
 ### Requirement: Letters of the other alphabets of mathematics
 In content in English or Indonesian, the name of a control, a message, and read-aloud SHALL call a letter of a bold, script, fraktur, or double-struck alphabet of mathematics by its alphabet, as "bold v" or "v tebal", so that the 𝐯 of a vector is told from its length v.
@@ -124,6 +139,13 @@ As a candidate moves a choice of an order interaction, or adds one to the order,
 - **WHEN** a candidate presses Enter on "Up" of "Venus", the third of three choices in an order interaction
 - **THEN** a status says "Venus, 2 of 3"
 
+### Requirement: Cursor over a picture heard
+As the candidate moves the cursor over the image of a question by the keyboard, a screen reader SHALL hear where it is against the width and the height of the image, and, where points are placed, that one is placed or removed.
+
+#### Scenario: Cursor over a picture
+- **WHEN** a candidate moves the cursor by the keyboard to 200 across and 149 down on an image of 400 by 300 units, and then presses Enter twice
+- **THEN** a screen reader hears "200 of 400 across, 149 of 300 down.", that a point is placed, and that it is removed
+
 ### Requirement: A key held down
 A choice, a hotspot, a gap, and an image that takes points SHALL answer Enter or the space bar once, however long the key is held down, so that a hand slow to let go does not take back what it chose.
 
@@ -179,11 +201,19 @@ Where a press has the player move the focus, as "A key pressed twice" says, lead
 - **THEN** the media plays from its start, and two plays are counted
 
 ### Requirement: Name of a gap
-Where an item holds several gaps, typed or chosen from a list, the player SHALL name each that its content does not name by its place among all of them, in the player's language.
+Where an item holds several gaps, typed, chosen from a list, or filled with a choice, the player SHALL name each that its content does not name by its place among all of them, in the player's language, and one filled with a choice by that choice too, or as empty. A choice that takes out another as it fills a gap SHALL have a screen reader hear which.
 
 #### Scenario: Several gaps without a name
 - **WHEN** a screen reader user moves to the second of four gaps, which its content does not name
 - **THEN** it is announced as "Answer 2 of 4", or "Jawaban 2 dari 4" where the player's language is Indonesian
+
+#### Scenario: Gap filled with a choice
+- **WHEN** "Phobos" fills the second of two gaps of a gap match, and a screen reader user moves to that gap
+- **THEN** it is announced as "Answer 2 of 2 Phobos", and the button of the choice as "Phobos"
+
+#### Scenario: Choice taken out by another
+- **WHEN** "Phobos" is placed in the second gap of a gap match that takes one choice, whose first gap holds "Deimos"
+- **THEN** a screen reader hears that "Deimos" was taken out
 
 ### Requirement: Question with a background of its own
 Where a stylesheet of the content gives a question a background and a colour of text, the player SHALL keep the text of its controls and messages at a contrast of at least 4.5:1 with what lies beneath it, in every variant of the theme (WCAG 2.2 success criterion 1.4.3), and that of an unavailable control at one of at least 3:1. It SHALL keep the ring around what the keyboard is on at a contrast of at least 3:1 with a band that lies beside it, whatever the background (success criterion 1.4.11).
@@ -552,6 +582,10 @@ Read-aloud is active while `spoken` is active with the `reading-type` `computer-
 #### Scenario: Spoken through the screen reader
 - **WHEN** the PNP document activates `spoken` with no `reading-type`
 - **THEN** the player offers no read-aloud control and passes no text to speech synthesis
+
+#### Scenario: Screen reader offered as an option
+- **WHEN** the PNP document offers `spoken` with no `reading-type` as an option, and the candidate turns on "Start recordings myself"
+- **THEN** the recordings of the questions they reach from then on wait, as "Recordings that wait for a screen reader" of `specs/player/rendering` states
 
 ### Requirement: Voice for the language read aloud
 Where the device lists voices and none in the language of a text, read-aloud SHALL NOT have the text read by a voice of another, and SHALL say beside its control that the device has no voice for that language, by its name in the language of the interface, and to tell whoever gave the test. It SHALL say so too where speech synthesis reports that it has no voice, and SHALL go on with the texts it has a voice for.

@@ -1,4 +1,5 @@
 import type { Breaks } from "@provatia/attempt-controller";
+import type { ItemKey } from "@provatia/kernel-client";
 import { pressEnterAt } from "@provatia/browser-testing/keys";
 import { afterEach, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -97,6 +98,50 @@ test("a break asked for can be taken back after its second also where the contro
   expect(offered(control)).toEqual(["Cancel the break", true]);
 });
 
+/** player/shell#Break asked for that a pause came before */
+test.each([
+  {
+    until: "asks again",
+    goOn: (control: ProvatiaBreakControl) => {
+      control.breaks = { ...TEN_MINUTES, state: "asked_for" };
+    },
+  },
+  {
+    until: "leaves the question",
+    goOn: (control: ProvatiaBreakControl) => {
+      control.position = "I2" as ItemKey;
+    },
+  },
+])(
+  "that a break asked for did not start for a pause is said until the candidate $until, and nothing of one that they cancelled",
+  async ({ goOn }) => {
+    const { control } = await placeControl({
+      ...TEN_MINUTES,
+      state: "asked_for",
+    });
+    const status = partOf(control, '[role="status"]', "status");
+    const told = () => status.textContent.trim();
+    control.breaks = TEN_MINUTES;
+    await control.updateComplete;
+    expect(told()).toBe("");
+
+    control.breaks = { ...TEN_MINUTES, state: "asked_for" };
+    await control.updateComplete;
+    control.breaks = TEN_MINUTES;
+    control.isPaused = true;
+    await control.updateComplete;
+    control.isPaused = false;
+    await control.updateComplete;
+    expect(told()).toBe(
+      "Your break did not start, because the test was paused first. After the pause, you can ask for it again.",
+    );
+    expect(offered(control)).toEqual(["Take a break", true]);
+    goOn(control);
+    await control.updateComplete;
+    expect(told()).toBe("");
+  },
+);
+
 test("once the time of breaks is used up, the control says so and asks for none", async () => {
   const { control, asked } = await placeControl({
     state: "none",
@@ -184,6 +229,7 @@ async function placeScreen(
     breaks: { state: "running", secondsLeft: 540 },
     timers: [],
     untilDeliveryEnd: undefined,
+    deliveryEndComesFirst: false,
     isConnected: true,
     ...snapshot,
   };
@@ -203,7 +249,10 @@ function shown(screen: ProvatiaBreak): string[] {
 }
 
 test("on a break, the screen says that the time stands still, with the time left of the breaks and until the delivery's end", async () => {
-  const screen = await placeScreen({ untilDeliveryEnd: 3600 });
+  const screen = await placeScreen({
+    untilDeliveryEnd: 3600,
+    deliveryEndComesFirst: true,
+  });
   expect(shown(screen)).toEqual([
     "You are on a break. Your time stands still.",
     "09:00 of break time left",
@@ -220,17 +269,20 @@ test("on a break, the screen says that the time stands still, with the time left
   ]);
 });
 
-test("a break without a limit in a delivery without an end shows no time", async () => {
-  expect(
-    shown(
-      await placeScreen({
-        breaks: { state: "running", secondsLeft: undefined },
-      }),
-    ),
-  ).toEqual([
-    "You are on a break. Your time stands still.",
-    "Go on with the test",
-  ]);
+test("a break without a limit shows no time in a delivery without an end, or with one that nobody comes to", async () => {
+  for (const untilDeliveryEnd of [undefined, 3600]) {
+    expect(
+      shown(
+        await placeScreen({
+          breaks: { state: "running", secondsLeft: undefined },
+          untilDeliveryEnd,
+        }),
+      ),
+    ).toEqual([
+      "You are on a break. Your time stands still.",
+      "Go on with the test",
+    ]);
+  }
 });
 
 test("the last minute is told in the status region from 60 seconds, once, and no time is", async () => {
@@ -243,6 +295,7 @@ test("the last minute is told in the status region from 60 seconds, once, and no
   screen.snapshot = {
     timers: [],
     untilDeliveryEnd: undefined,
+    deliveryEndComesFirst: false,
     isConnected: true,
     breaks: { state: "running", secondsLeft: 60 },
   };
@@ -275,6 +328,7 @@ test("a break that has ended is told in the heading, which is in the status regi
       { unit: "test", identifier: "T", seconds: 725, running: true },
     ],
     untilDeliveryEnd: 3600,
+    deliveryEndComesFirst: false,
     isConnected: true,
   };
   await screen.updateComplete;
@@ -333,8 +387,28 @@ test("a limit reached without a connection is told as the end of the break, with
   ]);
 });
 
-test("the screen takes the focus at its heading", async () => {
-  const screen = await placeScreen({});
+/** player/shell#Time left of a break heard */
+test("the screen takes the focus at its heading, which the time left of the breaks describes while there is one", async () => {
+  const screen = await placeScreen({
+    breaks: { state: "running", secondsLeft: 40 },
+  });
   screen.focus();
-  expect(screen.shadowRoot?.activeElement?.localName).toBe("h2");
+  const heading = screen.shadowRoot?.activeElement;
+  expect(heading?.localName).toBe("h2");
+  const described = () => {
+    const id = heading?.getAttribute("aria-describedby");
+    return id === null || id === undefined
+      ? undefined
+      : screen.shadowRoot?.getElementById(id)?.textContent.trim();
+  };
+  expect(described()).toBe("00:40 of break time left");
+  const { snapshot } = screen;
+  for (const breaks of [
+    { state: "running", secondsLeft: undefined },
+    { state: "none", secondsLeft: 0 },
+  ] as const) {
+    screen.snapshot = snapshot && { ...snapshot, breaks };
+    await screen.updateComplete;
+    expect(described()).toBeUndefined();
+  }
 });

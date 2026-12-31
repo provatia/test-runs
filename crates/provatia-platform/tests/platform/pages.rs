@@ -63,17 +63,23 @@ async fn the_candidate_interface_is_served_under_candidate_with_the_pages_policy
  {
     let instance = Instance::start(KERNEL).await;
 
-    for path in ["/candidate", "/candidate/"] {
-        let response = get(&instance, path).await;
-        assert_eq!(
-            response.headers()["permissions-policy"],
-            "microphone=(self), camera=()",
-            "{path}"
-        );
-        assert!(is_page_of(response, "candidate").await, "{path}");
-    }
+    let response = get(&instance, "/candidate/").await;
+    assert_eq!(
+        response.headers()["permissions-policy"],
+        "microphone=(self), camera=()"
+    );
+    assert!(is_page_of(response, "candidate").await);
     let staff = get(&instance, "/").await;
     assert!(staff.headers().get("permissions-policy").is_none());
+}
+
+/// platform/candidate-interface#Address typed without its last slash
+#[tokio::test]
+async fn the_address_of_the_candidate_interface_without_its_last_slash_leads_to_the_one_with_it() {
+    let instance = Instance::start(KERNEL).await;
+    let response = get(&instance, "/candidate").await;
+    assert_eq!(response.url().path(), "/candidate/");
+    assert!(is_page_of(response, "candidate").await);
 }
 
 /// platform/score-reports#Lookup page without a number

@@ -2,8 +2,8 @@
 //! the API's, with the version of the form, which a later release reads to tell
 //! an older form apart.
 
+use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::binding::to_json;
 use provatia_qti::{Cardinality, Identifier, OutcomeDeclaration};
@@ -13,8 +13,8 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::{
-    AttemptResult, ItemProcessing, ItemResult, OutcomeScore, ResultStatus, RevisionChange,
-    RevisionReason,
+    AttemptResult, ItemInAnnulment, ItemProcessing, ItemResult, OutcomeScore, RescoringTakenIn,
+    ResultStatus, RevisionChange, RevisionReason, entity_tag,
 };
 use crate::api::problem::ApiError;
 use crate::attempts::recorded;
@@ -67,6 +67,12 @@ impl Recorded {
                 Entry::Occupied(_) | Entry::Vacant(_) => {}
             }
         }
+        // An item that stays annulled owes its points to what annulled it first.
+        for (item, rescoring) in &current.content.annulled_items {
+            if let Some(annulled) = self.content.annulled_items.get_mut(item) {
+                *annulled = *rescoring;
+            }
+        }
         current.content.change = None;
         !self.items.is_empty() || self.content != current.content
     }
@@ -99,10 +105,12 @@ pub(super) fn presented_items(
 }
 
 /// What scoring gave of `attempt`, completed: of the items at the plan indexes
-/// `presented` marks, and of the others it was given.
+/// `presented` marks, and of the others it was given; `annulled` are the items
+/// annulled, each with the number of the rescoring that annulled it.
 pub(super) fn recorded_of(
     attempt: &AttemptSession,
     presented: &[bool],
+    annulled: BTreeMap<ItemId, i32>,
 ) -> Result<Recorded, ApiError> {
     let declarations: BTreeMap<&Identifier, &OutcomeDeclaration> = attempt
         .record
@@ -144,7 +152,7 @@ pub(super) fn recorded_of(
         .cloned()
         .collect();
     let outcome_processing_stopped = attempt.session.outcome_processing_stopped();
-    // An outcome may rest on a lost answer of an item that awaits nothing.
+    // An outcome may rest on the lost answer of an item that awaits nothing.
     let mut pending = !unsettled_outcomes.is_empty() || outcome_processing_stopped;
     let given = attempt.session.question_numbers(&attempt.record.content);
     let mut items = Scorings::new();
@@ -189,7 +197,10 @@ pub(super) fn recorded_of(
             outdated_outcomes,
             outcome_processing_stopped,
             sections_cut_short: attempt.record.sections_cut_short.clone(),
-            annulled_items: attempt.annulled_items(),
+            annulled_items: annulled
+                .into_iter()
+                .map(|(item, rescoring)| (item.uuid(), rescoring))
+                .collect(),
         },
         items,
     })
@@ -222,10 +233,10 @@ pub(super) struct StoredContent {
     /// when none was.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     sections_cut_short: Vec<Identifier>,
-    /// The items annulled whose points the candidate has, absent when none
-    /// is.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub(super) annulled_items: BTreeSet<Uuid>,
+    /// The items annulled whose points the candidate has, each with the number
+    /// of the rescoring that annulled it, absent when none is.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    annulled_items: BTreeMap<Uuid, i32>,
 }
 
 /// What a revision after the first changed, as stored.
@@ -239,14 +250,8 @@ pub(super) enum StoredChange {
         explanation: Option<String>,
         scores: Vec<StoredScore>,
     },
-    /// The item versions a rescoring re-evaluated the item sessions against,
-    /// and the version of the test whose scoring the test, absent where that
-    /// stayed.
-    Rescoring {
-        replacements: Vec<StoredVersion>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        test_version: Option<i32>,
-    },
+    /// The rescorings that put a version in place, in order.
+    Rescoring { rescorings: Vec<StoredRescoring> },
     /// The outcomes answered to the last report of the adaptive section.
     LastReport { section: Identifier },
 }
@@ -263,15 +268,8 @@ impl From<StoredChange> for RevisionChange {
                 explanation,
                 scores: scores.into_iter().map(OutcomeScore::from).collect(),
             },
-            StoredChange::Rescoring {
-                replacements,
-                test_version,
-            } => Self::Rescoring {
-                test_version,
-                replacements: replacements
-                    .into_iter()
-                    .map(|stored| ItemVersion::new(ItemId::from(stored.item), stored.version))
-                    .collect(),
+            StoredChange::Rescoring { rescorings } => Self::Rescoring {
+                rescorings: rescorings.into_iter().map(RescoringTakenIn::from).collect(),
             },
             StoredChange::LastReport { section } => Self::LastReport { section },
         }
@@ -298,11 +296,34 @@ impl From<StoredScore> for OutcomeScore {
     }
 }
 
+/// The versions that a rescoring put in place, as stored, by its number.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub(in crate::attempts) struct StoredRescoring {
+    pub(in crate::attempts) number: i32,
+    pub(in crate::attempts) replacements: Vec<StoredVersion>,
+    /// Absent where it put no version of the test in place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(in crate::attempts) test_version: Option<i32>,
+}
+
+impl From<StoredRescoring> for RescoringTakenIn {
+    fn from(stored: StoredRescoring) -> Self {
+        let versions = stored.replacements.into_iter();
+        Self {
+            number: stored.number,
+            replacements: versions
+                .map(|stored| ItemVersion::new(ItemId::from(stored.item), stored.version))
+                .collect(),
+            test_version: stored.test_version,
+        }
+    }
+}
+
 /// A version of an item, as stored.
-#[derive(PartialEq, Serialize, Deserialize)]
-pub(super) struct StoredVersion {
-    pub(super) item: Uuid,
-    pub(super) version: i32,
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub(in crate::attempts) struct StoredVersion {
+    pub(in crate::attempts) item: Uuid,
+    pub(in crate::attempts) version: i32,
 }
 
 /// What the candidate did at one item presented, as stored, which nothing
@@ -432,6 +453,7 @@ impl ResultRow {
             .transpose()?;
         let (items, unopened_items) = items.unzip();
         Ok(AttemptResult {
+            etag: entity_tag(self.attempt, self.revision),
             id: self.id,
             attempt: self.attempt,
             delivery: self.delivery,
@@ -455,7 +477,10 @@ impl ResultRow {
             annulled_items: content
                 .annulled_items
                 .into_iter()
-                .map(ItemId::from)
+                .map(|(item, rescoring)| ItemInAnnulment {
+                    item: ItemId::from(item),
+                    rescoring,
+                })
                 .collect(),
             completed_at: self.completed_at,
         })
@@ -488,7 +513,7 @@ mod tests {
             outdated_outcomes: Vec::new(),
             outcome_processing_stopped: true,
             sections_cut_short: vec![Identifier::from_static("S2")],
-            annulled_items: BTreeSet::new(),
+            annulled_items: BTreeMap::from([(Uuid::from_u128(1), 2)]),
         };
         let presented = vec![StoredItem {
             key: "I1[2]".to_owned(),
@@ -531,7 +556,8 @@ mod tests {
             "scored_test_version": 5,
             "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } },
             "outcome_processing_stopped": true,
-            "sections_cut_short": ["S2"]
+            "sections_cut_short": ["S2"],
+            "annulled_items": { "00000000-0000-0000-0000-000000000001": 2 }
         });
         let stored_presented = json!([{
             "key": "I1[2]",
@@ -564,6 +590,28 @@ mod tests {
                 stored
             );
         }
+    }
+
+    /// kernel/results#Annulment taken back and made again
+    #[test]
+    fn an_item_that_stays_annulled_is_laid_to_the_rescoring_that_annulled_it_first() {
+        let annulled_by = |rescoring: i32| {
+            let content = json!({
+                "version": 1, "scored_test_version": 1, "test_outcomes": {},
+                "annulled_items": { "00000000-0000-0000-0000-000000000001": rescoring },
+            });
+            Recorded {
+                status: ResultStatus::Final,
+                content: serde_json::from_value(content).expect("the stored form reads"),
+                items: Scorings::new(),
+            }
+        };
+        let mut recorded = annulled_by(4);
+
+        let is_changed = recorded.keep_changes_from(annulled_by(2));
+
+        assert!(!is_changed);
+        assert!(recorded.content == annulled_by(2).content);
     }
 
     #[test]
@@ -601,18 +649,30 @@ mod tests {
     }
 
     #[test]
-    fn a_rescoring_is_stored_with_the_versions_it_applied() {
-        let change = RevisedBy::Rescoring {
-            items: vec![(ItemId::from(Uuid::from_u128(1)), 2)],
+    fn a_rescoring_is_stored_with_the_versions_it_put_in_place() {
+        let item = Uuid::from_u128(1);
+        let rescoring = StoredRescoring {
+            number: 4,
+            replacements: vec![StoredVersion { item, version: 2 }],
             test_version: Some(3),
+        };
+        let change = RevisedBy::Rescoring {
+            rescorings: vec![rescoring],
         };
         assert_eq!(change.reason(), RevisionReason::Rescored);
         assert_eq!(
             serde_json::to_value(change.stored()).expect("the change serialises"),
             json!({
                 "kind": "rescoring",
-                "replacements": [{ "item": "00000000-0000-0000-0000-000000000001", "version": 2 }],
-                "test_version": 3
+                "rescorings": [
+                    {
+                        "number": 4,
+                        "replacements": [
+                            { "item": "00000000-0000-0000-0000-000000000001", "version": 2 }
+                        ],
+                        "test_version": 3
+                    }
+                ]
             })
         );
     }

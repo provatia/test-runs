@@ -16,7 +16,7 @@ CREATE TABLE assemblies (
     qti_identifier    text    NOT NULL,
     assembly          jsonb   NOT NULL,
     paper_points      jsonb,
-    topic_identifiers jsonb   NOT NULL DEFAULT '{}',
+    topic_identifiers jsonb   NOT NULL,
     PRIMARY KEY (organization_id, test_id, version)
 );
 
@@ -102,6 +102,8 @@ GRANT SELECT, INSERT, UPDATE (ended_at), DELETE ON previews
 CREATE TABLE content_deletions (
     organization_id uuid        NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     content_id      text        NOT NULL,
+    -- What its record names, once the kernel holds it no more.
+    qti_identifier  text        NOT NULL,
     actor           text        NOT NULL CHECK (actor IN ('staff_member', 'platform_credential')),
     actor_id        uuid        NOT NULL,
     asked_at        timestamptz NOT NULL,
@@ -110,4 +112,4 @@ CREATE TABLE content_deletions (
 
 CALL provatia_isolate('content_deletions');
 
-GRANT SELECT, INSERT, UPDATE (actor, actor_id, asked_at), DELETE ON content_deletions TO provatia_platform_organization;
+GRANT SELECT, INSERT, UPDATE (qti_identifier, actor, actor_id, asked_at), DELETE ON content_deletions TO provatia_platform_organization;

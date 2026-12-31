@@ -114,7 +114,7 @@ async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_stan
         json!({
             "waiting": 1, "waiting_to_go_on": 0, "suspended": 1, "on_break": 0, "cut_off": 0, "awaiting_engine": 0, "writing": 28,
             "not_started": 0, "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0, "may_start_again": 0, "withdrawn": 0,
-            "examination_suspended": false,
+            "examination_suspended": false, "cut_short": 0,
             "longest_remaining_seconds": counts["longest_remaining_seconds"],
             "timed_units": ["timed"],
         })
@@ -315,6 +315,12 @@ async fn nobody_has_more_time_left_than_until_the_end_of_the_examination() {
         let listed = read("observation").await["data"][0]["attempt"].clone();
         let alone = read(&format!("entries/{entry}/observation")).await["attempt"].clone();
         let counts = read("observation/counts").await;
+        // A test without a time limit loses none at the end.
+        let cut_short = [&listed, &alone, &counts].map(|read| &read["cut_short"]);
+        assert_eq!(
+            json!(cut_short),
+            json!([limited, limited, i64::from(limited)])
+        );
 
         let mut times = vec![
             &listed["seconds_left"],
@@ -356,7 +362,7 @@ async fn an_entry_admitted_and_not_started_is_not_counted_as_writing() {
             "waiting": 1, "waiting_to_go_on": 0, "suspended": 0, "on_break": 0, "cut_off": 0, "awaiting_engine": 0, "writing": 0, "not_started": 1,
             "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0,
             "may_start_again": 0, "withdrawn": 0, "examination_suspended": false,
-            "timed_units": [],
+            "cut_short": 0, "timed_units": [],
         })
     );
 }

@@ -205,6 +205,13 @@ export async function resumeAttempt(attempt: string): Promise<void> {
   await manage("POST", `/v1/attempts/${attempt}/resumption`);
 }
 
+/** Gives back the break that the suspension of `attempt` took over. */
+export async function giveBreakBack(attempt: string): Promise<void> {
+  await manage("POST", `/v1/attempts/${attempt}/resumption`, {
+    keeps_break: true,
+  });
+}
+
 /** Terminates `attempt`, which completes it, as a proctor does. */
 export async function terminateAttempt(attempt: string): Promise<void> {
   await manage("POST", `/v1/attempts/${attempt}/termination`);

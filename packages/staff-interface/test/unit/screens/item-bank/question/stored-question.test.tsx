@@ -1,5 +1,6 @@
-import "@provatia/tokens/tokens.css";
 /** The page of a question the item bank holds, and its change. */
+import "@provatia/tokens/tokens.css";
+
 import type { AnnulmentOfQuestion, Scope } from "@provatia/platform-client";
 import { ENGLISH as PLAYER } from "@provatia/player-components/locales";
 import { expect, test } from "vitest";
@@ -14,6 +15,7 @@ import {
   buttonOf,
   drawn,
   keptDrafts,
+  linkTo,
   notEditable,
   press,
   refused,
@@ -680,10 +682,6 @@ async function openHeld(
   return host;
 }
 
-/** The text of the link in `host` to `path`, if it holds one. */
-const linkTo = (host: Element, path: string) =>
-  host.querySelector(`a[href="${path}"]`)?.textContent;
-
 /** platform/staff-interface/questions#Wrong key found after an examination */
 test("the page of a question names each examination that holds it, and leads to giving the latest version to those with an earlier one", async () => {
   const { used } = ITEM_BANK;
@@ -784,7 +782,9 @@ async function askToAnnul(
         }
         return answered;
       }
-      return undefined;
+      return path === "/v1/attempts/att_2/result"
+        ? { name: "Rina Halim" }
+        : undefined;
     },
   );
   press(await shownButton(host, ITEM_BANK.used.annulOf(given.title)));
@@ -863,6 +863,29 @@ test("points given while people still write say so, and without a reason nothing
     dialog.getByRole("textbox", { name: annulment.reason }).element(),
   );
   expect(sent).toHaveLength(1);
+  expect(host.textContent).not.toContain(ITEM_BANK.used.annulled);
+});
+
+/** platform/staff-interface/examinations#Rescored while an interview is taken back */
+test("points refused for a released result that lacks a score lead to it by name", async () => {
+  const { host, dialog } = await askToAnnul(
+    examinationOf("exm_1", "Planets, June", [3, 640, 640]),
+    { candidates: 640, still_writing: 0, maximum: 5 },
+    () => refused(409, "source_missing", [], ["att_2"]),
+  );
+  await userEvent.fill(
+    dialog.getByRole("textbox", { name: ITEM_BANK.used.annulment.reason }),
+    "B and C are both right",
+  );
+  await userEvent.click(
+    dialog.getByRole("button", { name: "Give 5 points to 640 people" }),
+  );
+  await expect
+    .poll(() => linkTo(dialog.element(), "/examinations/exm_1/results/att_2"))
+    .toBe("The result of Rina Halim");
+  expect(dialog.element().textContent).toContain(
+    COMMON.problems.source_missing,
+  );
   expect(host.textContent).not.toContain(ITEM_BANK.used.annulled);
 });
 

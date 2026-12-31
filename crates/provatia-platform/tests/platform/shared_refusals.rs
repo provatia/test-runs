@@ -553,10 +553,9 @@ async fn a_stored_name_the_release_does_not_know_is_told_to_the_operator_alone()
         "the assessment platform could not complete the request"
     );
     assert!(!refused.text().contains("eo"), "{}", refused.text());
-    let log = served.log();
-    assert!(
-        log.iter()
-            .any(|line| line.contains("locale") && line.contains("eo is not a locale")),
-        "{log:?}"
-    );
+    let names_it = |record: &Value| {
+        let record = record.to_string();
+        record.contains("locale") && record.contains("eo is not a locale")
+    };
+    served.logged(names_it).await;
 }

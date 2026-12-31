@@ -47,25 +47,36 @@ pub(crate) struct AnnulledElsewhere {
     pub(crate) reason: String,
 }
 
+/// The version in which the test of `examination` holds each of its items, the
+/// earliest of several, read with `client`.
+pub(crate) async fn held_items(
+    client: &Client,
+    examination: &Examination,
+) -> Result<HashMap<ItemId, u32>, ApiError> {
+    let (test, version) = examination.settings.tested();
+    let held = client.get_content_as_of(&test, version).await;
+    let held = held.map_err(|error| kernel::failure(&error))?;
+    let mut pinned: HashMap<ItemId, u32> = HashMap::new();
+    for item in held.items.unwrap_or_default() {
+        let version = pinned.entry(item.item).or_insert(item.version);
+        *version = item.version.min(*version);
+    }
+    Ok(pinned)
+}
+
 /// The questions of the test of `examination`, of `organization`, that are
 /// annulled in another examination, once for each of these, the last annulled
 /// first, read with `client`: without one annulled in `examination` too, and
 /// without one that it presents in a later version than the other, since it was
-/// corrected.
+/// corrected. `pinned` are its [`held_items`].
 pub(crate) async fn list(
     state: &ApiState,
     client: &Client,
     organization: OrganizationId,
     examination: &Examination,
+    pinned: &HashMap<ItemId, u32>,
 ) -> Result<Vec<AnnulledElsewhere>, ApiError> {
     let failed = |error: RequestError| kernel::failure(&error);
-    let (test, version) = examination.settings.tested();
-    let held = client.get_content_as_of(&test, version);
-    let mut pinned: HashMap<ItemId, u32> = HashMap::new();
-    for item in held.await.map_err(failed)?.items.unwrap_or_default() {
-        let version = pinned.entry(item.item).or_insert(item.version);
-        *version = item.version.min(*version);
-    }
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let annulled = list_annulled(&mut transaction, examination.id, pinned.keys()).await?;
     transaction.commit().await?;
@@ -112,7 +123,7 @@ async fn list_annulled(
          LEFT JOIN staff_members AS member
            ON member.organization_id = annulment.organization_id
           AND member.staff_member_id = annulment.actor_id AND annulment.actor = 'staff_member'
-         WHERE annulment.reason IS NOT NULL AND annulment.number IS NOT NULL
+         WHERE annulment.version IS NULL AND annulment.number IS NOT NULL
            AND annulment.content_id = ANY($2) AND annulment.examination_id <> $1
            AND other.delivery_id IS NOT NULL
          ORDER BY annulment.content_id, annulment.examination_id, annulment.asked_at DESC",

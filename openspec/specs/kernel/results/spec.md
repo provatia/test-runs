@@ -124,6 +124,25 @@ Every change to a result SHALL create a revision recording what changed, when, a
 - **WHEN** the kernel completes an attempt 20 minutes after its time ran out
 - **THEN** the first revision of its result and the `result.created` event give the same time, 20 minutes after the moment at which the attempt completed ("Moment an attempt completed")
 
+### Requirement: Rescorings that a revision took in
+A revision that rescorings made SHALL name each by its place among those the delivery accepted, with each item whose version it was the last to put in place, and with the version of the test that it put in place. It SHALL name no version that scored the result before, none that a rescoring took back before the revision, and no rescoring that left the item out or that changed nothing the candidate was given. A result SHALL name each item annulled with the place of the rescoring that annulled it.
+
+#### Scenario: Correction that another took back
+- **WHEN** a delivery is rescored with version 2 of its test, which pins version 2 of a question, once that has ended with version 3 of the question, and then with its version 2 again
+- **THEN** the result of a completed attempt gains three revisions: the first names the first rescoring, with version 2 of both, the next the second, with version 3 of the question, and the last the third, with version 2 of the question
+
+#### Scenario: Rescorings that reach a result together
+- **WHEN** a delivery is rescored with version 2 of a question, with version 1 again, and with version 2 of its test, which pins version 2 of the question, before the first reaches the result of an attempt
+- **THEN** its next revision names the third rescoring alone, with version 2 of both
+
+#### Scenario: Corrected test of which a candidate passed over a question
+- **WHEN** a candidate's answer led them past a question of three, and the delivery is rescored with a version of its test that pins a later version of each
+- **THEN** the revision names the rescoring with the version of the test and of the two questions they were given
+
+#### Scenario: Annulment taken back and made again
+- **WHEN** a delivery is rescored with a version of an item that is annulled in the result of an attempt, and the item is annulled again before that reaches the result
+- **THEN** the result gains no revision, and names the rescoring that annulled the item first
+
 ### Requirement: Retrieving and listing results
 The kernel SHALL return the current revision of an attempt's result, and SHALL list the results of a delivery, filterable by candidate identifier, by up to 100 attempts, and by status, leaving out the results of preview attempts, and each result's items where the client asks for none. A page of results SHALL end, with a cursor for the next, before its results take more than 8 MiB, or with one result that takes more.
 
@@ -263,10 +282,10 @@ The kernel SHALL take the scores of a request all or none. Taken, they SHALL cre
 - **THEN** the kernel answers with the result, which has gained one revision
 
 ### Requirement: Scores supplied on what was read
-A request that supplies scores MAY carry `If-Match`, compared strongly with the `ETag` that its answer and that to a `GET` of the result SHALL carry, which changes with each revision. One whose `If-Match` names another revision than the last SHALL be refused with 412 and `precondition_failed`, changing nothing, so that no score replaces one its client has not read. Without `If-Match` the scores SHALL be taken on any revision, since a service that supplies a first score has read nothing.
+A request that supplies scores MAY carry `If-Match`, compared strongly with the `etag` that each result SHALL hold, its `ETag` when read alone, which changes with each revision. One that names another revision than the last SHALL be refused with 412 and `precondition_failed`, changing nothing, so that no score replaces one its client has not read. Without `If-Match` the scores SHALL be taken on any revision, since a service that supplies a first score has read nothing.
 
 #### Scenario: Score on an earlier revision
-- **WHEN** two clients read a result that awaits `PU_STD`, the first supplies 541.29, and the second then 612.40, each with the `ETag` it read as `If-Match`
+- **WHEN** two clients read a result that awaits `PU_STD` in the list of its delivery, the first supplies 541.29, and the second then 612.40, each with the `etag` it read as `If-Match`
 - **THEN** the second is refused with 412 and `precondition_failed`, and the result holds 541.29
 
 #### Scenario: Score sent again after a lost answer

@@ -13,6 +13,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::assembled_tests::imported_items;
+use crate::breaks::multiplying;
 use crate::candidate_exports::{document, exported};
 use crate::cohort_scores::{
     PU_STD, cohort_package, computation_at_work, standardised, standardised_to,
@@ -25,9 +26,9 @@ use crate::pass_marks::scored_package;
 use crate::result_of_attempt::score;
 use crate::score_board::{board, started, with_board};
 use crate::support::{
-    EXECUTABLE, Published, Unserved, attempts, end, essay_package, examination_of, hold_next_page,
-    import_package, numbered_package, open_window, package_of, publish, taken_attempt, the_attempt,
-    timed_package, with_test, within, work_done, write_essay_and_end,
+    EXECUTABLE, Published, Unserved, attempts, end, essay_package, examination_of, from_now,
+    hold_next_page, import_package, numbered_package, open_window, package_of, publish,
+    taken_attempt, the_attempt, timed_package, with_test, within, work_done, write_essay_and_end,
 };
 use crate::tests_from_templates::{WITH_PAGES, filled, made};
 
@@ -574,7 +575,9 @@ async fn the_course_of_an_examination_sends_the_same_for_one_entry_as_for_a_hund
             (
                 "publication",
                 vec![
+                    "GET /v1/content/tst",
                     "GET /v1/content/tst/versions/1/description",
+                    "GET /v1/deliveries/dlv/corrected-content",
                     "POST /v1/deliveries",
                 ],
             ),
@@ -582,6 +585,30 @@ async fn the_course_of_an_examination_sends_the_same_for_one_entry_as_for_a_hund
         .map(|(step, requests)| (step, requests.into_iter().map(str::to_owned).collect()));
         assert_eq!(requests, expected);
     }
+}
+
+/// Until its close, an examination tells how many may lose additional time.
+#[tokio::test]
+async fn an_examination_is_read_with_the_same_for_one_candidate_with_more_time_as_for_a_hundred() {
+    let mut members = open_window();
+    members["ends_at"] = json!(from_now(time::Duration::hours(5)));
+    let mut sent = Vec::new();
+    for entries in [1, MANY] {
+        let files = timed_package(1..=1, 3_000);
+        let counted = Counted::of_members(&files, entries, &members).await;
+        let published = &counted.published;
+        sqlx::query("UPDATE candidate_records SET pnp_document = $1")
+            .bind(multiplying(1.5))
+            .execute(&published.instance.database.pool)
+            .await
+            .expect("the documents");
+
+        let (examination, cost) = counted.cost_of(published.read()).await;
+
+        assert_eq!(examination["cut_short"]["entries"], entries);
+        sent.push(cost);
+    }
+    assert_eq!(sent[0], sent[1]);
 }
 
 /// What an administrator's GET of `path` below the examination sends, once
@@ -1169,10 +1196,13 @@ async fn an_exchange_asks_for_each_question_of_the_test_and_of_the_exchange_once
         let (read_again, again) = counted.cost_of(instance.read(&path, session)).await;
         assert_eq!(read_first, read_again);
         let test_and_document = ["GET /v1/content/tst", "GET /v1/content/tst/versions/1"];
-        assert_eq!(again.requests, test_and_document);
+        let superseded = "GET /v1/content/tst/versions/1/superseded-content";
+        let [object, document] = test_and_document;
+        assert_eq!(again.requests, [object, document, superseded]);
         let mut each = vec!["GET /v1/content/itm/versions/1/description"; 2 * count];
         each.extend(test_and_document);
         each.push("GET /v1/content/tst/versions/1/description");
+        each.push(superseded);
         assert_eq!(first.requests, each);
 
         let new = of("item").skip(count).enumerate();
@@ -1660,8 +1690,8 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("export", 12, 1),
             ("preview", 14, 2),
             ("end of a preview", 17, 4),
-            ("examination", 19, 0),
-            ("entry record", 18, 1),
+            ("examination", 20, 0),
+            ("entry record", 20, 1),
             ("annulment", 8, 1),
             ("close", 37, 4),
         ],

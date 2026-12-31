@@ -87,11 +87,54 @@ While a response that was settled awaits a mark again (`specs/platform/marking` 
 - **THEN** the list of results, the result of the attempt, and the export give the result as awaiting a mark, without a score, and the entry has no rank; and once a third marker gives the 4 of before, each gives 4 as final
 
 ### Requirement: What a revision changed
-Each revision of a result after the first SHALL name each test outcome that was given from outside the test, and each other outcome candidates read whose value it changed, with the value before and after, without a value that rests on a score still awaited. One of an outcome staff gave SHALL also name who gave it and why, as they wrote it. The first revision with an annulled item SHALL name who annulled it, when, and why (`specs/platform/rescoring` "Annulling a question").
+Each revision of a result after the first SHALL name each test outcome that was given from outside the test, and each other outcome candidates read whose value it changed, with the value before and after, without one that rested on a score then awaited. One of an outcome staff gave SHALL also name who gave it and why, as they wrote it. The first revision with an annulled item SHALL name it, with who annulled it, when, and why (`specs/platform/rescoring` "Annulling a question").
 
 #### Scenario: Score from elsewhere changed after the release
 - **WHEN** an administrator gives an entry 350 for `SKD`, from 0 to 550, which its test needs from elsewhere, whose `SCORE` is 25 of 500, releases its result, and then gives 450 with the reason `Mistyped`, in a test whose `NILAI_AKHIR` counts `SKD` for 40 of 100 and `SCORE` for 60
 - **THEN** the last revision is `outcome_given`, names the administrator, that reason, `SKD` from 350 to 450, and `NILAI_AKHIR` from 28.455 to 35.727
+
+#### Scenario: Interview put right while the cohort score is due
+- **WHEN** a staff member puts the interview of a candidate right from 400 to 350, in an examination whose cohort scores cannot be computed, since another candidate has no interview
+- **THEN** the last revision names the interview from 400 to 350 and the total that counts it, and nothing as left out
+
+### Requirement: Rescoring that made a revision
+A revision that a rescoring made SHALL name each rescoring whose versions are the first to score it: who asked for it, when, and why, each version of a question or of the test with the one it took the place of, and each pass mark that the version of the test moved, before and after. Of several versions of the test that reached it at once it SHALL name each so, against the one before. A rescoring or annulment of another client of the kernel SHALL be named without a person, a time, and a reason.
+
+#### Scenario: Answer key corrected twice after the release
+- **WHEN** one administrator rescores an examination whose results are released with version 2 of a question, for the reason "A is right", and another then with version 3, for the reason "C is, and not A"
+- **THEN** the second revision of a candidate who chose A names the first administrator, the time, that reason, and version 2 in the place of version 1, with their point, and the third the other administrator, the time, the other reason, and version 3 in the place of version 2, without it
+
+#### Scenario: Pass mark moved
+- **WHEN** an administrator rescores an examination, for the reason "The least score was to be 28", with version 2 of its test, which passes from 28 points of `SCORE` on where version 1 passed from 25
+- **THEN** the last revision of a candidate with 25 points names the administrator, the time, that reason, version 2 of the test in the place of version 1, and the pass mark of `SCORE` as 25 before and 28 after
+
+#### Scenario: Question corrected with its test
+- **WHEN** an examination is rescored with version 2 of its test, which holds version 2 of a question
+- **THEN** the revision names one rescoring, with version 2 of both in the place of version 1
+
+#### Scenario: Two versions of the test at once
+- **WHEN** one administrator rescores an examination with version 2 of its test, which passes from 28 points on where version 1 passed from 25, and before that reached a result another does with version 3, which holds version 2 of a question
+- **THEN** its next revision names both: the first with version 2 of the test in the place of version 1 and the pass mark, the other with version 3 in the place of version 2 and with the question
+
+#### Scenario: Question put back and brought again by the test
+- **WHEN** one administrator rescores an examination with version 2 of a question, another puts version 1 back, and a third then rescores it with version 2 of its test, which moves the pass mark and holds version 2 of the question
+- **THEN** the last revision names the third alone, with version 2 of the test and of the question, each in the place of version 1, and with the pass mark
+
+#### Scenario: Question corrected after its test and put back
+- **WHEN** one administrator rescores an examination with version 3 of its test, which holds version 2 of a question, another then with version 3 of the question, and a third with its version 2 again, each once the one before has ended
+- **THEN** the first of three revisions names the first alone, with version 3 of the test and version 2 of the question, each in the place of version 1, the next the second alone, with version 3 of the question in the place of version 2, and the last the third alone, with version 2 in the place of version 3
+
+#### Scenario: Rescoring repeated after another
+- **WHEN** an administrator rescores an examination with version 2 of a question and receives no answer, another then rescores it with version 3, and the first repeats the request
+- **THEN** the revision with version 2 names the first administrator and the time of their first request, and the one with version 3 the other
+
+#### Scenario: Test corrected by another client in between
+- **WHEN** an administrator rescores an examination with version 2 of its test, another client of the kernel then rescores its delivery with version 3, and another administrator the examination with version 4
+- **THEN** the last revision names the second administrator alone, with version 4 in the place of version 3, and the one before it nobody, with version 3 in the place of version 2
+
+#### Scenario: Question annulled by another client
+- **WHEN** another client of the kernel annuls a question worth 5 points for the delivery of an examination, and a candidate who answered it wrong has 5 points more
+- **THEN** the revision that gave them the points names the question as annulled, without a person, a time, and a reason
 
 ### Requirement: What the candidate reads of a result
 The result of an attempt SHALL hold the outcomes its candidate reads once it is released (`specs/platform/results-release` "Outcomes candidates read"), with their maxima, and without a value where one rests on a score still awaited; the rank of its entry, where this attempt decides it; the number of its issued score report (`specs/platform/score-reports` "Issuing a report"), where it has one; and the title and the version of the test.
@@ -200,7 +243,7 @@ A request with `results:write` SHALL give an outcome that a result names so ("Ou
 - **THEN** the assessment platform refuses with 404, and the result is unchanged
 
 ### Requirement: Scores replaced as they were read
-A request that corrects a score of a response, gives an outcome a CAT engine left out, or gives an entry a score from elsewhere SHALL be conditional as a `PATCH` is (`specs/services/api-conventions` "Changes made on what was read"), on the `ETag` of the marks of the response, of the result, or of the entry. A mark taken meanwhile SHALL refuse nobody. A `PUT` of the score held already SHALL be answered as carried out, whatever tag it sends, since the answer to it may have been lost.
+A request that corrects a score of a response, gives an outcome a CAT engine left out, or gives one entry a score from elsewhere SHALL be conditional as a `PATCH` is (`specs/services/api-conventions` "Changes made on what was read"), on the `ETag` of the marks of the response, of the result, or of the entry. A mark taken meanwhile SHALL refuse nobody. A `PUT` of the score held already SHALL be answered as carried out, whatever tag it sends, since the answer to it may have been lost.
 
 #### Scenario: Two people correct one score
 - **WHEN** two administrators read the marks of a response whose score is 3, the first corrects it to 4 with "Appeal 2027-014 upheld", and the second then to 5 on what they read
@@ -249,6 +292,25 @@ The assessment platform SHALL return to a request with `results:read` the result
 - **WHEN** a candidate is named `Santoso, Budi`
 - **THEN** the row holds the name in double quotes, as RFC 4180 writes a field that holds a comma
 
+### Requirement: Report numbers in an export
+An export of an examination that issues score reports, or did, SHALL hold, right after `withdrawn`, the column `report_number`, with the number of the report issued for the attempt, and `withdrawn_report_numbers`, with those of its reports withdrawn since, in the order they were issued and with a space between two. Once the examination is deleted, the file alone tells them.
+
+#### Scenario: Export after two reports were withdrawn
+- **WHEN** an administrator twice withdraws the entry of a candidate who holds a score report and reinstates it, and exports the results once the third report is issued
+- **THEN** the candidate's row holds the third number as `report_number`, and the first and the second, in this order, as `withdrawn_report_numbers`, which is empty in the rows of the others
+
+#### Scenario: Export once score reports are turned off
+- **WHEN** the score reports of an examination are turned off, the one issued is withdrawn since its candidate is renamed, and the results are exported
+- **THEN** the candidate's row holds its number as `withdrawn_report_numbers`, and nothing as `report_number`
+
+### Requirement: Candidates without an attempt in an export
+At a request with `without_attempt=true`, an export SHALL also hold, in the order of the candidates' references, a row for each entry that is not withdrawn and whose candidate had made no attempt when the export began, with the state of the entry as its `status`, and its columns of an attempt, of a rank, and of the outcomes empty.
+
+#### Scenario: Candidates who made no attempt in an export
+- **WHEN** an administrator exports with `without_attempt=true` the results of an examination of 5 entries, one with a final result, one `absent`, one `refused`, one `waiting`, and one withdrawn before any attempt
+- **THEN** the file has 4 rows, with the `status` `final`, `absent`, `refused`, and `waiting`, and nothing as `attempt`, `rank`, and `SCORE` in the last three
+- **AND** an export without the parameter has the first alone
+
 ### Requirement: Outcomes an export leaves empty
 An export SHALL leave empty an outcome that rests on a score still awaited (`specs/kernel/results` "Outcomes not yet settled"), which counts as 0 until it is given.
 
@@ -257,7 +319,7 @@ An export SHALL leave empty an outcome that rests on a score still awaited (`spe
 - **THEN** the row first holds `awaiting_outcome`, 25 as `SCORE`, and nothing as `SKD` and `NILAI_AKHIR`, and then `final`, 350, and the final score
 
 ### Requirement: Columns of an adaptive or a ranked examination
-An export SHALL hold, between `withdrawn` and the outcomes, the column `sections_cut_short` in an examination whose test has an adaptive section, `terminated` and `rank` in one that states a rank, and `within_cut` where its rank states a cut.
+An export SHALL hold, between `withdrawn` and the outcomes, the column `sections_cut_short` in an examination whose test has an adaptive section, `terminated`, `rank`, and `rank_final` in one that states a rank, and `within_cut` where its rank states a cut, empty until the ranks are final (`specs/platform/ranks` "Final rank").
 
 #### Scenario: Export with a rank
 - **WHEN** an administrator exports the results of an examination that ranks, of 3 entries with one attempt each, one of them cancelled
@@ -270,6 +332,10 @@ An export SHALL hold, between `withdrawn` and the outcomes, the column `sections
 #### Scenario: Export with a cut
 - **WHEN** an administrator exports the results of an examination whose rank states a cut, of 3 entries with one attempt each, ranked 1 and 2 within the cut and 3 outside it
 - **THEN** the `within_cut` column holds `true`, `true`, and `false`
+
+#### Scenario: Export before the last mark
+- **WHEN** an administrator exports the results of a closed examination whose rank states a cut, of 2 entries, one of which awaits a mark
+- **THEN** the row of the other holds 1 as `rank`, `false` as `rank_final`, and an empty `within_cut`
 
 #### Scenario: Export of a section cut short
 - **WHEN** an administrator exports the results of an examination of an adaptive test, in one attempt of which its CAT engine's failure cut the sections `S1` and `S2` short, and in another none

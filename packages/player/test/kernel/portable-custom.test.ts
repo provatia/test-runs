@@ -109,6 +109,41 @@ test("the response an interaction reports reaches the kernel", async () => {
   await recorded(candidateSessionToken, { base: { string: "Phobos" } });
 });
 
+/** player/shell#Arrival at an interaction that nobody has answered */
+test("nothing is told of a save until the candidate answers an interaction, though the kernel records the state it starts in", async () => {
+  const { candidateSessionToken } = await startAttemptOf(PORTABLE);
+  const player = placePlayer(candidateSessionToken);
+  const shown = (await whenShown(player, "provatia-save-indicator")).shadowRoot;
+  if (shown === null) {
+    throw new Error("the save indicator shows nothing");
+  }
+  // What it shows already counts, as the interaction may have started before.
+  const told = [shown.textContent.trim()];
+  const observer = new MutationObserver(() => {
+    told.push(shown.textContent.trim());
+  });
+  observer.observe(shown, {
+    characterData: true,
+    childList: true,
+    subtree: true,
+  });
+  onTestFinished(() => observer.disconnect());
+  const field = (await frameOf(player)).getByLabelText("Answer");
+  await expect
+    .poll(
+      async () =>
+        (await currentItem(candidateSessionToken))
+          .portable_custom_interactions[0]?.state,
+    )
+    .toBeDefined();
+  // The kernel's answer to the save reaches the page.
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(new Set(told)).toEqual(new Set([""]));
+
+  await field.fill("Phobos");
+  await expect.poll(() => told.at(-1)).toBe("Saved");
+});
+
 /** player/portable-custom-interactions#Default left as it is */
 test("the state an interaction starts in reaches the kernel without the default of its response, which the candidate has not given", async () => {
   let held: ItemView | undefined;

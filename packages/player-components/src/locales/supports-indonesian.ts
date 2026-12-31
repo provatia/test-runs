@@ -21,6 +21,7 @@ export const INDONESIAN_SUPPORTS: SupportStrings = {
   tactile: "Panduan taktil",
   transcript: "Transkrip",
   spoken: "Pembacaan nyaring",
+  "screen-reader": "Putar rekaman sendiri",
   "spell-checker-on-screen": "Pemeriksa ejaan",
   "note-taking-on-screen": "Catatan",
 };

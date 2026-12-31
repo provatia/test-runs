@@ -26,7 +26,7 @@ The assessment platform SHALL return to a request with `invigilation:read`, for 
 - **THEN** an observation shows the attempt suspended within 2 seconds, or as long after as the request takes
 
 ### Requirement: Time left before a common end
-Where an examination states `ends_at`, an observation SHALL give no attempt, none of its timed units, and no count more time left than until then, whatever its test allows or was granted, and SHALL give an attempt without a time limit the time until then.
+Where an examination states `ends_at`, an observation SHALL give no attempt, none of its timed units, and no count more time left than until then, whatever its test allows or was granted, and SHALL give an attempt without a time limit the time until then. It SHALL say of an attempt whether `ends_at` comes before the first of its timed units is over, and count those of which it does.
 
 #### Scenario: Started late before a common end
 - **WHEN** an examination's `ends_at` is 12:30, its test takes 100 minutes, and an invigilator observes at 11:40 the one attempt, started at 11:30
@@ -34,7 +34,7 @@ Where an examination states `ends_at`, an observation SHALL give no attempt, non
 
 #### Scenario: Time granted before a common end
 - **WHEN** the invigilator grants that attempt 300 seconds at 11:40
-- **THEN** the attempt still has 50 minutes left
+- **THEN** the attempt still has 50 minutes left, and is said and counted as one that the end cuts short
 
 #### Scenario: Most time left at another computer
 - **WHEN** of two candidates who write, the one with 10 minutes more enters their access code at another computer, and waits there to be admitted
@@ -133,7 +133,7 @@ An attempt whose start the kernel makes while every attempt of its examination i
 - **THEN** the attempt is in progress
 
 ### Requirement: Examination resumed beside a break
-A resumption of an examination, or of a room, SHALL leave an attempt that is on its candidate's break as it is, and a suspension of either SHALL suspend it as `specs/kernel/breaks` "Break and a client's intervention" states.
+A resumption of an examination, or of a room, SHALL leave an attempt that is on its candidate's break as it is, and SHALL give back a break that a suspension took over, whether of the examination, a room, or the entry, as `specs/kernel/breaks` "Break given back after a suspension" states. Its answer SHALL count these attempts among those changed, and say how many they are.
 
 #### Scenario: Everyone resumed while one is away
 - **WHEN** an invigilator resumes an examination in which 28 attempts are suspended by an invigilator and 1 is on its candidate's break
@@ -141,14 +141,14 @@ A resumption of an examination, or of a room, SHALL leave an attempt that is on 
 
 #### Scenario: Fire alarm during a break
 - **WHEN** an invigilator suspends an examination while one candidate is on a break, and resumes it 15 minutes later
-- **THEN** that candidate could not return in between, and their attempt is in progress with the others, the 15 minutes counting as no break
+- **THEN** that candidate could not return in between, and is on their break again as the others go on, with the time of breaks they had left as the alarm came, and with all the time of the test they had when the break started
 
 ### Requirement: Break ended or held by an invigilator
-A request with `invigilation:write` SHALL end the break of one entry by resuming its attempt, or hold the candidate by suspending it, until an invigilator resumes it.
+A request with `invigilation:write` SHALL end the break of one entry by resuming its attempt, or hold the candidate by suspending it, until an invigilator resumes it. The resumption of one entry SHALL end a break that a suspension took over, and the observation of the entry SHALL say before that there is one.
 
 #### Scenario: Candidate held after a break
 - **WHEN** an invigilator suspends the attempt of an entry on a break, to look into what the candidate did meanwhile
-- **THEN** the candidate cannot return until an invigilator resumes the attempt, with the time left it had when the break started
+- **THEN** the candidate cannot return until an invigilator resumes the attempt, which goes on with the time left it had when the break started
 
 ### Requirement: Granting time
 A request with `invigilation:write` SHALL add from 1 to 86,400 seconds to the maximum time of one timed unit, the test unless the request names another by its QTI identifier, of one open attempt, or of every open attempt of an examination or of the one room the request names, the latter answered as "Suspending and resuming an examination" is. It SHALL refuse with 409 and the code `no_time_limit` a request that, with an attempt open, names no timed unit of the test with a time limit.
@@ -285,7 +285,7 @@ A list of incidents SHALL give each its candidate's name and reference to a requ
 - **THEN** the incident is listed with the name "Candidate 1" and the reference `2027-0001`
 
 ### Requirement: Record of an entry
-The assessment platform SHALL return to a request with `invigilation:read`, for an entry, one list in order of time of its accepted access codes, admissions, refusals, incidents and those of its room and the whole examination, its withdrawals and reinstatements, its move to another examination or from one, each with the reason, and the entries of the kernel's activity trail of each of its attempts, an item in it named by its key and, as the marking progress gives it, its number in the test.
+The assessment platform SHALL return to a request with `invigilation:read`, for an entry, one list in order of time of its accepted access codes, admissions, refusals, each change of its additional time, incidents and those of its room and the whole examination, withdrawals, reinstatements, and moves, each with the reason, and the entries of the kernel's activity trail of each of its attempts, an item in it named by its key and, as the marking progress gives it, its number in the test.
 
 #### Scenario: Reconstructing a disputed attempt
 - **WHEN** an entry was admitted at 08:02, suspended at 09:10, resumed at 09:25, readmitted on a second computer at 09:40, and completed at 10:30, with an incident at 09:38
@@ -298,6 +298,10 @@ The assessment platform SHALL return to a request with `invigilation:read`, for 
 #### Scenario: Record after the events are deleted
 - **WHEN** an entry's access code was accepted 91 days ago, and the event log no longer holds the event
 - **THEN** the entry's record still lists it, with its time and its actor
+
+#### Scenario: Additional time given twice
+- **WHEN** an administrator gives an entry 1,800 additional seconds in the timed unit `P1`, and 600 in their place an hour later
+- **THEN** its record lists both, each with its time and the administrator, the second with 600 seconds and the 1,800 before
 
 #### Scenario: Entry moved to a make-up examination
 - **WHEN** an invigilator moves an entry to the make-up examination with the reason "Power cut in Lab 2, 09:10 to 10:00"
@@ -355,7 +359,7 @@ From when the hours of a room are over (`specs/platform/admission` "Hours of a r
 - **THEN** from 10:04 the report of "Bandung 1" lists its entries and what happened to them alone, and that of "Bandung 2" is refused with 409 and the code `room_not_finished`
 
 ### Requirement: Breaks in the record and the report
-The record of an entry and the report of an examination SHALL list each break with the times it started and ended, and what ended it: the candidate, the limit, or a staff member or platform credential by name. The record SHALL give the item the break started at. A break SHALL be no incident.
+The record of an entry and the report of an examination SHALL list each break, one given back as another, with the times it started and ended, and what ended it: the candidate, the limit, or a staff member or platform credential by name. The record SHALL give the item the break started at. A break SHALL be no incident.
 
 #### Scenario: Two breaks in the report
 - **WHEN** an examination is closed in which a candidate took a break from 09:40 to 09:45 that they ended, and one from 10:10 to 10:15 that the limit ended

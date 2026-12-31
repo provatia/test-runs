@@ -297,6 +297,7 @@ fn an_imported_answer_is_read_without_the_ways_to_type_it() {
         &[("Al-Qur’an", "1")][..],
         &[("Al-Qur’an", "1"), ("Al-Qur'an", "1")],
         &[(" Al-\u{ad}Qur’an ", "1.0"), ("al-qur'an", "1.0")],
+        &[("Al-Qur’an", "1"), ("Al-Qur’an.", "1")],
     ] {
         assert_eq!(
             read(&entries.iter().copied().map(entry).collect::<String>()),
@@ -305,6 +306,7 @@ fn an_imported_answer_is_read_without_the_ways_to_type_it() {
     }
     for entries in [
         &[("Al-Qur’an", "2"), ("Al-Qur'an", "1")][..],
+        &[("Al-Qur’an", "2"), ("Al-Qur’an.", "1")],
         &[("\u{200b}", "1")],
     ] {
         let read = read(&entries.iter().copied().map(entry).collect::<String>());

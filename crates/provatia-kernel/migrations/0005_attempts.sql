@@ -79,13 +79,15 @@ CREATE TABLE attempts (
     -- Whether the candidate may take breaks, as the PNP document says:
     -- read from it once, at the start.
     breaks_granted     boolean     NOT NULL,
-    -- How long the breaks that ended took together.
+    -- How long the breaks took together, but for the one running.
     break_milliseconds bigint      NOT NULL DEFAULT 0 CHECK (break_milliseconds >= 0),
-    -- The break the candidate is on: the identifier of the request that
-    -- started it, and when; NULL while they are on none.
-    break_save         text        CHECK (length(break_save) BETWEEN 1 AND 255),
-    break_started_at   timestamptz CHECK ((break_started_at IS NULL) = (break_save IS NULL)
-                                          AND (break_started_at IS NULL OR state = 'suspended')),
+    -- The break the candidate is on, or that a client's suspension took over:
+    -- the identifier of the request that started it; NULL without one.
+    break_save         text        CHECK (length(break_save) BETWEEN 1 AND 255
+                                          AND (break_save IS NULL OR state = 'suspended')),
+    -- When it started, or a resumption gave it back; NULL while they are on
+    -- none.
+    break_started_at   timestamptz CHECK (break_started_at IS NULL OR break_save IS NOT NULL),
     -- The number of the delivery's latest rescoring when the attempt
     -- started, 0 before the first: its plan pins that rescoring's
     -- replacements and those of earlier ones.

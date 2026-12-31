@@ -10,8 +10,10 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::assembled_tests::assembled;
+use crate::finding_content::passage_package;
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::pass_marks::scored_package;
+use crate::passages::rivers;
 use crate::questions::{created, recorded};
 use crate::support::questions_of_each_kind::question;
 use crate::support::{
@@ -77,11 +79,23 @@ pub(crate) async fn exchange(
     questions: &Value,
     key: &str,
 ) -> Answer {
+    let stated = json!({ "version": version, "questions": questions });
+    exchange_stating(instance, session, test, &stated, key).await
+}
+
+/// The answer to the exchange in `test` that `stated` asks for.
+async fn exchange_stating(
+    instance: &Instance,
+    session: &str,
+    test: &str,
+    stated: &Value,
+    key: &str,
+) -> Answer {
     let path = format!("/v1/tests/{test}/question-exchanges");
     instance
         .with_session(Method::POST, &path, session)
         .header("idempotency-key", key)
-        .json(&json!({ "version": version, "questions": questions }))
+        .json(stated)
         .send_checked()
         .await
 }
@@ -489,6 +503,103 @@ async fn a_question_set_stands_whole_in_its_version_beside_what_is_exchanged() {
     let exchanged = [json!(["Question 0", 1.0, true]), second];
     assert_eq!(told(&sections[0]), exchanged, "each in its first version");
     assert_eq!(told(&sections[1]), set, "the set in its first version");
+}
+
+/// platform/item-bank#Question set of a test made from a template
+/// platform/item-bank#Question set that gives other points
+#[tokio::test]
+async fn a_question_set_is_taken_in_the_version_named_where_that_gives_the_same_points() {
+    let (instance, session, credential) = signed_in(&[Role::Author]).await;
+    let test = with_question_set(&instance, &session, &credential).await;
+    let read = questions(&instance, &session, &test).await;
+    let superseded = read["superseded_content"].as_array().expect("a list");
+    let kinds: Vec<&Value> = superseded.iter().map(|content| &content["kind"]).collect();
+    assert_eq!(kinds, ["item", "section"], "{read}");
+    let set = &superseded[1]["id"];
+    let naming = |set: &Value, version: u32| json!({ "question_set": set, "version": version });
+    let take = async |sets: Value, key: &str| {
+        let stated = json!({ "version": 1, "questions": [], "question_sets": sets });
+        exchange_stating(&instance, &session, &test, &stated, key).await
+    };
+
+    let fewer = take(json!([naming(set, 2)]), "fewer").await;
+    let named = vec![json!("/question_sets/0/version")];
+    assert_eq!(refusal(&fewer).2, named, "{}", fewer.text());
+    let told = "gives 1 points, and the version that the test holds gives 2";
+    assert!(fewer.text().contains(told), "{}", fewer.text());
+    let other = json!("sec_00000000000000000000000001");
+    let wrong = json!([naming(set, 1), naming(set, 1), naming(&other, 1)]);
+    let wrong = take(wrong, "wrong").await;
+    let named = [1, 2].map(|at| json!(format!("/question_sets/{at}/question_set")));
+    assert_eq!(refusal(&wrong).2, named, "{}", wrong.text());
+
+    let mut corrected = package("");
+    let first = corrected
+        .iter_mut()
+        .find(|(path, _)| path == "items/q0.xml");
+    let (_, first) = first.expect("the first item");
+    let document = String::from_utf8(first.clone()).expect("the item is UTF-8");
+    let key = |answer: &str| format!("<qti-value>{answer}</qti-value>");
+    *first = document.replace(&key("A"), &key("B")).into_bytes();
+    imported(&instance, &session, &corrected).await;
+    let mut items = Vec::new();
+    for title in ["Question 0", "Question 1"] {
+        items.push(json!({ "item": item(&instance, &session, title).await }));
+    }
+    let set_of = set.as_str().expect("an identifier");
+    let path = format!("/v1/question-sets/{set_of}/versions");
+    let stated = json!({ "title": "Ratios", "shuffle": false, "items": items });
+    let stored = instance.post(&path, &session, &stated).await;
+    assert_eq!(stored.json_with(StatusCode::CREATED)["version"], 3);
+    let taken = take(json!([naming(set, 3)]), "taken").await;
+    assert_eq!(taken.json_with(StatusCode::CREATED)["version"], 2);
+
+    let read = questions(&instance, &session, &test).await;
+    let held = &read["parts"][0]["sections"][1]["questions"];
+    let versions = [0, 1].map(|at| json!([held[at]["title"], held[at]["version"]]));
+    let expected = [json!(["Question 0", 2]), json!(["Question 1", 1])];
+    assert_eq!(versions, expected);
+    let superseded = read["superseded_content"].as_array().expect("a list");
+    let kinds: Vec<&Value> = superseded.iter().map(|content| &content["kind"]).collect();
+    assert_eq!(kinds, ["item"], "{read}");
+}
+
+/// platform/item-bank#Passage of an imported test corrected
+#[tokio::test]
+async fn an_exchange_of_no_question_takes_a_corrected_passage_and_nothing_else() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let test = imported(&instance, &session, &passage_package()).await;
+    let none = json!([]);
+    let refused = exchange(&instance, &session, (&test, 1), &none, "early").await;
+    let nothing = (
+        StatusCode::UNPROCESSABLE_ENTITY,
+        json!("invalid_request"),
+        vec![json!("/questions")],
+    );
+    assert_eq!(refusal(&refused), nothing);
+
+    let listed = instance.read("/v1/content?kind=stimulus", &session).await;
+    let passage = listed["data"][0]["id"].as_str().expect("an identifier");
+    let mut corrected = rivers("Mars orbits the Sun in 686.98 days.");
+    corrected["version"] = json!(1);
+    let path = format!("/v1/passages/{passage}/versions");
+    let stored = instance.post(&path, &session, &corrected).await;
+    stored.json_with(StatusCode::CREATED);
+    let taken = exchange(&instance, &session, (&test, 1), &none, "passage").await;
+    let taken: Value = taken.json_with(StatusCode::CREATED);
+    assert_eq!(taken["version"], 2);
+    let again = exchange(&instance, &session, (&test, 2), &none, "again").await;
+    assert_eq!(refusal(&again), nothing);
+
+    let documents =
+        [1, 2].map(async |version| without_paths(&instance, &session, (&test, version)).await);
+    let [first, next] = documents;
+    assert_eq!(first.await, next.await);
+    for (version, days) in [(1, "687 days"), (2, "686.98 days")] {
+        let previewed = PreviewAttempt::start(&instance, &session, &taken, version).await;
+        let shown = previewed.item().await.to_string();
+        assert!(shown.contains(days), "{version}: {shown}");
+    }
 }
 
 #[tokio::test]

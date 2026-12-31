@@ -744,6 +744,52 @@ impl<P: Plan> TestSession<P> {
         })
     }
 
+    /// Applies `input`, by which the candidate changes an item, to the
+    /// suspended session, as where they gave it before the suspension and it
+    /// arrives after: every item takes it in a candidate session of no
+    /// duration, as [`TestSession::respond`] has an item take it that the
+    /// candidate has left, the current one included. No time passes, and the
+    /// session stays suspended.
+    ///
+    /// ```
+    /// # use provatia_qti_runtime::{TestInputError, TestSession, TestState};
+    /// # let (content, start, i1, i2, mars) =
+    /// #     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/doc/scored_planets.rs"));
+    /// let mut session = TestSession::new(&content, start, 7);
+    /// session.begin(&content, start)?;
+    /// session.suspend(&content, start)?;
+    /// let late = session.respond(&content, start, &i1, mars.clone());
+    /// assert_eq!(late, Err(TestInputError::Suspended));
+    /// session.during_suspension(|session| {
+    ///     session.respond(&content, start, &i1, mars)
+    /// })?;
+    /// assert_eq!(session.state(), TestState::Suspended);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Rejects the input as `input` does, unless the session is suspended,
+    /// and while it awaits a stage or the opening of its part, when the
+    /// candidate is at no item.
+    pub fn during_suspension(
+        &mut self,
+        input: impl FnOnce(&mut Self) -> Result<(), TestInputError>,
+    ) -> Result<(), TestInputError> {
+        match &self.phase {
+            Phase::Suspended { awaiting: None } if self.opening.is_none() => {}
+            Phase::Suspended { .. } => return Err(TestInputError::Suspended),
+            Phase::Closed => return Err(TestInputError::Closed),
+            Phase::Interacting | Phase::Awaiting { .. } => {
+                return Err(TestInputError::NotSuspended);
+            }
+        }
+        self.phase = Phase::Interacting;
+        let changed = input(self);
+        self.phase = Phase::Suspended { awaiting: None };
+        changed
+    }
+
     /// The position of the item of `key`; an input naming an item the
     /// session does not present is rejected, or, without its whole plan, an
     /// item it does not hold; and so is one naming an item the candidate
@@ -827,10 +873,13 @@ impl<P: Plan> TestSession<P> {
 
     /// Applies `input`, at `at`, to the session of the item at `index`, which
     /// an input names: as [`TestSession::apply_to_item`] does, and, for an
-    /// item of a nonlinear part the candidate has left, whose session is
-    /// suspended, as a candidate session of no duration at `at`, as when the
-    /// candidate answers it from another window: the session resumes, takes
-    /// the input, and is suspended again if it is still interacting.
+    /// item whose session is suspended, as one of a nonlinear part that the
+    /// candidate has left, or the current one [during a
+    /// suspension](TestSession::during_suspension), as a candidate session of
+    /// no duration at `at`, as when the candidate answers it from another
+    /// window: the session resumes, takes the input, and is suspended again if
+    /// it is still interacting. Where the test's time stands still, it was
+    /// suspended when it was before, and not at `at`.
     fn apply_to_named_item(
         &mut self,
         content: &TestContent,
@@ -843,15 +892,19 @@ impl<P: Plan> TestSession<P> {
             .get(&index)
             .and_then(|instance| instance.session.as_ref())
             .is_some_and(|session| session.state() == ItemState::Suspended);
-        if index == self.position || !left {
+        if !left {
             return self.apply_to_item(content, index, input);
         }
+        let stands_still = self.clock.is_none();
         self.apply_to_item(content, index, |session, item| {
             let mut answered = session.clone();
             answered.resume(item, at)?;
             input(&mut answered, item)?;
             if answered.state() == ItemState::Interacting {
                 answered.suspend(item, at)?;
+                if stands_still {
+                    answered.set_stopped_interacting(session.stopped_interacting());
+                }
             }
             *session = answered;
             Ok(())

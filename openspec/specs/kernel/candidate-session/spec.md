@@ -553,7 +553,7 @@ An instance SHALL hold at most 5 MiB of a candidate file or an asset that arrive
 - **THEN** the kernel answers 503 with `temporarily_unavailable` and `Retry-After: 10`
 
 ### Requirement: Access to candidate files
-The kernel SHALL make a candidate file retrievable only with a candidate session token of the attempt it was uploaded in, and by clients of the tenant holding `results:read`.
+The kernel SHALL make a candidate file retrievable only with a candidate session token of the attempt it was uploaded in, and by clients of the tenant holding `results:read`. Its identifier SHALL be random, so that whoever such a client shows the file to, as to a marker, learns nothing from it of when the candidate uploaded it.
 
 #### Scenario: File of another attempt
 - **WHEN** a candidate session token is used to retrieve a file uploaded in a different attempt
@@ -562,6 +562,10 @@ The kernel SHALL make a candidate file retrievable only with a candidate session
 #### Scenario: File retrieved by a reviewer
 - **WHEN** a client holding `results:read` retrieves a file uploaded in an attempt of its tenant
 - **THEN** the kernel returns the file
+
+#### Scenario: Identifier of a file
+- **WHEN** a candidate uploads a file
+- **THEN** its identifier is a random UUID, and no part of it is a time
 
 ### Requirement: Candidate files are downloaded
 The kernel SHALL return a candidate file only as a download, with `Content-Disposition: attachment`, the media type recorded at upload, `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: sandbox`, so that a browser never shows a candidate's file as a page of the kernel's origin, nor runs it with that origin's privileges.
@@ -765,6 +769,25 @@ Every JSON response to the candidate of an open attempt whose delivery states `e
 #### Scenario: Attempt completed at the end while a stage is awaited
 - **WHEN** a delivery's `ends_at` passes while an attempt of it awaits a stage of an adaptive section, and its candidate then reads its state
 - **THEN** the response reports the attempt as completed, with the reason `delivery_ended`
+
+### Requirement: Delivery's end that comes first
+With the seconds until `ends_at` a response SHALL say whether that end comes first: before the maximum time of the test, or that of the current test part and of every later one after it, would end the attempt if it ran on without a stop. A scheduled test part begins no earlier than it opens, and ends as it closes. Where neither the test nor each of those parts has a limit that ends it, `ends_at` SHALL be said to come first.
+
+#### Scenario: End weeks after the time limits of the test parts
+- **WHEN** a candidate reads the state of an attempt in the first of two test parts of 30 minutes each, 31 days before the delivery's `ends_at`
+- **THEN** the response says that the end does not come first
+
+#### Scenario: End before the last test part can end
+- **WHEN** a candidate reads the state of such an attempt as it begins, 65 minutes before the delivery's `ends_at`, and again once a client has granted 10 minutes to the second test part
+- **THEN** the first response says that the end does not come first, and the second that it does
+
+#### Scenario: End after a test part without a time limit
+- **WHEN** the second of three test parts states no time limit, and nor does the test
+- **THEN** the responses say that the end comes first until the candidate is in the third part, whose limit ends before it
+
+#### Scenario: End of the last scheduled test part
+- **WHEN** a delivery schedules `math` from 01:30 to 02:25 and `english` from 02:25 to 02:55, and a candidate reads the state of an attempt in `math` whose delivery's `ends_at` is 03:30
+- **THEN** the response says that the end does not come first
 
 ### Requirement: Length of an attempt's responses
 The kernel SHALL refuse with 422 and the code `invalid_response` a change by which a candidate makes the responses of an attempt take more than 4 MiB together in the JSON binding, each value of a list or a record counted as 150 bytes more, beyond what the content gives them, and SHALL keep the responses recorded before. It SHALL accept a change that makes them shorter, whatever they take.

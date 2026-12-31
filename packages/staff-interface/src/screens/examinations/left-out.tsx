@@ -1,7 +1,8 @@
 /**
  * What candidates state of their own in one examination, such as additional
- * time, and the test of another does not take: told at the first press,
- * before they are moved or entered there, and again once they are moved.
+ * time, and the test of another does not take, and the additional time that it
+ * does: told at the first press, before they are moved or entered there. What
+ * was left out is told again once they are moved.
  */
 import type {
   AddedEntries,
@@ -14,7 +15,10 @@ import { type ReactNode, useState } from "react";
 import { useLoaded } from "../../api/loading.ts";
 import type { Operation } from "../../api/operation.ts";
 import { Notice } from "../../components/index.ts";
+import { useLanguage } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
+import { shownMinutes } from "../../time/shown.ts";
+import { MINUTE_SECONDS } from "../../time/units.ts";
 import { partsOf } from "./named.ts";
 import { calledOf } from "./needs.tsx";
 import { offeredPath } from "./offered.ts";
@@ -35,6 +39,8 @@ export interface Going {
 interface Told extends Going {
   /** How many state each value left out, by its place in an entry. */
   readonly leftOut: ReadonlyMap<string, number>;
+  /** How many take each time along, by its place in an entry and its seconds. */
+  readonly times: ReadonlyMap<string, ReadonlyMap<number, number>>;
 }
 
 /** Whether `told` was of the candidates `records` on their way to `to`. */
@@ -45,7 +51,15 @@ export function isOf(
   return told.to === to && told.records.join() === records.join();
 }
 
-/** Asks, with `operation`, what of the examination `from` is left out. */
+/** `counts` with `more` more of `key`. */
+function count<Key>(counts: Map<Key, number>, key: Key, more = 1): void {
+  counts.set(key, (counts.get(key) ?? 0) + more);
+}
+
+/**
+ * Asks, with `operation`, what of the examination `from` is left out, and which
+ * additional times are taken along.
+ */
 export function useLeftOut(
   from: string,
   operation: Operation,
@@ -53,8 +67,8 @@ export function useLeftOut(
   /** What was told last. */
   readonly told: Told | undefined;
   /**
-   * Whether those of `going` may go: nothing of theirs is left out, or it was
-   * told at the press before.
+   * Whether those of `going` may go: nothing of theirs is left out and no
+   * time is taken along, or it was told at the press before.
    */
   readonly mayGo: (going: Going) => Promise<boolean>;
 } {
@@ -64,6 +78,7 @@ export function useLeftOut(
       return true;
     }
     const leftOut = new Map<string, number>();
+    const times = new Map<string, Map<number, number>>();
     for (const part of partsOf(going.records)) {
       const answer = await operation.send<AddedEntries>(
         "POST",
@@ -81,13 +96,21 @@ export function useLeftOut(
         return false;
       }
       for (const { field, entries } of answer.value.left_out) {
-        leftOut.set(field, (leftOut.get(field) ?? 0) + entries);
+        count(leftOut, field, entries);
+      }
+      for (const { additional_seconds: own = {} } of answer.value.added) {
+        for (const [unit, seconds] of Object.entries(own)) {
+          const field = `/${TIME}/${unit}`;
+          const ofUnit = times.get(field) ?? new Map<number, number>();
+          count(ofUnit, seconds);
+          times.set(field, ofUnit);
+        }
       }
     }
-    if (leftOut.size === 0) {
+    if (leftOut.size + times.size === 0) {
       return true;
     }
-    setTold({ ...going, leftOut });
+    setTold({ ...going, leftOut, times });
     return false;
   };
   return { told, mayGo };
@@ -125,8 +148,9 @@ function useNames(
 }
 
 /**
- * What is left out of those who go, as `told`, each by the name that the test
- * of the examination `from`, which they leave, gives it.
+ * What is left out of those who go, and the times taken along, as `told`, each
+ * by the name that the test of the examination `from`, which they leave, gives
+ * it.
  */
 export function LeftOutNotice({
   told,
@@ -136,16 +160,42 @@ export function LeftOutNotice({
   readonly from: ExaminationInFull | undefined;
 }): ReactNode {
   const words = examinationsStrings.useStrings().leftOut;
-  const nameOfValue = useNames(from, [...told.leftOut.keys()]);
+  const language = useLanguage();
+  const { leftOut, times, title } = told;
+  const nameOfValue = useNames(from, [...leftOut.keys(), ...times.keys()]);
   return (
     <Notice tone="error">
       <div>
-        <p>{words.title(told.title)}</p>
-        <ul className="staff-list">
-          {[...told.leftOut].map(([field, count]) => (
-            <li key={field}>{words.of(nameOfValue(field), count)}</li>
-          ))}
-        </ul>
+        {leftOut.size === 0 ? null : (
+          <>
+            <p>{words.title(title)}</p>
+            <ul className="staff-list">
+              {[...leftOut].map(([field, entries]) => (
+                <li key={field}>{words.of(nameOfValue(field), entries)}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {times.size === 0 ? null : (
+          <>
+            <p>{words.brought(title)}</p>
+            <ul className="staff-list">
+              {[...times].flatMap(([field, ofUnit]) =>
+                [...ofUnit].map(([seconds, entries]) => (
+                  <li key={`${field} ${String(seconds)}`}>
+                    {words.of(
+                      words.timeOf(
+                        nameOfValue(field),
+                        shownMinutes(seconds / MINUTE_SECONDS, language),
+                      ),
+                      entries,
+                    )}
+                  </li>
+                )),
+              )}
+            </ul>
+          </>
+        )}
         <p>{words.goOn}</p>
       </div>
     </Notice>

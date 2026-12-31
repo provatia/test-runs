@@ -57,6 +57,8 @@ interface RefusedList extends Pick<ReadList, "faults" | "unread"> {
   readonly file: string;
   /** How many rows it has below its headings. */
   readonly count: number;
+  /** What was entered of it, once the staff member had it entered. */
+  readonly taken?: string;
 }
 
 /** `rows` as the file of comma-separated values that the API reads. */
@@ -195,7 +197,7 @@ export function AsRead({
 
 /** The screen of a list that is refused. */
 function Refused({
-  refused: { file, count, faults, unread },
+  refused: { file, count, faults, unread, taken },
   parent,
   choose,
 }: {
@@ -214,7 +216,7 @@ function Refused({
         <p>
           {count === 0
             ? words.nothingEntered(file)
-            : words.ofLines(count, file)}
+            : words.ofLines(count, file, taken)}
         </p>
       }
     >
@@ -280,12 +282,13 @@ export function ListEntry<Preview>({
   /**
    * The screen of what a list would do, which calls `leave` to enter none,
    * and `answered` with the answer to entering it, whose faults are then
-   * shown.
+   * shown, and with what was entered of it before a part was refused, for a
+   * list that is sent in parts.
    */
   readonly confirm: (
     list: PreviewedList<Preview>,
     leave: () => void,
-    answered: (answer: Answer<unknown> | undefined) => void,
+    answered: (answer: Answer<unknown> | undefined, taken?: string) => void,
   ) => ReactNode;
   /**
    * The screen while no list is read, with the button that chooses one, by
@@ -381,11 +384,17 @@ export function ListEntry<Preview>({
       }
     />
   ) : (
-    confirm(found, leave, (answer) => {
+    confirm(found, leave, (answer, taken) => {
       const { file, rows, unread } = found;
       const faults = faultsOf(answer, columns, found);
       if (faults.length > 0) {
-        show({ file, count: rows.length, faults, unread });
+        show({
+          file,
+          count: rows.length,
+          faults,
+          unread,
+          ...(taken === undefined ? {} : { taken }),
+        });
       }
     })
   );

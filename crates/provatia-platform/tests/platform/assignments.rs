@@ -288,6 +288,32 @@ async fn an_administrator_assigns_an_invigilator_to_a_room_and_she_is_returned_w
     );
 }
 
+/// A room given beside the one held, and one of two taken away, each stand in
+/// the audit trail; the same rooms again do not.
+#[tokio::test]
+async fn each_change_of_a_staff_member_s_rooms_is_recorded() {
+    let rooms = Rooms::open().await;
+    let recorded = async || {
+        let trail = audit_trail(&rooms.instance).await;
+        let actions = trail.iter().map(|(_, action, _)| action);
+        actions.filter(|action| *action == "staff.update").count()
+    };
+    let before = recorded().await;
+    let mut counts = Vec::new();
+
+    for held in [&["Lab 2", "Lab 3"][..], &["Lab 3"], &["Lab 3"]] {
+        let assignments: Vec<_> = held
+            .iter()
+            .map(|room| json!({ "examination": rooms.examination, "room": room }))
+            .collect();
+        let assigned = rooms.assign("sari@example.org", &json!(assignments)).await;
+        assert_eq!(assigned.status(), StatusCode::OK, "{}", assigned.text());
+        counts.push(recorded().await - before);
+    }
+
+    assert_eq!(counts, [1, 2, 2]);
+}
+
 /// The unknown examination has the greatest identifier and stands first, so
 /// that its place in the request is not its place in order.
 #[tokio::test]
@@ -1629,7 +1655,13 @@ async fn a_room_spelled_with_a_combining_accent_is_the_same_room() {
         .await;
     assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
 
-    for query in ["", "?room=Sal%C3%B3n%201", "?room=Salo%CC%81n%201"] {
+    // The last with a soft hyphen and a no-break space.
+    for query in [
+        "",
+        "?room=Sal%C3%B3n%201",
+        "?room=Salo%CC%81n%201",
+        "?room=Sal%C2%AD%C3%B3n%C2%A01",
+    ] {
         for list in ["entries", "observation"] {
             let path = format!("/v1/examinations/{}/{list}{query}", rooms.examination);
             let listed = rooms.send(&rooms.sari, Method::GET, &path).await;
@@ -1997,7 +2029,7 @@ async fn everyone_of_a_room_is_given_another_but_who_has_begun_there() {
     }
     let examination = format!("/v1/examinations/{}", rooms.examination);
     let recorded = async || -> i64 {
-        sqlx::query_scalar("SELECT count(*) FROM audit_records WHERE action = 'entry.update'")
+        sqlx::query_scalar("SELECT count(*) FROM audit_records WHERE action = 'entry.set_room'")
             .fetch_one(pool)
             .await
             .expect("the audit records")
@@ -2246,6 +2278,7 @@ const REACHES: [(Reach, &[(&str, &str)]); 6] = [
             ("GET", ""),
             ("GET", "/safe-exam-browser-configuration"),
             ("GET", "/marking-progress"),
+            ("GET", "/own-marks"),
             ("GET", "/markers"),
             ("PUT", "/markers"),
             ("POST", "/items/{item_key}/next-response"),
@@ -2483,6 +2516,7 @@ const REACHES_OF_CANDIDATES: [(Reach, &[(&str, &str)]); 4] = [
         Reach::Entry,
         &[
             ("GET", "/v1/candidate-records/{record}"),
+            ("GET", "/v1/candidate-records/{record}/additional-times"),
             ("PATCH", "/v1/candidate-records/{record}"),
             ("PUT", "/v1/candidate-records/{record}/photo"),
             ("DELETE", "/v1/candidate-records/{record}/photo"),

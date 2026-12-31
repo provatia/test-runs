@@ -238,6 +238,8 @@ export const INDONESIAN: typeof ENGLISH = {
       `${extension} ${place}${title === undefined ? "" : ` dalam “${title}”`}`,
     unreachedEntries: (outcome, entries) =>
       `Tabel ${outcome} tidak pernah memakai yang ditulis untuk ${entries}, karena baris sebelumnya sudah mengambil semua skor itu. Tabel batas bawah dimulai dari batas tertinggi.`,
+    hiddenEntries: (variable, answers) =>
+      `Pemetaan ${variable} tidak pernah memberikan poin untuk ${answers}, karena baris sebelumnya sudah mengambil semua jawaban itu. Baris yang membedakan huruf besar ditulis sebelum yang tidak membedakannya.`,
     outcomes: "Skor",
     outcome: "Skor",
     minimum: "Terkecil",
@@ -257,6 +259,8 @@ export const INDONESIAN: typeof ENGLISH = {
         ? "Ini hilang selamanya. Ekspor dulu bila mungkin masih Anda perlukan."
         : `Seluruh ${String(versions)} versinya hilang selamanya. Ekspor dulu bila mungkin masih Anda perlukan.`,
     isDeleted: (title) => `“${title}” sudah dihapus.`,
+    changedBeforeDeletion:
+      "Isinya berubah setelah Anda membukanya, jadi belum dihapus. Halaman ini menampilkan yang sekarang: lihat dulu, lalu hapus lagi.",
     deletedAfterPreview:
       "Sedang dihapus. Pratinjau atau ujian terhapus yang memakainya dibersihkan dulu.",
     keptByPreview:
@@ -363,6 +367,8 @@ export const INDONESIAN: typeof ENGLISH = {
         ? "Belum ada soal yang ditukar."
         : `${shown(count)} soal ditukar.`,
     none: "Belum ada soal yang ditukar. Tukar dulu satu soal, lalu simpan.",
+    takesPassages: () =>
+      "Versi yang disimpan juga memakai bacaan yang sudah diperbaiki",
     notTaken: (title) =>
       `“${title}” tidak bisa dipakai lagi. Tukar dengan soal lain.`,
     saved: (version) => `Versi ${String(version)} tersimpan.`,

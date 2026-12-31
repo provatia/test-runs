@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import {
@@ -169,6 +169,35 @@ test("the status says that the answer is checked with the feedback in the questi
   submission.isChecked = false;
   await submission.updateComplete;
   expect(said(submission)).toBe("");
+});
+
+/** player/shell#Hint that closes a question */
+test("the status says that the answer is final once a hint closes the question, and not of a question closed before it shows", async () => {
+  const submission = await placeSubmission({ shows: false });
+  expect(said(submission)).toBe("");
+  const heard: unknown[] = [];
+  const observer = new MutationObserver(() => {
+    heard.push(said(submission));
+  });
+  observer.observe(submission.renderRoot, {
+    characterData: true,
+    childList: true,
+    subtree: true,
+  });
+  onTestFinished(() => observer.disconnect());
+  Object.assign(submission, {
+    markup: showing("<p>It is red.</p>"),
+    submissions: 1,
+    isClosed: true,
+  });
+  await expect.poll(() => said(submission)).toBe(`It is red. ${WORDS.final}`);
+  // Each change of the status is read whole.
+  expect(heard.filter((words) => words !== "")).toEqual([
+    `It is red. ${WORDS.final}`,
+  ]);
+
+  const closed = await placeSubmission({ isClosed: true });
+  expect(said(closed)).toBe("");
 });
 
 /** player/shell#Second wrong answer */

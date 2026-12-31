@@ -187,6 +187,21 @@ pub async fn load(
     .await
 }
 
+/// Each of `examinations`, as [`load`] reads it.
+pub(crate) async fn load_each(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+) -> Result<Vec<Examination>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        examination_columns!(),
+        " FROM examinations WHERE examination_id = ANY($1)"
+    ))
+    .bind(examinations)
+    .fetch_all(transaction)
+    .await
+}
+
 /// The examination `examination`, as [`load`] reads it, locked until
 /// `transaction` ends, so that two requests change it one after the other; a
 /// row that refers to it, such as a response to mark, is written meanwhile.

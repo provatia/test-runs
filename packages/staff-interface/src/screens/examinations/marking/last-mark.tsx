@@ -3,7 +3,7 @@
  * see the answer again and may change the mark. The address keeps the response
  * they hold meanwhile, where they go on.
  */
-import type { LastMark as Last } from "@provatia/platform-client";
+import type { GivenMark } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { useLanguage } from "../../../locales/localization.tsx";
@@ -22,9 +22,17 @@ export function useHeld(): string | undefined {
   return useQuery().get(HELD) ?? undefined;
 }
 
+/** The path of the response of `examination` that `given` marks. */
+export function responsePath(
+  examination: string,
+  { item, response }: GivenMark,
+): string {
+  return `/examinations/${examination}/marking/${encodeURIComponent(item)}/${response}`;
+}
+
 /** What writes a mark as it may be typed, with its values of `outcomes`. */
 export function useWrittenMark(): (
-  values: Last["values"],
+  values: GivenMark["values"],
   outcomes?: readonly string[],
 ) => string {
   const number = new Intl.NumberFormat(useLanguage(), {
@@ -47,10 +55,10 @@ export function LastMark({
   held,
 }: {
   readonly examination: string;
-  readonly last: Last;
+  readonly last: GivenMark;
   readonly says: ExaminationsStrings["marking"]["lastMark"];
-  /** The question on the screen, if any, which needs no name. */
-  readonly shown?: {
+  /** The question on the screen, which needs no name. */
+  readonly shown: {
     readonly item: string;
     readonly outcomes: readonly string[];
   };
@@ -59,9 +67,9 @@ export function LastMark({
 }): ReactNode {
   const strings = examinationsStrings.useStrings();
   const written = useWrittenMark();
-  const { item, response, values } = last;
+  const { item, values } = last;
   const said =
-    item === shown?.item
+    item === shown.item
       ? says(written(values, shown.outcomes))
       : says(written(values), questionName(last, strings));
   const query =
@@ -71,9 +79,7 @@ export function LastMark({
   return (
     <>
       {said}{" "}
-      <Link
-        to={`/examinations/${examination}/marking/${encodeURIComponent(item)}/${response}${query}`}
-      >
+      <Link to={`${responsePath(examination, last)}${query}`}>
         {strings.marking.change}
       </Link>
     </>

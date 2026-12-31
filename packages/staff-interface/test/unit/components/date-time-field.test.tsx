@@ -5,7 +5,7 @@ import { page, userEvent } from "vitest/browser";
 
 import "../../../src/components/components.css";
 import { DateTimeField } from "../../../src/components/date-time-field.tsx";
-import { showScreen } from "../../support.tsx";
+import { enlargeText, showScreen } from "../../support.tsx";
 
 /** The labels of the parts, as a page gives them in its locale. */
 const PART_LABELS = {
@@ -251,11 +251,7 @@ test("every digit of a time is seen 320 pixels wide, with text at 200% too", asy
     );
   expect(cut()).toEqual([]);
   expect(tops().size).toBe(1);
-  document.documentElement.style.fontSize = "200%";
-  try {
-    expect(cut()).toEqual([]);
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
-  } finally {
-    document.documentElement.style.fontSize = "";
-  }
+  enlargeText("200%");
+  expect(cut()).toEqual([]);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
 });

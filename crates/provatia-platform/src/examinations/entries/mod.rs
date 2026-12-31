@@ -1,8 +1,9 @@
-//! Entries: each places one candidate record in one examination, at most
-//! once, holds the access code with which the candidate enters it once the
-//! examination is published, and records each attempt in the kernel it was
-//! admitted to. The module owns the tables `entries` and `entry_attempts`.
+//! Entries: each places one candidate record in one examination, at most once,
+//! holds the access code with which the candidate enters it once the
+//! examination is published, and records each attempt that the candidate starts
+//! in the kernel. The module owns the tables `entries` and `entry_attempts`.
 
+pub(crate) mod additional_times;
 mod attempts;
 pub(crate) mod endpoints;
 pub(crate) mod given_scores;
@@ -18,11 +19,11 @@ use serde_json::json;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::context::ContextValues;
+use super::context::{CONTEXT_VALUES, ContextValues};
 use crate::id::{CandidateRecordId, EntryId, ExaminationId};
 use crate::kernel::HeldIdentifier;
-use crate::records::Event;
 use crate::records::event_type::EventType;
+use crate::records::{AuditRecord, Event, field_change};
 
 pub(crate) use self::attempts::{
     AdmittedAttempt, AnsweredAttempt, AttemptEnd, Choice, CompletedAttempt, Unsettled,
@@ -31,16 +32,16 @@ pub(crate) use self::attempts::{
     ReadOutcomes, admitted_columns, awaits_given, awaits_scale, counts, is_final,
     list_answered_attempts, list_attempts_of, list_attempts_of_each, list_completed_attempts,
     list_ended_by_close, list_granting_breaks, list_kept_revisions, list_silences,
-    list_unfinalized_attempts, list_unfollowed_attempts, load_last_end, load_open_attempt,
-    update_chosen, update_completed_at, update_outcomes, update_silences, update_skipped,
-    update_told,
+    list_unfinalized_attempts, list_unfollowed_attempts, load_any_started, load_last_end,
+    load_open_attempt, update_chosen, update_completed_at, update_outcomes, update_silences,
+    update_skipped, update_told,
 };
 pub use self::attempts::{StartedAttempt, insert_attempt};
 pub(crate) use self::given_scores::remove_scores;
 pub use self::given_scores::{GivenScores, update_given_scores};
 pub(crate) use self::query::{
     EntryQuery, count_awaiting, count_by_parts, count_not_taken, count_without, list,
-    list_attempted_by_reference, list_used, unreleased,
+    list_exported, list_used, unreleased,
 };
 pub(crate) use self::storage::{
     EntrySettings, count_by_room, count_in_room, delete, end_unanswered_start, list_access_codes,
@@ -52,6 +53,22 @@ pub(crate) use self::storage::{
     update_settings, update_starting_until, update_state, update_stated,
 };
 pub use self::storage::{insert, load, update_access_code, update_numbers, update_released};
+
+/// The audit actions of a change to an entry, one for each thing it changes.
+const SET_CONTEXT: &str = "entry.set_context";
+pub(crate) const SET_ADDITIONAL_TIME: &str = "entry.set_additional_time";
+pub(crate) const SET_ROOM: &str = "entry.set_room";
+
+/// The audit record of a change of the context values of `entry` to `values`,
+/// which names each variable that has another.
+fn context_set(entry: &Entry, values: &ContextValues) -> AuditRecord {
+    let held = |values: &ContextValues| json!({ CONTEXT_VALUES: values.to_members() });
+    let changes = field_change::between(&held(&entry.context_values), &held(values), &|_| false);
+    AuditRecord::new(SET_CONTEXT, &entry.id).naming(changes)
+}
+
+/// The member of an entry that holds the seconds it adds to timed units.
+pub(crate) const ADDITIONAL_SECONDS: &str = "additional_seconds";
 
 provatia_api::named_values! {
     /// The state of an entry (`specs/platform/admission` "Entry states").
@@ -172,8 +189,8 @@ impl Entry {
             && (scores.keys()).any(|outcome| self.outcomes.contains_key(outcome))
     }
 
-    /// The event that the attempt the entry was last admitted to is
-    /// completed, and the entry with it.
+    /// The event that the attempt its candidate last started is completed, and
+    /// the entry with it.
     pub(crate) fn completed_event(&self) -> Event {
         Event {
             kind: EventType::EntryCompleted,

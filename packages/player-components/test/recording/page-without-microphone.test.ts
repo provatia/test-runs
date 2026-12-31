@@ -22,7 +22,7 @@ test("on a page that allows the microphone to no origin, the recording interacti
     "provatia-recording-interaction",
   );
   const status = () =>
-    component?.shadowRoot?.querySelector('[role="status"]')?.textContent.trim();
+    component?.shadowRoot?.querySelector(".phase")?.textContent.trim();
   await expect
     .poll(status)
     .toBe(

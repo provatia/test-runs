@@ -35,7 +35,7 @@ use crate::kernel::open_attempts::Attempts;
 use crate::records;
 use crate::staff::assignments;
 use crate::state::ApiState;
-use crate::text::deserialize_composed;
+use crate::text::deserialize_name;
 
 /// The time left in an active timed unit of an attempt.
 #[derive(Debug, Serialize, ToSchema)]
@@ -86,6 +86,9 @@ struct ObservedAttempt {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     seconds_left: Option<f64>,
+    /// Whether the examination's `ends_at` comes before the first of its timed
+    /// units is over, with the time granted to it.
+    cut_short: bool,
     /// Why it is suspended, while it is for a reason:
     /// `safe_exam_browser_required`, for a request of its candidate from
     /// outside Safe Exam Browser, or `break`, for a break its candidate
@@ -97,6 +100,10 @@ struct ObservedAttempt {
     #[serde(rename = "break", skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     current_break: Option<ObservedBreakView>,
+    /// Whether its candidate was on a break as it was suspended. The
+    /// resumption of this entry ends that break, and one of the room or the
+    /// examination gives it back.
+    break_held: bool,
     /// Since when the CAT engine that chooses its next items fails, while its
     /// candidate waits for them.
     #[serde(
@@ -137,11 +144,21 @@ fn seconds_left(limit: Option<f64>, until_end: Option<f64>) -> Option<f64> {
     }
 }
 
+/// Whether an examination that ends in `until_end` seconds ends before the
+/// first timed unit of `attempt` is over.
+fn is_cut_short(attempt: &Attempt, until_end: Option<f64>) -> bool {
+    let first = attempt.remaining_times.first();
+    first
+        .zip(until_end)
+        .is_some_and(|(unit, end)| unit.seconds > end)
+}
+
 impl ObservedAttempt {
     /// `attempt`, of an examination that ends in `until_end` seconds, if it
     /// states an end.
     fn new(attempt: Attempt, until_end: Option<f64>) -> Self {
         let first = attempt.remaining_times.first().map(|unit| unit.seconds);
+        let cut_short = is_cut_short(&attempt, until_end);
         Self {
             id: attempt.id,
             state: attempt.state,
@@ -156,11 +173,13 @@ impl ObservedAttempt {
                 })
                 .collect(),
             seconds_left: seconds_left(first, until_end),
+            cut_short,
             suspension_reason: attempt.suspension_reason,
             current_break: attempt.current_break.map(|taken| ObservedBreakView {
                 started_at: taken.started_at,
                 seconds_left: taken.seconds_left,
             }),
+            break_held: attempt.break_held,
             cat_engine_failed_at: attempt.cat_engine_failed_at,
             last_heard_at: attempt.last_heard_at,
         }
@@ -182,8 +201,8 @@ pub(crate) struct ObservedEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     reference: Option<String>,
-    /// The entry's number, drawn at random when its examination is
-    /// published, by which a page that names no candidate shows it.
+    /// The entry's number, by which a page that names no candidate shows it,
+    /// drawn at random with its first access code.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     entry_number: Option<i32>,
@@ -238,7 +257,7 @@ impl ObservedEntry {
 #[into_params(parameter_in = Query)]
 pub(crate) struct ObservationFilter {
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     room: Option<String>,
     /// Only the entries that stand so.
@@ -246,7 +265,7 @@ pub(crate) struct ObservationFilter {
     standing: Option<String>,
     /// Only the entries whose candidate's name or reference starts with
     /// this text, compared without regard to case.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     starts_with: Option<String>,
 }
@@ -277,7 +296,7 @@ impl ObservationFilter {
 #[into_params(parameter_in = Query)]
 pub(crate) struct RoomFilter {
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     pub(super) room: Option<String>,
 }
@@ -549,6 +568,9 @@ pub(crate) struct ObservationCounts {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     longest_remaining_seconds: Option<f64>,
+    /// Those of an open attempt whose `cut_short` is true.
+    #[schema(minimum = 0)]
+    cut_short: i64,
     /// The QTI identifiers of the timed units active in the open attempts,
     /// each once, in the order the attempts give them.
     timed_units: Vec<String>,
@@ -620,6 +642,10 @@ async fn count_standings(
             Some((attempt.id.to_string(), seconds_left(first, until_end)?))
         })
         .unzip();
+    let cut_short: Vec<String> = (attempts.values())
+        .filter(|attempt| is_cut_short(attempt, until_end))
+        .map(|attempt| attempt.id.to_string())
+        .collect();
     let (of_units, units) = active_units(attempts);
     let mut statement = QueryBuilder::new(
         "WITH scope AS (
@@ -643,8 +669,10 @@ async fn count_standings(
     statement
         .push(", ")
         .push_bind(examination.holds_starts())
+        .push(" AS examination_suspended, count(*) FILTER (WHERE attempt_id = ANY(")
+        .push_bind(cut_short)
         .push(
-            " AS examination_suspended,
+            ")) AS cut_short,
                     (SELECT max(timed.seconds) FROM unnest(",
         )
         .push_bind(timed)

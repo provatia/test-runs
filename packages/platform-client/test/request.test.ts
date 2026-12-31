@@ -137,6 +137,22 @@ test("an unreachable server, a body cut short, and an aborted request give no an
   expect(await answer).toEqual(UNANSWERED);
 });
 
+test("a file whose answer breaks off is told by the status of that answer", async () => {
+  const broken = new ReadableStream({
+    pull(controller) {
+      controller.error(new TypeError("network error"));
+    },
+  });
+  fetched.mockResolvedValueOnce(new Response(broken));
+  expect(await requestFile("GET", "/v1/x")).toEqual({
+    ok: false,
+    status: 200,
+    problem: undefined,
+  });
+  fetched.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  expect(await requestFile("GET", "/v1/x")).toEqual(UNANSWERED);
+});
+
 test.each([
   ["a request", 120, () => request("GET", "/v1/me")],
   [
