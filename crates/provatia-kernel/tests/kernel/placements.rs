@@ -894,13 +894,54 @@ async fn nothing_is_created_at_the_path_of_a_placed_item() {
         client.create_content(&root, path, &other, None).await,
         client.upload(&root, path, "image/svg+xml", b"", None).await,
     ] {
-        assert_eq!(
-            (refused.status, refused.code()),
-            (StatusCode::CONFLICT, json!("path_in_use")),
-            "{}",
-            refused.text()
-        );
+        assert_path_in_use(&refused);
     }
+}
+
+/// Checks that `refused` is the refusal of a path that is in use.
+fn assert_path_in_use(refused: &Checked) {
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::CONFLICT, json!("path_in_use")),
+        "{}",
+        refused.text()
+    );
+}
+
+/// A test finds what a placed version refers to in the directory of the
+/// placement, where a file of the root's own would take its place.
+///
+/// kernel/content-repository#Stimulus beside a placed item
+#[tokio::test]
+async fn nothing_is_created_in_the_directory_of_a_placed_item_or_section() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let SectionRoot { root, .. } = root_with_section(client).await;
+    let id = root["id"].as_str().expect("the root");
+    let passage = stimulus("own", "The blue planet");
+    for placed in [&root["items"][0], &root["sections"][0]] {
+        let path = placed["path"].as_str().expect("a path");
+        let (directory, _) = path.split_once('/').expect("a directory");
+        let (beside, image) = (
+            format!("{directory}/stimuli/passage.xml"),
+            format!("{directory}/{IMAGE}"),
+        );
+        for refused in [
+            client.create_content(id, &beside, &passage, None).await,
+            client.upload(id, &image, "image/svg+xml", b"", None).await,
+        ] {
+            assert_path_in_use(&refused);
+        }
+    }
+    let elsewhere = client
+        .create_content(id, "stimuli/passage.xml", &passage, None)
+        .await;
+    assert_eq!(
+        elsewhere.status,
+        StatusCode::CREATED,
+        "{}",
+        elsewhere.text()
+    );
 }
 
 /// kernel/content-repository#Placed item deleted

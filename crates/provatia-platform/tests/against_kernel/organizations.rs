@@ -15,10 +15,10 @@ use reqwest::StatusCode;
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::a_suspended_organization::the_tenant;
 use crate::instance::{Instance, PASSWORD, PlatformDatabase};
 use crate::score_reports::{issued, taken_and_ended, with_reports};
 use crate::support::{EXECUTABLE, OTHER_KEY, Published, SCOPES, written};
+use crate::suspended_organizations::the_tenant;
 
 /// Runs `organization create --name <name>` on `database` with `secret`
 /// on standard input.

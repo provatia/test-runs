@@ -121,6 +121,19 @@ function giveScreen(): void {
 }
 
 /**
+ * Resolves once the player, where the page shows one, keeps its bars from
+ * covering what takes the focus: its code for that loads after the question.
+ */
+async function untilBarsAreWatched(page: Page): Promise<void> {
+  if ((await page.locator("provatia-player .bottom").count()) > 0) {
+    await page
+      .locator('[style*="scroll-padding"], [data-scrolls]')
+      .first()
+      .waitFor({ state: "attached" });
+  }
+}
+
+/**
  * What is wrong with where the focus is, or `null`: lost to the page
  * itself, on a control that shows no ring, or out of sight or under
  * something else. A heading or a region the page moves the focus to, out
@@ -377,6 +390,7 @@ export async function keyboard(page: Page): Promise<Hand> {
         await expectWcag(page);
         return;
       }
+      await untilBarsAreWatched(page);
       await page.evaluate(() => {
         Object.assign(globalThis, { provatiaReached: new Set<Element>() });
       });

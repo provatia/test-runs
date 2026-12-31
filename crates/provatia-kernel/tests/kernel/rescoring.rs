@@ -19,8 +19,8 @@ use crate::support::documents::{
     templated_item, test,
 };
 use crate::support::{
-    CandidateAttempt, TenantClient, attempt_uuid, float, hold_after_insertion, poll, poll_within,
-    server_process, without_grants,
+    CandidateAttempt, TenantClient, attempt_uuid, float, hold_after_insertion,
+    hold_before_deletion, poll, poll_within, server_process, without_grants,
 };
 
 /// The candidates of the attempts the tests complete after the first.
@@ -1623,6 +1623,41 @@ async fn a_rescoring_while_one_runs_restarts_its_progress_and_shares_its_job() {
             attempt.id
         );
     }
+}
+
+/// The job is held once it has found no attempt left, as it ends.
+///
+/// kernel/results#Rescoring asked for as another ends
+#[tokio::test]
+async fn a_rescoring_asked_for_as_another_ends_reaches_every_result() {
+    let attempt = answered(Some("ChoiceB")).await;
+    let reader = reader(&attempt).await;
+    let revise = async |key| {
+        let document = red_planet(key);
+        revise_item(&attempt, &reader, "items/item-1.xml", &document).await
+    };
+    let (item, second) = revise("ChoiceA").await;
+    let (_, third) = revise("ChoiceB").await;
+    let database = attempt.tenant.database();
+    let holding = Holding::by(hold_before_deletion(&database, "bulk_jobs").await).await;
+    rescore_accepted(&attempt, &item, second).await;
+    assert_eq!(holding.waiting(&database, 1).await, 1, "the job ends");
+
+    tokio::join!(rescore_accepted(&attempt, &item, third), async {
+        // The job, and the request behind it.
+        holding.waiting(&database, 2).await;
+        holding.release().await;
+    });
+
+    assert_eq!(jobs_ended(&database).await, 0, "both jobs end");
+    let revised = result(&reader, &attempt).await;
+    assert_eq!(
+        (
+            &revised["items"][0]["scored_version"],
+            &revised["test_outcomes"]["SCORE"]
+        ),
+        (&json!(third), &float(1.0))
+    );
 }
 
 /// A step of a rescoring job that a second claim repeats after the first

@@ -1,6 +1,7 @@
 //! The deletion of a tenant from the command line, with everything the
 //! kernel holds of it.
 
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -366,38 +367,54 @@ async fn an_interrupted_deletion_is_completed_by_the_command_given_again() {
 
 /// kernel/access#Row written during the deletion
 ///
-/// The tenant is deleted even if in use, since a deletion that asks whether it
-/// is waits for the request before it begins.
+/// The deletion is held at the topics, after the tables written to. Each row is
+/// written for a tenant of its own: only the idempotency key refers to the
+/// tenant's row, and so sends the deletion through every table again.
 #[tokio::test]
 async fn a_row_committed_once_its_table_was_gone_through_is_deleted_too() {
-    let installation = Installation::new().await;
-    let id = installation.create_tenant();
+    let installation = Arc::new(Installation::new().await);
     let database = installation.pool();
-    let mut request = database.begin().await.expect("the transaction opens");
-    sqlx::query(
-        "INSERT INTO topics (tenant_id, topic_id, topic, key) VALUES ($1, $1, 'Mars', 'mars')",
-    )
-    .bind(uuid(&id))
-    .execute(&mut *request)
-    .await
-    .expect("a topic is stored");
-    let holder = server_process(&mut request).await;
+    for late in [
+        "INSERT INTO cat_engine_calls (tenant_id, call_id, operation, delivery_id, engine, credentials,
+                                       engine_section, due_at)
+         VALUES ($1, $1, 'end_section', $1, 'https://engine.example', '', 's1', 'infinity')",
+        "INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at) VALUES ($1, $1, 'infinity')",
+        "INSERT INTO idempotency_keys (tenant_id, key, request_hash, resource_id)
+         VALUES ($1, 'key-1', '', $1)",
+    ] {
+        let id = installation.create_tenant();
+        let mut topic = database.begin().await.expect("the transaction opens");
+        let write = async |statement: &'static str| {
+            sqlx::query(statement)
+                .bind(uuid(&id))
+                .execute(&database)
+                .await
+                .expect("the statement runs");
+        };
+        write("INSERT INTO topics (tenant_id, topic_id, topic, key) VALUES ($1, $1, 'Mars', 'mars')")
+            .await;
+        sqlx::query("SELECT FROM topics WHERE tenant_id = $1 FOR UPDATE")
+            .bind(uuid(&id))
+            .execute(&mut *topic)
+            .await
+            .expect("the topic is locked");
+        let holder = server_process(&mut topic).await;
 
-    let tenant = id.clone();
-    let deleting = tokio::task::spawn_blocking(move || {
-        deleted(&installation, &tenant, &["--even-if-open"]);
-        installation
-    });
-    waiting_for(&database, holder, &AtomicBool::new(false))
-        .await
-        .expect("the deletion waits for the request");
-    request.commit().await.expect("the request commits");
-    let _installation = deleting.await.expect("the tenant is deleted");
+        let (kernel, tenant) = (Arc::clone(&installation), id.clone());
+        let deleting = tokio::task::spawn_blocking(move || deleted(&kernel, &tenant, &[]));
+        waiting_for(&database, holder, &AtomicBool::new(false))
+            .await
+            .expect("the deletion waits at the topics");
+        write(late).await;
+        topic.commit().await.expect("the topic is let go");
+        deleting.await.expect("the tenant is deleted");
 
-    assert_eq!(
-        held(&rows_of(&database, &id).await),
-        [("deleted_tenants", 1)]
-    );
+        assert_eq!(
+            held(&rows_of(&database, &id).await),
+            [("deleted_tenants", 1)],
+            "{late}"
+        );
+    }
 }
 
 /// kernel/access#Object written during the deletion

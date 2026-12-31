@@ -11,7 +11,7 @@ use tokio::time::timeout;
 
 use super::{Examination, ExaminationSettings};
 use crate::api::kernel;
-use crate::api::problem::ApiError;
+use crate::api::problem::{ApiError, Code};
 use crate::id::OrganizationId;
 use crate::kernel::numbering::Numbering;
 use crate::state::ApiState;
@@ -116,6 +116,28 @@ pub(crate) async fn read_description(
         .of_test(&client, organization, (&test, version))
         .await
         .map_err(|error| kernel::failure(&error))
+}
+
+/// Refuses with `examination_changed` where `examination`, now locked, offers
+/// another test than `read` does, or states other cohort scores: its settings
+/// as they were when a request was checked against the description of that
+/// test.
+pub(crate) fn refuse_changed(
+    examination: &Examination,
+    read: &ExaminationSettings,
+) -> Result<(), ApiError> {
+    let held = &examination.settings;
+    if held.tested() == read.tested() && held.cohort_scores == read.cohort_scores {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        Code::ExaminationChanged,
+        format!(
+            "the test of the examination {} or its cohort scores were changed meanwhile: send the \
+             request again",
+            examination.id
+        ),
+    ))
 }
 
 /// The test `examination` offers, and the number of the version whose scoring

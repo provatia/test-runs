@@ -8,17 +8,19 @@ pub(crate) mod paper_points;
 pub mod qti_document;
 pub(crate) mod storing;
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use provatia_authoring::questions::texts::Text;
 use provatia_authoring::references::unused;
 use provatia_kernel_client::ContentId;
+use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use utoipa::ToSchema;
 
 use self::paper_points::PaperPoints;
+use self::qti_document::TopicScores;
 use super::placing::NamedItem;
 use crate::id::{OrganizationId, SectionId, TestId};
 
@@ -222,6 +224,62 @@ impl Assembly {
     }
 }
 
+/// The identifiers of the scores by topic of a test, those of its earlier
+/// versions among them. An examination names a score by its identifier, so
+/// that a topic keeps its own, whatever its place among the others.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TopicIdentifiers {
+    /// That of each topic, by its words.
+    #[serde(default)]
+    topics: BTreeMap<String, Identifier>,
+    /// That of the items without a topic, once a version held one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    without_topic: Option<Identifier>,
+}
+
+impl TopicIdentifiers {
+    /// Gives each of `scores`, those by topic of `assembly`, which has its
+    /// identifiers, one where it has none, or where `assembly` names a test
+    /// part or a section by it: `T` and the first number that makes one no
+    /// other has and that `earlier`, those of the test parts and sections of
+    /// the versions before it, lacks.
+    ///
+    /// # Panics
+    ///
+    /// Never: a letter and a number are a QTI identifier.
+    pub fn identify(
+        &mut self,
+        assembly: &Assembly,
+        scores: &TopicScores,
+        earlier: HashSet<String>,
+    ) {
+        let named = assembly.identifiers();
+        let mut used = earlier;
+        used.extend(named.iter().cloned());
+        used.extend(self.each().map(ToString::to_string));
+        let mut identifier = |held: Option<&Identifier>| {
+            held.filter(|held| !named.contains(held.as_str()))
+                .cloned()
+                .unwrap_or_else(|| {
+                    Identifier::try_from(unused("T", &mut used))
+                        .expect("a letter and a number are a QTI identifier")
+                })
+        };
+        for topic in scores.topics() {
+            let given = identifier(self.topics.get(topic));
+            self.topics.insert(topic.to_owned(), given);
+        }
+        if scores.has_items_without_topic() {
+            self.without_topic = Some(identifier(self.without_topic.as_ref()));
+        }
+    }
+
+    /// Each of them.
+    fn each(&self) -> impl Iterator<Item = &Identifier> {
+        self.topics.values().chain(&self.without_topic)
+    }
+}
+
 /// What a candidate may do at the items of a test part or a section.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub(crate) struct Rules {
@@ -416,6 +474,9 @@ pub(crate) struct AssembledVersion {
     pub(crate) qti_identifier: String,
     /// What the version was assembled from.
     pub(crate) assembly: Assembly,
+    /// The identifiers of the scores by topic of it and the versions before
+    /// it.
+    pub(crate) topic_identifiers: TopicIdentifiers,
 }
 
 /// Stores `assembled` for `test`, of the organisation `organization`, which
@@ -430,8 +491,9 @@ pub(crate) async fn insert(
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO assemblies
-             (organization_id, test_id, version, qti_identifier, assembly, paper_points)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+             (organization_id, test_id, version, qti_identifier, assembly, paper_points,
+              topic_identifiers)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(organization)
     .bind(test.to_string())
@@ -439,6 +501,7 @@ pub(crate) async fn insert(
     .bind(&assembled.qti_identifier)
     .bind(Json(&assembled.assembly))
     .bind(paper_points.map(Json))
+    .bind(Json(&assembled.topic_identifiers))
     .execute(transaction)
     .await?;
     Ok(())
@@ -473,8 +536,8 @@ pub(crate) async fn load(
     test: TestId,
     version: Option<i32>,
 ) -> Result<Option<AssembledVersion>, sqlx::Error> {
-    let row: Option<(i32, String, Json<Assembly>)> = sqlx::query_as(
-        "SELECT version, qti_identifier, assembly FROM assemblies
+    let row: Option<(i32, String, Json<Assembly>, Json<TopicIdentifiers>)> = sqlx::query_as(
+        "SELECT version, qti_identifier, assembly, topic_identifiers FROM assemblies
          WHERE test_id = $1 AND version = coalesce($2, version)
          ORDER BY version DESC LIMIT 1",
     )
@@ -483,10 +546,11 @@ pub(crate) async fn load(
     .fetch_optional(transaction)
     .await?;
     Ok(row.map(
-        |(version, qti_identifier, Json(assembly))| AssembledVersion {
+        |(version, qti_identifier, Json(assembly), Json(topic_identifiers))| AssembledVersion {
             version,
             qti_identifier,
             assembly,
+            topic_identifiers,
         },
     ))
 }

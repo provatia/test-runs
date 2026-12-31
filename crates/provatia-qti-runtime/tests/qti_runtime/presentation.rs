@@ -270,7 +270,7 @@ fn feedback_that_rests_on_a_mark_waits_for_it_and_the_feedback_around_it_does_no
                <qti-feedback-block outcome-identifier="RECEIVED" identifier="yes"><qti-content-body>
                  <p>Received<qti-feedback-inline outcome-identifier="VERDICT" identifier="passed" show-hide="hide"> and failed</qti-feedback-inline></p>
                  <qti-feedback-block outcome-identifier="VERDICT" identifier="failed"><qti-content-body><p>Read the text again</p></qti-content-body></qti-feedback-block>
-                 <qti-feedback-block outcome-identifier="RECEIVED" identifier="yes"><qti-content-body><p>Scored <qti-printed-variable identifier="SCORE"/></p></qti-content-body></qti-feedback-block>
+                 <qti-feedback-block outcome-identifier="RECEIVED" identifier="yes"><qti-content-body><p>Scored <qti-printed-variable identifier="SCORE"/>, received: <qti-printed-variable identifier="RECEIVED"/></p></qti-content-body></qti-feedback-block>
                </qti-content-body></qti-feedback-block>
              </qti-item-body>
              <qti-response-processing>
@@ -284,7 +284,7 @@ fn feedback_that_rests_on_a_mark_waits_for_it_and_the_feedback_around_it_does_no
              </qti-response-processing>
              <qti-modal-feedback outcome-identifier="RECEIVED" identifier="yes" show-hide="show"><qti-content-body><p>Thank you</p></qti-content-body></qti-modal-feedback>
              <qti-modal-feedback outcome-identifier="VERDICT" identifier="passed" show-hide="hide"><qti-content-body><p>Not passed</p></qti-content-body></qti-modal-feedback>
-             <qti-modal-feedback outcome-identifier="RECEIVED" identifier="yes" show-hide="show"><qti-content-body><p>In all <qti-printed-variable identifier="SCORE"/></p></qti-content-body></qti-modal-feedback>
+             <qti-modal-feedback outcome-identifier="RECEIVED" identifier="yes" show-hide="show"><qti-content-body><p>In all <qti-printed-variable identifier="SCORE"/>, received: <qti-printed-variable identifier="RECEIVED"/></p></qti-content-body></qti-modal-feedback>
            </qti-assessment-item>"#,
     );
     let texts = |session: &ItemSession| -> Vec<String> {
@@ -315,10 +315,10 @@ fn feedback_that_rests_on_a_mark_waits_for_it_and_the_feedback_around_it_does_no
             "Received",
             "and failed",
             "Read the text again",
-            "Scored 2",
+            "Scored 2, received: yes",
             "Thank you",
             "Not passed",
-            "In all 2",
+            "In all 2, received: yes",
         ]
     );
 }

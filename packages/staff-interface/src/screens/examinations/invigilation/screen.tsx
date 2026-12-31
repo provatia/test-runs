@@ -161,7 +161,7 @@ function Room({
   const pausable = writing + onBreak + held;
   const areAllPaused = areEveryonePaused(counts);
   const needing = counts.waiting + held + (areAllPaused ? 0 : paused);
-  const total = everyoneIn(counts);
+  const total = everyoneIn(counts) - counts.withdrawn;
   const needs = useMemo(
     () => [...withoutEngine, ...suspended, ...waiting],
     [withoutEngine, suspended, waiting],
@@ -238,8 +238,7 @@ function Room({
   const covers = examination.covers_every_entry;
   /** Whether they may end a pause of the whole examination. */
   const mayResumeWhole = abilities.isIntervening && covers;
-  const haveAllFinished =
-    counts.completed > 0 && counts.completed + counts.withdrawn === total;
+  const haveAllFinished = counts.completed > 0 && counts.completed === total;
   const longest = counts.longest_remaining_seconds ?? 0;
   const isNobodyShown = isOpen && total === 0;
   const rooms = filled(examination);
@@ -403,7 +402,7 @@ function Room({
                 {words.resumeEveryone(paused)}
               </Button>
             )}
-            {longest === 0 || counts.timed_units.length === 0 ? null : (
+            {counts.timed_units.length === 0 ? null : (
               <>
                 <p>{words.timeForEveryone}</p>
                 <TimeChoice

@@ -207,6 +207,13 @@ The result of an attempt SHALL list each question under the number the candidate
 - **WHEN** an administrator opens the result of a candidate whose essay, the third question, was marked 4 of 5
 - **THEN** "Question 3" stands with the essay's question, the candidate's text, and the score 4 of 5, without the item's key
 
+### Requirement: Decimals of an answer
+A number that was answered or is right, and one that traces a score, SHALL be shown in a result with each of its decimals.
+
+#### Scenario: Answer wrong in the fourth decimal
+- **WHEN** an administrator opens the result of a candidate who answered 0.0823 where 0.0821 is right
+- **THEN** its row says "Answered 0.0823. 0.0821 is right."
+
 ### Requirement: How a result came about
 The result of an attempt SHALL say how it came about, the latest first: when it was completed, and with which version of a test, who gave each mark, who corrected one, annulled a question, or gave a score from outside the test, each with the reason, when it was rescored, and who released it; and SHALL lead who has `invigilation:read` to what happened while the candidate wrote. A change of a score SHALL name the value before and after, and those of the scores candidates read that it changed.
 

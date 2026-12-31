@@ -522,6 +522,7 @@ test.for([
   },
 );
 
+/** platform/staff-interface/examinations#Candidate refused at the door */
 test("a candidate is withdrawn unless they wait or their attempt is open, and reinstated with what they finished until the examination is closed", async () => {
   const offered = async (
     held: Partial<Entry>,
@@ -538,6 +539,7 @@ test("a candidate is withdrawn unless they wait or their attempt is open, and re
   };
   expect(await offered({})).toEqual([WORDS.leave]);
   expect(await offered({ state: "waiting" })).toEqual([]);
+  expect(await offered({ state: "refused" })).toEqual([WORDS.leave]);
   expect(await offered({ state: "completed", attempt_count: 1 })).toEqual([
     WORDS.leave,
   ]);

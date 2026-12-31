@@ -15,25 +15,35 @@ function sumOf(points: readonly number[]): number {
 }
 
 /**
- * The points of an item in the version that the draft takes, where the item
- * bank says them: it does of the latest version alone.
+ * The points of the content object `id` in the version that the draft takes,
+ * `undefined` for the latest, where the item bank says them: it does of the
+ * latest alone.
  */
-export function pointsOf(
-  { item, version }: DraftItem,
+function pointsIn(
   contents: Contents,
+  id: string,
+  version: number | undefined,
 ): number | undefined {
-  const content = contents.get(item);
+  const content = contents.get(id);
   return version === undefined || version === content?.version
     ? content?.points
     : undefined;
 }
 
+/** The points of an item in the version that the draft takes, where known. */
+export function pointsOf(
+  { item, version }: DraftItem,
+  contents: Contents,
+): number | undefined {
+  return pointsIn(contents, item, version);
+}
+
 /**
  * What the papers of `sections` are worth: of each as many questions as it
  * gives, those worth least and those worth most. A section without a title is
- * named by its number. `undefined` where every paper is worth the same, and while the points of a
- * question are not known, as those of a question set that gives some of its
- * own are not.
+ * named by its number. `undefined` where every paper is worth the same, and
+ * while the points of a question are not known, as those of a question set
+ * that gives some of its own are not.
  */
 export function paperPointsOf(
   sections: readonly DraftSection[],
@@ -47,7 +57,7 @@ export function paperPointsOf(
     const points =
       questionSet === undefined
         ? items.map((item) => pointsOf(item, contents))
-        : [contents.get(questionSet.id)?.points];
+        : [pointsIn(contents, questionSet.id, questionSet.version)];
     if (!points.every((each) => each !== undefined)) {
       return undefined;
     }

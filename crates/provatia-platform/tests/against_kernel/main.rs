@@ -1,8 +1,5 @@
 //! The assessment platform as a client of a running kernel.
 
-// The longest are named to begin first (docs/testing.md, "In CI").
-mod a_suspended_organization;
-mod a_withdrawal;
 mod admission;
 mod advanced_level;
 mod annulment;
@@ -95,8 +92,10 @@ mod scores_shown;
 mod shared_items;
 mod start_codes;
 mod support;
+mod suspended_organizations;
 mod taken_along;
 mod telemetry;
 mod tests_from_templates;
 mod two_markers;
 mod unconfirmed_records;
+mod withdrawals;

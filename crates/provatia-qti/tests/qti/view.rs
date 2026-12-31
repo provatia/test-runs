@@ -669,12 +669,17 @@ fn a_view_omits_the_catalogs_of_what_it_omits_of_the_companion_materials() {
 /// qti/content-inspection#Correct response in a vendor's element outside the content
 #[test]
 fn a_candidate_view_holds_no_answer_in_a_vendors_element_outside_the_content() {
-    let key = r#"<v:key xmlns:v="urn:example:vendor">kept<qti-correct-response><qti-value>phobos</qti-value></qti-correct-response><qti-rubric-block use="scoring" view="scorer">phobos</qti-rubric-block><qti-catalog-info><qti-catalog id="key"><qti-card support="spoken"><qti-html-content>phobos</qti-html-content></qti-card></qti-catalog></qti-catalog-info></v:key>"#;
-    let item = AssessmentItem::read(&format!(
-        r#"<qti-assessment-item {NAMESPACES} identifier="mars" title="Mars" time-dependent="false"><qti-companion-materials-info>{key}</qti-companion-materials-info></qti-assessment-item>"#
-    ))
-    .expect("the item reads");
-    let candidate = item.view(View::Candidate).to_xml();
-    assert!(candidate.contains(">kept<"), "{candidate}");
-    assert!(!candidate.contains("phobos"), "{candidate}");
+    let hidden = HIDDEN_FROM_CANDIDATES.iter().flat_map(|(_, names)| *names);
+    let mut shown = Vec::new();
+    for name in hidden.chain(&["qti-rubric-block", "qti-catalog-info"]) {
+        let key = format!(r#"kept<{name} view="scorer">phobos</{name}>"#);
+        let candidate = item_of(&format!("<v:key>{key}</v:key>"), "<p>Mars.</p>", "")
+            .view(View::Candidate)
+            .to_xml();
+        assert!(candidate.contains(">kept<"), "{candidate}");
+        if candidate.contains("phobos") {
+            shown.push(*name);
+        }
+    }
+    assert_eq!(shown, [""; 0]);
 }

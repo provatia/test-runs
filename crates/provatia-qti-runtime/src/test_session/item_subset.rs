@@ -18,7 +18,7 @@ use crate::item_session::ItemSession;
 
 /// The value of `expression` over the items of `session`, a session of
 /// `content`, with `reads_unsettled` set where it reads a score still
-/// awaited.
+/// awaited, or responses that are lost.
 pub(super) fn value(
     session: &TestSession,
     content: &TestContent,
@@ -29,6 +29,9 @@ pub(super) fn value(
         ItemSubsetExpression::Count(count, items) => {
             let counted = selected(session, content, items)
                 .filter(|(position, item, place)| {
+                    if *count != Count::Selected && item.lacks_responses() {
+                        reads_unsettled.set(true);
+                    }
                     let annulled = place.item.is_annulled() && session.given.holds(*position);
                     counts(*count, item, place, annulled)
                 })
@@ -235,7 +238,7 @@ fn values(
 ) -> VariableValue {
     let values = selected(session, content, items).filter_map(|(_, item, place)| {
         let variable = mapped(place, variable);
-        if item.unsettled_outcomes(&place.item).contains(variable) {
+        if item.is_unsettled(&place.item, variable) {
             reads_unsettled.set(true);
         }
         let value = item.submitted(variable);

@@ -112,8 +112,8 @@ async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_stan
     assert_eq!(
         counts,
         json!({
-            "waiting": 1, "suspended": 1, "on_break": 0, "awaiting_engine": 0, "writing": 28, "not_started": 0, "absent": 0,
-            "still_to_come": 0, "refused": 0, "completed": 0, "may_start_again": 0, "withdrawn": 0,
+            "waiting": 1, "waiting_to_go_on": 0, "suspended": 1, "on_break": 0, "awaiting_engine": 0, "writing": 28,
+            "not_started": 0, "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0, "may_start_again": 0, "withdrawn": 0,
             "examination_suspended": false,
             "longest_remaining_seconds": counts["longest_remaining_seconds"],
             "timed_units": ["timed"],
@@ -151,6 +151,27 @@ async fn the_most_time_left_is_that_of_a_candidate_who_waits_at_another_computer
     assert_eq!(counts["waiting"], 1, "{counts}");
     let longest = counts["longest_remaining_seconds"].as_f64();
     assert!(longest.is_some_and(|longest| longest > 3_500.0), "{counts}");
+}
+
+/// platform/invigilation#Attempt open at another computer
+#[tokio::test]
+async fn whoever_waits_with_an_attempt_open_is_counted_among_those_who_wait() {
+    let published = Published::with_entries(3).await;
+    let [writing, moving, new] = [0, 1, 2].map(|place: usize| published.codes[place].0);
+    for entry in [writing, moving] {
+        published.started(entry).await;
+    }
+    published.enter(moving).await;
+    published.enter(new).await;
+
+    let path = format!(
+        "/v1/examinations/{}/observation/counts",
+        published.examination
+    );
+    let counts = published.instance.read(&path, &published.session).await;
+
+    let counted = ["waiting", "waiting_to_go_on", "writing"].map(|member| &counts[member]);
+    assert_eq!(counted, [2, 1, 1], "{counts}");
 }
 
 /// platform/invigilation#CAT engine that fails
@@ -261,7 +282,7 @@ async fn an_entry_admitted_and_not_started_is_not_counted_as_writing() {
     assert_eq!(
         counts,
         json!({
-            "waiting": 1, "suspended": 0, "on_break": 0, "awaiting_engine": 0, "writing": 0, "not_started": 1,
+            "waiting": 1, "waiting_to_go_on": 0, "suspended": 0, "on_break": 0, "awaiting_engine": 0, "writing": 0, "not_started": 1,
             "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0,
             "may_start_again": 0, "withdrawn": 0, "examination_suspended": false,
             "timed_units": [],

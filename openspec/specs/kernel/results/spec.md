@@ -188,6 +188,10 @@ An answer to an item with a declared correct response SHALL be right when its sc
 - **WHEN** a candidate answers the first of three questions worth 0 points right and the second wrong, and the attempt ends before they open the third
 - **THEN** the first answer is right, and the other two are not
 
+#### Scenario: Question of two parts that counts for nothing
+- **WHEN** a question worth no points has two responses with a correct one each, one candidate gives both, and another one of them
+- **THEN** the answer of the first is right, and that of the second is not
+
 #### Scenario: Answer that a person marks
 - **WHEN** a candidate gives the correct response to a question that a person marks out of 5 points, and completes the attempt
 - **THEN** nothing says whether the answer is right until it has its score, and then it is right with 5 points and not with 3
@@ -281,7 +285,7 @@ The transition of "Result status" from `pending_external_scoring` to `final` SHA
 - **THEN** a new revision is created, the result stays `final`, and one `result.revised` event is recorded
 
 ### Requirement: Rescoring a delivery
-The kernel SHALL rescore a delivery with a replacement item in the background: it SHALL re-evaluate the item and the test in every completed attempt, revising each result that holds the item.
+The kernel SHALL rescore a delivery with a replacement item in the background: it SHALL re-evaluate the item and the test in every completed attempt, revising each result that holds the item, whether or not another rescoring of the delivery is running or about to end.
 
 #### Scenario: Wrong answer key corrected
 - **WHEN** a delivery is rescored with an item version whose correct response differs
@@ -290,6 +294,10 @@ The kernel SHALL rescore a delivery with a replacement item in the background: i
 #### Scenario: Question a candidate never reached
 - **WHEN** an attempt ended before the candidate reached an item, and its delivery is rescored with a version of that item
 - **THEN** its result gains no revision
+
+#### Scenario: Rescoring asked for as another ends
+- **WHEN** a client asks for a rescoring with version 3 of an item once the one with version 2 has re-evaluated the last attempt, and before its end is recorded
+- **THEN** the kernel accepts it, and version 3 scores every completed attempt
 
 ### Requirement: Replacement items
 The kernel SHALL accept a replacement item that `specs/qti/item-processing` "Re-evaluation against another version" and `specs/qti/test-processing` "Outcomes of a re-evaluated item" accept, that keeps the identifier, cardinality, base type, and `external-scored` of its externally scored outcomes, and that binds a portable custom interaction to each response the delivered version binds one to. It SHALL refuse any other, naming the variable it declares otherwise or lacks.
@@ -355,7 +363,7 @@ The kernel SHALL refuse with 422 to rescore a delivery with a version of its tes
 - **THEN** the kernel refuses, naming `LISTENING`
 
 ### Requirement: Annulling an item
-The kernel SHALL rescore a delivery by annulling an item of it, which names no version: each attempt that was given the item, opened or not, SHALL have the points of the version that scores the delivery (`specs/qti/test-processing` "Annulled item"), one open meanwhile or started later once it completes. No attempt SHALL be shown the item otherwise. The result of each SHALL name the item among those annulled, and call its answer neither right nor wrong.
+The kernel SHALL rescore a delivery by annulling an item of it, which names no version: each attempt that was given the item, opened or not, SHALL have the points of the latest version of it that scores the delivery (`specs/qti/test-processing` "Annulled item"), one open meanwhile or started later once it completes. No attempt SHALL be shown the item otherwise. The result of each SHALL name the item among those annulled, and call its answer neither right nor wrong.
 
 #### Scenario: Question without a right answer
 - **WHEN** an item worth 5 points is annulled in a delivery of four completed attempts, of which one answered it right, one wrong, one left it empty, and one ended before it
@@ -364,6 +372,10 @@ The kernel SHALL rescore a delivery by annulling an item of it, which names no v
 #### Scenario: Question on another route
 - **WHEN** a completed attempt branched past the item that is annulled
 - **THEN** its result gains no revision
+
+#### Scenario: Item annulled that a test holds in two versions
+- **WHEN** a test holds version 1 of an item, worth 1 point, in one place and version 2, worth 5, in another, and the item is annulled
+- **THEN** each attempt has 5 points in both places, as the kernel says to a client that asks before
 
 #### Scenario: Attempts open and started as an item is annulled
 - **WHEN** an item is annulled while an attempt that answered it wrong is open, and another starts afterwards and answers it wrong

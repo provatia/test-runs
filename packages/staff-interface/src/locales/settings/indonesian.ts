@@ -307,6 +307,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "outcome.supply": "Mengisi skor dari luar tes",
       "outcome.supply_unconfirmed":
         "Meminta pengisian skor dari luar tes, hasilnya tidak diketahui",
+      "outcome.remove": "Menghapus skor dari luar tes",
       "results.release": "Merilis hasil",
       "examination.export_results": "Mengunduh hasil",
       "examination.rescore": "Menghitung ulang ujian",

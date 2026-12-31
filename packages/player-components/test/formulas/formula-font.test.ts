@@ -69,7 +69,7 @@ test("a page asks for no font for an item without a formula, nor where the devic
 /** player/rendering#Formula on a device without a font for mathematics */
 test("a root is as tall as the fraction it holds where the device has no font for mathematics", async () => {
   await loadFormulaFont([]);
-  expect(hasAskedForFont()).toBe(true);
+  await expect.poll(hasAskedForFont).toBe(true);
   expect(await drawnRoot("id")).toBeGreaterThanOrEqual(1);
 });
 

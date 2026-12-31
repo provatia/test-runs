@@ -15,8 +15,8 @@ use provatia_platform::access::Role;
 
 use crate::instance::Answer;
 use crate::support::{
-    Published, examination_with_entries, import_package, left, open_window, package_of, publish,
-    signed_in, with_test, with_test_parts,
+    Published, examination_with_entries, import_package, left, open_window, overtaken_by,
+    package_of, publish, signed_in, with_test, with_test_parts,
 };
 
 /// The files of a package of a test of one item, which declares the context
@@ -633,6 +633,30 @@ async fn a_draft_whose_entry_names_a_unit_its_new_test_lacks_is_not_published() 
         .read(&format!("/v1/examinations/{examination}"), &session)
         .await;
     assert_eq!(read["state"], "draft");
+}
+
+/// platform/entries#Another test as an entry is changed
+#[tokio::test]
+async fn a_change_of_an_entry_checked_against_a_test_the_draft_offers_no_more_is_refused() {
+    let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let examination =
+        examination_with_entries(&instance, &session, (&two_parts(), 1), &open_window()).await;
+    let entries = format!("/v1/examinations/{examination}/entries");
+    let listed = instance.read(&entries, &session).await;
+    let entry = listed["data"][0]["id"].as_str().expect("an entry");
+    let entry = format!("{entries}/{entry}");
+    let given = json!({ "additional_seconds": { "P1": 1800 } });
+
+    let refused = overtaken_by(
+        &instance,
+        "UPDATE examinations SET test_version = 2",
+        instance.patch(&entry, &session, &given),
+    )
+    .await;
+
+    assert_eq!(refused.conflict(), "examination_changed");
+    let read = instance.read(&entry, &session).await;
+    assert_eq!(read.get("additional_seconds"), None, "{read}");
 }
 
 /// platform/entries#Accommodation of PPPK

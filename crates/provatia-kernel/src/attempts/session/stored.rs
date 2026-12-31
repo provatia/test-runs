@@ -359,8 +359,7 @@ pub(super) struct RestoredItems<P: Plan> {
 }
 
 /// The stored parts of a session that the end of the attempt could not read,
-/// this one or the one that completed it, in whose place it has others, which
-/// the end writes over them.
+/// in whose place it has others, which the end writes over them.
 #[derive(Debug, Default)]
 pub(super) struct Unreadable {
     /// Whether the test-level part is one of them.
@@ -549,8 +548,7 @@ impl StoredItems {
         let sessions: Vec<StoredSession> = match rows {
             Rows::Every => {
                 sqlx::query_as(
-                    "SELECT plan_index, session, revision, interaction_states,
-                            unreadable -> 'session' IS NOT NULL
+                    "SELECT plan_index, session, revision, interaction_states
                      FROM item_sessions WHERE attempt_id = $1",
                 )
                 .bind(id)
@@ -559,8 +557,7 @@ impl StoredItems {
             }
             Rows::Except(indexes) => {
                 sqlx::query_as(
-                    "SELECT plan_index, session, revision, interaction_states,
-                            unreadable -> 'session' IS NOT NULL
+                    "SELECT plan_index, session, revision, interaction_states
                      FROM item_sessions WHERE attempt_id = $1 AND plan_index <> ALL ($2)",
                 )
                 .bind(id)
@@ -571,8 +568,7 @@ impl StoredItems {
             Rows::At(&[]) => Vec::new(),
             Rows::At(indexes) if let Some((one, other)) = pair(indexes) => {
                 sqlx::query_as(
-                    "SELECT plan_index, session, revision, interaction_states,
-                            unreadable -> 'session' IS NOT NULL
+                    "SELECT plan_index, session, revision, interaction_states
                      FROM item_sessions WHERE attempt_id = $1 AND plan_index IN ($2, $3)",
                 )
                 .bind(id)
@@ -583,8 +579,7 @@ impl StoredItems {
             }
             Rows::At(indexes) => {
                 sqlx::query_as(
-                    "SELECT plan_index, session, revision, interaction_states,
-                            unreadable -> 'session' IS NOT NULL
+                    "SELECT plan_index, session, revision, interaction_states
                      FROM item_sessions WHERE attempt_id = $1 AND plan_index = ANY ($2)",
                 )
                 .bind(id)
@@ -609,8 +604,7 @@ impl StoredItems {
     ) -> Result<(), ApiError> {
         let stored = stored_index(index)?;
         let row: Option<PresentedItem> = sqlx::query_as(
-            "SELECT item_key, item_id, item_version, instance, session, revision, interaction_states,
-                    unreadable -> 'session' IS NOT NULL AS was_unreadable
+            "SELECT item_key, item_id, item_version, instance, session, revision, interaction_states
              FROM item_sessions WHERE attempt_id = $1 AND plan_index = $2",
         )
         .bind(self.id)
@@ -627,20 +621,14 @@ impl StoredItems {
             instance: stored_instance(row.instance),
         };
         self.hold([(index, planned)])?;
-        let session = (
-            stored,
-            row.session,
-            row.revision,
-            row.interaction_states,
-            row.was_unreadable,
-        );
+        let session = (stored, row.session, row.revision, row.interaction_states);
         self.add(content, session)
     }
 
     /// Gives an item held the session of the row `stored`, one of a session
     /// of `content`.
     fn add(&mut self, content: &TestContent, stored: StoredSession) -> Result<(), ApiError> {
-        let (index, session, revision, interaction_states, was_unreadable) = stored;
+        let (index, session, revision, interaction_states) = stored;
         let item = usize::try_from(index)
             .ok()
             .and_then(|index| Some((index, self.saved.items.get_mut(&index)?)));
@@ -654,9 +642,6 @@ impl StoredItems {
             ApiError::unusable_stored("attempt", "a planned item is not in its test")
         })?;
         item.session = Some(session);
-        if was_unreadable {
-            self.unreadable.items.insert(index);
-        }
         let interaction_states =
             match InteractionStates::from_stored(content.item(), interaction_states) {
                 Err(UnusableStates(reason)) if self.ending => {
@@ -785,10 +770,9 @@ pub(super) struct StoredRecord {
     pub(super) test_parts_closed_before_start: Json<Vec<NamedTestPart>>,
 }
 
-/// An item session's row: its plan index, its session, its revision, the
-/// states of its portable custom interactions in their stored form, and
-/// whether the end of the attempt could not read the session that stood there.
-type StoredSession = (i32, Value, i32, Value, bool);
+/// An item session's row: its plan index, its session, its revision, and the
+/// states of its portable custom interactions in their stored form.
+type StoredSession = (i32, Value, i32, Value);
 
 /// An item session's row with what it repeats of the plan.
 #[derive(sqlx::FromRow)]
@@ -800,7 +784,6 @@ struct PresentedItem {
     session: Value,
     revision: i32,
     interaction_states: Value,
-    was_unreadable: bool,
 }
 
 /// The QTI identifiers of the adaptive sections `stored` names, as an

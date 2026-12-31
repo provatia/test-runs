@@ -216,6 +216,13 @@ Where the kernel completes an attempt an item session of which it cannot read, t
 - **WHEN** a candidate has answered two items right, the kernel can read each item's session and not the rest of the test session, and the delivery's `ends_at` passes
 - **THEN** the attempt is completed with a result of the status `pending_external_scoring`, which scores both items and says that outcome processing stopped
 
+### Requirement: Score of an item that could not be read
+An item whose session the kernel could not read as the attempt ended SHALL await its score until it is annulled or, where its processing scores no response, until a scorer has given each of its external scores (`specs/qti/test-processing` "Item whose responses are lost").
+
+#### Scenario: Score given beside an answer that could not be read
+- **WHEN** the `SCORE` of an item adds the points of a choice to the `ESSAY` that a person gives, that of another is the `ESSAY` alone, the kernel can read neither session as their attempts end, and a scorer gives each `ESSAY` 3
+- **THEN** the first result stays `pending_external_scoring`, with the item's response processing as stopped and its `SCORE` not settled, and the second is `final` with a `SCORE` of 3
+
 ### Requirement: Concurrent interventions
 Suspension, resumption, granting time, and termination SHALL take effect whatever the candidate is doing, and SHALL NOT lose a response already acknowledged to the candidate.
 

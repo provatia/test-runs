@@ -4,6 +4,8 @@ import { expect, test } from "vitest";
 import { loadLocale, shownLanguage } from "../../../src/language/language.ts";
 import { ENGLISH as CANDIDATES } from "../../../src/locales/candidates/english.ts";
 import { INDONESIAN as CANDIDATES_IN_INDONESIAN } from "../../../src/locales/candidates/indonesian.ts";
+import { ENGLISH as SETTINGS } from "../../../src/locales/settings/english.ts";
+import { INDONESIAN as SETTINGS_IN_INDONESIAN } from "../../../src/locales/settings/indonesian.ts";
 import { ALL_ENGLISH, ALL_INDONESIAN } from "../../strings.ts";
 
 test("a staff member's choice is shown whatever the browser prefers", () => {
@@ -37,6 +39,17 @@ test("in Indonesian, a score is skor and a mark is nilai", () => {
       (/\bmarks?\b/i.test(english) &&
         /\bskor/i.test(indonesian) &&
         !nilai.test(indonesian)),
+  );
+  expect(strays).toEqual([]);
+});
+
+test("a setting that says of something that it stays, or is the last, says so in both languages", () => {
+  const strays = pairs(SETTINGS, SETTINGS_IN_INDONESIAN).filter(
+    ([english, indonesian]) =>
+      /\blast\b/i.test(english) !== /\bterakhir\b/i.test(indonesian) ||
+      (/\bstays?\b/i.test(english) && !/\btetap\b/i.test(indonesian)) ||
+      (/\btetap\b/i.test(indonesian) &&
+        !/\b(?:stays?|keeps?|kept)\b/i.test(english)),
   );
   expect(strays).toEqual([]);
 });

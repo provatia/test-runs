@@ -24,7 +24,7 @@ use reqwest::Url;
 use super::paper_points::maximum;
 use super::{
     Assembly, AssemblyPart, AssemblySection, ExplanationsShown, NavigationMode, PartSection, Rules,
-    ScoreScale,
+    ScoreScale, TopicIdentifiers,
 };
 use crate::content::outlines::titled_by;
 use crate::content::question_sets::{self, StoredSet};
@@ -214,6 +214,17 @@ impl TopicScores {
         })
     }
 
+    /// The topics scored, by their words, in the order in which they first
+    /// occur.
+    pub(super) fn topics(&self) -> impl Iterator<Item = &str> {
+        self.topics.iter().map(|(topic, _)| topic.as_str())
+    }
+
+    /// Whether they score items without a topic.
+    pub(super) fn has_items_without_topic(&self) -> bool {
+        self.without_topic.is_some()
+    }
+
     /// How many scores they are.
     pub(crate) fn count(&self) -> usize {
         self.topics.len() + usize::from(self.without_topic.is_some())
@@ -226,7 +237,7 @@ impl TopicScores {
     fn declared<'a>(
         &'a self,
         categories: &'a [Vec<Identifier>],
-        without: &'a Identifier,
+        without: Option<&'a Identifier>,
     ) -> impl Iterator<Item = (OutcomeDeclaration, OutcomeRule)> + 'a {
         let of_topics = self
             .topics
@@ -242,7 +253,8 @@ impl TopicScores {
                     },
                 )
             });
-        let of_the_others = self.without_topic.iter().map(move |score| {
+        let of_the_others = self.without_topic.iter().zip(without);
+        let of_the_others = of_the_others.map(move |(score, without)| {
             let topics = (!categories.is_empty()).then(|| Identifiers(categories.concat()));
             (
                 score,
@@ -274,38 +286,38 @@ impl TopicScores {
 /// `interpretation` (interpretation INT-102 of the conformance suite). A score
 /// out of 100 is computed of the test's sum alone. Where the assembly states
 /// least scores, its outcome [`PASS`] says whether every score with one
-/// reaches it. Where the assembly states scores by topic, given as `topics`,
-/// each item reference names its topic as its category, by which their
-/// outcomes, after all others, are summed; an item of a question set is summed
-/// by the category it has there. Each test part lets the review show solutions
-/// and feedback, unless its rules state otherwise.
+/// reaches it. Where the assembly states scores by topic, given as `topics`
+/// with their identifiers ([`TopicIdentifiers::identify`]), each item
+/// reference names its topic as its category, by which their outcomes, after
+/// all others, are summed; an item of a question set is summed by the category
+/// it has there. Each test part lets the review show solutions and feedback,
+/// unless its rules state otherwise.
 ///
 /// # Panics
 ///
-/// Panics if a test part or a section has no QTI identifier, or one that
-/// is not a QTI identifier, if instructions are no text of a question, or if
-/// an item or a question set is not placed.
+/// Panics if a test part, a section, or a topic has no QTI identifier, or one
+/// that is not a QTI identifier, if instructions are no text of a question, or
+/// if an item or a question set is not placed.
 #[must_use]
 pub fn document(
     identifier: Identifier,
     assembly: &Assembly,
     (placed, placed_sets): (&[PlacedItem], &[PlacedSet]),
     maxima: &Maxima,
-    topics: Option<&TopicScores>,
+    topics: Option<(&TopicScores, &TopicIdentifiers)>,
 ) -> String {
     let mut used = assembly.identifiers();
-    let mut category = || {
-        Identifier::try_from(unused("T", &mut used))
-            .expect("a letter and a number are a QTI identifier")
-    };
     let mut categories: Vec<Vec<Identifier>> = topics
         .iter()
-        .flat_map(|topics| &topics.topics)
-        .map(|_| vec![category()])
+        .flat_map(|(scores, identifiers)| {
+            scores.topics().map(|topic| {
+                let identifier = identifiers.topics.get(topic);
+                vec![identifier.expect("each topic has its identifier").clone()]
+            })
+        })
         .collect();
-    let without_topic = category();
     // Those of the items of the question sets among them.
-    let mut topics_of_items = topics.iter().flat_map(|topics| &topics.of_items);
+    let mut topics_of_items = topics.iter().flat_map(|(scores, _)| &scores.of_items);
     let (mut placed, mut sets) = (placed.iter(), placed_sets.iter());
     let mut placed_section = |stated: &PartSection| match stated {
         PartSection::Stated(stated) => {
@@ -345,8 +357,9 @@ pub fn document(
         })
         .collect();
     let (mut outcome_declarations, mut rules) = outcomes((assembly, placed_sets), maxima);
-    if let Some(topics) = topics {
-        for (declaration, rule) in topics.declared(&categories, &without_topic) {
+    if let Some((scores, identifiers)) = topics {
+        let without_topic = identifiers.without_topic.as_ref();
+        for (declaration, rule) in scores.declared(&categories, without_topic) {
             outcome_declarations.push(declaration);
             rules.push(rule);
         }

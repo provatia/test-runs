@@ -528,6 +528,7 @@ export function CandidateOfExamination({
     state === "draft" ||
     entry.state === "absent" ||
     entry.state === "completed" ||
+    entry.state === "refused" ||
     (entry.state === "admitted" && !entry.attempt_open);
   return (
     <Page

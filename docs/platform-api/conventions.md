@@ -252,7 +252,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `examination_closed` | A change to a closed examination, or of an end that has passed |
 | 409 | `examination_published` | A change a published examination does not take, or its deletion or that of one of its entries |
 | 409 | `admission_closed` | A publication after the examination's `closes_at`, or an admission of an entry with no open attempt or a start of an attempt after it or during a close |
-| 409 | `examination_changed` | A publication of a draft that was changed while the kernel was asked for its delivery, a first release while what the candidates read was changed, a withdrawal or reinstatement of an entry while the examination was closed, or a move or an addition while what an entry takes along, or the test that takes it, was changed; repeated, it acts on the examination as changed |
+| 409 | `examination_changed` | A publication of a draft that was changed while the kernel was asked for its delivery, a first release while what the candidates read was changed, a withdrawal or reinstatement of an entry while the examination was closed, a move or an addition while what an entry takes along, or the test that takes it, was changed, or a change of an entry, a score, or a list of candidates while the test or the cohort scores they were checked against were changed; repeated, it acts on the examination as changed |
 | 409 | `examination_not_published` | An operation of a published examination on a draft |
 | 409 | `examination_not_closed` | A release, a computation of cohort scores, or a read or a signature of the report, before the close |
 | 409 | `room_not_finished` | A read or a signature of the report of a room whose hours are not over, or in which someone has not finished |

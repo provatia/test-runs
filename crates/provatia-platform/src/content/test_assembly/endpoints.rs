@@ -379,7 +379,7 @@ pub(crate) async fn create(
     } = AssembleTest::read(members)?;
     let target = Target::New(qti_identifier);
     let asked = (&state, &client);
-    let assembled = assemble(asked, &authenticated, &once, target, assembly).await?;
+    let assembled = Box::pin(assemble(asked, &authenticated, &once, target, assembly)).await?;
     let test = created_version(asked, organization, assembled).await?;
     Ok(created(format!("/v1/tests/{}", test.id), test))
 }
@@ -460,9 +460,10 @@ pub(crate) async fn revise(
             [("test", json!(test.to_string()))],
         )
     })?;
-    let target = Target::NextVersion(test, qti_identifier);
+    let target = Target::NextVersion(test, qti_identifier, held.topic_identifiers);
     let asked = (&state, &client);
-    let (test, version) = assemble(asked, &authenticated, &once, target, assembly).await?;
+    let assembled = assemble(asked, &authenticated, &once, target, assembly);
+    let (test, version) = Box::pin(assembled).await?;
     let revised = created_version(asked, organization, (test, version)).await?;
     let location = format!("/v1/content/{test}/versions/{version}");
     Ok(created(location, revised))

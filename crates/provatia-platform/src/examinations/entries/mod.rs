@@ -35,6 +35,7 @@ pub(crate) use self::attempts::{
     update_skipped, update_told,
 };
 pub use self::attempts::{StartedAttempt, insert_attempt};
+pub(crate) use self::given_scores::remove_scores;
 pub use self::given_scores::{GivenScores, update_given_scores};
 pub(crate) use self::query::{
     EntryQuery, count_awaiting, count_by_parts, count_not_taken, count_without, list,

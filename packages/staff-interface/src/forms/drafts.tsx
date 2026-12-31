@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { isSame } from "../api/merge-patch.ts";
 import type { Operation } from "../api/operation.ts";
 import type { Refusal } from "../api/refusal.tsx";
 import { Button, Notice } from "../components/index.ts";
@@ -20,6 +21,7 @@ import {
   type SaveRequest,
   useDrafts,
 } from "./draft-store.tsx";
+import { type Entered, followed } from "./form.tsx";
 
 /**
  * A state of a screen that is kept under `key` while it is another than the
@@ -64,6 +66,62 @@ export function useDraft<Value>(
     [read, keep],
   );
   return [draft, isShared(key) ? changeShared : show, discard];
+}
+
+/** What is entered over a value that the resource holds, kept as a draft. */
+interface EnteredDraft<Value> {
+  readonly entered: Value;
+  readonly change: (change: (before: Value) => Value) => void;
+  /** The JSON pointers of what was changed there meanwhile too. */
+  readonly changed: readonly string[];
+  /** Whether it was entered before the screen was left, and not saved. */
+  readonly isRestored: boolean;
+  /** Shows what the resource holds in its place. */
+  readonly startOver: () => void;
+  /** Keeps it no longer, once saved: it is shown until that is read. */
+  readonly discard: () => void;
+}
+
+/**
+ * What is entered over `held`, a value as the resource holds it, which it
+ * follows as {@link followed} has it, kept under `key` as {@link useDraft}
+ * keeps a draft.
+ */
+export function useEnteredDraft<Value>(
+  key: string,
+  held: Value,
+): EnteredDraft<Value> {
+  const [kept, keep, discard] = useDraft<Entered<Value> | undefined>(
+    key,
+    undefined,
+  );
+  const [isRestored, setIsRestored] = useState(kept !== undefined);
+  const untouched: Entered<Value> = { held, value: held, changed: [] };
+  /** `entered`, or nothing where it is what the resource holds. */
+  const unlessHeld = (entered: Entered<Value>) =>
+    isSame(entered.value, held) ? undefined : entered;
+  const { value, changed } = followed(kept ?? untouched, held);
+  if (kept !== undefined && !isSame(kept.held, held)) {
+    keep(unlessHeld({ held, value, changed }));
+  }
+  return {
+    entered: value,
+    change: (change) => {
+      keep((before = untouched) =>
+        unlessHeld({ ...before, value: change(before.value) }),
+      );
+    },
+    changed,
+    isRestored,
+    startOver: () => {
+      setIsRestored(false);
+      keep(undefined);
+    },
+    discard: () => {
+      setIsRestored(false);
+      discard();
+    },
+  };
 }
 
 /** A draft whose fields take no entry while it is sent. */
@@ -252,9 +310,36 @@ export function useSavedDraft<Value, Stored>(
 }
 
 /**
- * The form `children`, which shows the draft kept under `draftKey`: where it
- * does, it says so, since that is not seen at a glance, with the button that
- * throws the draft away and shows the form as it starts.
+ * Says that a form shows what was entered before the screen was left, since
+ * that is not seen at a glance, with the button that throws it away.
+ */
+export function Restored({
+  onStartOver,
+}: {
+  /** Shows the form as it starts. */
+  readonly onStartOver: () => void;
+}): ReactNode {
+  const strings = useStrings();
+  return (
+    <>
+      <Notice>{strings.restored}</Notice>
+      <div>
+        <Button
+          onPress={() => {
+            onStartOver();
+            focusHeading();
+          }}
+        >
+          {strings.startOver}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The form `children`, which shows the draft kept under `draftKey`, and says
+ * so where it does, as {@link Restored} does.
  */
 export function Restorable({
   draftKey,
@@ -263,7 +348,6 @@ export function Restorable({
   readonly draftKey: string;
   readonly children: ReactNode;
 }): ReactNode {
-  const strings = useStrings();
   const drafts = useDrafts();
   const [starts, setStarts] = useState(0);
   const [isRestored, setIsRestored] = useState(
@@ -271,23 +355,15 @@ export function Restorable({
   );
   return (
     <>
-      {!isRestored ? null : (
-        <>
-          <Notice>{strings.restored}</Notice>
-          <div>
-            <Button
-              onPress={() => {
-                drafts.discard(draftKey);
-                setIsRestored(false);
-                setStarts(starts + 1);
-                focusHeading();
-              }}
-            >
-              {strings.startOver}
-            </Button>
-          </div>
-        </>
-      )}
+      {isRestored ? (
+        <Restored
+          onStartOver={() => {
+            drafts.discard(draftKey);
+            setIsRestored(false);
+            setStarts(starts + 1);
+          }}
+        />
+      ) : null}
       <Fragment key={starts}>{children}</Fragment>
     </>
   );

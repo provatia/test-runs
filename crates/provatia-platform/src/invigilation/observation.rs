@@ -478,6 +478,11 @@ pub(crate) struct ObservationCounts {
     /// Those that wait for admission.
     #[schema(minimum = 0)]
     waiting: i64,
+    /// Those of the `waiting` whose attempt is open: candidates who entered
+    /// their access code again, such as at another computer, and go on with it
+    /// once they are admitted.
+    #[schema(minimum = 0)]
+    waiting_to_go_on: i64,
     /// Those admitted whose open attempt is suspended for another reason
     /// than a break.
     #[schema(minimum = 0)]
@@ -660,7 +665,11 @@ fn push_standings(
             .collect()
     };
     let attempt_limit = i64::from(examination.settings.attempt_limit);
-    statement.push("count(*) FILTER (WHERE state = 'waiting') AS waiting,");
+    statement.push(
+        "count(*) FILTER (WHERE state = 'waiting') AS waiting,
+                    count(*) FILTER (WHERE state = 'waiting' AND attempt_id IS NOT NULL)
+                        AS waiting_to_go_on,",
+    );
     for standing in [
         EntryStanding::Suspended,
         EntryStanding::OnBreak,

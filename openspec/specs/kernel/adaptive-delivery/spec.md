@@ -104,7 +104,7 @@ On creating a delivery, the kernel SHALL compare the item pool the engine report
 - **THEN** the kernel refuses the delivery and identifies the item
 
 ### Requirement: CAT engine targets are restricted
-Unless the operator has configured the kernel to allow insecure and internal engine addresses, the kernel SHALL refuse an engine or token endpoint URL that does not use HTTPS or that resolves to an address the IANA IPv4 and IPv6 Special-Purpose Address Registries mark not globally reachable, or a multicast address. It SHALL resolve and check both URLs' hosts before sending any request of a call, the token request included, and SHALL follow no redirect, which could lead to an address it refuses.
+Unless the operator has configured the kernel to allow insecure and internal engine addresses, the kernel SHALL refuse an engine or token endpoint URL that does not use HTTPS or that resolves to an address the IANA IPv4 and IPv6 Special-Purpose Address Registries mark not globally reachable, or a multicast address. It SHALL resolve and check both URLs' hosts before sending any request of a call, the token request included.
 
 #### Scenario: Engine on an internal address
 - **WHEN** a test's engine reference resolves to the private network address `10.0.0.5`
@@ -118,13 +118,20 @@ Unless the operator has configured the kernel to allow insecure and internal eng
 - **WHEN** a test's engine reference resolves to `198.18.0.10`, of the benchmarking block the IPv4 registry marks not globally reachable
 - **THEN** the kernel refuses the delivery without sending a request
 
+#### Scenario: Engine without HTTPS
+- **WHEN** a test's engine reference uses the `http` scheme and the operator has not allowed it
+- **THEN** the kernel refuses the delivery
+
+### Requirement: No way around the checked address of a CAT engine
+The kernel SHALL follow no redirect of an engine or token endpoint, and use no proxy that its environment names, since either could lead a call to an address that the kernel has not checked.
+
 #### Scenario: Token endpoint that redirects
 - **WHEN** the token endpoint of a test's engine answers the token request with a redirect
 - **THEN** the kernel refuses the delivery and sends no request to where the redirect leads
 
-#### Scenario: Engine without HTTPS
-- **WHEN** a test's engine reference uses the `http` scheme and the operator has not allowed it
-- **THEN** the kernel refuses the delivery
+#### Scenario: Proxy in the environment
+- **WHEN** the environment of the kernel names a proxy in `HTTP_PROXY`, and a client creates a delivery whose engine the kernel reaches over HTTP
+- **THEN** the kernel calls the engine itself, and the proxy receives nothing
 
 ### Requirement: CAT engine URLs
 In every configuration the kernel SHALL refuse an engine or token endpoint URL whose scheme is neither HTTPS nor HTTP, or that carries a user name or password, which a log of the URL would show.

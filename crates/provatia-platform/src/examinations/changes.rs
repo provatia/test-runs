@@ -200,7 +200,8 @@ pub(crate) struct ExaminationChange {
     #[schema(schema_with = context_values_schema)]
     pub(crate) context_values: Option<Value>,
     /// The cohort scores it states, each of a test outcome of its own, in the
-    /// place of those it stated, until the first release.
+    /// place of those it stated, until the first release. The score from
+    /// elsewhere that an entry holds of a `target` they add is removed.
     #[schema(nullable = false)]
     pub(crate) cohort_scores: Option<Vec<CohortScore>>,
     /// How it ranks its entries, or `null` for no rank, until the first
@@ -621,7 +622,12 @@ pub(crate) async fn update(
                 } else {
                     super::update(transaction, examination, &given).await?
                 };
+                let mut scores_removed = Vec::new();
                 if given.cohort_scores != locked.settings.cohort_scores {
+                    let targets =
+                        targets_added(&locked.settings.cohort_scores, &given.cohort_scores);
+                    scores_removed =
+                        entries::remove_scores(transaction, examination, &targets).await?;
                     cohort_scoring::restart(transaction, examination).await?;
                 }
                 if given.title != locked.settings.title
@@ -639,6 +645,9 @@ pub(crate) async fn update(
                         if let Some(given) = &asked.rooms {
                             records.extend(rooms::rename(transaction, examination, given).await?);
                         }
+                        let removed = scores_removed.iter();
+                        records
+                            .extend(removed.map(|entry| AuditRecord::new("outcome.remove", entry)));
                         let event = updated.event(EventType::ExaminationChanged);
                         let changed = Some(tagged(transaction, updated).await?);
                         Changed::of_each(changed, records, vec![event])
@@ -663,6 +672,16 @@ pub(crate) async fn update(
         restore(&state, organization, (examination, &asked), request).await?;
     }
     Err(refused)
+}
+
+/// The test outcomes that `given` target and `held` did not. The score of one
+/// comes from elsewhere no more, and what entries hold of it goes
+/// (`specs/platform/cohort-scoring` "Target that entries hold a score of").
+fn targets_added<'a>(held: &[CohortScore], given: &'a [CohortScore]) -> Vec<&'a str> {
+    (given.iter())
+        .map(|score| score.target.as_str())
+        .filter(|target| held.iter().all(|held| held.target.as_str() != *target))
+        .collect()
 }
 
 /// Refuses `actor`, of `organization`, unless they are bound to no room of

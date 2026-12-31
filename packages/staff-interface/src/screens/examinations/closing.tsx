@@ -24,9 +24,15 @@ function useCounts(id: string): ObservationCounts | undefined {
   ).value;
 }
 
-/** How many of `counts` have the test open, on a break and paused as well. */
+/** How many of `counts` have the test open, whatever keeps them from writing. */
 function openIn(counts: ObservationCounts): number {
-  return counts.writing + counts.on_break + counts.suspended;
+  return (
+    counts.writing +
+    counts.on_break +
+    counts.awaiting_engine +
+    counts.waiting_to_go_on +
+    counts.suspended
+  );
 }
 
 /**
@@ -44,7 +50,8 @@ function CloseConsequences({
     counts === undefined
       ? 0
       : counts.still_to_come +
-        counts.waiting +
+        counts.waiting -
+        counts.waiting_to_go_on +
         counts.not_started +
         counts.may_start_again +
         comingLater(examination);
@@ -113,7 +120,7 @@ export function StillTaking({
   }
   const isEndless =
     end === undefined &&
-    counts.writing > 0 &&
+    counts.writing + counts.awaiting_engine > 0 &&
     counts.longest_remaining_seconds === undefined;
   return (
     <>

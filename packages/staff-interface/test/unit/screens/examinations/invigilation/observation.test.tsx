@@ -579,6 +579,31 @@ test("whoever covers an examination without an entry reads that nobody takes it 
   expect(host.textContent).not.toContain(words.askForRoom);
 });
 
+/** platform/staff-interface/examinations#One of two withdrawn */
+test.each([
+  ["writes", { writing: 1 }, EXAMINATIONS.invigilation.writingCount(1, 1)],
+  ["has finished", { completed: 1 }, EXAMINATIONS.invigilation.mayClose],
+])(
+  "whoever was withdrawn is not counted beside the one who %s",
+  async (_, standing, said) => {
+    answerRequests((path) =>
+      path === "/v1/examinations/exm_1"
+        ? { ...DRAFT, state: "published" }
+        : path.endsWith("/counts")
+          ? { ...EMPTY_ROOM, ...standing, withdrawn: 1 }
+          : { data: [] },
+    );
+    const { host } = showScreen(
+      <Invigilation
+        id="exm_1"
+        me={staff(["invigilation:read"])}
+        arePhotosHeld={false}
+      />,
+    );
+    await expect.poll(() => host.textContent).toContain(said);
+  },
+);
+
 /**
  * platform/staff-interface/invigilation#Room that fills
  * platform/staff-interface/invigilation#Room whose hours are later

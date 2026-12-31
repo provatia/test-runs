@@ -121,6 +121,8 @@ export const ENGLISH = {
     anotherDay: "Another day",
     anotherTime: "Another time",
     anotherLength: "Minutes",
+    anotherLengthRule: (most: number) =>
+      `Enter a whole number from 1 to ${shown(most)}.`,
     lasting: (length: string) => `for ${length}`,
     until: (time: string) => `until ${time}`,
     lastDay: "Until the end of",
@@ -329,6 +331,8 @@ export const ENGLISH = {
       "Entries are ranked by these, highest first, each next one telling apart those equal in the ones before.",
     rankOutcome: "Score to rank by",
     addToRank: "Add to the rank",
+    /** Of a score that is chosen, until it is added. */
+    rankAwaits: (score: string) => `“${score}” is not in the rank yet.`,
     rankHasAll: "Every score of the test is in the rank.",
     removeRankOutcome: (outcome: string) => `Remove ${outcome} from the rank`,
     rankOutcomeRemoved: (outcome: string) => `${outcome} no longer ranks.`,
@@ -950,6 +954,8 @@ export const ENGLISH = {
       completed: "Finished",
       withdrawn: "Withdrawn",
     },
+    /** Of one who waited until admission ended, whom nobody refused. */
+    unstarted: "Had not started",
     movedTo: (title: string) => `Moved to ${title}`,
     happenings: "What happened",
     actor: "By",
@@ -974,7 +980,7 @@ export const ENGLISH = {
           "attempt.suspended": `${who} ${were} paused.`,
           "attempt.resumed": `${who} went on.`,
           "attempt.time_granted": `${who} ${were} given ${what}.`,
-          "attempt.terminated": `The examination of ${who} was ended, for misconduct.`,
+          "attempt.terminated": `The examination of ${who} was ended, for misconduct: ${what}`,
           "incident.recorded": `${who}: ${what}`,
           "entry.moved": `${who} was moved to ${what}`,
           "entry.withdrawn": `${who} was withdrawn${what === "" ? "." : `: ${what}`}`,
