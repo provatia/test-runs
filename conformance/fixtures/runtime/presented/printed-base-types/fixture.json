@@ -14,12 +14,7 @@
     }
   ],
   "interpretations": ["INT-049"],
-  "subject": {
-    "item": "item.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "item": {
         "presented": {

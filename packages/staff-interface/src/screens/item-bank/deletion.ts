@@ -3,7 +3,7 @@
  * platform ends one that holds a deletion up, which is then asked for again
  * until the preview is gone.
  */
-import type { ListedContent, ReferencedBy } from "@provatia/platform-client";
+import type { Content, ReferencedBy } from "@provatia/platform-client";
 import { useEffect, useRef, useState } from "react";
 
 import { useOperation } from "../../api/operation.ts";
@@ -39,7 +39,7 @@ interface Deletion {
 }
 
 /** The deletion of the content `id`, called `title`. */
-export function useDeletion({ id, title }: ListedContent): Deletion {
+export function useDeletion({ id, title }: Content): Deletion {
   const { itemBank: words } = itemBankStrings.useStrings();
   const { answerTo, refusal } = useOperation();
   const [preview, setPreview] = useState<Deletion["preview"]>();

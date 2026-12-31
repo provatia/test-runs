@@ -75,15 +75,16 @@ function marksThousandsByPoint(language: string): boolean {
 }
 
 /**
- * The two numbers that `text` may stand for where one of `languages` marks
+ * The two numbers that `typed` may stand for where one of `languages` marks
  * thousands with a point, the whole one and the decimal, each written so that
  * it stands for no other: 1500 and 1.5 for "1.500", 3142 and 3.1420 for
  * "3.142". `undefined` for a text that stands for one number, or for none.
  */
 export function twoNumbers(
-  text: string,
+  typed: string,
   languages: readonly string[],
 ): readonly [whole: string, decimal: string] | undefined {
+  const text = typed.trim();
   if (
     !ONE_POINT_OF_THOUSANDS.test(text) ||
     !languages.some(marksThousandsByPoint)

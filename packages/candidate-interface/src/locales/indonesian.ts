@@ -137,6 +137,8 @@ export const INDONESIAN: Strings = {
     keep: "Pertahankan hasil",
     cancel: "Batalkan hasil",
     confirmation: "Batalkan hasil ini?",
+    until: (closes) =>
+      `Anda bisa memilih sampai ujian ditutup${closes === undefined ? "" : `, ${closes}`}. Bila Anda tidak memilih, hasilnya dipertahankan.`,
     consequence:
       "Hasil yang dibatalkan tidak pernah dirilis, dan pilihan ini tidak bisa diubah.",
     confirm: "Batalkan hasil selamanya",
@@ -144,6 +146,12 @@ export const INDONESIAN: Strings = {
     kept: "Anda mempertahankan hasil ini.",
     cancelled:
       "Anda membatalkan hasil ini. Hasil ini tidak akan pernah dirilis.",
+    tooLate:
+      "Hasil ini tidak dibatalkan: ujiannya sudah ditutup, dan hasilnya dipertahankan.",
+    changed:
+      "Hasil ini berubah setelah Anda membacanya, jadi pilihan Anda tidak disimpan. Silakan pilih lagi.",
+    scoredAgain:
+      "Skor ujian ini dihitung ulang, jadi pilihan Anda tidak disimpan. Baca lagi hasil Anda, lalu pilih.",
   },
   result: {
     ...SCORE_STRINGS.id,
@@ -153,6 +161,15 @@ export const INDONESIAN: Strings = {
     awaitsMark: "Menunggu penilaian",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
+    stillToCome: "Menyusul",
+    awaitingScore:
+      "Salah satu skor Anda menyusul, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
+    beingComputed: "Sedang dihitung",
+    noScore: "Tidak ada skor",
+    withoutScore:
+      "Skor dari jawaban Anda tidak bisa dihitung. Tanyakan kelanjutannya kepada pemberi kode Anda.",
+    computedAgain:
+      "Skor ujian ini sedang dihitung ulang. Kode yang sama menampilkan skor Anda nanti.",
     cutShort:
       "Sebagian ujian ini berakhir lebih awal karena gangguan. Tanyakan pengaruhnya pada hasil ini kepada pemberi kode Anda.",
     rank: (rank, ranked) => `Peringkat ${rank} dari ${ranked}`,
@@ -165,8 +182,8 @@ export const INDONESIAN: Strings = {
     rankToCome: "Peringkat Anda menyusul. Kode yang sama menampilkannya nanti.",
     withinCut: "Anda masuk dalam batas peringkat",
     outsideCut: "Anda di luar batas peringkat",
-    cutRule:
-      "Batas peringkat menandai peringkat yang lolos ke tahap berikutnya menurut aturan program ujian ini. Ini bukan keputusan pemilik program ujian.",
+    cutRule: (organization) =>
+      `${organization} menerapkan aturan ini pada peringkat ujian ini.`,
     review: "Lihat jawaban saya",
     reviewWithSolutions: "Lihat jawaban dan pembahasan",
     attemptsLeft: (left) =>
@@ -177,6 +194,7 @@ export const INDONESIAN: Strings = {
     reportFile: (number) => `Laporan skor ${number}`,
     reportPending: "Laporan skor diterbitkan setelah hasil ini final.",
     noReport: "Tidak ada laporan skor untuk hasil ini: ujian Anda dihentikan.",
+    noReportWithoutScore: "Laporan skor tidak diterbitkan bila tidak ada skor.",
     reportUnprintable:
       "Laporan skor memuat huruf yang tidak bisa dicetak. Minta pemberi kode Anda agar huruf itu ditulis dengan huruf Latin.",
     reportWithdrawn:

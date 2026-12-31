@@ -313,11 +313,13 @@ fn lists_of_an_examination() -> Vec<FilteredList> {
 }
 
 /// `plans` without their scans of the tables whose rows are too few for an
-/// index: the 100 examinations, the computations of their cohort scores, and
-/// the deletions of examinations under way, of which there is none.
+/// index: the 100 examinations, and their rescorings, the computations of
+/// their cohort scores, and the deletions of them under way, of which there is
+/// none.
 fn without_small_tables(plans: &[String]) -> String {
     let small = [
         "examinations",
+        "rescorings",
         "cohort_computations",
         "examination_deletions",
     ];

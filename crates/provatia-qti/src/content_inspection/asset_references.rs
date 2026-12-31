@@ -203,8 +203,8 @@ impl TestFeedback {
 
 /// Rewrites to what `rewrite` returns for it each reference to a file named
 /// from the document that `element` holds itself, an element of a QTI
-/// document as a tree, so that whoever moves it to another document, as an
-/// inclusion does, can name from there the files it names; the elements
+/// document as a tree, so that whoever moves it, or empties the `xml:base`
+/// it stands under, can name from there the files it names; the elements
 /// inside it are kept. The references of a document are those
 /// [`visit_asset_references`] meets; the `href` of each stimulus, item, and
 /// section reference and of the settings, usage data, and metadata of an

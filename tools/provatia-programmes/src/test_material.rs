@@ -136,7 +136,7 @@ pub(crate) fn programme() -> Sheets {
                     "read": "2026-12-18",
                 },
             },
-            "edition": { "edition": "2026", "cites": citation("HB") },
+            "edition": { "id": "Level 1 tahun 2026", "en": "Level 1 of 2026", "cites": citation("HB") },
             "differs": ["the real test is on paper"],
             "total": {
                 "rule": "sum",
@@ -168,9 +168,8 @@ pub(crate) fn programme() -> Sheets {
             }],
         }),
         verdicts: json!({
-            "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
+            "time-limit-of-a-part": ["time-limit.json"],
             "recording-plays-once-by-itself": {
-                "verdict": "unmet",
                 "runs": ["recording.json"],
                 "observed": "The recording played a second time.",
             },

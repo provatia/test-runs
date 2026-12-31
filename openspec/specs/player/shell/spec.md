@@ -126,6 +126,13 @@ The player SHALL say, visibly and to assistive technology, when 60 seconds of th
 - **WHEN** the limit ends a break and the candidate does nothing
 - **THEN** the player says that the break is over and that the time runs, with the time left in the test, and shows the question once the candidate presses the control that returns
 
+### Requirement: Page translated by the browser
+What the player writes anew under a candidate, as the times left, the place in the test with its counts, and the save state, SHALL be right also where the candidate had the browser translate the page.
+
+#### Scenario: Page translated by the browser
+- **WHEN** a candidate has the browser translate the page at the first question, with 29:54 left, and moves to the second after 6 seconds
+- **THEN** the page shows 29:48, and the place of the second question
+
 ### Requirement: Save state is visible
 The player SHALL show, in words, whether the candidate's answers are being saved, are held on the device without a connection, are saved, or are not saved, and SHALL say that they are saved only while the kernel has recorded every one that they can still give. It SHALL show an answer as being saved from the first key of a text, though "What is typed is given once for a pause" of `specs/player/rendering` gives it to the attempt controller later, and from the start of a recording.
 
@@ -199,6 +206,51 @@ The player SHALL give the attempt controller every answer an interaction reports
 - **WHEN** a candidate chooses a file, and the attempt ends while the device still reads it
 - **THEN** the player does not say that every answer is saved, nor does its completion event
 
+### Requirement: Check of an answer
+In a test part that submits each item, the player SHALL give the candidate, beneath a question it shows, a control that has their answer checked, where the item view states that a submission shows something. Elsewhere it SHALL give none, since a check would bring nothing and might make the answer final: the item is submitted as the candidate goes on. A question without an answer SHALL stay unchecked, with the word that it needs one first, since a press by mistake would use up a try.
+
+#### Scenario: Question without feedback
+- **WHEN** a candidate answers a question without feedback of a nonlinear test part that submits each item, goes on, and comes back
+- **THEN** no such control is shown, and the answer can still be changed
+
+#### Scenario: Check that would show nothing more
+- **WHEN** a candidate has an answer checked at a question that may be tried twice, whose explanation comes only while another try is left
+- **THEN** the explanation stands in the question, the control is gone, the question has the focus, and the answer can be changed
+
+#### Scenario: Check without an answer
+- **WHEN** a candidate activates the control at a question they have not answered
+- **THEN** the player submits nothing, and says that the question is to be answered first
+
+#### Scenario: Part that submits its items together
+- **WHEN** a candidate answers a question of a test part with simultaneous submission
+- **THEN** no such control is shown
+
+### Requirement: Checks left
+Where the item view limits the checks, the player SHALL say beside the control how many are left, and before the last that the answer is final after it. Once the item is closed, it SHALL say that the answer is final.
+
+#### Scenario: Answer checked
+- **WHEN** a candidate answers a question that may be tried twice, and whose explanation comes after each try, activates the control, and reads the explanation that then stands in the question
+- **THEN** the control says that one check is left, and the answer can be changed
+
+#### Scenario: Last check
+- **WHEN** the candidate changes the answer and activates the control again
+- **THEN** the question takes no other answer, the control says so and does nothing more, and the next question can be opened
+
+### Requirement: What a submission brings is told
+Once an item is submitted and stays on screen, the player SHALL have a screen reader hear the feedback that came into the question, and SHALL leave the focus on the control pressed. A button of the content, which is rendered anew with the question, SHALL have the focus again, also once the candidate closes a feedback that opened over it; where it is gone, the question SHALL have it.
+
+#### Scenario: Explanation told
+- **WHEN** a candidate has an answer checked by the keyboard, and an explanation comes into the question
+- **THEN** a status says that the answer is checked, the explanation, and how many checks are left, and the control has the focus
+
+#### Scenario: Hint told
+- **WHEN** a candidate presses the button "Show hint" of a question by the keyboard, and the hint comes into the question
+- **THEN** a status says the hint, and the button has the focus
+
+#### Scenario: Hint in a dialog
+- **WHEN** the hint is modal feedback, and the candidate closes its dialog
+- **THEN** the button has the focus
+
 ### Requirement: Broken constraint
 Where the kernel names the constraint a refused response or submission breaks, the player SHALL show beside the interaction the message its content declares for that constraint, or the locale's where it declares none.
 
@@ -266,6 +318,10 @@ The player SHALL tell the candidate when the connection has been lost for 3 seco
 #### Scenario: Connection back at once
 - **WHEN** one request fails for lack of a connection and the next, a second later, succeeds
 - **THEN** the player tells nothing of the connection
+
+#### Scenario: Connection back during a pause
+- **WHEN** the connection is lost with an answer on its way, the invigilator pauses the test, and the connection comes back
+- **THEN** the player no longer says that it is lost, and says that it is back once the pause is over and the answer is saved
 
 #### Scenario: Five minutes until the delivery's end
 - **WHEN** the kernel gives 5 warning minutes, and 5 minutes remain until the delivery's end and 30 minutes in the test's time limit
@@ -473,12 +529,16 @@ What is answered SHALL be what the kernel reports, with the candidate's answer t
 - **WHEN** a candidate answers a question of a linear test part, the kernel refuses the answer, and the candidate asks for the next question
 - **THEN** the player shows that the question is not answered
 
-### Requirement: Recording played is no answer
-What the player tells is answered SHALL leave out the plays of a recording in an item that holds an interaction of another kind, as the kernel does (`specs/kernel/candidate-session` "Recording played is no answer"), so that a question whose recording was played and whose option was not chosen is passed over only as "Question about to be passed over" states.
+### Requirement: Recording played or hint asked for is no answer
+What the player tells is answered SHALL leave out the plays of a recording and the choice of an end attempt interaction in an item that holds an interaction of another kind, as the kernel does (`specs/kernel/candidate-session` "Recording played or hint asked for is no answer"), so that a question whose recording was played or whose hint was read, and whose option was not chosen, is passed over only as "Question about to be passed over" states.
 
 #### Scenario: Question listened to and passed over
 - **WHEN** a candidate in a linear test part plays the recording of a question, chooses no option, and asks for the next question
 - **THEN** the player shows that the question is not answered, and shows the next question only once the candidate goes on without an answer
+
+#### Scenario: Hint read and the question left
+- **WHEN** a candidate asks for the hint of the first of three questions of a nonlinear test, and opens the list of questions
+- **THEN** the list says that none of the three is answered
 
 #### Scenario: Recordings alone
 - **WHEN** a candidate in a linear test part plays one of the two recordings of an item that asks nothing else, and asks for the next item
@@ -614,6 +674,13 @@ When a move or the end gets no answer, the player SHALL tell the candidate that 
 - **WHEN** a candidate without a connection ends the attempt from the page before the end, and the connection returns
 - **THEN** the player tells the candidate to leave the page open, and shows the attempt completed once the kernel has ended it
 
+### Requirement: Time up without a connection
+Once a time that the candidate sees run stands at zero while the connection is lost, the player SHALL tell them, in place of keeping on with the question, that the time is up, that only the answers saved before then count, and to find a network or another device, since the test may be going on without the page.
+
+#### Scenario: Part of the test that ends while offline
+- **WHEN** the time of the first of two parts runs out while a candidate has no connection
+- **THEN** the player says that the time is up and that the test may be going on without the page, and no longer to keep answering the question
+
 ### Requirement: Test busy for a moment
 While the kernel, or an intermediary in its place, takes no request for now, answering 429 or 503, the player SHALL tell the candidate, as a status and in place of saying that it takes longer than usual, that the test is busy for a moment, that their answers are kept, and that it goes on by itself.
 
@@ -659,11 +726,15 @@ The list of questions SHALL show beside each answered question the labels of its
 - **THEN** the list says that question 3 is answered, and shows no label beside it
 
 ### Requirement: End that waits for every answer
-Where the kernel says that the end waits for every answer (`specs/kernel/candidate-session` "End that waits for every answer"), the page before the end SHALL offer no control that ends the attempt or a test part while a question that holds an interaction and that the candidate can still answer is not answered, and SHALL say how many are not answered, that the end comes once each is, and to give the answer they think best where they do not know one.
+Where the kernel says that the end waits for every answer (`specs/kernel/candidate-session`), the page before the end SHALL offer no control that ends the attempt or a test part while a question the candidate can still answer is not answered, and SHALL say how many are not answered and that the end comes once each is. Where a time limit of the test or the delivery's end ends the attempt too, it SHALL say so; elsewhere, to give the answer they think best where they do not know one.
 
 #### Scenario: End asked for with questions open
-- **WHEN** a candidate in such a delivery has answered 8 of 10 questions and asks for the end
+- **WHEN** a candidate in such a delivery without a time limit has answered 8 of 10 questions and asks for the end
 - **THEN** the page before the end says that 2 questions are not answered and lists them, says that the test can be ended once they are answered and to give the answer they think best where they do not know one, and offers no control that ends it
+
+#### Scenario: End that waits in a test with a time limit
+- **WHEN** a candidate in such a delivery whose test has a time limit has answered 8 of 10 questions and asks for the end
+- **THEN** the page before the end says that the test can be ended once the 2 questions are answered, and ends by itself when the time is up, and advises nothing on an answer they do not know
 
 #### Scenario: End once every question is answered
 - **WHEN** that candidate answers the two questions and asks for the end again
@@ -797,36 +868,6 @@ Once a minimum time of which the player told the candidate has passed, the playe
 - **WHEN** a supervisor suspends the attempt 40 seconds after the player told of 45, and resumes it a minute later
 - **THEN** the player says that the candidate can go on only once these 45 seconds have passed since then
 
-### Requirement: Answer final once chosen
-Where the kernel says that a question's answer is final once chosen (`specs/kernel/candidate-session` "Answer final once chosen"), the player SHALL say so at the question, and SHALL give an option the candidate chooses only once they confirm it by a control beside the options that names it, as WCAG 2.2 success criterion 3.3.4 asks of a response that cannot be changed. The confirmation SHALL be offered only while the attempt takes answers.
-
-#### Scenario: Choice confirmed by the keyboard
-- **WHEN** a candidate moves through the options by the arrow keys to B, then presses Tab and Enter on the control that confirms B
-- **THEN** the player gives B alone, once, shows it chosen, announces the other options as unavailable, and says that the answer is final
-
-#### Scenario: Choice changed before it is confirmed
-- **WHEN** a candidate chooses the option C, then B, and confirms B
-- **THEN** the player gives nothing before the confirmation, and then gives B alone
-
-#### Scenario: Suspended before the confirmation
-- **WHEN** a candidate chooses B, and the attempt is suspended before they confirm it
-- **THEN** the player offers no confirmation while the attempt is suspended, and offers the confirmation of B once it is resumed
-
-### Requirement: Final answer shown
-Once a question's answer ("What is answered") is final, the player SHALL show the option chosen and no option that can be chosen, visibly and to assistive technology, and SHALL say that the answer is final, while a recording beside the options still plays.
-
-#### Scenario: Final answer after a reload
-- **WHEN** a candidate whose answer B was confirmed reloads the page
-- **THEN** the question shows B chosen and no option that can be chosen, and says that the answer is final
-
-#### Scenario: Recording beside a final answer
-- **WHEN** a candidate confirms B while the recording of the question plays
-- **THEN** the recording can still be played, and no option can be chosen
-
-#### Scenario: Default beside a recording
-- **WHEN** a question with a recording gives its response the default B, and the candidate has confirmed nothing
-- **THEN** the options can be chosen, and the player does not say that the answer is final
-
 ### Requirement: Question that may not be reviewed
 Where the kernel gives an item without its content (`specs/kernel/candidate-session` "Item that may not be reviewed"), the player SHALL say in its place, to assistive technology too, that the question is handed in and is not shown again, and SHALL take it for answered as the kernel does.
 
@@ -856,8 +897,8 @@ The player SHALL show the tools, the save state, and the times in one bar over t
 - **THEN** the tools stand before the save state on one line, and then under it, after it in the order of reading
 
 #### Scenario: Tools that scroll past the save state
-- **WHEN** a candidate scrolls a question on a screen 320 pixels wide, or on one 1280 pixels wide with the panel of a tool above the question
-- **THEN** the tools and the panel pass under the save state and the times, and cover neither
+- **WHEN** a candidate scrolls a question on a screen 320 pixels wide
+- **THEN** the tools pass under the save state and the times, and cover neither
 
 ### Requirement: Room of the question
 The save state and the times above the question, and the notices and the moves below it, SHALL stay in place while the question scrolls, as long as together they leave it at least half of the height of what scrolls it. Where they leave it less, the notices and the moves SHALL stand after the question, and where the upper bar alone leaves it less, that bar SHALL stand before it. On a screen less than 30 rem high both SHALL scroll with the question.

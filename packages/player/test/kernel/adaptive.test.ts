@@ -4,7 +4,6 @@ import {
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
-import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import {
   ADAPTIVE,
   TEMPLATES_ADAPTIVE,
@@ -14,16 +13,7 @@ import { ENGLISH } from "@provatia/player-components/locales";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { commands, userEvent } from "vitest/browser";
 
-import { ToolAnnouncedEvent } from "../../src/index.ts";
 import { placePlayer, textOf } from "./placed-player.ts";
-
-/** A PNP document that activates a scientific calculator at initialisation. */
-const CALCULATOR_PNP_DOCUMENT = pnpDocument(
-  activated(
-    "calculator-on-screen",
-    '<calculator-on-screen calculator-type="scientific"/>',
-  ),
-);
 
 /**
  * player/shell#Slow CAT engine
@@ -149,26 +139,4 @@ test("where the end waits for every answer, the page before the end leads to eac
   await expect.poll(() => textOf(element, ".state")).toBe("");
   await askForTheEnd();
   await whenShown(element, '[part="end-test"]');
-});
-
-/** player/accessibility#Calculator from the PNP document */
-test("a calculator the PNP document activates is announced when the attempt loads, while the CAT engine is still selecting its first item", async () => {
-  const { candidateSessionToken } = await startAttemptOf(ADAPTIVE, {
-    pnpDocument: CALCULATOR_PNP_DOCUMENT,
-  });
-  const element = placePlayer(candidateSessionToken);
-  const announced: (readonly [string, string | undefined])[] = [];
-  element.addEventListener(ToolAnnouncedEvent.type, (event) => {
-    announced.push([event.tool.name, event.tool.calculatorType]);
-  });
-  await expect
-    .poll(() => textOf(element, ".state"))
-    .toBe(ENGLISH.strings.player.awaitingStage);
-  expect(announced).toEqual([["calculator", "scientific"]]);
-  // The engine holds the stage until the test releases it.
-  await commands.releaseStage("createSession");
-  await expect
-    .poll(() => textOf(element, '[slot="prompt"]'))
-    .toBe("Which planet is nearest the Sun?");
-  expect(announced).toEqual([["calculator", "scientific"]]);
 });

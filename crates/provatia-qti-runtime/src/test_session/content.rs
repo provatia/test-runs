@@ -97,8 +97,7 @@ impl TestContent {
     /// references names, by reference identifier, those of the section
     /// documents included; a section document or an item no reference names
     /// is left out. The section of a section document stands in the place of
-    /// the reference, whose identifier names it too. An `xi:include` among
-    /// the members of a section stands for what its fallback holds.
+    /// the reference, whose identifier names it too.
     ///
     /// # Errors
     ///

@@ -18,8 +18,6 @@
       "quote": "The container is filled sequentially by evaluating each sub-expression in turn"
     }
   ],
-  "subject": { "item": "item.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {

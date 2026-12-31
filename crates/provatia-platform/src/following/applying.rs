@@ -7,13 +7,13 @@ use provatia_kernel_client::{AttemptId, DeliveryId, ErasureId, EventPosition};
 use serde_json::json;
 use sqlx::PgConnection;
 
-use super::effects::{Completion, Effect, Rescoring, Revision};
+use super::effects::{Completion, Effect, Rescoring};
 use super::update;
 use crate::admission;
 use crate::candidates::erasures;
-use crate::cohort_scoring;
+use crate::cohort_scoring::{self, standing_scale};
 use crate::examinations::closing::{self, Closed};
-use crate::examinations::entries;
+use crate::examinations::entries::{self, ReadOutcomes};
 use crate::examinations::kernel_requests::{self, Asked};
 use crate::examinations::{self, CandidatesRead};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
@@ -21,10 +21,10 @@ use crate::invigilation::breaks;
 use crate::kernel::{Tenant, TenantError};
 use crate::marking::{self, NewResponse};
 use crate::notifications::Subject;
+use crate::outages;
 use crate::records::event_type::EventType as RecordedType;
 use crate::records::{self, Actor, Event as Recorded};
-use crate::results::{ranks, rescoring_changes, right_answers};
-use crate::score_reports;
+use crate::results::{self, rescoring_changes, rescorings, right_answers};
 
 /// Applies `effects`, those of the events after `from` up to `to` in the log of
 /// `tenant`, and whether it did: `false` when another instance has moved the
@@ -52,21 +52,17 @@ pub(super) async fn apply(
         })
         .collect();
     let mut erased = erasures::delete_by_kernel_erasure(&mut transaction, &removals).await?;
-    let final_attempts: Vec<&AttemptId> = effects
+    let read: Vec<&ReadOutcomes> = effects
         .iter()
-        .filter_map(|effect| match effect {
-            Effect::Finalization(revision) => Some(&revision.attempt),
-            _ => None,
-        })
+        .filter_map(|effect| effect.result()?.1)
         .collect();
-    let finalized = entries::update_finalized_at(&mut transaction, &final_attempts).await?;
-    let revised = keep_outcomes(&mut transaction, effects).await?;
+    let revised = entries::update_outcomes(&mut transaction, &read).await?;
     send_rescored(&mut transaction, effects).await?;
-    let resulted: Vec<EntryId> = effects.iter().filter_map(Effect::entry).collect();
-    score_reports::queue(&mut transaction, &resulted).await?;
     let mut changed = Vec::new();
-    let mut rescored = BTreeMap::new();
-    // In the order of the kernel's events.
+    // The examinations a rescoring of which has ended.
+    let mut rescored = BTreeSet::new();
+    // In the order of the kernel's events. What the log says of the results
+    // follows, since each rests on all that the events changed.
     let mut recorded = Vec::new();
     for effect in effects {
         match effect {
@@ -74,31 +70,38 @@ pub(super) async fn apply(
                 changed.push(Subject::Entry(completion.entry.id));
                 recorded.extend(completed.remove(&completion.attempt).unwrap_or_default());
             }
-            Effect::Finalization(Revision { entry, attempt, .. }) => {
-                recorded.extend(finalized.contains(attempt).then(|| Recorded {
-                    kind: RecordedType::ResultFinalized,
-                    resource: attempt.as_str().to_owned(),
-                    state: json!({
-                        "examination": entry.examination,
-                        "entry": entry.id,
-                        "attempt": attempt,
-                    }),
-                }));
-            }
-            Effect::Close(delivery) => {
-                if let Some(closed) = close(&mut transaction, organization, delivery).await? {
+            Effect::Close {
+                delivery,
+                is_deleted,
+            } => {
+                let Some(examination) =
+                    examinations::lock_by_delivery(&mut transaction, delivery).await?
+                else {
+                    continue;
+                };
+                if *is_deleted {
+                    rescorings::end_all(&mut transaction, examination.id).await?;
+                    rescored.insert(examination.id);
+                }
+                if let Some(closed) = close(&mut transaction, organization, examination.id).await? {
                     changed.extend(closed.entries.into_iter().map(Subject::Entry));
                     recorded.push(closed.examination.event(RecordedType::ExaminationClosed));
                 }
             }
             Effect::Rescoring(ended) => {
                 if let Some((examination, event)) = end_rescoring(&mut transaction, ended).await? {
-                    // While a further one runs, its own end compares.
-                    let is_last = ended.rescored.progress.is_none();
-                    let compared = is_last.then_some(ended.scores.as_slice());
-                    rescored.insert(examination, compared);
+                    rescored.insert(examination);
                     recorded.push(event);
                 }
+            }
+            Effect::MovedEnd(examination) => {
+                let actor = Actor::AssessmentPlatform;
+                let (examination, asked) = (*examination, Asked::End);
+                kernel_requests::insert(&mut transaction, organization, examination, asked, actor)
+                    .await?;
+            }
+            Effect::Outage(outage) => {
+                outages::insert(&mut transaction, organization, outage).await?;
             }
             Effect::Removal(erasure) => {
                 recorded.extend(erased.remove(erasure).map(|record| Recorded {
@@ -122,44 +125,31 @@ pub(super) async fn apply(
     if !examined.is_empty() {
         closing::queue_after_completions(&mut transaction, &examined).await?;
     }
-    rank_again(&mut transaction, revised, rescored).await?;
+    results::propagate(&mut transaction, &revised).await?;
+    for examination in rescored {
+        results::resume(&mut transaction, examination).await?;
+    }
     transaction.commit().await?;
     tenant.database.notify_committed(changed);
     Ok(true)
 }
 
-/// Computes the ranks of the examinations `rescored`, of each of which a
-/// rescoring has ended, at once, since staff then read what it changed, which
-/// is compared in the outcomes given, if any, and makes the ranks of the others
-/// among `revised` due.
-async fn rank_again(
-    transaction: &mut PgConnection,
-    mut revised: Vec<ExaminationId>,
-    rescored: BTreeMap<ExaminationId, Option<&[String]>>,
-) -> Result<(), sqlx::Error> {
-    revised.retain(|examination| !rescored.contains_key(examination));
-    ranks::make_due(transaction, &revised).await?;
-    for (examination, compared) in rescored {
-        ranks::update(transaction, examination).await?;
-        if let Some(outcomes) = compared {
-            rescoring_changes::end(transaction, examination, outcomes).await?;
-        }
-    }
-    Ok(())
-}
-
-/// Locks, before anything `effects` change, the examinations they complete an
-/// attempt of, close, or rescore, and then the entries they name, as every
-/// change of an entry does (`docs/platform.md`, "Locks"), and returns whether
-/// the candidates of each examination they release a first result of still
-/// read what they did.
+/// Locks, before anything `effects` change, the examinations of which they
+/// change a result, or which they close or rescore, and then the entries they
+/// name, as every change of an entry does (`docs/platform.md`, "Locks"), and
+/// returns whether the candidates of each examination they release a first
+/// result of still read what they did.
 async fn lock(transaction: &mut PgConnection, effects: &[Effect]) -> Result<bool, sqlx::Error> {
     let opened = opened(effects);
-    let examinations = examined(effects);
+    let (examinations, entries): (Vec<ExaminationId>, Vec<EntryId>) = effects
+        .iter()
+        .filter_map(|effect| effect.result())
+        .map(|(entry, _)| (entry.examination, entry.id))
+        .unzip();
     let deliveries: Vec<&DeliveryId> = effects
         .iter()
         .filter_map(|effect| match effect {
-            Effect::Close(delivery) | Effect::Rescoring(Rescoring { delivery, .. }) => {
+            Effect::Close { delivery, .. } | Effect::Rescoring(Rescoring { delivery, .. }) => {
                 Some(delivery)
             }
             _ => None,
@@ -171,7 +161,6 @@ async fn lock(transaction: &mut PgConnection, effects: &[Effect]) -> Result<bool
             return Ok(false);
         }
     }
-    let entries: Vec<EntryId> = effects.iter().filter_map(Effect::entry).collect();
     if !entries.is_empty() {
         entries::lock_each(transaction, &entries).await?;
     }
@@ -201,42 +190,6 @@ pub(super) fn opened(effects: &[Effect]) -> BTreeMap<ExaminationId, CandidatesRe
         .collect()
 }
 
-/// Keeps what is read of each result among `effects`, and returns the
-/// examinations of those results, whose ranks may have changed.
-async fn keep_outcomes(
-    transaction: &mut PgConnection,
-    effects: &[Effect],
-) -> Result<Vec<ExaminationId>, sqlx::Error> {
-    let mut examinations = Vec::new();
-    let mut read = Vec::new();
-    for effect in effects {
-        if let Effect::Completion(Completion {
-            entry,
-            attempt,
-            read: kept,
-            ..
-        })
-        | Effect::Finalization(Revision {
-            entry,
-            attempt,
-            read: kept,
-            ..
-        })
-        | Effect::Revision(Revision {
-            entry,
-            attempt,
-            read: kept,
-            ..
-        }) = effect
-        {
-            examinations.push(entry.examination);
-            read.extend(kept.as_ref().map(|kept| (attempt, kept)));
-        }
-    }
-    entries::update_outcomes(transaction, &read).await?;
-    Ok(examinations)
-}
-
 /// Has the kernel sent again what the responses were given whose items a
 /// rescoring has scored anew in the results among `effects`.
 async fn send_rescored(
@@ -245,7 +198,7 @@ async fn send_rescored(
 ) -> Result<(), sqlx::Error> {
     let mut rescored = Vec::new();
     for effect in effects {
-        if let Effect::Finalization(revision) | Effect::Revision(revision) = effect {
+        if let Effect::Revision(revision) = effect {
             let keys = revision.rescored.iter();
             rescored.extend(keys.map(|key| (&revision.attempt, key.as_str())));
         }
@@ -255,15 +208,15 @@ async fn send_rescored(
 
 /// The examination of the delivery that a rescoring of has ended, if it is
 /// one's, with the event of that and what is in place. The version of the test
-/// that scores the examination now is stored, and which results are left as
-/// they were.
+/// that scores the examination now is stored, which results are left as they
+/// were, and, unless a further one runs, which scores are to be compared.
 async fn end_rescoring(
     transaction: &mut PgConnection,
     Rescoring {
         delivery,
         rescored,
+        scores,
         skipped,
-        ..
     }: &Rescoring,
 ) -> Result<Option<(ExaminationId, Recorded)>, sqlx::Error> {
     let Some(examination) = examinations::lock_by_delivery(transaction, delivery).await? else {
@@ -273,38 +226,39 @@ async fn end_rescoring(
     let ended = rescored
         .progress
         .is_none()
-        .then(|| i32::try_from(rescored.accepted).unwrap_or(i32::MAX));
+        .then(|| i32::try_from(rescored.accepted.len()).unwrap_or(i32::MAX));
     let scored_by = rescored
         .scored_test_version
         .map(|version| i32::try_from(version).unwrap_or(i32::MAX));
     examinations::update_rescored(transaction, examination.id, ended, scored_by).await?;
     entries::update_skipped(transaction, examination.id, skipped).await?;
+    if ended.is_some() {
+        rescoring_changes::end(transaction, examination.id, scores).await?;
+    }
     cohort_scoring::make_due(transaction, &[examination.id]).await?;
     right_answers::make_due(transaction, examination.id).await?;
     let mut event = examination.event(RecordedType::ExaminationRescored);
     event.state["replacements"] = json!(rescored.replacements);
+    event.state["accepted_rescorings"] = json!(rescored.accepted);
     if let Some(version) = scored_by {
         event.state["scored_test_version"] = json!(version);
     }
     Ok(Some((examination.id, event)))
 }
 
-/// Closes the examination of `organization` whose delivery `delivery` the
-/// kernel has closed, when it is published and no close of it is asked for,
-/// which would be the one that closed the delivery and records the close
+/// Closes `examination`, of `organization`, whose delivery the kernel has
+/// closed, or holds no more, when it is published and no close of it is asked
+/// for, which would be the one that closed the delivery and records the close
 /// itself.
 async fn close(
     transaction: &mut PgConnection,
     organization: OrganizationId,
-    delivery: &DeliveryId,
+    examination: ExaminationId,
 ) -> Result<Option<Closed>, sqlx::Error> {
-    let Some(examination) = examinations::lock_by_delivery(transaction, delivery).await? else {
-        return Ok(None);
-    };
-    if kernel_requests::load_any(transaction, examination.id, Asked::Close).await? {
+    if kernel_requests::load_any(transaction, examination, Asked::Close).await? {
         return Ok(None);
     }
-    closing::record(transaction, organization, examination.id).await
+    closing::record(transaction, organization, examination).await
 }
 
 /// Carries out each completion among `effects`: makes its entry completed
@@ -334,14 +288,12 @@ async fn complete(
     // another last started, completes its entry no more.
     let open = entries::update_completed_at(transaction, &ended).await?;
     // The cohort scores of a closed examination await each of these attempts.
-    let scored: BTreeSet<ExaminationId> = completions
+    let scored: Vec<(ExaminationId, EntryId)> = completions
         .iter()
         .filter(|one| open.contains(&one.attempt))
-        .map(|one| one.entry.examination)
+        .map(|one| (one.entry.examination, one.entry.id))
         .collect();
-    for examination in scored {
-        cohort_scoring::restart(transaction, examination).await?;
-    }
+    standing_scale::make_due_of(transaction, &scored).await?;
     let is_current = |one: &Completion| {
         one.entry.attempt.as_ref() == Some(&one.attempt) && open.contains(&one.attempt)
     };

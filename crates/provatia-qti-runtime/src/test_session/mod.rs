@@ -31,7 +31,9 @@ use std::ops::Range;
 use std::time::Duration;
 
 use provatia_qti::pnp::AdditionalTime;
-use provatia_qti::{AssessmentItem, Identifier, ItemControl, VariableValue, enumeration};
+use provatia_qti::{
+    AssessmentItem, Identifier, ItemControl, TestFeedbackAccess, VariableValue, enumeration,
+};
 
 pub use adaptive::{StageOutcomes, StageRequest};
 pub(crate) use content::Place;
@@ -655,6 +657,37 @@ impl<P: Plan> TestSession<P> {
         } else {
             Some(Feedback::Withheld)
         }
+    }
+
+    /// Whether the next submission of the item of `key`, or its last where the
+    /// item is closed, can show the candidate something: the item is adaptive;
+    /// the test, or the item's test part, declares feedback with access
+    /// `during`; or the item holds feedback, which
+    /// [`TestSession::item_feedback`] shows after that submission. False for
+    /// an item the session does not present or did not restore.
+    #[must_use]
+    pub fn submission_shows(&self, content: &TestContent, key: &ItemKey) -> bool {
+        let Some(session) = self.item_session(content, key) else {
+            return false;
+        };
+        let place = self
+            .position_of(key)
+            .and_then(|position| self.place_at(content, position));
+        let (Some(place), Some(item)) = (place, content.item(&key.reference)) else {
+            return false;
+        };
+        let test = content.test();
+        let of_part = test
+            .test_parts
+            .iter()
+            .filter(|part| part.identifier == place.test_part)
+            .flat_map(|part| &part.test_feedbacks);
+        let closes = session.submissions_left(item).is_some_and(|left| left <= 1);
+        let control = place.control;
+        item.item().is_adaptive()
+            || item.tells_outcomes() && (!closes || control.show_feedback && control.allow_review)
+            || (test.test_feedbacks.iter().chain(of_part))
+                .any(|feedback| feedback.access == TestFeedbackAccess::During)
     }
 
     /// The key of the item at `position`.

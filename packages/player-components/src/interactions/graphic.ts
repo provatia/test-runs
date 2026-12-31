@@ -137,7 +137,7 @@ export function imageOf(interaction: Element): Element | undefined {
  * The width and the height `image` declares, its own or, for a `picture`,
  * those of its `img`, each `undefined` where it declares none.
  */
-function declaredLengths(image: Element): {
+export function declaredLengths(image: Element): {
   readonly width: number | undefined;
   readonly height: number | undefined;
 } {

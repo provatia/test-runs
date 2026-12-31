@@ -15,12 +15,7 @@
   "scenarios": [
     "qti/test-processing#Test whose only section references no item"
   ],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "rejected": true
     }

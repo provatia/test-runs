@@ -74,7 +74,8 @@
     }
   },
   "edition": {
-    "edition": "TKA 2026 for SMA/MA and SMK/MAK, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026 and the schedule of Pusmendik",
+    "id": "TKA 2026 untuk SMA/MA dan SMK/MAK, menurut Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026 dan jadwal Pusmendik",
+    "en": "TKA 2026 for SMA/MA and SMK/MAK, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026 and the schedule of Pusmendik",
     "cites": [
       { "document": "K56", "at": "title page" },
       {
@@ -104,187 +105,85 @@
       "read": [
         {
           "outcome": "BIN_COHORT",
-          "label": "Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)"
+          "label": "Bahasa Indonesia Wajib dan Literasi Membaca"
         },
         {
           "outcome": "BIN_COHORT_LEVEL",
-          "label": "Kategori Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Indonesia Wajib dan Literasi Membaca"
         },
-        {
-          "outcome": "BING_COHORT",
-          "label": "Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "BING_COHORT", "label": "Bahasa Inggris Wajib" },
         {
           "outcome": "BING_COHORT_LEVEL",
-          "label": "Kategori Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Inggris Wajib"
         },
         {
           "outcome": "MAT_COHORT",
-          "label": "Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)"
+          "label": "Matematika Wajib dan Numerasi Dasar"
         },
         {
           "outcome": "MAT_COHORT_LEVEL",
-          "label": "Kategori Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Matematika Wajib dan Numerasi Dasar"
         },
-        {
-          "outcome": "MATL_COHORT",
-          "label": "Matematika lanjutan, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "MATL_COHORT", "label": "Matematika lanjutan" },
         {
           "outcome": "MATL_COHORT_LEVEL",
-          "label": "Kategori Matematika lanjutan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Matematika lanjutan"
         },
-        {
-          "outcome": "BINL_COHORT",
-          "label": "Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "BINL_COHORT", "label": "Bahasa Indonesia lanjutan" },
         {
           "outcome": "BINL_COHORT_LEVEL",
-          "label": "Kategori Bahasa Indonesia lanjutan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Indonesia lanjutan"
         },
-        {
-          "outcome": "BINGL_COHORT",
-          "label": "Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "BINGL_COHORT", "label": "Bahasa Inggris lanjutan" },
         {
           "outcome": "BINGL_COHORT_LEVEL",
-          "label": "Kategori Bahasa Inggris lanjutan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Bahasa Inggris lanjutan"
         },
-        {
-          "outcome": "FIS_COHORT",
-          "label": "Fisika, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "FIS_COHORT_LEVEL",
-          "label": "Kategori Fisika, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "KIM_COHORT",
-          "label": "Kimia, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "KIM_COHORT_LEVEL",
-          "label": "Kategori Kimia, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "BIO_COHORT",
-          "label": "Biologi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "BIO_COHORT_LEVEL",
-          "label": "Kategori Biologi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "EKO_COHORT",
-          "label": "Ekonomi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "EKO_COHORT_LEVEL",
-          "label": "Kategori Ekonomi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "SOS_COHORT",
-          "label": "Sosiologi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "SOS_COHORT_LEVEL",
-          "label": "Kategori Sosiologi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "GEO_COHORT",
-          "label": "Geografi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "GEO_COHORT_LEVEL",
-          "label": "Kategori Geografi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "SEJ_COHORT",
-          "label": "Sejarah, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "SEJ_COHORT_LEVEL",
-          "label": "Kategori Sejarah, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "ANT_COHORT",
-          "label": "Antropologi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "ANT_COHORT_LEVEL",
-          "label": "Kategori Antropologi, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "PPKN_COHORT",
-          "label": "PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "FIS_COHORT", "label": "Fisika" },
+        { "outcome": "FIS_COHORT_LEVEL", "label": "Kategori Fisika" },
+        { "outcome": "KIM_COHORT", "label": "Kimia" },
+        { "outcome": "KIM_COHORT_LEVEL", "label": "Kategori Kimia" },
+        { "outcome": "BIO_COHORT", "label": "Biologi" },
+        { "outcome": "BIO_COHORT_LEVEL", "label": "Kategori Biologi" },
+        { "outcome": "EKO_COHORT", "label": "Ekonomi" },
+        { "outcome": "EKO_COHORT_LEVEL", "label": "Kategori Ekonomi" },
+        { "outcome": "SOS_COHORT", "label": "Sosiologi" },
+        { "outcome": "SOS_COHORT_LEVEL", "label": "Kategori Sosiologi" },
+        { "outcome": "GEO_COHORT", "label": "Geografi" },
+        { "outcome": "GEO_COHORT_LEVEL", "label": "Kategori Geografi" },
+        { "outcome": "SEJ_COHORT", "label": "Sejarah" },
+        { "outcome": "SEJ_COHORT_LEVEL", "label": "Kategori Sejarah" },
+        { "outcome": "ANT_COHORT", "label": "Antropologi" },
+        { "outcome": "ANT_COHORT_LEVEL", "label": "Kategori Antropologi" },
+        { "outcome": "PPKN_COHORT", "label": "PPKn/Pendidikan Pancasila" },
         {
           "outcome": "PPKN_COHORT_LEVEL",
-          "label": "Kategori PPKn/Pendidikan Pancasila, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori PPKn/Pendidikan Pancasila"
         },
-        {
-          "outcome": "ARB_COHORT",
-          "label": "Bahasa Arab, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "ARB_COHORT_LEVEL",
-          "label": "Kategori Bahasa Arab, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "JER_COHORT",
-          "label": "Bahasa Jerman, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "JER_COHORT_LEVEL",
-          "label": "Kategori Bahasa Jerman, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "PRA_COHORT",
-          "label": "Bahasa Prancis, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "PRA_COHORT_LEVEL",
-          "label": "Kategori Bahasa Prancis, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "JEP_COHORT",
-          "label": "Bahasa Jepang, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "JEP_COHORT_LEVEL",
-          "label": "Kategori Bahasa Jepang, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "KOR_COHORT",
-          "label": "Bahasa Korea, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "KOR_COHORT_LEVEL",
-          "label": "Kategori Bahasa Korea, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "MAN_COHORT",
-          "label": "Bahasa Mandarin, perkiraan simulasi (simulation estimate)"
-        },
-        {
-          "outcome": "MAN_COHORT_LEVEL",
-          "label": "Kategori Bahasa Mandarin, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "ARB_COHORT", "label": "Bahasa Arab" },
+        { "outcome": "ARB_COHORT_LEVEL", "label": "Kategori Bahasa Arab" },
+        { "outcome": "JER_COHORT", "label": "Bahasa Jerman" },
+        { "outcome": "JER_COHORT_LEVEL", "label": "Kategori Bahasa Jerman" },
+        { "outcome": "PRA_COHORT", "label": "Bahasa Prancis" },
+        { "outcome": "PRA_COHORT_LEVEL", "label": "Kategori Bahasa Prancis" },
+        { "outcome": "JEP_COHORT", "label": "Bahasa Jepang" },
+        { "outcome": "JEP_COHORT_LEVEL", "label": "Kategori Bahasa Jepang" },
+        { "outcome": "KOR_COHORT", "label": "Bahasa Korea" },
+        { "outcome": "KOR_COHORT_LEVEL", "label": "Kategori Bahasa Korea" },
+        { "outcome": "MAN_COHORT", "label": "Bahasa Mandarin" },
+        { "outcome": "MAN_COHORT_LEVEL", "label": "Kategori Bahasa Mandarin" },
         {
           "outcome": "PKK_COHORT",
-          "label": "Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)"
+          "label": "Produk/Projek Kreatif dan Kewirausahaan"
         },
         {
           "outcome": "PKK_COHORT_LEVEL",
-          "label": "Kategori Produk/Projek Kreatif dan Kewirausahaan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Produk/Projek Kreatif dan Kewirausahaan"
         },
-        {
-          "outcome": "TKK_COHORT",
-          "label": "Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)"
-        },
+        { "outcome": "TKK_COHORT", "label": "Teori Kompetensi Kejuruan" },
         {
           "outcome": "TKK_COHORT_LEVEL",
-          "label": "Kategori Teori Kompetensi Kejuruan, perkiraan simulasi (simulation estimate)"
+          "label": "Kategori Teori Kompetensi Kejuruan"
         }
       ],
       "cites": [
@@ -364,7 +263,7 @@
         }
       ],
       "demands": ["level-from-score"],
-      "note": "A score has two decimals, so the least above 400 is 400.01, and above 600 it is 600.01. SP1072 gives the predikat Istimewa above 725, within the category Baik; the sheet takes its least from K56, the decree."
+      "note": "A score has two decimals, so the least above 400 is 400.01, and above 600 it is 600.01. SP1072 gives the predikat above 725, within the category: \"Baik, predikat Istimewa\"; the sheet takes its least from K56, the decree."
     }
   ],
   "cohortScore": {
@@ -422,10 +321,14 @@
       },
       "navigation": {
         "mode": "nonlinear",
-        "placeholder": {
-          "reason": "No document of the ministry says whether a candidate may go back to a question; the reference simulation opens any question of a subject until its time is over.",
-          "sought": ["K56", "JT26", "PROD", "SIM"]
-        }
+        "cites": [
+          {
+            "document": "SP1072",
+            "at": "p. 2",
+            "quote": "waktu yang digunakan untuk menjawab soal, frekuensi membuka kembali soal, perubahan jawaban, dan sisa waktu pengerjaan"
+          }
+        ],
+        "note": "The ministry counts how often pupils open a question again and change an answer, and does not say how far back they may go; the reference simulation opens any question of a subject until its time is over."
       },
       "sections": [
         {

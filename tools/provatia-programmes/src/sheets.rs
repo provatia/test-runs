@@ -304,9 +304,9 @@ pub(crate) fn problems(programmes: &[Programme], demands: &Demands) -> Vec<Strin
                         .to_owned(),
                 );
             }
-            for number in &grounds.unquoted {
+            for told in &grounds.unquoted {
                 problem(format!(
-                    "{number} stands neither in a quote of its citation nor in its note"
+                    "{told} stands neither in a quote of its citation nor in its note"
                 ));
             }
             for demand in &grounds.demands {
@@ -500,7 +500,7 @@ mod tests {
         let directory = root.path().join("first");
         fs::create_dir(&directory).expect("the directory is made");
         let of = |total: Value| {
-            let changes = json!({ "/edition": { "edition": "2026", "placeholder": { "reason": "ETS keeps it." } }, "/total": total });
+            let changes = json!({ "/edition": { "id": "2026", "en": "2026", "placeholder": { "reason": "ETS keeps it." } }, "/total": total });
             let format = changed(changes).to_string();
             fs::write(directory.join(FORMAT), format).expect("the sheet is written");
             fs::write(directory.join(JOURNEY), programme().journey.to_string())
@@ -691,92 +691,87 @@ mod tests {
         }
     }
 
+    /// What of `value`, which stands at `place` and cites the words `quote`,
+    /// is said to stand in none of them.
+    fn unquoted(place: &str, mut value: Value, quote: &str) -> Vec<String> {
+        let (cited, place_of_cited) = if value.is_array() {
+            (&mut value[0], format!("{place}/0"))
+        } else {
+            (&mut value, place.to_owned())
+        };
+        cited["cites"] = json!([{ "document": "HB", "at": "p. 1", "quote": quote }]);
+        let mut sheets = programme();
+        sheets.format = changed(json!({ (place): value }));
+        let before = format!("programmes/toefl-itp/format.json: {place_of_cited}: ");
+        let after = " stands neither in a quote of its citation nor in its note";
+        let problems = problems(&[sheets.read()], &demands()).into_iter();
+        let said = problems.map(|problem| {
+            let said = problem.strip_prefix(&before);
+            let said = said.and_then(|said| said.strip_suffix(after));
+            said.expect(&problem).to_owned()
+        });
+        said.collect()
+    }
+
     #[test]
-    fn a_number_told_to_a_candidate_that_its_owners_words_do_not_hold_is_named() {
+    fn a_time_that_its_owners_words_do_not_hold_with_its_unit_is_named() {
         // programmes/coverage#Time copied wrongly
-        const SECTION: &str = "/parts/0/sections/0";
-        type Case = (
-            &'static str,
-            fn(Value) -> Value,
-            Value,
-            Value,
-            &'static str,
-            &'static str,
-        );
-        let limit: fn(Value) -> Value = |of| json!({ "seconds": of });
-        let speech = |of| json!([{ "interaction": "spokenAnswer", "responseSeconds": of }]);
-        let scale = |of| json!({ "minimum": 0, "maximum": of });
-        let levels = |of| json!([{ "of": ["SCORE"], "table": [[of, "A"], [0, "B"]] }]);
-        let ranks = |of| json!([{ "of": ["SCORE"], "ending": "RANK", "table": [[0, of]] }]);
-        let cases: [Case; 8] = [
-            ("/timeLimit", limit, json!(2400), json!(2500), "40 min", "-"),
-            (
-                "/timeLimit",
-                limit,
-                json!(5400),
-                json!(5401),
-                "1.5 hours",
-                "-",
-            ),
-            (
-                "/timeLimit",
-                limit,
-                json!(1800),
-                json!(600),
-                "3 x 9 menit",
-                "30 minutes",
-            ),
-            (
-                "/questionKinds",
-                speech,
-                json!(35),
-                json!(40),
-                "35 seconds",
-                "-",
-            ),
-            (
-                "/threshold",
-                |of| json!({ "minimum": of }),
-                json!(65),
-                json!(64),
-                "65.",
-                "-",
-            ),
-            ("/scale", scale, json!(1000), json!(100), "up to 1,000", "-"),
-            ("", levels, json!(72.5), json!(75.5), "nilai 72,50", "-"),
-            ("", ranks, json!(99), json!(98), "over 99", "-"),
-        ];
-        for (member, value, right, wrong, quote, note) in cases {
-            let place = if member.is_empty() {
-                "/levels".to_owned()
-            } else {
-                format!("{SECTION}{member}")
-            };
-            let problems_with = |number: &Value| {
-                let mut value = value(number.clone());
-                let cited = if value.is_array() {
-                    &mut value[0]
-                } else {
-                    &mut value
-                };
-                cited["cites"] = json!([{ "document": "HB", "at": "p. 1", "quote": quote }]);
-                cited["note"] = json!(note);
-                let mut sheets = programme();
-                sheets.format = changed(json!({ (place.as_str()): value }));
-                problems(&[sheets.read()], &demands())
-            };
-            assert_eq!(problems_with(&right), Vec::<String>::new(), "{place}");
-            let place = if value(right).is_array() {
-                place.clone() + "/0"
-            } else {
-                place.clone()
-            };
+        const NONE: [&str; 0] = [];
+        let limit = "/parts/0/sections/0/timeLimit";
+        let time = |seconds: u32| json!({ "seconds": seconds });
+        for (right, wrong, quote) in [
+            (2400, 2500, "40 min"),
+            (2400, 3000, "50 questions, 40 min"),
+            (6000, 100, "100 (seratus) Menit"),
+            (1380, 1200, "23–30 minutes"),
+            (5400, 5401, "1.5 hours"),
+            (35, 2100, "35 seconds"),
+        ] {
+            assert_eq!(unquoted(limit, time(right), quote), NONE, "{quote}");
             assert_eq!(
-                problems_with(&wrong),
-                [format!(
-                    "programmes/toefl-itp/format.json: {place}: {wrong} stands neither in a quote of its citation nor in its note"
-                )]
+                unquoted(limit, time(wrong), quote),
+                [format!("the time of {wrong} seconds")]
             );
+        }
+        let mut noted = time(1800);
+        noted["note"] = json!("30 minutes");
+        assert_eq!(unquoted(limit, noted, "3 x 10 menit"), NONE);
+        let kinds = "/parts/0/sections/0/questionKinds";
+        let essay = |words: u32| json!([{ "interaction": "extendedText", "leastWords": words }]);
+        let quote = "at least 150 words in 20 minutes";
+        assert_eq!(unquoted(kinds, essay(150), quote), NONE);
+        assert_eq!(unquoted(kinds, essay(20), quote), ["the least of 20 words"]);
+    }
+
+    #[test]
+    fn a_level_or_a_score_that_its_owners_words_do_not_hold_is_named() {
+        // programmes/coverage#Level copied wrongly
+        let pass = |of: Value| ("/parts/0/sections/0/threshold", json!({ "minimum": of }));
+        let scale = |of: Value| {
+            let scale = json!({ "minimum": 0, "maximum": of });
+            ("/parts/0/sections/0/scale", scale)
+        };
+        let table = |rows: Value| ("/levels", json!([{ "of": ["SCORE"], "table": rows }]));
+        let from = |of: Value| table(json!([[of, "A1"], [0, "B1"]]));
+        let level = |of: Value| table(json!([[72, of]]));
+        let rank = |of: Value| {
+            let ranks = json!([{ "of": ["SCORE"], "ending": "RANK", "table": [[0, of]] }]);
+            ("/levels", ranks)
+        };
+        for ((place, right), (_, wrong), said, quote) in [
+            (pass(json!(65)), pass(json!(64)), "64", "65."),
+            (scale(json!(1000)), scale(json!(100)), "100", "up to 1,000"),
+            (
+                from(json!(72.5)),
+                from(json!(75.5)),
+                "75.5",
+                "A1, B1: 72,50",
+            ),
+            (level(json!("A1")), level(json!("A")), "\"A\"", "A1 from 72"),
+            (rank(json!(99)), rank(json!(98)), "98", "over 99"),
+        ] {
+            assert_eq!(unquoted(place, right, quote), Vec::<String>::new());
+            assert_eq!(unquoted(place, wrong, quote), [said]);
         }
     }
 

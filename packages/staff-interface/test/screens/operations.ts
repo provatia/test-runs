@@ -142,7 +142,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   count_release: "/examinations/:examination/results",
   release_results: "/examinations/:examination/results",
   export_results: "/examinations/:examination/results",
-  export_result_documents: "/examinations/:examination/results",
+  export_answers: "/examinations/:examination/results",
   download_score_reports: "/examinations/:examination/results",
   get_result: "/examinations/:examination/results/:attempt",
   download_score_report: "/examinations/:examination/results/:attempt",

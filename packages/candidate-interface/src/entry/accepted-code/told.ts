@@ -28,6 +28,11 @@ function shownDay(instant: string, language: Language): string {
   }).format(new Date(instant));
 }
 
+/** Whether `instant` lies ahead, by the clock of the device. */
+function isAhead(instant: string): boolean {
+  return Date.parse(instant) > Date.now();
+}
+
 /** What the next attempt of `entry` allows, each a label and its value. */
 export function allowed(
   entry: CandidateEntry,
@@ -95,6 +100,18 @@ export function mayLeave({ entry, result, choice }: ViewOf<"end">): boolean {
   return entry?.safe_exam_browser === true && !isChoiceAhead;
 }
 
+/** When the examination of `entry` closes, as long as that lies ahead. */
+export function closing(
+  entry: CandidateEntry | undefined,
+  language: Language,
+): string | undefined {
+  return entry !== undefined &&
+    entry.examination_state !== "closed" &&
+    isAhead(entry.examination_closes_at)
+    ? shownDay(entry.examination_closes_at, language)
+    : undefined;
+}
+
 /**
  * What follows the attempt of `view`, beside its result: when and where the
  * candidate reads what is not there yet, and whether another attempt is left.
@@ -106,11 +123,8 @@ export function whatFollows(
   const words = ATTEMPT_STRINGS[language];
   const read = entry?.candidates_read;
   const known = entryOf(entry);
-  const isAhead = (instant: string) => Date.parse(instant) > Date.now();
-  const closes =
-    known !== undefined && isAhead(known.examination_closes_at)
-      ? shownDay(known.examination_closes_at, language)
-      : undefined;
+  const isClosed = known?.examination_state === "closed";
+  const closes = closing(known, language);
   const withSolutions = read === "score_responses_and_solutions";
   const made =
     known === undefined
@@ -118,7 +132,7 @@ export function whatFollows(
       : known.attempts +
         (known.state === "completed" || known.attempt_open ? 0 : 1);
   const left =
-    known === undefined || end === "terminated" || end === "over"
+    known === undefined || isClosed || end === "terminated" || end === "over"
       ? 0
       : isAhead(known.closes_at)
         ? known.attempt_limit - made

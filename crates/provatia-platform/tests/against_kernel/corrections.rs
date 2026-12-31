@@ -315,6 +315,49 @@ async fn a_correction_the_kernel_refuses_is_kept_with_why_and_leaves_the_score()
     assert_eq!(marked.result().await.1, Some(4.0));
 }
 
+/// platform/marking#Correction sent before a rescoring widens the range
+#[tokio::test]
+async fn a_correction_the_kernel_refuses_during_a_rescoring_is_sent_again_after_it() {
+    let proxy = RecordingProxy::start().await;
+    let marked = Marked::through(proxy.url().as_str(), 2).await;
+    let pool = &marked.published.instance.database.pool;
+    sqlx::query(
+        "INSERT INTO rescorings (organization_id, rescoring_id, examination_id, content_id, version,
+                                 actor, actor_id, kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'staff_member',
+                gen_random_uuid(), 'rescoring', now()
+         FROM examinations",
+    )
+    .execute(pool)
+    .await
+    .expect("a rescoring");
+
+    let scores = proxy.hold_change("/result/scores");
+    let five = json!(5);
+    let (corrected, ()) = tokio::join!(marked.correct(&five, UPHELD), async {
+        scores.arrived().await;
+        scores.refuse_once(json!({
+            "type": "about:blank", "title": "Unprocessable Content", "status": 422,
+            "code": "invalid_request",
+            "errors": [{ "field": "/scores/0/value", "detail": "5 exceeds the declared maximum 4" }],
+        }));
+    });
+
+    assert_eq!(corrected.status(), StatusCode::CREATED);
+    let meanwhile = marked.marks().await;
+    assert_eq!(meanwhile["state"], "settling", "{meanwhile}");
+    assert_eq!(meanwhile["corrections"][0].get("refused"), None);
+    sqlx::query("DELETE FROM rescorings")
+        .execute(pool)
+        .await
+        .expect("the rescoring ends");
+    send_due(&marked.published).await;
+    let after = marked.marks().await;
+    assert_eq!(after["state"], "settled", "{after}");
+    assert_eq!(after["corrections"][0].get("refused"), None);
+    assert_eq!(marked.result().await.1, Some(5.0));
+}
+
 /// platform/marking#Refused correction that a later version allows
 #[tokio::test]
 async fn a_correction_refused_alone_stays_so_as_the_marks_and_another_count_again() {

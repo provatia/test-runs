@@ -1,13 +1,16 @@
 /**
- * Lists that a person fills in and hands over, as a workbook or as separated
- * values: their columns, found by their headings, their rows, and each fault
- * by its place in the spreadsheet, what stands there, and what may.
+ * Lists that a person fills in, or has already, and hands over, as a workbook
+ * or as separated values: their columns, found by their headings, their rows,
+ * and each fault by its place in the spreadsheet, what stands there, and what
+ * may.
  */
 import { readSeparatedValues, RowError } from "./separated-values.ts";
 import {
   type CellValue,
+  letters,
   readWorkbook,
   type SheetRow,
+  type Workbook,
   writeWorkbook,
 } from "./workbook.ts";
 
@@ -23,6 +26,11 @@ export interface ListColumn {
    * heading of an empty list.
    */
   readonly headings: readonly [string, ...string[]];
+  /**
+   * What else lists call it, however they punctuate that: a file is searched
+   * for the first of them first.
+   */
+  readonly otherHeadings?: readonly string[];
   /** What may stand in it, as a refused list says it. */
   readonly rule: string;
   /** Whether `content` may, for what is known without the platform. */
@@ -42,13 +50,15 @@ export interface ListRow {
    * column: nothing in a column that the file does not have.
    */
   readonly cells: Readonly<Record<string, string>>;
+  /** Whether the spreadsheet hides it, as a filter does. */
+  readonly isHidden?: boolean;
 }
 
 /** Why a list is refused. */
 export interface ListFault {
   /** The number beside the row in the spreadsheet. */
   readonly row: number;
-  /** The heading of the column. */
+  /** What the file calls the column. */
   readonly column: string;
   /** What stands there. */
   readonly content: string;
@@ -58,19 +68,41 @@ export interface ListFault {
 
 /** What is said of a fault that is of no one column's rule. */
 export interface ListWords {
-  /** Of a heading that is none of `headings`. */
-  readonly oneOf: (headings: readonly string[]) => string;
   /** Of a heading that is missing. */
   readonly missing: string;
+  /** Of a heading that stands above two columns. */
+  readonly once: string;
   /** Of a value that stands in row `row` too. */
   readonly alsoAt: (row: number) => string;
   /** Of a row with a double quote out of its place. */
   readonly quote: string;
 }
 
+/** A column of a list, with what a file calls it. */
+export interface ReadColumn extends ListColumn {
+  readonly heading: string;
+}
+
+/** A part of a file that is not read, though something stands in it. */
+export interface UnreadPart {
+  /** A column that has a heading, another one, or a sheet. */
+  readonly kind: "column" | "heading" | "sheet";
+  /** The heading, the letters a spreadsheet gives the column, or the name. */
+  readonly name: string;
+}
+
 /** A list as a file holds it. */
 export interface ReadList {
-  /** Its rows, or none where its headings are at fault. */
+  /**
+   * The columns it has, but for one that a list may do without and in which
+   * nothing stands.
+   */
+  readonly columns: readonly ReadColumn[];
+  readonly unread: readonly UnreadPart[];
+  /**
+   * The rows that hold anything in those columns, or none where the headings
+   * are at fault.
+   */
   readonly rows: readonly ListRow[];
   /** Why it is refused, in the order of the rows, or nothing. */
   readonly faults: readonly ListFault[];
@@ -93,33 +125,200 @@ export function writeList(
   );
 }
 
-/** The fault of `row` in `column`, where `accepted` may stand. */
+/**
+ * The fault of `row` in the column `column`, by what the file calls it if it
+ * has it, where `accepted` may stand.
+ */
 export function faultAt(
   row: ListRow,
-  { id, headings, rule }: ListColumn,
+  {
+    id,
+    headings,
+    heading = headings[0],
+    rule,
+  }: ListColumn & Partial<ReadColumn>,
   accepted: string = rule,
 ): ListFault {
   return {
     row: row.number,
-    column: headings[0],
+    column: heading,
     content: row.cells[id] ?? "",
     accepted,
   };
 }
 
-/** The rows of `file` that hold any text, by what it holds, not by its name. */
-async function sheetOf(file: Blob): Promise<readonly SheetRow[]> {
+/** What `file` holds, as that says and not its name. */
+async function workbookOf(file: Blob): Promise<Workbook> {
   // A workbook is a ZIP archive, which starts so.
   if ((await file.slice(0, 2).text()) === "PK") {
     return readWorkbook(file);
   }
   const text = new TextDecoder("utf-8", { fatal: true });
-  return readSeparatedValues(text.decode(await file.arrayBuffer()));
+  const rows = readSeparatedValues(text.decode(await file.arrayBuffer()));
+  return { rows, otherSheets: [] };
+}
+
+/** The rows among which the headings are: a title may stand above them. */
+const FIRST_ROWS = 20;
+
+/** What a heading names. */
+interface Named {
+  readonly column: ListColumn;
+  /** How many other names of the column a file is searched for first. */
+  readonly rank: number;
+}
+
+/** `name` as names are compared that each file punctuates otherwise. */
+function spelled(name: string): string {
+  return compared(name.replaceAll(/[^\p{L}\p{N}]+/gu, " ")).replaceAll(
+    /\b(?:nomor|number)\b/g,
+    "no",
+  );
+}
+
+/** What names a column of `columns`: a heading of its own, then any other. */
+function namesOf(
+  columns: readonly ListColumn[],
+): (heading: string) => Named | undefined {
+  const own = new Map<string, Named>();
+  const others = new Map<string, Named>();
+  for (const column of columns) {
+    for (const name of [column.id, ...column.headings]) {
+      own.set(compared(name), { column, rank: 0 });
+    }
+    for (const [before, name] of (column.otherHeadings ?? []).entries()) {
+      others.set(spelled(name), { column, rank: before + 1 });
+    }
+  }
+  return (heading) =>
+    own.get(compared(heading)) ?? others.get(spelled(heading));
+}
+
+/** Whether anything stands in `cells`. */
+function isFilled(cells: readonly string[]): boolean {
+  return cells.some((text) => text !== "");
 }
 
 /**
- * The list `file` holds, whose first row that holds any text names some of
- * `columns`, and in whose column `key` no two rows hold the same.
+ * Whether more stands in `cells`, a column, than numbers that count it: none
+ * greater than the lines there are, or each from 1 on above the one before,
+ * as where lines were taken out, and from 1 again for each class.
+ */
+function isTelling(cells: readonly string[]): boolean {
+  const numbers = cells.filter((text) => text !== "").map(Number);
+  const isCounting =
+    numbers.every((number) => number <= cells.length) ||
+    numbers.every(
+      (number, place) =>
+        number === 1 || number > (numbers[place - 1] ?? Infinity),
+    );
+  return (
+    !isCounting ||
+    !numbers.every((number) => Number.isInteger(number) && number >= 0)
+  );
+}
+
+/** The greatest of the numbers that count `cells`, or `NaN` for a column of others. */
+function lastCounted(cells: readonly string[]): number {
+  return isTelling(cells) || !isFilled(cells)
+    ? NaN
+    : cells.map(Number).reduce((one, other) => Math.max(one, other));
+}
+
+/** What {@link readColumns} finds. */
+interface FoundColumns {
+  /** Each column that the file has, with its place in it, from 0. */
+  readonly columns: readonly (ReadColumn & { readonly place: number })[];
+  readonly unread: readonly UnreadPart[];
+  /** The rows below the headings. */
+  readonly below: readonly SheetRow[];
+  readonly faults: readonly ListFault[];
+}
+
+/**
+ * The columns of `columns` that `rows` have, whose headings are the row among
+ * the first that names the most of them. Of several that name one, that is
+ * read in which more stands, where `key` is the column that tells the rows
+ * apart. Of two that count them it is the one that counts further, as the
+ * numbers from 1 do of candidates of whom some are in another room, and
+ * otherwise the first by its names.
+ */
+function readColumns(
+  rows: readonly SheetRow[],
+  columns: readonly ListColumn[],
+  key: string | undefined,
+  words: ListWords,
+): FoundColumns {
+  const named = namesOf(columns);
+  const counts = rows
+    .slice(0, FIRST_ROWS)
+    .map(
+      ({ cells }) =>
+        new Set(cells.flatMap((text) => named(text)?.column ?? [])).size,
+    );
+  const at = counts.indexOf(Math.max(...counts));
+  const { number: row = 1, cells: headings = [] } = rows[at] ?? {};
+  const below = rows.slice(at + 1);
+  const cellsAt = (place: number) =>
+    below.map(({ cells }) => cells[place]?.trim() ?? "");
+
+  const found: FoundColumns["columns"][number][] = [];
+  const faults: ListFault[] = [];
+  for (const column of columns) {
+    const { id, isRequired = false } = column;
+    const isBetter = id === key ? isTelling : isFilled;
+    const [best, ...others] = headings
+      .flatMap((text, place) => {
+        const names = named(text);
+        const heading = text.trim();
+        return names?.column === column
+          ? [{ place, heading, rank: names.rank, cells: cellsAt(place) }]
+          : [];
+      })
+      .sort(
+        (one, other) =>
+          Number(isBetter(other.cells)) - Number(isBetter(one.cells)) ||
+          (id === key && lastCounted(other.cells) - lastCounted(one.cells)) ||
+          one.rank - other.rank,
+      );
+    const refuse = (heading: string, content: string, accepted: string) =>
+      faults.push({ row, column: heading, content, accepted });
+    if (best !== undefined && (isRequired || isFilled(best.cells))) {
+      const { place, heading } = best;
+      found.push({ ...column, place, heading });
+      const isTwice = others.some(
+        (each) =>
+          compared(each.heading) === compared(heading) && isFilled(each.cells),
+      );
+      if (isTwice) {
+        refuse(heading, heading, words.once);
+      }
+    } else if (isRequired) {
+      refuse(column.headings[0], "", words.missing);
+    }
+  }
+
+  const width = below.reduce(
+    (most, { cells }) => Math.max(most, cells.length),
+    0,
+  );
+  const unread = Array.from({ length: width }, (_, place) => place)
+    .filter(
+      (place) =>
+        !found.some((column) => column.place === place) &&
+        below.some(({ cells }) => (cells[place]?.trim() ?? "") !== ""),
+    )
+    .map((place): UnreadPart => {
+      const heading = headings[place]?.trim() ?? "";
+      return heading === ""
+        ? { kind: "column", name: letters(place) }
+        : { kind: "heading", name: heading };
+    });
+  return { columns: found, unread, below, faults };
+}
+
+/**
+ * The list `file` holds, in whose column `key` no two rows hold the same.
  *
  * @throws for a file that is neither a workbook nor text in UTF-8, or that
  * inflates to more than one may.
@@ -130,78 +329,52 @@ export async function readList(
   key: string | undefined,
   words: ListWords,
 ): Promise<ReadList> {
-  let sheet;
+  let workbook;
   try {
-    sheet = await sheetOf(file);
+    workbook = await workbookOf(file);
   } catch (error) {
     if (error instanceof RowError) {
       const { row } = error;
-      return {
-        rows: [],
-        faults: [{ row, column: "", content: '"', accepted: words.quote }],
-      };
+      const fault = { row, column: "", content: '"', accepted: words.quote };
+      return { columns: [], unread: [], rows: [], faults: [fault] };
     }
     throw error;
   }
-  const [heading = { number: 1, cells: [] }, ...lines] = sheet;
+  const { below, ...read } = readColumns(workbook.rows, columns, key, words);
+  const list = {
+    columns: read.columns,
+    unread: [
+      ...read.unread,
+      ...workbook.otherSheets.map((name) => ({ kind: "sheet", name }) as const),
+    ],
+  };
+  if (read.faults.length > 0) {
+    return { ...list, rows: [], faults: read.faults };
+  }
+
+  const rows = below
+    .map(({ cells, ...row }) => ({
+      ...row,
+      cells: Object.fromEntries(
+        read.columns.map(({ id, place }) => [id, cells[place]?.trim() ?? ""]),
+      ),
+    }))
+    .filter(({ cells }) => isFilled(Object.values(cells)));
   const faults: ListFault[] = [];
-  const places = new Map<string, number>();
-  const width = sheet.reduce(
-    (most, { cells }) => Math.max(most, cells.length),
-    0,
-  );
-  for (let place = 0; place < width; place += 1) {
-    const text = heading.cells[place] ?? "";
-    const column = columns.find(({ id, headings }) =>
-      [id, ...headings].some((each) => compared(each) === compared(text)),
-    );
-    if (column !== undefined && !places.has(column.id)) {
-      places.set(column.id, place);
-    } else if (text !== "" || lines.some(({ cells }) => cells[place])) {
-      const headings = columns.map((each) => each.headings[0]);
-      faults.push({
-        row: heading.number,
-        column: text,
-        content: text,
-        accepted: words.oneOf(headings),
-      });
-    }
-  }
-  for (const { id, headings, isRequired } of columns) {
-    if (isRequired === true && !places.has(id)) {
-      faults.push({
-        row: heading.number,
-        column: headings[0],
-        content: "",
-        accepted: words.missing,
-      });
-    }
-  }
-  if (faults.length > 0) {
-    return { rows: [], faults };
-  }
-  const rows = lines.map(({ number, cells }) => ({
-    number,
-    cells: Object.fromEntries(
-      [...places].map(([id, place]) => [id, (cells[place] ?? "").trim()]),
-    ),
-  }));
-  const held = new Map<string, number>();
-  for (const row of rows) {
-    for (const column of columns) {
-      const content = row.cells[column.id];
-      if (content === undefined) {
-        continue;
-      }
-      const earlier = column.id === key ? held.get(content) : undefined;
+  const earlier = new Map<string, number>();
+  for (const listed of rows) {
+    for (const column of read.columns) {
+      const content = listed.cells[column.id] ?? "";
+      const isKey = column.id === key && content !== "";
+      const before = isKey ? earlier.get(content) : undefined;
       if (column.isAccepted?.(content) === false) {
-        faults.push(faultAt(row, column));
-      } else if (earlier !== undefined) {
-        faults.push(faultAt(row, column, words.alsoAt(earlier)));
-      } else if (column.id === key) {
-        held.set(content, row.number);
+        faults.push(faultAt(listed, column));
+      } else if (before !== undefined) {
+        faults.push(faultAt(listed, column, words.alsoAt(before)));
+      } else if (isKey) {
+        earlier.set(content, listed.number);
       }
     }
   }
-  return { rows, faults };
+  return { ...list, rows, faults };
 }

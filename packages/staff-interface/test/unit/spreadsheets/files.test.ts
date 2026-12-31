@@ -11,10 +11,16 @@ import {
   writeWorkbook,
 } from "../../../src/spreadsheets/workbook.ts";
 import { writeArchive } from "../../../src/spreadsheets/zip.ts";
+import { MAIN, savedWorkbook } from "./saved.ts";
 
 /** The number and the cells of each of `rows`. */
 function shown(rows: readonly SheetRow[]) {
   return rows.map(({ number, cells }) => [number, ...cells]);
+}
+
+/** The same of each row that is read of `workbook`. */
+async function readBack(workbook: Blob) {
+  return shown((await readWorkbook(workbook)).rows);
 }
 
 describe("a list of separated values", () => {
@@ -29,6 +35,15 @@ describe("a list of separated values", () => {
     expect(shown(readSeparatedValues(text))).toEqual([
       [1, "Nomor", "Nama"],
       [2, "P001", "Santoso, Budi"],
+    ]);
+  });
+
+  test("is read by what stands between its values, whatever its title and its names hold", () => {
+    const text = "Kelas X-1, 2027\nNomor;Nama\nP001;Santoso, Budi\n";
+    expect(shown(readSeparatedValues(text))).toEqual([
+      [1, "Kelas X-1, 2027"],
+      [2, "Nomor", "Nama"],
+      [3, "P001", "Santoso, Budi"],
     ]);
   });
 
@@ -64,7 +79,7 @@ describe("a workbook", () => {
         ["P003", 87.5, ""],
       ],
     );
-    expect(shown(await readWorkbook(workbook))).toEqual([
+    expect(await readBack(workbook)).toEqual([
       [1, "Nomor", "Nilai SKD", "Catatan"],
       [2, "0042", "398", "=1+1"],
       [3, "P & <Q>", "", "satu\ndua"],
@@ -76,31 +91,41 @@ describe("a workbook", () => {
     const moment = new Date(2027, 0, 11, 6, 0);
     const workbook = await writeWorkbook(["Mulai"], [[moment]]);
     // 44,197 is 1 January 2021 (ECMA-376-1, 18.17.4.1), 2,201 days before.
-    expect(shown(await readWorkbook(workbook))).toEqual([
+    expect(await readBack(workbook)).toEqual([
       [1, "Mulai"],
       [2, "46398.25"],
     ]);
   });
 
   test("is read as Excel saves it: texts shared, runs of them, and no cell where nothing stands", async () => {
-    const main =
-      'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
-    const relationships =
-      "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-    const files = {
-      "xl/workbook.xml": `<workbook ${main} xmlns:r="${relationships}"><sheets><sheet name="Peserta" sheetId="7" r:id="rId3"/><sheet name="Lain" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-      "xl/_rels/workbook.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId3" Target="/xl/worksheets/sheet9.xml"/></Relationships>`,
-      "xl/sharedStrings.xml": `<sst ${main}><si><t>Nomor</t></si><si><r><t>Bu</t></r><r><t xml:space="preserve">di </t></r><rPh sb="0" eb="1"><t>x</t></rPh></si></sst>`,
-      "xl/worksheets/sheet9.xml": `<worksheet ${main}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="AB1" t="s"><v>1</v></c></row><row r="7"><c r="B7"><v>377.10000000000002</v></c><c r="C7" t="str"><f>A1</f><v>a&amp;b</v></c></row></sheetData></worksheet>`,
-    };
-    const workbook = await writeArchive(
-      Object.entries(files).map(([path, text]) => ({ path, text: [text] })),
-      "",
+    const workbook = await savedWorkbook(
+      '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="AB1" t="s"><v>1</v></c></row><row r="7"><c r="B7"><v>377.10000000000002</v></c><c r="C7" t="str"><f>A1</f><v>a&amp;b</v></c></row>',
+      {
+        "xl/sharedStrings.xml": `<sst ${MAIN}><si><t>Nomor</t></si><si><r><t>Bu</t></r><r><t xml:space="preserve">di </t></r><rPh sb="0" eb="1"><t>x</t></rPh></si></sst>`,
+      },
     );
-    expect(shown(await readWorkbook(workbook))).toEqual([
+    expect(await readBack(workbook)).toEqual([
       [1, "Nomor", ...Array<string>(26).fill(""), "Budi "],
       [7, "", "377.1", "a&b"],
     ]);
+  });
+
+  /** platform/staff-interface/actions#National number whose zeros Excel shows */
+  test("gives a number the zeros that its format shows before it, and none that another format hides or rounds", async () => {
+    const workbook = await savedWorkbook(
+      '<row r="1"><c r="A1" s="1"><v>51234567</v></c><c r="B1" s="2"><v>87.25</v></c><c r="C1" s="1"><v>0.5</v></c><c r="D1"><v>42</v></c></row>',
+      {
+        "xl/styles.xml": `<styleSheet ${MAIN}><numFmts count="2"><numFmt numFmtId="164" formatCode="0000000000"/><numFmt numFmtId="165" formatCode="000.0"/></numFmts><cellStyleXfs count="1"><xf numFmtId="164"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="165" applyNumberFormat="1"/></cellXfs><dxfs count="1"><dxf><numFmt numFmtId="164" formatCode="0.00"/></dxf></dxfs></styleSheet>`,
+      },
+    );
+    expect(await readBack(workbook)).toEqual([
+      [1, "0051234567", "87.25", "0.5", "42"],
+    ]);
+  });
+
+  test("names the sheets beside the first that is shown, where they hold anything", async () => {
+    const { otherSheets } = await readWorkbook(await savedWorkbook("", {}));
+    expect(otherSheets).toEqual(["X-2"]);
   });
 
   test("is given up once it inflates to more than one may hold", async () => {

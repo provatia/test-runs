@@ -52,29 +52,24 @@ pub(crate) type Tests = BTreeMap<PathBuf, (TestContent, BTreeMap<Identifier, Ass
 
 /// What an open request asks for.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Request {
     subject: Subject,
     session: Creation,
 }
 
-/// The documents of the session.
+/// The documents of the session: an item, or a test with the candidate's PNP
+/// document.
 #[derive(Deserialize)]
-struct Subject {
-    #[serde(flatten)]
-    document: Document,
-    pnp: Option<PathBuf>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-enum Document {
-    Item(PathBuf),
-    Test(PathBuf),
+#[serde(untagged, deny_unknown_fields)]
+enum Subject {
+    Item { item: PathBuf },
+    Test { test: PathBuf, pnp: Option<PathBuf> },
 }
 
 /// How the session is created.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Creation {
     #[serde(deserialize_with = "timestamp")]
     at: Timestamp,
@@ -88,7 +83,7 @@ struct Creation {
 }
 
 #[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 struct SuppliedContext {
     test_identifier: Option<String>,
     candidate_identifier: Option<String>,
@@ -97,7 +92,7 @@ struct SuppliedContext {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ScheduledPart {
     test_part: Identifier,
     #[serde(deserialize_with = "timestamp")]
@@ -124,9 +119,9 @@ pub(crate) fn open_among(
 ) -> Result<(OpenSession, Timestamp), Refusal> {
     let Request { subject, session } = super::read(request)?;
     let at = session.at;
-    let open = match subject.document {
-        Document::Item(path) => {
-            let content = content::item_content(&path)?;
+    let open = match subject {
+        Subject::Item { item } => {
+            let content = content::item_content(&item)?;
             let setup = ItemSetup {
                 seed: session.seed,
                 context: session
@@ -144,8 +139,8 @@ pub(crate) fn open_among(
                 session: Box::new(session),
             }
         }
-        Document::Test(path) => {
-            let read = match tests.entry(path) {
+        Subject::Test { test, pnp } => {
+            let read = match tests.entry(test) {
                 Entry::Occupied(read) => read.into_mut(),
                 Entry::Vacant(place) => {
                     let read = content::test_content(place.key())?;
@@ -154,12 +149,7 @@ pub(crate) fn open_among(
             };
             let (content, sections) = read.clone();
             let setup = TestSetup {
-                additional_time: subject
-                    .pnp
-                    .as_deref()
-                    .map(additional_time)
-                    .transpose()?
-                    .flatten(),
+                additional_time: pnp.as_deref().map(additional_time).transpose()?.flatten(),
                 ..session.test_setup(&content)?
             };
             let session =

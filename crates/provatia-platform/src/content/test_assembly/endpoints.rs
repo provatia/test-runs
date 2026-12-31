@@ -349,7 +349,9 @@ impl From<(TestId, AssembledVersion)> for AssembledTest {
                    kernel as a QTI 3.0.1 test, whose first version refers to the version of each item and each \
                    question set the request names or, where it names none, to the latest at that moment. The test declares \
                    `SCORE`, and an outcome named by each test part and section, as the sum of the `SCORE`s of the \
-                   items presented in it; `score_scale` may make `SCORE` a score out of 100.",
+                   items presented in it; `score_scale` may make `SCORE` a score out of 100. What an assembly has \
+                   no member for, such as a table that turns points into another score, the time of one question, \
+                   or a test part that the candidate chooses, a template or an imported package brings.",
     params(IdempotencyKey),
     request_body(content = AssembleTest, content_type = "application/json"),
     responses(
@@ -614,7 +616,7 @@ fn part(
     named: &mut Named,
     explanations_shown: ExplanationsShown,
 ) -> Option<AssemblyPart> {
-    let title = entry.required("title", title);
+    let title = entry.optional("title", title);
     let qti_identifier = entry.optional("qti_identifier", |value| {
         outcome_identifier(value, &mut named.identifiers)
     });
@@ -625,7 +627,7 @@ fn part(
         section(entry, named, explanations_shown)
     });
     Some(AssemblyPart {
-        title: title?,
+        title,
         qti_identifier,
         rules,
         sections: sections?,

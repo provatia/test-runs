@@ -17,14 +17,16 @@ CREATE TABLE events (
                                   'delivery.rescored', 'delivery.deleted', 'delivery.removed',
                                   'attempt.started', 'attempt.suspended', 'attempt.resumed',
                                   'attempt.completed', 'candidate.erased', 'candidate.removed',
-                                  'result.created', 'result.revised', 'result.finalized')),
+                                  'result.created', 'result.revised', 'result.finalized',
+                                  'outage.ended')),
     occurred_at   timestamptz NOT NULL DEFAULT now(),
     actor         text        NOT NULL CHECK (actor IN ('credential', 'candidate', 'kernel')),
     credential_id uuid,
     resource_type text        NOT NULL CHECK (resource_type IN (
-                                  'delivery', 'attempt', 'result', 'candidate')),
-    -- The resource's identifier; a candidate has none the kernel keeps.
-    resource_id   uuid        CHECK ((resource_type = 'candidate') = (resource_id IS NULL)),
+                                  'delivery', 'attempt', 'result', 'candidate', 'outage')),
+    -- The resource's identifier; a candidate has none the kernel keeps, and
+    -- an outage none.
+    resource_id   uuid        CHECK ((resource_type IN ('candidate', 'outage')) = (resource_id IS NULL)),
     state         jsonb       NOT NULL,
     -- Whether it concerns a preview attempt: the attempt or its result.
     preview       boolean     NOT NULL,
@@ -47,17 +49,25 @@ CREATE UNIQUE INDEX events_sequence ON events (sequence);
 -- events lie among those of every tenant.
 CREATE INDEX events_starts ON events (tenant_id, occurred_at) WHERE type = 'attempt.started' AND NOT preview;
 
--- Holds a number of the events' sequence, below those the statement that
--- fires the trigger then takes, until the transaction ends. Its 62 bits are the
--- two integers of an advisory lock's key, a form no other lock of the kernel
--- has; a savepoint rolled back releases it with the events it was for.
+-- Holds a number of the events' sequence, below every one that the
+-- transaction takes for its events, until it ends. Its 62 bits are the two
+-- integers of an advisory lock's key, a form no other lock of the kernel has.
+-- A transaction holds one, however many statements record its events: the
+-- server has room for a limited number of locks, and an outage is told to
+-- every tenant at once. A savepoint rolled back releases it, and forgets it,
+-- with the events it was for.
 CREATE FUNCTION provatia_hold_event_sequence() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
         DECLARE
-            held CONSTANT bigint := nextval('public.events_sequence_seq');
+            held bigint;
         BEGIN
+            IF current_setting('provatia.holds_event_sequence', true) = 'true' THEN
+                RETURN NULL;
+            END IF;
+            held := nextval('public.events_sequence_seq');
             PERFORM pg_advisory_xact_lock((held >> 31)::integer, (held & 2147483647)::integer);
+            PERFORM set_config('provatia.holds_event_sequence', 'true', true);
             RETURN NULL;
         END
     $$;

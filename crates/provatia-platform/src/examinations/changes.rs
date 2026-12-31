@@ -144,10 +144,6 @@ pub(crate) struct ExaminationChange {
     /// a draft.
     #[schema(nullable = false)]
     pub(crate) end_waits_for_answers: Option<bool>,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer, of a draft.
-    #[schema(nullable = false)]
-    pub(crate) answers_final_when_chosen: Option<bool>,
     /// The minutes, from 0 to 1,440, that the breaks of one attempt may take
     /// together, for the candidates whose PNP document grants them, or
     /// `null` for no limit; of a draft.
@@ -228,9 +224,10 @@ pub(crate) struct ExaminationChange {
     #[schema(nullable = false)]
     pub(crate) safe_exam_browser: Option<bool>,
     /// The Browser Exam Keys of the versions of Safe Exam Browser its
-    /// candidates run, from 1 to 20, in the place of those it listed, until
-    /// the close, which its delivery takes at once. Those of a draft count as
-    /// computed from its configuration downloaded last.
+    /// candidates run, from 1 to 20, each 64 hexadecimal digits, in the place
+    /// of those it listed, until the close, which its delivery takes at once.
+    /// Those of a draft count as computed from its configuration downloaded
+    /// last, which another test or device check may change.
     #[schema(nullable = false, max_items = 20)]
     pub(crate) browser_exam_keys: Option<Vec<String>>,
 }
@@ -276,8 +273,6 @@ impl ExaminationChange {
             admitted_by: members.optional("admitted_by", member::enumerated),
             device_check: members.optional("device_check", member::enumerated),
             end_waits_for_answers: members.optional("end_waits_for_answers", member::boolean),
-            answers_final_when_chosen: members
-                .optional("answers_final_when_chosen", member::boolean),
             break_minutes: members.optional("break_minutes", member::removable(break_minutes)),
             start_code_minutes: members
                 .optional("start_code_minutes", member::removable(start_code_minutes)),
@@ -366,10 +361,6 @@ impl ExaminationSettings {
             &mut given.end_waits_for_answers,
             change.end_waits_for_answers,
         );
-        set(
-            &mut given.answers_final_when_chosen,
-            change.answers_final_when_chosen,
-        );
         let break_minutes = change.break_minutes.map(member::Change::into_value);
         set(&mut given.break_minutes, break_minutes);
         let start_code_minutes = change.start_code_minutes.map(member::Change::into_value);
@@ -446,7 +437,9 @@ pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
 /// Records, for the actor of `request`, the end, the schedule, and the Browser
 /// Exam Keys that the delivery of its examination now has. When the window has
 /// been changed meanwhile so that it cannot end then, the delivery is given
-/// the examination's end again.
+/// the examination's end again, as it is where the assessment platform asks
+/// after an outage and the examination ends later: of the end that the kernel
+/// moved and the one that the platform moved, the later stands.
 async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantError> {
     let client = tenant.client().await?;
     loop {
@@ -472,9 +465,12 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
                 .map(|keys| keys.browser_exam_keys),
             ..ExaminationChange::default()
         };
-        if read.settings.changed_by(&change).is_err() {
+        let ends_at = read.settings.window.ends_at();
+        let is_later = request.actor == Actor::AssessmentPlatform
+            && (ends_at.zip(delivered.value.ends_at)).is_some_and(|(own, given)| own > given);
+        if is_later || read.settings.changed_by(&change).is_err() {
             let update = UpdateDelivery {
-                ends_at: Some(read.settings.window.ends_at()),
+                ends_at: Some(ends_at),
                 ..UpdateDelivery::default()
             };
             client
@@ -496,11 +492,13 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
         if let Some(changed) =
             record(&mut transaction, request.examination, &given, request.id).await?
         {
+            let audited = (request.actor != Actor::AssessmentPlatform)
+                .then(|| AuditRecord::new("examination.update", &changed.id));
             records::write(
                 &mut transaction,
                 tenant.organization,
                 request.actor,
-                &[AuditRecord::new("examination.update", &changed.id)],
+                audited.as_slice(),
                 &[changed.event(EventType::ExaminationChanged)],
             )
             .await?;
@@ -540,16 +538,15 @@ fn end(ends_at: Option<OffsetDateTime>) -> member::Change<OffsetDateTime> {
     operation_id = "update_examination",
     tag = "examinations",
     summary = "Change an examination",
-    description = "Changes an examination: a draft, anything a request that creates one gives; a published one, its \
-                   title, its window, its rooms, the context of its attempts, its offered supports, \
-                   its Browser Exam Keys, whether its results are issued as score reports, and its score board to \
-                   off, and, until an attempt of it starts, the schedule of its test parts; and a closed one, its \
-                   title, whether its \
-                   results are issued as score reports, and its score board to off. Until its first release, what \
-                   its candidates read, its rank, and its cohort scores change in any state. A change of a \
-                   published examination's `ends_at`, `part_schedule`, or `browser_exam_keys` changes its delivery's in the kernel. In an \
-                   examination with rooms, an invigilator or a coordinator who is not an administrator changes it \
-                   only with an assignment to the whole of it.",
+    description = "Changes an examination: a draft, anything a request that creates one gives, and its Browser Exam \
+                   Keys; and a published one, its window, its rooms, the context of its attempts, its offered \
+                   supports, its Browser Exam Keys, and, until an attempt of it starts, the schedule of its test \
+                   parts. In any state its title changes, whether its results are issued as score reports, whether \
+                   its candidates read the comments of their markers, and its score board to off, and, until its \
+                   first release, what its candidates read, its rank, and its cohort scores. A change of a \
+                   published examination's `ends_at`, `part_schedule`, or `browser_exam_keys` changes its \
+                   delivery's in the kernel. In an examination with rooms, an invigilator or a coordinator who is \
+                   not an administrator changes it only with an assignment to the whole of it.",
     params(("examination" = ExaminationId, Path, description = "The examination"), IfMatch),
     request_body(content = ExaminationChange, content_type = "application/merge-patch+json"),
     responses(
@@ -1035,10 +1032,8 @@ fn fault_members(change: &ExaminationChange) -> FaultMembers {
 }
 
 /// What a request gives `examination` once `change` is made to it, when its
-/// state lets a request make the change: the test version, the attempt
-/// limit, the marking settings, and the removal of a schedule of a draft
-/// alone, and of a closed examination, or one whose close is asked for, only
-/// the title and, until its first release, what its candidates read.
+/// state lets a request make the change, as the description of [`update`]
+/// says. One whose close is asked for takes what a closed one does.
 async fn permitted(
     transaction: &mut PgConnection,
     examination: &Examination,
@@ -1086,12 +1081,12 @@ async fn permitted(
                     Code::ExaminationPublished,
                     format!(
                         "the examination {} is published, so its test version, its attempt \
-                         limit, its marking settings, its admission, its device check, whether its end waits \
-                         for every answer, whether a first answer is final, its breaks, its warning \
-                         minutes, when its results and solutions are released, whether its \
-                         candidates may cancel one, and whether it is taken in Safe Exam Browser \
-                         do not change, its schedule of test parts is not removed, and its score \
-                         board is not turned on",
+                         limit, its marking settings, its admission, its device check, whether \
+                         its end waits for every answer, its breaks, its warning minutes, when \
+                         its results and solutions are released, whether its candidates may \
+                         cancel one, and whether it is taken in Safe Exam Browser do not \
+                         change, its schedule of test parts is not removed, and its score board \
+                         is not turned on",
                         examination.id
                     ),
                 ));

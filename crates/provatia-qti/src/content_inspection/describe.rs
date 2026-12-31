@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::{self, Display, Formatter};
 use std::hash::Hash;
-use std::vec::IntoIter;
+use std::slice::Iter;
 
 use crate::content::interaction::InteractionKind;
 use crate::content::{BodyPart, Walk};
@@ -12,8 +12,8 @@ use crate::expression::{BinaryOperator, Expression, UnaryOperator, VariadicOpera
 use crate::item::{AssessmentItem, AssessmentStimulus};
 use crate::simple_types::{Identifier, Views};
 use crate::test::{
-    AssessmentItemRef, AssessmentSection, AssessmentTest, ItemControl, Member, NavigationMode,
-    SectionAssembly, SubmissionMode, TestPart, TestPartSection, TimeLimits,
+    AssessmentItemRef, AssessmentSection, AssessmentTest, ItemControl, NavigationMode,
+    SectionAssembly, SectionMember, SubmissionMode, TestPart, TestPartSection, TimeLimits,
 };
 use crate::variable_value::{Single, VariableValue};
 use crate::variables::{
@@ -121,8 +121,8 @@ pub struct SectionStructure {
     pub title: String,
     /// Its own time limits.
     pub time_limits: TimeLimitsDescription,
-    /// The identifiers of the item references it holds itself, those of
-    /// its fallbacks included, in document order.
+    /// The identifiers of the item references it holds itself, in document
+    /// order.
     pub item_references: Vec<Identifier>,
     /// How many of its members its `qti-selection` presents, when it has
     /// one.
@@ -421,9 +421,7 @@ impl AssessmentTest {
     /// longer than describing it takes; and `sections` gives a section
     /// document likewise from a `qti-assessment-section-ref`, with a name
     /// that identifies it among those it gives, which the references it
-    /// holds are given with. Each document is described once. The members
-    /// in the fallback of an inclusion are described as the content they
-    /// stand in for.
+    /// holds are given with. Each document is described once.
     ///
     /// ```
     /// use provatia_qti::{AssessmentItem, AssessmentSection, AssessmentTest, DocumentKind};
@@ -597,21 +595,18 @@ struct SectionWalk<'s, I, S> {
 }
 
 /// The structure of `section`, at `depth`, without the sections it holds.
-fn structure_of(
-    section: &AssessmentSection,
-    members: &[Member<'_>],
-    depth: usize,
-) -> SectionStructure {
+fn structure_of(section: &AssessmentSection, depth: usize) -> SectionStructure {
     SectionStructure {
         depth,
         identifier: section.identifier.clone(),
         title: section.title.clone(),
         time_limits: TimeLimitsDescription::of(section.controls.time_limits.as_ref()),
-        item_references: members
+        item_references: section
+            .members
             .iter()
             .filter_map(|member| match member {
-                Member::ItemRef(item_ref) => Some(item_ref.identifier.clone()),
-                Member::Section(_) | Member::SectionRef(_) => None,
+                SectionMember::ItemRef(item_ref) => Some(item_ref.identifier.clone()),
+                SectionMember::Section(_) | SectionMember::SectionRef(_) => None,
             })
             .collect(),
         presented: match &section.assembly {
@@ -677,16 +672,16 @@ where
                 None => {
                     open.pop();
                 }
-                Some(Member::ItemRef(item_ref)) => {
+                Some(SectionMember::ItemRef(item_ref)) => {
                     let control = control.within(&item_ref.controls);
                     self.shows_solutions |= control.allow_review && control.show_solution;
                     self.item_ref(document, item_ref);
                 }
-                Some(Member::Section(section)) => {
+                Some(SectionMember::Section(section)) => {
                     let members = self.enter(section, depth, &mut structure);
                     open.push((document, control.within(&section.controls), members));
                 }
-                Some(Member::SectionRef(section_ref)) => {
+                Some(SectionMember::SectionRef(section_ref)) => {
                     let named = self.section_ref(document, &section_ref.href);
                     if let Some((name, section)) = named {
                         let members = self.enter(section, depth, &mut structure);
@@ -706,7 +701,7 @@ where
         section: &'m AssessmentSection,
         depth: usize,
         structure: &mut Vec<SectionStructure>,
-    ) -> IntoIter<Member<'m>> {
+    ) -> Iter<'m, SectionMember> {
         if let SectionAssembly::Adaptive(adaptive) = &section.assembly {
             self.described.adaptive_sections.push(AdaptiveSection {
                 identifier: section.identifier.clone(),
@@ -714,9 +709,8 @@ where
             });
         }
         self.plays_sound |= plays_sound(&section.rubric_blocks);
-        let members = section.members_with_fallbacks();
-        structure.push(structure_of(section, &members, depth));
-        members.into_iter()
+        structure.push(structure_of(section, depth));
+        section.members.iter()
     }
 
     /// Adds the interactions, the context variables, and the sounds of the

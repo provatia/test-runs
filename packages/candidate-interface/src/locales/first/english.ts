@@ -15,11 +15,12 @@ export const ENGLISH = {
       `The code has 12 letters and digits. ${missing === 1 ? "1 is" : `${String(missing)} are`} missing.`,
     unknownCode:
       "This code is not known. Check it, or ask whoever gave you the code.",
+    /** `time` ends with how long it is until then, as "08:00, in 3 hours". */
     notOpen: (time: string, room?: string) =>
       `Your turn is from ${time}${room ? `, in the room ${room}` : ""}. Enter the code again then.`,
     /** The title of the other examination follows. */
     moved: (time: string) =>
-      `This code is no longer used, as you were moved to another examination. Ask whoever gave you the code for the new one. It opens on ${time}:`,
+      `This code is no longer used, as you were moved to another examination. Ask whoever gave you the code for the new one. Your turn is from ${time}:`,
     withdrawn:
       "You are no longer registered for this examination. If you do not know why, ask whoever gave you the code.",
     noAttemptLeft:

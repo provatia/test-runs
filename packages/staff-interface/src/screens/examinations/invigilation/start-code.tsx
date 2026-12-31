@@ -11,6 +11,7 @@ import { type Loaded, useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
 import { Button } from "../../../components/index.ts";
+import { handOver } from "../../../heading.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { shownClock } from "../../../time/shown.ts";
@@ -67,17 +68,20 @@ export function StartCodePanel({
           <RefusalNotice refusal={refusal} />
         ) : (
           <>
-            <p>{mayRelease ? words.toRelease : words.byCoordinator}</p>
-            {mayRelease ? (
-              <Button
-                variant={isAwaited ? "primary" : "secondary"}
-                onPress={() =>
-                  release.send<StartCode>("POST", pathOf(id)).then(reload)
-                }
-              >
-                {words.release}
-              </Button>
-            ) : null}
+            {/* Whoever releases it reads the code next, to announce it. */}
+            <div ref={handOver} className="staff-section">
+              <p>{mayRelease ? words.toRelease : words.byCoordinator}</p>
+              {mayRelease ? (
+                <Button
+                  variant={isAwaited ? "primary" : "secondary"}
+                  onPress={() =>
+                    release.send<StartCode>("POST", pathOf(id)).then(reload)
+                  }
+                >
+                  {words.release}
+                </Button>
+              ) : null}
+            </div>
             <RefusalNotice
               refusal={release.refusal}
               rules={{ start_code_closed: words.releaseRule }}

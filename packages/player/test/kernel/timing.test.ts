@@ -209,6 +209,37 @@ test(
   },
 );
 
+/**
+ * player/shell#End asked for with questions open
+ * player/shell#End that waits in a test with a time limit
+ */
+test.each([
+  [
+    "no time limit",
+    {},
+    "If you do not know an answer, give the one you think best.",
+  ],
+  [
+    "a delivery that ends",
+    { endsInSeconds: 600 },
+    "The test also ends by itself when the time is up.",
+  ],
+] as const)(
+  "where the end waits for every answer, and with %s, the page before the end says when else the test ends, and advises to guess only where it does not",
+  async (_, options, said) => {
+    const { candidateSessionToken } = await startAttemptOf(SAMPLE, {
+      ...options,
+      end_waits_for_answers: true,
+    });
+    const element = placePlayer(candidateSessionToken);
+    (await whenShown(element, '[part="place"]')).click();
+    (await whenShown(element, 'button[part="check"]')).click();
+    await expect
+      .poll(() => textOf(element, '[part="check"] p'))
+      .toBe(`You can end once every question is answered. ${said}`);
+  },
+);
+
 test("10 ticks of a timer parse nothing of the item on screen", async () => {
   const { candidateSessionToken } = await startAttemptOf(SAMPLE, {
     endsInSeconds: 600,

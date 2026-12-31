@@ -369,11 +369,13 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) room: Option<String>,
-    /// Until when the entry may start an attempt.
+    /// Until when the entry may start an attempt, or when the examination
+    /// closed, where that came first.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) closes_at: OffsetDateTime,
-    /// When the examination closes, for every entry: staff release results
-    /// after it, and solutions shown at the close are shown from it.
+    /// When the examination closes, for every entry, or closed, where that
+    /// came first: staff release results after it, and solutions shown at
+    /// the close are shown from it.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) examination_closes_at: OffsetDateTime,
     /// When every attempt ends, whatever time it has left, where the
@@ -571,6 +573,8 @@ pub(crate) async fn followed_of(
         None
     };
     let window = examination.settings.window_in(entry.room.as_deref());
+    let closed_at = examination.closed_at;
+    let or_closed = |hour| closed_at.map_or(hour, |closed| closed.min(hour));
     Ok(record.map(|(record, document)| Followed {
         state,
         attempt_open: entry.open_attempt,
@@ -593,8 +597,8 @@ pub(crate) async fn followed_of(
         organization_name,
         interface_languages: interface_languages(document.as_ref()),
         room: entry.room.clone(),
-        closes_at: window.closes_at(),
-        examination_closes_at: examination.settings.window.closes_at(),
+        closes_at: or_closed(window.closes_at()),
+        examination_closes_at: or_closed(examination.settings.window.closes_at()),
         ends_at: window.ends_at(),
         part_schedule: (examination.settings.part_schedule.iter())
             .map(CandidatePart::from)

@@ -1,7 +1,10 @@
-/* The page is as high as the screen, which the player fills. */
+/* The page is as high as the screen, which the player fills. Pulled down at its
+   top on a phone, it would load again, and a recording that is heard once be
+   gone. */
 html,
 body {
   height: 100%;
+  overscroll-behavior-y: contain;
 }
 
 body {

@@ -372,16 +372,17 @@ test.each<[string, ExaminationInFull, readonly string[]]>([
 );
 
 /** platform/staff-interface/examinations#Invigilator assigned on the page of a room */
-test("whoever is ticked on a room's page is assigned to it, and keeps every other assignment", async () => {
+test("whoever is ticked on a room's page is assigned to it, and keeps every other assignment, one given since the page was read included", async () => {
   const joko: StaffMember = {
     ...member("Joko", "invigilator", null),
     assignments: [{ examination: "exm_2", room: "Lab 3" }],
   };
-  const changes = answerFor(MARS, [
+  const members = [
     joko,
     member("Ani", "invigilator", "Bandung 1"),
     member("Eka", "coordinator", null),
-  ]);
+  ];
+  const changes = answerFor(MARS, members);
   const { host } = showScreen(
     <Toasts>
       <RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />
@@ -395,6 +396,8 @@ test("whoever is ticked on a room's page is assigned to it, and keeps every othe
     true,
   );
 
+  const since = { examination: "exm_3", room: null };
+  members[0] = { ...joko, assignments: [...joko.assignments, since] };
   await userEvent.click(page.getByRole("checkbox", { name: "Joko" }));
   await userEvent.click(page.getByRole("checkbox", { name: "Ani" }));
   await userEvent.click(page.getByRole("button", { name: ENGLISH.save }));
@@ -407,6 +410,7 @@ test("whoever is ticked on a room's page is assigned to it, and keeps every othe
       {
         assignments: [
           ...joko.assignments,
+          since,
           { examination: "exm_1", room: "Bandung 1" },
         ],
       },

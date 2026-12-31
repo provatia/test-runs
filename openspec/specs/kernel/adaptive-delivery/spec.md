@@ -234,7 +234,7 @@ While an engine is unreachable, returns an error, or returns an answer the secti
 - **THEN** the kernel sends the call again 1, 2, 4, 8, 16, and 30 seconds after each failure
 
 ### Requirement: Engine that does not recover
-When a CAT engine is still failing at the end of the retry period, the kernel SHALL end the adaptive section with the items already presented, continue the attempt with what follows the section, and record the engine failure on the attempt and its result. The retry period is 10 minutes and starts at the first failed call for the stage.
+When a CAT engine is still failing at the end of the retry period, the kernel SHALL end the adaptive section with the items already presented, continue the attempt with what follows the section, and record the engine failure on the attempt and its result. The retry period is 10 minutes, starts at the first failed call for the stage, and leaves out each outage (`specs/kernel/outages`).
 
 #### Scenario: Engine down for the whole retry period
 - **WHEN** the engine fails every call for the 10 minutes after the first failed call for a stage
@@ -271,7 +271,7 @@ Where a rescoring changes the results that a last report holds before its engine
 - **THEN** the engine is told that the answer scores 0, and the result holds the ability it answers, is `final`, and names no outcome as outdated
 
 ### Requirement: Failed last reports
-The kernel SHALL send a last report that fails again with the waits of "Engine failures", but of up to 15 minutes, for 7 days, or for 10 minutes where the engine refuses it with 400 or 404 (CAT 1.0 REST binding, section 2.4), and SHALL record none of its failures on the trail. It SHALL then give it up and log an `error` naming the call, the engine, what failed, the delivery, the attempt, and the engine's identifiers of the section and the session. A client can still give the score.
+The kernel SHALL send a last report that fails again with the waits of "Engine failures", but of up to 15 minutes, for a retry period of 7 days, or of 10 minutes where the engine refuses it with 400 or 404 (CAT 1.0 REST binding, section 2.4). The trail SHALL hold none of its failures. The kernel SHALL then give it up, logging an `error` that names the call, the engine, what failed, the delivery, the attempt, and the engine's section and session. A client can still give the score.
 
 #### Scenario: Engine down as a delivery ends
 - **WHEN** a CAT engine refuses every call as a delivery ends with an attempt in the middle of a stage, and later recovers

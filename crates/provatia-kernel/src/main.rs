@@ -403,3 +403,16 @@ async fn print_all<T: Serialize, E: Error + 'static>(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory as _;
+    use provatia_service_testing::assert_commands_told;
+
+    use super::Cli;
+
+    #[test]
+    fn the_guide_gives_each_command_with_its_options() {
+        assert_commands_told(&Cli::command(), include_str!("../../../docs/operating.md"));
+    }
+}

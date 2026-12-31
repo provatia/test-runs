@@ -24,6 +24,8 @@ export const INDONESIAN_LATER: LaterStrings = {
     finalPart: "Setelah itu, Anda tidak bisa kembali ke soal-soal ini.",
     waits:
       "Tes bisa diakhiri setelah semua soal dijawab. Bila Anda tidak tahu jawabannya, berikan yang menurut Anda paling tepat.",
+    waitsOrTime:
+      "Tes bisa diakhiri setelah semua soal dijawab. Tes juga berakhir sendiri saat waktu habis.",
     goOn: "Lanjut tanpa menjawab",
     back: "Kembali ke soal",
     backToLast: "Kembali ke soal",
@@ -34,6 +36,13 @@ export const INDONESIAN_LATER: LaterStrings = {
     saved: "Komentar tersimpan",
     tooLong: "Komentar ini terlalu panjang untuk disimpan.",
     refused: "Komentar tidak dapat disimpan.",
+  },
+  submission: {
+    check: "Cek jawaban saya",
+    left: (checks: number) => `Sisa kesempatan: ${String(checks)}`,
+    last: "Anda bisa mengeceknya satu kali. Setelah itu, jawaban Anda tidak bisa diubah lagi.",
+    final: "Jawaban Anda tidak bisa diubah lagi.",
+    checked: "Jawaban Anda sudah dicek.",
   },
   feedback: {
     label: "Umpan balik",

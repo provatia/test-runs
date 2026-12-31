@@ -14,25 +14,25 @@ use provatia_api::{
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
     AttemptResult, BaseType, Cardinality, Client, ContentDescription, ExternalScored,
-    OutcomeDescription, ProblemCode, QtiValue, SuppliedScore, SupplyScores, Tagged,
+    OutcomeDescription, ProblemCode, QtiValue, ScoredItem, SuppliedScore, SupplyScores, Tagged,
 };
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgConnection;
 use utoipa::ToSchema;
 
+use super::candidate::least;
 use super::endpoints::TestOutcome;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change};
 use crate::api::kernel;
 use crate::api::problem::{ApiError, KernelProblems};
-use crate::cohort_scoring;
+use crate::cohort_scoring::standing_scale;
 use crate::content::outcome_labels::label_of;
-use crate::examinations::entries;
-use crate::examinations::needs;
-use crate::examinations::{self, Examination};
-use crate::id::{AttemptId, ExaminationId, OrganizationId};
+use crate::examinations::entries::{self, ReadOutcomes};
+use crate::examinations::{self, Examination, needs};
+use crate::id::{AttemptId, EntryId, ExaminationId, OrganizationId};
 use crate::marking::corrections;
 use crate::records::{AuditRecord, unconfirmed};
 use crate::state::ApiState;
@@ -243,8 +243,8 @@ struct GivenOutcome<'a> {
 
 /// Has the kernel take `given`, from `authenticated`, on the result as it was
 /// read, and returns the key under which it is on record as `resource` until
-/// the change is made, or `None`, with nothing taken, where the result has
-/// gained a revision since.
+/// the change is made, with the result that it leaves; or `None`, with nothing
+/// taken, where the result has gained a revision since.
 ///
 /// # Errors
 ///
@@ -255,7 +255,7 @@ async fn have_taken(
     authenticated: &Authenticated,
     resource: &str,
     given: &GivenOutcome<'_>,
-) -> Result<Option<String>, ApiError> {
+) -> Result<Option<(String, AttemptResult<Vec<ScoredItem>>)>, ApiError> {
     let supplied = SupplyScores {
         scorer: authenticated.staff_actor().to_string(),
         explanation: given.reason.map(str::to_owned),
@@ -284,7 +284,7 @@ async fn have_taken(
     )
     .await?;
     match taken {
-        Ok(_) => Ok(Some(key)),
+        Ok(result) => Ok(Some((key, result))),
         Err(error) if error.is_refused_with(&ProblemCode::PreconditionFailed) => Ok(None),
         Err(error) => Err(kernel::failure(&error)),
     }
@@ -396,6 +396,7 @@ pub(crate) async fn give(
         let answer = TestOutcome {
             identifier: identifier.clone(),
             value: Some(value.0),
+            minimum: least(outcome),
             maximum: outcome.maximum,
         };
         return change(
@@ -404,10 +405,15 @@ pub(crate) async fn give(
             actor,
             Access::Scope(Scope::ResultsWrite),
             async |transaction| {
-                if let Some(asked) = &asked {
+                if let Some((asked, result)) = &asked {
+                    let of = [(examination.id, entry.id)];
+                    examinations::lock_shared(transaction, examination.id).await?;
+                    entries::lock_each(transaction, &[entry.id]).await?;
                     unconfirmed::delete(transaction, asked).await?;
-                    entries::remove_awaiting_outcome(transaction, &attempt, &identifier).await?;
-                    cohort_scoring::make_due(transaction, &[examination.id]).await?;
+                    let read = ReadOutcomes::from(result);
+                    entries::update_outcomes(transaction, &[&read]).await?;
+                    standing_scale::make_due_of(transaction, &of).await?;
+                    super::propagate(transaction, &of).await?;
                 }
                 Ok(Changed::recorded_if(
                     changes,
@@ -437,11 +443,16 @@ pub(crate) async fn settle_unconfirmed(
         .map(|(attempt, _)| attempt.to_owned().into())
         .collect();
     let entries = entries::list_by_attempt(transaction, &attempts).await?;
-    let examinations: Vec<ExaminationId> = entries
+    let changed: BTreeSet<(ExaminationId, EntryId)> = entries
         .values()
-        .map(|entry| entry.examination)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
+        .map(|entry| (entry.examination, entry.id))
         .collect();
-    cohort_scoring::make_due(transaction, &examinations).await
+    let changed: Vec<_> = changed.into_iter().collect();
+    for (examination, _) in &changed {
+        examinations::lock_shared(transaction, *examination).await?;
+    }
+    let entries: Vec<EntryId> = changed.iter().map(|(_, entry)| *entry).collect();
+    entries::lock_each(transaction, &entries).await?;
+    standing_scale::make_due_of(transaction, &changed).await?;
+    super::propagate(transaction, &changed).await
 }

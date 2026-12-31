@@ -27,10 +27,7 @@
     "qti/test-processing#Returning in a linear part",
     "qti/test-processing#Moves in a linear part"
   ],
-  "subject": { "test": "test.xml" },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "test": {
         "presented": ["i1", "i2", "i3"],

@@ -168,7 +168,8 @@ struct Occurrence {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     ended_by: Option<String>,
-    /// Why the entry was withdrawn or reinstated, if the request said so.
+    /// Why the entry was withdrawn or reinstated, if the request said so, or
+    /// its attempt terminated.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     stated_reason: Option<String>,
@@ -482,6 +483,7 @@ async fn happenings(
             unit: unit.map(str::to_owned),
             seconds,
             attempt: Some(intervention.attempt),
+            stated_reason: intervention.stated_reason,
             ..blank(kind, intervention.asked_at, intervention.actor)
         });
     }

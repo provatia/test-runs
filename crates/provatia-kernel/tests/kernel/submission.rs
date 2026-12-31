@@ -414,18 +414,42 @@ async fn a_wrong_first_response_of_two_attempts_returns_its_feedback_and_leaves_
     );
 }
 
+/// kernel/candidate-session#Submissions left
 #[tokio::test]
-async fn the_result_counts_each_attempt_at_an_item() {
-    let attempt = presented(controlled(r#"max-attempts="2""#), planets(1)).await;
+async fn the_item_view_and_the_result_count_each_attempt_at_an_item() {
+    let control = r#"max-attempts="2" show-feedback="true""#;
+    let attempt = presented(controlled(control), planets(1)).await;
+    let left = async || attempt.item().await.json()["submissions_left"].clone();
+    let mut stated = vec![left().await];
     for (revision, planet) in [(0, "Jupiter"), (2, "Mars")] {
         choose(&attempt, revision, &[planet]).await;
         let submitted = attempt.submit("I1", revision + 1).await;
         assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
+        stated.push(left().await);
     }
+    assert_eq!(stated, [json!(2), json!(1), json!(0)]);
     assert_eq!(attempt.end().await.status, StatusCode::OK);
     let path = format!("/v1/attempts/{}/result", attempt.id);
     let result = attempt.tenant.client.get(&path).await.json();
     assert_eq!(result["items"][0]["num_attempts"], 2, "{result}");
+}
+
+/// kernel/candidate-session#Submission that would show nothing
+#[tokio::test]
+async fn the_item_view_says_that_the_last_attempt_would_show_nothing_and_counts_none() {
+    let attempt = presented(controlled(r#"max-attempts="2""#), planets(1)).await;
+    let stated = async || {
+        let view = attempt.item().await.json();
+        (
+            view["submission_shows"].clone(),
+            view["submissions_left"].clone(),
+        )
+    };
+    assert_eq!(stated().await, (json!(true), json!(2)));
+    choose(&attempt, 0, &["Jupiter"]).await;
+    let submitted = attempt.submit("I1", 1).await;
+    assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
+    assert_eq!(stated().await, (json!(false), Value::Null));
 }
 
 /// kernel/candidate-session#Last attempt with feedback enabled
@@ -699,20 +723,19 @@ async fn an_item_of_a_part_submitted_together_is_not_submitted_alone() {
 /// kernel/candidate-session#Item of a part that submits simultaneously
 #[tokio::test]
 async fn the_item_view_states_the_submission_mode_of_its_test_part() {
-    let individual = presented(controlled(""), planets(1)).await;
-    assert_eq!(
-        individual.item().await.json()["submission_mode"],
-        json!("individual")
-    );
-    let simultaneous = controlled("").replace(
+    let explained = controlled(r#"show-feedback="true""#);
+    let individual = presented(explained.clone(), planets(1)).await;
+    let view = individual.item().await.json();
+    assert_eq!(view["submission_mode"], json!("individual"));
+    assert_eq!(view["submission_shows"], json!(true));
+    let simultaneous = explained.replace(
         r#"submission-mode="individual""#,
         r#"submission-mode="simultaneous""#,
     );
     let together = presented(simultaneous, planets(1)).await;
-    assert_eq!(
-        together.item().await.json()["submission_mode"],
-        json!("simultaneous")
-    );
+    let view = together.item().await.json();
+    assert_eq!(view["submission_mode"], json!("simultaneous"));
+    assert_eq!(view["submission_shows"], json!(false));
 }
 
 /// kernel/candidate-session#Test feedback during the test

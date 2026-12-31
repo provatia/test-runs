@@ -18,9 +18,6 @@ CREATE TABLE deliveries (
     -- Whether a candidate's end waits until every question of the current
     -- test part that holds an interaction and is open is answered.
     end_waits_for_answers boolean  NOT NULL,
-    -- Whether the first option a candidate chooses in a question of one
-    -- choice is their final answer.
-    answers_final_when_chosen boolean NOT NULL,
     -- The minutes before the end of a time limit at which its candidates
     -- are warned.
     time_warning_minutes integer   NOT NULL

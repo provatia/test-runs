@@ -26,6 +26,20 @@ impl IntoResponses for KernelProblems {
     }
 }
 
+/// The response of a kernel that does not answer, and of other readings of
+/// results that leave no turn ([`crate::results::turn`]).
+pub(crate) struct ReadingProblems;
+
+impl IntoResponses for ReadingProblems {
+    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
+        BTreeMap::from([described(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or \
+             others leave no turn to read results: `temporarily_unavailable`; the request may be repeated",
+        )])
+    }
+}
+
 // What the 403 response of an operation states beside the scopes it needs.
 
 /// No assignment covers the entry the path names.

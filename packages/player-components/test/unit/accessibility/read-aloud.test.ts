@@ -731,3 +731,50 @@ test("one reading ends as another starts, as its dialog closes, and as what it r
   dialog.markup = PRAISED;
   await expect.poll(() => says(dialog)).toBe(startFeedback);
 });
+
+/** player/accessibility#No voice for the language */
+test("what is in a language that the device has no voice for is not read in another, which the candidate is told beside the control", async () => {
+  const spoken = recordSpeech(["en-US"]);
+  const item = placeItem(
+    itemMarkup(
+      '<p xml:lang="id">Planet mana yang merah?</p><p xml:lang="en">Mars</p>',
+    ),
+  );
+  item.supports = READS_ALOUD;
+  await item.updateComplete;
+  readAloudControl(item)?.click();
+  const told = () =>
+    item.shadowRoot
+      ?.querySelector('[part="read-aloud"] + [role="status"]')
+      ?.textContent.trim();
+  await expect.poll(told).toBe(ENGLISH.strings.readAloud.noVoice("Indonesian"));
+  await expect.poll(() => spoken.map(({ text }) => text)).toEqual(["Mars"]);
+});
+
+/** player/accessibility#No voice for the language */
+test("a synthesis that turns out to have no voice, on a device that lists none, is told of", async () => {
+  recordSpeech([]);
+  vi.spyOn(speechSynthesis, "speak").mockImplementation((utterance) => {
+    queueMicrotask(() => {
+      utterance.dispatchEvent(
+        new SpeechSynthesisErrorEvent("error", {
+          error: "synthesis-unavailable",
+          utterance,
+        }),
+      );
+    });
+  });
+  const item = placeItem(itemMarkup("<p>Mars</p>"));
+  item.supports = READS_ALOUD;
+  await item.updateComplete;
+  readAloudControl(item)?.click();
+  await expect
+    .poll(
+      () =>
+        item.shadowRoot
+          ?.querySelector('[part="read-aloud"] + [role="status"]')
+          ?.textContent.trim(),
+      { timeout: 5_000 },
+    )
+    .toMatch(/^This device has no voice/);
+});

@@ -20,6 +20,7 @@ import {
   needsNobody,
   shownOpening,
   shownOpenTimes,
+  shownResults,
   type Stage,
   stageOf,
 } from "./stage.ts";
@@ -45,7 +46,6 @@ function Standing({
     closes_at: closes,
     entries_waiting: waiting,
     responses_to_mark: toMark = 0,
-    entries_unreleased: unreleased = 0,
     cohort_scores_refused: refused,
   } = examination;
   const when = shownOpenTimes(examination, areaStrings, language);
@@ -72,7 +72,8 @@ function Standing({
         ? when
         : words.cohortRefused(areaStrings.results.cohort.refusals[refused]);
     case "releasing":
-      return words.toRelease(unreleased);
+    case "awaiting":
+      return shownResults(examination, areaStrings);
     case "done":
       return when;
   }
@@ -157,6 +158,7 @@ function StageLink({
       );
     case "releasing":
       return link("/results", words.release);
+    case "awaiting":
     case "done":
       return scopes.includes("results:read")
         ? link("/results", words.results, "text")
@@ -259,7 +261,7 @@ export function Examinations({
   const now = [
     ...at("running").filter((each) => !needsNobody(each)),
     ...at("scoring"),
-    ...at("marking", "releasing", "done"),
+    ...at("marking", "releasing", "awaiting", "done"),
     ...at("running").filter(needsNobody),
   ];
   // One button of the screen is filled: that of the first who wait.

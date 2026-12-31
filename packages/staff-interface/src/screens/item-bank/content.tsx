@@ -5,8 +5,8 @@
  */
 import type {
   AssembledTest,
+  Content,
   ContentDescription,
-  ListedContent,
   QuestionSetVersion,
   QuestionsOfTest,
   Scope,
@@ -14,7 +14,7 @@ import type {
   StoredQuestion,
   Test,
 } from "@provatia/platform-client";
-import { Fragment, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { type Changing, useChanging, useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
@@ -43,8 +43,8 @@ import { contentsOf, useListed } from "./listed.ts";
 import { QuestionSetShown } from "./question-set-shown.tsx";
 import { NotChangedHere } from "./question/not-changed.tsx";
 import { References } from "./references.tsx";
-import { partTitle } from "./sections.ts";
 import { Structure } from "./structure.tsx";
+import { TestParts } from "./test-parts.tsx";
 import { TopicForm } from "./topic.tsx";
 import { WhereUsed } from "./used.tsx";
 
@@ -109,7 +109,7 @@ interface OutlinedSection {
   readonly title: string;
   /** The question set that stands in the place of the section, if one does. */
   readonly questionSet?: string;
-  readonly items: readonly Pick<ListedContent, "id" | "title">[];
+  readonly items: readonly Pick<Content, "id" | "title">[];
 }
 
 /** The items of `parts`, the test parts of the test `title`, by its sections. */
@@ -125,42 +125,34 @@ function Outline({
 }): ReactNode {
   const { itemBank: words } = itemBankStrings.useStrings();
   const isOne = parts.length === 1 && parts[0]?.sections.length === 1;
-  return parts.map((part, index) => {
-    const ofPart = partTitle(part, parts);
-    const Heading = ofPart === undefined ? "h2" : "h3";
-    const sections = part.sections.map((section, place) => (
-      <section key={place} className="staff-section">
-        <Heading>
-          {section.questionSet !== undefined ? (
-            <Link to={`/item-bank/${section.questionSet}`}>
-              {section.title}
-            </Link>
-          ) : isOne && section.title === title ? (
-            words.items
-          ) : (
-            section.title
+  return (
+    <TestParts parts={parts}>
+      {(section, Heading) => (
+        <section className="staff-section">
+          <Heading>
+            {section.questionSet !== undefined ? (
+              <Link to={`/item-bank/${section.questionSet}`}>
+                {section.title}
+              </Link>
+            ) : isOne && section.title === title ? (
+              words.items
+            ) : (
+              section.title
+            )}
+          </Heading>
+          {section.items.length === 0 ? null : (
+            <ol className="staff-outline">
+              {section.items.map((item, number) => (
+                <li key={number}>
+                  <Link to={`/item-bank/${item.id}`}>{item.title}</Link>
+                </li>
+              ))}
+            </ol>
           )}
-        </Heading>
-        {section.items.length === 0 ? null : (
-          <ol className="staff-outline">
-            {section.items.map((item, number) => (
-              <li key={number}>
-                <Link to={`/item-bank/${item.id}`}>{item.title}</Link>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-    ));
-    return ofPart === undefined ? (
-      <Fragment key={index}>{sections}</Fragment>
-    ) : (
-      <section key={index} className="staff-section">
-        <h2>{ofPart}</h2>
-        {sections}
-      </section>
-    );
-  });
+        </section>
+      )}
+    </TestParts>
+  );
 }
 
 /** The items of the test `test`, which the assessment platform assembled. */
@@ -222,9 +214,9 @@ function VersionScreen({
   version,
   scopes,
 }: {
-  readonly content: ListedContent;
+  readonly content: Content;
   /** What a change of its topic is made on. */
-  readonly changing: Changing<ListedContent>;
+  readonly changing: Changing<Content>;
   readonly version: number;
   readonly scopes: readonly Scope[];
 }): ReactNode {
@@ -287,7 +279,7 @@ function VersionScreen({
     );
   }
   // The API gives the day of its first version alone.
-  const since = `${strings.content.versionNumber(version)} \u00b7 ${page.created(shownDay(content.created_at, language, false))}`;
+  const since = `${strings.content.versionNumber(version)} \u00b7 ${page.created(shownDay(content.created_at, language))}`;
   const obstacles = stored.refusal?.problem;
   const isWrittenHere = stored.value !== undefined;
   const isTaken = content.kind === "item" || content.kind === "test";
@@ -537,7 +529,7 @@ export function ContentScreen({
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const strings = useStrings();
-  const loaded = useLoaded<ListedContent>(`/v1/content/${id}`);
+  const loaded = useLoaded<Content>(`/v1/content/${id}`);
   const changing = useChanging(loaded);
   const parent = { to: "/item-bank", title: strings.areas.itemBank };
   return changing.value === undefined ? (

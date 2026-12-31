@@ -73,6 +73,28 @@ const CHOOSING: &str = "
     UPDATE entries SET state = 'completed';
     UPDATE examinations SET candidates_may_cancel = true, results_released = 'at_completion';";
 
+/// As [`WRITING`], and the examination, whose candidate may still choose, whose
+/// result is released, and which issues reports, is rescored.
+const RESCORED: &str = "
+    UPDATE examinations SET candidates_may_cancel = true, results_released = 'at_completion',
+                            score_reports = true;
+    INSERT INTO rescorings (organization_id, rescoring_id, examination_id, content_id, version,
+                            actor, actor_id, kernel_key, asked_at, number)
+        SELECT organization_id, examination_id, examination_id, 'itm_1', 2, 'staff_member',
+               examination_id, 'corrected', now(), 2
+        FROM examinations;";
+
+/// The examination, which issues reports, is closed, and a computation of its
+/// cohort scores is at work.
+const COMPUTED: &str = r#"
+    UPDATE examinations SET state = 'closed', score_reports = true,
+                            cohort_scores = '[{ "method": "standardised", "source": "SCORE",
+                                                "target": "SCALED", "mean": 500,
+                                                "standard_deviation": 100 }]';
+    INSERT INTO cohort_computations (organization_id, examination_id, due_at, running_until)
+        SELECT organization_id, examination_id, now(), now() + interval '1 minute'
+        FROM examinations;"#;
+
 /// Another examination offers another version of the test, and holds an entry
 /// of a candidate of its own: every entry states additional time.
 const BESIDE_ANOTHER: &str = r#"
@@ -238,6 +260,19 @@ async fn every_endpoint_that_a_closed_examination_ends_refuses_one() {
     stand.all_conflict("examination_closed").await;
 }
 
+/// platform/results#Export while a rescoring goes on
+/// platform/results#Export while cohort scores are computed
+#[tokio::test]
+async fn every_endpoint_that_needs_scores_that_count_refuses_while_they_are_given_again() {
+    for (code, state) in [
+        ("rescoring_in_progress", RESCORED),
+        ("cohort_scoring_in_progress", COMPUTED),
+    ] {
+        let stand = Stand::after(&[WRITING, RELEASED, state]).await;
+        stand.all_conflict(code).await;
+    }
+}
+
 /// platform/safe-exam-browser#Attempt continued in an ordinary browser
 #[tokio::test]
 async fn every_endpoint_that_takes_an_entry_token_refuses_it_from_an_ordinary_browser() {
@@ -276,16 +311,17 @@ fn asking_the_kernel(operation: &Operation) -> (&'static [&'static str], Option<
         (_, "/v1/entry/results" | "/v1/entry/attempts/{attempt}/candidate-session-tokens")
         | (
             "GET",
-            "/v1/candidate-records/{record}/results" | "/v1/examinations/{examination}/results",
+            "/v1/candidate-records/{record}/results"
+            | "/v1/examinations/{examination}/results"
+            | "/v1/examinations/{examination}/results/answers"
+            | "/v1/examinations/{examination}/results/export",
         )
         | ("POST", "/v1/responses/{response}/corrections") => &[WRITING, RELEASED],
         (_, template) if template.starts_with("/v1/attempts/") => &[WRITING, RELEASED],
-        ("GET", "/v1/entry/choice") => &[WRITING, CHOOSING],
-        ("GET", "/v1/score-boards/{examination}") => &[ON_A_BOARD],
-        ("POST", "/v1/entry/attempts/{attempt}/choice") => {
-            set("choice", json!("kept"));
+        ("GET", "/v1/entry/choice") | ("POST", "/v1/entry/attempts/{attempt}/choice") => {
             &[WRITING, CHOOSING]
         }
+        ("GET", "/v1/score-boards/{examination}") => &[ON_A_BOARD],
         ("DELETE", "/v1/examinations/{examination}")
         | ("POST", "/v1/examinations/{examination}/release") => &[CLOSED],
         (
@@ -401,17 +437,9 @@ async fn a_candidate_with_no_completed_attempt_has_no_result_to_choose() {
             (StatusCode::NOT_FOUND, "not_found")
         };
         let request = stand.request(operation);
-        let answer = with_body(
-            request,
-            &operation.method,
-            operation
-                .media_type
-                .is_some()
-                .then(|| json!({ "choice": "kept" }))
-                .as_ref(),
-        )
-        .send_checked()
-        .await;
+        let answer = with_body(request, &operation.method, body_of(operation).as_ref())
+            .send_checked()
+            .await;
         assert_eq!(departure(&answer, status, code, operation), None);
     }
 }
@@ -581,9 +609,10 @@ async fn every_endpoint_that_changes_what_was_read_needs_the_version_it_was_read
     let mut departures = Vec::new();
     for operation in &promising("precondition_required") {
         let stand = match operation.template.as_str() {
-            // The kernel is asked first, for the content and its version, or for
-            // what the score may be.
+            // The kernel is asked first, for the content and its version, for
+            // what the score may be, or for the result.
             "/v1/content/{content}"
+            | "/v1/entry/attempts/{attempt}/choice"
             | "/v1/responses/{response}/corrections"
             | "/v1/responses/{response}/own-mark"
             | "/v1/attempts/{attempt}/result/outcomes/{outcome}"

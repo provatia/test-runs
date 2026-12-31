@@ -110,8 +110,9 @@ struct Attempt(OpenSession);
 impl Attempt {
     /// The test in `directory`, begun at `at` as `session` says.
     fn begun(directory: &Path, session: &Value, at: &str) -> Self {
-        let mut session = session.clone();
-        session["at"] = json!(at);
+        let mut session = session.as_object().expect("a session").clone();
+        session.insert("at".to_owned(), json!(at));
+        session.remove("expect");
         let test = directory.join(package::TEST);
         let request = json!({ "subject": { "test": test.to_string_lossy() }, "session": session });
         Self(open(&request).expect("the session opens").0)

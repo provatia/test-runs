@@ -35,6 +35,22 @@ export function shownSoon(instant: string, language: Language): string {
   return shownTime(instant, language, !isToday);
 }
 
+/**
+ * `instant` as {@link shownSoon} writes it, and how long it is until then, such
+ * as "08:00, in 3 hours", which holds on a computer whose time zone is not that
+ * of the room.
+ */
+export function shownAhead(instant: string, language: Language): string {
+  const hours = (Date.parse(instant) - Date.now()) / 3_600_000;
+  const [wait, unit] =
+    hours < 1
+      ? ([Math.max(1, hours * 60), "minute"] as const)
+      : hours < 48
+        ? ([hours, "hour"] as const)
+        : ([hours / 24, "day"] as const);
+  return `${shownSoon(instant, language)}, ${new Intl.RelativeTimeFormat(language).format(Math.round(wait), unit)}`;
+}
+
 /** What the page says of `refusal`, in the strings of `locale`. */
 function refusalText(
   refusal: EntryRefusal,
@@ -44,9 +60,9 @@ function refusalText(
     case "incomplete":
       return entry.incomplete(refusal.missing);
     case "notOpen":
-      return entry.notOpen(shownSoon(refusal.opensAt, language), refusal.room);
+      return entry.notOpen(shownAhead(refusal.opensAt, language), refusal.room);
     case "moved":
-      return html`${entry.moved(shownTime(refusal.opensAt, language))}
+      return html`${entry.moved(shownAhead(refusal.opensAt, language))}
         <span lang="">${refusal.title}</span>`;
     case "safeExamBrowser":
       return entry.safeExamBrowser;

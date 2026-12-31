@@ -18,8 +18,6 @@
       "quote": "The template applies to responses of any base-type and cardinality though bear in mind the limitations of matching more complex data types."
     }
   ],
-  "subject": { "item": "item.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {

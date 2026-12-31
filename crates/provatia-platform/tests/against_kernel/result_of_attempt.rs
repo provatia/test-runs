@@ -12,11 +12,12 @@ use crate::finding_content::passage_package;
 use crate::instance::SendChecked;
 use crate::release_at_completion::answer;
 use crate::support::{
-    Published, drawing_bytes, end, open_window, taken_attempt, the_attempt, written_and_drawn,
+    Published, drawing_bytes, end, essay_package, essays_written, open_window, taken_attempt,
+    the_attempt, with_document, written_and_drawn,
 };
 
-/// Supplies `score` for the item `key` of `attempt` to the kernel, as a
-/// settled mark and a correction do.
+/// Supplies `score` for the item `key` of `attempt` to the kernel, as another
+/// client of the tenant does.
 pub(crate) async fn score(published: &Published, attempt: &AttemptId, key: &str, score: f64) {
     scored(published, attempt, (key, score), None).await;
 }
@@ -64,12 +65,29 @@ fn item<'r>(result: &'r Value, key: &str) -> &'r Value {
 async fn an_administrator_reads_the_revisions_the_responses_the_file_and_the_comment() {
     let published = written_and_drawn().await;
     let attempt = the_attempt(&published).await;
-    score(&published, &attempt, "ESSAY", 4.0).await;
-    score(&published, &attempt, "DRAWING", 5.0).await;
-    scored(&published, &attempt, ("ESSAY", 3.0), Some("Rubric misread")).await;
+    let marker = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    let mark_item = async |item: &str, score: u32| -> String {
+        let taken: Value = published.take_item(&marker, item).await.json();
+        let response = taken["id"].as_str().expect("an identifier");
+        let mark = json!({ "SCORE": score });
+        let recorded = published.mark(&marker, response, &mark).await;
+        assert_eq!(recorded.status(), StatusCode::CREATED);
+        response.to_owned()
+    };
+    mark_item("DRAWING", 5).await;
+    let essay = mark_item("ESSAY", 4).await;
+    published.final_results(1).await;
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
+    let correction = json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" });
+    let corrected = published
+        .instance
+        .correct(&essay, &administrator, &correction)
+        .await;
+    assert_eq!(corrected.status(), StatusCode::CREATED);
 
     let result = published
         .instance
@@ -361,4 +379,72 @@ async fn an_item_of_a_result_is_read_as_it_was_asked_and_answered_with_its_great
     let unknown = published.instance.get(&path("RINGS"), &administrator).await;
     assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
     assert_eq!(unknown.json::<Value>()["code"], "not_found");
+}
+
+/// The essay package whose essay has as `SCORE` the sum of what a person gives
+/// for `CONTENT` and for `LANGUAGE`.
+fn essay_of_two_criteria() -> Vec<(String, Vec<u8>)> {
+    let given = |outcome: &str, maximum: u8| {
+        format!(
+            r#"<qti-outcome-declaration identifier="{outcome}" cardinality="single" base-type="float" external-scored="human" normal-minimum="0" normal-maximum="{maximum}"/>"#
+        )
+    };
+    let sum = r#"<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-sum>
+      <qti-variable identifier="CONTENT"/><qti-variable identifier="LANGUAGE"/>
+    </qti-sum></qti-set-outcome-value></qti-response-processing>"#;
+    with_document(&essay_package(), "items/essay.xml", |essay| {
+        essay
+            .replace(r#" external-scored="human""#, "")
+            .replace(
+                "<qti-item-body>",
+                &format!(
+                    "{}{}<qti-item-body>",
+                    given("CONTENT", 3),
+                    given("LANGUAGE", 2)
+                ),
+            )
+            .replace("</qti-item-body>", &format!("</qti-item-body>{sum}"))
+    })
+}
+
+/// platform/results#Essay of two criteria
+#[tokio::test]
+async fn an_essay_of_two_criteria_has_no_score_until_both_are_given() {
+    let files = essay_of_two_criteria();
+    let published = essays_written(1, &files, &json!({ "markers": 1 })).await;
+    let attempt = the_attempt(&published).await;
+    let session = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    // Its score in the result, and read alone.
+    let scores = async || {
+        let path = format!("/v1/attempts/{attempt}/result");
+        let result = published.instance.read(&path, &session).await;
+        let items = result["items"].as_array().expect("the items");
+        let listed = items.iter().find(|item| item["key"] == "ESSAY");
+        let alone = published
+            .instance
+            .read(&format!("{path}/items/ESSAY"), &session)
+            .await;
+        let alone = alone["outcomes"].as_array().expect("the outcomes");
+        let alone = alone.iter().find(|held| held["identifier"] == "SCORE");
+        json!([
+            listed.expect("the essay")["outcomes"].get("SCORE"),
+            alone.expect("its score").get("value"),
+        ])
+    };
+
+    assert_eq!(scores().await, json!([null, null]));
+
+    let marker = published
+        .staff_session("budi@example.org", &[Role::Marker])
+        .await;
+    let taken: Value = published.take_item(&marker, "ESSAY").await.json();
+    let response = taken["id"].as_str().expect("an identifier");
+    let given = json!({ "CONTENT": 2, "LANGUAGE": 1 });
+    let answer = published.mark(&marker, response, &given).await;
+    assert_eq!(answer.status(), StatusCode::CREATED, "{}", answer.text());
+
+    let score = json!({ "base": { "float": 3.0 } });
+    assert_eq!(scores().await, json!([score, score]));
 }

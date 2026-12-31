@@ -25,6 +25,7 @@ import {
 } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
+import { inItsRange } from "./values.tsx";
 
 /** An attempt, with the entry that made it. */
 export interface AttemptOf<Value extends ResultsOfEntry> {
@@ -69,15 +70,12 @@ export function shownScore(
     return "";
   }
   const words = strings.results;
-  const { value: held, maximum } = outcome;
-  const value = held && numberOf(held);
+  const value = outcome.value && numberOf(outcome.value);
   if (value === undefined) {
     return words.score(words.noValue);
   }
   return words.score(
-    maximum === undefined
-      ? number.format(value)
-      : words.scoreOf(number.format(value), number.format(maximum)),
+    inItsRange(number.format(value), outcome, language, words),
   );
 }
 
@@ -97,14 +95,11 @@ function Reports({
       {reports.map(({ number, issued_at: issued, withdrawn_at: withdrawn }) => (
         <li key={number}>
           {withdrawn === undefined
-            ? words.reportIssued(
-                grouped(number),
-                shownMoment(issued, language, false),
-              )
+            ? words.reportIssued(grouped(number), shownMoment(issued, language))
             : words.reportWithdrawn(
                 grouped(number),
-                shownMoment(issued, language, false),
-                shownMoment(withdrawn, language, false),
+                shownMoment(issued, language),
+                shownMoment(withdrawn, language),
               )}
         </li>
       ))}
@@ -118,6 +113,7 @@ export function AttemptRow({
   note,
   examination,
   rankedBy,
+  hasIncident = false,
   row: { entry, attempt },
   actions,
 }: {
@@ -127,6 +123,8 @@ export function AttemptRow({
   readonly examination: string;
   /** The score that ranks beside others, shown in place of the total. */
   readonly rankedBy?: string | undefined;
+  /** Whether to say that an incident is recorded of the entry. */
+  readonly hasIncident?: boolean;
   readonly row: AttemptOf<ResultsOfEntry>;
   readonly actions?: ReactNode;
 }): ReactNode {
@@ -161,6 +159,7 @@ export function AttemptRow({
             : []),
           ...(entry.attempts.length === 1 ? [] : [words.attemptNumber(number)]),
           ...(cutShort.length === 0 ? [] : [words.isCutShort]),
+          ...(hasIncident ? [words.hasIncident] : []),
           ...(attempt.terminated ? [words.isTerminated] : []),
           ...(attempt.not_rescored ? [words.isNotRescored] : []),
           ...(entry.released_at === undefined ? [] : [words.isReleased]),

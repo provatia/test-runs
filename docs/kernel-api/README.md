@@ -5,9 +5,7 @@ The kernel's HTTP API, for clients: launch tools, authoring tools, proctoring to
 | Page | Covers |
 |---|---|
 | [Conventions](conventions.md) | Paths, secrets and scopes, identifiers, representation, pagination, idempotency, errors, and the OpenAPI description |
-| [Content](content.md) | Roots, documents and their versions, assets, packages, exports, descriptions, deletion |
 | [Assets](assets.md) | Asset URLs that candidates' browsers load |
-| [Accommodations](accommodations.md) | Starting an attempt with a candidate's PNP document: additional testing time, the supports and catalog cards the candidate is given, and the document returned |
 | [Candidate endpoints](candidate.md) | What a candidate's player does during an attempt |
 | [Adaptive tests](adaptive-tests.md) | Delivering a test whose sections a CAT engine selects, an attempt of it, and the engine's credentials given anew |
 | [Scoring essays](scoring.md) | A tool that finds the results awaiting a score, shows each essay with its rubric, and supplies and corrects its score |

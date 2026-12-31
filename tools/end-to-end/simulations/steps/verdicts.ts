@@ -13,7 +13,7 @@ const BROWSER = "browser: ";
 interface Verdict {
   /** Its programme and its demand, such as `toefl-itp: /recording-plays-once`. */
   readonly place: string;
-  readonly verdict: "met" | "unmet";
+  readonly isMet: boolean;
 }
 
 /** The verdicts that the directory `programmes` holds. */
@@ -25,8 +25,11 @@ export class Verdicts {
     for (const file of globSync("*/verdicts.json", { cwd: programmes })) {
       const demands = JSON.parse(
         readFileSync(new URL(file, programmes), "utf8"),
-      ) as Record<string, Omit<Verdict, "place"> & { runs: string[] }>;
-      for (const [demand, { verdict, runs }] of Object.entries(demands)) {
+      ) as Record<string, string[] | { runs: string[] }>;
+      for (const [demand, verdict] of Object.entries(demands)) {
+        // The runs alone show their demand met.
+        const isMet = Array.isArray(verdict);
+        const runs = isMet ? verdict : verdict.runs;
         for (const run of runs.filter((each) => each.includes(BROWSER))) {
           // A run of another programme stands behind its directory.
           const [shared = "", name = ""] = run.split(BROWSER);
@@ -36,7 +39,7 @@ export class Verdicts {
           this.#named.set(programme, named);
           named.set(name, [
             ...(named.get(name) ?? []),
-            { place: `${dirname(file)}: /${demand}`, verdict },
+            { place: `${dirname(file)}: /${demand}`, isMet },
           ]);
         }
       }
@@ -58,11 +61,11 @@ export class Verdicts {
     if (verdicts === undefined) {
       return [`no verdict names the run "${name}"`];
     }
-    return verdicts.flatMap(({ place, verdict }) => {
-      if (verdict === "met" && failed !== undefined) {
+    return verdicts.flatMap(({ place, isMet }) => {
+      if (isMet && failed !== undefined) {
         return `${place}: recorded met, and its run "${name}" failed: ${failed}`;
       }
-      return verdict === "unmet" && failed === undefined
+      return !isMet && failed === undefined
         ? `${place}: recorded unmet, and its run "${name}" passes: the demand is met`
         : [];
     });

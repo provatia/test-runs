@@ -1,19 +1,20 @@
 //! Exporting a test version, or a set of item versions, as a content
-//! package that holds each document as stored, with the parts and assets of
-//! its root declared as imported.
+//! package that holds each document as stored, with the assets of its root
+//! declared as imported.
 
 use axum::body::Bytes;
 use provatia_qti_package::{
     InteractionType, Limits, Package, PackagePath, PackagedFile, QtiMetadata, Resource,
-    ResourceMetadata, ResourceType, ScoringMode,
+    ResourceMetadata, ResourceType, ScoringMode, write_template_rules,
 };
+use provatia_service_testing::content::revised;
 use provatia_service_testing::validate_against_schema;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::support::documents::{
-    ITEM_TYPE, STIMULUS_TYPE, item, item_ref, package, stimulus, test,
+    ITEM_TYPE, STIMULUS_TYPE, TEMPLATE_TYPE, half_credit, item, item_ref, package, stimulus, test,
 };
 use crate::support::{Checked, Tenant, TenantClient};
 
@@ -48,9 +49,6 @@ fn handwritten_manifest() -> String {
       {item_metadata}
       <file href="items/half.xml"><metadata><lom xmlns="http://ltsc.ieee.org/xsd/LOM"><general><description><string>Red planet</string></description></general></lom></metadata></file>
     </resource>
-    <resource identifier="moons" type="imsqti_fragment_xmlv3p0" href="fragments/moons.xml">
-      <file href="fragments/moons.xml"/>
-    </resource>
     <resource identifier="half-credit" type="imsqti_resprocessing_xmlv3p0" href="rptemplates/half-credit.xml">
       {template_metadata}
       <file href="rptemplates/half-credit.xml"/>
@@ -81,11 +79,11 @@ fn handwritten_manifest() -> String {
     )
 }
 
-/// The files of a package written by hand: a test whose item includes a
-/// fragment, is scored by a template of type `imsqti_resprocessing_xmlv3p0`,
-/// and shows an image of a resource of two files without an `href`, beside
-/// an outcome declaration resource. The documents and parts hold comments,
-/// namespace prefixes, and whitespace that no model writes.
+/// The files of a package written by hand: a test whose item is scored by a
+/// template of type `imsqti_resprocessing_xmlv3p0` and shows an image of a
+/// resource of two files without an `href`, beside an outcome declaration
+/// resource. The documents hold comments, namespace prefixes, and whitespace
+/// that no model writes.
 fn handwritten_package() -> Vec<(String, Vec<u8>)> {
     let manifest = handwritten_manifest();
     let test = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -101,14 +99,12 @@ fn handwritten_package() -> Vec<(String, Vec<u8>)> {
     let half = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!-- Scored half by the template of the package. -->
 <qti:qti-assessment-item xmlns:qti="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-                         xmlns:xi="http://www.w3.org/2001/XInclude"
                          identifier="half" title="Red planet" time-dependent="false">
   <qti:qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
     <qti:qti-correct-response><qti:qti-value>ChoiceB</qti:qti-value></qti:qti-correct-response>
   </qti:qti-response-declaration>
   <qti:qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
   <qti:qti-item-body>
-    <xi:include href="../fragments/moons.xml"/>
     <qti:p><qti:img src="../images/mars.svg" alt="Mars"/></qti:p>
     <qti:qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
       <qti:qti-simple-choice identifier="ChoiceA">Venus</qti:qti-simple-choice>
@@ -118,9 +114,6 @@ fn handwritten_package() -> Vec<(String, Vec<u8>)> {
   <qti:qti-response-processing template="https://example.org/rptemplates/half-credit.xml"
                                template-location="../rptemplates/half-credit.xml"/>
 </qti:qti-assessment-item>
-"#;
-    let moons = r#"<!-- Included in the item's body. -->
-<m:p xmlns:m="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">Mars has two moons,   Phobos and Deimos.</m:p>
 "#;
     let template = r#"<!-- Half credit, whatever the response. -->
 <rp:qti-response-processing xmlns:rp="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
@@ -138,7 +131,6 @@ fn handwritten_package() -> Vec<(String, Vec<u8>)> {
         ("imsmanifest.xml", manifest.as_str()),
         ("test.xml", test),
         ("items/half.xml", half),
-        ("fragments/moons.xml", moons),
         ("rptemplates/half-credit.xml", template),
         ("outcomes/score.xml", score),
         ("images/mars.svg", svg),
@@ -226,12 +218,15 @@ async fn an_exported_test_version_holds_each_file_as_imported_and_imports_equiva
     let package = exported(&response);
     assert_eq!(package.manifest().identifier.as_str(), "planets-package");
     assert_eq!(package.manifest().metadata, imported.manifest().metadata);
+    let template = &imported.templates()["rptemplates/half-credit.xml"].processing;
     for (path, bytes) in files.iter().filter(|(path, _)| path != "imsmanifest.xml") {
-        assert_eq!(
-            package.file(path).map(PackagedFile::bytes).as_deref(),
-            Some(bytes.as_slice()),
-            "{path} is exported byte for byte"
-        );
+        let text = std::str::from_utf8(bytes).expect("the file is text");
+        let expected = match path.as_str() {
+            "items/half.xml" => write_template_rules(text, template).expect("the item reads"),
+            _ => text.to_owned(),
+        };
+        let exported = package.file(path).map(PackagedFile::bytes);
+        assert_eq!(exported.as_deref(), Some(expected.as_bytes()), "{path}");
     }
     assert_eq!(
         declared(&package),
@@ -243,7 +238,7 @@ async fn an_exported_test_version_holds_each_file_as_imported_and_imports_equiva
     let reimport = other.client.import_archive(response.body().to_vec()).await;
     assert_eq!(reimport.status, StatusCode::CREATED, "{}", reimport.text());
     let reimport = reimport.json();
-    for path in ["test.xml", "items/half.xml", "fragments/moons.xml"] {
+    for path in ["test.xml", "items/half.xml"] {
         let original = stored_document(client, &import, path).await;
         let copy = stored_document(&other.client, &reimport, path).await;
         assert_eq!(copy, original, "{path} is stored alike from the export");
@@ -271,6 +266,8 @@ async fn the_files_of_every_other_resource_type_are_imported_and_exported_as_dec
         ("css2", "g.css", "p { color: red }"),
         ("css3", "h.css", ""),
         ("extension", "i", ""),
+        ("imsqti_fragment_xmlv3p0", "j.xml", "<p>Mars</p>"),
+        (TEMPLATE_TYPE, "k.xml", &half_credit()),
     ] {
         resources.push((resource_type, path.to_owned(), text.to_owned()));
     }
@@ -283,7 +280,8 @@ async fn the_files_of_every_other_resource_type_are_imported_and_exported_as_dec
     assert_eq!(
         assets,
         [
-            "a.mp3", "b.txt", "c.xml", "d.xml", "e.xml", "f.pls", "g.css", "h.css", "i"
+            "a.mp3", "b.txt", "c.xml", "d.xml", "e.xml", "f.pls", "g.css", "h.css", "i", "j.xml",
+            "k.xml"
         ]
     );
     let items = json!({ "items": [{ "item": import["items"][0]["id"], "version": 1 }] });
@@ -552,7 +550,7 @@ async fn an_import_gives_a_topic_to_an_item_without_one_and_changes_no_other() {
         .await;
     assert_eq!(given.status, StatusCode::OK, "{}", given.text());
 
-    let second = import(client, &fractions).await;
+    let second = import(client, &revised(fractions.clone())).await;
     let read = client.get(&path).await.json();
     assert_eq!(
         (&read["version"], &read["topic"]),

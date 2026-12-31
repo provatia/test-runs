@@ -14,7 +14,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?action=examination.publish" | jq 
 { "action": "examination.publish", "resource": "exm_01mabnsjkre4ws4yawmnfhkjm9" }
 ```
 
-A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out), and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, so a client that follows the trail reads those minutes again.
+A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for an outcome a CAT engine left out, and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, so a client that follows the trail reads those minutes again.
 
 `actor`, `action`, and `resource` limit the list to the records with that value, and `from` and `to`, each an RFC 3339 time, to those recorded at `from` or later and before `to`. Rina's records of the last hour:
 
@@ -24,7 +24,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?actor=$rina&from=$(at -3600)" \
   | jq --exit-status --arg rina "$rina" '(.data | length) > 0 and all(.data[]; .actor == $rina)' >/dev/null
 ```
 
-A record of the action `content.read` says that its actor was answered with a version of a question, its right answer with it, or of a passage: read as a question or as a document, in the result of an attempt, as a response to mark, or in the preview of a version; or with the answers of a result, or the right options of the questions [answered right least often](results.md#release), whose record names the version of the test they are the key of. It stands for each answer with that version to that actor within the hour after it, though two at the same moment may each leave one, so the trail tells who had seen a question by a given time, and does not count how often. A list, a title, and a description leave none. Rina reads an item, and a record of its version names Rina:
+A record of the action `content.read` says that its actor was answered with a version of a question, its right answer with it, or of a passage: read as a question or as a document, in the result of an attempt, as a response to mark, or in the preview of a version; or with the answers of a result, or the right options of the questions answered right least often, whose record names the version of the test they are the key of. It stands for each answer with that version to that actor within the hour after it, though two at the same moment may each leave one, so the trail tells who had seen a question by a given time, and does not count how often. A list, a title, and a description leave none. Rina reads an item, and a record of its version names Rina:
 
 ```sh
 item=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=item" | jq --raw-output '.data[0] | "\(.id)/versions/\(.version)"')
@@ -74,7 +74,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Examination published | `examination.publish` | `examination.published`, with the delivery |
 | Examination closed | `examination.close`, when a request asked for it | `examination.closed`, and `entry.refused` or `entry.completed` for each entry that waits, or is admitted with no open attempt |
 | End of admission | | `entry.refused` for each entry that waits, or is admitted, with no open attempt |
-| Examination rescored | `examination.rescore`, when the kernel accepts it; `examination.annul_item`, of the examination and of the question, for one [annulled](results.md#annulling-a-question) | `examination.rescored`, when it has ended |
+| Examination rescored | `examination.rescore`, when the kernel accepts it; `examination.annul_item`, of the examination and of the question, for one annulled | `examination.rescored`, when it has ended, with each rescoring so far |
 | Cohort scores computed again on request | `examination.compute_cohort_scores` | |
 | Access codes disclosed, or one replaced | `examination.disclose_access_codes`, `entry.replace_access_code` | `entry.refused` when the replacement changed the entry's state |
 | Start code released, the first time or after the loss of the key | `examination.release_start_code` | |
@@ -90,14 +90,16 @@ Every change to an organisation's data writes its audit record and its events in
 | Report of an examination signed | `examination.sign_report` | |
 | Context values, additional seconds, or room of an entry changed | `entry.update` | |
 | Attempt | `attempt.suspend`, `attempt.resume`, `attempt.grant_time` | `attempt.suspended`, `attempt.resumed`, `attempt.time_granted` |
-| Attempt terminated | `attempt.terminate` | `entry.completed`, as for any attempt completed |
+| Attempt terminated | `attempt.terminate` | `attempt.terminated`, and `entry.completed`, as for any attempt completed |
 | Attempt completed | | `entry.completed`, and `response.created` for each response to mark |
 | Incident | `incident.record` | `incident.recorded` |
 | Response | `response.take`, `response.return` | |
 | Mark given, or changed by its marker | `mark.record`, `mark.change` | `response.settled` or `response.awaiting_adjudication`, when it leads to either, again too |
+| Mark let go by a rescoring, and none left that counts | | `response.reopened` |
 | Score corrected | `score.correct` | `score.corrected` |
 | Score from outside the test given | `outcome.supply`; `outcome.supply_unconfirmed`, with the time it was asked for, when what came of it is not known | |
-| Result final, as at the last score of its responses | | `result.finalized`, and not again when a mark is changed or a score corrected |
+| Result final, as at the last score of its responses, or again | | `result.finalized` |
+| Final result changed, or awaiting a score again, [whatever changed it](events.md#following-results) | | `result.revised` |
 | Results | `results.release`, `examination.export_results` | `results.released`, with the entries |
 | Result released at completion | | `results.released`, with the entry |
 | Result cancelled by its candidate | | `result.cancelled`, with the entry and the attempt |

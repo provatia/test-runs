@@ -149,9 +149,9 @@ fn total_refusal(sheet: &FormatSheet) -> Result<()> {
     Ok(())
 }
 
-/// Refuses levels of what is no number that the test declares, levels whose
-/// least scores do not fall, and a least score, of a pass or of a level, that
-/// nobody reaches.
+/// Refuses levels of what is no number that the test declares, levels that
+/// need a pass which the test does not judge, levels whose least scores do not
+/// fall, and a least score, of a pass or of a level, that nobody reaches.
 fn least_score_refusal(sheet: &FormatSheet) -> Result<()> {
     let outcomes = outcomes(sheet);
     let numbers = outcomes.iter().filter(|of| of.base_type == "float");
@@ -162,6 +162,13 @@ fn least_score_refusal(sheet: &FormatSheet) -> Result<()> {
         let mut of = levels.of.iter();
         if let Some(unknown) = of.find(|of| !numbers.contains_key(of.as_str())) {
             return Err(format!("levels: {unknown} is no score the test declares").into());
+        }
+        if levels.needs_pass && !outcomes.iter().any(|of| of.identifier == "PASS") {
+            return Err(format!(
+                "levels of {}: they need a pass, and no score has a threshold",
+                levels.of.join(", ")
+            )
+            .into());
         }
         let rows = levels.least_scores();
         if rows.windows(2).any(|two| two[0] <= two[1]) {
@@ -365,6 +372,10 @@ mod tests {
             (
                 json!({ LEVELS: cited(json!([{ "of": ["SCORE"], "table": [[10, "B"], [20, "A"]] }])) }),
                 "levels of SCORE: their least scores fall from row to row",
+            ),
+            (
+                json!({ LEVELS: cited(json!([{ "of": ["SCORE"], "needsPass": true, "table": [[10, "A"]] }])) }),
+                "levels of SCORE: they need a pass, and no score has a threshold",
             ),
             (
                 json!({ "/reported/0/read/0/outcome": "TOTAL" }),

@@ -310,7 +310,6 @@ async fn the_item_view_carries_no_other_member() {
     assert_eq!(
         members,
         [
-            "answer_final_once_chosen",
             "asset_urls_valid_seconds",
             "attempt",
             "awaiting_stage",
@@ -331,6 +330,7 @@ async fn the_item_view_carries_no_other_member() {
             "state",
             "stimuli",
             "submission_mode",
+            "submission_shows",
             "test_feedback",
             "test_part_last_number",
             "time_warning_minutes",

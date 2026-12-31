@@ -15,7 +15,7 @@ The asset URLs from which a candidate's browser loads the images, media, stylesh
 | An image, a recording, a video, or a text track | Nothing | The file |
 | Another file of a catalog card, such as braille | `/<name>`, under which a browser saves the file | The file |
 | A stylesheet | `/<path>`, its path within its root | The file; and with another path, a file that the stylesheet names |
-| A module of a portable custom interaction, a module resolution file (`.js`), or a web page (`.html`, `.htm`) | `/<path>` | The file; and with another path, a file of the root, but one that a document has named, other than as a module or a module resolution file, and one that the package declares as metadata, usage data, a control file, or an extension |
+| A module of a portable custom interaction, a module resolution file (`.js`), or a web page (`.html`, `.htm`) | `/<path>` | The file; and with another path, a file of the root, but one that a document has named, other than as a module or a module resolution file, and one that the package declares as metadata, usage data, a control file, an extension, a response processing template, an outcome declaration, or a fragment |
 
 A relative reference of a stylesheet or a module, such as `url("../images/starfield.png")`, thus resolves to a URL that opens the file it means. The kernel reads what a stylesheet names when it stores it, and answers one that another imports with `307 Temporary Redirect` to its own URL, against which the references in it resolve. It cannot tell what a module or a web page loads, so these reach every module, and what no document names, such as pictures of their own; a file that a document names too, they take from the markup of the item that shows it.
 

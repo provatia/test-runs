@@ -137,6 +137,12 @@ export async function skipToTheEnd(page: Page): Promise<void> {
     .poll(() => recording.evaluate((audio: HTMLAudioElement) => audio.duration))
     .toBeGreaterThan(0);
   await recording.evaluate((audio: HTMLAudioElement) => {
+    // The player, which takes a recording back to its place, hears nothing of
+    // this move.
+    const unheard = (event: Event) => {
+      event.stopImmediatePropagation();
+    };
+    audio.addEventListener("seeking", unheard, { capture: true, once: true });
     audio.currentTime = audio.duration - 1;
   });
 }

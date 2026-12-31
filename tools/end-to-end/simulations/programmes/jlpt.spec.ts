@@ -28,13 +28,14 @@ const MARK = crypto.randomUUID().slice(0, 8);
 
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 
+/** programmes/coverage#One level of several */
 test("a candidate of JLPT N5 reads kanji with their readings, takes the three parts, hears the recording of Listening play on through its questions, and reads the scaled scores, whether they passed, and the share of each area once released, as the journey sheet says", async ({
   browser,
   runs,
 }) => {
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "jlpt",
-    test: "JLPT",
+    test: "JLPT N5",
     candidates: [ANI],
     mark: MARK,
     scoreReports: true,
@@ -97,4 +98,4 @@ test("a candidate of JLPT N5 reads kanji with their readings, takes the three pa
   );
 });
 
-takenByEachHand({ programme: "jlpt", test: "JLPT" });
+takenByEachHand({ programme: "jlpt", test: "JLPT N5" });

@@ -27,14 +27,16 @@ export const INDONESIAN: typeof ENGLISH = {
   noMatch: "Tidak ada nama atau nomor yang diawali ini.",
   importTitle: "Masukkan daftar peserta",
   importNote:
-    "Paling banyak 10.000 peserta. Peserta yang sudah ada mendapat grup di barisnya.",
+    "Paling banyak 10.000 peserta. Peserta yang sudah ada mendapat grup di barisnya, dan keluar dari grup lain.",
   fileName: "peserta",
   toImport: (count) => `${shown(count)} peserta akan dimasukkan`,
   import: (count) => `Masukkan ${shown(count)} peserta`,
   notYet: (file) => `Belum ada yang dimasukkan dari ${file}.`,
   wouldImport: {
     created: (count) => `${shown(count)} baru.`,
-    changed: (count) => `${shown(count)} berubah.`,
+    renamed: (count) => `${shown(count)} berganti nama.`,
+    regrouped: (count) =>
+      `${shown(count)} mendapat grup di barisnya, dan keluar dari grup lain.`,
     unchanged: (count) => `${shown(count)} sama dengan yang sudah ada.`,
   },
   imported: {
@@ -46,13 +48,13 @@ export const INDONESIAN: typeof ENGLISH = {
   becomes: (before, after) => `${before} menjadi ${after}`,
   replaceNames: (count) => `Ganti nama ${shown(count)} peserta ini`,
   replaceNamesConsequence: (reports) =>
-    `Semua hasil mereka memakai nama baru.${
+    `Semua hasilnya memakai nama baru.${
       reports === 0
         ? ""
         : ` ${shown(reports)} laporan skor ditarik, lalu diterbitkan lagi.`
     }`,
   replaceNamesRule:
-    "Centang ini jika orangnya memang sama. Jika bukan, beri mereka nomor lain di berkasnya.",
+    "Centang ini jika orangnya memang sama. Jika bukan, beri nomor lain di berkasnya.",
   examinationsTaken: "Ujian",
   tookNone: "Belum mengikuti ujian.",
   detailsHeading: "Nama dan nomor",
@@ -129,7 +131,8 @@ export const INDONESIAN: typeof ENGLISH = {
   noMembers: "Belum ada orang di grup ini.",
   remove: "Keluarkan",
   removeMember: (name) => `Keluarkan ${name}`,
-  memberRemoved: (name) => `${name} sudah keluar dari grup.`,
+  memberRemoved: (name) =>
+    `${name} sudah keluar dari grup, tetapi tetap terdaftar di ujian yang sudah dibuat.`,
   addMembers: "Tambah peserta",
   found: "Peserta yang ditemukan",
   add: "Tambah",
@@ -138,5 +141,5 @@ export const INDONESIAN: typeof ENGLISH = {
   membersAdded: (count) =>
     count === 0
       ? "Sudah ada di grup ini."
-      : `${shown(count)} peserta ditambahkan.`,
+      : `${shown(count)} peserta ditambahkan. Untuk ujian yang sudah berisi grup ini, tambahkan grupnya sekali lagi di sana.`,
 };

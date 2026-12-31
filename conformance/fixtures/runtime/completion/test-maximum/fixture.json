@@ -15,10 +15,7 @@
   ],
   "interpretations": ["INT-104"],
   "scenarios": ["qti/test-processing#Test's maximum time elapsed"],
-  "subject": { "test": "test.xml" },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": { "test": { "remaining": { "test-maximum": 1800 } } }
   },
   "steps": [

@@ -25,16 +25,12 @@ describe("the verdicts of two programmes", () => {
       );
     };
     write("skd-cpns", {
-      "identity-check": { verdict: "met", runs: ["browser: refused"] },
-      "time-limit": { verdict: "met", runs: ["time.json", "browser: time"] },
+      "identity-check": ["browser: refused"],
+      "time-limit": ["time.json", "browser: time"],
     });
     write("eps-topik", {
-      "identity-check": { verdict: "met", runs: ["skd-cpns/browser: refused"] },
-      "one-play": {
-        verdict: "unmet",
-        runs: ["browser: play"],
-        observed: "It plays twice.",
-      },
+      "identity-check": ["skd-cpns/browser: refused"],
+      "one-play": { runs: ["browser: play"], observed: "It plays twice." },
     });
     verdicts = new Verdicts(pathToFileURL(`${directory}/`));
   });

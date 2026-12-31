@@ -14,14 +14,7 @@ import { FOCUS } from "@provatia/tokens/parts/focus";
 import { NOTICE } from "@provatia/tokens/parts/notice";
 import { PAGE } from "@provatia/tokens/parts/page";
 import { SELECT } from "@provatia/tokens/parts/select";
-import {
-  adoptStyles,
-  css,
-  html,
-  LitElement,
-  nothing,
-  type PropertyValues,
-} from "lit";
+import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 
 import { FIRST_LOCALES, LOCALES } from "../locales/load.ts";
 import type { FirstStrings, Language, Locale } from "../locales/locale.ts";
@@ -382,17 +375,7 @@ class ProvatiaCandidate extends LitElement {
    */
   async #loadEntered(language: Language): Promise<Entered> {
     this.#enteredPages ??= import("./accepted-code/drawing.ts").then(
-      ({ EnteredPages }) =>
-        new EnteredPages({
-          way: this.#way,
-          adopt: (styles) => {
-            adoptStyles(this.renderRoot as ShadowRoot, [
-              ...ProvatiaCandidate.elementStyles,
-              ...styles,
-            ]);
-          },
-          redraw: () => this.requestUpdate(),
-        }),
+      ({ EnteredPages }) => new EnteredPages(this, this.#way),
     );
     let locale = this.#enteredLocales.get(language);
     if (locale === undefined) {

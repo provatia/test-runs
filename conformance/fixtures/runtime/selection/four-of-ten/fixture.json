@@ -23,11 +23,7 @@
     }
   ],
   "scenarios": ["qti/test-processing#Four of ten selected"],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
     "seed": 2,
     "expect": {
       "test": {

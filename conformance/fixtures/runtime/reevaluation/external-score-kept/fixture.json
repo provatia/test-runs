@@ -23,8 +23,6 @@
     "qti/item-processing#Externally scored outcome",
     "qti/item-processing#External score outside the range of the version"
   ],
-  "subject": { "item": "item.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {

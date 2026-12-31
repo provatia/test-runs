@@ -112,6 +112,20 @@ function columns(column: number, gutter: number): string {
   ].join("\n");
 }
 
+/** The columns of a layout row, one beneath another. */
+const STACKED_COLUMNS = `
+  .qti-layout-row [class*="qti-layout-col"] {
+    float: none;
+    display: block;
+    width: 100%;
+    margin-left: 0;
+    box-sizing: border-box;
+  }
+  .qti-layout-row [class*="offset"]:first-child {
+    margin-left: 0;
+  }
+`;
+
 /**
  * The classes of section 2, "Shared CSS", of the QTI 3 Standardized Shared
  * Vocabulary and CSS Classes, 1.0, of 18 December 2023, but for those of
@@ -298,22 +312,21 @@ export const SHARED_CSS = css`
   /* After the rule of a first column, which its offset outweighs. */
   ${unsafeCSS(columns(60, 20))}
   @media (max-width: 767px) {
-    .qti-layout-row [class*="qti-layout-col"] {
-      float: none;
-      display: block;
-      width: 100%;
-      margin-left: 0;
-      box-sizing: border-box;
-    }
-    .qti-layout-row [class*="offset"]:first-child {
-      margin-left: 0;
-    }
+    ${unsafeCSS(STACKED_COLUMNS)}
   }
   @media (min-width: 768px) and (max-width: 979px) {
     ${unsafeCSS(columns(42, 20))}
   }
   @media (min-width: 1200px) {
     ${unsafeCSS(columns(70, 30))}
+  }
+  /* The document goes by the screen alone, on which a passage may stand beside
+     the row, and its text at four times its size. */
+  :host {
+    container-type: inline-size;
+  }
+  @container (max-width: 30em) {
+    ${unsafeCSS(STACKED_COLUMNS)}
   }
 
   /* 2.13 Writing Mode Classes */

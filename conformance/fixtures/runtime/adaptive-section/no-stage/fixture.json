@@ -14,12 +14,7 @@
   ],
   "interpretations": ["INT-043", "INT-118"],
   "scenarios": ["qti/test-processing#Engine unable to supply a stage"],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "test": {
         "state": "awaitingStage",

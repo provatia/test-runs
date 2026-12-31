@@ -54,8 +54,9 @@ impl KeyReplacementError {
 }
 
 /// Checks that the credentials of `database` are sealed under one of `keys`,
-/// the first of which it records when none is recorded yet; or, without `keys`, that every adaptive section created on a CAT
-/// engine has ended there, so that none is called.
+/// the first of which it records when none is recorded yet; or, without
+/// `keys`, that every adaptive section created on a CAT engine has ended there,
+/// so that none is called.
 ///
 /// # Errors
 ///

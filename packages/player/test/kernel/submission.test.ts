@@ -1,0 +1,216 @@
+import {
+  findThroughShadowRoots,
+  focusedElement,
+  whenShown,
+} from "@provatia/browser-testing/shadow-roots";
+import { jsonResponse } from "@provatia/kernel-testing/responses";
+import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { ENGLISH, ENGLISH_LATER } from "@provatia/player-components/locales";
+import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
+import { expect, test } from "vitest";
+import { commands, userEvent } from "vitest/browser";
+
+import type { ProvatiaPlayer } from "../../src/index.ts";
+import {
+  interceptRequests,
+  isForItem,
+  noticesOf,
+  openPlayer,
+  placePlayer,
+  recordRequests,
+  textOf,
+} from "./placed-player.ts";
+
+const WORDS = ENGLISH_LATER.submission;
+const CHECK = '[part="check-answer"]';
+
+/**
+ * A player of the practice test navigated in `mode`, at its first question,
+ * whose explanation comes after the last try too where `explainsLast` holds.
+ */
+async function openPractice(
+  mode: "linear" | "nonlinear",
+  explainsLast = true,
+): Promise<ProvatiaPlayer> {
+  const { candidateSessionToken } = await commands.startPracticeAttempt(
+    mode,
+    explainsLast,
+  );
+  const player = placePlayer(candidateSessionToken);
+  await whenShown(player, CHECK);
+  return player;
+}
+
+/** Chooses `choice` in `player`. */
+async function choose(player: ProvatiaPlayer, choice: string): Promise<void> {
+  (await whenShown(player, `[data-choice-identifier="${choice}"]`)).click();
+}
+
+/** Presses Enter on the control `selector` finds in `element`. */
+async function pressAt(element: HTMLElement, selector: string): Promise<void> {
+  (await whenShown(element, selector)).focus();
+  await userEvent.keyboard("{Enter}");
+}
+
+/** What the control of `player` says of the checks left. */
+function left(player: ProvatiaPlayer): string | undefined {
+  return textOf(player, "#left");
+}
+
+/** What the status beneath the question of `player` says. */
+function said(player: ProvatiaPlayer): string | undefined {
+  const submission = findThroughShadowRoots(player, "provatia-submission");
+  return submission === undefined
+    ? undefined
+    : textOf(submission, '[role="status"]');
+}
+
+/** Asks for the hint of the question of `player` by the keyboard. */
+async function askForHint(player: ProvatiaPlayer): Promise<void> {
+  const hint = await whenShown(player, '[data-response-identifier="HINT"]');
+  await pressAt(hint, "button");
+}
+
+/**
+ * player/shell#Answer checked
+ * player/shell#Last check
+ * player/shell#Explanation told
+ */
+test("an answer checked by the keyboard brings its explanation, told with the tries left, and after the last try it is final and the next question opens", async () => {
+  const player = await openPractice("linear");
+  expect(left(player)).toBe(WORDS.left(2));
+  await choose(player, "ChoiceB");
+  await pressAt(player, CHECK);
+  const explanation = "Venus follows the Sun as it sets.";
+  await expect
+    .poll(() => said(player))
+    .toBe(`${WORDS.checked} ${explanation} ${WORDS.last}`);
+  expect(textOf(player, ".qti-feedback-block")).toBe(explanation);
+  expect(left(player)).toBe(WORDS.last);
+  expect(focusedElement()?.getAttribute("part")).toBe("check-answer");
+  await choose(player, "ChoiceA");
+  await expect.poll(() => said(player)).toBe("");
+  // Sooner, it would pass for the second of a double press.
+  await new Promise((passed) => {
+    setTimeout(passed, DOUBLE_CLICK_MILLISECONDS);
+  });
+  await pressAt(player, CHECK);
+  await expect.poll(() => left(player)).toBe(WORDS.final);
+  const control = focusedElement();
+  expect(control?.getAttribute("part")).toBe("check-answer");
+  expect(control?.getAttribute("aria-disabled")).toBe("true");
+  await choose(player, "ChoiceB");
+  expect(
+    findThroughShadowRoots(player, "input:checked")?.dataset[
+      "choiceIdentifier"
+    ],
+  ).toBe("ChoiceA");
+  (await whenShown(player, '[part="next"]')).click();
+  await expect
+    .poll(() => textOf(player, "#item-label"))
+    .toBe("Question 2 of 3");
+});
+
+/** player/shell#Check that would show nothing more */
+test("a check that would show nothing more is not offered, and the question has the focus and takes another answer", async () => {
+  const player = await openPractice("nonlinear", false);
+  await choose(player, "ChoiceB");
+  await pressAt(player, CHECK);
+  const explanation = "Venus follows the Sun as it sets.";
+  await expect.poll(() => said(player)).toBe(`${WORDS.checked} ${explanation}`);
+  expect(findThroughShadowRoots(player, CHECK)).toBeUndefined();
+  expect(left(player)).toBeUndefined();
+  await expect
+    .poll(() => player.shadowRoot?.activeElement?.getAttribute("part"))
+    .toBe("item");
+  await choose(player, "ChoiceA");
+  await expect.poll(() => said(player)).toBe("");
+  expect(
+    findThroughShadowRoots(player, "input:checked")?.dataset[
+      "choiceIdentifier"
+    ],
+  ).toBe("ChoiceA");
+});
+
+/** player/shell#Question without feedback */
+test("a question without feedback offers no check, and its answer can be changed once the candidate comes back to it", async () => {
+  const player = await openPractice("nonlinear");
+  const goTo = async (control: string, label: string) => {
+    (await whenShown(player, `[part="${control}"]`)).click();
+    await expect.poll(() => textOf(player, "#item-label")).toBe(label);
+  };
+  await goTo("next", "Question 2 of 3");
+  await choose(player, "ChoiceA");
+  expect(findThroughShadowRoots(player, CHECK)).toBeUndefined();
+  await goTo("next", "Question 3 of 3");
+  await goTo("previous", "Question 2 of 3");
+  await choose(player, "ChoiceB");
+  await expect
+    .poll(
+      () =>
+        findThroughShadowRoots(player, "input:checked")?.dataset[
+          "choiceIdentifier"
+        ],
+    )
+    .toBe("ChoiceB");
+  expect(left(player)).toBeUndefined();
+});
+
+/** player/shell#Check without an answer */
+test("a check asked for at a question without an answer submits nothing, and says that it needs one first", async () => {
+  const requests = recordRequests();
+  const player = await openPractice("nonlinear");
+  await pressAt(player, CHECK);
+  await expect
+    .poll(() => noticesOf(player))
+    .toEqual([ENGLISH.strings.notices.held]);
+  expect(left(player)).toBe(WORDS.left(2));
+  expect(requests().filter(({ url }) => url.endsWith("/submission"))).toEqual(
+    [],
+  );
+});
+
+/** player/shell#Hint told */
+test("a hint asked for by the keyboard is told, uses up no try, and its button keeps the focus", async () => {
+  const player = await openPractice("nonlinear");
+  await askForHint(player);
+  await expect.poll(() => said(player)).toBe("It is the brightest of them.");
+  await expect
+    .poll(() => focusedElement()?.textContent.trim())
+    .toBe("Show hint");
+  expect(left(player)).toBe(WORDS.left(2));
+});
+
+/** player/shell#Hint in a dialog */
+test("a hint that opens in a dialog gives the focus back to its button as it closes", async () => {
+  interceptRequests(isForItem, async (send) => {
+    const view = (await (await send()).json()) as { markup: string };
+    return jsonResponse({
+      ...view,
+      markup: view.markup.replace(
+        /<qti-feedback-block[^]*?<\/qti-feedback-block>([^]*?<\/qti-item-body>)/,
+        '$1<qti-modal-feedback outcome-identifier="SHOWN" identifier="HINTED" show-hide="show"><qti-content-body><p>It is bright.</p></qti-content-body></qti-modal-feedback>',
+      ),
+    });
+  });
+  const player = await openPractice("nonlinear");
+  await askForHint(player);
+  await pressAt(player, '[part="feedback-close"]');
+  await expect
+    .poll(() => focusedElement()?.textContent.trim())
+    .toBe("Show hint");
+});
+
+/** player/shell#Part that submits its items together */
+test("a part that submits its items together has no control that checks an answer", async () => {
+  interceptRequests(isForItem, async (send) => {
+    const view = (await (await send()).json()) as object;
+    return jsonResponse({ ...view, submission_mode: "simultaneous" });
+  });
+  const player = await openPlayer(PLANETS);
+  await choose(player, "ChoiceB");
+  await expect
+    .poll(() => textOf(player, '[part="status"]'))
+    .toBe(ENGLISH.strings.save.saved);
+  expect(findThroughShadowRoots(player, "provatia-submission")).toBeUndefined();
+});

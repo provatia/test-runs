@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
+use provatia_service::outages::Outage;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
@@ -284,6 +285,20 @@ impl ExaminationSettings {
             .map_or(self.window, |(opens_at, closes_at)| {
                 self.window.with_hours(opens_at, closes_at)
             })
+    }
+
+    /// The settings after `outage`: the window and the hours of each room moved
+    /// as [`Window::after`] moves them, those of a room within the window.
+    pub(super) fn after(&self, outage: Outage) -> Self {
+        let mut after = self.clone();
+        after.window = self.window.after(outage);
+        for named in &mut after.rooms {
+            named.closes_at = (named.opens_at.zip(named.closes_at)).map(|(opens_at, closes_at)| {
+                let hours = after.window.with_hours(opens_at, closes_at);
+                (hours.after(outage).closes_at()).min(after.window.closes_at())
+            });
+        }
+        after
     }
 
     /// The rooms with hours of their own whose access codes are not accepted

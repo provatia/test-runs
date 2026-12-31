@@ -57,3 +57,21 @@ test("an access code in the fragment of the address enters by itself, once, and 
     expect(text).not.toContain(accessCode);
   }
 });
+
+/**
+ * platform/candidate-interface#Test of English on a phone set to Indonesian
+ * platform/candidate-interface#Page pulled down at its top
+ */
+test("the page asks the browser to offer no translation, and not to load it again as it is pulled down", async ({
+  page,
+}) => {
+  await page.goto(PAGES);
+  await expect(page.locator('meta[name="google"]')).toHaveAttribute(
+    "content",
+    "notranslate",
+  );
+  await expect(page.locator("html")).toHaveCSS(
+    "overscroll-behavior-y",
+    "contain",
+  );
+});

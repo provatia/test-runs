@@ -8,6 +8,7 @@ import type {
   AssembledTest,
   Examination,
   ExaminationInFull,
+  Test,
 } from "@provatia/platform-client";
 import { type ReactNode, useRef } from "react";
 
@@ -66,7 +67,7 @@ export function UnequalPapersNotice({
       begun.body = { ...assembly, score_scale: "out_of_100" };
     }
     if (begun.version === undefined) {
-      const stored = await evening.send<AssembledTest>(
+      const stored = await evening.send<Test>(
         "POST",
         `/v1/tests/${test}/versions`,
         { body: begun.body },

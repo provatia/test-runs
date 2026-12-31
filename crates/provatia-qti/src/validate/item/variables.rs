@@ -272,6 +272,14 @@ mod tests {
         );
     }
 
+    /// qti/content-model#Misspelt base type
+    #[test]
+    fn a_score_whose_base_type_is_misspelt_is_reported_once() {
+        let score = "  <qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" basetype=\"float\"/>";
+        let told = diagnostics(AssessmentItem::read, &item_document(score, "", ""));
+        assert_eq!(told.len(), 1, "{told:?}");
+    }
+
     /// Two variables of one identifier, of which a rule or a template means
     /// the second.
     #[test]

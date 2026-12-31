@@ -128,7 +128,8 @@ impl TryFrom<StatedSettings> for MarkingSettings {
     }
 }
 
-/// How the responses of an examination are marked.
+/// How the responses of an examination are marked. With 2 markers, the
+/// tolerance and the resolution are both stated; with 1, neither is.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, ToSchema, sqlx::FromRow)]
 #[schema(as = MarkingSettings)]
 pub(crate) struct StatedSettings {

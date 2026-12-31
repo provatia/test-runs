@@ -39,7 +39,7 @@ document.body.append(item);
 | Each event, such as `ResponseChangedEvent` | What they dispatch, and what an element of the host's dispatches in their place |
 | `Registry`, `defaultRegistry`, `interactionRenderer` | Showing a QTI element or an interaction with a renderer of the host's |
 | `Locale`, `loadLocale`, `shippedLanguage` | The words of the interface, which each component shows once its host gives it a locale: a shipped locale loads with a part of its own when asked for |
-| `initialSupports`, `announcedTools` | The supports and tools of a PNP document, in a player of the host's own |
+| `initialSupports` | The supports of a PNP document, in a player of the host's own |
 | `@provatia/player-components/breaks` | `<provatia-break-control>` and `<provatia-break>`, which the package's entry leaves out so that a page loads them only for an attempt that grants breaks |
 | `@provatia/player-components/part-schedule` | `<provatia-part-schedule>`, which the package's entry leaves out so that a page loads it only for an attempt that has a test part not yet open or closed before its start |
 | `@provatia/player-components/supports` | What a player of the host's own needs for a candidate with supports, which the package's entry leaves out so that a page loads it only for one: `DisplayOffer`, the sizes, the colours, and the font that they choose in a `<provatia-display>`, whose choices `loadDisplayPanel` loads; `toggledSupports`, the other supports, each turned on and off with a `<provatia-support-toggle>`; and `supportedVariant`, `VariantOverride`, and `surroundingColors`, the variant of the theme and the colours they ask of what stands around the item |

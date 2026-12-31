@@ -10,7 +10,7 @@ use axum::extract::{Path, State};
 use provatia_api::{QtiValue, member};
 use provatia_qti::binding::from_json;
 use provatia_qti::{AssessmentItem, Identifier, ResponseDeclaration, VariableValue};
-use provatia_qti_runtime::ItemKey;
+use provatia_qti_runtime::{HeldKeys, ItemKey};
 use serde_json::{Map, Value};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -18,14 +18,13 @@ use utoipa::ToSchema;
 use super::authentication::Candidate;
 use super::changes::{
     Change, ItemPath, MAX_RESPONSE_BYTES, SavedResponses, counted_bytes, item_index, record,
-    record_in, responses_too_long,
+    responses_too_long,
 };
-use super::submission::{answer_final, make_final};
 use crate::api::body::{self, Members};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid};
 use crate::attempts::interaction_states::{self, MAX_STATE_BYTES};
 use crate::attempts::rejections::{Input, input_rejected};
-use crate::attempts::session::{AttemptSession, Following, Restored};
+use crate::attempts::session::AttemptSession;
 use crate::content::cache::ContentCache;
 use crate::id::AttemptId;
 use crate::timestamps::timestamp;
@@ -97,7 +96,7 @@ impl SaveResponses {
     responses(
         (status = 200, description = "The save is recorded, or was recorded before", body = SavedResponses),
         (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
-        (status = 409, description = "The revision is not current, the item is not presented or is closed, its answer is final, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
         (status = 422, description = "The body is invalid, or a response is one the item cannot accept: `invalid_request`, `invalid_response`"),
         CandidateSessionTokenProblems,
     ),
@@ -116,29 +115,15 @@ pub(crate) async fn save(
         revision: request.revision,
         file: None,
     };
-    let restored =
-        AttemptSession::begin_save(opening, &cache, (candidate.tenant, id), &item).await?;
-    let (saved, _) = match restored {
-        (transaction, Restored::Item(attempt)) => {
-            let restored = (transaction, attempt);
-            record_in(&candidate, restored, item, change, |attempt, item, at| {
-                apply_save(attempt, item, at, &request).map(|()| false)
-            })
-            .await?
-        }
-        (transaction, Restored::Whole(attempt)) => {
-            let restored = (transaction, attempt);
-            record_in(&candidate, restored, item, change, |attempt, item, at| {
-                let (content, session) = attempt.item(item)?;
-                if session.answered(content) {
-                    return Err(answer_final(item));
-                }
-                apply_save(attempt, item, at, &request)?;
-                make_final(attempt, item, at)
-            })
-            .await?
-        }
-    };
+    let (saved, _) = record(
+        &candidate,
+        &cache,
+        (opening, id),
+        item,
+        change,
+        |attempt, item, at| apply_save(attempt, item, at, &request),
+    )
+    .await?;
     Ok(Json(saved))
 }
 
@@ -236,8 +221,8 @@ pub(crate) async fn play(
 }
 
 /// Applies the save `request` to the item of `item` of `attempt`, at `at`.
-fn apply_save<P: Following>(
-    attempt: &mut AttemptSession<P>,
+fn apply_save(
+    attempt: &mut AttemptSession<HeldKeys>,
     item: &ItemKey,
     at: OffsetDateTime,
     request: &SaveResponses,

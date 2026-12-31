@@ -4,8 +4,8 @@ import { shippedWords } from "../locales/selection.js";
 /**
  * Loads the list that `<provatia-progress>` opens, defines
  * `<provatia-answer-check>`, `<provatia-comment>`,
- * `<provatia-modal-feedback>`, `<provatia-review>`, and
- * `<provatia-test-feedback>`, and gives their classes, once their code and
+ * `<provatia-modal-feedback>`, `<provatia-review>`, `<provatia-submission>`,
+ * and `<provatia-test-feedback>`, and gives their classes, once their code and
  * their words in `locale` have loaded. The entry of the package leaves it
  * out, so that a page shows its first question without it; a host loads it
  * then, while there is a connection, as the page before the end is to be

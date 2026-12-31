@@ -1,7 +1,7 @@
 /**
- * Workbooks of one sheet, as Excel, LibreOffice, Numbers, and Google Sheets
+ * Workbooks, as Excel, LibreOffice, Numbers, and Google Sheets
  * open and save them (ECMA-376-1, SpreadsheetML): written from rows of
- * values, and read back as the text of each cell.
+ * values, and the first sheet read back as the text of each cell.
  */
 import { openArchive, writeArchive } from "./zip.ts";
 
@@ -21,6 +21,16 @@ export interface SheetRow {
   /** The number beside the row, from 1. */
   readonly number: number;
   readonly cells: readonly string[];
+  /** Whether the spreadsheet hides it, as a filter does. */
+  readonly isHidden?: boolean;
+}
+
+/** What a workbook shows whoever opens it. */
+export interface Workbook {
+  /** The rows of its first sheet that hold any text. */
+  readonly rows: readonly SheetRow[];
+  /** The names of its other sheets that hold anything. */
+  readonly otherSheets: readonly string[];
 }
 
 /** The bytes the files of a workbook that is read may inflate to together. */
@@ -38,16 +48,22 @@ const STYLE = { usual: 0, text: 1, heading: 2, moment: 3 };
 /** The rows whose text is compressed at once. */
 const ROWS_AT_ONCE = 200;
 
-/** The files of a workbook but for its sheet, by path. */
-const FRAME: Readonly<Record<string, string>> = {
-  "[Content_Types].xml": `<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${WORKBOOK_TYPE}.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
-  "_rels/.rels": `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${RELATIONSHIPS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-  "xl/_rels/workbook.xml.rels": `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${RELATIONSHIPS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${RELATIONSHIPS}/styles" Target="styles.xml"/></Relationships>`,
-  "xl/workbook.xml": `<workbook xmlns="${MAIN}" xmlns:r="${RELATIONSHIPS}"><sheets><sheet name="1" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-  // Number format 49 is text, and 22 a date with its time, in the order of
-  // the reader's own system (ECMA-376-1, 18.8.30).
-  "xl/styles.xml": `<styleSheet xmlns="${MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf numFmtId="49" applyNumberFormat="1"/><xf fontId="1" applyFont="1"/><xf numFmtId="22" applyNumberFormat="1"/></cellXfs></styleSheet>`,
-};
+/** The rows that a sheet holds under its headings, in Excel. */
+export const MAX_ROWS = 1_048_575;
+
+/** The characters that a cell holds, in Excel. */
+const MAX_CELL_CHARACTERS = 32_767;
+
+/** A sheet of a workbook. */
+export interface Sheet {
+  /** Its name, of at most 31 characters. */
+  readonly name: string;
+  readonly headings: readonly string[];
+  /** Its rows, at most {@link MAX_ROWS}, each taken as it is written. */
+  readonly rows: Iterable<readonly CellValue[]>;
+  /** The columns that hold numbers; every other one holds text. */
+  readonly areNumbers?: readonly boolean[];
+}
 
 /** `text` as XML writes it, without the characters XML has none of. */
 function escaped(text: string): string {
@@ -61,8 +77,28 @@ function escaped(text: string): string {
     .replaceAll(">", "&gt;");
 }
 
+/** The path of the sheet at `place` within `xl/`. */
+function pathOf(place: number): string {
+  return `worksheets/sheet${String(place + 1)}.xml`;
+}
+
+/** The files of a workbook but for its sheets, which are `names`, by path. */
+function frameOf(names: readonly string[]): Readonly<Record<string, string>> {
+  const each = (written: (place: number, name: string) => string) =>
+    names.map((name, place) => written(place, name)).join("");
+  return {
+    "[Content_Types].xml": `<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${WORKBOOK_TYPE}.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${each((place) => `<Override PartName="/xl/${pathOf(place)}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)}</Types>`,
+    "_rels/.rels": `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${RELATIONSHIPS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/_rels/workbook.xml.rels": `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="styles" Type="${RELATIONSHIPS}/styles" Target="styles.xml"/>${each((place) => `<Relationship Id="sheet${String(place + 1)}" Type="${RELATIONSHIPS}/worksheet" Target="${pathOf(place)}"/>`)}</Relationships>`,
+    "xl/workbook.xml": `<workbook xmlns="${MAIN}" xmlns:r="${RELATIONSHIPS}"><sheets>${each((place, name) => `<sheet name="${escaped(name)}" sheetId="${String(place + 1)}" r:id="sheet${String(place + 1)}"/>`)}</sheets></workbook>`,
+    // Number format 49 is text, and 22 a date with its time, in the order of
+    // the reader's own system (ECMA-376-1, 18.8.30).
+    "xl/styles.xml": `<styleSheet xmlns="${MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf numFmtId="49" applyNumberFormat="1"/><xf fontId="1" applyFont="1"/><xf numFmtId="22" applyNumberFormat="1"/></cellXfs></styleSheet>`,
+  };
+}
+
 /** The letters of the column at `place`, from 0: `A`, `B`, up to `XFD`. */
-function letters(place: number): string {
+export function letters(place: number): string {
   const before = Math.floor(place / 26) - 1;
   return (
     (before < 0 ? "" : letters(before)) +
@@ -77,6 +113,11 @@ function letters(place: number): string {
 function serial(moment: Date): number {
   const here = moment.getTime() - moment.getTimezoneOffset() * 60_000;
   return here / 86_400_000 + 25_569;
+}
+
+/** `text`, cut to `count` characters with `…` as the last where it has more. */
+export function cutTo(count: number, text: string): string {
+  return text.length > count ? `${text.slice(0, count - 1)}…` : text;
 }
 
 /** `values` as an element of XML has them, each by its name. */
@@ -101,18 +142,18 @@ function written(
       return `<c ${at}><v>${String(value)}</v></c>`;
     }
     return typeof value === "string"
-      ? `<c ${at} t="inlineStr" s="${String(style)}"><is><t xml:space="preserve">${escaped(value)}</t></is></c>`
+      ? `<c ${at} t="inlineStr" s="${String(style)}"><is><t xml:space="preserve">${escaped(cutTo(MAX_CELL_CHARACTERS, value))}</t></is></c>`
       : `<c ${at} s="${String(STYLE.moment)}"><v>${String(serial(value))}</v></c>`;
   });
   return `<row r="${String(number)}">${cells.join("")}</row>`;
 }
 
-/** The text of a sheet of `rows` under `headings`, in pieces. */
-function* sheet(
-  headings: readonly string[],
-  rows: readonly (readonly CellValue[])[],
-  areNumbers: readonly boolean[],
-): Generator<string> {
+/** The text of a sheet, in pieces. */
+function* textOfSheet({
+  headings,
+  rows,
+  areNumbers = [],
+}: Sheet): Generator<string> {
   // What is typed below the last row stays the text it is typed as in a
   // column of texts, and the first row stays in sight.
   const columns = headings.map(
@@ -120,38 +161,47 @@ function* sheet(
       `<col${attributes({ min: place + 1, max: place + 1, width: 24, customWidth: 1, style: areNumbers[place] === true ? STYLE.usual : STYLE.text })}/>`,
   );
   yield `${DECLARATION}<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${columns.join("")}</cols><sheetData>`;
-  yield written(1, headings, STYLE.heading);
-  for (let from = 0; from < rows.length; from += ROWS_AT_ONCE) {
-    yield rows
-      .slice(from, from + ROWS_AT_ONCE)
-      .map((row, place) => written(from + place + 2, row, STYLE.text))
-      .join("");
+  let number = 1;
+  let piece = written(number, headings, STYLE.heading);
+  for (const row of rows) {
+    number += 1;
+    piece += written(number, row, STYLE.text);
+    if (number % ROWS_AT_ONCE === 0) {
+      yield piece;
+      piece = "";
+    }
   }
-  yield "</sheetData></worksheet>";
+  yield `${piece}</sheetData></worksheet>`;
+}
+
+/** The workbook of `sheets`, the first of which opens. */
+export function writeSheets(sheets: readonly Sheet[]): Promise<Blob> {
+  const frame = frameOf(sheets.map(({ name }) => name));
+  return writeArchive(
+    [
+      ...Object.entries(frame).map(([path, text]) => ({
+        path,
+        text: [DECLARATION + text],
+      })),
+      ...sheets.map((sheet, place) => ({
+        path: `xl/${pathOf(place)}`,
+        text: textOfSheet(sheet),
+      })),
+    ],
+    WORKBOOK_TYPE,
+  );
 }
 
 /**
- * The workbook of `rows` under `headings`, whose columns hold text but where
- * `areNumbers` says otherwise.
+ * The workbook of `rows` under `headings` in one sheet, whose columns hold
+ * text but where `areNumbers` says otherwise.
  */
 export function writeWorkbook(
   headings: readonly string[],
   rows: readonly (readonly CellValue[])[],
   areNumbers: readonly boolean[] = [],
 ): Promise<Blob> {
-  return writeArchive(
-    [
-      ...Object.entries(FRAME).map(([path, text]) => ({
-        path,
-        text: [DECLARATION + text],
-      })),
-      {
-        path: "xl/worksheets/sheet1.xml",
-        text: sheet(headings, rows, areNumbers),
-      },
-    ],
-    WORKBOOK_TYPE,
-  );
+  return writeSheets([{ name: "1", headings, rows, areNumbers }]);
 }
 
 /** A workbook that cannot be read. */
@@ -190,24 +240,62 @@ function columnOf(reference: string): number {
 }
 
 /**
- * The rows of the first sheet of the workbook `file` that hold any text, each
- * cell as it was typed: a number as its shortest digits, whatever its format.
+ * The least digits that each style of `styles`, by its place, shows of a whole
+ * number: more than one where its format is made of zeros alone, by which a
+ * number keeps those it begins with.
+ */
+function digitsOf(styles: string | undefined): readonly number[] {
+  if (styles === undefined) {
+    return [];
+  }
+  const document = parsed(styles);
+  const within = (name: string) => [
+    ...(document.getElementsByTagNameNS("*", name)[0]?.children ?? []),
+  ];
+  const codes = new Map(
+    within("numFmts").map((format) => [
+      format.getAttribute("numFmtId"),
+      format.getAttribute("formatCode") ?? "",
+    ]),
+  );
+  return within("cellXfs").map((style) => {
+    const code = codes.get(style.getAttribute("numFmtId")) ?? "";
+    return /^0+$/.test(code) ? code.length : 1;
+  });
+}
+
+/**
+ * What the workbook `file` holds, each cell as it was typed: a number as its
+ * shortest digits, whatever its format, but for the zeros that this shows
+ * before it.
  *
  * @throws when `file` is no workbook, or inflates to more than one may.
  */
-export async function readWorkbook(file: Blob): Promise<readonly SheetRow[]> {
+export async function readWorkbook(file: Blob): Promise<Workbook> {
   const archive = await openArchive(file, MAX_INFLATED_BYTES);
-  const first = parsed(await archive.text("xl/workbook.xml"))
-    .getElementsByTagNameNS("*", "sheet")[0]
-    ?.getAttributeNS(RELATIONSHIPS, "id");
-  const target = [
-    ...parsed(
-      await archive.text("xl/_rels/workbook.xml.rels"),
-    ).getElementsByTagNameNS("*", "Relationship"),
-  ]
-    .find((relationship) => relationship.getAttribute("Id") === first)
-    ?.getAttribute("Target");
-  if (target == null) {
+  /** The elements `name` of the file at `path`. */
+  const elements = async (path: string, name: string) => [
+    ...parsed(await archive.text(path)).getElementsByTagNameNS("*", name),
+  ];
+  const sheets = await elements("xl/workbook.xml", "sheet");
+  const files = new Map(
+    (await elements("xl/_rels/workbook.xml.rels", "Relationship")).map(
+      (relationship) => [
+        relationship.getAttribute("Id"),
+        relationship.getAttribute("Target") ?? "",
+      ],
+    ),
+  );
+  const [first, ...others] = sheets
+    .filter((sheet) => (sheet.getAttribute("state") ?? "visible") === "visible")
+    .map((sheet) => {
+      const file = files.get(sheet.getAttributeNS(RELATIONSHIPS, "id")) ?? "";
+      return {
+        name: sheet.getAttribute("name") ?? "",
+        path: new URL(file, "file:///xl/").pathname.slice(1),
+      };
+    });
+  if (first === undefined) {
     throw new WorkbookError("the workbook has no sheet");
   }
   const strings = await archive.text("xl/sharedStrings.xml");
@@ -215,13 +303,10 @@ export async function readWorkbook(file: Blob): Promise<readonly SheetRow[]> {
     strings === undefined
       ? []
       : [...parsed(strings).getElementsByTagNameNS("*", "si")].map(textOf);
-  const path = new URL(target, "file:///xl/").pathname.slice(1);
+  const digits = digitsOf(await archive.text("xl/styles.xml"));
   const rows: SheetRow[] = [];
   let number = 0;
-  for (const row of parsed(await archive.text(path)).getElementsByTagNameNS(
-    "*",
-    "row",
-  )) {
+  for (const row of await elements(first.path, "row")) {
     number = Number(row.getAttribute("r") ?? number + 1);
     const cells: string[] = [];
     let place = -1;
@@ -230,13 +315,16 @@ export async function readWorkbook(file: Blob): Promise<readonly SheetRow[]> {
       place = reference === null ? place + 1 : columnOf(reference);
       const value = cell.getElementsByTagNameNS("*", "v")[0]?.textContent ?? "";
       const type = cell.getAttribute("t") ?? "n";
+      const least = digits[Number(cell.getAttribute("s"))] ?? 1;
       cells[place] =
         type === "s"
           ? (shared[Number(value)] ?? "")
           : type === "inlineStr"
             ? textOf(cell)
             : type === "n" && value !== ""
-              ? String(Number(value))
+              ? String(Number(value)).replace(/^\d+$/, (whole) =>
+                  whole.padStart(least, "0"),
+                )
               : value;
     }
     if (cells.some((cell) => cell !== "")) {
@@ -244,8 +332,18 @@ export async function readWorkbook(file: Blob): Promise<readonly SheetRow[]> {
       rows.push({
         number,
         cells: Array.from(cells, (cell: string | undefined) => cell ?? ""),
+        ...(/^(?:1|true)$/.test(row.getAttribute("hidden") ?? "")
+          ? { isHidden: true }
+          : {}),
       });
     }
   }
-  return rows;
+  const otherSheets: string[] = [];
+  for (const { name, path } of others) {
+    // A value, or a text that no other cell shares.
+    if (/<(?:\w+:)?(?:v|is)>/.test((await archive.text(path)) ?? "")) {
+      otherSheets.push(name);
+    }
+  }
+  return { rows, otherSheets };
 }

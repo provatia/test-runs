@@ -9,7 +9,7 @@ import "../../../src/components/components.css";
 import { Notice } from "../../../src/components/notice.tsx";
 import { Row } from "../../../src/components/rows.tsx";
 import "../../../src/staff.css";
-import { showScreen } from "../../support.tsx";
+import { brokenWords, showScreen } from "../../support.tsx";
 
 /** At twice the text size wider than a phone in every font. */
 const LONG_WORD = "mempertanggungjawabkannya";
@@ -66,15 +66,35 @@ const PARTS: readonly (readonly [name: string, part: ReactNode])[] = [
   ],
 ];
 
+/** Makes the window as wide as a phone, with text at 200%. */
+async function enlargeOnPhone(): Promise<void> {
+  await page.viewport(320, 640);
+  document.documentElement.style.fontSize = "200%";
+  onTestFinished(() => {
+    document.documentElement.style.fontSize = "";
+  });
+}
+
+/** platform/staff-interface/accessibility#Text enlarged on a phone */
+test("a fact stands under its name where a word of either finds no room beside the other", async () => {
+  await enlargeOnPhone();
+  const { host } = showScreen(
+    <main className="staff-main">
+      <dl className="staff-facts">
+        <dt>Komentar</dt>
+        <dd>menjawab semua yang ditanyakan</dd>
+      </dl>
+    </main>,
+  );
+  await expect.element(page.getByText("Komentar")).toBeVisible();
+  expect(brokenWords(host)).toEqual([]);
+});
+
 /** platform/staff-interface/accessibility#Text enlarged on a phone */
 test.for(PARTS)(
   "a word longer than the line breaks in %s, 320 pixels wide with text at 200%%",
   async ([, part]) => {
-    await page.viewport(320, 640);
-    document.documentElement.style.fontSize = "200%";
-    onTestFinished(() => {
-      document.documentElement.style.fontSize = "";
-    });
+    await enlargeOnPhone();
     showScreen(part);
     await expect.element(page.getByText(LONG_WORD).first()).toBeVisible();
     expect(document.documentElement.scrollWidth).toBe(320);

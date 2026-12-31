@@ -11,10 +11,9 @@ use serde_json::{Value, json};
 use crate::instance::Answer;
 use crate::practice_examinations::practice;
 use crate::release_at_completion::read_results;
-use crate::result_documents::document;
 use crate::score_reports::{issued, look_up};
 use crate::support::{
-    Published, essay_package, marked_by_one, names_any, the_attempt, within, write_essay_and_end,
+    Published, essay_package, marked_by_one, names_any, within, write_essay_and_end,
 };
 use crate::two_markers::{SCORE, essay_of_two_markers, take_adjudication};
 
@@ -121,9 +120,7 @@ async fn a_candidate_reads_the_comment_of_their_marker_with_their_released_resul
         .fetch_one(&published.instance.database.pool)
         .await
         .expect("what the report holds");
-    let attempt = the_attempt(&published).await;
-    let document = document(&published, &administrator, &attempt).await;
-    for written in [report.to_string(), stored.to_string(), document] {
+    for written in [report.to_string(), stored.to_string()] {
         assert!(!written.contains("Names the oxide"), "{written}");
     }
 

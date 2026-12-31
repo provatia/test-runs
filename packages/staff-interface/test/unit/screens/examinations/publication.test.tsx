@@ -1,7 +1,9 @@
 import type { ExaminationInFull } from "@provatia/platform-client";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
+import { ENGLISH as ENGLISH_EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { INDONESIAN as EXAMINATIONS } from "../../../../src/locales/examinations/indonesian.ts";
+import { ENGLISH } from "../../../../src/locales/english.ts";
 import { INDONESIAN } from "../../../../src/locales/indonesian.ts";
 import { LocaleContext } from "../../../../src/locales/localization.tsx";
 import { examinationsStrings } from "../../../../src/locales/part-strings.ts";
@@ -9,11 +11,13 @@ import { Publication } from "../../../../src/screens/examinations/publication.ts
 import {
   answerRequests,
   buttonOf,
+  drawn,
   press,
   refused,
+  settle,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { AFTERNOON, DRAFT } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -48,3 +52,27 @@ test.for([
     expect(host.querySelector("[lang='en']")).toBeNull();
   },
 );
+
+/** platform/staff-interface/loading#Publication that takes long */
+test("a publication that is confirmed and takes long is said to be under way until it is answered", async () => {
+  const { promise, resolve } = Promise.withResolvers<object>();
+  answerRequests(() => promise);
+  const words = ENGLISH_EXAMINATIONS.examinations;
+  const onPublished = vi.fn();
+  const { host } = showScreen(
+    <Publication
+      examination={{ ...AFTERNOON, candidates_read: "score" }}
+      onPublished={onPublished}
+    />,
+  );
+  press(buttonOf(host, words.publish(30)));
+  await drawn();
+  settle();
+  press(buttonOf(document.querySelector("dialog") ?? host, words.publish(30)));
+  const said = () => host.querySelector("form [role='status']")?.textContent;
+  expect(said()).toBe("");
+  await expect.poll(said, { timeout: 3000 }).toBe(ENGLISH.underWay);
+  resolve({});
+  await expect.poll(() => onPublished.mock.calls.length).toBe(1);
+  expect(said()).toBe("");
+});

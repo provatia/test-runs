@@ -16,7 +16,10 @@ import { read, ROOT } from "../lib/workspace.ts";
 /** The crates below, as cargo unpacks them. */
 const REGISTRY = "registry/src/index";
 
-/** Two sources of a crate that others wrote in part, as their comments say. */
+/**
+ * The sources of a crate that others wrote in part, as their comments say, so
+ * many of them that a computer hardly lists the first of them first.
+ */
 const TAKEN_FROM_ELSEWHERE = {
   "queue.rs": `// Copyright (c) 2010 A
 // Redistribution and use in binary form are permitted.
@@ -29,9 +32,14 @@ pub fn push() {}
 
     // Copyright 2020 C, without a word on the use.
 `,
-  "stack.rs": `// Copyright (c) 2011 A
+  ...Object.fromEntries(
+    Array.from({ length: 20 }, (_, place) => [
+      `stack-${place}.rs`,
+      `// Copyright (c) ${2011 + place} A
 // Redistribution and use in binary form are permitted.
 `,
+    ]),
+  ),
 };
 
 /** What stands in for each command that the script asks, in shell. */

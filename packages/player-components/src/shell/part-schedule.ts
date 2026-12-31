@@ -183,10 +183,10 @@ export class ProvatiaPartSchedule extends WordedElement<"partSchedule"> {
               </p>
               <p class="left">
                 <bdi
-                  >${words.left(
+                  .textContent=${words.left(
                     clock(snapshot.untilOpening ?? 0, strings.timers.separator),
-                  )}</bdi
-                >
+                  )}
+                ></bdi>
               </p>
               <p><bdi>${words.waiting}</bdi></p>`
       }

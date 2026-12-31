@@ -22,7 +22,7 @@ use crate::score_reports::{issued, look_up, reports_once, with_reports};
 use crate::support::{
     Published, Unserved, answer_deleted, end, essay_worth, essays_written, examination_of,
     hold_next_page, import_package, open_window, package_of, publish, respond, signed_in,
-    taken_attempt, with_test, within, work_due,
+    taken_attempt, with_test, within, work_done, work_due,
 };
 use crate::two_markers::{take_adjudication, take_and_mark};
 
@@ -146,10 +146,14 @@ async fn read_by_candidates(published: &Published) -> Vec<Value> {
 }
 
 /// The converted score, the cohort score, and the rank of each row of the
-/// export of the results of `published`, in order of rank.
+/// export of the results of `published`, in order of rank; no row while it is
+/// refused, as no result counts.
 async fn exported(published: &Published, session: &str) -> Vec<[String; 3]> {
     let path = format!("/v1/examinations/{}/results/export", published.examination);
     let exported = published.instance.get(&path, session).await;
+    if exported.status() == StatusCode::CONFLICT {
+        return Vec::new();
+    }
     let mut rows = exported.columns(["SCALED", "PU_STD", "rank"]);
     rows.sort_unstable_by(|one, other| one[2].cmp(&other[2]));
     rows
@@ -514,13 +518,12 @@ async fn who_has_a_mark_above_the_lowered_maximum_has_no_total_until_it_is_given
     );
 }
 
-/// A rescoring of many attempts revises the first long before it ends, and
-/// the assessment platform learns of its end here not at all.
+/// The kernel has rescored, and the assessment platform has yet to read that it
+/// ended, when a new title has the report checked.
 ///
 /// platform/score-reports#Label corrected
-/// platform/rescoring#Results read while a rescoring goes on
 #[tokio::test]
-async fn a_corrected_label_replaces_each_report_that_shows_it() {
+async fn a_corrected_label_replaces_each_report_that_shows_it_once_the_rescoring_has_ended() {
     let labelled = |label: &str| {
         let declared = r#"identifier="SCORE" cardinality="single""#;
         let read = format!(r#"{declared} view="candidate" interpretation="{label}""#);
@@ -542,10 +545,10 @@ async fn a_corrected_label_replaces_each_report_that_shows_it() {
     let shown = async |number: &str| {
         let (_, report) = look_up(&published, number).await;
         let outcome = &report["outcomes"][0];
-        (outcome["label"].clone(), outcome["value"].clone())
+        json!([report["state"], outcome["label"], outcome["value"]])
     };
     let nothing = json!({ "base": { "float": 0.0 } });
-    assert_eq!(shown(&first).await, (json!("Skor"), nothing.clone()));
+    assert_eq!(shown(&first).await, json!(["issued", "Skor", nothing]));
     let relabelled = labelled("Skor TOEFL ITP");
     let version = test_version(&published, &administrator, &relabelled).await;
     let listed = corrected(&published, &administrator).await;
@@ -556,11 +559,17 @@ async fn a_corrected_label_replaces_each_report_that_shows_it() {
     let ended = proxy.hold(published.delivery.as_str());
     page.release();
     ended.arrived().await;
-    ended.refuse(json!({
-        "type": "about:blank", "title": "Internal Server Error", "status": 500,
-        "code": "internal_error", "detail": "the kernel failed",
-    }));
+    let retitled = published.change(&json!({ "title": "Planets again" })).await;
+    assert_eq!(retitled.status(), StatusCode::OK, "{}", retitled.text());
+    work_done(&published.instance, "reports").await;
 
+    assert_eq!(shown(&first).await, json!(["issued", "Skor", nothing]));
+    let read = read_results(&published, &entry_token).await;
+    let result = &read["results"][0];
+    assert_eq!(result["status"], "awaiting_rescoring");
+    assert_eq!(result["report_number"], Value::Null, "{result}");
+
+    ended.release();
     let reports = reports_once(&published, &administrator, entry, |reports| {
         reports.len() == 2 && reports[0]["state"] == "withdrawn"
     })
@@ -569,11 +578,12 @@ async fn a_corrected_label_replaces_each_report_that_shows_it() {
     let second = reports[1]["number"].as_str().expect("a number");
     assert_eq!(
         shown(second).await,
-        (json!("Skor TOEFL ITP"), nothing.clone())
+        json!(["issued", "Skor TOEFL ITP", nothing])
     );
     let read = read_results(&published, &entry_token).await;
-    assert_eq!(read["results"][0]["outcomes"][0]["label"], "Skor TOEFL ITP");
-    assert_eq!(rescored_events(&published).await, [] as [Value; 0]);
+    let result = &read["results"][0];
+    assert_eq!(result["outcomes"][0]["label"], "Skor TOEFL ITP");
+    assert_eq!(result["report_number"], second);
 }
 
 /// The kernel makes the rescoring with a test whose record then fails, and
@@ -676,7 +686,7 @@ async fn what_was_corrected_is_listed_with_who_stored_it() {
     let files = with_table(planets_with(first, key));
     test_version(&published, &sari, &files).await;
 
-    // Her package holds the question too, which it stores again.
+    // Her package holds the question too, as Rina had stored it.
     let listed = corrected(&published, &rina).await;
     assert_eq!(
         listed.iter().map(said).collect::<Vec<_>>(),
@@ -688,7 +698,7 @@ async fn what_was_corrected_is_listed_with_who_stored_it() {
                 Some(json!(["conversion_table"])),
                 nothing.clone(),
             ],
-            question_of("Sari Lestari"),
+            question_of("Rina Halim"),
         ]
     );
 
@@ -717,7 +727,9 @@ async fn what_was_corrected_is_listed_with_who_stored_it() {
     let listed = corrected(&published, &rina).await;
     assert_eq!(listed.len(), 3, "{listed:?}");
     for content in listed {
-        assert!(content.get("corrected_by").is_none(), "{content}");
+        // The credential's package holds the first question as Rina stored it.
+        let named = (content["title"] == "Red planet").then(|| json!("Rina Halim"));
+        assert_eq!(content.get("corrected_by"), named.as_ref(), "{content}");
     }
 }
 

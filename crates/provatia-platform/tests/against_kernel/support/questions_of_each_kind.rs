@@ -119,12 +119,16 @@ fn with_text(mut question: Value, text: &str) -> Value {
 /// Questions of places in a text, as [`kinds`] gives them.
 fn in_a_text() -> Vec<(Value, Value, f64)> {
     let gaps = r#"<p>Mars <span id="g1"/> red and <span id="g2"/> two moons.</p>"#;
-    let verbs = json!([{ "id": "A", "text": "is" }, { "id": "B", "text": "has" }]);
+    // The identifiers of gaps say nothing of their order, and those of the
+    // choices are each gap's own.
+    let listed = r#"<p>Mars <span id="late"/> red and <span id="early"/> two moons.</p>"#;
+    let is = json!([{ "id": "A", "text": "is" }, { "id": "B", "text": "are" }]);
+    let has = json!([{ "id": "A", "text": "have" }, { "id": "B", "text": "has" }]);
     let from_list = json!({
         "filled": "from_list",
         "gaps": [
-            { "id": "g1", "choices": verbs, "right": "A" },
-            { "id": "g2", "choices": verbs, "right": "B" },
+            { "id": "late", "choices": is, "right": "A" },
+            { "id": "early", "choices": has, "right": "B" },
         ],
         "points_for": "each",
     });
@@ -152,8 +156,8 @@ fn in_a_text() -> Vec<(Value, Value, f64)> {
     let base = |value: &str| json!({ "base": { "string": value } });
     vec![
         (
-            with_text(question("gaps", &from_list), gaps),
-            json!({ "g1": { "base": { "identifier": "A" } }, "g2": { "base": { "identifier": "B" } } }),
+            with_text(question("gaps", &from_list), listed),
+            json!({ "late": { "base": { "identifier": "A" } }, "early": { "base": { "identifier": "B" } } }),
             2.0,
         ),
         (

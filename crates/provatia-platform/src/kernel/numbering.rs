@@ -136,7 +136,7 @@ impl<'a> Given<'a> {
                 })
             }
             SectionMember::Section(section) => Self::of(section, is_linear, questions),
-            SectionMember::SectionRef(_) | SectionMember::Include(_) => None,
+            SectionMember::SectionRef(_) => None,
         });
         match &section.assembly {
             SectionAssembly::Adaptive(_) => None,

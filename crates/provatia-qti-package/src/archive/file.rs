@@ -126,8 +126,8 @@ pub(super) fn read(
             _ => return Err(io::ErrorKind::Unsupported.into()),
         },
     };
-    // Each inclusion of a file expands it again and counts the bytes it
-    // expands to, so reading its compressed form may not cost many times more.
+    // Reading a document again expands it again and counts the bytes it
+    // expands to, so its compressed form may not cost many times more.
     let costly = entry.compressed_size() > size.saturating_mul(2);
     Ok(Some(if costly { file.bytes().into() } else { file }))
 }

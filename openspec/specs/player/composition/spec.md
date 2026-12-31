@@ -65,7 +65,7 @@ The item renderer SHALL present a single item view and report the candidate's re
 - **THEN** the host receives the text before the item renderer has answered
 
 ### Requirement: Host events
-The player SHALL dispatch a DOM event to the host page when the attempt is loaded, when the position changes, when the attempt is completed, and when an unrecoverable error occurs, besides the tool events of `specs/player/accessibility` "Tools are supplied by the host" and "Tools withdrawn". The completion event SHALL follow the kernel's answer to every response given before it, and SHALL say whether the kernel recorded them all.
+The player SHALL dispatch a DOM event to the host page when the attempt is loaded, when the position changes, when the attempt is completed, and when an unrecoverable error occurs. The completion event SHALL follow the kernel's answer to every response given before it, and SHALL say whether the kernel recorded them all.
 
 #### Scenario: Attempt loaded
 - **WHEN** the player loads an attempt whose first item is `item-1`

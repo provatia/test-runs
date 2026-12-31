@@ -28,6 +28,8 @@ const FILLED: &str = "
             (organization_id, kernel_key, audit_record_id, recorded_at, actor, actor_id, action, resource)
         SELECT organization_id, 'key', staff_member_id, now(), 'staff_member', staff_member_id, 'group.create', 'grp_1'
         FROM staff_members;
+    INSERT INTO kernel_outages (organization_id, ended_at, began_at)
+        SELECT organization_id, now(), now() - interval '1 minute' FROM organizations;
     INSERT INTO events (organization_id, type, actor, resource, state)
         SELECT organization_id, 'candidate.created', 'candidate', 'cnd_1', '{}' FROM organizations;
     INSERT INTO candidate_photos (organization_id, candidate_record_id, photo, stored_at, due_at)
@@ -91,8 +93,8 @@ const FILLED: &str = "
         SELECT organization_id, response_id, response_id, 'staff_member', response_id, 'SCORE', '{}', 'Misread', now()
         FROM responses;
     INSERT INTO interventions
-            (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id, kernel_key, asked_at)
-        SELECT organization_id, entry_id, entry_id, 'att_1', 'termination', 'staff_member', entry_id, 'key', now()
+            (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id, stated_reason, kernel_key, asked_at)
+        SELECT organization_id, entry_id, entry_id, 'att_1', 'termination', 'staff_member', entry_id, 'Telephone', 'key', now()
         FROM entries;
     INSERT INTO incidents
             (organization_id, incident_id, examination_id, entry_id, text, recorder, recorder_id, occurred_at, recorded_at)

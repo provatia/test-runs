@@ -327,7 +327,6 @@ fn interaction<'p>(
         | BodyPart::TestRubricBlock(_)
         | BodyPart::CatalogInfo(_)
         | BodyPart::Card(_)
-        | BodyPart::Include(_)
         | BodyPart::Html(_)
         | BodyPart::Math(_)
         | BodyPart::Ssml(_)

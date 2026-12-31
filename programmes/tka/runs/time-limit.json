@@ -10,7 +10,11 @@
     }
   },
   "steps": [
-    { "at": "2026-10-26T07:00:02+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2026-10-26T07:00:02+07:00",
+      "input": { "type": "begin" },
+      "expect": { "test": { "remaining": { "latihan": 298 } } }
+    },
     { "at": "2026-10-26T07:00:10+07:00", "input": { "type": "endTestPart" } },
     {
       "at": "2026-10-26T07:00:15+07:00",

@@ -113,7 +113,7 @@ refused 404 not_found "$PROVATIA_URL/v1/deliveries/$attempt" --header "Authoriza
 |---|---|---|---|
 | A JSON body, with `snake_case` members and RFC 3339 times in UTC | `application/json` | 2 MiB | `body_too_large` |
 | A QTI document | `application/xml` | 2 MiB | `body_too_large` |
-| A content package | `application/zip` | The limit of [Packages](content.md#packages) | `body_too_large` |
+| A content package | `application/zip` | 128 MiB | `body_too_large` |
 | Arrays and objects within one another | | 32 levels | `malformed_request` |
 | The arrays and objects of a JSON body, and their entries and members | | 30,000 together | `malformed_request` |
 | A string or a query parameter holding U+0000, which PostgreSQL stores in no text | | None | `invalid_request`, naming it |
@@ -132,11 +132,7 @@ The body of a `PATCH` is a JSON merge patch (RFC 7396):
 - A member it gives replaces the resource's, and a member it omits stays. So does each member of an object, such as the `config_key` of a delivery's `safe_exam_browser`; a list is replaced whole.
 - A member set to `null` is removed where the [description](#description) takes `null` for it, as for a delivery's `ends_at`. Elsewhere `null` is refused with `invalid_request`, as for its `safe_exam_browser`, whose keys stay.
 
-A list answers with its resources in `data`:
-
-```json
-{ "data": [ { "id": "itm_01m92px12tetsrnqd61a3davm3", "kind": "item", "qti_identifier": "red-planet", "title": "Red planet", "version": 1, "created_at": "2026-12-05T09:00:00.481207Z" } ] }
-```
+A list answers with its resources in `data`, a page at a time ([Pagination](#pagination)).
 
 ## Changes
 
@@ -159,12 +155,13 @@ change "$PROVATIA_URL/v1/deliveries/$delivery" --data '{"title": "Planets"}' >/d
 
 A list is ordered by identifier, and an attempt's activity trail by sequence, and returned a page at a time. `limit` sets the number of resources on a page, from 1 to 100, 100 when omitted; a page of results ends sooner where they take more than 8 MiB. When more resources follow, the page carries `next_cursor`, which is passed as `cursor` to get the next page:
 
-```http
-GET /v1/content?kind=item&limit=2&cursor=01m92px12tetsrnqd61a3davm3
+```sh
+api "$PROVATIA_URL/v1/content?kind=item&limit=2" --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
+  | jq '{data: [.data[] | {id, kind}], next_cursor}'
 ```
 
 ```json
-{ "data": [ { "id": "itm_01m92px12vfn7bbw0f26cw8ms9" }, { "id": "itm_01m92px12wew8b2brayzn6by49" } ], "next_cursor": "01m92px12wew8b2brayzn6by49" }
+{ "data": [ { "id": "itm_01m92px12vfn7bbw0f26cw8ms9", "kind": "item" }, { "id": "itm_01m92px12wew8b2brayzn6by49", "kind": "item" } ], "next_cursor": "01m92px12wew8b2brayzn6by49" }
 ```
 
 A list has a fixed order, and a page holds the resources after the one its cursor names, so no resource that existed when iteration began is skipped or returned twice. A resource created during iteration may appear or not. A cursor is opaque: it is passed back as received. Followed two at a time, the tenant's items are the items of one page of 100, the default:
@@ -242,7 +239,7 @@ A problem lists each fault in `errors`, up to 100, and `detail` counts the rest.
 
 | Fault in | Named by |
 |---|---|
-| A query parameter, or a member of the body | Its name, or a JSON pointer; and the `line` and `column` in the member when it holds a document, as a [PNP document](accommodations.md#starting-an-attempt-with-a-pnp-document) does |
+| A query parameter, or a member of the body | Its name, or a JSON pointer; and the `line` and `column` in the member when it holds a document, as a PNP document does |
 | A QTI document | The `line` and `column`, counted from 1 |
 | A file of a package or of a root | Its path in `file`, and the `line` and `column` when the fault has one |
 | A candidate's response | A JSON pointer to it among the item's `responses`, such as `/responses/RESPONSE` |
@@ -312,7 +309,6 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 409 | `stale_position` | A candidate's move states a position that is no longer current |
 | 409 | `stale_version` | The version to store `follows` one that is no longer the latest of the content object; read it again |
 | 409 | `item_not_open` | The item is not presented, or is closed, so its responses cannot change |
-| 409 | `answer_final` | The delivery makes the first option chosen the answer, and the item's answer is final, so it changes no more |
 | 409 | `move_not_available` | The move goes where the test part does not let the candidate go |
 | 409 | `minimum_time_not_elapsed` | The move or the end leaves a timed unit before its minimum time has passed; `seconds_until_allowed` gives the seconds, to the millisecond, until it has |
 | 409 | `items_unanswered` | The delivery's end waits for every answer, and questions the candidate can still answer are not answered; `detail` names those within their reach |
@@ -336,7 +332,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 428 | `precondition_required` | A [change](#changes) without `If-Match` |
 | 500 | `internal_error` | The kernel failed; the request may be repeated |
 | 502 | `cat_engine_failed` | A CAT engine or its token endpoint could not be reached, or did not accept a call; the request may be repeated |
-| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored in the [time](../kernel.md#collection) it has, the instance was at work on the packages, the documents, the tests, the files, or the adaptive sections of other requests for 10 s, or for 25 when the request sends a candidate file, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, lacked disk or memory, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on what other requests sent, and 1 otherwise |
+| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored in the [time](../kernel.md#collection) it has, the instance was at work on the packages, the documents, the tests, the files, or the adaptive sections of other requests for 10 s, or for 25 when the request sends a candidate file, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, the kernel has yet to record the [outage](../kernel.md#outages) after which it serves again, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, lacked disk or memory, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on what other requests sent, and 1 otherwise |
 
 ## Answers in a browser
 

@@ -159,11 +159,15 @@ The assessment platform SHALL list candidate records to a request with `candidat
 - **THEN** the first alone is returned
 
 ### Requirement: Import of candidate records
-The assessment platform SHALL import candidate records from UTF-8 comma-separated values with the columns `reference`, `name`, and `groups`, the last holding group names separated by `;`. A row whose reference no candidate record has SHALL create one, any other row SHALL give the candidate record of its reference the row's groups, and a group named and not held SHALL be created.
+The assessment platform SHALL import candidate records from UTF-8 comma-separated values with the columns `reference`, `name`, and `groups`, the last holding group names separated by `;`. A row whose reference no candidate record has SHALL create one, any other row SHALL give the candidate record of its reference the row's groups, and a group named and not held SHALL be created. A file without the column `groups` SHALL leave each candidate record in its groups.
 
 #### Scenario: New and existing rows
 - **WHEN** an invigilator imports the rows `2027-0042,Budi Santoso,Year 12` and `2027-0043,Citra Dewi,Year 12;Resit` into an organisation that holds `2027-0042`, Budi Santoso, in the group "Year 11"
 - **THEN** `2027-0043` is created, both belong to "Year 12", and `2027-0042` to "Year 11" no more
+
+#### Scenario: File without groups
+- **WHEN** an invigilator imports the rows `2027-0042,Budi Santoso` and `2027-0043,Citra Dewi` under the columns `reference` and `name` into that organisation
+- **THEN** `2027-0043` is created in no group, and `2027-0042` still belongs to "Year 11"
 
 #### Scenario: Two files at once
 - **WHEN** two files that name the same three candidates, of whom the organisation holds none, in opposite orders are imported at the same moment

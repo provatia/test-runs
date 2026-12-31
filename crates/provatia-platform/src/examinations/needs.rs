@@ -13,6 +13,7 @@ use utoipa::ToSchema;
 use super::entries::GivenScores;
 use super::{Examination, entries};
 use crate::content::outcome_labels::label_of;
+use crate::content::outlines::title_of;
 use crate::marking::outcome_values::{least, number, outcome_value};
 use crate::results::is_target;
 use crate::results::outcomes::NumberType;
@@ -81,12 +82,12 @@ pub(crate) struct PartsTaken {
 pub(crate) struct ChosenPart {
     /// Its QTI identifier, which the value of the variable holds.
     identifier: String,
-    /// Its title, when it declares one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    title: Option<String>,
+    /// Its title, or those of its sections where it declares none.
+    title: String,
     /// The context variable, a list of identifiers, whose value names the
-    /// parts chosen, such as `CHOSEN_PARTS`.
+    /// parts chosen, such as `CHOSEN_PARTS`. A candidate for whom it holds
+    /// none is presented the part, unless its condition also asks whether
+    /// there are any, since a condition that is NULL keeps nobody from a part.
     variable: String,
 }
 
@@ -102,7 +103,7 @@ impl CandidateNeeds {
             .filter_map(|part| {
                 Some(ChosenPart {
                     identifier: part.identifier.as_str().to_owned(),
-                    title: part.title.clone(),
+                    title: title_of(part),
                     variable: part.chosen_by.as_ref()?.as_str().to_owned(),
                 })
             })

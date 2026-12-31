@@ -16,12 +16,12 @@
     "P13": {
       "title": "Peraturan Menteri PANRB Nomor 13 Tahun 2026 tentang Penerimaan Peserta Didik Sekolah Kedinasan",
       "address": "https://data-jdih.menpan.go.id/dokumen/2026permenpanrb013.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-31"
     },
     "K406": {
       "title": "Keputusan Menteri PANRB Nomor 406 Tahun 2026 tentang Nilai Ambang Batas Seleksi Kompetensi Dasar Seleksi Penerimaan Peserta Didik Sekolah Kedinasan Tahun Anggaran 2026",
       "address": "https://data-jdih.menpan.go.id/dokumen/2026kepmenpanrb406.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-31"
     },
     "PB5": { "$ref": "../skd-cpns/format.json#/documents/PB5" },
     "G2018": { "$ref": "../skd-cpns/format.json#/documents/G2018" },
@@ -48,7 +48,8 @@
     "UKIP": { "$ref": "../skd-cpns/format.json#/documents/UKIP" }
   },
   "edition": {
-    "edition": "Tahun Anggaran 2026, from Peraturan Menteri PANRB Nomor 13 Tahun 2026 and Keputusan Menteri PANRB Nomor 406 Tahun 2026, with the Seleksi Lanjutan of PKN STAN of 2026",
+    "id": "Seleksi Kedinasan Tahun Anggaran 2026, menurut Peraturan Menteri PANRB Nomor 13 Tahun 2026 dan Keputusan Menteri PANRB Nomor 406 Tahun 2026, dengan Seleksi Lanjutan PKN STAN tahun 2026",
+    "en": "Seleksi Kedinasan of the budget year 2026, from Peraturan Menteri PANRB Nomor 13 Tahun 2026 and Keputusan Menteri PANRB Nomor 406 Tahun 2026, with the Seleksi Lanjutan of PKN STAN of 2026",
     "cites": [
       {
         "document": "K406",

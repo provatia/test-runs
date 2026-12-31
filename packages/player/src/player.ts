@@ -4,6 +4,7 @@ import {
   ControllerClosedError,
   type ItemKey,
   type Move,
+  type ResponseId,
   type Snapshot,
   UnsentResponseError,
 } from "@provatia/attempt-controller";
@@ -24,6 +25,7 @@ import {
   numbersOf,
   type ProvatiaComment,
   ProvatiaItem,
+  type QuestionNumbers,
   type Registry,
   RenderingFailedEvent,
   ResponseChangedEvent,
@@ -42,6 +44,7 @@ import { repeat } from "lit/directives/repeat.js";
 
 import {
   answeredItems,
+  asksForAnswer,
   chosenLabels,
   isAllSaved,
   isHandedIn,
@@ -67,7 +70,6 @@ import {
   secondsUntilAllowed,
 } from "./refusals.js";
 import type { CandidateSupports } from "./supports.js";
-import { Tools } from "./tools.js";
 
 /**
  * The last seconds of a time limit, or until the delivery's end, in each of
@@ -98,6 +100,17 @@ const UNSEEN_SUPPORTS: ReadonlySet<string> = new Set([
   "language-of-interface",
   "additional-testing-time",
 ]);
+
+/** What an attempt that ended out of sight of its page leaves to be told. */
+export interface AttemptLeft {
+  /** Whether the kernel has every answer. */
+  readonly allSaved: boolean;
+  /**
+   * The questions whose last change the kernel may not have, each by its
+   * numbers or its title, `undefined` where the candidate does not know it.
+   */
+  readonly unconfirmed: readonly (QuestionNumbers | string | undefined)[];
+}
 
 /**
  * The complete player: runs the attempt a candidate session token is for,
@@ -173,7 +186,7 @@ export class ProvatiaPlayer extends LitElement {
   #stageWait: ReturnType<typeof setTimeout> | undefined;
   #isStageLate = false;
   /** The navigation operation asked for that is in progress, if any. */
-  #asked: "move" | "end" | undefined;
+  #asked: "move" | "end" | "submission" | undefined;
   /** Whether the kernel refused to go on until the item on screen is answered. */
   #isHeld = false;
   /** What the kernel refused last as a minimum time had not passed, if anything. */
@@ -228,7 +241,6 @@ export class ProvatiaPlayer extends LitElement {
    * attempt that has supports asks for.
    */
   #supports: CandidateSupports | undefined;
-  readonly #tools: Tools = new Tools(this);
   /** Whether the bars are kept from hiding the question, by code of its own. */
   #hasBars = false;
   /**
@@ -238,6 +250,10 @@ export class ProvatiaPlayer extends LitElement {
   #isCommentRefused = false;
   /** How often the candidate submitted an item that then stayed on screen. */
   #submissions = 0;
+  /** The interaction the item was last submitted through, if through one. */
+  #submittedThrough: ResponseId | undefined;
+  /** The item whose answer as it stands the candidate has had checked. */
+  #checked: ItemKey | undefined;
   /** How many comments the candidate asked to save are not saved. */
   #unsavedComments = 0;
   /** The items left with an answer that was not given to the kernel. */
@@ -362,16 +378,28 @@ export class ProvatiaPlayer extends LitElement {
       if (this.#controller?.snapshot.item?.submission_mode !== "individual") {
         return;
       }
-      const item = event
-        .composedPath()
-        .find((target) => target instanceof ProvatiaItem);
+      const path = event.composedPath();
+      const item = path.find((target) => target instanceof ProvatiaItem);
+      const isCheck =
+        path[0] === this.renderRoot.querySelector("provatia-submission");
       // #navigate handles the operation's failures.
-      void this.#navigate("move", (controller) =>
-        this.#submit(controller, item, async () => {
+      void this.#navigate("submission", (controller) => {
+        if (isCheck && isUnanswered(controller.snapshot)) {
+          // A press by mistake would use up a try, and maybe the only one.
+          this.#isHeld = true;
+          return this.#showItem();
+        }
+        return this.#submit(controller, item, async () => {
           await controller.submit(event.interaction);
           this.#submissions += 1;
-        }),
-      );
+          this.#submittedThrough = event.interaction;
+          if (isCheck) {
+            this.#checked = controller.snapshot.item?.item;
+          }
+          this.requestUpdate();
+          await this.#focusSubmitted();
+        });
+      });
     });
     this.addEventListener("provatia-take-break", ({ isWanted }) => {
       if (isWanted) {
@@ -431,6 +459,26 @@ export class ProvatiaPlayer extends LitElement {
     document.removeEventListener("visibilitychange", this.#catchUp);
     this.#narrow.removeEventListener("change", this.#rearrange);
     this.#stop();
+  }
+
+  /**
+   * Has the device forget the attempt, which is over, as the player has told
+   * the host, or as the host has learned where the kernel refuses the candidate
+   * session token, and says which of its answers the kernel may not have.
+   */
+  async leaveEnded(): Promise<AttemptLeft> {
+    const controller = this.#controller;
+    if (controller === undefined) {
+      return { allSaved: false, unconfirmed: [] };
+    }
+    await this.#itemRenderer()?.readResponses();
+    const items = await controller.leaveEnded();
+    this.#kept?.end();
+    const notices = this.renderRoot.querySelector("provatia-notices");
+    return {
+      allSaved: items.length === 0 && this.#isAllSaved(controller.snapshot),
+      unconfirmed: items.map((item) => notices?.placeOf(item)),
+    };
   }
 
   /** Whether an interaction of the item on screen records the candidate. */
@@ -687,7 +735,6 @@ export class ProvatiaPlayer extends LitElement {
     this.#given = NO_SUPPORTS;
     this.#supports?.close();
     this.#supports = undefined;
-    this.#tools.clear();
     this.#isCommentRefused = false;
     this.#lostAnswers = [];
     this.#lostComments = [];
@@ -759,12 +806,6 @@ export class ProvatiaPlayer extends LitElement {
     void this.#loadSupports(snapshot);
     this.#followBreak(previous, snapshot);
     this.#followStage(snapshot.isAwaitingStage);
-    if (
-      previous === undefined ||
-      snapshot.item?.markup !== previous.item?.markup
-    ) {
-      this.#tools.announce(snapshot, this.#given.document);
-    }
     this.#watchLeaving();
     if (previous === undefined) {
       this.#position = snapshot.item?.item;
@@ -852,6 +893,7 @@ export class ProvatiaPlayer extends LitElement {
         event.state,
       );
       this.#isHeld = false;
+      this.#checked = undefined;
     } catch (error) {
       this.#fail(error);
     } finally {
@@ -1247,6 +1289,22 @@ export class ProvatiaPlayer extends LitElement {
   }
 
   /**
+   * Gives the focus, where it went with the question as it was submitted, to
+   * the interaction it was submitted through, or else to the question.
+   */
+  async #focusSubmitted(): Promise<void> {
+    await this.#itemComplete();
+    const through = this.#submittedThrough;
+    if (
+      document.activeElement === document.body &&
+      (through === undefined ||
+        this.#itemRenderer()?.focusInteraction(through) !== true)
+    ) {
+      this.#focusOn("item");
+    }
+  }
+
+  /**
    * Moves the focus to the item that the kernel moved the candidate to, as at
    * the end of a section's time, where it was on what that took away.
    */
@@ -1304,7 +1362,7 @@ export class ProvatiaPlayer extends LitElement {
    * player closed the attempt or the attempt ended meanwhile.
    */
   async #navigate(
-    asked: "move" | "end",
+    asked: "move" | "end" | "submission",
     operation: (controller: AttemptController) => Promise<void>,
   ): Promise<void> {
     const controller = this.#controller;
@@ -1373,10 +1431,6 @@ export class ProvatiaPlayer extends LitElement {
       await this.#focusMoved();
     } else if (isValid) {
       await submission();
-      if (isHandedIn(controller.snapshot)) {
-        // The question has gone, and the control pressed in it.
-        await this.#focusMoved();
-      }
     } else {
       await this.#showItem();
     }
@@ -1478,6 +1532,27 @@ export class ProvatiaPlayer extends LitElement {
     </div>`;
   }
 
+  /** The control by which the candidate has the answer to `item` checked. */
+  #submission(item: Snapshot["item"], isBusy: boolean, locale: Locale) {
+    if (item?.markup === undefined || item.submission_mode !== "individual") {
+      return nothing;
+    }
+    return keyed(
+      item.item,
+      html`<provatia-submission
+        .markup=${item.markup}
+        .submissions=${this.#submissions}
+        .asks=${asksForAnswer(item.markup)}
+        .shows=${item.submission_shows}
+        .left=${item.submissions_left}
+        .isClosed=${item.item_state === "closed"}
+        .isChecked=${item.item === this.#checked}
+        .busy=${isBusy}
+        .locale=${locale}
+      ></provatia-submission>`,
+    );
+  }
+
   protected override render() {
     const snapshot = this.#snapshot;
     // Nothing of the question is in the page on a break.
@@ -1506,6 +1581,10 @@ export class ProvatiaPlayer extends LitElement {
         .answered=${answered}
         .questions=${questions}
         .endWaits=${item?.end_waits_for_answers ?? false}
+        .endsWithTime=${
+          snapshot?.untilDeliveryEnd !== undefined ||
+          snapshot?.timers.some(({ unit }) => unit === "test") === true
+        }
         .questionsFollow=${item !== undefined && lastNumber === undefined}
         .unanswered=${snapshot !== undefined && isUnanswered(snapshot)}
         .flagged=${this.#flagged}
@@ -1532,9 +1611,6 @@ export class ProvatiaPlayer extends LitElement {
           locale,
           isQuestionShown || snapshot?.state === "completed",
         ) ?? []);
-    const panels = this.#tools.announced.filter(
-      (tool) => !isAway && this.#filled.has(`tool-${tool.name}`),
-    );
     const tools = [
       "tools",
       html`<div
@@ -1632,15 +1708,6 @@ export class ProvatiaPlayer extends LitElement {
           ([, shown]) => shown,
         )}
       </div>
-      <div class="panels" ?hidden=${panels.length === 0}>
-        ${this.#tools.announced.map(
-          (tool) =>
-            html`<slot
-              name=${`tool-${tool.name}`}
-              @slotchange=${noteSlot}
-            ></slot>`,
-        )}
-      </div>
       <section
         part="item"
         ?hidden=${this.#checking !== undefined}
@@ -1693,8 +1760,6 @@ export class ProvatiaPlayer extends LitElement {
                   .portableCustomInteractions=${item?.portable_custom_interactions ?? []}
                   .status=${item?.item_state ?? "interacting"}
                   .secondsLeft=${this.#secondsLeft}
-                  .finalOnceChosen=${item?.answer_final_once_chosen ?? false}
-                  .answered=${item !== undefined && answered.includes(item.item)}
                   .registry=${this.registry}
                   .locale=${locale}
                   .responses=${snapshot?.responses ?? {}}
@@ -1714,7 +1779,9 @@ export class ProvatiaPlayer extends LitElement {
                       this.#respond(event);
                     }
                   }}
-                ></provatia-item>
+                >
+                  ${this.#submission(item, isBusy, locale)}
+                </provatia-item>
                 ${
                   item === undefined
                     ? nothing
@@ -1832,6 +1899,10 @@ export class ProvatiaPlayer extends LitElement {
             .supports=${supports}
             .registry=${this.registry}
             .locale=${locale}
+            @close=${() => {
+              // It never rejects.
+              void this.#focusSubmitted();
+            }}
           ></provatia-modal-feedback>
         </slot>
       </div>

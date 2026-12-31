@@ -17,13 +17,6 @@
     "qti/item-processing#Marks added to the score of a choice",
     "qti/test-processing#External score after the test"
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

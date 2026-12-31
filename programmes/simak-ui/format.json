@@ -1,5 +1,5 @@
 {
-  "programme": "SIMAK UI",
+  "programme": "SIMAK UI Pascasarjana",
   "owners": [
     { "name": "Universitas Indonesia", "hosts": ["ui.ac.id"] },
     {
@@ -17,6 +17,11 @@
       "title": "Panduan Download SEB dan Konfigurasi Ujian SIMAK Pascasarjana Gelombang 3 2026",
       "address": "https://simak.ui.ac.id/2026/10/19/panduan-download-seb-dan-konfigurasi-ujian-simak-pascasarjana-gelombang-3-2026/",
       "read": "2026-12-25"
+    },
+    "S1": {
+      "title": "Simulasi Ujian dan Ujian SIMAK UI Sarjana dan Vokasi 2026",
+      "address": "https://simak.ui.ac.id/2026/05/25/simulasi-ujian-dan-ujian-simak-ui-sarjana-dan-vokasi-2026/",
+      "read": "2026-12-31"
     },
     "RESULT": {
       "title": "Pengumuman Hasil SIMAK UI Program Pascasarjana Gelombang 3 TA. 2026/2027",
@@ -50,18 +55,24 @@
     }
   },
   "edition": {
-    "edition": "SIMAK Pascasarjana Gelombang 3 for 2026/2027",
+    "id": "SIMAK Pascasarjana Universitas Indonesia, Gelombang 3 Tahun Akademik 2026/2027; tes untuk program sarjana dan vokasi berbeda",
+    "en": "the graduate test of Universitas Indonesia, SIMAK Pascasarjana Gelombang 3 for 2026/2027; the test for undergraduate and vocational programmes is another",
     "cites": [
       {
         "document": "S3",
         "at": "title",
         "quote": "Ujian SIMAK Pascasarjana Gelombang 3 TA. 2026/2027"
+      },
+      {
+        "document": "S1",
+        "at": "table Materi Ujian SIMAK Sarjana dan Vokasi 2026",
+        "quote": "Benar +4 Salah -1 Kosong 0"
       }
     ],
-    "note": "The sheet takes the graduate test, which sets subtests scored +4, −1, and 0 beside subtests scored +1, 0, and 0 in one sitting; the undergraduate test of the same year scores every subtest +4, −1, and 0."
+    "note": "The sheet takes the graduate test, which sets subtests scored +4, −1, and 0 beside subtests scored +1, 0, and 0 in one sitting; the test for undergraduate and vocational programmes has 15 questions in 20 minutes of each of Matematika Dasar, Bahasa Indonesia, and Bahasa Inggris, 25 in 15 of Verbal, 35 in 50 of Kuantitatif, and 25 in 40 of Logika, and scores all of them +4, −1, and 0."
   },
   "differs": [
-    "the graduate test is the only one",
+    "it is the graduate test, and the one for undergraduate and vocational programmes, of 130 questions in 165 minutes, has no simulation",
     "the total adds the points of the subtests, since Universitas Indonesia does not publish how they make the result",
     "how many options a question has, and how the 50 questions of Reading divide among texts, are estimates"
   ],
@@ -79,7 +90,7 @@
       "read": [
         {
           "outcome": "SCORE",
-          "label": "Total, perkiraan simulasi (simulation estimate)"
+          "label": "Total"
         }
       ],
       "cites": [

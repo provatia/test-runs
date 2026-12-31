@@ -70,7 +70,7 @@ test("a candidate of TOEFL iBT checks their microphone, takes Reading and Listen
   // Reading's first module: 15 questions that do not count, and then 20 that
   // do. Each begins with a paragraph of ten words to complete, whose gaps
   // show a dash for a missing letter, and goes on with questions of four
-  // options; with 1 point of 20 it leads to the lower module.
+  // options; with 10 points of 20 it leads to the lower module.
   // programmes/coverage#Words to complete
   await expectPlace(ani, [1, 10], 35);
   await timeLeftRun(runs, ani);
@@ -79,7 +79,7 @@ test("a candidate of TOEFL iBT checks their microphone, takes Reading and Listen
   await runs.run("kinds of question", async () => {
     const gaps = ani.getByRole("textbox");
     await expect(gaps).toHaveCount(10);
-    const color = ani.getByRole("textbox", { name: "co, kata 1 dari 10" });
+    const color = ani.getByRole("textbox", { name: "Answer 1 of 10" });
     // The player describes the field by the elements themselves, which leaves
     // empty the attribute that `toHaveAccessibleDescription` reads.
     await expect
@@ -89,7 +89,11 @@ test("a candidate of TOEFL iBT checks their microphone, takes Reading and Listen
         ),
       )
       .toEqual(["2 characters"]);
-    await color.fill("ol");
+    // The letters that "co", "a", "h", and the words after them lack.
+    const missing = "ol ir ot nd rds fe o ple rk em".split(" ");
+    for (const [index, letters] of missing.entries()) {
+      await gaps.nth(index).fill(letters);
+    }
     await expectSaved(ani);
     await open(ani, 26, 35);
     await expect(ani.getByRole("radio")).toHaveCount(4);
@@ -143,7 +147,7 @@ test("a candidate of TOEFL iBT checks their microphone, takes Reading and Listen
     [estimate("Overall"), overall],
     [estimate("Overall, 0–120"), comparable],
     [estimate("CEFR"), level],
-    [estimate("Reading"), "1 of 6"],
+    [estimate("Reading"), "2.5 of 6"],
     [estimate("Listening"), "1 of 6"],
     [estimate("Writing"), writing],
     [estimate("Speaking"), speaking],
@@ -151,7 +155,7 @@ test("a candidate of TOEFL iBT checks their microphone, takes Reading and Listen
   await runs.run("score at end", async () => {
     await expect
       .poll(() => shownScores(ani))
-      .toContain(`${estimate("Reading")} 1 of 6`);
+      .toContain(`${estimate("Reading")} 2.5 of 6`);
   });
   const awaited = "Awaiting a mark";
   await runs.run("section scores at end", async () => {
@@ -173,8 +177,8 @@ test("a candidate of TOEFL iBT checks their microphone, takes Reading and Listen
 
   // The two markers give band 4 to the email, the post, and the sentence
   // repeated: Writing's 8 points of 20 are band 3, Speaking's 4 of 55 are
-  // band 1.5, and the mean of 1, 1, 3, and 1.5 is 1.625, band 1.5, which is
-  // A1 and compares to 17 of 120.
+  // band 1.5, and with Reading's 10 points of 35, band 2.5, and Listening's
+  // none, band 1, the mean is 2, which is A2 and compares to 28 of 120.
   const title = `TOEFL iBT, ${MARK}`;
   const tasks = [138, 139, 140].map((number) => `Soal nomor ${String(number)}`);
   await markEachQuestion(firstMarker, title, tasks, 4);
@@ -183,7 +187,7 @@ test("a candidate of TOEFL iBT checks their microphone, takes Reading and Listen
     runs,
     "all scores read",
     { page: ani, code: codeOf(ANI) },
-    bands("1.5 of 6", "17 of 120", "A1", "3 of 6", "1.5 of 6"),
+    bands("2 of 6", "28 of 120", "A2", "3 of 6", "1.5 of 6"),
   );
   await reportRuns(
     runs,

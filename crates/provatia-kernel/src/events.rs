@@ -62,6 +62,7 @@ provatia_api::named_values! {
         ResultCreated = "result.created",
         ResultRevised = "result.revised",
         ResultFinalized = "result.finalized",
+        OutageEnded = "outage.ended",
     }
 }
 
@@ -131,6 +132,8 @@ pub(crate) enum Resource {
     Result(ResultId),
     /// A candidate, whose identifier no event holds.
     Candidate,
+    /// An outage of the kernel, which has no identifier.
+    Outage,
 }
 
 impl Resource {
@@ -140,17 +143,18 @@ impl Resource {
             Resource::Attempt(_) => ResourceType::Attempt,
             Resource::Result(_) => ResourceType::Result,
             Resource::Candidate => ResourceType::Candidate,
+            Resource::Outage => ResourceType::Outage,
         }
     }
 
     /// The UUID the database holds for the resource, which a candidate
-    /// does not have.
+    /// and an outage do not have.
     fn uuid(self) -> Option<Uuid> {
         match self {
             Resource::Delivery(id) => Some(id.uuid()),
             Resource::Attempt(id) => Some(id.uuid()),
             Resource::Result(id) => Some(id.uuid()),
-            Resource::Candidate => None,
+            Resource::Candidate | Resource::Outage => None,
         }
     }
 }
@@ -394,7 +398,7 @@ struct EventResource {
     /// Its type.
     #[serde(rename = "type")]
     kind: ResourceType,
-    /// Its identifier, which a candidate's has not.
+    /// Its identifier, which a candidate and an outage have not.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     id: Option<String>,
@@ -555,18 +559,19 @@ provatia_api::named_values! {
         Attempt = "attempt",
         Result = "result",
         Candidate = "candidate",
+        Outage = "outage",
     }
 }
 
 impl ResourceType {
     /// The prefix of the identifiers of resources of this type, which a
-    /// candidate's have not.
+    /// candidate and an outage have none of.
     fn prefix(self) -> Option<&'static str> {
         match self {
             ResourceType::Delivery => Some(DeliveryId::PREFIX),
             ResourceType::Attempt => Some(AttemptId::PREFIX),
             ResourceType::Result => Some(ResultId::PREFIX),
-            ResourceType::Candidate => None,
+            ResourceType::Candidate | ResourceType::Outage => None,
         }
     }
 }

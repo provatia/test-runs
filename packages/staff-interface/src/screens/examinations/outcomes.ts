@@ -14,7 +14,7 @@ const TOTAL = "SCORE";
 /** A test part, or a section of one. */
 interface Held {
   readonly identifier: string;
-  readonly title?: string;
+  readonly title: string;
 }
 
 /** What the outcomes of a test are called by. */
@@ -70,7 +70,7 @@ export function namedOutcomes(
 ): readonly NamedOutcome[] {
   const places = new Map<
     string,
-    { readonly title?: string; readonly first: number; readonly last: number }
+    { readonly title: string; readonly first: number; readonly last: number }
   >();
   let before = 0;
   for (const { sections, ...part } of test.parts) {

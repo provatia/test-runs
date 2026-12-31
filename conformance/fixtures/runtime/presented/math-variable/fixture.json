@@ -19,12 +19,7 @@
   ],
   "interpretations": ["INT-048"],
   "scenarios": ["qti/item-processing#Template variable in MathML"],
-  "subject": {
-    "item": "item.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "item": {
         "presented": {
