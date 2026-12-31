@@ -249,6 +249,14 @@ The assessment platform SHALL return to a request with `results:read` the result
 - **WHEN** a candidate is named `Santoso, Budi`
 - **THEN** the row holds the name in double quotes, as RFC 4180 writes a field that holds a comma
 
+### Requirement: Candidates without an attempt in an export
+At a request with `without_attempt=true`, an export SHALL also hold, in the order of the candidates' references, a row for each entry that is not withdrawn and whose candidate had made no attempt when the export began, with the state of the entry as its `status`, and its columns of an attempt, of a rank, and of the outcomes empty.
+
+#### Scenario: Candidates who made no attempt in an export
+- **WHEN** an administrator exports with `without_attempt=true` the results of an examination of 5 entries, one with a final result, one `absent`, one `refused`, one `waiting`, and one withdrawn before any attempt
+- **THEN** the file has 4 rows, with the `status` `final`, `absent`, `refused`, and `waiting`, and nothing as `attempt`, `rank`, and `SCORE` in the last three
+- **AND** an export without the parameter has the first alone
+
 ### Requirement: Outcomes an export leaves empty
 An export SHALL leave empty an outcome that rests on a score still awaited (`specs/kernel/results` "Outcomes not yet settled"), which counts as 0 until it is given.
 

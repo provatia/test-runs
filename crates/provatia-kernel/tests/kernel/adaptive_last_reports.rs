@@ -12,6 +12,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
+use crate::outages::outage;
 use crate::rescoring::{reader, rescore_accepted, revise_item_of};
 use crate::support::adaptive::{
     AdaptiveSection, CAT_ENGINE_VARIABLES, CatKernel, adaptive_attempt_of,
@@ -370,12 +371,15 @@ async fn a_section_ends_on_its_engine_once_the_last_report_of_it_is_answered() {
     assert_eq!(result_at(&attempt, 2).await["status"], "final");
 }
 
+/// The engine refuses the last report before and after an outage of the
+/// kernel, which is no part of the 10 minutes.
+///
 /// kernel/adaptive-delivery#Engine that recovers after its section was cut short
 /// kernel/candidate-session#Last section of a test ended by its engine, or cut short
 #[tokio::test]
 async fn an_engine_that_recovers_scores_the_section_it_had_cut_short() {
     let engine = TestCatEngine::start().await;
-    refuse_results(&engine, StatusCode::SERVICE_UNAVAILABLE);
+    refuse_results(&engine, StatusCode::NOT_FOUND);
     let tenant = tenant_with_own_clock().await;
     let (attempt, _) = awaiting_second_stage_of(tenant, &engine, timed_section(&engine)).await;
     let failures = async || {
@@ -398,7 +402,9 @@ async fn an_engine_that_recovers_scores_the_section_it_had_cut_short() {
     );
     let recorded = failures().await;
     let database = attempt.tenant.database();
-    failures_after(&database, 0).await;
+    let refused = failures_after(&database, 0).await;
+    outage(&database, Duration::from_mins(30)).await;
+    failures_after(&database, refused).await;
     engine.clear(Operation::SubmitResults);
     due_now(&database).await;
     let recovered = result_at(&attempt, 2).await;
@@ -438,11 +444,81 @@ async fn a_last_report_that_waits_tells_the_scores_as_a_rescoring_leaves_them() 
     assert_eq!(first_score_told(report), "0");
 }
 
-/// Has an engine answer the last report of an attempt with `status`, which
-/// the kernel then gives up `period` after its first failure, and not before.
-async fn give_a_last_report_up((status, period): (StatusCode, time::Duration)) {
+/// Makes the last report queued in `database` have failed, and been refused,
+/// for as long as `passed` more, and due now.
+async fn let_pass(database: &PgPool, passed: time::Duration) {
+    sqlx::query(
+        "UPDATE cat_engine_calls SET first_failed_at = first_failed_at - $1,
+             first_refused_at = first_refused_at - $1, due_at = now()",
+    )
+    .bind(passed)
+    .execute(database)
+    .await
+    .expect("the first failure is moved back");
+}
+
+/// kernel/adaptive-delivery#Engine that refuses a last report as it comes back
+#[tokio::test]
+async fn a_last_report_refused_after_an_hour_of_failures_is_sent_until_the_engine_takes_it() {
+    let (engine, attempt) = refused_report().await;
+    let database = attempt.tenant.database();
+    let_pass(&database, time::Duration::hours(1)).await;
+    let mut failures = failures_after(&database, 0).await;
+    refuse_results(&engine, StatusCode::NOT_FOUND);
+    // The first may be of a call sent before.
+    for _ in 0..2 {
+        due_now(&database).await;
+        failures = failures_after(&database, failures).await;
+    }
+
+    engine.clear(Operation::SubmitResults);
+    due_now(&database).await;
+    assert_eq!(result_at(&attempt, 2).await["status"], "final");
+}
+
+/// The call that an attempt awaits a stage from, refused for 9 minutes, is its
+/// last report once a client ends it, and is refused for 2 minutes more.
+///
+/// kernel/adaptive-delivery#Engine that refuses a last report as it comes back
+#[tokio::test]
+async fn the_refusals_of_a_call_count_anew_once_it_is_the_last_report() {
     let engine = TestCatEngine::start().await;
-    refuse_results(&engine, status);
+    refuse_results(&engine, StatusCode::NOT_FOUND);
+    let tenant = adaptive_tenant().await;
+    let (attempt, _) = awaiting_second_stage_of(tenant, &engine, timed_section(&engine)).await;
+    let database = attempt.tenant.database();
+    let refused = poll(
+        async || {
+            let trail = attempt.trail(100).await;
+            trail
+                .iter()
+                .any(|entry| entry["kind"] == "cat_engine_failure")
+        },
+        |refused| *refused,
+    )
+    .await;
+    assert!(refused, "the engine refuses the call");
+    let_pass(&database, time::Duration::minutes(9)).await;
+    Ended::ByClient.end(&attempt).await;
+    let failures = failures_after(&database, 0).await;
+    let_pass(&database, time::Duration::minutes(2)).await;
+    failures_after(&database, failures).await;
+
+    engine.clear(Operation::SubmitResults);
+    due_now(&database).await;
+    assert_eq!(result_at(&attempt, 2).await["status"], "final");
+}
+
+/// Has an engine answer the last report of an attempt with `statuses` in turn,
+/// which the kernel then gives up `period` after its first failure, and not
+/// before.
+async fn give_a_last_report_up((statuses, period): (&[StatusCode], time::Duration)) {
+    let engine = TestCatEngine::start().await;
+    let refusals = statuses.iter().cycle().take(100);
+    engine.inject(
+        Operation::SubmitResults,
+        refusals.map(|status| Injection::Status(*status)),
+    );
     let mut kernel = CatKernel::start().await;
     let delivery = adaptive_delivery(&kernel.client, &[&engine], &[timed_section(&engine)]).await;
     let attempt = CandidateAttempt::start_through(&kernel.client, &delivery, CANDIDATE).await;
@@ -451,22 +527,16 @@ async fn give_a_last_report_up((status, period): (StatusCode, time::Duration)) {
     let terminated = intervene(&kernel.client, &attempt.id, "termination", None).await;
     assert_eq!(terminated.status, StatusCode::OK, "{}", terminated.text());
     let database = kernel.database();
-    let let_pass = async |passed: time::Duration| {
-        sqlx::query(
-            "UPDATE cat_engine_calls SET first_failed_at = first_failed_at - $1, due_at = now()",
-        )
-        .bind(passed)
-        .execute(&database)
-        .await
-        .expect("the first failure is moved back");
-    };
-    let failures = failures_after(&database, 0).await;
-    let_pass(period - time::Duration::minutes(1)).await;
-    failures_after(&database, failures).await;
-    let_pass(time::Duration::minutes(1)).await;
+    let mut failures = failures_after(&database, 0).await;
+    let_pass(&database, period - time::Duration::minutes(1)).await;
+    for _ in statuses {
+        failures = failures_after(&database, failures).await;
+        due_now(&database).await;
+    }
+    let_pass(&database, time::Duration::minutes(1)).await;
 
     let ended = engine.received_until(Operation::EndSession, 1).await;
-    assert_eq!(ended.len(), 1, "{status}: {ended:?}");
+    assert_eq!(ended.len(), 1, "{statuses:?}: {ended:?}");
     let path = format!("/v1/attempts/{}/result", attempt.id);
     let result = kernel.client.get(&path).await.json();
     assert_eq!(
@@ -479,7 +549,7 @@ async fn give_a_last_report_up((status, period): (StatusCode, time::Duration)) {
         .iter()
         .filter(|record| record["level"] == "error")
         .collect();
-    assert_eq!(errors.len(), 1, "{status}: {errors:?}");
+    assert_eq!(errors.len(), 1, "{statuses:?}: {errors:?}");
     for (member, value) in [
         ("call", json!("Submit Results")),
         ("engine", json!(engine.url().as_str())),
@@ -488,16 +558,19 @@ async fn give_a_last_report_up((status, period): (StatusCode, time::Duration)) {
         ("engine_section", json!(ended[0].section)),
         ("engine_session", json!(ended[0].session)),
     ] {
-        assert_eq!(errors[0][member], value, "{status}: {member}");
+        assert_eq!(errors[0][member], value, "{statuses:?}: {member}");
     }
 }
 
 /// kernel/adaptive-delivery#Engine that never takes a last report
 #[tokio::test]
 async fn a_last_report_that_no_engine_takes_is_given_up_and_logged() {
-    let given_up = [
-        (StatusCode::SERVICE_UNAVAILABLE, time::Duration::days(7)),
-        (StatusCode::NOT_FOUND, time::Duration::minutes(10)),
+    const FAILS: StatusCode = StatusCode::SERVICE_UNAVAILABLE;
+    const REFUSES: StatusCode = StatusCode::NOT_FOUND;
+    let given_up: [(&[StatusCode], _); 3] = [
+        (&[FAILS], time::Duration::days(7)),
+        (&[REFUSES], time::Duration::minutes(10)),
+        (&[REFUSES, FAILS], time::Duration::days(7)),
     ];
     join_all(given_up.map(give_a_last_report_up)).await;
 }

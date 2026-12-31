@@ -67,16 +67,33 @@ function shownToPass(
   return new Intl.ListFormat(language).format(each);
 }
 
-/** What a wrong answer costs, by the `penalty` of an entry. */
+/**
+ * What a wrong answer costs, and a question left unanswered, by the `penalty`
+ * of an entry: a label and its value, or none where neither takes points.
+ */
 function shownPenalty(
-  { sections, spares_blanks: sparesBlanks }: CandidatePenalty,
+  {
+    wrong_answer: wrongAnswer,
+    sections,
+    no_answer: noAnswer,
+  }: CandidatePenalty,
   language: Language,
-): string {
+): readonly (readonly [string, string])[] {
+  const words = ATTEMPT_STRINGS[language];
+  if (wrongAnswer === "nothing") {
+    return noAnswer === "nothing"
+      ? []
+      : [[words.unanswered, words.takePoints()]];
+  }
   const where =
     sections.length === 0
       ? undefined
       : new Intl.ListFormat(language).format(sections);
-  return ATTEMPT_STRINGS[language].takePoints(where, sparesBlanks);
+  const said = [words.takePoints(where)];
+  if (noAnswer !== "not_shown") {
+    said.push(words.unansweredToo[noAnswer]);
+  }
+  return [[words.wrongAnswers, said.join(" ")]];
 }
 
 /** What the next attempt of `entry` allows, each a label and its value. */
@@ -98,7 +115,7 @@ export function allowed(
       : [[words.toPass, shownToPass(entry.to_pass, language)] as const]),
     ...(entry.penalty === undefined
       ? []
-      : [[words.wrongAnswers, shownPenalty(entry.penalty, language)] as const]),
+      : shownPenalty(entry.penalty, language)),
     ...entry.part_schedule.map(
       ({ title, opens_at: from, closes_at: to }, index) =>
         [
@@ -118,7 +135,10 @@ export function allowed(
   ];
 }
 
-/** When the time of the next attempt of `entry` runs, and what it counts for. */
+/**
+ * When the time of the next attempt of `entry` runs, what it counts for, and
+ * whether how it is marked is not known yet.
+ */
 export function aboutTime(
   entry: CandidateEntry,
   language: Language,
@@ -137,6 +157,7 @@ export function aboutTime(
     ...(ranked === undefined || entry.attempt_limit === 1
       ? []
       : [words.ranked[ranked]]),
+    ...(entry.test_described ? [] : [words.markingAwaited]),
   ];
 }
 

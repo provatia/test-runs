@@ -76,6 +76,17 @@ The assessment platform SHALL return, to those who may read a candidate record's
 - **WHEN** a candidate record holds a PNP document that activates `braille`, prohibits `captions`, and names medical equipment
 - **THEN** it is returned without access needs, and with the three named, the equipment without its description
 
+### Requirement: Reading aloud or a screen reader
+Reading aloud, `spoken`, and a candidate's own screen reader, `screen-reader`, for which recordings wait as `specs/player/rendering` states, SHALL be two access needs, of which a PNP document states one, by the `reading-type` of its element `spoken`. A change that states both SHALL be refused with 422, naming the second. The one SHALL take the place of the other.
+
+#### Scenario: Screen reader in the place of reading aloud
+- **WHEN** a candidate record's PNP document activates `spoken` with the `reading-type` `computer-read-aloud`, and an invigilator states `screen-reader` in the place of `spoken`
+- **THEN** the document holds one `spoken`, still active from the start, with the `reading-type` `screen-reader`
+
+#### Scenario: Screen reader beside reading aloud
+- **WHEN** a change states `spoken` as active and `screen-reader` as offered
+- **THEN** the assessment platform refuses with 422, naming `/access_needs/offered/0/support`, and changes nothing
+
 ### Requirement: Change of access needs
 A change of the access needs ("Changes by merge patch" of `specs/services/api-conventions`) SHALL be written into the candidate record's PNP document, or a new one. A testing time of another `kind` SHALL replace the one held. The settings of a support no longer needed SHALL go with it, but for the look of text besides its size, and all else the document states SHALL stay. A document that would state nothing SHALL be removed. A change that states a PNP document too SHALL be refused with 422.
 

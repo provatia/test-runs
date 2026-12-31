@@ -805,6 +805,46 @@ test("no mark of what was left out reaches a saved question, whatever the langua
   }
 });
 
+/**
+ * platform/staff-interface/questions#Underlined word of a document
+ * platform/staff-interface/questions#Words in a colour
+ * platform/staff-interface/questions#Right option in bold
+ */
+test("a question is saved with its underlined word, without the bold of its right option, and among those that lost something where a word was red", async () => {
+  const { stored } = bank();
+  const { host, field } = open("id");
+  const { paste: words } = INDONESIAN;
+  paste(
+    field,
+    "1. Arti rapid?\nA. cepat\nB. lambat\n2. Arti slow?\nA. cepat\nB. lambat\nJawaban: B",
+    `<p>1. Arti <u>rapid</u>?</p><p><b>A. cepat</b></p><p>B. <i>lam</i>bat</p>
+<p>2. Arti <span style="color:red">slow</span>?</p><p>A. cepat</p><p>B. lambat</p><p><b>Jawaban: B</b></p>`,
+  );
+  await expect.poll(() => rowsOf(host).length).toBe(2);
+  expect(field.value).toContain("Arti [u]rapid[/u]?\nA. [b]cepat[/b]\n");
+  expect(field.value).toContain("Arti [warna]slow[/warna]?");
+  expect(rowsOf(host)[0]?.[1]).toBe(words.noAnswer);
+  expect(rowsOf(host)[1]?.[1]).toContain(words.leftOut.color);
+  const right = [...host.querySelectorAll("select")].find(
+    ({ labels }) => labels[0]?.textContent === words.right,
+  );
+  expect([...(right?.options ?? [])].map(({ text }) => text)).toEqual([
+    words.choose,
+    "A. cepat",
+    "B. lambat",
+  ]);
+  await userEvent.selectOptions(right ?? field, "A");
+  press(buttonOf(host, words.save(2)));
+  await expect.poll(() => host.textContent).toContain(words.losses);
+  expect([...stored.values()]).toMatchObject([
+    {
+      text: '<p>Arti <span class="qti-underline">rapid</span>?</p>',
+      options: [{ text: "cepat" }, { text: "<em>lam</em>bat" }],
+    },
+    { text: "<p>Arti slow?</p>" },
+  ]);
+});
+
 test("a mark an author typed is named as left out, and any other word in brackets is kept", async () => {
   const { stored } = bank();
   const { host, field } = open();

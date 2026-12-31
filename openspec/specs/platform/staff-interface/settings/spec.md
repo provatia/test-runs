@@ -60,11 +60,11 @@ The screens of an examination, a candidate record, and a staff member SHALL lead
 - **THEN** the audit trail is headed by the examination's title and shows its records alone, the colleague's change among them, and one press shows every record of the organisation
 
 ### Requirement: Deletions by a retention are foreseen
-Where closed examinations have a retention, the page of a closed examination SHALL say the day it is deleted, and the settings SHALL name the first to be deleted, with the day, and how many more follow within a day. Beside the retention, given or not, the settings SHALL say that the results and the candidates left in no other examination and no group go for good, and that results still needed are downloaded before.
+Where closed examinations have a retention, the page of a closed examination SHALL say the day it is deleted, and the settings SHALL name the first to be deleted, with the day, and how many more follow within a day. Beside the retention, given or not, the settings SHALL say that the results and the candidates left in no other examination and no group go for good, that results still needed are downloaded before, and that whoever checks a score report of such an examination no longer finds it.
 
 #### Scenario: Retention about to be given
 - **WHEN** an administrator opens the settings of closed examinations in an organisation that keeps them
-- **THEN** the screen says what a deletion takes with it for good, and to download the results before, above the button that gives a retention
+- **THEN** the screen says what a deletion takes with it for good, to download the results before, and that its score reports can no longer be checked, above the button that gives a retention
 
 #### Scenario: Retention shortened
 - **WHEN** an administrator shortens the retention to 365 days on 1 March 2027, with 3 examinations closed more than 365 days before, "Planets 2024" the first of them

@@ -552,6 +552,37 @@ fn a_scheduled_part_that_allows_late_submission_expires_as_it_closes() {
     assert_eq!(session.next_expiry(&content), Some(time(2, 25, 0)));
 }
 
+/// kernel/candidate-session#End of the last scheduled test part
+#[test]
+fn the_latest_end_of_a_session_is_the_close_of_its_last_scheduled_part() {
+    let individual = ["linear", "individual"];
+    let math = r#"<qti-time-limits max-time="2400"/>"#.to_owned();
+    let content = points(&[
+        test_part(
+            "math",
+            individual,
+            &(math + &section("S1", &item_ref("I1", ""))),
+        ),
+        test_part("english", individual, &section("S2", &item_ref("I3", ""))),
+    ]);
+    let mut session = scheduled(&content, time(1, 30, 0), None);
+    session
+        .begin(&content, time(1, 30, 0))
+        .expect("the candidate begins I1");
+    let close = Some(time(2, 55, 0));
+    assert_eq!(session.latest_end(&content, time(1, 40, 0)), close);
+    session
+        .navigate(&content, time(1, 50, 0), Move::Next)
+        .expect("the candidate leaves math");
+    assert_eq!(session.state(), TestState::AwaitingOpening);
+    assert_eq!(session.latest_end(&content, time(2, 0, 0)), close);
+    session
+        .end_elapsed(&content, time(2, 25, 0))
+        .expect("english opens");
+    assert_eq!(standing(&session, &content).as_deref(), Some("I3"));
+    assert_eq!(session.latest_end(&content, time(2, 30, 0)), close);
+}
+
 /// kernel/candidate-session#Candidate who missed a part
 #[test]
 fn a_session_started_after_a_part_closed_never_enters_it() {

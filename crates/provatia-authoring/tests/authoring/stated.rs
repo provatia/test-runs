@@ -5,7 +5,7 @@ use std::fmt::Debug;
 
 use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
-use provatia_api::{InvalidField, text::trimmed};
+use provatia_api::{InvalidField, text};
 use provatia_authoring::questions::gaps::{Filled, TypedGap};
 use provatia_authoring::questions::typed::Accepted;
 use provatia_authoring::questions::{Answers, Question};
@@ -274,9 +274,24 @@ async fn an_answer_that_one_before_it_accepts_is_not_kept() {
 #[test]
 fn what_shows_nothing_in_a_name_shows_nothing_in_an_answer() {
     for character in (' '..=char::MAX).filter(|character| !character.is_control()) {
-        let written = format!("م{character}");
-        let shows_nothing = [trimmed(&written), &as_seen(&written)].map(|text| text == "م");
-        assert_eq!(shows_nothing[0], shows_nothing[1], "{character:?}");
+        for (before, after) in [("م", ""), ("A", "A")] {
+            let written = format!("{before}{character}{after}");
+            let bare = format!("{before}{after}");
+            let shows_nothing =
+                [text::as_seen(&written), as_seen(&written)].map(|seen| seen == bare);
+            let directs = matches!(
+                character,
+                '\u{61C}'
+                    | '\u{200E}'
+                    | '\u{200F}'
+                    | '\u{202A}'..='\u{202E}'
+                    | '\u{2066}'..='\u{2069}'
+            );
+            // A mark of direction stays within a name.
+            if !directs || after.is_empty() {
+                assert_eq!(shows_nothing[0], shows_nothing[1], "{written:?}");
+            }
+        }
     }
 }
 

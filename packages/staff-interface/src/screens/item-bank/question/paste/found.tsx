@@ -18,6 +18,7 @@ import type { Answers } from "../../answer-points.ts";
 import { isPoints, pointsOf, twinOf } from "../answers/asked.ts";
 import { TextShown } from "../shown.tsx";
 import { Descriptions } from "../text/pictures.tsx";
+import { wordsOf } from "./marked.ts";
 import {
   askedOf,
   bestOf,
@@ -373,7 +374,7 @@ function RightNote({
     ? words.areRight(list.format(right), right.length)
     : words.rightOfStatements(
         rights.length,
-        rights.map((column) => column?.text).join(", "),
+        rights.map((column) => wordsOf(column?.text ?? "")).join(", "),
       );
 }
 
@@ -528,12 +529,12 @@ function FoundFields({
         block.question.judged?.statements[index]?.right !== undefined ? null : (
           <RadioGroup
             key={statement.id}
-            label={`${String(index + 1)}. ${statement.text}`}
+            label={`${String(index + 1)}. ${wordsOf(statement.text)}`}
             language={language}
             isRow
             options={judged.columns.map(({ id, text }) => ({
               value: id,
-              label: text,
+              label: wordsOf(text),
               language,
             }))}
             value={statement.right}
@@ -551,7 +552,7 @@ function FoundFields({
             { value: "", label: words.choose },
             ...options.map(({ id, text }) => ({
               value: id,
-              label: `${id}. ${text}`,
+              label: `${id}. ${wordsOf(text)}`,
               language,
             })),
           ]}

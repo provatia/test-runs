@@ -1,6 +1,7 @@
 /**
  * A question of plain text, as pasted questions are read, in which a mark with
- * its number stands for each picture.
+ * its number stands for each picture, and one on either side of words that
+ * look otherwise.
  */
 import type { Question } from "@provatia/platform-client";
 
@@ -8,6 +9,7 @@ import { isPoints, pointsOf } from "../answers/asked.ts";
 import { titleFor } from "../answers/texts.ts";
 import { RESPONSE } from "../shown.tsx";
 import { wholeText } from "../words.ts";
+import { MARKUP, readMarks, wordsOf, written } from "./marked.ts";
 
 /**
  * What stands in a text for its picture of a number, such as `[picture 2]`, in
@@ -114,14 +116,20 @@ export function isEmptyText(text: string): boolean {
   return escaped(text) === "";
 }
 
-/** The markup of `text`, in which each of `pictures` that it names stands. */
+/**
+ * The markup of `text`, in which each of `pictures` that it names stands, and
+ * words between marks have their look.
+ */
 function markupOf(text: string, pictures: PastedPictures): string {
-  return escaped(text).replaceAll(PICTURE, (mark, number: string) => {
-    const { file, alt } = pictures[number] ?? {};
-    return file === undefined
-      ? mark
-      : `<img src="${file}" alt="${escaped(alt ?? "").replaceAll('"', "&quot;")}"/>`;
-  });
+  return written(readMarks(escaped(text)), MARKUP).replaceAll(
+    PICTURE,
+    (mark, number: string) => {
+      const { file, alt } = pictures[number] ?? {};
+      return file === undefined
+        ? mark
+        : `<img src="${file}" alt="${escaped(alt ?? "").replaceAll('"', "&quot;")}"/>`;
+    },
+  );
 }
 
 /** The markup of `text`, each line of which is a paragraph. */
@@ -154,7 +162,7 @@ export function titleOf(
 ): string {
   return (
     titleBeside(question, pictures) ??
-    question.text.replaceAll(PICTURE, "").trim()
+    wordsOf(question.text).replaceAll(PICTURE, "").trim()
   );
 }
 

@@ -7,7 +7,7 @@ Defines what the kernel makes of a time in which none of its instances served: h
 ## Requirements
 
 ### Requirement: Outage recorded
-Every kernel instance that can change an attempt SHALL note so in the database every 5 seconds, and the kernel SHALL record as an outage each time of more than 15 seconds without a note, from the last note before it to the first after it. A kernel that never served SHALL record none.
+Every kernel instance that can change an attempt SHALL note so in the database every 5 seconds, and the kernel SHALL record as an outage each time of more than 15 seconds without a note, from the last note before it to the first after it. A database's clock that is set forward while an instance serves SHALL count as such a time, and the kernel's log SHALL name it as the other cause. A kernel that never served SHALL record none.
 
 #### Scenario: Every instance stopped
 - **WHEN** the one instance of a kernel is killed at 09:00:00, and started again at 09:02:00
@@ -20,6 +20,10 @@ Every kernel instance that can change an attempt SHALL note so in the database e
 #### Scenario: One of two instances stands still
 - **WHEN** the machine of one of two instances stands still for 40 seconds and goes on
 - **THEN** no outage is recorded, and the candidates' time has run on
+
+#### Scenario: Database's clock set forward
+- **WHEN** a candidate has 20 minutes left in a delivery that ends in 30, and the database's clock is set forward by an hour while an instance serves
+- **THEN** one outage of that hour is recorded, the candidate has 20 minutes left, the delivery ends an hour later by the clock, and the kernel's one `warning` of it names the clock too
 
 #### Scenario: Restart within 15 seconds
 - **WHEN** the one instance of a kernel is stopped 2 seconds after a note, and notes that it serves 12 seconds after that note

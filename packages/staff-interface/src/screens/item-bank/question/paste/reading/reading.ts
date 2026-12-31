@@ -9,6 +9,7 @@
  * Each picture stands in it as a mark with its number.
  */
 import { wholeText } from "../../words.ts";
+import { readMarks, settled } from "../marked.ts";
 import { lettersOf, PICTURE } from "../plain-question.ts";
 import {
   ALL_LETTERS,
@@ -30,6 +31,7 @@ import {
 import { type Block, blockOf, isChosen, unreadOf } from "./blocks.ts";
 import { headsAnswers, type Keys } from "./keys.ts";
 import { isExplanation, type Line, lineOf, linesOf } from "./lines.ts";
+import { readLooked } from "./looks.ts";
 import { LOST_PICTURE } from "./marks.ts";
 import { CROSSES, FIRST_OPTION, LETTERED, TICKS } from "./options.ts";
 import { blocksOfRows, onLines, rowsOf } from "./rows.ts";
@@ -483,6 +485,20 @@ function blocksOfLines(text: string): readonly Block[] {
     .filter((block) => block.kind === "question" || block.start !== "");
 }
 
+/** The blocks of `text`, which has no marks of looks, in their order. */
+function blocksOfText(text: string): readonly Block[] {
+  const rows = rowsOf(text);
+  // Beside a table of statements, questions stand in the lines of a sheet.
+  const isSpreadsheet =
+    rows.every(
+      ([first = "", ...others]) => others.length > 2 && !LETTERED.test(first),
+    ) && tablesIn(rows).size === 0;
+  return (
+    (isSpreadsheet ? blocksOfRows(rows) : undefined) ??
+    blocksOfLines(onLines(text))
+  );
+}
+
 /**
  * The blocks of `pasted`, in their order. A picture whose number `isHeld`
  * does not know was left out.
@@ -496,14 +512,5 @@ export function blocksOf(
   ).replaceAll(PICTURE, (mark, number: string) =>
     isHeld(number) ? mark : LOST_PICTURE,
   );
-  const rows = rowsOf(text);
-  // Beside a table of statements, questions stand in the lines of a sheet.
-  const isSpreadsheet =
-    rows.every(
-      ([first = "", ...others]) => others.length > 2 && !LETTERED.test(first),
-    ) && tablesIn(rows).size === 0;
-  return (
-    (isSpreadsheet ? blocksOfRows(rows) : undefined) ??
-    blocksOfLines(onLines(text))
-  );
+  return readLooked(settled(readMarks(text)), blocksOfText);
 }

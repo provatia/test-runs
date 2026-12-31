@@ -356,7 +356,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_commit_whose_connection_closes_says_the_database_was_unavailable() {
-        let (proxy, through) = CuttingProxy::before(&server_url(), "BEGIN").await;
+        let (proxy, through) = CuttingProxy::before(&server_url(), "BEGIN", None).await;
         let pool = pool_options().connect_lazy_with(connect_options(&through).expect("a URL"));
         proxy.cut(Cut::AfterCommit);
         let transaction = pool.begin().await.expect("a transaction opens");

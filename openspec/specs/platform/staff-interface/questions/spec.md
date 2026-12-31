@@ -233,11 +233,15 @@ What a text holds and the text editor has no button for SHALL be shown as candid
 - **THEN** the new version holds the table as it was, with the list in its cell
 
 ### Requirement: Text pasted into a question
-When text is pasted into a text field of the editor, the interface SHALL keep the markup that "Texts of a question" of `specs/platform/questions` admits, take the rest as plain text, and say so when a picture or a table was left out. What holds nothing that the field takes SHALL change nothing, pasted or dropped. Cells pasted into a table SHALL stand there in their rows and columns, merged ones included, and those around them SHALL keep their words.
+When text is pasted into a field of the editor, the interface SHALL keep the markup that "Texts of a question" of `specs/platform/questions` admits, take the rest as plain text, and say so when a picture, a table, or the colour or strike-through of some words was left out. What holds nothing that the field takes SHALL change nothing, pasted or dropped. Cells pasted into a table SHALL stand there in their rows and columns, merged ones included, and those around them SHALL keep their words.
 
 #### Scenario: Paragraph of a word processor
 - **WHEN** an author pastes a red paragraph with a bold word and an embedded picture from a word processor
 - **THEN** the text holds the paragraph with its bold word and no colour, and the interface says that the picture has to be inserted
+
+#### Scenario: Underlined word and one in red
+- **WHEN** an author pastes "the word rapid", with "rapid" underlined, and then "the word slow", with "slow" in red
+- **THEN** the text holds "rapid" underlined, and after the second the interface says that a colour was left out
 
 #### Scenario: Screenshot pasted over chosen cells
 - **WHEN** an author chooses two cells of a table and pastes a screenshot
@@ -494,7 +498,7 @@ Beside each examination that somebody has started, the page of a question SHALL 
 
 #### Scenario: Two right answers found in a released examination
 - **WHEN** an administrator gives everyone the points of a question worth 5, which 640 people were given in the closed and released examination "Tryout SKB 3", and enters why
-- **THEN** the dialog asks "Give everyone 5 points in Tryout SKB 3?", its button says "Give 5 points to 640 people", and afterwards the page says beside the examination that the question is annulled there
+- **THEN** the dialog asks "Give everyone 5 points in “Tryout SKB 3”?", its button says "Give 5 points to 640 people", and afterwards the page says beside the examination that the question is annulled there
 
 #### Scenario: Points given while people still write
 - **WHEN** an administrator wants to give everyone the points of a question in an examination that holds its latest version, in which 2 of 30 people still write
@@ -747,11 +751,38 @@ A letter with a full stop within the words of an option, as in "E. coli", SHALL 
 - **THEN** the page names question 3 and "Kunci: 3. A" as not read, and shows question 4 with its own two options, of which B is right
 
 ### Requirement: Raised and lowered characters of a pasted text
-What a document raises or lowers SHALL stand in the pasted text in the characters that Unicode has for it, and otherwise behind "^" or "_", so that a power is not read as a number.
+What a document raises or lowers SHALL stand in the pasted text in the characters that Unicode has for it, and otherwise between `[sup]` and `[/sup]` or `[sub]` and `[/sub]`, and candidates SHALL see it raised or lowered.
 
 #### Scenario: Powers and molecules
 - **WHEN** an author pastes from a word processor "3,2 x 10-4 m2 of H2O at 30oC", in which "-4", "2", and "o" are raised and the "2" of H2O is lowered
 - **THEN** the text reads "3,2 x 10⁻⁴ m² of H₂O at 30°C"
+
+### Requirement: Looks of pasted words
+Words that a document sets bold, italic, or underlined SHALL stand in the pasted text between marks, such as `[u]` and `[/u]`, and SHALL have that look in the question, unless the whole of its text, or of an option or a statement, has it. Such marks SHALL change nothing that is read as a question, an option, or an answer. The page SHALL name beside a question the colour or strike-through of a part of a line, and a look it could not keep. Underlined spaces SHALL stand as `____`.
+
+#### Scenario: Underlined word of a document
+- **WHEN** an author pastes from Word, from Google Docs, from LibreOffice, and from a cell of Excel the question "The word closest to rapid in line 2", with "rapid" underlined
+- **THEN** each time the text reads "The word closest to [u]rapid[/u] in line 2", and candidates see "rapid" underlined
+
+#### Scenario: Underlined room for a word
+- **WHEN** a pasted question reads "Mars is", a row of underlined spaces, and "."
+- **THEN** its text reads "Mars is ____."
+
+#### Scenario: Words in a colour
+- **WHEN** an author pastes "Kata merah berarti?", with "merah" in red, and two options
+- **THEN** the text has "merah" between `[colour]` and `[/colour]`, and the page says beside the question that a colour or a highlight was left out
+
+#### Scenario: Right option in bold
+- **WHEN** of the options of a pasted question "B. Mars" alone is bold, and no line states an answer
+- **THEN** candidates would see no option in bold, and the page names the question as without an answer
+
+#### Scenario: Look that could not be kept
+- **WHEN** the text of a pasted question ends in the line "Jawaban yang benar:", with "benar" underlined
+- **THEN** its options and its text are read as without the underline, and the page says beside the question that a look was left out
+
+#### Scenario: Bold words that a line begins with
+- **WHEN** the number of a pasted question, the letters of its options, and the line "Jawaban: B" are bold
+- **THEN** the question is read as it is without them, B is right, and nothing is named as left out
 
 ### Requirement: Signs and hidden words of a pasted document
 A sign that only its font draws, as Symbol and Wingdings do, SHALL stand in the pasted text as the character that Unicode has for it, and a question SHALL be named as one with a formula where Unicode has none. What a review deletes, what is hidden, and comments SHALL be left out of the text.

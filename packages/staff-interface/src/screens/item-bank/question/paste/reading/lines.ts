@@ -11,6 +11,7 @@ import {
   unboxed,
   widthOf,
 } from "./options.ts";
+import { withoutPlaces } from "./places.ts";
 import { judgedPattern, type StatementTable } from "./statement-table.ts";
 import { tablesIn } from "./table-rows.ts";
 
@@ -94,13 +95,13 @@ const OWNED =
 /** How often a line stands in a text at least that is the foot of its pages. */
 const PAGES = 3;
 
-/** How often each of `lines` stands there. */
-function countsOf(lines: readonly string[]): ReadonlyMap<string, number> {
+/** How often a line stands among `lines`. */
+function countIn(lines: readonly string[]): (line: string) => number {
   const counts = new Map<string, number>();
-  for (const line of lines) {
+  for (const line of lines.map(withoutPlaces)) {
     counts.set(line, (counts.get(line) ?? 0) + 1);
   }
-  return counts;
+  return (line) => counts.get(withoutPlaces(line)) ?? 0;
 }
 
 /**
@@ -108,10 +109,10 @@ function countsOf(lines: readonly string[]): ReadonlyMap<string, number> {
  * the questions.
  */
 function withoutFeet(lines: readonly string[]): readonly string[] {
-  const counts = countsOf(lines);
+  const count = countIn(lines);
   return lines.filter((line) => {
-    const isRepeated = (counts.get(line) ?? 0) >= PAGES;
-    return !PAGE.test(line.trim()) && !(isRepeated && OWNED.test(line.trim()));
+    const words = withoutPlaces(line).trim();
+    return !PAGE.test(words) && !(count(line) >= PAGES && OWNED.test(words));
   });
 }
 
@@ -173,7 +174,8 @@ function kindOf(line: Line, before: string, count: number): Row["kind"] {
     keyed !== undefined ||
     table !== undefined ||
     headsAnswers(words) ||
-    (!LETTER_LAST.test(before) && (count >= PAGES || NUMBER_ALONE.test(words)))
+    (!LETTER_LAST.test(before) &&
+      (count >= PAGES || NUMBER_ALONE.test(withoutPlaces(words))))
   ) {
     return "other";
   }
@@ -182,10 +184,10 @@ function kindOf(line: Line, before: string, count: number): Row["kind"] {
 
 /** `lines`, those of options that stand together as one. */
 function withOptions(lines: readonly Line[]): readonly Line[] {
-  const counts = countsOf(lines.map(({ words }) => words));
+  const count = countIn(lines.map(({ words }) => words));
   const rows = lines.map((line, index) => {
     const { words: before = "" } = lines[index - 1] ?? {};
-    return { ...line, kind: kindOf(line, before, counts.get(line.words) ?? 0) };
+    return { ...line, kind: kindOf(line, before, count(line.words)) };
   });
   const width = widthOf(rows);
   const found: Line[] = [];

@@ -98,6 +98,15 @@ export function computerRead({ elements }: PnpDocument): Element | undefined {
 }
 
 /**
+ * Whether a recording that would start by itself waits for the candidate to
+ * play it while `supports` are on: where `spoken` is, and their own screen
+ * reader speaks, which says where they are as a question is shown.
+ */
+export function holdsRecordings({ names, document }: ActiveSupports): boolean {
+  return names.has("spoken") && computerRead(document) === undefined;
+}
+
+/**
  * The `spoken` element at whose settings the player reads content aloud while
  * `supports` turn read-aloud on; none while they do not, or where the
  * candidate's screen reader speaks.

@@ -44,6 +44,7 @@ import type {
 } from "@provatia/platform-client";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 
+import { NO_RESULT } from "../release-counts.ts";
 import {
   CIVIL_SERVICE,
   ENGLISH_FOR_GUIDES,
@@ -126,7 +127,7 @@ export const INVIGILATOR: Me = {
 export const MARKER: Me = {
   ...ADMINISTRATOR,
   roles: ["marker"],
-  scopes: ["marks:read", "marks:write"],
+  scopes: ["marks:write"],
 };
 
 /** The candidates, one with a name that needs two lines. */
@@ -173,7 +174,7 @@ export const GROUPS: readonly Group[] = [
 }));
 
 /** The test the examinations are of. */
-const TEST: Test = {
+export const TEST: Test = {
   id: identifier("tst", 1),
   title: "Physics",
   version: 3,
@@ -297,15 +298,20 @@ export const DRAFT: ExaminationInFull = {
   entries_waiting: 0,
   rooms: [],
   without_room: { entries: 5, without_attempt: 5 },
+  latest_test_version: OPEN.test_version,
   shared_items: [
     {
       examination: OPEN.id,
       title: OPEN.title,
+      opens_at: OPEN.opens_at,
       same_test: false,
       items: 2,
       titles: ["Pendulum", "Free fall"],
       annulled: 1,
       annulled_titles: ["Pendulum"],
+      corrected_items: [
+        { item: identifier("itm", 1), version: 2, title: "Free fall" },
+      ],
     },
   ],
 };
@@ -332,6 +338,7 @@ export const PRACTICE: ExaminationInFull = {
   id: identifier("exm", 4),
   title: "Practice test",
   admitted_by: "automatic",
+  results_released: "at_completion",
   opens_at: "2026-11-01T02:00:00Z",
   closes_at: "2027-05-31T10:00:00Z",
   entries_waiting: 0,
@@ -1060,17 +1067,11 @@ const CHANGES: readonly RescoringChange[] = RESULTS.slice(0, 3).map(
 
 /** What a release would release. */
 export const RELEASE: ReleaseCounts = {
+  ...NO_RESULT,
   not_final: 1,
   releasable: 3,
   releasable_entries: ENTRIES.slice(0, 3).map(({ id }) => id),
-  releasable_with_incidents: [],
-  released: 0,
   results: 5,
-  not_rescored: 0,
-  keys_to_check: [],
-  keys_unchecked: [],
-  keys_counted: true,
-  wrong_options_lead: false,
   corrected_content: [
     { id: ITEM.id, kind: "item", title: ITEM.title, annulled: true },
   ],
@@ -1306,6 +1307,7 @@ const CODES: readonly DisclosedAccessCode[] = ENTRIES.map(
     name,
     reference,
     room,
+    groups: GROUPS.slice(index % 2, (index % 2) + 1).map((group) => group.name),
     access_code: `7K3M9QX2T4H${String(index)}`,
     entry_url: `https://platform.example/candidate/#7K3M9QX2T4H${String(index)}`,
     has_photo: false,

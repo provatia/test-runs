@@ -4,6 +4,7 @@
  * copies beside its text says all of it, and the bytes of a picture stand in
  * it or in the RTF.
  */
+import { marksOf, unsigned, withMarks } from "../marked.ts";
 import { ANSWER, EXPLAINED } from "../reading/answers.ts";
 import type { LeftOut } from "../reading/marks.ts";
 import { LETTERED, NUMBERED, piecesOf } from "../reading/options.ts";
@@ -12,8 +13,11 @@ import { type Loss, LOSS, readHtml } from "./html.ts";
 import { picturesIn } from "./rtf.ts";
 import { shownIn, SPACE } from "./signs.ts";
 
-/** What stands in the text for each thing that is no text. */
-export type Marks = Readonly<Record<LeftOut, string>>;
+/**
+ * What stands in the text for each thing that is no text, and the names of the
+ * marks around words of a look that no question can have.
+ */
+export type Marks = Readonly<Record<Exclude<LeftOut, "look">, string>>;
 
 /** A picture that came with a text. */
 export interface Brought {
@@ -72,7 +76,7 @@ function placed(text: string): string {
     if (line === "" || says(line)) {
       continue;
     }
-    const before = lines.slice(0, index).findLast(says);
+    const before = lines.slice(0, index).map(unsigned).findLast(says);
     const last = before?.split(EXPLAINED).flatMap(piecesOf).at(-1)?.trim();
     const next = lines.findIndex((each, at) => at > index && says(each));
     const { [next]: following = "" } = lines;
@@ -131,12 +135,13 @@ export function pastedFrom(
   }
   const html = data.getData("text/html");
   const { text, losses, ranks } = readHtml(html, copied);
+  const bare = unsigned(text);
   // A page may set its options apart by a style, which Firefox does not copy.
   const isRunOn =
     losses.length === 0 &&
     !/\bstyle\s*=/.test(html) &&
-    optionsIn(text) < optionsIn(copied);
-  if (text.trim() === "" || isRunOn) {
+    optionsIn(bare) < optionsIn(copied);
+  if (bare.trim() === "" || isRunOn) {
     return { text: plain(copied, marks), pictures };
   }
   const inRtf = ranks === 0 ? [] : picturesIn(data.getData("text/rtf"));
@@ -146,22 +151,20 @@ export function pastedFrom(
     const file = heldIn(source) ?? (isWhole ? inRtf[rank] : undefined);
     return file === undefined ? marks[kind] : bring(file, alt);
   };
-  return {
-    text: placed(text)
-      // A table that is left out is named where the line before it ends.
-      .replaceAll(/\s*\uFFFC(\d+)\uFFFC/g, (mark, place: string) =>
-        losses[Number(place)]?.kind === "table" ? mark.trimStart() : mark,
-      )
-      .replaceAll(
-        / *\uFFFC(\d+)\uFFFC *(?=([\uFFFC\n\t.,;:?!)"]|$)?)/g,
-        (_mark, place: string, end?: string) => {
-          const { [Number(place)]: loss } = losses;
-          const mark = loss === undefined ? "" : ` ${markOf(loss)}`;
-          return end === undefined ? `${mark} ` : mark;
-        },
-      )
-      .replaceAll(/(?<=^|\n|\t) | (?=\n|\t|$)/g, "")
-      .replaceAll(/^\n+|\n+$/g, ""),
-    pictures,
-  };
+  const said = placed(text)
+    // A table that is left out is named where the line before it ends.
+    .replaceAll(/\s*\uFFFC(\d+)\uFFFC/g, (mark, place: string) =>
+      losses[Number(place)]?.kind === "table" ? mark.trimStart() : mark,
+    )
+    .replaceAll(
+      / *\uFFFC(\d+)\uFFFC *(?=([\uFFFC\n\t.,;:?!)"]|$)?)/g,
+      (_mark, place: string, end?: string) => {
+        const { [Number(place)]: loss } = losses;
+        const mark = loss === undefined ? "" : ` ${markOf(loss)}`;
+        return end === undefined ? `${mark} ` : mark;
+      },
+    )
+    .replaceAll(/(?<=^|\n|\t) | (?=\n|\t|$)/g, "")
+    .replaceAll(/^\n+|\n+$/g, "");
+  return { text: withMarks(said, marksOf(marks)), pictures };
 }

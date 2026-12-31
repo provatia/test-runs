@@ -51,7 +51,7 @@ use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
 use crate::staff::assignments::{self, Coverage, Room};
 use crate::state::ApiState;
-use crate::text::deserialize_composed;
+use crate::text::{deserialize_name, deserialize_plain};
 use provatia_api::{EntityTag, IfMatch, Tagged};
 
 /// The timed units an entry gives seconds of their own at most.
@@ -78,8 +78,8 @@ pub(crate) struct EntryView {
     reference: Option<String>,
     /// Its state.
     state: EntryState,
-    /// Its number, drawn at random when its examination is published, by
-    /// which a page that names no candidate shows it; absent in a draft.
+    /// Its number, by which a page that names no candidate shows it, drawn at
+    /// random with its first access code; absent in a draft.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     entry_number: Option<i32>,
@@ -484,7 +484,7 @@ pub(crate) struct AddedEntries {
         (status = 200, description = "The entries added", body = AddedEntries),
         (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`; or what the entries take along, or the test that takes it, was changed meanwhile: `examination_changed`"),
-        (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters, or takes along from what is no other examination of the organisation: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
+        (status = 422, description = "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters, or takes along from what is no other examination of the organisation, or the item bank lacks the version of the examination's test, named as `/test_version`: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
         KernelProblems,
     ),
     security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
@@ -679,7 +679,7 @@ pub(crate) struct EntryFilter {
     #[param(value_type = Option<EntryState>, nullable = false)]
     state: Option<String>,
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     room: Option<String>,
     /// Only the entries, not withdrawn, that hold no score from elsewhere for
@@ -688,7 +688,7 @@ pub(crate) struct EntryFilter {
     without_outcome: Option<String>,
     /// Only the entry of the candidate with this reference, whose case
     /// counts, for a request with `candidates:read`.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_plain")]
     #[param(nullable = false)]
     reference: Option<String>,
 }
@@ -1104,7 +1104,7 @@ async fn ask_kernel(
         )),
         (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`; or the context values or the additional seconds change once an attempt of the entry has started, also where the kernel's answer to its start was lost, or while its start waits for the kernel: `attempt_started`; or the test that the change was checked against was changed meanwhile: `examination_changed`"),
-        (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or the examination's test does not declare a variable, holds no such unit or gives it no time limit, or declares the variable otherwise than the value is, named as `/context_values/COHRT` or `/additional_seconds/P3`: `invalid_request`"),
+        (status = 422, description = "A member is unknown or invalid, a value of a context variable is none, the values are longer than the bound, or the examination's test does not declare a variable, holds no such unit or gives it no time limit, or declares the variable otherwise than the value is, named as `/context_values/COHRT` or `/additional_seconds/P3`, or the item bank lacks the version of the examination's test, named as `/test_version`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),

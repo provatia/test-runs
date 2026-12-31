@@ -3,6 +3,8 @@
  * beside one another, or in columns that are read downwards.
  */
 
+import { withoutPlaces } from "./places.ts";
+
 /** A line of a text, as far as options are concerned. */
 export interface Row {
   /** What it says, without a space before it or behind it. */
@@ -120,7 +122,7 @@ const FULL = 0.8;
  */
 function isBroken(words: string, next: string, width: number): boolean {
   const [first = ""] = next.split(" ", 1);
-  return words.length + 1 + first.length > width * FULL;
+  return withoutPlaces(`${words} ${first}`).length > width * FULL;
 }
 
 /**
@@ -330,7 +332,7 @@ function endOf(rows: readonly Row[], from: number, width: number): number {
  */
 export function widthOf(rows: readonly Row[]): number {
   const width = rows.reduce(
-    (most, { words }) => Math.max(most, words.length),
+    (most, { words }) => Math.max(most, withoutPlaces(words).length),
     0,
   );
   const areBroken = rows.some(({ words }, index) => {
