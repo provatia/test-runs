@@ -177,7 +177,7 @@ pub(crate) async fn change_rooms(
             let given = to.iter().map(|share| Some(share.room.as_str()));
             closing::queue_after_rooms_given(transaction, &held, given).await?;
             let records = (entries.iter())
-                .map(|entry| AuditRecord::new("entry.update", entry))
+                .map(|entry| AuditRecord::new(entries::SET_ROOM, entry))
                 .collect();
             let changed =
                 RoomsChanged::load(transaction, examination, from.as_ref(), changed).await?;

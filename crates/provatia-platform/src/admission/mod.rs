@@ -11,6 +11,7 @@ pub(crate) mod bearer;
 pub(crate) mod candidate;
 pub(crate) mod endpoints;
 pub mod entry_tokens;
+mod penalty;
 pub(crate) mod start_codes;
 pub(crate) mod unanswered_starts;
 
@@ -27,8 +28,9 @@ use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 
-use self::allowance::{CandidatePart, CandidatePenalty, TestOfEntry};
+use self::allowance::{CandidatePart, TestOfEntry};
 use self::entry_tokens::{EntryToken, EntryTokenEnd, Standing};
+use self::penalty::CandidatePenalty;
 use crate::candidates;
 use crate::database::directory_transaction;
 use crate::examinations::context::ContextValues;
@@ -368,8 +370,8 @@ pub(crate) struct Followed {
     pub(crate) name: String,
     /// The candidate's reference.
     pub(crate) reference: String,
-    /// The entry's number, drawn at random when its examination is
-    /// published, by which a page that names no candidate shows it.
+    /// The entry's number, by which a page that names no candidate shows it,
+    /// drawn at random with its first access code.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     pub(crate) entry_number: Option<i32>,
@@ -422,6 +424,11 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) solutions_shown: Option<SolutionsShown>,
+    /// Whether the kernel described the test within 1 second. Where it did
+    /// not, `maximum_seconds`, `limited_parts_seconds`, `questions`, `to_pass`,
+    /// `penalty`, and the titles of the test parts may lack what they would
+    /// tell.
+    pub(crate) test_described: bool,
     /// The seconds an attempt may take in the test parts it is presented,
     /// without breaks and with the candidate's additional time; absent where
     /// nothing limits it, or the kernel does not describe the test within 1
@@ -429,6 +436,12 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     pub(crate) maximum_seconds: Option<u64>,
+    /// The seconds it may take, reckoned as `maximum_seconds`, in those of
+    /// these parts that have a maximum time, where others have none and
+    /// nothing limits the whole, `part_schedule` included; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    pub(crate) limited_parts_seconds: Option<u64>,
     /// How many questions an attempt has; absent where attempts may differ
     /// in it, as by a selection among sets of different sizes, a rule, or a
     /// CAT engine, or the kernel does not describe the test within 1 second.
@@ -440,10 +453,11 @@ pub(crate) struct Followed {
     /// gives the results; none where candidates read no result, or the kernel
     /// does not describe the test within 1 second.
     pub(crate) to_pass: Vec<CandidateOutcome>,
-    /// Where a wrong answer can take points away, by the version of the test
-    /// that gives the results; absent where the documents of the questions show
-    /// that none does, or the kernel does not describe the test within 1
-    /// second.
+    /// Where a wrong answer can take points away, and whether a question left
+    /// unanswered can, by the version of the test that gives the results, with
+    /// the questions that it holds: one that a rescoring corrected alone is told
+    /// as it was. Absent where the test and its questions show that neither
+    /// does, or the kernel does not describe the test within 1 second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) penalty: Option<CandidatePenalty>,
@@ -662,7 +676,9 @@ pub(crate) async fn followed_of(
         ranked_attempt: (examination.settings.rank.as_ref())
             .map(|_| DecidingAttempt::of(examination.settings.solutions_shown)),
         solutions_shown: examination.settings.solutions_shown,
+        test_described: false,
         maximum_seconds: None,
+        limited_parts_seconds: None,
         questions: None,
         to_pass: Vec::new(),
         penalty: None,

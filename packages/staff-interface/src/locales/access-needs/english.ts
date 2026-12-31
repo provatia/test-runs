@@ -49,6 +49,11 @@ export const ENGLISH = {
       label: "Reading aloud",
       description: "A voice of their browser reads the question.",
     },
+    "screen-reader": {
+      label: "Uses a screen reader",
+      description:
+        "Recordings wait until they press Play, so that they do not start while the screen reader speaks.",
+    },
     magnification: {
       label: "Everything larger",
       description: "Pictures included.",
@@ -83,6 +88,8 @@ export const ENGLISH = {
     },
     "sign-language": { label: "Sign language", description: IN_QUESTIONS },
   },
+  oneOfTwo: (other: string) =>
+    `Only one of the two can be chosen. Clear “${other}” first.`,
   fontSize: "Size of the text, in points",
   fontSizeDescription: "12 is the size without this support.",
   zoom: "How many times as large",

@@ -79,7 +79,7 @@ A question SHALL be able to be of one of these kinds, of which markers SHALL sco
 - **THEN** the response waits for a marker, who may give 0 to 10
 
 ### Requirement: Numbers that are typed
-A number that a candidate types SHALL count by its value: with a point or a comma before its decimals, zeros that say nothing, and its thousands parted by a space or the other of the two marks. A mark that stands twice parts thousands, and one alone stands before decimals. Where every accepted number is whole, the item SHALL take whole numbers alone, in digits. An accepted number SHALL have 30 characters at most, and a whole one 15 digits: a longer one, as of an identity card, is a text.
+A typed number SHALL count by its value: with a point or a comma before its decimals, zeros that say nothing, a space after its sign, and its thousands parted by a space or the other of the two marks. A mark that stands twice parts thousands, and one alone stands before decimals. Where every accepted number is whole, the item SHALL take whole numbers alone. An accepted number SHALL have 30 characters at most, and a whole one 15 digits: a longer one, as of an identity card, is a text.
 
 #### Scenario: Number as Indonesian writes it
 - **WHEN** an author creates a typed question that accepts the number 1384.74, and three candidates type `1.384,74`, `1384.740`, and `1.384.740`
@@ -93,6 +93,10 @@ A number that a candidate types SHALL count by its value: with a point or a comm
 - **WHEN** an author creates a typed question that accepts 0 and 2.5, and three candidates type `-0`, `,0`, and `0.01`
 - **THEN** the first two score the question's points, and the third scores none
 
+#### Scenario: Space after the sign
+- **WHEN** an author creates a typed question that accepts the number -2.5, and three candidates type `-2,5`, `- 2,5`, and `– 2.5`
+- **THEN** each scores the question's points
+
 #### Scenario: Whole number of thousands of millions
 - **WHEN** an author creates a typed question that accepts 3000000000, and a candidate types `3000000000`
 - **THEN** the item takes whole numbers alone, and the candidate scores the question's points
@@ -100,6 +104,17 @@ A number that a candidate types SHALL count by its value: with a point or a comm
 #### Scenario: Whole number of more than 15 digits
 - **WHEN** an author states 3201011508990001 as a right answer that is a number
 - **THEN** the question is refused with 422, naming the answer and saying that it is accepted as a text
+
+### Requirement: Field for a number with decimals
+Where an accepted number has decimals, the response SHALL be the text typed, and its field SHALL state by a `data-takes` of `number` that it takes a number alone, so that the player says how one is written, and gives no other text as an answer (`specs/player/rendering` "Numbers typed as a text"). A document whose field does not state it SHALL be read as the same question.
+
+#### Scenario: Answer with a unit in a field for a number
+- **WHEN** an author creates a typed question that accepts the number 2.5, and a candidate types `2,5 cm`, reads that this is not saved, and types `2,5`
+- **THEN** the candidate scores the question's points
+
+#### Scenario: Imported number whose field does not say so
+- **WHEN** an author reads as a question an imported item that accepts 2.5 as the assessment platform writes it, but whose field has no `data-takes`
+- **THEN** the question is returned, and stored again its field has one
 
 ### Requirement: Digits of a typed number
 Where an accepted number has decimals, a number that a candidate types SHALL count the same in full-width digits and marks, as an input method of Japanese or Chinese types them, in those of Arabic, and in those of Persian and Urdu; the Arabic mark `٬` SHALL part thousands alone. Where every accepted number is whole, the item SHALL take the digits of ASCII alone. The accepted numbers of the fields of a question that compare decimals SHALL have 2,000 digits together at most.
@@ -117,7 +132,7 @@ Where an accepted number has decimals, a number that a candidate types SHALL cou
 - **THEN** the question is refused with 422, saying that its accepted numbers have more than 2,000 digits
 
 ### Requirement: Texts as a keyboard types them
-A text SHALL be accepted as it is stated; as a keyboard types it, with straight apostrophes and quotation marks, a hyphen for a dash or a minus sign, and three dots for an ellipsis; and as a word processor or a phone sets what is typed, with curly apostrophes and quotation marks: an author writes with the one, and a candidate with another. A question SHALL be read back with the answers stated, but for each that one before it accepts.
+A text SHALL be accepted as it is stated; as a keyboard types it, with straight apostrophes and quotation marks, a hyphen for a dash or a minus sign, and three dots for an ellipsis; and as a word processor or a phone sets what is typed, with curly ones. An author writes with the one, and a candidate with another. A question SHALL be read back with the answers stated, but for each that one before it accepts.
 
 #### Scenario: Apostrophe of a word processor
 - **WHEN** an author states `Al-Qur’an` as the one right answer, and a candidate types `Al-Qur'an`
@@ -134,6 +149,28 @@ A text SHALL be accepted as it is stated; as a keyboard types it, with straight 
 #### Scenario: Right answer stated twice
 - **WHEN** an author states the texts "Straße", "STRASSE", and `Al-Qur’an`, and then `Al-Qur'an`, as right answers
 - **THEN** the question is read back with "Straße" and `Al-Qur’an`
+
+### Requirement: Full stop behind a typed text
+A text that ends in a letter or a digit SHALL be accepted with a full stop behind it as well, as a candidate ends a sentence, in each of the ways it is accepted. A text stated with a full stop at its end SHALL NOT be accepted without it.
+
+#### Scenario: Full stop behind an answer
+- **WHEN** an author states `Jakarta` as the one right answer of one question and `Dr.` as that of another, and a candidate types `jakarta.` and `Dr`
+- **THEN** the first answer is right, and the second is wrong
+
+### Requirement: Dashes and apostrophes that look alike
+Every way to accept a text SHALL also count with one of the other dashes, or the minus sign, for each hyphen in it, or for each that stands between spaces. The text as a keyboard types it SHALL count with one of the other marks that look like an apostrophe for each apostrophe in it. A backtick and an acute accent that stand alone SHALL be such marks between two letters only, since code is typed with them. The texts that a question accepts SHALL have 10,000 such ways together at most.
+
+#### Scenario: Hyphen that a telephone types as a dash
+- **WHEN** an author states `anak-anak` as the one right answer, and three candidates type it with an en dash, an em dash, and a hyphen that does not break
+- **THEN** each answer is right, and `anak - anak` is wrong
+
+#### Scenario: Backtick for an apostrophe
+- **WHEN** an author states `Jum'at` as the right answer of one question and `'ls'` as that of another, and a candidate types both with backticks
+- **THEN** the first answer is right, and the second is wrong
+
+#### Scenario: More ways than an item lists
+- **WHEN** an author creates a question of 50 gaps, each of which accepts 20 texts with a hyphen and an apostrophe
+- **THEN** the question is refused with 422, saying that its accepted texts have more than 10,000 ways to write them
 
 ### Requirement: Characters that show nothing
 An accepted text SHALL be kept as a reader sees it, which is how a response is compared with it (`specs/qti/item-processing` "Strings compared as a reader sees them"): with one plain space between two words, none around them, and no character that shows nothing. The ideographic space of Japanese and Chinese is a character of its own, and SHALL be kept.
@@ -355,7 +392,7 @@ A question of the kind `several_answers`, `words`, or `places` SHALL be able to 
 - **THEN** the editor shows it with points for each right option and nothing taken away, and saving it unchanged leaves its scores as they were
 
 ### Requirement: Texts of a question
-The texts of a question and a passage SHALL hold paragraphs, bold, italic, superscript, subscript, lists, tables with header cells, formulas, pictures, sounds, and videos; an option and a statement SHALL hold one line of them without lists, tables, sounds, and videos. Other markup of the QTI HTML subset, and the classes of QTI's shared vocabulary, SHALL be kept as sent. Markup outside it SHALL be refused, naming the text, and nothing SHALL be removed unseen.
+The texts of a question and a passage SHALL hold paragraphs, bold, italic, underlined, raised, and lowered words, lists, tables with header cells, formulas, pictures, sounds, and videos; an option and a statement SHALL hold one line of them without lists, tables, sounds, and videos. Other markup of the QTI HTML subset, and the classes of QTI's shared vocabulary, SHALL be kept as sent. Markup outside it SHALL be refused, naming the text, and nothing SHALL be removed unseen.
 
 #### Scenario: Script in a text
 - **WHEN** a client creates a question whose text holds a `script` element, or a picture with an `onerror` attribute
@@ -364,6 +401,10 @@ The texts of a question and a passage SHALL hold paragraphs, bold, italic, super
 #### Scenario: Quotation in a box
 - **WHEN** a client creates a question whose text holds a `blockquote` with the class `qti-bordered`, and reads it
 - **THEN** the text holds both, and candidates see the quotation in a border
+
+#### Scenario: Underlined words
+- **WHEN** a client creates a question with a word of its text and one of each option in a `span` with the class `qti-underline`, and reads it
+- **THEN** the texts are as sent, and candidates see these words underlined
 
 #### Scenario: Formula
 - **WHEN** an author creates a question whose text holds the formula of a fraction, and a candidate opens it

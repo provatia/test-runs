@@ -22,6 +22,8 @@ export interface Reading extends Written {
   step?: number | undefined;
   /** Whether options begin in its text, which are not read. */
   hasUnread?: boolean;
+  /** Whether it is of a part that asks to match, and no question. */
+  isToMatch?: boolean;
 }
 
 /** Where the first of `lines` from the one at `index` is that `isIt`, if any. */

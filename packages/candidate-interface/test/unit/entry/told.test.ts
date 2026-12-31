@@ -1,3 +1,4 @@
+import type { CandidateEntry } from "@provatia/platform-client";
 import { timeZoneName } from "@provatia/player-components/time-zone";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -78,13 +79,23 @@ test("before the start a candidate reads what each score asks for", () => {
   ]);
 });
 
-/** platform/candidate-interface#Wrong answers that cost points in one part */
-test("before the start a candidate reads where a wrong answer can cost points, and that no answer costs none", () => {
-  const told = (sections: readonly string[], spares: boolean) => {
-    const entry = { ...ENTRY, penalty: { sections, spares_blanks: spares } };
+/**
+ * platform/candidate-interface#Wrong answers that cost points in one part
+ * platform/candidate-interface#Unanswered questions that cost points
+ * platform/candidate-interface#Unanswered questions that may cost points
+ */
+test("before the start a candidate reads where a wrong answer can cost points, and whether no answer can", () => {
+  type Penalty = NonNullable<CandidateEntry["penalty"]>;
+  const told = (
+    sections: readonly string[],
+    noAnswer: Penalty["no_answer"],
+    wrongAnswer: Penalty["wrong_answer"] = "points",
+  ) => {
+    const costs = { wrong_answer: wrongAnswer, no_answer: noAnswer };
+    const entry = { ...ENTRY, penalty: { ...costs, sections } };
     return [allowed(entry, "en")[0], allowed(entry, "id")[0]];
   };
-  expect(told(["Verbal"], true)).toEqual([
+  expect(told(["Verbal"], "nothing")).toEqual([
     [
       "Wrong answers",
       "Can take points away in Verbal. A question left unanswered takes none.",
@@ -94,10 +105,26 @@ test("before the start a candidate reads where a wrong answer can cost points, a
       "Bisa mengurangi poin di Verbal. Soal yang tidak dijawab tidak mengurangi poin.",
     ],
   ]);
-  expect(told([], false)).toEqual([
+  expect(told([], "not_shown", "not_shown")).toEqual([
     ["Wrong answers", "Can take points away."],
     ["Jawaban salah", "Bisa mengurangi poin."],
   ]);
+  expect(told([], "points")).toEqual([
+    [
+      "Wrong answers",
+      "Can take points away. A question left unanswered can take points away too.",
+    ],
+    [
+      "Jawaban salah",
+      "Bisa mengurangi poin. Soal yang tidak dijawab juga bisa mengurangi poin.",
+    ],
+  ]);
+  for (const noAnswer of ["points", "not_shown"] as const) {
+    expect(told([], noAnswer, "nothing")).toEqual([
+      ["Unanswered questions", "Can take points away."],
+      ["Soal tidak dijawab", "Bisa mengurangi poin."],
+    ]);
+  }
 });
 
 test("what the kernel did not tell in time is left out, and a start on another day has its date", () => {
@@ -121,6 +148,21 @@ test("a candidate who starts late reads when everyone stops, and of a time of th
     WORDS.begins,
     WORDS.everyoneStops(`12:30 ${ZONE}`),
   ]);
+});
+
+/** platform/candidate-interface#Time limit of some parts alone */
+test("where some parts have no time limit, a candidate reads how long the others are, and not that their time begins at Start", () => {
+  const entry = { ...ENTRY, limited_parts_seconds: 8_280 };
+  const time = (language: "en" | "id") => allowed(entry, language)[0];
+  expect(time("en")).toEqual([
+    "Time",
+    "138 minutes, and parts without a time limit",
+  ]);
+  expect(time("id")).toEqual([
+    "Waktu",
+    "138 menit, ditambah bagian tanpa batas waktu",
+  ]);
+  expect(aboutTime(entry, "en")).toEqual([WORDS.begins]);
 });
 
 /**
@@ -170,11 +212,11 @@ function ended(entry: typeof ENTRY & object) {
  * platform/candidate-interface#Attempt ended by the candidate
  * platform/candidate-interface#Result told by the institution
  */
-test("after the end a candidate reads from when, at the earliest, the result is there", () => {
+test("after the end a candidate reads that the result comes after the close, and when that is due", () => {
   const words = ATTEMPT_STRINGS.id;
   const closes = `Sabtu, 16 Januari 2027 pukul 17.00 ${ZONA}`;
   expect(whatFollows(ended(ENTRY), "id")).toEqual([
-    words.readLater(false, closes),
+    `Hasil Anda ada di sini setelah dirilis, sesudah ujian ditutup. Penutupannya dijadwalkan ${closes}. Masukkan kode yang sama.`,
     words.mayClose,
   ]);
   const read = "score_responses_and_solutions" as const;
@@ -203,7 +245,7 @@ test("beside a result released at once stands when the solutions are, until they
   const view = { ...ended(entry), result: "awaited" } as const;
   const closes = `Saturday, January 16, 2027 at 17:00 ${ZONE}`;
   expect(whatFollows(view, "en")).toEqual([
-    ATTEMPT_STRINGS.en.solutionsLater(closes),
+    `The solutions are here once the examination has closed, which is due on ${closes}. Enter the same code.`,
   ]);
   const atOnce = { ...entry, solutions_shown: "at_completion" } as const;
   expect(whatFollows({ ...view, entry: atOnce }, "en")).toEqual([]);

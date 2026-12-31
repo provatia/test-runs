@@ -1,9 +1,9 @@
 /**
  * How access codes are handed over: as a link, copied, and as slips, printed
- * and cut, each with whose it is, the examination, the room, the address, the
- * code, and, where the organisation holds photos, the candidate's: of every
- * code of an examination, or of those that entering or moving a candidate has
- * just given.
+ * and cut, each with whose it is, the examination, the room, the groups, the
+ * address, the code, and, where the organisation holds photos, the
+ * candidate's: of every code of an examination, or of those that entering or
+ * moving a candidate has just given.
  */
 import type {
   DisclosedAccessCode,
@@ -155,9 +155,9 @@ export function entryAddress(): string {
 }
 
 /**
- * The slip of `held`: whose it is, the examination, the room, the address, the
- * code, a QR code that opens the address with the code, and the photo. It
- * stays as it is while the photos of the others come.
+ * The slip of `held`: whose it is, the room, the groups, the examination, the
+ * address, the code, a QR code that opens the address with the code, and the
+ * photo. It stays as it is while the photos of the others come.
  */
 const Slip = memo(function Slip({
   held,
@@ -185,28 +185,35 @@ const Slip = memo(function Slip({
   readonly onPhoto: (entry: string, hasCome: boolean) => void;
 }): ReactNode {
   const areaStrings = examinationsStrings.useStrings();
-  const { entryNumbered, slipRoom, slipTimes } = areaStrings.examinations;
+  const { entryNumbered, slipGroups, slipRoom, slipTimes } =
+    areaStrings.examinations;
   const when = printedWindow(opensAt, closesAt, useLanguage());
-  const { entry, reference, room, access_code: code, entry_url: link } = held;
+  const { entry, reference, room, groups = [] } = held;
+  const { access_code: code, entry_url: link } = held;
   return (
     <li>
-      {photo === undefined ? null : (
-        <img
-          className="staff-slip-photo"
-          // Nothing on the screen shows a slip, so that a lazy one is read as
-          // the browser's own menu prints it.
-          loading={isPhotoAwaited ? "eager" : "lazy"}
-          src={photo}
-          alt={areaStrings.invigilation.photo}
-          onLoad={() => onPhoto(entry, true)}
-          onError={() => onPhoto(entry, false)}
-        />
-      )}
-      {draw === undefined ? null : <img src={draw(link)} alt="" />}
+      <span className="staff-slip-images">
+        {photo === undefined ? null : (
+          <img
+            className="staff-slip-photo"
+            // Nothing on the screen shows a slip, so that a lazy one is read
+            // as the browser's own menu prints it.
+            loading={isPhotoAwaited ? "eager" : "lazy"}
+            src={photo}
+            alt={areaStrings.invigilation.photo}
+            onLoad={() => onPhoto(entry, true)}
+            onError={() => onPhoto(entry, false)}
+          />
+        )}
+        {draw === undefined ? null : <img src={draw(link)} alt="" />}
+      </span>
       <div>
         <strong>{holderOf(held, entryNumbered)}</strong>
         {reference === undefined ? null : <span>{reference}</span>}
         {room === null ? null : <span>{slipRoom(room)}</span>}
+        {groups.length === 0 ? null : (
+          <span>{slipGroups(groups.join(", "))}</span>
+        )}
         <span>{title}</span>
         <span>{when.day}</span>
         <strong>{slipTimes(when.from, when.to)}</strong>

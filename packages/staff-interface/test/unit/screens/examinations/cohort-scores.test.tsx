@@ -2,15 +2,19 @@ import type { CohortScore } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { ENGLISH } from "../../../../src/locales/english.ts";
 import { INDONESIAN } from "../../../../src/locales/indonesian.ts";
 import { LocaleContext } from "../../../../src/locales/localization.tsx";
 import { CohortScores } from "../../../../src/screens/examinations/cohort-scores.tsx";
 import {
   answerRequests,
   buttonOf,
+  linkTo,
   press,
+  refused,
   settle,
   showScreen,
+  typeAtOnce,
 } from "../../../support.tsx";
 import { DRAFT, refusal } from "./support.ts";
 
@@ -155,6 +159,54 @@ test.each([
   },
 );
 
+/** platform/staff-interface/examinations#Mean and deviation of the cohort */
+test("the screen says how each standardised score is computed, with the mean and the deviation of its cohort", async () => {
+  answerRequests(() => ({
+    ...DRAFT,
+    state: "closed",
+    results_released: "by_staff",
+    cohort_scores: [
+      standardised("PU_STD"),
+      standardised("PM_STD"),
+      standardised("PK_STD", 50),
+    ],
+    cohort_scoring: {
+      computing: false,
+      last_computation: {
+        ended_at: "2027-01-11T02:00:00Z",
+        bounded: 0,
+        compared: [
+          {
+            target: "PU_STD",
+            candidates: 59,
+            source_mean: 6.389830508474576,
+            source_standard_deviation: 2.603888546864661,
+          },
+          {
+            target: "PM_STD",
+            candidates: 31,
+            source_mean: -0.25,
+            source_standard_deviation: 1.5,
+          },
+          { target: "PK_STD", candidates: 1 },
+        ],
+      },
+    },
+  }));
+  const { host } = showScreen(
+    <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />,
+  );
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll("li")].map(({ textContent }) => textContent),
+    )
+    .toEqual([
+      "PU_STD: Computed as 500 + 100 × (RAW − 6.3898305085) ÷ 2.6038885469. Over 59 candidates, RAW has the mean 6.3898305085 and the standard deviation 2.6038885469.",
+      "PM_STD: Computed as 500 + 100 × (RAW + 0.25) ÷ 1.5. Over 31 candidates, RAW has the mean -0.25 and the standard deviation 1.5.",
+      "PK_STD: Over 1 candidate, RAW does not differ, so the score is the mean of the scale, 50.",
+    ]);
+});
+
 test("an ability is shown with the parameters it reads, and the section it is of", async () => {
   answerRequests(() => ({
     ...DRAFT,
@@ -223,15 +275,18 @@ test("the cohort scores of a closed examination say beside their computation tha
 });
 
 /** platform/staff-interface/examinations#Computed again after the release */
-test("released cohort scores are computed again once the reader has confirmed what may change", async () => {
-  const sent: string[] = [];
+test("released cohort scores are computed again once the reader has said why, and read what may change", async () => {
+  const sent: unknown[] = [];
   answerRequests((path, body) => {
     if (path.endsWith("/release")) {
       return { released: 312 };
     }
     if (path.endsWith("/cohort-scoring")) {
-      sent.push(path);
-      return { computing: true };
+      const asked = JSON.parse(body ?? "{}") as { readonly reason?: string };
+      sent.push(asked);
+      return asked.reason === ""
+        ? refused(422, "invalid_request", ["/reason"])
+        : { computing: true };
     }
     expect(body).toBeUndefined();
     return {
@@ -256,13 +311,54 @@ test("released cohort scores are computed again once the reader has confirmed wh
       }
       return dialog()?.textContent;
     })
-    .toContain("312 results are released.");
+    .toContain(
+      "312 results are released. Their scores and ranks may change, and with them who passes.",
+    );
   expect(sent).toEqual([]);
 
   settle();
   press(buttonOf(dialog() as HTMLElement, WORDS.computeAgain));
+  await expect
+    .poll(() => dialog()?.textContent)
+    .toContain(EXAMINATIONS.results.asking.rules["/reason"]);
+  const field = dialog()?.querySelector("textarea") ?? null;
+  if (field !== null) {
+    typeAtOnce(field, "Two candidates were withdrawn");
+  }
+  settle();
+  press(buttonOf(dialog() as HTMLElement, WORDS.computeAgain));
 
-  await expect.poll(() => sent).toHaveLength(1);
+  await expect
+    .poll(() => sent)
+    .toEqual([{ reason: "" }, { reason: "Two candidates were withdrawn" }]);
+  await expect.poll(dialog).toBeNull();
+});
+
+/** platform/staff-interface/examinations#New scale while an interview is taken back */
+test("a new scale refused for a released result that lacks a score says what to do, and leads to it by name", async () => {
+  answerRequests((path) =>
+    path.endsWith("/cohort-scoring")
+      ? refused(409, "source_missing", [], ["att_2"])
+      : path === "/v1/attempts/att_2/result"
+        ? { name: "Rina Halim" }
+        : {
+            ...DRAFT,
+            state: "closed",
+            cohort_scores: [standardised("PU_STD")],
+          },
+  );
+  const { host } = showScreen(
+    <CohortScores
+      id="exm_1"
+      me={{ ...SCORER, scopes: ["results:read", "results:write"] }}
+    />,
+  );
+  await expect.poll(() => host.textContent).toContain(WORDS.computeAgain);
+  press(buttonOf(host, WORDS.computeAgain));
+  await expect
+    .poll(() => linkTo(host, "/examinations/exm_1/results/att_2"))
+    .toBe("The result of Rina Halim");
+  expect(host.textContent).toContain(ENGLISH.problems.source_missing);
 });
 
 /** platform/staff-interface/examinations#Changed result whose score is refused */
@@ -275,18 +371,86 @@ test("a changed result whose cohort score was refused is told from every result"
     cohort_scores: [standardised("PU_STD")],
     cohort_scoring: {
       computing: false,
-      last_computation: { ended_at: "2027-01-11T02:00:00Z" },
-      refused_since: { code: "score_out_of_range", attempt: "att_1" },
+      last_computation: {
+        ended_at: "2027-01-11T02:00:00Z",
+        bounded: 0,
+        compared: [],
+      },
+      refused_since: { code: "source_missing", attempt: "att_1" },
     },
   }));
   const { host } = showScreen(
     <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />,
   );
-  const said = WORDS.refusedSince(WORDS.refusals.score_out_of_range);
+  const said = WORDS.refusedSince(WORDS.refusals.source_missing);
   await expect.poll(() => host.textContent).toContain(said);
   expect(host.textContent).not.toContain(WORDS.awaited);
   const link = [...host.querySelectorAll("a")].find(
     ({ textContent }) => textContent === WORDS.itsResult,
   );
   expect(link?.getAttribute("href")).toBe("/examinations/exm_1/results/att_1");
+});
+
+/** platform/staff-interface/examinations#Scores beyond what the test allows */
+test("the scores written as the lowest or the highest are counted beside the computation", async () => {
+  const said = async (bounded: number) => {
+    answerRequests(() => ({
+      ...DRAFT,
+      state: "closed",
+      results_released: "by_staff",
+      cohort_scores: [standardised("PU_STD")],
+      cohort_scoring: {
+        computing: false,
+        last_computation: {
+          ended_at: "2027-01-11T02:00:00Z",
+          bounded,
+          compared: [],
+        },
+      },
+    }));
+    const { host } = showScreen(
+      <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />,
+    );
+    await expect.poll(() => host.textContent).toContain(WORDS.lastComputation);
+    return host.textContent;
+  };
+  expect(await said(3)).toContain(
+    "The scores of 3 candidates lay beyond the lowest or the highest that the test allows, and are written as that.",
+  );
+  expect(await said(0)).not.toContain("lay beyond");
+});
+
+/** platform/staff-interface/examinations#Standardised scores of a few */
+test("the screen says how many candidates the scores compare, and that among a few they say little", async () => {
+  const said = async (...counts: readonly number[]) => {
+    answerRequests(() => ({
+      ...DRAFT,
+      state: "closed",
+      results_released: "by_staff",
+      cohort_scores: [standardised("PU_STD"), standardised("PM_STD")],
+      cohort_scoring: {
+        computing: false,
+        last_computation: {
+          ended_at: "2027-01-11T02:00:00Z",
+          bounded: 0,
+          compared: counts.map((candidates, index) => ({
+            target: `PART_${String(index)}`,
+            candidates,
+          })),
+        },
+      },
+    }));
+    const { host } = showScreen(
+      <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />,
+    );
+    await expect.poll(() => host.textContent).toContain(WORDS.lastComputation);
+    return host.textContent;
+  };
+  expect(await said(25, 25)).toContain(
+    `Standardised scores compare 25 candidates. ${WORDS.comparesFew(30)}`,
+  );
+  expect(await said(30, 312)).toContain(
+    "Standardised scores compare from 30 to 312 candidates",
+  );
+  expect(await said(30, 0)).not.toContain(WORDS.comparesFew(30));
 });

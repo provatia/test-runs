@@ -46,6 +46,7 @@ use crate::examinations::entries::{self, AdmittedAttempt, Choice, counts};
 use crate::examinations::offered_test::described_scoring;
 use crate::examinations::{Examination, held_back};
 use crate::id::{AttemptId, EntryId, ExaminationId, ItemId, OrganizationId, RescoringId};
+use crate::records::StaffActor;
 use crate::state::ApiState;
 
 /// The outcome of a test that every list of results shows as its score.
@@ -55,14 +56,17 @@ const SCORE: &str = "SCORE";
 /// result, in order: its `SCORE`, if it declares one, and each that its
 /// candidates read.
 fn scores_of(described: &ContentDescription) -> Vec<(&str, Option<String>)> {
-    let score = described.outcome(SCORE).map(|_| (SCORE, None));
     let read = outcomes_for_candidates(described);
+    let label_of = |identifier: &str| {
+        let (_, label) = read.iter().find(|(read, _)| read.as_str() == identifier)?;
+        Some(label.clone())
+    };
+    let score = described
+        .outcome(SCORE)
+        .map(|_| (SCORE, label_of(SCORE).flatten()));
     let others = described.outcomes.iter().filter_map(|outcome| {
         let identifier = outcome.identifier.as_str();
-        let (_, label) = read
-            .iter()
-            .find(|(read, _)| read.as_str() == identifier && identifier != SCORE)?;
-        Some((identifier, label.clone()))
+        (identifier != SCORE).then_some((identifier, label_of(identifier)?))
     });
     score.into_iter().chain(others).collect()
 }
@@ -74,6 +78,19 @@ pub(crate) fn score_identifiers(described: &ContentDescription) -> Vec<String> {
         .into_iter()
         .map(|(identifier, _)| identifier.to_owned())
         .collect()
+}
+
+/// The numeric outcomes that the kernel holds of the result of `attempt`, a row
+/// of `entry_attempts`, by the mark it has while another is on its way, as they
+/// are compared: while a cohort score of its `entry` is due, all but the cohort
+/// scores of the `examination`, which the kernel holds as they were.
+macro_rules! held_outcomes {
+    () => {
+        "CASE WHEN entry.cohort_scores_due_at IS NULL THEN attempt.numeric_outcomes
+              ELSE attempt.numeric_outcomes - ARRAY(
+                  SELECT score ->> 'target'
+                  FROM jsonb_array_elements(examination.cohort_scores) AS score) END"
+    };
 }
 
 /// Copies what the results of `examination`, of the organisation
@@ -110,27 +127,35 @@ pub(super) async fn begin(
     }
     ranks::update_due(transaction, examination).await?;
     delete_held(transaction, examination).await?;
-    // Neither a result that awaits a mark nor one whose processing stopped
-    // holds a score that rests on it. The rescoring may give the second the
-    // others; what the first gets of them comes from a mark.
+    // What a result does not hold here it gets by the rescoring where its
+    // processing stopped, or its cohort score is being computed, and by
+    // somebody's score where it awaits one. One that is cancelled gets no
+    // cohort score, and one that does not count has no rank, whatever the
+    // rescoring does.
     sqlx::query(concat!(
         "INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id,
-                                               entry_id, numeric_outcomes, awaited_mark, rank)
+                                               entry_id, numeric_outcomes, awaited_score,
+                                               counted, rank)
          SELECT attempt.organization_id, entry.examination_id, attempt.attempt_id,
-                attempt.entry_id,
-                CASE WHEN ",
+                attempt.entry_id, ",
+        held_outcomes!(),
+        ",
+                NOT attempt.processing_stopped
+                AND (attempt.finalized_at IS NULL
+                     OR entry.cohort_scores_due_at IS NOT NULL
+                        AND (entry.cohort_scores_due_at = 'infinity'
+                             OR attempt.chosen IS NOT DISTINCT FROM 'cancelled')),
+                ",
         counts!("attempt"),
-        " THEN attempt.numeric_outcomes END,
-                attempt.finalized_at IS NULL AND NOT attempt.processing_stopped, ranked.rank
-         FROM entries AS entry
+        ", ranked.rank
+         FROM examinations AS examination
+         JOIN entries AS entry USING (organization_id, examination_id)
          JOIN entry_attempts AS attempt USING (organization_id, entry_id)
          LEFT JOIN entry_ranks AS ranked
                 ON ranked.organization_id = attempt.organization_id
                AND ranked.entry_id = attempt.entry_id
                AND ranked.attempt_id = attempt.attempt_id
-         WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn' AND (",
-        counts!("attempt"),
-        " OR attempt.processing_stopped)"
+         WHERE examination.examination_id = $1 AND entry.state <> 'withdrawn'"
     ))
     .bind(examination)
     .execute(transaction)
@@ -185,6 +210,16 @@ pub(super) async fn end_held_back(
     Ok(())
 }
 
+/// What became of a pass between `scores_before` and `scores_after`: -1 where
+/// the result does not pass the test any more, 1 where it now does, and 0. It is
+/// the outcome that the interfaces call "Passed", a truth value kept as 0 or 1.
+macro_rules! pass_gained {
+    () => {
+        "(coalesce((scores_after -> 'PASS')::numeric = 1, false)::integer
+          - coalesce((scores_before -> 'PASS')::numeric = 1, false)::integer)"
+    };
+}
+
 /// Compares the results of `examination`, whose ranks `transaction` has
 /// computed, and keeps what differs in the place of what the rescoring before
 /// changed. It waits while no result counts, as by a further rescoring, or by
@@ -221,63 +256,20 @@ async fn compare(
             .await?;
         return Ok(());
     }
-    sqlx::query("DELETE FROM rescoring_changes WHERE examination_id = $1")
-        .bind(examination)
-        .execute(&mut *transaction)
-        .await?;
-    // A float that stands for the same decimal is the same score, as
-    // `decimals::settled` has it. The difference with a missing rank or score
-    // is NULL, which stands first in a descending order. Of an entry ranked by
-    // another attempt since, no rank is said to have gone.
-    let (scores, ranks): (i64, i64) = sqlx::query_as(concat!(
-        "WITH compared AS (
-             SELECT held.attempt_id, held.entry_id,
-                    (SELECT jsonb_object_agg(key, round(value::numeric, 8))
-                     FROM jsonb_each(held.numeric_outcomes) WHERE key = ANY($2)) AS scores_before,
-                    (SELECT jsonb_object_agg(key, round(value::numeric, 8))
-                     FROM jsonb_each(attempt.numeric_outcomes)
-                     WHERE key = ANY($2)
-                       AND (NOT held.awaited_mark OR held.numeric_outcomes ? key) AND ",
-        counts!("attempt"),
-        ") AS scores_after,
-                    CASE WHEN coalesce(ranked.attempt_id, held.attempt_id) = held.attempt_id
-                         THEN held.rank END AS rank_before,
-                    CASE WHEN ranked.attempt_id = held.attempt_id AND NOT held.awaited_mark
-                         THEN ranked.rank END AS rank_after
-             FROM results_before_rescoring AS held
-             JOIN entry_attempts AS attempt USING (organization_id, entry_id, attempt_id)
-             LEFT JOIN entry_ranks AS ranked USING (organization_id, entry_id)
-             WHERE held.examination_id = $1),
-         changed AS (
-             INSERT INTO rescoring_changes (organization_id, examination_id, position, attempt_id,
-                                            entry_id, scores_before, scores_after, rank_before,
-                                            rank_after)
-             SELECT provatia_current_organization(), $1,
-                    row_number() OVER (
-                        ORDER BY rank_before - rank_after DESC,
-                                 (scores_after -> 'SCORE')::numeric
-                                 - (scores_before -> 'SCORE')::numeric DESC,
-                                 attempt_id),
-                    attempt_id, entry_id, scores_before, scores_after, rank_before, rank_after
-             FROM compared
-             WHERE (scores_before, rank_before) IS DISTINCT FROM (scores_after, rank_after)
-             RETURNING scores_before IS DISTINCT FROM scores_after AS score,
-                       rank_before IS DISTINCT FROM rank_after AS rank)
-         SELECT count(*) FILTER (WHERE score), count(*) FILTER (WHERE rank) FROM changed"
-    ))
-    .bind(examination)
-    .bind(outcomes)
-    .fetch_one(&mut *transaction)
-    .await?;
+    let (scores, ranks, lost, gained) =
+        replace_changes(transaction, examination, &outcomes).await?;
     sqlx::query(
         "UPDATE rescoring_comparisons
-         SET ended_at = now(), scores_changed = $2, ranks_changed = $3, to_compare = NULL,
-             held_for = CASE WHEN $4 THEN held_for ELSE '{}' END
+         SET ended_at = now(), scores_changed = $2, ranks_changed = $3, passes_lost = $4,
+             passes_gained = $5, no_longer_listed = 0, to_compare = NULL,
+             held_for = CASE WHEN $6 THEN held_for ELSE '{}' END
          WHERE examination_id = $1",
     )
     .bind(examination)
     .bind(i32::try_from(scores).unwrap_or(i32::MAX))
     .bind(i32::try_from(ranks).unwrap_or(i32::MAX))
+    .bind(i32::try_from(lost).unwrap_or(i32::MAX))
+    .bind(i32::try_from(gained).unwrap_or(i32::MAX))
     .bind(is_held)
     .execute(&mut *transaction)
     .await?;
@@ -285,6 +277,89 @@ async fn compare(
         delete_held(transaction, examination).await?;
     }
     Ok(())
+}
+
+/// Puts what differs of the results of `examination` in the place of what the
+/// rescoring before changed, by the values of `outcomes` and the ranks. Returns
+/// how many scores and how many ranks differ, how many results do not pass the
+/// test any more, and how many now do.
+async fn replace_changes(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    outcomes: &[String],
+) -> Result<(i64, i64, i64, i64), sqlx::Error> {
+    sqlx::query("DELETE FROM rescoring_changes WHERE examination_id = $1")
+        .bind(examination)
+        .execute(&mut *transaction)
+        .await?;
+    // A float that stands for the same decimal is the same score, as
+    // `decimals::settled` has it. The difference with a missing rank or score
+    // is NULL, which stands first in a descending order. Where a result that
+    // the kernel holds as final does not count, as while its mark is being
+    // changed, that is not the rescoring's doing: neither its rank nor a cohort
+    // score that is due is said to have gone. No more is the rank of an entry
+    // that is ranked by another attempt since, or by a result that did not
+    // count before.
+    sqlx::query_as(concat!(
+        "WITH compared AS (
+             SELECT held.attempt_id, held.entry_id,
+                    (SELECT jsonb_object_agg(key, round(value::numeric, 8))
+                     FROM jsonb_each(held.numeric_outcomes)
+                     WHERE key = ANY($2)
+                       AND (attempt.finalized_at IS NOT NULL AND attempt.numeric_outcomes ? key
+                            AND NOT coalesce(stands.numeric_outcomes ? key, false)) IS NOT TRUE
+                    ) AS scores_before,
+                    (SELECT jsonb_object_agg(key, round(value::numeric, 8))
+                     FROM jsonb_each(stands.numeric_outcomes)
+                     WHERE key = ANY($2)
+                       AND (NOT held.awaited_score OR held.numeric_outcomes ? key)) AS scores_after,
+                    CASE WHEN stands.is_ranked
+                              AND coalesce(ranked.attempt_id, held.attempt_id) = held.attempt_id
+                         THEN held.rank END AS rank_before,
+                    CASE WHEN stands.is_ranked AND ranked.attempt_id = held.attempt_id
+                         THEN ranked.rank END AS rank_after
+             FROM results_before_rescoring AS held
+             JOIN entry_attempts AS attempt USING (organization_id, entry_id, attempt_id)
+             JOIN entries AS entry USING (organization_id, examination_id, entry_id)
+             JOIN examinations AS examination USING (organization_id, examination_id)
+             LEFT JOIN entry_ranks AS ranked USING (organization_id, entry_id)
+             CROSS JOIN LATERAL (
+                 SELECT ",
+        held_outcomes!(),
+        ", held.counted AND NOT held.awaited_score AND (attempt.finalized_at IS NULL OR ",
+        counts!("attempt"),
+        ")) AS stands (numeric_outcomes, is_ranked)
+             WHERE held.examination_id = $1),
+         changed AS (
+             INSERT INTO rescoring_changes (organization_id, examination_id, position, attempt_id,
+                                            entry_id, scores_before, scores_after, rank_before,
+                                            rank_after)
+             SELECT provatia_current_organization(), $1,
+                    row_number() OVER (
+                        ORDER BY abs(",
+        pass_gained!(),
+        ") DESC, ",
+        pass_gained!(),
+        ",
+                                 rank_before - rank_after DESC,
+                                 (scores_after -> 'SCORE')::numeric
+                                 - (scores_before -> 'SCORE')::numeric DESC,
+                                 attempt_id),
+                    attempt_id, entry_id, scores_before, scores_after, rank_before, rank_after
+             FROM compared
+             WHERE (scores_before, rank_before) IS DISTINCT FROM (scores_after, rank_after)
+             RETURNING scores_before IS DISTINCT FROM scores_after AS score,
+                       rank_before IS DISTINCT FROM rank_after AS rank, ",
+        pass_gained!(),
+        " AS pass)
+         SELECT count(*) FILTER (WHERE score), count(*) FILTER (WHERE rank),
+                count(*) FILTER (WHERE pass = -1), count(*) FILTER (WHERE pass = 1)
+         FROM changed"
+    ))
+    .bind(examination)
+    .bind(outcomes)
+    .fetch_one(transaction)
+    .await
 }
 
 /// Deletes what was copied of the results of `examination`.
@@ -312,8 +387,14 @@ pub(crate) async fn delete_by_entry(
     entries: &[EntryId],
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "WITH held AS (DELETE FROM results_before_rescoring WHERE entry_id = ANY($1))
-         DELETE FROM rescoring_changes WHERE entry_id = ANY($1)",
+        "WITH held AS (DELETE FROM results_before_rescoring WHERE entry_id = ANY($1)),
+              gone AS (DELETE FROM rescoring_changes WHERE entry_id = ANY($1)
+                       RETURNING examination_id)
+         UPDATE rescoring_comparisons AS comparison
+         SET no_longer_listed = no_longer_listed + changes
+         FROM (SELECT examination_id, count(*) AS changes FROM gone GROUP BY examination_id)
+              AS leaving
+         WHERE comparison.examination_id = leaving.examination_id",
     )
     .bind(entries)
     .execute(transaction)
@@ -355,9 +436,20 @@ pub(crate) struct EndedRescoring {
     /// for: the value of `SCORE`, or of an outcome candidates read.
     #[schema(minimum = 0)]
     scores_changed: i32,
-    /// How many entries had another rank, or one more or no more.
+    /// How many entries had another rank, or got or lost one.
     #[schema(minimum = 0)]
     ranks_changed: i32,
+    /// How many results passed the test when it was asked for and not at the
+    /// end: the value of `PASS`, where candidates read it.
+    #[schema(minimum = 0)]
+    passes_lost: i32,
+    /// How many passed at the end and not when it was asked for.
+    #[schema(minimum = 0)]
+    passes_gained: i32,
+    /// How many of the results counted here are no longer listed with what
+    /// changed, their entry withdrawn or their candidate erased since.
+    #[schema(minimum = 0)]
+    no_longer_listed: i32,
 }
 
 /// What an examination was rescored with: a version of an item or of its test,
@@ -375,19 +467,14 @@ struct RescoredWith {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1)]
     version: Option<u32>,
-    /// Why the item was annulled, as who annulled it wrote it; absent for a
-    /// version.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    reason: Option<String>,
+    /// Why, as who asked for it wrote it.
+    reason: String,
     /// When it was asked for.
     #[serde(with = "time::serde::rfc3339")]
     asked_at: OffsetDateTime,
-    /// The name of the staff member who asked for it; absent when a platform
-    /// credential did, and once the staff member is removed.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    asked_by: Option<String>,
+    /// The staff member or the platform credential that asked for it.
+    #[schema(value_type = String)]
+    asked_by: StaffActor,
 }
 
 /// A rescoring that ended, with what it changed and who asked for it, as the
@@ -397,11 +484,15 @@ struct EndedRow {
     ended_at: OffsetDateTime,
     scores_changed: i32,
     ranks_changed: i32,
+    passes_lost: i32,
+    passes_gained: i32,
+    no_longer_listed: i32,
     content_id: String,
     version: Option<i32>,
-    reason: Option<String>,
+    reason: String,
     asked_at: OffsetDateTime,
-    display_name: Option<String>,
+    #[sqlx(flatten)]
+    asked_by: StaffActor,
 }
 
 /// The last rescoring of `examination`, of `organization`, that ended, once
@@ -420,13 +511,12 @@ pub(crate) async fn load_ended(
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let rows: Vec<EndedRow> = sqlx::query_as(
         "SELECT comparison.ended_at, comparison.scores_changed, comparison.ranks_changed,
-                asked.content_id, asked.version, asked.reason, asked.asked_at, member.display_name
+                comparison.passes_lost, comparison.passes_gained, comparison.no_longer_listed,
+                asked.content_id, asked.version, asked.reason, asked.asked_at, asked.actor,
+                asked.actor_id
          FROM rescoring_comparisons AS comparison
          JOIN rescorings AS asked ON asked.organization_id = comparison.organization_id
                                  AND asked.rescoring_id = ANY (comparison.rescorings)
-         LEFT JOIN staff_members AS member
-                ON member.organization_id = asked.organization_id
-               AND member.staff_member_id = asked.actor_id AND asked.actor = 'staff_member'
          WHERE comparison.examination_id = $1 AND comparison.ended_at IS NOT NULL
            AND comparison.to_compare IS NULL
          ORDER BY asked.asked_at, asked.rescoring_id",
@@ -446,6 +536,9 @@ pub(crate) async fn load_ended(
                 ended_at: row.ended_at,
                 scores_changed: row.scores_changed,
                 ranks_changed: row.ranks_changed,
+                passes_lost: row.passes_lost,
+                passes_gained: row.passes_gained,
+                no_longer_listed: row.no_longer_listed,
             })
             .rescored_with
             .push(with);
@@ -492,7 +585,7 @@ impl RescoredWith {
             version,
             reason: row.reason.clone(),
             asked_at: row.asked_at,
-            asked_by: row.display_name.clone(),
+            asked_by: row.asked_by,
         })
     }
 }
@@ -525,6 +618,11 @@ pub(crate) struct RescoringChange {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     rank: Option<RankChange>,
+    /// Whether the assessment platform holds another of these scores now, or
+    /// another rank where it is given, than after the rescoring. While the
+    /// examination is rescored or its cohort scores are computed, no result
+    /// has a score, and this says it of each score taken in so far.
+    changed_since: bool,
 }
 
 /// The rank of an entry before and after a rescoring.
@@ -555,6 +653,7 @@ struct ChangeRow {
     scores_after: Option<Scores>,
     rank_before: Option<i32>,
     rank_after: Option<i32>,
+    changed_since: bool,
 }
 
 impl ChangeRow {
@@ -590,6 +689,7 @@ impl ChangeRow {
                 before: self.rank_before,
                 after: self.rank_after,
             }),
+            changed_since: self.changed_since,
         }
     }
 }
@@ -616,14 +716,17 @@ fn in_binding(value: f64, base_type: Option<BaseType>) -> Value {
     summary = "List what the last rescoring changed",
     description = "Each result of a published or closed examination whose score, or by which the rank of its entry, \
                    was not at the end of the rescoring that ended last what it was when it was asked for, a page at a \
-                   time, from the rank that rose most to the one that fell most, first of all those that got or lost \
-                   a score or a rank. Each has its scores and its rank before and after. A mark corrected while \
-                   the rescoring ran is among the changes. Rescorings of which one was asked for before another had \
-                   ended, or before the cohort scores were computed after it, are compared as one. The list is \
-                   empty before a rescoring has ended, and once a program that is not the assessment platform has \
-                   the kernel rescore the delivery; while the results await their cohort scores after one, it is \
-                   that of the rescoring before. An entry withdrawn since, and one whose candidate is erased, are \
-                   left out.",
+                   time, first those that passed the test, as `PASS` has it, and do not any more, and then those that \
+                   pass now and did not. Within each, and after them, come first those without a rank before or \
+                   after, of which those without a `SCORE` before or after lead, and then from the greatest rise in \
+                   rank to the greatest fall. Each has its scores and its \
+                   rank before and after. A mark corrected while the rescoring ran is among the changes, and a result \
+                   whose corrected mark was not settled at the end is compared by the mark it had. Rescorings of which \
+                   one was asked for before another had ended, or before the cohort scores were computed after it, are \
+                   compared as one. The list is empty before a rescoring has ended, and once a program that is not the \
+                   assessment platform has the kernel rescore the delivery; while the results await their cohort \
+                   scores after one, it is that of the rescoring before. An entry withdrawn since, and one whose \
+                   candidate is erased, are left out.",
     params(("examination" = ExaminationId, Path, description = "The examination"), PageQuery),
     responses(
         (status = 200, description = "A page of the changes", body = Page<RescoringChange>),
@@ -671,16 +774,34 @@ async fn list_page(
     examination: ExaminationId,
     page: PageRequest,
 ) -> Result<Vec<ChangeRow>, sqlx::Error> {
-    sqlx::query_as(
+    sqlx::query_as(concat!(
         "SELECT change.position, change.entry_id, record.name, record.reference,
                 change.attempt_id, change.scores_before, change.scores_after, change.rank_before,
-                change.rank_after
+                change.rank_after,
+                EXISTS (SELECT
+                        FROM jsonb_object_keys(coalesce(change.scores_before, '{}')
+                                               || coalesce(change.scores_after, '{}')) AS score
+                        WHERE round((stands.numeric_outcomes ->> score)::numeric, 8)
+                              IS DISTINCT FROM (change.scores_after ->> score)::numeric)
+                OR change.rank_before IS DISTINCT FROM change.rank_after
+                   AND ranked.rank IS DISTINCT FROM change.rank_after AS changed_since
          FROM rescoring_changes AS change
-         JOIN entries AS entry USING (organization_id, entry_id)
+         JOIN examinations AS examination USING (organization_id, examination_id)
+         JOIN entries AS entry USING (organization_id, examination_id, entry_id)
          JOIN candidate_records AS record USING (organization_id, candidate_record_id)
+         LEFT JOIN entry_attempts AS attempt
+                ON attempt.organization_id = change.organization_id
+               AND attempt.attempt_id = change.attempt_id
+         LEFT JOIN entry_ranks AS ranked
+                ON ranked.organization_id = change.organization_id
+               AND ranked.entry_id = change.entry_id
+               AND ranked.attempt_id = change.attempt_id
+         CROSS JOIN LATERAL (SELECT ",
+        held_outcomes!(),
+        ") AS stands (numeric_outcomes)
          WHERE change.examination_id = $1 AND change.position > $2
          ORDER BY change.position LIMIT $3",
-    )
+    ))
     .bind(examination)
     .bind(page.after_sequence().unwrap_or_default())
     .bind(page.rows_to_fetch())

@@ -86,7 +86,7 @@ pub(crate) async fn as_candidate(
 
 /// The events of the organisation of `published` of the type `kind`, as
 /// `session` reads them.
-async fn events_of(published: &Published, session: &str, kind: &str) -> Vec<Value> {
+pub(crate) async fn events_of(published: &Published, session: &str, kind: &str) -> Vec<Value> {
     let events = published.instance.read("/v1/events", session).await;
     events["data"]
         .as_array()
@@ -331,6 +331,7 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
             "not_final": 0,
             "released": 0,
             "results": 2,
+            "to_rank": 0,
             "not_rescored": 0,
             "keys_to_check": [],
             // By then the answers may be counted or not.

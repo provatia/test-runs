@@ -88,10 +88,11 @@ impl SuspendAttempt {
     operation_id = "suspend_attempt",
     tag = "attempts",
     summary = "Suspend an attempt",
-    description = "Suspends the attempt in progress: its time stops, and it refuses every request of the candidate \
-                   but reading its state until it is resumed. The suspension of an attempt on its candidate's \
-                   break ends the break, and the candidate waits for a client to resume the attempt. A request \
-                   may send no body, or give the reason of the suspension.",
+    description = "Suspends the attempt in progress: its time stops, and until it is resumed it refuses every \
+                   request of the candidate but reading its state and, for 90 seconds, a change that they made to \
+                   an item before, such as a save. The suspension of an attempt on its candidate's break ends the \
+                   break, and the candidate waits for a client to resume the attempt. A request may send no body, \
+                   or give the reason of the suspension.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),

@@ -750,6 +750,60 @@ test("the record parts who did something from what it was done to, and a close f
   expect(ended).toBeGreaterThan(closed);
 });
 
+/**
+ * platform/staff-interface/invigilation#Objection to a score from elsewhere
+ * platform/staff-interface/invigilation#Score that came from another examination
+ */
+test("a change of additional time stands in the record with the time before it, and each score given with its reason", async () => {
+  const happened = {
+    occurred_at: "2027-01-10T09:18:00Z",
+    actor: "candidate",
+  };
+  const changed = {
+    ...happened,
+    type: "entry.additional_time_set",
+    unit: "mechanics",
+  };
+  const given = { ...happened, type: "entry.score_given", outcome: "SKD" };
+  answerRequests(() => ({
+    entry: "ent_1",
+    happenings: [
+      { ...changed, seconds: 3600 },
+      { ...changed, seconds: 600, former_seconds: 3600 },
+      { ...changed, former_seconds: 600 },
+      { ...given, score: 350.25 },
+      { ...given, stated_reason: "Mistyped" },
+      { ...given, score: 398, taken_along_from: "TKA, day 1" },
+    ],
+  }));
+  function Record() {
+    return (
+      <EntryRecordSection
+        loaded={useLoaded<EntryRecord>("/record")}
+        unitName={(unit) => unit}
+      />
+    );
+  }
+  const { host } = showScreen(<Record />);
+  const said = () =>
+    [...host.querySelectorAll(".provatia-row-note")].map(
+      ({ textContent }) => textContent,
+    );
+  const { candidate } = ENGLISH.actors;
+  await expect
+    .poll(said)
+    .toEqual([
+      `${candidate}, SKD, 398, taken along from TKA, day 1`,
+      `${candidate}, SKD, noneMistyped`,
+      `${candidate}, SKD, 350.25`,
+      `${candidate}, mechanics, none, instead of 10 minutes`,
+      `${candidate}, mechanics, 10 minutes, instead of 1 hour`,
+      `${candidate}, mechanics, 1 hour`,
+    ]);
+  expect(host.textContent).toContain("Additional time changed");
+  expect(host.textContent).toContain("Given a score from outside the test");
+});
+
 /** platform/staff-interface/invigilation#Candidate withdrawn before the examination */
 test("the report counts who was withdrawn before they began neither among who took it nor who did not", async () => {
   const attempt = {

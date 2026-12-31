@@ -53,7 +53,8 @@ export function useAttempts<Value extends ResultsOfEntry>(
 
 /**
  * The score `shown` among `outcomes`, the total unless another is asked for,
- * with its maximum where one is declared; nothing where the test has none.
+ * by the name candidates read it by, if they do, with its maximum where one is
+ * declared; nothing where the test has none.
  */
 export function shownScore(
   outcomes: readonly TestOutcome[],
@@ -69,10 +70,11 @@ export function shownScore(
   const words = strings.results;
   const value = outcome.value && numberOf(outcome.value);
   if (value === undefined) {
-    return words.score(words.noValue);
+    return words.score(words.noValue, outcome.label);
   }
   return words.score(
     inItsRange(number.format(value), outcome, language, words),
+    outcome.label,
   );
 }
 
@@ -129,6 +131,7 @@ export function AttemptRow({
   const words = areaStrings.results;
   const language = useLanguage();
   const { number, status, outcomes, sections_cut_short: cutShort } = attempt;
+  const rank = entry.rank?.attempt === attempt.attempt ? entry.rank : undefined;
   return (
     <Row
       title={
@@ -160,17 +163,20 @@ export function AttemptRow({
           ...(attempt.terminated ? [words.isTerminated] : []),
           ...(attempt.not_rescored ? [words.isNotRescored] : []),
           ...(entry.released_at === undefined ? [] : [words.isReleased]),
-          ...(entry.rank?.attempt === attempt.attempt
-            ? [words.rankOf(entry.rank.rank, entry.rank.ranked)]
-            : []),
-          ...(entry.rank?.attempt === attempt.attempt && entry.rank.cut
-            ? [
-                words.cutOf(
-                  entry.rank.cut.within,
-                  entry.rank.cut.entries_within,
+          ...(rank === undefined
+            ? []
+            : [
+                (rank.final ? words.rankOf : words.rankSoFar)(
+                  rank.rank,
+                  rank.ranked,
                 ),
-              ]
-            : []),
+              ]),
+          ...(rank?.cut === undefined
+            ? []
+            : [words.cutOf(rank.cut.within, rank.cut.entries_within)]),
+          ...(rank?.changed_at === undefined
+            ? []
+            : [words.rankChanged(shownMoment(rank.changed_at, language))]),
         ].join(", ")}
       </p>
       {/* A report names no attempt: the entry's first row lists them. */}

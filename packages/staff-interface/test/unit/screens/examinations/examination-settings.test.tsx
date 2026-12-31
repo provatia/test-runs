@@ -29,7 +29,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { COORDINATOR, DRAFT, refusal, roomWith } from "./support.ts";
+import { COORDINATOR, DRAFT, READ_ONCE, refusal, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -778,7 +778,11 @@ test("a draft is published once its page says whether its test shows the solutio
   const publish = WORDS.publish(DRAFT.entries);
   const page = (examination: ExaminationInFull) =>
     showScreen(
-      <Publication examination={examination} onPublished={() => undefined} />,
+      <Publication
+        examination={examination}
+        read={READ_ONCE}
+        onPublished={() => undefined}
+      />,
     ).host;
   const reading = heldAnswer();
   const asked = answerRequests(() => reading.answer);
@@ -807,7 +811,11 @@ test("a draft whose candidates see no solutions, or whose test is not read, is p
   );
   const page = (examination: ExaminationInFull) =>
     showScreen(
-      <Publication examination={examination} onPublished={() => undefined} />,
+      <Publication
+        examination={examination}
+        read={READ_ONCE}
+        onPublished={() => undefined}
+      />,
     ).host;
   await shownButton(page({ ...DRAFT, candidates_read: "score" }), publish);
   expect(asked()).toEqual([]);
@@ -855,12 +863,59 @@ test("what candidates read, the rank, and the cohort scores stay once a result i
   expect(text).toContain(
     `${WORDS.candidatesRead}${WORDS.reads.score_responses_and_solutions}${WORDS.fixedByRelease}`,
   );
-  expect(text).toContain(`${WORDS.rankInOrder}SCORE${WORDS.fixedByRelease}`);
+  expect(text).toContain(
+    `${WORDS.rankInOrder}SCORE${WORDS.rankNotShown}${WORDS.noCut}${WORDS.fixedByRelease}`,
+  );
   expect(text).not.toContain(WORDS.changeCohortScores);
   expect(
     [...host.querySelectorAll("label")].map(({ textContent }) => textContent),
   ).not.toContain(WORDS.candidatesRead);
   expect(() => buttonOf(host, WORDS.removeRankOutcome("SCORE"))).toThrow();
+});
+
+/** platform/staff-interface/examinations#Settings after the first release */
+test("the cut of a rank, and that candidates see their rank, stay to be read once a result is released", async () => {
+  const cut = { places: 5, multiple: 1.5, label: "1.5 × 5 posts" };
+  const settled = async (of: object) => {
+    const host = await settingsShown(["examinations:write", "content:read"], {
+      ...DRAFT,
+      state: "closed",
+      rank: {
+        outcomes: ["SCORE"],
+        shown_to_candidates: true,
+        cut: { ...cut, ...of },
+      },
+      first_released_at: "2027-01-11T12:05:00Z",
+    });
+    const list = [...host.querySelectorAll("ul")].find(
+      (each) => each.ariaLabel === WORDS.rank,
+    );
+    return [...(list?.children ?? [])].map(({ textContent }) => textContent);
+  };
+  const facts = [
+    WORDS.rankShown,
+    `${WORDS.cutPlaces}: 5`,
+    `${WORDS.cutMultiple}: 1.5`,
+    `${WORDS.cutLabel}: 1.5 × 5 posts`,
+  ];
+
+  expect(await settled({})).toEqual(facts);
+  expect(await settled({ eligible: "PASS" })).toEqual([
+    ...facts,
+    `${WORDS.cutEligible}: PASS`,
+  ]);
+});
+
+/** platform/staff-interface/examinations#Close before the first release */
+test("the settings say what can be changed until the first release, and no longer after it", async () => {
+  const text = async (members: object) => {
+    const closed = { ...DRAFT, state: "closed" as const, ...members };
+    return (await settingsShown(["examinations:write"], closed)).textContent;
+  };
+
+  expect(await text({})).toContain(WORDS.changePurpose);
+  const released = { first_released_at: "2027-01-11T12:05:00Z" };
+  expect(await text(released)).not.toContain(WORDS.changePurpose);
 });
 
 /** platform/staff-interface/results#Make-up of an examination with a standardised score */
@@ -996,6 +1051,29 @@ test("a score chosen for the rank and not added holds the settings back and says
     .toEqual([{ rank: { outcomes: ["S2"], shown_to_candidates: false } }]);
 });
 
+/** platform/staff-interface/examinations#Cut beside a pass mark */
+test("a cut that counts any result says that who did not pass can be within it, until those who passed are chosen", async () => {
+  await settingsShown(
+    ["examinations:write"],
+    { ...DRAFT, rank: { outcomes: ["SCORE"], shown_to_candidates: false } },
+    {
+      ...SIMAK,
+      outcomes: [
+        { identifier: "SCORE", cardinality: "single", base_type: "float" },
+        { identifier: "PASS", cardinality: "single", base_type: "boolean" },
+      ],
+    },
+  );
+  await userEvent.click(page.getByRole("checkbox", { name: WORDS.cut }));
+  const counted = page.getByRole("combobox", { name: WORDS.cutEligible });
+  await expect
+    .element(counted)
+    .toHaveAccessibleDescription(WORDS.cutOfAnyResult);
+
+  await userEvent.selectOptions(counted, ENGLISH.scores.passed);
+  await expect.element(counted).not.toHaveAccessibleDescription();
+});
+
 test("the settings stand in groups in the order in which they act on a candidate", async () => {
   const host = await settingsShown([
     "examinations:write",
@@ -1051,55 +1129,35 @@ test("another version of the test leaves the settings as they stand until it is 
 });
 
 /** platform/staff-interface/examinations#Settings shown whole */
-test.for([
-  [
-    "of an examination",
-    <ChangeExamination key="" id="exm_1" scopes={["examinations:write"]} />,
-  ],
-  [
-    "of a new one like it",
-    <NewExamination
-      onMeChanged={() => undefined}
-      key=""
-      scopes={["examinations:write"]}
-    />,
-  ],
-] as const)(
-  "the settings %s are shown once the version it offers is read, and with what depends on it",
-  async ([, screen]) => {
-    window.history.replaceState(null, "", "/examinations/new?like=exm_1");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    onTestFinished(() => {
-      vi.useRealTimers();
-      window.history.replaceState(null, "", "/");
-    });
-    const outline = heldAnswer();
-    const reads = answerRequests((path) =>
-      path === "/v1/tests/tst_1?version=1"
-        ? outline.answer
-        : path === "/v1/tests/tst_1"
-          ? { ...SIMAK, version: 2 }
-          : path === "/v1/groups"
-            ? { data: [] }
-            : DRAFT,
-    );
-    const { host } = showScreen(
-      <>
-        <ReadsOfScreen />
-        {screen}
-      </>,
-    );
-    await expect.poll(reads).toContain("/v1/tests/tst_1?version=1");
-    await vi.advanceTimersByTimeAsync(1000);
-    await expect.poll(() => host.textContent).toContain(ENGLISH.fetching);
-    expect(host.querySelector("form")).toBeNull();
+test("the settings of an examination are shown once the version it offers is read, and with what depends on it", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const outline = heldAnswer();
+  const reads = answerRequests((path) =>
+    path === "/v1/tests/tst_1?version=1"
+      ? outline.answer
+      : path === "/v1/tests/tst_1"
+        ? { ...SIMAK, version: 2 }
+        : DRAFT,
+  );
+  const { host } = showScreen(
+    <>
+      <ReadsOfScreen />
+      <ChangeExamination id="exm_1" scopes={["examinations:write"]} />
+    </>,
+  );
+  await expect.poll(reads).toContain("/v1/tests/tst_1?version=1");
+  await vi.advanceTimersByTimeAsync(1000);
+  await expect.poll(() => host.textContent).toContain(ENGLISH.fetching);
+  expect(host.querySelector("form")).toBeNull();
 
-    await outline.give(SIMAK);
-    await expect.poll(() => host.querySelector("form")).not.toBeNull();
-    expect(offersSchedule(host)).toBe(true);
-    await expect.poll(() => host.textContent).not.toContain(ENGLISH.fetching);
-  },
-);
+  await outline.give(SIMAK);
+  await expect.poll(() => host.querySelector("form")).not.toBeNull();
+  expect(offersSchedule(host)).toBe(true);
+  await expect.poll(() => host.textContent).not.toContain(ENGLISH.fetching);
+});
 
 /** platform/staff-interface/examinations#Settings of a test that cannot be read */
 test("the settings of a test that cannot be read say so where the scores to rank by would stand, and offer to read them again", async () => {

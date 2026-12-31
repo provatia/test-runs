@@ -1,12 +1,16 @@
 /**
- * The questions of a spreadsheet, a row each. A row of headings says what each
- * column holds. Without one they stand in this order: the number, the text,
- * the options, what the line of an answer states, and the explanation.
+ * The questions of a spreadsheet, a row each, beneath a row of headings that
+ * says what each column holds. Without one a topic reads as a question, and
+ * the letter of a package as an answer: no question of the sheet is read.
  */
+import { lettersOf } from "../plain-question.ts";
 import { ANSWER_COLUMN, EXPLANATION, STATED } from "./answers.ts";
-import { type Block, blockOf, letterOf, unreadOf } from "./blocks.ts";
+import { type Block, blockOf, unreadOf } from "./blocks.ts";
+import { withoutInitials } from "./initials.ts";
 import { lineOf } from "./lines.ts";
-import { ASKED } from "./options.ts";
+import { LETTERED, letterOf } from "./options.ts";
+import { namesOf } from "./statement-table.ts";
+import { tablesIn } from "./table-rows.ts";
 
 /** The cells of a row, of which some may have several lines. */
 type Cells = readonly string[];
@@ -64,9 +68,17 @@ function blockOfRow(row: SheetRow): Block {
   const named = EXPLANATION.exec(explanation);
   const texts = options.slice(0, count);
   const lines = texts.map((cell) => lineOf(cell));
-  const lettered = lines.flatMap(({ letter }, index) =>
-    letter === letterOf(index) ? [letter] : [],
+  const letters = lines.map(({ letter = "" }) =>
+    letter < letterOf(count) ? letter : "",
   );
+  const lettered = letters.filter(
+    (letter, index) => letter === letterOf(index),
+  );
+  // A letter in one cell alone is an initial: `B. J. Habibie`.
+  const others = new Set(letters.filter((letter) => letter !== ""));
+  if (others.size > Math.max(1, lettered.length)) {
+    return unreadOf([text, ...options, answer]);
+  }
   const areLettered = lettered.length === count;
   const block = blockOf({
     number: counted === null ? undefined : Number(counted[1]),
@@ -82,7 +94,6 @@ function blockOfRow(row: SheetRow): Block {
       .slice(named?.[1] === undefined ? 0 : named[0].length)
       .split("\n"),
   });
-  // A letter in one cell alone is an initial: `B. J. Habibie`.
   return block.kind === "question" && !areLettered && lettered.length > 1
     ? { ...block, lettered }
     : block;
@@ -104,9 +115,9 @@ const HEADS = {
   },
 } as const;
 
-/** What heads the column of an option, by its letter. */
+/** What heads the column of an option, by its letter or by its number. */
 const OPTION_HEAD =
-  /^(?:(?:answer|choice|jawaban|opsi|option|pilihan)\s+)?\(?([a-t])[.)]?$/i;
+  /^(?:(?:answer|choice|jawaban|opsi|option|pilihan)\s+)?\(?(?:([a-t])|(\d{1,2}))[.)]?$/i;
 
 /** The kinds of columns that are of no option. */
 type Kind = keyof typeof HEADS;
@@ -114,137 +125,174 @@ type Kind = keyof typeof HEADS;
 /** Where a sheet holds what, by its headings. */
 interface Columns {
   readonly places: ReadonlyMap<Kind, number>;
-  /** The place of each option in the order of their letters. */
+  /** The place of each option in their order. */
   readonly options: readonly number[];
+  /** Whether the options are counted, and an answer may be their number. */
+  readonly areCounted: boolean;
   /** The headings of the columns that hold something else. */
   readonly others: Cells;
-  /** Whether no two columns hold the same, and no option is missing. */
-  readonly isClear: boolean;
+  /** The places of the columns that have no heading. */
+  readonly unnamed: readonly number[];
 }
 
 /**
- * What the headings `heads` say of the columns, if they are any: one that
- * names the options, the answers, or the explanations beside one that names the
- * questions, or both of the first two without it.
+ * What the headings `heads` say of the columns, if they are any: one names the
+ * questions, and others the options, the answers, or the explanations. They
+ * say nothing where two name the same, or an option is missing.
  */
 function columnsBy(heads: Cells): Columns | undefined {
   const places = new Map<Kind, number>();
   const options: number[] = [];
   const others: string[] = [];
-  let isClear = true;
+  const unnamed: number[] = [];
+  let areCounted = false;
   for (const [index, head] of heads.entries()) {
-    const letter = OPTION_HEAD.exec(head)?.[1]?.toUpperCase();
+    const [, letter, number] = OPTION_HEAD.exec(head) ?? [];
     const kind = (Object.keys(HEADS) as Kind[]).find((each) =>
       HEADS[each].test(head),
     );
-    if (letter !== undefined) {
-      const place = letter.charCodeAt(0) - 65;
-      isClear &&= options[place] === undefined;
+    if (letter !== undefined || number !== undefined) {
+      const place = letter
+        ? letter.toUpperCase().charCodeAt(0) - 65
+        : Number(number) - 1;
+      if (options[place] !== undefined) {
+        return undefined;
+      }
       options[place] = index;
+      areCounted ||= number !== undefined;
     } else if (kind !== undefined) {
-      isClear &&= !places.has(kind);
+      if (places.has(kind)) {
+        return undefined;
+      }
       places.set(kind, index);
-    } else if (head !== "") {
+    } else if (head === "") {
+      unnamed.push(index);
+    } else {
       others.push(head);
     }
   }
-  const [hasText, hasAnswer] = [places.has("text"), places.has("answer")];
-  const areOptions = Object.keys(options).length > 1;
-  return (hasText && (areOptions || hasAnswer || places.has("explanation"))) ||
-    (areOptions && hasAnswer)
-    ? {
-        places,
-        options,
-        others,
-        isClear:
-          isClear && hasText && Object.keys(options).length === options.length,
-      }
+  const count = Object.keys(options).length;
+  return places.has("text") &&
+    count === options.length &&
+    (count > 1 || places.has("answer") || places.has("explanation"))
+    ? { places, options, areCounted, others, unnamed }
     : undefined;
 }
 
-/** The blocks of `rows` beneath headings, after what these leave out. */
-function headedBlocks(
-  { places, options, others, isClear }: Columns,
-  rows: readonly Cells[],
-): readonly Block[] {
-  if (!isClear) {
-    return rows.map(unreadOf);
-  }
-  const blocks = rows.map((row) => {
-    const cellOf = (kind: Kind) => row[places.get(kind) ?? NaN] ?? "";
-    return blockOfRow({
-      number: cellOf("number"),
-      text: cellOf("text"),
-      options: options.map((place) => row[place] ?? ""),
-      answer: cellOf("answer"),
-      explanation: cellOf("explanation"),
-    });
-  });
-  return others.length === 0 ? blocks : [unreadOf(others), ...blocks];
+/** The numbers of the right options, such as `3`, or `1, 3`. */
+const COUNTED_RIGHT = /^\d{1,2}(?:\s*[,;&]\s*\d{1,2})*$/;
+
+/** The place of the option of `texts` that has the words `answer`, or -1. */
+function placeOf(answer: string, texts: Cells): number {
+  const wordsOf = (text: string) => lettersOf(text).toLowerCase();
+  return answer === ""
+    ? -1
+    : texts.findIndex((text) => wordsOf(lineOf(text).rest) === wordsOf(answer));
 }
 
-/** What may be the level or the points of a question, in a cell of its own. */
-const MEASURE =
-  /^(?:\d+(?:[.,]\d+)?|[cl]\d|mudah|sedang|sukar|sulit|easy|medium|hard|hots|lots|mots)$/i;
+/** What `row` holds beneath `columns`. */
+function sheetRowOf(
+  { places, options, areCounted }: Columns,
+  row: Cells,
+): SheetRow {
+  const cellOf = (kind: Kind) => row[places.get(kind) ?? NaN] ?? "";
+  const answer = cellOf("answer");
+  const texts = options.map((place) => row[place] ?? "");
+  const own = placeOf(answer, texts);
+  // "4" is the fourth option, unless it is the words of another.
+  const isNumber =
+    areCounted &&
+    COUNTED_RIGHT.test(answer) &&
+    (own === -1 || own === Number(answer) - 1);
+  return {
+    number: cellOf("number"),
+    text: cellOf("text"),
+    options: texts,
+    answer: isNumber
+      ? answer.replaceAll(/\d+/g, (number) => letterOf(Number(number) - 1))
+      : answer,
+    explanation: cellOf("explanation"),
+  };
+}
 
-/** Whether a column among the options of `rows` measures the questions. */
-function areMeasured(rows: readonly SheetRow[]): boolean {
-  const width = Math.max(...rows.map(({ options }) => options.length));
-  const areMeasures = Array.from({ length: width }, (_none, place) =>
-    rows.every(({ options }) => MEASURE.test(options[place] ?? "")),
-  );
+/** Whether the answer is the words of an option, or its first letter alone. */
+function isByName({ options, answer }: SheetRow): boolean {
+  const name = lettersOf(answer).toLowerCase();
+  const isLetter =
+    name.length === 1 && (options[name.charCodeAt(0) - 97] ?? "") !== "";
   return (
-    areMeasures.includes(true) &&
-    rows.some(({ options }) =>
-      options.some((cell) => cell !== "" && !MEASURE.test(cell)),
-    )
+    !isLetter &&
+    (placeOf(answer, options) !== -1 ||
+      namesOf(options.map((cell) => lineOf(cell).rest)).has(name))
+  );
+}
+
+/** Whether `row` has options or an answer beneath `columns`. */
+function isWhole({ places, options }: Columns, row: Cells = []): boolean {
+  return [...options, places.get("answer") ?? NaN].some(
+    (place) => (row[place] ?? "") !== "",
+  );
+}
+
+/** Whether `row` is a line of a text: options by their letters, and no answer. */
+function isOfOptions(row: Cells): boolean {
+  return (
+    row.filter((cell) => LETTERED.test(cell)).length > 1 &&
+    !row.some((cell) => STATED.test(cell))
   );
 }
 
 /**
- * The blocks of `rows` without headings, whose last column is that of the
- * answers, or that of the explanations where the answers then stand in more
- * rows. A row whose first words may be a topic or a level is not read: they
- * ask nothing, and are one word, or stand in another row too, or a cell behind
- * them asks. None is where a column may hold the points or the level of each.
+ * The blocks of `rows` where each is a row of a sheet of questions, and not a
+ * line of one, as an option or a statement is. A letter before cells that say
+ * something else is an initial, and what stands beneath a row with options or
+ * an answer is no table of it. What stands alone in a row above the headings
+ * is a title. Headings of which one is over several columns, as "Pilihan" may
+ * be over those of all options, do not say which option is which.
  */
-function plainBlocks(rows: readonly Cells[]): readonly Block[] {
-  const answered = (from: number) =>
-    rows.filter((row) => STATED.test(row.at(from) ?? "")).length;
-  const isExplained = answered(-2) > answered(-1);
-  const read = rows.map((row) => {
-    const [first = "", ...others] = row;
-    const [text = "", ...cells] = COUNTED.test(first) ? others : row;
-    const explanation = isExplained ? (cells.pop() ?? "") : "";
-    const answer = cells.pop() ?? "";
-    return { number: first, text, options: cells, answer, explanation };
-  });
-  const asks = (cell: string) => ASKED.test(cell);
-  const texts = read.map(({ text }) => text);
-  const areOpen =
-    areMeasured(read) ||
-    (isExplained && read.every(({ explanation }) => MEASURE.test(explanation)));
-  return read.map((row) => {
-    const { text, options } = row;
-    const isOpen =
-      areOpen ||
-      (!asks(text) &&
-        (!/\s/.test(text) ||
-          texts.indexOf(text) !== texts.lastIndexOf(text) ||
-          options.some(asks)));
-    return isOpen ? unreadOf([text, ...options]) : blockOfRow(row);
-  });
-}
-
-/** The blocks of `rows`, or `undefined` where none shows a question to each. */
 export function blocksOfRows(
   rows: readonly Cells[],
 ): readonly Block[] | undefined {
-  const [heads = [], ...others] = rows;
-  const columns = columnsBy(heads);
-  const blocks =
-    columns === undefined ? plainBlocks(rows) : headedBlocks(columns, others);
-  return columns !== undefined || blocks.some(({ kind }) => kind === "question")
-    ? blocks
-    : undefined;
+  const headings = rows.map(columnsBy);
+  const first = headings.find((columns) => columns !== undefined);
+  const areRows =
+    rows.every(
+      (row) =>
+        row.length > 3 &&
+        (!LETTERED.test(row[0] ?? "") ||
+          row.some((cell) => cell !== "" && !LETTERED.test(cell))),
+    ) &&
+    [...tablesIn(rows).keys()].every(
+      (start) => first !== undefined && isWhole(first, rows[start - 1]),
+    );
+  if (!areRows || (first === undefined && rows.every(isOfOptions))) {
+    return undefined;
+  }
+  const areUnnamed = headings.some(
+    (columns) =>
+      columns?.options.length === 0 &&
+      columns.unnamed.some((place) => rows.some((row) => row[place])),
+  );
+  if (first === undefined || areUnnamed) {
+    return [{ ...unreadOf(rows.flat()), lacksHeadings: true }];
+  }
+  let columns: Columns | undefined;
+  let areByName = false;
+  const blocks: Block[] = [];
+  for (const [index, row] of rows.entries()) {
+    const named = headings[index];
+    if (named !== undefined) {
+      columns = named;
+      if (named.others.length > 0) {
+        blocks.push(unreadOf(named.others));
+      }
+    } else if (columns !== undefined) {
+      const held = sheetRowOf(columns, row);
+      areByName ||= isByName(held);
+      blocks.push(blockOfRow(held));
+    } else if (row.filter((cell) => cell !== "").length > 1) {
+      blocks.push(unreadOf(row));
+    }
+  }
+  return withoutInitials(blocks, { areByName });
 }

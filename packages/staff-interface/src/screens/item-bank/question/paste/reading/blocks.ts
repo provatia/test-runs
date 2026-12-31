@@ -2,9 +2,16 @@
 import { MAX_OPTIONS } from "../../answers/asked.ts";
 import { identifierAt } from "../../answers/identifiers.ts";
 import { isEmptyText, type PlainQuestion } from "../plain-question.ts";
-import { ANSWER, isStated, JUDGEMENTS, pointsIn, saidOf } from "./answers.ts";
+import {
+  ALL_LETTERS,
+  ANSWER,
+  isStated,
+  JUDGEMENTS,
+  pointsIn,
+  saidOf,
+} from "./answers.ts";
 import { type LeftOut, unmarked } from "./marks.ts";
-import { CROSSES, NUMBERED, type Options, TICKS } from "./options.ts";
+import { CROSSES, letterOf, NUMBERED, type Options, TICKS } from "./options.ts";
 import { judgedBy, rightsOf, type StatementTable } from "./statement-table.ts";
 
 /** What a block of a text was read as. */
@@ -19,6 +26,8 @@ export type Block =
        * what an option gives.
        */
       readonly unclear?: string | undefined;
+      /** What is stated as its answer, where that is one letter alone. */
+      readonly letter?: string | undefined;
       /**
        * The options of a row whose words begin with their own letter, where
        * those of others do not: it may be of the words, or stand before them.
@@ -27,7 +36,12 @@ export type Block =
       readonly leftOut: readonly LeftOut[];
     }
   /** One that is no question, by its first words. */
-  | { readonly kind: "unread"; readonly start: string };
+  | {
+      readonly kind: "unread";
+      readonly start: string;
+      /** Whether it is a whole sheet, which nothing heads. */
+      readonly lacksHeadings?: boolean;
+    };
 
 /** What stands between two answers to one question, of which either may hold. */
 export const OR = " / ";
@@ -65,7 +79,8 @@ export interface Written {
   readonly number?: number | undefined;
   /** The lines of its text. */
   readonly text: readonly string[];
-  readonly options?: Pick<Options, "texts" | "isSmall"> | undefined;
+  readonly options?:
+    Pick<Options, "texts" | "isSmall" | "areUnseen"> | undefined;
   /** The table of statements in the place of options. */
   readonly table?: StatementTable | undefined;
   /** What each line of its answer states, or the lines of a model answer. */
@@ -79,13 +94,10 @@ export function isChosen({ options, table }: Written): boolean {
   return options !== undefined || table !== undefined;
 }
 
-/** The letter of the option at `index`, from 0. */
-export function letterOf(index: number): string {
-  return String.fromCharCode(65 + index);
-}
-
 /** The block of `lines` that are no question. */
-export function unreadOf(lines: readonly string[]): Block {
+export function unreadOf(
+  lines: readonly string[],
+): Extract<Block, { kind: "unread" }> {
   const words = lines.join(" ").trim().split(/\s+/);
   const start = words.slice(0, START_WORDS).join(" ");
   return {
@@ -109,6 +121,7 @@ function isWrittenAsEssay(written: Written): boolean {
     !isChosen(written) &&
     !isEmptyText([...answers, ...explanation].join("")) &&
     !isStated(first) &&
+    !ANSWER.test(first) &&
     !JUDGEMENTS.test(answers.join("\n")) &&
     (number === undefined ||
       text.every((line) => NUMBERED.exec(line)?.[1] !== number)) &&
@@ -122,6 +135,8 @@ function isWrittenAsEssay(written: Written): boolean {
 interface Answered extends Pick<PlainQuestion, "right" | "judged"> {
   /** What they state, where that leaves open which is right, or else empty. */
   readonly unclear: string;
+  /** The letter that they state, where none repeats the option behind it. */
+  readonly letter?: string | undefined;
   /** What each says beside that. */
   readonly reasons: readonly string[];
 }
@@ -138,8 +153,13 @@ function chosenIn(
     new Set(named).size === named.length &&
     named.every((letter) => options.some(({ id }) => id === letter));
   const right = isKnown ? named : [];
+  const isAlone = said.every(
+    ({ reason }, index) =>
+      reason !== "" || ALL_LETTERS.test(answers[index] ?? ""),
+  );
   return {
     right,
+    letter: isAlone && stated.join(OR).length === 1 ? stated[0] : undefined,
     unclear: right.length === 0 ? stated.join(OR) : "",
     reasons: said.map(({ reason }) => reason),
   };
@@ -181,7 +201,7 @@ export function blockOf(written: Written): Block {
   const { text: lines, explanation = [] } = written;
   const answers = written.answers.filter((answer) => !ROOM.test(answer));
   const guide = isWrittenAsEssay(written) ? answers : undefined;
-  const leftOut = new Set<LeftOut>();
+  const leftOut = new Set<LeftOut>(options?.areUnseen ? ["marked"] : []);
   const points = pointsIn(answers.join(", "));
   const paragraphs = (each: readonly string[]) =>
     each
@@ -195,7 +215,7 @@ export function blockOf(written: Written): Block {
     points: points.get(letterOf(index)),
   }));
   const said = guide === undefined ? answers : [];
-  const { unclear, reasons, ...answered } =
+  const { unclear, letter, reasons, ...answered } =
     table === undefined
       ? chosenIn(said, texts)
       : judgedIn(said, table, leftOut);
@@ -223,12 +243,17 @@ export function blockOf(written: Written): Block {
     question: {
       text,
       options: texts,
-      labels: options?.isSmall === true ? "small_letters" : "capital_letters",
+      labels: options?.areUnseen
+        ? "none"
+        : options?.isSmall
+          ? "small_letters"
+          : "capital_letters",
       ...answered,
       ...(guided && { guide: guided }),
       ...(explained && { explanation: explained }),
     },
     ...(!areClear && unclear !== "" && { unclear }),
+    letter,
     leftOut: [...leftOut],
   };
 }

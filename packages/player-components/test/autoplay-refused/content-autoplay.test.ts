@@ -14,6 +14,7 @@ import { silence } from "../silence.ts";
 
 /**
  * player/rendering#Recording that starts by itself, refused
+ * player/rendering#Focus as a recording plays on
  * player/rendering#Recording that plays once
  * player/rendering#Recording with controls
  */
@@ -52,8 +53,8 @@ test("a stimulus's recording that starts by itself without controls says that it
   await expect.poll(() => once.currentTime).toBeGreaterThan(0.1);
   await start.updateComplete;
   expect(told()).toBeUndefined();
-  // The control left with the focus on it.
-  expect(root.activeElement?.localName).toBe("provatia-volume-control");
+  expect(root.activeElement).toBe(start);
+  expect(start.shadowRoot?.activeElement).toBe(control);
   item.remove();
   await expect.poll(() => once.paused).toBe(true);
   const reached = once.currentTime;

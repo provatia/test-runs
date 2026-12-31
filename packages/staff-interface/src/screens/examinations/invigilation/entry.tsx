@@ -20,7 +20,7 @@ import { sentenceCase } from "../../../language/sentence-case.ts";
 import { useSteady } from "../../../lists/steady.tsx";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
-import { Page, UnreadPage } from "../../../navigation/page.tsx";
+import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import {
   minutesSince,
@@ -30,7 +30,7 @@ import {
 } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import type { Reach } from "../reach.ts";
-import { Behind } from "./behind.tsx";
+import { Behind, UnreadObservation } from "./behind.tsx";
 import { CommonEnd } from "./common-end.tsx";
 import { EndingButton } from "./ending.tsx";
 import { EntryRecordSection } from "./entry-record.tsx";
@@ -297,7 +297,7 @@ export function InvigilatedEntry({
   };
   if (entry === undefined) {
     return (
-      <UnreadPage
+      <UnreadObservation
         title={parent.title}
         parent={parent}
         refusal={observation.refusal}

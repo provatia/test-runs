@@ -294,3 +294,22 @@ test("an attempt that its host knows to be over leaves no response on the device
     controller.close();
   }
 });
+
+/** player/attempt-controller#Attempt left with a state without a response */
+test("an attempt left with a state given alone gives no item, and leaves nothing on the device", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("left-with-state");
+  const controller = await kernel.open(store);
+  const { attempt } = controller.snapshot;
+  try {
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, undefined, "started");
+    await expect
+      .poll(async () => (await store.list(attempt)).saves)
+      .toHaveLength(1);
+    expect(await controller.leaveEnded()).toEqual([]);
+    expect((await store.list(attempt)).saves).toEqual([]);
+  } finally {
+    controller.close();
+  }
+});

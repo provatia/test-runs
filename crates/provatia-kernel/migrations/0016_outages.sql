@@ -3,10 +3,13 @@
 -- (`src/outages.rs`).
 
 -- Until when the kernel is taken to serve: 15 seconds past the last note of
--- an instance that it does, NULL before the first. The table has one row.
+-- an instance that it does, NULL before the first; and when an instance last
+-- started after none had served for longer than serving instances leave between
+-- their notes. The table has one row.
 CREATE TABLE serving (
     noted        boolean     PRIMARY KEY DEFAULT true CHECK (noted),
-    serves_until timestamptz
+    serves_until timestamptz,
+    restarted_at timestamptz
 );
 
 INSERT INTO serving DEFAULT VALUES;
@@ -60,5 +63,5 @@ CREATE FUNCTION provatia_time(
     $$;
 
 GRANT SELECT ON serving, outages TO provatia_tenant, provatia_directory;
-GRANT UPDATE (serves_until) ON serving TO provatia_directory;
+GRANT UPDATE (serves_until, restarted_at) ON serving TO provatia_directory;
 GRANT INSERT ON outages TO provatia_directory;

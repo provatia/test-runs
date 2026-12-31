@@ -67,6 +67,9 @@ const placed = (kind: "word" | "help"): MarkSpec => ({
   toDOM: ({ attrs }) => ["span", placeAttributes(kind, attrs), 0],
 });
 
+/** The element of underlined words, by the class that QTI has for them. */
+const UNDERLINED = '[class="qti-underline"]';
+
 /** The marks of a text; those of word processors are read from styles. */
 const MARKS = {
   strong: {
@@ -101,6 +104,17 @@ const MARKS = {
       },
     ],
     toDOM: () => ["em", 0],
+  },
+  underline: {
+    parseDOM: [
+      { tag: `span${UNDERLINED}` },
+      { tag: "u" },
+      {
+        style: "text-decoration-line",
+        getAttrs: (line) => line.includes("underline") && null,
+      },
+    ],
+    toDOM: () => ["span", { class: "qti-underline" }, 0],
   },
   sup: {
     excludes: "sup sub",
@@ -322,6 +336,7 @@ function isWritten(element: Element): boolean {
   const allowed = WRITTEN[localName];
   const held = HELD_IN[localName];
   const language = element.getAttribute("xml:lang");
+  const isUnderlined = element.matches(`span${UNDERLINED}`);
   const content = [...childNodes].filter(
     (each) => !(each instanceof Text) || each.data.trim() !== "",
   );
@@ -329,13 +344,18 @@ function isWritten(element: Element): boolean {
     localName === "math" ||
     (allowed !== undefined &&
       [...attributes].every(
-        ({ name }) => name === "xmlns" || allowed.includes(name),
+        ({ name }) =>
+          name === "xmlns" ||
+          allowed.includes(name) ||
+          (name === "class" && isUnderlined),
       ) &&
       (language === null
-        ? localName !== "span" && !element.hasAttribute("dir")
+        ? (localName !== "span" || isUnderlined) && !element.hasAttribute("dir")
         : // Within a place, or words of a language, it would part them.
           language !== "" &&
-          (localName !== "span" || parentElement?.closest("span") === null)) &&
+          !isUnderlined &&
+          (localName !== "span" ||
+            parentElement?.closest(`span:not(${UNDERLINED})`) === null)) &&
       (localName === "li" && language === null
         ? content.slice(0, 1)
         : content

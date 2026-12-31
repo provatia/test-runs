@@ -2,19 +2,24 @@
 //! wrong option may take points away, or every option give some. It is read
 //! from the response processing and the mappings, without scoring a response.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::{iter, slice};
 
 use super::unmatched_keys::{Offer, can_be_given};
+use super::unreached_entries::beginning;
 use crate::expression::{
     BinaryOperator, Expression, UnaryOperator, Variable, VariableReference, VariadicOperator,
 };
 use crate::item::AssessmentItem;
-use crate::processing::{Condition, ResponseRule, StandardTemplate, TemplateRule, each_rule};
-use crate::simple_types::{Identifier, Lexical};
+use crate::processing::{
+    Condition, OutcomeRule, ResponseRule, Rule, StandardTemplate, TemplateRule, each_rule,
+};
+use crate::simple_types::{Identifier, Lexical, Shape};
+use crate::test::{AssessmentTest, ItemVariableName};
 use crate::variable_value::Single;
 use crate::variables::{
-    BaseType, Cardinality, ExternalScored, MappingAttributes, ResponseDeclaration,
+    BaseType, Cardinality, ExternalScored, LookupTable, MappingAttributes, MatchTableEntry,
+    ResponseDeclaration,
 };
 
 /// The outcome variable that holds the score of an item.
@@ -34,61 +39,204 @@ pub struct AnswerScores {
     pub maximum: f64,
 }
 
-/// That a wrong answer to an item takes points away, or may.
+/// What an answer takes from the score.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cost {
+    /// Nothing.
+    Nothing,
+    /// Perhaps points: the rules hold what can take some, and do not show when
+    /// they do.
+    NotShown,
+    /// Points.
+    Points,
+}
+
+/// That a wrong answer to an item, or none, takes points away, or may.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Penalty {
-    /// Whether the item shows that one does, and of several, whether each does.
-    /// Otherwise its rules hold what can take points away, and do not show when
-    /// they do.
-    pub is_shown: bool,
-    /// Whether the item shows that no answer takes none away.
-    pub spares_blanks: bool,
+    /// What a wrong answer takes; of several items [`Cost::Points`] where each
+    /// that takes some shows it.
+    pub wrong_answer: Cost,
+    /// What no answer takes; of several items [`Cost::Points`] where one shows
+    /// it, and [`Cost::Nothing`] where each does that takes some.
+    pub no_answer: Cost,
 }
 
 impl Penalty {
-    /// That of an item whose document is not given.
-    pub(super) const UNREAD: Self = Self {
-        is_shown: false,
-        spares_blanks: false,
+    const NONE: Self = Self {
+        wrong_answer: Cost::Nothing,
+        no_answer: Cost::Nothing,
     };
 
-    /// Of two items, that of either: shown, and sparing blanks, where each that
-    /// has one shows it.
+    /// That of what does not show it, such as an item whose document is not
+    /// given.
+    pub(super) const UNREAD: Self = Self {
+        wrong_answer: Cost::NotShown,
+        no_answer: Cost::NotShown,
+    };
+
+    /// That of two items together.
     pub(super) fn of_either(one: Option<Self>, other: Option<Self>) -> Option<Self> {
-        match (one, other) {
-            (Some(one), Some(other)) => Some(Self {
-                is_shown: one.is_shown && other.is_shown,
-                spares_blanks: one.spares_blanks && other.spares_blanks,
-            }),
-            (one, other) => one.or(other),
-        }
+        let (Some(one), Some(other)) = (one, other) else {
+            return one.or(other);
+        };
+        Some(Self {
+            wrong_answer: match (one.wrong_answer, other.wrong_answer) {
+                (Cost::Nothing, cost) | (cost, Cost::Nothing) => cost,
+                (Cost::Points, Cost::Points) => Cost::Points,
+                _ => Cost::NotShown,
+            },
+            no_answer: match (one.no_answer, other.no_answer) {
+                (Cost::Points, _) | (_, Cost::Points) => Cost::Points,
+                (Cost::Nothing, Cost::Nothing) => Cost::Nothing,
+                _ => Cost::NotShown,
+            },
+        })
+    }
+}
+
+impl AssessmentTest {
+    /// What outcome processing itself may take for a wrong answer, beside what
+    /// the `SCORE` of the items does: where it counts wrong answers, subtracts
+    /// what the answers change, divides by how many there are, reads one of
+    /// `below_0`, the names by which it knows what else the item of each
+    /// reference may leave below 0, looks up how many there are in a table that
+    /// gives less for more, or holds a number below 0, as a weight of the item
+    /// references may be (`weighs_below_0`). An item that was opened and left
+    /// unanswered is among the wrong ones that it counts. A condition that
+    /// compares what the answers change, and any other function of it, are not
+    /// read.
+    pub(super) fn penalty(
+        &self,
+        weighs_below_0: bool,
+        below_0: &BTreeMap<String, BTreeSet<String>>,
+    ) -> Option<Penalty> {
+        let processing = self.outcome_processing.as_ref()?;
+        let of_any: BTreeSet<_> = below_0.values().flatten().map(String::as_str).collect();
+        let (mut counts_wrong, mut takes) = (false, weighs_below_0);
+        let mut counts = BTreeSet::new();
+        each_rule(&processing.rules, &mut |rule| {
+            match rule {
+                OutcomeRule::SetOutcomeValue(set) | OutcomeRule::LookupOutcomeValue(set)
+                    if holds_a_count(&set.expression, &counts) =>
+                {
+                    counts.insert(&set.identifier);
+                    if matches!(rule, OutcomeRule::LookupOutcomeValue(_)) {
+                        let declared = self.outcome_declaration(&set.identifier);
+                        let table = declared.and_then(|outcome| outcome.lookup_table.as_ref());
+                        takes |= table.is_some_and(falls);
+                    }
+                }
+                _ => {}
+            }
+            for expression in rule.expressions() {
+                expression.visit(&mut |part| match part {
+                    Expression::NumberIncorrect(_) => counts_wrong = true,
+                    Expression::Binary(BinaryOperator::Subtract, operands, _) => {
+                        takes |= stated(&operands[1]).is_none();
+                    }
+                    Expression::Binary(
+                        BinaryOperator::Divide | BinaryOperator::IntegerDivide,
+                        operands,
+                        _,
+                    ) => takes |= holds_a_count(&operands[1], &counts),
+                    Expression::TestVariables(of) => {
+                        takes |= of_any.contains(of.variable_identifier.as_str());
+                    }
+                    Expression::Variable(of) => takes |= self.is_below_0(&of.identifier, below_0),
+                    Expression::Default(of)
+                    | Expression::MapResponse(of)
+                    | Expression::MapResponsePoint(of) => {
+                        takes |= self.is_below_0(&of.identifier, below_0);
+                    }
+                    part => takes |= stated(part).is_some_and(|number| number < 0.0),
+                });
+            }
+        });
+        (counts_wrong || takes).then_some(Penalty {
+            no_answer: if counts_wrong && takes {
+                Cost::Points
+            } else {
+                Cost::NotShown
+            },
+            ..Penalty::UNREAD
+        })
+    }
+
+    /// Whether the variable `identifier` is an outcome of the test that begins
+    /// below 0, or that of an item and one of `below_0`.
+    fn is_below_0(
+        &self,
+        identifier: &Identifier,
+        below_0: &BTreeMap<String, BTreeSet<String>>,
+    ) -> bool {
+        let begins = (self.outcome_declaration(identifier))
+            .and_then(|outcome| outcome.default_value.as_ref()?.values.first())
+            .and_then(|begun| numeric(begun.value.value()));
+        let of_item = ItemVariableName::of(identifier, |name| below_0.contains_key(name));
+        begins.is_some_and(|number| number < 0.0)
+            || of_item.is_some_and(|of| below_0[of.reference].contains(of.variable))
     }
 }
 
 impl AssessmentItem {
-    /// That a wrong answer to the item takes points away, where one of its
-    /// [`Self::answer_scores`] begins below 0, or may, where it has none and
-    /// response processing holds what can give less than 0. `None` where it
-    /// takes none, and where a person or another program gives the `SCORE`:
-    /// they see what is wrong.
+    /// What a wrong answer to the item takes, and no answer. A wrong one takes
+    /// points where one of the [`Self::answer_scores`] begins below 0, unless
+    /// the whole response cannot give less than 0, and where the whole answer
+    /// may give less than none does; and may, where there are no such scores
+    /// and response processing holds what can give less than 0. `None`
+    /// where neither takes any, and where a person or another program gives the
+    /// `SCORE`: they see what is wrong.
     #[must_use]
     pub fn penalty(&self) -> Option<Penalty> {
         let score = self.outcome_declaration(&Identifier::from_static(SCORE));
         if score.is_some_and(|score| score.external_scored.is_some()) {
             return None;
         }
-        let read = self.scores_by_response();
-        let is_shown = (read.iter().flatten()).any(|scores| scores.minimum < 0.0);
-        let may_take_points = is_shown || read.is_none() && self.may_give_less_than_nothing();
-        may_take_points.then(|| Penalty {
-            is_shown,
-            spares_blanks: self.blank_score().is_some_and(|score| score >= 0.0),
-        })
+        let blank = self.blank_score();
+        let takes = |read: &[AnswerScores]| {
+            let least = read.iter().map(|scores| scores.minimum);
+            least.clone().any(|score| score < 0.0)
+                || blank.is_some_and(|blank| least.sum::<f64>() < blank)
+        };
+        let wrong_answer = match self.scores_by_response(Answer::Whole) {
+            Some(read) if takes(&read) => Cost::Points,
+            None if self.may_give_less_than_nothing() => Cost::NotShown,
+            _ => Cost::Nothing,
+        };
+        let no_answer = match blank {
+            Some(score) if score < 0.0 => Cost::Points,
+            None if wrong_answer != Cost::Nothing || self.may_give_less_than_nothing() => {
+                Cost::NotShown
+            }
+            _ => Cost::Nothing,
+        };
+        let penalty = Penalty {
+            wrong_answer,
+            no_answer,
+        };
+        (penalty != Penalty::NONE).then_some(penalty)
     }
 
-    /// Whether response processing may give a number below 0: unless each
-    /// outcome that is one begins at 0 or above, and is set to nothing that may
-    /// be below.
+    /// The outcomes beside `SCORE` that response processing may leave below 0,
+    /// and the responses that a mapping may give less than 0, which a test may
+    /// count.
+    pub(super) fn others_below_0(&self) -> Vec<Identifier> {
+        let outcomes = self.outcomes_below_0().into_iter();
+        let offers = Offer::of_each(self);
+        let responses = self.response_declarations.iter().filter(|response| {
+            let is_mapped = response.mapping.is_some();
+            let has_areas = response.area_mapping.is_some();
+            (is_mapped && !maps_to_no_less(response, offers.get(&response.identifier)))
+                || (has_areas && !maps_areas_to_no_less(response))
+        });
+        (outcomes.filter(|of| of.as_str() != SCORE))
+            .chain(responses.map(|response| &response.identifier))
+            .cloned()
+            .collect()
+    }
+
+    /// Whether response processing may leave `SCORE` below 0.
     fn may_give_less_than_nothing(&self) -> bool {
         let Some(processing) = &self.response_processing else {
             return false;
@@ -99,36 +247,61 @@ impl AssessmentItem {
                 .and_then(|_| self.response_declaration(&Identifier::from_static("RESPONSE")));
             return !areas.is_some_and(maps_areas_to_no_less);
         }
+        let mut below = self.outcomes_below_0().into_iter();
+        below.any(|of| of.as_str() == SCORE)
+    }
+
+    /// The numbers among the outcomes that the rules of response processing may
+    /// leave below 0: those that begin there, those that are set to what may be
+    /// below, and, where there is one of these, those that are set from an
+    /// outcome.
+    fn outcomes_below_0(&self) -> BTreeSet<&Identifier> {
+        let Some(processing) = &self.response_processing else {
+            return BTreeSet::new();
+        };
         let numbers: BTreeSet<&Identifier> = (self.outcome_declarations.iter())
             .filter(|of| matches!(of.base_type, Some(BaseType::Float | BaseType::Integer)))
             .map(|of| &of.identifier)
             .collect();
-        let mut may = (numbers.iter())
-            .any(|of| (self.number_at_start(of.as_str())).is_none_or(|number| number < 0.0));
+        let offers = Offer::of_each(self);
+        let mut below: BTreeSet<_> = (numbers.iter().copied())
+            .filter(|of| (self.number_at_start(of.as_str())).is_none_or(|number| number < 0.0))
+            .collect();
+        let mut from_outcomes = BTreeSet::new();
         each_rule(&processing.rules, &mut |rule| {
-            may |= match rule {
+            let (set, is_below) = match rule {
                 ResponseRule::SetOutcomeValue(set) => {
-                    numbers.contains(&set.identifier) && !self.is_never_below(&set.expression)
+                    set.expression.visit(&mut |part| {
+                        if matches!(part, Expression::Variable(of)
+                            if self.outcome_declaration(&of.identifier).is_some())
+                        {
+                            from_outcomes.insert(&set.identifier);
+                        }
+                    });
+                    let is_below = !self.is_never_below(&set.expression, &offers);
+                    (&set.identifier, is_below)
                 }
-                ResponseRule::LookupOutcomeValue(set) => numbers.contains(&set.identifier),
-                _ => false,
+                ResponseRule::LookupOutcomeValue(set) => (&set.identifier, true),
+                _ => return,
             };
+            if is_below && numbers.contains(set) {
+                below.insert(set);
+            }
         });
-        may
+        if !below.is_empty() {
+            below.extend(from_outcomes.intersection(&numbers));
+        }
+        below
     }
 
     /// Whether the number that `value` is cannot be below 0, where no outcome
     /// that it reads is.
-    fn is_never_below(&self, value: &Expression) -> bool {
+    fn is_never_below(&self, value: &Expression, offers: &HashMap<&Identifier, Offer<'_>>) -> bool {
         match value {
             Expression::BaseValue(_) => stated(value).is_some_and(|number| number >= 0.0),
             Expression::Variable(of) => self.outcome_declaration(&of.identifier).is_some(),
             Expression::MapResponse(of) => (self.response_declaration(&of.identifier))
-                .and_then(|response| response.mapping.as_ref())
-                .is_some_and(|mapping| {
-                    let entries = mapping.entries.iter().map(|entry| &entry.mapped_value);
-                    maps_to_no_less(&mapping.attributes, entries)
-                }),
+                .is_some_and(|response| maps_to_no_less(response, offers.get(&of.identifier))),
             Expression::MapResponsePoint(of) => {
                 (self.response_declaration(&of.identifier)).is_some_and(maps_areas_to_no_less)
             }
@@ -141,7 +314,7 @@ impl AssessmentItem {
             | Expression::Unary(
                 UnaryOperator::IntegerToFloat | UnaryOperator::Round | UnaryOperator::Truncate,
                 _,
-            ) => (value.operands().iter()).all(|operand| self.is_never_below(operand)),
+            ) => (value.operands().iter()).all(|operand| self.is_never_below(operand, offers)),
             _ => false,
         }
     }
@@ -150,12 +323,15 @@ impl AssessmentItem {
     /// not where a response begins with a value of its own.
     fn blank_score(&self) -> Option<f64> {
         let mut responses = self.response_declarations.iter();
-        if responses.any(|response| response.default_value.is_some()) {
+        if responses.any(|response| {
+            response.default_value.is_some() || self.template_begins(response.identifier.as_str())
+        }) {
             return None;
         }
         let processing = self.response_processing.as_ref()?;
         match processing.standard_template() {
             Some(StandardTemplate::MatchBasic) => self.number_at_start(SCORE),
+            // The others give 0 themselves where the response is NULL.
             Some(_) => Some(0.0),
             None => {
                 let mut score = self.number_at_start(SCORE)?;
@@ -172,24 +348,13 @@ impl AssessmentItem {
     }
 
     /// The score of an attempt that answers nothing after `rules`, which each
-    /// set it to a number or add one to it, from `score`.
+    /// set it to what [`Self::number_for_blank`] reads, from `score`.
     fn scored_by(&self, rules: &[ResponseRule], mut score: f64) -> Option<f64> {
         for rule in rules.iter().filter(|rule| may_score(rule)) {
             let ResponseRule::SetOutcomeValue(set) = rule else {
                 return None;
             };
-            let (before, value) = match &set.expression {
-                Expression::Sum(terms) => match &terms[..] {
-                    [Expression::Variable(so_far), value]
-                        if so_far.identifier.as_str() == SCORE =>
-                    {
-                        (score, value)
-                    }
-                    _ => return None,
-                },
-                value => (0.0, value),
-            };
-            score = before + self.number_for_blank(value)?;
+            score = self.number_for_blank(&set.expression, Some(score))?;
         }
         Some(score)
     }
@@ -228,7 +393,7 @@ impl AssessmentItem {
             }
             Expression::Binary(BinaryOperator::Gte, operands, _) => {
                 let [points, least] = &**operands;
-                let given = self.number_for_blank(points).zip(stated(least));
+                let given = self.number_for_blank(points, None).zip(stated(least));
                 given.is_some_and(|(given, least)| given < least)
             }
             Expression::Binary(..)
@@ -244,17 +409,24 @@ impl AssessmentItem {
         }
     }
 
-    /// The number that `value` is where every response is NULL, which a mapping
-    /// maps as an empty container (interpretation INT-031).
-    fn number_for_blank(&self, value: &Expression) -> Option<f64> {
-        let Expression::MapResponse(of) = value else {
-            return stated(value);
+    /// The number that `value` is where every response is NULL, and `SCORE` is
+    /// `score` so far.
+    fn number_for_blank(&self, value: &Expression, score: Option<f64>) -> Option<f64> {
+        let of_each = |terms: &[Expression]| -> Option<Vec<f64>> {
+            let terms = terms.iter();
+            terms
+                .map(|term| self.number_for_blank(term, score))
+                .collect()
         };
-        let declaration = self.response_declaration(&of.identifier)?;
-        let bounds = &declaration.mapping.as_ref()?.attributes;
-        let least = bounds.lower_bound.as_ref().map_or(0.0, number).max(0.0);
-        let most = bounds.upper_bound.as_ref().map(number);
-        Some(least.min(most.unwrap_or(least)))
+        match value {
+            Expression::Variable(so_far) if so_far.identifier.as_str() == SCORE => score,
+            Expression::Sum(terms) => Some(of_each(terms)?.iter().sum()),
+            Expression::Binary(BinaryOperator::Subtract, terms, _) => of_each(&terms[..])?
+                .into_iter()
+                .reduce(|from, taken| from - taken),
+            Expression::MapResponse(of) => blank_mapped(self.response_declaration(&of.identifier)?),
+            value => stated(value),
+        }
     }
 
     fn is_response(&self, expression: &Expression) -> bool {
@@ -303,7 +475,7 @@ impl AssessmentItem {
     #[must_use]
     pub fn answer_scores(&self) -> Vec<AnswerScores> {
         let mut distinct = Vec::new();
-        for scores in self.scores_by_response().unwrap_or_default() {
+        for scores in self.scores_by_response(Answer::Part).unwrap_or_default() {
             if !distinct.contains(&scores) {
                 distinct.push(scores);
             }
@@ -311,8 +483,81 @@ impl AssessmentItem {
         distinct
     }
 
-    /// What an answer to each response gives, if the item shows it.
-    fn scores_by_response(&self) -> Option<Vec<AnswerScores>> {
+    /// Whether an answer can give the item's outcome variable `SCORE` a part of
+    /// the greatest score it declares, a number between 0 and its
+    /// `normal-maximum`, so that right and wrong do not say all of an answer.
+    ///
+    /// The numbers are those that a standard response processing template
+    /// gives, and those that a rule sets the score to or adds to it: one it
+    /// writes, or one of a mapping or of a lookup table. A score from outside
+    /// may be any number. Where a rule sets the score anew after another
+    /// scored, the document does not show what remains, and this is false.
+    ///
+    /// ```
+    /// use provatia_qti::AssessmentItem;
+    ///
+    /// let item = |greatest: u32| {
+    ///     AssessmentItem::read(&format!(
+    ///         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="moon" title="The moon" time-dependent="false">
+    ///   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string">
+    ///     <qti-correct-response><qti-value>Phobos</qti-value></qti-correct-response>
+    ///   </qti-response-declaration>
+    ///   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="{greatest}"/>
+    ///   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+    /// </qti-assessment-item>"#
+    ///     ))
+    /// };
+    /// assert!(!item(1)?.scores_in_part());
+    /// // The template gives the right answer 1 point of the 2.
+    /// assert!(item(2)?.scores_in_part());
+    /// # Ok::<(), provatia_qti::DocumentError>(())
+    /// ```
+    #[must_use]
+    pub fn scores_in_part(&self) -> bool {
+        let Some(score) = self.outcome_declaration(&Identifier::from_static(SCORE)) else {
+            return false;
+        };
+        let Some(greatest) = score.normal_maximum.as_ref().map(number) else {
+            return false;
+        };
+        if score.external_scored.is_some() {
+            return greatest > 0.0;
+        }
+        let mut given = self.numbers_given().into_iter();
+        given.any(|number| number > 0.0 && number < greatest)
+    }
+
+    /// The numbers that response processing gives an answer, as far as the
+    /// item shows them.
+    fn numbers_given(&self) -> Vec<f64> {
+        let Some(processing) = &self.response_processing else {
+            return Vec::new();
+        };
+        let reading = Reading {
+            item: self,
+            offers: Offer::of_each(self),
+            of: Answer::Part,
+        };
+        let response = Identifier::from_static("RESPONSE");
+        let from_start = self.number_at_start(SCORE);
+        match processing.standard_template() {
+            Some(StandardTemplate::MatchCorrect) => vec![1.0],
+            Some(StandardTemplate::MatchBasic) => {
+                let right = self.number_at_start(MAXSCORE);
+                right.into_iter().chain(from_start).collect()
+            }
+            Some(StandardTemplate::MapResponse | StandardTemplate::MapResponseFeedback) => {
+                reading.mapped_numbers(&response)
+            }
+            Some(StandardTemplate::MapResponsePoint) => reading.point_numbers(&response),
+            None if from_start == Some(0.0) => reading.numbers(&processing.rules),
+            None => Vec::new(),
+        }
+    }
+
+    /// What an answer to each response gives, `of` it or a part, if the item
+    /// shows it.
+    fn scores_by_response(&self, of: Answer) -> Option<Vec<AnswerScores>> {
         let score = self.outcome_declaration(&Identifier::from_static(SCORE))?;
         if let Some(scorer) = score.external_scored {
             let least = score.normal_minimum.as_ref().map(number);
@@ -324,6 +569,7 @@ impl AssessmentItem {
         let reading = Reading {
             item: self,
             offers: Offer::of_each(self),
+            of,
         };
         let processing = self.response_processing.as_ref()?;
         let from_start = self.number_at_start(SCORE);
@@ -343,17 +589,26 @@ impl AssessmentItem {
         }
     }
 
+    /// Whether template processing gives `variable`, a response or an outcome,
+    /// the value it begins with.
+    fn template_begins(&self, variable: &str) -> bool {
+        let mut is_set = false;
+        if let Some(processing) = &self.template_processing {
+            each_rule(&processing.rules, &mut |rule| {
+                is_set |= matches!(rule, TemplateRule::SetDefaultValue(set) if set.identifier.as_str() == variable);
+            });
+        }
+        is_set
+    }
+
     /// The number that the outcome variable `outcome` holds before response
     /// processing: 0 where it declares none, and not known where template
     /// processing sets one.
     pub(super) fn number_at_start(&self, outcome: &str) -> Option<f64> {
-        let mut is_set = false;
-        if let Some(processing) = &self.template_processing {
-            each_rule(&processing.rules, &mut |rule| {
-                is_set |= matches!(rule, TemplateRule::SetDefaultValue(set) if set.identifier.as_str() == outcome);
-            });
-        }
-        let mut declared = self.outcome_declarations.iter().filter(|_| !is_set);
+        let mut declared = self
+            .outcome_declarations
+            .iter()
+            .filter(|_| !self.template_begins(outcome));
         let declaration = declared.find(|of| of.identifier.as_str() == outcome)?;
         let Some(default) = &declaration.default_value else {
             return Some(0.0);
@@ -379,30 +634,8 @@ impl AnswerScores {
         declaration: &ResponseDeclaration,
         offer: Option<&Offer<'_>>,
     ) -> Option<Self> {
-        let mapping = declaration.mapping.as_ref()?;
-        let is_whole = declaration.cardinality == Cardinality::Single
-            || offer.is_some_and(|offer| offer.most == 1);
-        let entries = mapping.entries.iter();
-        let mapped = entries.clone().map(|entry| &entry.map_key[..]).collect();
-        let is_each_mapped = is_whole && offer.is_some_and(|offer| offer.is_within(&mapped));
-        let default = mapping
-            .attributes
-            .default_value
-            .as_ref()
-            .map_or(0.0, number);
-        entries
-            .filter(|entry| can_be_given(offer, &entry.map_key))
-            .map(|entry| number(&entry.mapped_value))
-            .chain((!is_each_mapped).then_some(default))
-            .map(|given| {
-                if is_whole {
-                    bounded(declaration, given)
-                } else {
-                    given
-                }
-            })
-            .map(Self::only)
-            .reduce(Self::or)
+        let given = mapped_numbers(declaration, offer)?.into_iter();
+        given.map(Self::only).reduce(Self::or)
     }
 
     /// The least and the greatest of these and `other`.
@@ -423,11 +656,21 @@ struct Given {
 /// The response variables that a rule compares or maps.
 type Responses<'i> = BTreeSet<&'i Identifier>;
 
+/// What of a response a mapping is read for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Answer {
+    /// One option chosen, or one gap filled.
+    Part,
+    /// All of it, within the bounds of the mapping.
+    Whole,
+}
+
 /// An item whose response processing is read. What does not show what every
 /// answer gets is `None`.
 struct Reading<'i> {
     item: &'i AssessmentItem,
     offers: HashMap<&'i Identifier, Offer<'i>>,
+    of: Answer,
 }
 
 impl<'i> Reading<'i> {
@@ -564,8 +807,266 @@ impl<'i> Reading<'i> {
 
     fn mapped(&self, response: &Identifier) -> Option<AnswerScores> {
         let declaration = self.item.response_declaration(response)?;
-        AnswerScores::mapped(declaration, self.offers.get(response))
+        let offer = self.offers.get(response);
+        let scores = AnswerScores::mapped(declaration, offer)?;
+        Some(match self.of {
+            Answer::Part => scores,
+            Answer::Whole => AnswerScores {
+                minimum: least_mapped(declaration, offer)?,
+                ..scores
+            },
+        })
     }
+
+    /// The numbers that `rules` set the score to or add to it, none where one
+    /// sets it anew after another.
+    fn numbers(&self, rules: &'i [ResponseRule]) -> Vec<f64> {
+        let mut numbers = Vec::new();
+        let mut is_scored = false;
+        for rule in rules {
+            let (mut scores, mut sets_anew) = (false, false);
+            each_rule([rule], &mut |rule| match rule {
+                ResponseRule::SetOutcomeValue(set) if set.identifier.as_str() == SCORE => {
+                    scores = true;
+                    sets_anew |= !self.add_numbers(&set.expression, &mut numbers);
+                }
+                ResponseRule::LookupOutcomeValue(set) if set.identifier.as_str() == SCORE => {
+                    (scores, sets_anew) = (true, true);
+                    numbers.extend(self.table_numbers());
+                }
+                _ => {}
+            });
+            if is_scored && sets_anew {
+                return Vec::new();
+            }
+            is_scored |= scores;
+        }
+        numbers
+    }
+
+    /// Adds what the expression `value` gives the score to `numbers`, and
+    /// returns whether it adds that to the score so far.
+    fn add_numbers(&self, value: &Expression, numbers: &mut Vec<f64>) -> bool {
+        match value {
+            Expression::Variable(so_far) => return so_far.identifier.as_str() == SCORE,
+            Expression::Sum(terms) => {
+                let mut adds = false;
+                for term in terms {
+                    adds |= self.add_numbers(term, numbers);
+                }
+                return adds;
+            }
+            Expression::BaseValue(value) => numbers.extend(numeric(value.value())),
+            Expression::MapResponse(of) => numbers.extend(self.mapped_numbers(&of.identifier)),
+            Expression::MapResponsePoint(of) => numbers.extend(self.point_numbers(&of.identifier)),
+            _ => {}
+        }
+        false
+    }
+
+    /// What the mapping of `response` gives an answer of one value, and one
+    /// that has, beside a value worth points, the option that takes the
+    /// fewest away.
+    fn mapped_numbers(&self, response: &Identifier) -> Vec<f64> {
+        let Some(declaration) = self.item.response_declaration(response) else {
+            return Vec::new();
+        };
+        let offer = self.offers.get(response);
+        let alone = mapped_numbers(declaration, offer).unwrap_or_default();
+        let taken = offer.and_then(|offer| fewest_taken(declaration, offer));
+        let beside = taken.into_iter().flat_map(|taken| {
+            let worth = alone.iter().filter(|number| **number > 0.0);
+            worth.map(move |number| number + taken)
+        });
+        let given = alone.iter().copied().chain(beside);
+        given.map(|sum| bounded(declaration, sum)).collect()
+    }
+
+    /// What the area mapping of `response` gives an answer of one point, in
+    /// each of its areas and in none.
+    fn point_numbers(&self, response: &Identifier) -> Vec<f64> {
+        let declaration = self.item.response_declaration(response);
+        let mapped = declaration.and_then(|of| Some((of.cardinality, of.area_mapping.as_ref()?)));
+        let Some((cardinality, mapping)) = mapped else {
+            return Vec::new();
+        };
+        let (areas, attributes) = (&mapping.entries, &mapping.attributes);
+        let covers_all = areas.iter().any(|area| area.shape == Shape::Default);
+        let outside = attributes.default_value.as_ref().map_or(0.0, number);
+        let given = areas.iter().map(|area| number(&area.mapped_value));
+        given
+            .chain((!covers_all).then_some(outside))
+            .map(|given| match cardinality {
+                Cardinality::Single => given,
+                _ => within_bounds(attributes, given),
+            })
+            .collect()
+    }
+
+    /// The numbers of the lookup table of the score.
+    fn table_numbers(&self) -> Vec<f64> {
+        let score = self
+            .item
+            .outcome_declaration(&Identifier::from_static(SCORE));
+        let targets: Vec<&String> = match score.and_then(|score| score.lookup_table.as_ref()) {
+            Some(LookupTable::MatchTable(table)) => table
+                .entries
+                .iter()
+                .map(|entry| &entry.target_value)
+                .collect(),
+            Some(LookupTable::InterpolationTable(table)) => table
+                .entries
+                .iter()
+                .map(|entry| &entry.target_value)
+                .collect(),
+            None => Vec::new(),
+        };
+        let numbers = targets
+            .into_iter()
+            .filter_map(|target| target.trim().parse().ok());
+        numbers.collect()
+    }
+}
+
+/// What the mapping of `declaration` gives each value that a candidate can
+/// give the interaction of `offer`, and any other. Where an answer is one of
+/// options that are all mapped, the default is out of reach.
+fn mapped_numbers(
+    declaration: &ResponseDeclaration,
+    offer: Option<&Offer<'_>>,
+) -> Option<Vec<f64>> {
+    let mapping = declaration.mapping.as_ref()?;
+    let is_whole = declaration.cardinality == Cardinality::Single
+        || offer.is_some_and(|offer| offer.most == 1);
+    let entries = mapping.entries.iter();
+    let mapped = entries.clone().map(|entry| &entry.map_key[..]).collect();
+    let is_each_mapped = is_whole && offer.is_some_and(|offer| offer.is_within(&mapped));
+    let default = mapping
+        .attributes
+        .default_value
+        .as_ref()
+        .map_or(0.0, number);
+    let given = entries.filter(|entry| can_be_given(offer, &entry.map_key));
+    let numbers = given
+        .map(|entry| number(&entry.mapped_value))
+        .chain((!is_each_mapped).then_some(default));
+    let counted = numbers.map(|number| {
+        if is_whole {
+            bounded(declaration, number)
+        } else {
+            number
+        }
+    });
+    Some(counted.collect())
+}
+
+/// The fewest points that the mapping of `declaration` takes away for one of
+/// the options of `offer`, as a number below 0, where an answer holds several.
+fn fewest_taken(declaration: &ResponseDeclaration, offer: &Offer<'_>) -> Option<f64> {
+    let is_container = declaration.cardinality != Cardinality::Single;
+    let mapping = declaration.mapping.as_ref();
+    let mapping = mapping.filter(|_| is_container && offer.takes_several_options())?;
+    let entries = mapping.entries.iter();
+    let mapped = entries.clone().map(|entry| &entry.map_key[..]).collect();
+    let default = mapping.attributes.default_value.as_ref();
+    entries
+        .filter(|entry| offer.holds(&entry.map_key))
+        .map(|entry| &entry.mapped_value)
+        .chain(default.filter(|_| !offer.is_within(&mapped)))
+        .map(number)
+        .filter(|given| *given < 0.0)
+        .reduce(f64::max)
+}
+
+/// The least that the mapping of `declaration` gives a whole response of one
+/// value that a candidate can give the interaction of `offer`: its bounds are
+/// counted, and its default is out of reach where every option is mapped.
+fn least_mapped(declaration: &ResponseDeclaration, offer: Option<&Offer<'_>>) -> Option<f64> {
+    let mapping = declaration.mapping.as_ref()?;
+    let entries = mapping.entries.iter();
+    let mapped = entries.clone().map(|entry| &entry.map_key[..]).collect();
+    let is_each_mapped = offer.is_some_and(|offer| offer.is_within(&mapped));
+    let default = (mapping.attributes.default_value.as_ref()).map_or(0.0, number);
+    let least = entries
+        .filter(|entry| can_be_given(offer, &entry.map_key))
+        .map(|entry| number(&entry.mapped_value))
+        .chain((!is_each_mapped).then_some(default))
+        .reduce(f64::min);
+    Some(bounded(declaration, least?))
+}
+
+/// What the mapping of `declaration` gives no response. NULL maps as an empty
+/// container does (interpretation INT-031).
+fn blank_mapped(declaration: &ResponseDeclaration) -> Option<f64> {
+    let bounds = &declaration.mapping.as_ref()?.attributes;
+    let least = bounds.lower_bound.as_ref().map_or(0.0, number).max(0.0);
+    let most = bounds.upper_bound.as_ref().map(number);
+    Some(least.min(most.unwrap_or(least)))
+}
+
+/// Whether what the mapping of `response` gives cannot be below 0.
+fn maps_to_no_less(response: &ResponseDeclaration, offer: Option<&Offer<'_>>) -> bool {
+    (least_mapped(response, offer).zip(blank_mapped(response)))
+        .is_some_and(|(least, blank)| least.min(blank) >= 0.0)
+}
+
+/// Whether `value` holds how many items were attempted or answered, or one of
+/// the outcomes `counts`, which do.
+fn holds_a_count(value: &Expression, counts: &BTreeSet<&Identifier>) -> bool {
+    let mut is_held = false;
+    value.visit(&mut |part| {
+        is_held |= match part {
+            Expression::NumberIncorrect(_)
+            | Expression::NumberPresented(_)
+            | Expression::NumberResponded(_) => true,
+            Expression::Variable(of) => counts.contains(&of.identifier),
+            _ => false,
+        };
+    });
+    is_held
+}
+
+/// Whether `table` gives less for more answers. An interpolation table gives its
+/// default to the numbers from 0 to below all its entries, and a match table to
+/// each that it does not list: those from 0 to its greatest entry, and beyond
+/// that one where the default is below 0.
+fn falls(table: &LookupTable) -> bool {
+    let given = |value: &String| value.parse::<f64>().ok();
+    let mut values = Vec::new();
+    match table {
+        LookupTable::MatchTable(table) => {
+            let default = table.default_value.as_ref().and_then(given);
+            let listed = |entry: &MatchTableEntry| i64::from(*entry.source_value.value());
+            let mut entries: Vec<_> = table.entries.iter().collect();
+            entries.sort_by_key(|entry| listed(entry));
+            entries.dedup_by_key(|entry| listed(entry));
+            let mut next = 0;
+            for entry in entries {
+                if listed(entry) > next {
+                    values.push(default);
+                }
+                values.push(given(&entry.target_value));
+                next = listed(entry) + 1;
+            }
+            values.push(default.filter(|default| *default < 0.0));
+        }
+        LookupTable::InterpolationTable(table) => {
+            let mut least = None;
+            for entry in &table.entries {
+                let from = beginning(entry);
+                if least.is_none_or(|least| from < least) {
+                    least = Some(from);
+                    values.push(given(&entry.target_value));
+                }
+            }
+            if least.is_some_and(|least| least > (0.0, false)) {
+                values.push(table.default_value.as_ref().and_then(given));
+            }
+            values.reverse();
+        }
+    }
+    let values: Vec<f64> = values.into_iter().flatten().collect();
+    values.windows(2).any(|pair| pair[1] < pair[0])
 }
 
 /// What `test` asks for alone, whether it is NULL, and whether it is true
@@ -581,22 +1082,17 @@ fn asks_for_null(test: &Expression) -> Option<(&Expression, bool)> {
     }
 }
 
-/// Whether the points of the area mapping of `response` cannot be below 0.
+/// Whether the points of the area mapping of `response` cannot be below 0,
+/// where it has any value or none.
 fn maps_areas_to_no_less(response: &ResponseDeclaration) -> bool {
     response.area_mapping.as_ref().is_some_and(|mapping| {
         let entries = mapping.entries.iter().map(|entry| &entry.mapped_value);
-        maps_to_no_less(&mapping.attributes, entries)
+        let bounds = &mapping.attributes;
+        let mut mapped = entries
+            .chain(&bounds.default_value)
+            .chain(&bounds.upper_bound);
+        mapped.all(|given| number(given) >= 0.0)
     })
-}
-
-/// Whether none of `mapped`, nor the default of `attributes`, is below 0.
-fn maps_to_no_less<'m>(
-    attributes: &'m MappingAttributes,
-    mapped: impl Iterator<Item = &'m Lexical<f64>>,
-) -> bool {
-    mapped
-        .chain(&attributes.default_value)
-        .all(|given| number(given) >= 0.0)
 }
 
 /// The number that `value` states.
@@ -624,8 +1120,13 @@ pub(super) fn bounded(declaration: &ResponseDeclaration, given: f64) -> f64 {
     let Some(mapping) = declaration.mapping.as_ref().filter(|_| is_container) else {
         return given;
     };
-    let least = mapping.attributes.lower_bound.as_ref().map(number);
-    let most = mapping.attributes.upper_bound.as_ref().map(number);
+    within_bounds(&mapping.attributes, given)
+}
+
+/// The number `given` within the bounds that `attributes` state.
+fn within_bounds(attributes: &MappingAttributes, given: f64) -> f64 {
+    let least = attributes.lower_bound.as_ref().map(number);
+    let most = attributes.upper_bound.as_ref().map(number);
     let raised = given.max(least.unwrap_or(given));
     raised.min(most.unwrap_or(raised))
 }

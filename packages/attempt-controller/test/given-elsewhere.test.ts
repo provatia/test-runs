@@ -400,6 +400,37 @@ test("the answer of a portable custom interaction gives way with its state", asy
   }
 });
 
+/** player/attempt-controller#State without a response gives way */
+test("a state given alone gives way to an answer of another device, and nothing is told", async () => {
+  const kernel = new ScriptedKernel();
+  kernel.isPortable = true;
+  const store = storeForEnvironment("state-elsewhere");
+  const page = await kernel.open(store);
+  const { attempt } = page.snapshot;
+  kernel.online = false;
+  page.respond(FIRST_ITEM, RESPONSE, undefined, "first");
+  await expect
+    .poll(async () => (await store.list(attempt)).saves)
+    .toHaveLength(1);
+  page.close();
+  kernel.online = true;
+  kernel.answerElsewhere(CHOICE_D, { state: "second" });
+  const again = await kernel.open(store);
+  try {
+    await expect
+      .poll(async () => (await store.list(attempt)).saves)
+      .toEqual([]);
+    expect(again.snapshot).toMatchObject({
+      responses: { [RESPONSE]: CHOICE_D },
+      states: { [RESPONSE]: "second" },
+      refusals: [],
+    });
+    expect(recorded(kernel)).toEqual([CHOICE_D]);
+  } finally {
+    again.close();
+  }
+});
+
 /** player/attempt-controller#Answers of two open pages of one device */
 test.each([
   ["first", [CHOICE_B, CHOICE_C]],

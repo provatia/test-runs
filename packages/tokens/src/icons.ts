@@ -42,6 +42,9 @@ export const BOLD = "M6 4h4.5a3 3 0 0 1 0 6H6zM6 10h5.5a3 3 0 0 1 0 6H6z";
 /** Italic text: a leaning I. */
 export const ITALIC = "M8.5 4h6M5.5 16h6M11.5 4l-3 12";
 
+/** Underlined text: a U above a line. */
+export const UNDERLINE = "M6 3.5v5.5a4 4 0 0 0 8 0V3.5M5 16.5h10";
+
 /** Superscript: an x with a 2 above its line. */
 export const SUPERSCRIPT =
   "m3 7 7 9M10 7l-7 9M13.5 4.5a1.9 1.9 0 1 1 3.3 1.3L13.5 9h4";

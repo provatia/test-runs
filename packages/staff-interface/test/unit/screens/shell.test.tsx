@@ -156,14 +156,17 @@ test("what stays in view of a page goes under the areas at the foot of a phone",
 
 /** platform/staff-interface/navigation#Marker signed in */
 test("a marker is shown the marking, and no navigation, since it is all there is", async () => {
-  const requests = answerRequests(() => ({ examinations: [] }));
+  const requests = answerRequests(() => ({ data: [] }));
   const host = show(member(["marker"], ["marks:write"]));
   await expect.poll(() => headingOf(host)).toBe("Marking");
   expect(host.querySelector("nav")).toBeNull();
   expect(
     [...host.querySelectorAll("a")].map((link) => link.getAttribute("href")),
   ).toEqual(["/", "/account"]);
-  expect(requests()).toEqual(["/v1/examinations-to-mark"]);
+  expect([...requests()].sort()).toEqual([
+    "/v1/examinations-marked",
+    "/v1/examinations-to-mark",
+  ]);
 });
 
 test("an invigilator is shown the examinations and the candidates", () => {

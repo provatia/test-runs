@@ -13,7 +13,7 @@ pub mod sessions;
 pub(crate) mod sign_in;
 pub mod totp;
 
-use provatia_api::text::{TextError, bounded, trimmed};
+use provatia_api::text::{TextError, bounded};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::slice;
@@ -34,7 +34,7 @@ use crate::api::push_starting;
 use crate::database::{directory_transaction, organization_transaction};
 use crate::id::{ExaminationId, OrganizationId, StaffMemberId};
 use crate::organizations;
-use crate::text::composed;
+use crate::text::{self, plain};
 
 /// The characters a display name holds at most.
 const MAX_DISPLAY_NAME_CHARACTERS: usize = 200;
@@ -51,7 +51,7 @@ const MAX_EMAIL_ADDRESS_CHARACTERS: usize = 254;
 pub struct EmailAddress(String);
 
 impl EmailAddress {
-    /// The address, in Unicode Normalization Form C.
+    /// The address, as [`plain`] text.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -62,7 +62,7 @@ impl FromStr for EmailAddress {
     type Err = EmailAddressError;
 
     fn from_str(address: &str) -> Result<Self, Self::Err> {
-        let address = composed(trimmed(address));
+        let address = plain(address);
         let parts = address.rsplit_once('@');
         let formed = parts.is_some_and(|(local, domain)| !local.is_empty() && !domain.is_empty())
             && address.chars().count() <= MAX_EMAIL_ADDRESS_CHARACTERS
@@ -70,7 +70,7 @@ impl FromStr for EmailAddress {
                 .chars()
                 .any(|character| character.is_whitespace() || character.is_control());
         if formed {
-            Ok(Self(address.into_owned()))
+            Ok(Self(address))
         } else {
             Err(EmailAddressError)
         }
@@ -101,7 +101,7 @@ impl FromStr for DisplayName {
     type Err = TextError;
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
-        bounded(&composed(name), MAX_DISPLAY_NAME_CHARACTERS).map(Self)
+        bounded(&text::name(name), MAX_DISPLAY_NAME_CHARACTERS).map(Self)
     }
 }
 
@@ -276,8 +276,12 @@ pub(crate) async fn list(
     ));
     statement.push_bind(page.after().unwrap_or_default());
     if let Some(starting) = starting {
-        let columns = ["name_searched", "email_address_searched"];
-        push_starting(&mut statement, columns, starting);
+        let address = plain(starting);
+        let columns = [
+            ("name_searched", starting),
+            ("email_address_searched", address.as_str()),
+        ];
+        push_starting(&mut statement, columns);
     }
     statement
         .push(" ORDER BY staff_member_id LIMIT ")
@@ -700,7 +704,11 @@ mod tests {
     /// platform/staff#Email address of 255 characters
     #[test]
     fn an_email_address_has_a_local_part_and_a_domain_and_no_space_or_control_character() {
-        for written in ["rina@example.org", " rina@example.org\u{200B}"] {
+        for written in [
+            "rina@example.org",
+            " rina@example.org\u{200B}",
+            "rina@\u{AD}example\u{200D}.org",
+        ] {
             let read = written.parse::<EmailAddress>().map(|address| address.0);
             assert_eq!(read, Ok("rina@example.org".to_owned()));
         }

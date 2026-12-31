@@ -118,6 +118,13 @@ pub(crate) const OPERATIONS: &[Operation] = &[
         Body::Empty,
         false,
     ),
+    // A list as long as the test at most, whose pages `superseded` reads.
+    operation(
+        "list_superseded_content",
+        Kind::Management("content:read"),
+        Body::Empty,
+        false,
+    ),
     operation(
         "list_deliveries",
         Kind::Management("deliveries:read"),

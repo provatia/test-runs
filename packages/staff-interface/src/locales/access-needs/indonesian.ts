@@ -52,6 +52,11 @@ export const INDONESIAN: typeof ENGLISH = {
       label: "Pembacaan nyaring",
       description: "Suara dari browser peserta membacakan soal.",
     },
+    "screen-reader": {
+      label: "Memakai pembaca layar",
+      description:
+        "Rekaman menunggu sampai peserta menekan Putar, jadi tidak mulai saat pembaca layarnya berbicara.",
+    },
     magnification: {
       label: "Semuanya lebih besar",
       description: "Termasuk gambar.",
@@ -86,6 +91,8 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     "sign-language": { label: "Bahasa isyarat", description: IN_QUESTIONS },
   },
+  oneOfTwo: (other) =>
+    `Hanya satu dari keduanya yang bisa dipilih. Hapus dulu centang “${other}”.`,
   fontSize: "Ukuran teks, dalam poin",
   fontSizeDescription: "Tanpa dukungan ini ukurannya 12.",
   zoom: "Berapa kali lebih besar",

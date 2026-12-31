@@ -180,7 +180,7 @@ async fn a_draft_counts_a_candidate_who_loses_additional_time_at_its_end() {
 #[tokio::test]
 async fn a_draft_counts_additional_time_by_the_test_parts_each_candidate_takes() {
     let (instance, session, _) = signed_in(&[Role::Administrator]).await;
-    let (path, records) = draft(&instance, &session, &subjects(true), 4).await;
+    let (path, records) = draft(&instance, &session, &subjects(&[]), 4).await;
     for (record, factor) in records.iter().zip([2.0, 1.5]) {
         give(&instance, &session, record, &multiplying(factor)).await;
     }

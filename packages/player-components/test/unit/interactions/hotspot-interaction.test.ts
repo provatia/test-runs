@@ -78,7 +78,7 @@ test("a hotspot at the edge of a picture that its box cuts off shows its ring pa
   expect(drawnAt(300, -14)).toBeUndefined();
 });
 
-test("read-only, checkbox hotspots refuse the pointer, touch, and the keyboard, keep the response, and are marked aria-readonly", async () => {
+test("read-only, checkbox hotspots refuse the pointer, touch, and the keyboard, keep the response, and are marked aria-readonly and aria-disabled", async () => {
   const responses = { RESPONSE: { list: { identifier: ["H1"] } } };
   const { component, hotspot, reported } = await placeHotspots(
     planets("multiple", 0),
@@ -96,15 +96,16 @@ test("read-only, checkbox hotspots refuse the pointer, touch, and the keyboard, 
     ["H1", "H2", "H3"].map((identifier) => [
       hotspot(identifier).getAttribute("aria-checked"),
       hotspot(identifier).getAttribute("aria-readonly"),
+      hotspot(identifier).getAttribute("aria-disabled"),
     ]),
   ).toEqual([
-    ["true", "true"],
-    ["false", "true"],
-    ["false", "true"],
+    ["true", "true", "true"],
+    ["false", "true", "true"],
+    ["false", "true", "true"],
   ]);
 });
 
-test("read-only, radio hotspots refuse the pointer, touch, and the keyboard, whose arrow keys move only the focus, and their group is read-only", async () => {
+test("read-only, radio hotspots refuse the pointer, touch, and the keyboard, whose arrow keys move only the focus, are marked aria-disabled, and their group is read-only", async () => {
   const responses = { RESPONSE: { base: { identifier: "H1" } } };
   const { component, hotspot, reported } = await placeHotspots(
     planets("single", 1),
@@ -119,6 +120,7 @@ test("read-only, radio hotspots refuse the pointer, touch, and the keyboard, who
   expect(reported).toEqual(new Map());
   expect(hotspot("H1").getAttribute("aria-checked")).toBe("true");
   expect(hostReadOnly(component)).toBe("true");
+  expect(hotspot("H1").getAttribute("aria-disabled")).toBe("true");
 });
 
 test("with several to select, once max-choices are selected the other hotspots refuse activation", async () => {

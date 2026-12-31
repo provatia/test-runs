@@ -1,4 +1,5 @@
 /** The tables of an HTML, of which those of statements come with the text. */
+import { unsigned } from "../marked.ts";
 import { ANSWER, ANSWER_COLUMN, EXPLANATION } from "../reading/answers.ts";
 import { LETTERED } from "../reading/options.ts";
 import { MAX_CELLS, plainCell, tableAt } from "../reading/table-rows.ts";
@@ -50,7 +51,20 @@ export function cellsOf(
 /** A cell as statements have it. Two are the same where one is merged. */
 interface Cell {
   readonly words: string;
+  /** Them with the signs of their looks. */
+  readonly looked: string;
 }
+
+/** A cell of `said`, which has signs of looks. */
+function cellOf(said: string): Cell {
+  const looked = said.replaceAll(/\s+/g, " ").trim();
+  const bare = unsigned(looked);
+  const words = plainCell(bare);
+  return { words, looked: words === bare ? looked : words };
+}
+
+/** A cell that says nothing. */
+const NOTHING: Cell = { words: "", looked: "" };
 
 /**
  * The cells of `table`, row by row, a merged one in each place that it takes;
@@ -75,15 +89,14 @@ function gridOf(
       if (end > MAX_CELLS) {
         return [];
       }
-      const said = held.get(cell) ?? "";
-      const one = { words: plainCell(said.replaceAll(/\s+/g, " ").trim()) };
+      const one = cellOf(held.get(cell) ?? "");
       // The words of a spreadsheet run over the empty cells beside them.
       const isAlone = /mso-ignore:\s*colspan/.test(
         cell.getAttribute("style") ?? "",
       );
       for (const places of grid.slice(index, index + (cell.rowSpan || 1))) {
         for (let place = from; place < end; place += 1) {
-          places[place] = isAlone && place > from ? { words: "" } : one;
+          places[place] = isAlone && place > from ? NOTHING : one;
         }
       }
       from = end;
@@ -91,10 +104,7 @@ function gridOf(
   }
   const width = Math.max(...grid.map((row) => row.length));
   return grid.map((row) =>
-    Array.from(
-      { length: width },
-      (_none, index) => row[index] ?? { words: "" },
-    ),
+    Array.from({ length: width }, (_none, index) => row[index] ?? NOTHING),
   );
 }
 
@@ -134,15 +144,19 @@ export function tabledIn(
       (cell) => !rows[head]?.includes(cell) && !ANSWER_COLUMN.test(cell.words),
     );
   const alone = (cells: Iterable<Cell>) =>
-    Array.from(new Set(cells), ({ words }) => words);
+    Array.from(new Set(cells), ({ looked }) => looked);
   return [
     ...alone([...grid.slice(0, from).flat(), ...above]),
-    ...texts
+    ...rows
       .slice(head)
-      .map((row) =>
+      .map((row, line) =>
         row
-          .map((words, index) =>
-            index > at && words.replace(LOSS, "") === "" ? "" : words,
+          .map(({ words, looked }, index) =>
+            index > at && words.replace(LOSS, "") === ""
+              ? ""
+              : index === at && line > 0
+                ? looked
+                : words,
           )
           .join("\t"),
       ),

@@ -11,6 +11,7 @@ mod content;
 mod corpus;
 mod describe;
 mod element_ids;
+mod hidden_entries;
 mod interaction;
 mod item;
 mod modeled;

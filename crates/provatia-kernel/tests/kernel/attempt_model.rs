@@ -271,6 +271,10 @@ impl Attempt {
         }
         match self.state {
             State::InProgress => {}
+            // A client suspended the attempt less than 90 seconds ago, as the
+            // model holds no clock.
+            State::Suspended
+                if self.on_break.is_none() && matches!(action, Action::Save { .. }) => {}
             State::Suspended => return Err(refused("attempt_suspended")),
             State::Completed => return Err(refused("attempt_not_in_progress")),
         }

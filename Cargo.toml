@@ -81,7 +81,7 @@ unicode-bidi = "0.3.18"
 unicode-normalization = "0.1.26"
 utoipa = { version = "6.0.0", features = ["time", "uuid"] }
 utoipa-axum = "0.3.0"
-uuid = { version = "1.29.3", features = ["serde", "v7"] }
+uuid = { version = "1.29.3", features = ["serde", "v4", "v7"] }
 zip = { version = "9.9.0", default-features = false }
 zune-jpeg = "0.5.17"
 
