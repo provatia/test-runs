@@ -433,7 +433,7 @@ async fn items_are_found_by_their_topic_and_kind_and_the_topics_in_use_are_liste
 
     for (item, topic) in [
         (&items[0], "Ratios"),
-        (&items[1], " ratios "),
+        (&items[1], " rat\u{200B}ios "),
         (&items[2], "RATIOS"),
         (&items[3], "Percentages"),
         (&essay, "Ratios"),
@@ -451,7 +451,8 @@ async fn items_are_found_by_their_topic_and_kind_and_the_topics_in_use_are_liste
         assert_eq!(changed["version"], 1, "a topic makes no version");
     }
 
-    let found = "/v1/content?question_kind=choice&topic=ratios&title=";
+    // With a soft hyphen in it, as a page that it was copied from has it.
+    let found = "/v1/content?question_kind=choice&topic=ra%C2%ADtios&title=";
     assert_eq!(listed(&instance, &session, found).await.len(), 3);
     let title = titles(&instance, &session, "/v1/content?topic=Percentages").await;
     assert_eq!(title.len(), 1);

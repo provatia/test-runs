@@ -81,7 +81,7 @@ The assessment platform SHALL issue no report for an attempt that a request of `
 - **THEN** a report of that attempt is issued
 
 ### Requirement: Report numbers
-A report number SHALL be 16 symbols of the alphabet of access codes (`specs/platform/entries` "Access codes"), drawn at random, unique among the reports of the installation, and printed in four groups of four. It SHALL be read without regard to case, spaces, or hyphens, as an access code is.
+A report number SHALL be 16 symbols of the alphabet of access codes (`specs/platform/entries` "Access codes"), drawn at random, unique among the reports of the installation, and printed in four groups of four. It SHALL be read as an access code is.
 
 #### Scenario: Number typed in lower case
 - **WHEN** a report's number is `7K3M9QX2T4HW8RNC` and a person types `7k3m-9qx2-t4hw-8rnc` into the lookup page

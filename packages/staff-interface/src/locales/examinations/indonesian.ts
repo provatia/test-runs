@@ -495,6 +495,8 @@ export const INDONESIAN: typeof ENGLISH = {
       stayWithdrawn: (count) =>
         `${shown(count)} orang sudah dikeluarkan dan tetap begitu.`,
       newRooms: (count, rooms) => `${shown(count)} ruang baru: ${rooms}.`,
+      alikeRooms: (rooms) =>
+        `Nama-nama ini hanya berbeda huruf besar atau spasi, dan masing-masing menjadi ruang sendiri: ${rooms}.`,
       usualRoom: (room) =>
         `Yang tidak punya ruang di daftar ini masuk ke ${room}.`,
       nothing: "Kosong",

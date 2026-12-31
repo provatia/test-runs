@@ -37,7 +37,7 @@ use crate::kernel::REQUESTS_AT_ONCE;
 use crate::records::Actor;
 use crate::score_reports::{self, endpoints::ListedReport};
 use crate::state::ApiState;
-use crate::text::deserialize_composed;
+use crate::text::deserialize_name;
 
 /// An outcome of a test or an item, with the range it declares.
 #[derive(Debug, Serialize, ToSchema)]
@@ -266,7 +266,7 @@ pub(crate) async fn published_or_closed(
 pub(crate) struct ResultsFilter {
     /// Only those of the entries whose candidate's name or reference starts
     /// with this text, compared without regard to case.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     starts_with: Option<String>,
     /// With `true`, only those of the entries with a result, not cancelled,
