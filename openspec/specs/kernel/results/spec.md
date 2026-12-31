@@ -263,10 +263,10 @@ The kernel SHALL take the scores of a request all or none. Taken, they SHALL cre
 - **THEN** the kernel answers with the result, which has gained one revision
 
 ### Requirement: Scores supplied on what was read
-A request that supplies scores MAY carry `If-Match`, compared strongly with the `ETag` that its answer and that to a `GET` of the result SHALL carry, which changes with each revision. One whose `If-Match` names another revision than the last SHALL be refused with 412 and `precondition_failed`, changing nothing, so that no score replaces one its client has not read. Without `If-Match` the scores SHALL be taken on any revision, since a service that supplies a first score has read nothing.
+A request that supplies scores MAY carry `If-Match`, compared strongly with the `etag` that each result SHALL hold, its `ETag` when read alone, which changes with each revision. One that names another revision than the last SHALL be refused with 412 and `precondition_failed`, changing nothing, so that no score replaces one its client has not read. Without `If-Match` the scores SHALL be taken on any revision, since a service that supplies a first score has read nothing.
 
 #### Scenario: Score on an earlier revision
-- **WHEN** two clients read a result that awaits `PU_STD`, the first supplies 541.29, and the second then 612.40, each with the `ETag` it read as `If-Match`
+- **WHEN** two clients read a result that awaits `PU_STD` in the list of its delivery, the first supplies 541.29, and the second then 612.40, each with the `etag` it read as `If-Match`
 - **THEN** the second is refused with 412 and `precondition_failed`, and the result holds 541.29
 
 #### Scenario: Score sent again after a lost answer

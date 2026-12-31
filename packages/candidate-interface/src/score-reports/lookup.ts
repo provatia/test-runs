@@ -2,7 +2,8 @@
  * The lookup page of score reports (`specs/platform/score-reports` "Looking
  * up a report"), at `/reports/` and a report's number, which anyone opens
  * from a report's QR code or types a number into. It sends the number alone:
- * what the address holds after `#` stays in the browser.
+ * what the address holds after `#` stays in the browser, which verifies it
+ * where no report has the number any more.
  */
 import "@provatia/tokens/tokens.css";
 import "../page/page.css";
@@ -26,6 +27,7 @@ import { refusalNotice } from "../page/refusal-notice.ts";
 import { grouped, symbolsOf } from "../page/symbols.ts";
 import { UNSEEN } from "../page/unseen.ts";
 import { VALUE_LIST_STYLES } from "../page/value-list.ts";
+import type { NotFound } from "./not-found.ts";
 import { reportValues, zonedTime } from "./report-values.ts";
 
 /** The path under which each report has its page. */
@@ -37,9 +39,10 @@ const REPORTS = "/reports/";
  */
 type Shown =
   | {
-      readonly kind: "none" | "empty" | "checking" | "unknown" | "unavailable";
+      readonly kind: "none" | "empty" | "checking" | "unavailable";
     }
-  | { readonly kind: "found"; readonly report: LookedUpReport };
+  | { readonly kind: "found"; readonly report: LookedUpReport }
+  | NotFound;
 
 /**
  * What the address of the page holds after `/reports/`, as it stands where it
@@ -54,12 +57,17 @@ function addressed(): string {
   }
 }
 
-/** Whether `report` is issued, or since when it is withdrawn. */
+/**
+ * Whether `report` is issued, or since when it is withdrawn and whether a
+ * newer one took its place.
+ */
 function stateOf(report: LookedUpReport, language: Language): string {
   const words = REPORT_STRINGS[language].lookUp;
-  return report.state === "withdrawn"
-    ? words.withdrawn(zonedTime(report.withdrawn_at, language))
-    : words.isIssued;
+  if (report.state === "issued") {
+    return words.isIssued;
+  }
+  const withdrawn = words.withdrawn(zonedTime(report.withdrawn_at, language));
+  return report.replaced ? `${withdrawn} ${words.isReplaced}` : withdrawn;
 }
 
 class ProvatiaReportLookup extends LitElement {
@@ -178,9 +186,11 @@ class ProvatiaReportLookup extends LitElement {
               ${
                 shown.kind === "checking"
                   ? words.lookUp.checking
-                  : isRefused
-                    ? words.lookUp[shown.kind]
-                    : words.lookUp.description
+                  : shown.kind === "empty"
+                    ? words.lookUp.empty
+                    : shown.kind === "unknown"
+                      ? shown.said(language)
+                      : words.lookUp.description
               }
             </p>
           </div>
@@ -193,9 +203,15 @@ class ProvatiaReportLookup extends LitElement {
         </form>
         <div id="report">
           <p role="status">
-            ${shown.kind === "found" ? stateOf(shown.report, language) : ""}
+            ${
+              shown.kind === "found"
+                ? stateOf(shown.report, language)
+                : shown.kind === "stated"
+                  ? shown.said(language)
+                  : ""
+            }
           </p>
-          ${shown.kind === "found" ? this.#report(shown.report, language) : nothing}
+          ${"report" in shown ? this.#report(shown.report, language) : nothing}
         </div>
       </main>`;
   }
@@ -210,25 +226,26 @@ class ProvatiaReportLookup extends LitElement {
       return;
     }
     this.shown = { kind: "checking" };
-    const read = await request<LookedUpReport>(
-      "GET",
-      `/v1/reports/${encodeURIComponent(number)}`,
-      {
+    const get = <Read>(resource: string, name: string) =>
+      request<Read>("GET", `/v1/${resource}/${encodeURIComponent(name)}`, {
         signal: lookup.signal,
         timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
-      },
-    );
-    if (lookup.signal.aborted) {
-      return;
-    }
-    this.shown = read.ok
+      });
+    const read = await get<LookedUpReport>("reports", number);
+    const shown: Shown | undefined = read.ok
       ? { kind: "found", report: read.value }
-      : {
-          kind:
-            read.status === 404 || read.status === 400
-              ? "unknown"
-              : "unavailable",
-        };
+      : read.status === 404 || read.status === 400
+        ? await import("./not-found.ts").then(
+            ({ notFound }) =>
+              notFound(number, location.hash, (organization) =>
+                get("report-keys", organization),
+              ),
+            () => undefined,
+          )
+        : undefined;
+    if (!lookup.signal.aborted) {
+      this.shown = shown ?? { kind: "unavailable" };
+    }
   }
 
   /**

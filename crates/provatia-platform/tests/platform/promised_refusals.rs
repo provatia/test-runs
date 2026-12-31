@@ -84,10 +84,15 @@ const RESCORED: &str = "
                examination_id, 'corrected', now(), 2
         FROM examinations;";
 
-/// The examination, which issues reports, is closed, and a computation of its
-/// cohort scores is at work.
+/// The examination, which issues reports, is closed, a rescoring has changed a
+/// result that its candidate cancelled, and a computation of its cohort scores
+/// is at work.
 const COMPUTED: &str = r#"
+    UPDATE entry_attempts SET chosen = 'cancelled', cancelled_values = '{ "SCORE": 1 }',
+                              numeric_outcomes = '{ "SCORE": 2 }', result_revision = 2,
+                              outcomes_digest = '';
     UPDATE examinations SET state = 'closed', score_reports = true,
+                            candidates_may_cancel = true,
                             cohort_scores = '[{ "method": "standardised", "source": "SCORE",
                                                 "target": "SCALED", "mean": 500,
                                                 "standard_deviation": 100 }]';
@@ -131,9 +136,10 @@ pub(crate) const DRAFT: &str = "UPDATE examinations SET state = 'draft', deliver
 
 /// The test and the question set the paths name were made on the platform.
 pub(crate) const ASSEMBLED: &str = r#"
-    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly)
+    INSERT INTO assemblies (organization_id, test_id, version, qti_identifier, assembly,
+                            topic_identifiers)
         SELECT organization_id, 'tst_00000000000000000000000007', 1, 'ALGEBRA',
-               '{ "title": "Algebra", "navigation_mode": "linear", "parts": [] }'
+               '{ "title": "Algebra", "navigation_mode": "linear", "parts": [] }', '{}'
         FROM organizations;
     INSERT INTO question_sets (organization_id, section_id, version, qti_identifier,
                                question_set, item_versions, answer_points)
@@ -264,6 +270,7 @@ async fn every_endpoint_that_a_closed_examination_ends_refuses_one() {
 
 /// platform/results#Export while a rescoring goes on
 /// platform/results#Export while cohort scores are computed
+/// platform/results-release#Choice while cohort scores are computed
 #[tokio::test]
 async fn every_endpoint_that_needs_scores_that_count_refuses_while_they_are_given_again() {
     for (code, state) in [

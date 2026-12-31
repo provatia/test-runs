@@ -50,6 +50,10 @@ An examination MAY state as `offered_supports` a PNP document of at most 8,192 b
 - **WHEN** the same examination is taken by a candidate whose PNP document activates `text-appearance` with a `font-size` of 24 and prohibits `high-contrast`
 - **THEN** the candidate's text is shown at 24 points when the attempt loads, and the player offers no high contrast
 
+#### Scenario: Screen reader of a candidate offered reading aloud
+- **WHEN** an examination offers `spoken` with the `reading-type` `computer-read-aloud`, and a candidate whose PNP document activates it with `screen-reader` starts an attempt, or the other way round
+- **THEN** the attempt starts with the candidate's own document alone, whose `reading-type` holds
+
 #### Scenario: Candidate's document of the greatest length
 - **WHEN** the same examination is taken by a candidate whose PNP document has 65,536 bytes and names neither support
 - **THEN** the attempt starts with the candidate's document alone
@@ -67,7 +71,7 @@ An examination MAY state as `offered_supports` a PNP document of at most 8,192 b
 - **THEN** that attempt offers no high contrast, and an attempt started at 10:05 offers it
 
 ### Requirement: Supports offered as access needs
-An examination SHALL return the access needs its `offered_supports` offer, and SHALL take a change of them, as `specs/platform/candidates` "Access needs of a candidate record" and "Change of access needs" say of a candidate record. Stated with `offered_supports`, they SHALL be written into those.
+An examination SHALL return the access needs its `offered_supports` offer, and SHALL take a change of them, as `specs/platform/candidates` "Access needs of a candidate record", "Reading aloud or a screen reader", and "Change of access needs" say of a candidate record. Stated with `offered_supports`, they SHALL be written into those.
 
 #### Scenario: Supports offered without a document
 - **WHEN** an administrator states high contrast and text at 24 points as the supports an examination offers, whose `offered_supports` also offer `braille`

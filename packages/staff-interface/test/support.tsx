@@ -237,11 +237,20 @@ export async function cellsOf(
   return rows.map(({ cells }) => cells);
 }
 
-/** A refusal by the API with `status` and `code`, which names `fields`. */
+/** The text of the link in `host` to `path`, if it holds one. */
+export function linkTo(host: Element, path: string): string | undefined {
+  return host.querySelector(`a[href="${path}"]`)?.textContent;
+}
+
+/**
+ * A refusal by the API with `status` and `code`, which names `fields`, and
+ * `attempts` where it is for some.
+ */
 export function refused(
   status: number,
   code: string,
   fields: readonly string[] = [],
+  attempts?: readonly string[],
 ): Response {
   const detail = "refused";
   return Response.json(
@@ -250,6 +259,7 @@ export function refused(
       code,
       detail,
       errors: fields.map((field) => ({ field, detail })),
+      attempts,
     },
     { status, headers: { "Content-Type": "application/problem+json" } },
   );

@@ -347,7 +347,7 @@ export const ENGLISH = {
         ? `${title} will be deleted on ${day}.`
         : `${title} will be deleted on ${day}, and ${shown(more)} more within a day.`,
     whatGoes:
-      "Once its days have passed, an examination goes for good with its answers, marks, results, and score reports, and so does each candidate who is in no other examination and in no group. Download the results you need before then.",
+      "Once its days have passed, an examination goes for good with its answers, marks, results, and score reports, and so does each candidate who is in no other examination and in no group. Download the results you need before then. Whoever checks one of those score reports by its number or its QR code no longer finds it, so keep examinations for as long as their reports are to be checked.",
     retention: "Days a closed examination is kept",
     retentionDescription:
       "From 30 to 3,650. Nothing is deleted sooner than 7 days after you save.",

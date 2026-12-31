@@ -16,7 +16,7 @@ CREATE TABLE assemblies (
     qti_identifier    text    NOT NULL,
     assembly          jsonb   NOT NULL,
     paper_points      jsonb,
-    topic_identifiers jsonb   NOT NULL DEFAULT '{}',
+    topic_identifiers jsonb   NOT NULL,
     PRIMARY KEY (organization_id, test_id, version)
 );
 

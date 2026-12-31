@@ -15,7 +15,7 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
-use provatia_api::text::trimmed;
+use provatia_api::text::as_seen;
 use provatia_service::log;
 use reqwest::Url;
 use serde::Deserialize;
@@ -104,11 +104,11 @@ fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
                 );
             }
             let examination = given(&examination)
-                .map(|title| cell(title, MAX_TITLE_CHARACTERS))
+                .map(|title| cell(&title, MAX_TITLE_CHARACTERS))
                 .transpose()
                 .map_err(|error| fault(EXAMINATION, error.to_string()));
             let room = given(&room)
-                .map(str::parse::<Room>)
+                .map(|room| room.parse::<Room>())
                 .transpose()
                 .map_err(|error| fault(ROOM, error.to_string()));
             if matches!(room, Ok(Some(_))) && examination == Ok(None) {
@@ -126,8 +126,8 @@ fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
 }
 
 /// The text of `field`, unless it shows nothing.
-fn given(field: &str) -> Option<&str> {
-    Some(trimmed(field)).filter(|text| !text.is_empty())
+fn given(field: &str) -> Option<String> {
+    Some(as_seen(field)).filter(|text| !text.is_empty())
 }
 
 /// How an import is asked for.

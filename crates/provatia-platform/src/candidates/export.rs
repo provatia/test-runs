@@ -76,7 +76,7 @@ struct Entered {
     #[serde(skip_serializing_if = "Option::is_none")]
     rank_before_rescoring: Option<i32>,
     score_reports: Vec<ListedReport>,
-    /// The result of each completed attempt.
+    /// The result of each completed attempt that the kernel holds.
     attempts: Vec<ResultOfOneAttempt>,
 }
 
@@ -101,12 +101,12 @@ fn awaits_release(entry: &Entry, attempts: &[AdmittedAttempt], examination: &Exa
     description = "A ZIP archive for the candidate who asks for a copy of their data. Its `candidate.json` holds the \
                    candidate record, the groups it is in, its audit records, and of each entry, with the title of its \
                    examination, the entry, its record, its rank, the one before the last rescoring where that changed \
-                   it, its score reports, and the result of each completed attempt, without the right answers. \
-                   Beside it stand `photo.jpg`, when the record holds a photo, and each file the candidate uploaded, \
-                   named by its attempt and its identifier, with the extension of the name they gave it when that is \
-                   of at most 10 ASCII letters and digits. The results of an entry are left out, and \
-                   `awaiting_release` is `true`, until they are released, or until the close where none will be: of a \
-                   withdrawn entry, of one with no attempt whose result was not cancelled, and in an examination \
+                   it, its score reports, and the result of each completed attempt, without the right answers. Beside \
+                   it stand `photo.jpg`, when the record holds a photo, and each file uploaded in one of those \
+                   attempts, named by its attempt and its identifier, with the extension of the name the candidate \
+                   gave it when that is of at most 10 ASCII letters and digits. The results of an entry are left out, \
+                   and `awaiting_release` is `true`, until they are released, or until the close where none will be: \
+                   of a withdrawn entry, of one with no attempt whose result was not cancelled, and in an examination \
                    whose candidates read nothing. The export is recorded in the audit trail.",
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     responses(
@@ -250,7 +250,10 @@ async fn read_entry(
             )
         })?;
         let reading = results::get(State(state.clone()), authenticated, PathId(id));
-        let result = Box::pin(reading).await?.into_view();
+        let result = match Box::pin(reading).await {
+            Err(gone) if gone.is_not_found() => continue,
+            read => read?.into_view(),
+        };
         read.attempts.push(result.without_right_answers());
     }
     read.rank = read

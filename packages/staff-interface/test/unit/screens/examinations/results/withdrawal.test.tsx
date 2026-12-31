@@ -7,6 +7,7 @@ import { AttemptResult } from "../../../../../src/screens/examinations/results/a
 import { ExaminationResults } from "../../../../../src/screens/examinations/results/examination-results.tsx";
 import { WithdrawalScreen } from "../../../../../src/screens/examinations/results/withdrawal.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
+import { NO_RESULT } from "../../../../release-counts.ts";
 import {
   answerRequests,
   buttonOf,
@@ -196,19 +197,7 @@ test("the row of a withdrawn candidate says so, and gives them no rank", async (
     path.endsWith("/results")
       ? { data: [entry] }
       : path.endsWith("/release")
-        ? {
-            releasable: 0,
-            releasable_entries: [],
-            releasable_with_incidents: [],
-            not_final: 0,
-            released: 0,
-            results: 0,
-            not_rescored: 0,
-            keys_to_check: [],
-            keys_unchecked: [],
-            keys_counted: true,
-            wrong_options_lead: false,
-          }
+        ? NO_RESULT
         : {
             id: "exm_1",
             title: "Tryout SKD 3",

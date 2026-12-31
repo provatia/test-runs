@@ -24,7 +24,6 @@ export const ENGLISH = {
   whoChanged: "Who changed this",
   restored: "This is what you had, and did not save.",
   startOver: "Throw it away and start over",
-  /** The names of the areas. */
   areas: {
     examinations: "Examinations",
     itemBank: "Questions",
@@ -49,7 +48,8 @@ export const ENGLISH = {
     codeDescription: "The 6 digits your authenticator app shows.",
     submit: "Sign in",
     back: "Back",
-    // It names no reason, and the refusal after repeated failures.
+    // As the API, it does not say which of them was wrong, nor that sign-ins
+    // are refused already.
     notAccepted:
       "These were not accepted. Check your email address, your password, and the code. After several failures, sign-ins are refused for 15 minutes.",
     missingEmailAddress: "Enter your email address.",
@@ -82,6 +82,9 @@ export const ENGLISH = {
    */
   changedMeanwhile: (now?: string) =>
     `This was ${now === undefined ? "changed" : now === "" ? "emptied" : `changed to “${now}”`} after you opened it. Saving puts yours in its place.`,
+  /** The way to the result of `name`, or of whoever a refusal concerns. */
+  resultOf: (name?: string) =>
+    name === undefined ? "The result it concerns" : `The result of ${name}`,
   /** What each problem of the API means to who meets it. */
   problems: {
     administrator_required:
@@ -170,6 +173,8 @@ export const ENGLISH = {
       "This response is not marked yet, or its score is still being stored, so its score cannot be changed yet.",
     results_released:
       "Results were released, so what candidates see stays as it is.",
+    source_missing:
+      "Someone who had a cohort score lacks a score that it is computed from, so computing the cohort scores again would change those of everyone else. First give them that score, or withdraw them.",
     temporarily_unavailable: "It is too busy to answer now. Try again.",
     test_not_assembled:
       "This test was not assembled here. Only its questions can be exchanged.",
@@ -225,7 +230,6 @@ export const ENGLISH = {
       "To do this, enter your password and a new code. For the next 10 minutes you are not asked again.",
     confirm: "Confirm",
   },
-  /** What a staff member works as. */
   roleNames: {
     administrator: "Administrator",
     author: "Author",

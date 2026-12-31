@@ -544,6 +544,13 @@ async fn supports_are_offered_as_needs_and_the_rest_of_the_document_stays() {
             &json!({ "offered_needs": [{ "support": "captions" }, { "support": "captions" }] }),
         )
         .await;
+    let both = instance
+        .patch(
+            &path,
+            &session,
+            &json!({ "offered_needs": [{ "support": "screen-reader" }, { "support": "spoken" }] }),
+        )
+        .await;
 
     assert_eq!(
         created["offered_needs"],
@@ -556,6 +563,7 @@ async fn supports_are_offered_as_needs_and_the_rest_of_the_document_stays() {
     let document = changed["offered_supports"].as_str().expect("a document");
     assert!(document.contains("<font-size>24</font-size>"), "{document}");
     assert_eq!(invalid_fields(&twice), ["/offered_needs/1/support"]);
+    assert_eq!(invalid_fields(&both), ["/offered_needs/1/support"]);
 }
 
 /// platform/attempt-settings#Examination that activates a support
