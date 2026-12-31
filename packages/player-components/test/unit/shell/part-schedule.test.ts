@@ -15,11 +15,12 @@ import { directionOf, placeInPage } from "../../placed-item.ts";
 const ENGLISH_PART: AwaitedTestPart = {
   identifier: "english",
   title: "Bahasa Inggris",
+  number: 2,
   opens_at: "2026-12-19T02:25:00Z",
 };
 
 /** The part that closed before the candidate started. */
-const MATH = { identifier: "math", title: "Matematika Dasar" };
+const MATH = { identifier: "math", title: "Matematika Dasar", number: 1 };
 
 /** The status of an attempt that awaits {@link ENGLISH_PART}. */
 const AWAITING = { awaiting_test_part: ENGLISH_PART };
@@ -102,9 +103,9 @@ test("while a part is awaited, its title, the time of day it opens on the device
 });
 
 test("a part awaited without a title is named the next part", async () => {
-  const { identifier, opens_at } = ENGLISH_PART;
+  const { identifier, number, opens_at } = ENGLISH_PART;
   const element = await placed(
-    snapshot({ awaiting_test_part: { identifier, opens_at } }),
+    snapshot({ awaiting_test_part: { identifier, number, opens_at } }),
   );
   expect(shown(element).split("\n")[0]).toBe("The next part");
   // The words of the locale are not those of the content.
@@ -114,9 +115,9 @@ test("a part awaited without a title is named the next part", async () => {
 });
 
 test("a part without a title is said to be open as the next part", async () => {
-  const { identifier, opens_at } = ENGLISH_PART;
+  const { identifier, number, opens_at } = ENGLISH_PART;
   const element = await placed(
-    snapshot({ awaiting_test_part: { identifier, opens_at } }),
+    snapshot({ awaiting_test_part: { identifier, number, opens_at } }),
   );
   element.snapshot = snapshot({}, "test_part_opened");
   await element.updateComplete;
@@ -125,7 +126,7 @@ test("a part without a title is said to be open as the next part", async () => {
 
 /** player/design-system#Arabic name on a right-to-left page */
 test("on a right-to-left page, a sentence with the Arabic name of a part reads from left to right", async () => {
-  const closed = [{ identifier: "math", title: "الرياضيات" }];
+  const closed = [{ identifier: "math", title: "الرياضيات", number: 1 }];
   const element = await placed(
     snapshot(
       {
@@ -187,12 +188,15 @@ test("the parts that closed before the start are named, with that no time is add
       await placed(
         snapshot({
           ...AWAITING,
-          test_parts_closed_before_start: [MATH, { identifier: "logic" }],
+          test_parts_closed_before_start: [
+            MATH,
+            { identifier: "logic", number: 2 },
+          ],
         }),
         INDONESIAN,
       ),
     ).split("\n")[4],
   ).toBe(
-    "Sudah ditutup sebelum Anda mulai: Matematika Dasar dan logic. Tidak ada tambahan waktu untuk bagian tersebut.",
+    "Sudah ditutup sebelum Anda mulai: Matematika Dasar dan Bagian 2. Tidak ada tambahan waktu untuk bagian tersebut.",
   );
 });

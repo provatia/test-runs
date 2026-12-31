@@ -305,9 +305,9 @@ pub enum Node {
 }
 
 /// Reads a document into the tree of its root element. What the tree drops
-/// is checked for its place and its characters, and no further: not the
-/// version and encoding an XML declaration names, the target of a processing
-/// instruction, or the declarations of a document type.
+/// is checked for its place and its characters, and of an XML declaration the
+/// encoding it names, but not the version; nor is the target of a processing
+/// instruction checked, or the declarations of a document type.
 ///
 /// ```
 /// use provatia_qti::xml;
@@ -326,12 +326,12 @@ pub enum Node {
 /// # Errors
 ///
 /// Returns one diagnostic, at the place reading stopped, for a document
-/// that is not well-formed, declares an encoding other than UTF-8, uses an
-/// undeclared namespace prefix, nests elements deeper than [`MAX_DEPTH`], has
-/// a start tag of more than [`MAX_ATTRIBUTES`] attributes, has more than
-/// [`MAX_NAMESPACE_BINDINGS`] namespace declarations in scope, holds a name
-/// of more than [`MAX_NAME_CHARACTERS`] characters, or has more than
-/// [`MAX_NODES`] elements and attributes.
+/// that is not well-formed, declares an encoding other than UTF-8 or its part
+/// US-ASCII, uses an undeclared namespace prefix, nests elements deeper than
+/// [`MAX_DEPTH`], has a start tag of more than [`MAX_ATTRIBUTES`] attributes,
+/// has more than [`MAX_NAMESPACE_BINDINGS`] namespace declarations in scope,
+/// holds a name of more than [`MAX_NAME_CHARACTERS`] characters, or has more
+/// than [`MAX_NODES`] elements and attributes.
 pub fn parse(text: &str) -> Result<Element, DocumentError> {
     parse_within(text, MAX_NODES)
 }

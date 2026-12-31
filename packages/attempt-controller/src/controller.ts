@@ -130,6 +130,13 @@ export interface OpenOptions {
    * which then rejects with a {@link ControllerClosedError}.
    */
   readonly signal?: AbortSignal;
+  /**
+   * The controller, closed since, that had an attempt open in this page. If it
+   * is the same attempt, as with a new candidate session token, the responses
+   * that the device did not take from it are taken up with those it holds.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-use-before-define -- a controller may be opened after another
+  readonly previous?: AttemptController | undefined;
 }
 
 /**
@@ -229,11 +236,12 @@ export class AttemptController {
   #isSuspended = false;
   /**
    * The version as of which the item at the candidate's position has yet to be
-   * shown, if it has, and the retrieval of it under way.
+   * shown, if it has.
    */
   #due: number | undefined;
   /** Aborted, and replaced, as a newer state raises what is due. */
   #raising = new AbortController();
+  /** The retrieval of the item that is due, while it is under way. */
   #retrieval: Promise<void> | undefined;
   /** The timer of the next retrieval of the item on screen. */
   #renewal: ReturnType<typeof setTimeout> | undefined;
@@ -301,6 +309,7 @@ export class AttemptController {
     {
       store = deviceStore(),
       signal = new AbortController().signal,
+      previous,
     }: OpenOptions = {},
   ): Promise<AttemptController> {
     // What is no URL throws here, as no repeat mends it.
@@ -318,6 +327,9 @@ export class AttemptController {
         controller.#update();
       }
     });
+    if (previous?.snapshot.attempt === client.attempt) {
+      controller.#saves.takeOver(previous.#saves);
+    }
     await controller.#requests.send(
       (signal) => controller.#showPosition(signal),
       isRefusedRetrieval,
@@ -414,8 +426,9 @@ export class AttemptController {
    * Counts a play of the media interaction bound to `response` of `item`,
    * sent again until the kernel answers. The snapshot shows it counted at
    * once, and the count before it again if the kernel refuses the play, as one
-   * beyond `max-plays`, for which the result rejects. Rejects too where
-   * {@link AttemptController.respond} throws.
+   * beyond `max-plays`, for which the result rejects. Rejects too, with an
+   * {@link ItemNotOnScreenError}, for an item that is not on screen, though it
+   * was shown before.
    */
   async play(item: ItemKey, response: ResponseId): Promise<void> {
     this.#requireOnScreen(item);
@@ -450,7 +463,7 @@ export class AttemptController {
    * before. The snapshot shows it once the kernel acknowledges it. One on an
    * item shown before, or given during a break or a suspension, is sent as
    * {@link AttemptController.respond} sends a response. Rejects with the
-   * kernel's refusal, and where `respond` throws.
+   * refusal of the kernel or of an intermediary, and where `respond` throws.
    */
   async comment(item: ItemKey, comment: string): Promise<void> {
     this.#requireShown(item);
@@ -492,8 +505,9 @@ export class AttemptController {
 
   /**
    * The operations on the candidate's highlights and notes, once their
-   * code has loaded, which it does at the first call; the snapshot shows
-   * those the device holds soon after. They send nothing.
+   * code has loaded, which it does at the first call, and at the next one
+   * where it did not; the snapshot shows those the device holds soon after.
+   * They send nothing.
    */
   highlights(): Promise<Highlighting> {
     this.#highlighting ??= import("./highlight-holding.js").then(
@@ -508,6 +522,10 @@ export class AttemptController {
           fail: (error) => this.#fail(error),
           isCompleted: () => this.#snapshot.state === "completed",
         }),
+      (error: unknown) => {
+        this.#highlighting = undefined;
+        throw error;
+      },
     );
     return this.#highlighting;
   }

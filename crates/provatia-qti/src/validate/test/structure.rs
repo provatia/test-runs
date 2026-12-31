@@ -232,8 +232,9 @@ impl<'m> Structure<'m> {
         number
     }
 
-    /// Records the branch rules of the node `owner`, written in the section
-    /// document `inclusion`, or in the document checked for `None`.
+    /// Records `controls`, those of the node `owner`, and their branch rules,
+    /// written in the section document `inclusion`, or in the document
+    /// checked for `None`.
     fn rules(&mut self, owner: usize, controls: &'m Controls, inclusion: Option<usize>) {
         self.controls.push((inclusion, controls));
         self.rules

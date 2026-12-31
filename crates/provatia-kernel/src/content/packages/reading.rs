@@ -293,7 +293,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             topic: None,
         });
     }
-    let mut image_problems = Vec::new();
+    let mut problems = Vec::new();
     let mut identified = BTreeMap::new();
     let topics = stated_topics(package);
     let rules_of = template_rules(package)?;
@@ -312,7 +312,8 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
         let images = images(package, path, &scored, &mut identified);
         let item = ItemSummary::of(&scored);
         let scorers = versions::scorers(&scored.outcome_declarations);
-        image_problems.extend(test_content::image_problem(path.as_str(), &scored, &images));
+        problems.extend(test_content::image_problem(path.as_str(), &scored, &images));
+        problems.extend(test_content::recording_problems(path.as_str(), &scored));
         documents.push(PackagedDocument {
             kind: ContentKind::Item,
             path: path.clone(),
@@ -353,12 +354,12 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             topic: None,
         });
     }
-    if !image_problems.is_empty() {
+    if !problems.is_empty() {
         return Err(ApiError::new(
             Code::InvalidContent,
-            "items of the package would not be delivered for their images; errors lists each",
+            "items of the package could not be delivered or answered; errors lists each",
         )
-        .with_errors(image_problems));
+        .with_errors(problems));
     }
     Ok(documents)
 }

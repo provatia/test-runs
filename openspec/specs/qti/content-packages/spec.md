@@ -255,8 +255,8 @@ The library SHALL reject an archive whose files, uncompressed, exceed a limit it
 - **WHEN** an archive is read with a limit of 10,000 bytes for a package and holds four files that expand to 4,000 bytes each and do not match their checksums
 - **THEN** the library names the first two as unreadable, and stops reading at the third
 
-### Requirement: Files expanded again
-A section document that reading a package expands again, for each test that includes it, SHALL count again, with the files the package's resources declare, against the limit on all files.
+### Requirement: Section documents counted again
+A section document SHALL count, with the files the package's resources declare, against the limit on all files, and again for each test that includes it, since the library checks each of these tests against it.
 
 #### Scenario: Section document that several tests include
 - **WHEN** two tests of a package include the section document `moons.xml`, and the package is read with a limit on all files of one byte less than its files and twice `moons.xml`

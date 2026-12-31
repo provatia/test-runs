@@ -5,11 +5,13 @@
  * zone").
  */
 
-import type { Language } from "../locales/locale.ts";
 import {
   localTimeZone,
   timeZoneName,
 } from "@provatia/player-components/time-zone";
+
+import type { Language } from "../locales/locale.ts";
+import { currentTime } from "./current.ts";
 import {
   DAY_MILLISECONDS,
   HOUR_SECONDS,
@@ -65,7 +67,10 @@ function daysUntil(instant: string): number {
     const { year, month, day } = wallClockOf(time, localTimeZone());
     return Date.UTC(year, month - 1, day);
   };
-  return (dayOf(instant) - dayOf(new Date().toISOString())) / DAY_MILLISECONDS;
+  return (
+    (dayOf(instant) - dayOf(new Date(currentTime()).toISOString())) /
+    DAY_MILLISECONDS
+  );
 }
 
 /**
@@ -81,7 +86,7 @@ export function shownDay(instant: string, language: Language): string {
     );
   }
   const isThisYear =
-    new Date(instant).getFullYear() === new Date().getFullYear();
+    new Date(instant).getFullYear() === new Date(currentTime()).getFullYear();
   return formatted(instant, language, {
     weekday: "short",
     day: "numeric",
@@ -186,7 +191,7 @@ export function shownMinutes(minutes: number, language: Language): string {
 export function minutesSince(instant: string): number {
   return Math.max(
     0,
-    Math.floor((Date.now() - Date.parse(instant)) / MINUTE_MILLISECONDS),
+    Math.floor((currentTime() - Date.parse(instant)) / MINUTE_MILLISECONDS),
   );
 }
 

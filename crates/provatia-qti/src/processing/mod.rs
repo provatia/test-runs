@@ -242,7 +242,6 @@ pub(crate) trait Rule: Child + WriteXml {
     fn expressions(&self) -> Vec<&Expression>;
 }
 
-/// Reads a condition over the rules `R`.
 fn read_condition<R: Rule>(reporter: &mut Reporter, element: &Element) -> Read<Condition<R>> {
     let [_, if_name, else_if_name, else_name] = R::CONDITION;
     Attributes::new(element).finish(reporter);

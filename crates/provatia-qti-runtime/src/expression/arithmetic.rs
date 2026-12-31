@@ -12,13 +12,9 @@ use super::{computed, finite, float, integer};
 /// container, whose result is an integer when every number is one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Aggregate {
-    /// `qti-sum`.
     Sum,
-    /// `qti-product`.
     Product,
-    /// `qti-min`.
     Min,
-    /// `qti-max`.
     Max,
 }
 
@@ -69,9 +65,7 @@ impl Aggregate {
 /// An operator over the integers of any number of operands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Divisors {
-    /// `qti-gcd`.
     Gcd,
-    /// `qti-lcm`.
     Lcm,
 }
 
@@ -98,15 +92,10 @@ impl Divisors {
 /// An operator of two single numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Arithmetic {
-    /// `qti-subtract`.
     Subtract,
-    /// `qti-divide`.
     Divide,
-    /// `qti-power`.
     Power,
-    /// `qti-integer-divide`.
     IntegerDivide,
-    /// `qti-integer-modulus`.
     IntegerModulus,
 }
 
@@ -146,11 +135,8 @@ impl Arithmetic {
 /// An operator of one single number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Conversion {
-    /// `qti-integer-to-float`.
     IntegerToFloat,
-    /// `qti-round`.
     Round,
-    /// `qti-truncate`.
     Truncate,
 }
 
@@ -196,8 +182,8 @@ pub(crate) fn math(function: MathFunction, operands: &[VariableValue]) -> Variab
             _ => VariableValue::Null,
         }
     };
-    // An integer operand is its own floor, ceiling, and sign's magnitude,
-    // so it does not pass through a float.
+    // The floor, the ceiling, and the sign of an integer are taken of the
+    // integer, which a float may not hold.
     let rounded = |apply: fn(f64) -> f64, exact: fn(i64) -> i64| {
         let result = match operands {
             [operand] => Number::of(operand).and_then(|number| match number {

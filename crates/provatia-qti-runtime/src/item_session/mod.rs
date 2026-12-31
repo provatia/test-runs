@@ -21,7 +21,7 @@ mod visibility;
 pub use content::{AnnulmentError, ItemContent};
 pub use error::{BrokenConstraint, ItemInput, ItemInputError, RefusedResponse};
 pub use graphic::image_files;
-pub use interaction::{InvalidResponse, Violation};
+pub use interaction::{InvalidResponse, RECORDING_INTERACTION, Violation};
 pub use presentation::Feedback;
 pub use setup::{Context, ItemSetup};
 
@@ -99,8 +99,9 @@ enumeration! {
 /// restored on its own: every input and query takes the [`ItemContent`] it
 /// was created or restored with, and an input with the content of an item
 /// of another identifier, or that declares other variables, is rejected
-/// ([`ItemInputError::OtherContent`]). Every input takes the time it
-/// happened at, a response included, so that the session reads no clock.
+/// ([`ItemInputError::OtherContent`]). An input that starts or stops the
+/// session's time takes the moment it happened at, so that the session reads
+/// no clock.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ItemSession {
     /// The identifier of the item of the content the session was created or
@@ -490,9 +491,9 @@ impl ItemSession {
     /// allows a further one: each that is scored externally, and each that a
     /// rule of the item sets from one, or sets only where one lets it, unless
     /// the item is adaptive, whose rules do not run again with the score
-    /// (interpretation INT-044). Where the item's processing stopped, each
-    /// that it sets awaits a run that ends. None of an item never attempted
-    /// does.
+    /// (interpretation INT-044). Where the item's processing stopped, every
+    /// outcome that is not scored externally awaits a run that ends. None of
+    /// an item never attempted does.
     #[must_use]
     pub fn unsettled_outcomes<'c>(&self, content: &'c ItemContent) -> BTreeSet<&'c Identifier> {
         let mut unsettled = BTreeSet::new();

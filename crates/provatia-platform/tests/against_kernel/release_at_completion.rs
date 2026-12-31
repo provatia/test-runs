@@ -588,6 +588,7 @@ async fn a_candidate_is_promised_no_solutions_of_a_test_that_shows_none() {
 /// platform/ranks#Second attempt after the solutions
 /// platform/ranks#Rank read by a candidate
 /// platform/score-board#Second attempt after the solutions on the board
+/// platform/results#First of two attempts
 #[tokio::test]
 async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_after_the_next() {
     let mut members = solutions_at_completion();
@@ -629,7 +630,7 @@ async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_afte
         (chosen("ChoiceA"), Some(chosen("ChoiceB")))
     );
 
-    take(0, true).await;
+    let (_, second) = take(0, true).await;
     published.final_results(3).await;
     let both = |board: &Value| board["rows"].as_array().is_some_and(|rows| rows.len() == 2);
     assert_eq!(
@@ -646,6 +647,19 @@ async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_afte
         (&by_first, &json!(0))
     );
     assert!(closed.get("rank_given_at").is_none(), "{closed}");
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
+    for attempt in [&first, &second] {
+        let path = format!("/v1/attempts/{attempt}/result");
+        assert_eq!(
+            published.instance.read(&path, &administrator).await["attempts"],
+            json!([
+                { "attempt": first, "number": 1, "ranked": true },
+                { "attempt": second, "number": 2, "ranked": false },
+            ])
+        );
+    }
 }
 
 /// platform/results-release#Result of an attempt that staff ended

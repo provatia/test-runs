@@ -172,7 +172,7 @@ pub struct Moves {
 /// Like an item session, a test session holds no reference to its content:
 /// every input, and every query of its items or moves, takes the
 /// [`TestContent`] it was created or restored with. Every input rejects
-/// content that lacks an item reference of the session, or places one
+/// content that lacks the reference of an item the input needs, or places it
 /// elsewhere where its content fixes the plan, and content whose item is
 /// not the session's ([`TestInputError::OtherContent`]). Every input takes
 /// the time it happened at, a move included, so that the session reads no
@@ -241,7 +241,6 @@ pub struct TestSession<P = WholePlan> {
     /// The outcomes whose value rests on a score still awaited, as the last
     /// run of outcome processing found them.
     unsettled: BTreeSet<Identifier>,
-    /// The test parts that have ended.
     parts_ended: BTreeSet<Identifier>,
     /// The adaptive sections of the session's plan, in document order.
     adaptive: Vec<AdaptiveSection>,
@@ -271,10 +270,11 @@ impl TestSession {
     /// navigated in linear mode those of its sections and its reference,
     /// allow. A first draw from `seed` seeds the source the test's
     /// expressions draw from; the selection and ordering rules of the test's
-    /// sections draw from it next, and then, for each item in the order
-    /// presented, its seed is drawn and the template defaults of its
-    /// reference are evaluated, the test's outcomes at their defaults; a
-    /// template default whose value is NULL or not one of its variable's
+    /// sections draw from it next, and then the seed of each item in the
+    /// order presented. The template defaults of an item's reference are
+    /// evaluated as the candidate comes to the item, or, in a part navigated
+    /// in nonlinear mode, to the part, with the test's outcomes as they are
+    /// then; one whose value is NULL or not one of its variable's
     /// cardinality and base type leaves the declared default. The item's
     /// session is created from its seed and template defaults, in the
     /// initial state, when first needed. A session created at `at` in which
@@ -697,7 +697,6 @@ impl<P: Plan> TestSession<P> {
                 .any(|feedback| feedback.access == TestFeedbackAccess::During)
     }
 
-    /// The key of the item at `position`.
     fn key_at(&self, position: usize) -> Option<&ItemKey> {
         self.plan.key_at(position)
     }

@@ -188,7 +188,7 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
       <Progress
         id={examination}
         readsExaminations={scopes.includes("examinations:read")}
-        choosesMarkers={roles.includes("administrator")}
+        isAdministrator={roles.includes("administrator")}
       />
     ) : undefined,
   "/examinations/:examination/marking/:item/:taken": (

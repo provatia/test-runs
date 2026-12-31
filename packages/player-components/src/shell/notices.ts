@@ -18,6 +18,8 @@ import {
   limitsShown,
   MINUTE_SECONDS,
   type Place,
+  placeName,
+  type UnitPlace,
   unitPlace,
 } from "./time-left.js";
 import { UNLOADED_MILLISECONDS } from "./waits.js";
@@ -61,6 +63,42 @@ interface Notice {
 }
 
 /**
+ * The least a time left differs from what it would have come to by passing
+ * for the candidate to be told: more than the network adds to an answer of the
+ * kernel, and less than anybody grants.
+ */
+const CHANGED_SECONDS = 30;
+
+/** The minutes from which on the seconds of a time that changed are left out. */
+const ROUNDED_MINUTES = 10;
+
+/** A time left that is told, and by how much it had changed, if it had. */
+interface ToldLimit extends Limit {
+  readonly change?: number;
+}
+
+/**
+ * The milliseconds by the two clocks of the device: one that most systems stop
+ * while the device sleeps, and one that somebody may set.
+ */
+function clocks(): readonly number[] {
+  return [performance.now(), Date.now()];
+}
+
+/** The times left of `snapshot` once `seconds` have passed. */
+function limitsAfter(
+  { timers, untilDeliveryEnd }: Snapshot,
+  seconds: number,
+): readonly Limit[] {
+  return limitsShown(
+    timers.map((timer) =>
+      timer.running ? { ...timer, seconds: timer.seconds - seconds } : timer,
+    ),
+    untilDeliveryEnd === undefined ? undefined : untilDeliveryEnd - seconds,
+  );
+}
+
+/**
  * The units whose time the kernel ended between `previous` and `next`:
  * those whose timers `next` no longer holds once the end of a timed unit has
  * moved the candidate.
@@ -96,6 +134,13 @@ function isTimeUp({ timers, untilDeliveryEnd }: Snapshot): boolean {
   return untilDeliveryEnd === 0 || timers.some(({ seconds }) => seconds === 0);
 }
 
+/** A comment that was not saved. */
+export interface LostComment {
+  readonly item: ItemKey;
+  /** Whether the kernel keeps one written elsewhere since in its place. */
+  readonly isElsewhere: boolean;
+}
+
 /**
  * What the candidate has to know besides the question, each in a notice that
  * needs no dismissal, as the attempt controller's snapshots show it:
@@ -109,6 +154,8 @@ function isTimeUp({ timers, untilDeliveryEnd }: Snapshot): boolean {
  * - that the minutes the delivery warns at are left of the test or of a part
  *   of it, for one minute, and that the time of a part was up, until the next
  *   move, or while a question that it closed is on screen;
+ * - that they have more time or less than they had, as staff gave them some or
+ *   moved the end, for one minute;
  * - that they cannot come back to a question, where the host says so;
  * - which answer the kernel did not take, by the number of its question, and
  *   why, until it is given again or the candidate moves on, and that the one
@@ -148,6 +195,7 @@ export class ProvatiaNotices extends LocalizedElement {
     oneWay: { attribute: false },
     lostAnswers: { attribute: false },
     lostComments: { attribute: false },
+    comments: { attribute: false },
   };
 
   static override styles = [
@@ -194,21 +242,29 @@ export class ProvatiaNotices extends LocalizedElement {
   /** The items left with an answer that was not given to the kernel. */
   declare lostAnswers: readonly ItemKey[];
 
-  /** The items left whose comment the kernel did not take. */
-  declare lostComments: readonly ItemKey[];
+  /** The comments that were not saved, but for one that its field tells of. */
+  declare lostComments: readonly LostComment[];
+
+  /**
+   * Whether a comment is on its way to the kernel, or else whether anything the
+   * snapshot does not know of was not saved.
+   */
+  declare comments: "saving" | "unsaved" | undefined;
 
   /** The number or the title of each item the candidate could open, by its key. */
   readonly #places = new Map<ItemKey, Place>();
   /** The answers the kernel did not take, of which the candidate is told. */
   #refusals: readonly Refusal[] = [];
   /** The parts whose time was up at the last move, or closed the question. */
-  #elapsed: readonly Place[] = [];
+  #elapsed: readonly UnitPlace[] = [];
   /** The times left that are told, as they were when they were first told. */
-  #timesLeft: readonly Limit[] = [];
+  #timesLeft: readonly ToldLimit[] = [];
+  /** When the times left were last seen, by each of the {@link clocks}. */
+  #seenAt = clocks();
   /**
    * Whether the candidate is told that the connection is gone, or is back. Of
-   * one that has returned nothing is told until every answer is saved, which
-   * takes as long as a pause does.
+   * one that has returned nothing is told until every answer and comment is
+   * saved, which takes as long as a pause does.
    */
   #connection: "offline" | "returned" | "online" | undefined;
   /**
@@ -234,6 +290,7 @@ export class ProvatiaNotices extends LocalizedElement {
     this.oneWay = false;
     this.lostAnswers = [];
     this.lostComments = [];
+    this.comments = undefined;
   }
 
   /** The number or the title of `item`, where the candidate could open it. */
@@ -253,10 +310,13 @@ export class ProvatiaNotices extends LocalizedElement {
       this.#isAllowed = false;
       this.#awaitMinimumTime();
     }
+    const { snapshot } = this;
     if (!changed.has("snapshot")) {
+      if (snapshot !== undefined && changed.has("comments")) {
+        this.#followConnection(snapshot, snapshot);
+      }
       return;
     }
-    const { snapshot } = this;
     const last = changed.get("snapshot");
     if (snapshot?.state !== last?.state) {
       this.#awaitMinimumTime();
@@ -313,10 +373,10 @@ export class ProvatiaNotices extends LocalizedElement {
 
   /**
    * Tells each time that came to the delivery's warning minutes since
-   * `before`, or appeared with less, or rose, as by a grant, for a minute, or
-   * until half of it has gone, so that it says at most twice what is left; and
-   * which parts' time was up at the last move, or closed the question on
-   * screen.
+   * `before`, or appeared with less, or changed otherwise than by passing, for
+   * a minute, or until half of it has gone, so that it says at most twice what
+   * is left; and which parts' time was up at the last move, or closed the
+   * question on screen.
    */
   #followTimes(before: Snapshot | undefined, snapshot: Snapshot): void {
     const placeOf = (of: Snapshot | undefined) =>
@@ -326,26 +386,44 @@ export class ProvatiaNotices extends LocalizedElement {
       snapshot.untilDeliveryEnd,
       placeOf(snapshot),
     );
-    const earlier = limitsShown(before?.timers ?? [], before?.untilDeliveryEnd);
+    const earlier = before === undefined ? [] : limitsAfter(before, 0);
+    const now = clocks();
+    // What the times came to by passing, as each clock has it.
+    const passed =
+      before === undefined
+        ? []
+        : now.map((at, clock) =>
+            limitsAfter(before, (at - (this.#seenAt[clock] ?? at)) / 1_000),
+          );
+    this.#seenAt = now;
     const warned = (seconds: number) =>
       isWithinWarning(seconds, snapshot.timeWarningMinutes);
     this.#timesLeft = limits
-      .filter(({ seconds }) => seconds > 0 && warned(seconds))
-      .flatMap((limit) => {
-        const isOfPart = ({ identifier }: Limit) =>
-          identifier === limit.identifier;
+      .filter(({ seconds }) => seconds > 0)
+      .flatMap((limit): readonly ToldLimit[] => {
+        const { identifier, seconds } = limit;
+        const isOfPart = (other: Limit) => other.identifier === identifier;
+        // The whole test may have had no limit until now.
+        const unseen =
+          identifier === undefined && before?.item !== undefined
+            ? Infinity
+            : seconds;
+        const [change = 0] = passed
+          .map((left) => seconds - (left.find(isOfPart)?.seconds ?? unseen))
+          .sort((one, other) => Math.abs(one) - Math.abs(other));
+        if (Math.abs(change) >= CHANGED_SECONDS) {
+          return [{ ...limit, change }];
+        }
         const previous = earlier.find(isOfPart);
         if (
-          previous === undefined ||
-          !warned(previous.seconds) ||
-          limit.seconds - previous.seconds >= MINUTE_SECONDS / 2
+          warned(seconds) &&
+          (previous === undefined || !warned(previous.seconds))
         ) {
           return [limit];
         }
         const told = this.#timesLeft.find(isOfPart);
         return told !== undefined &&
-          told.seconds - limit.seconds <
-            Math.min(MINUTE_SECONDS, told.seconds / 2)
+          told.seconds - seconds < Math.min(MINUTE_SECONDS, told.seconds / 2)
           ? [told]
           : [];
       });
@@ -419,7 +497,7 @@ export class ProvatiaNotices extends LocalizedElement {
       if (!wasConnected) {
         clearTimeout(this.#connectionTimer);
       }
-    } else if (!snapshot.isHolding) {
+    } else if (!snapshot.isHolding && this.comments !== "saving") {
       this.#connection = "online";
       this.#tellAfter(ONLINE_MILLISECONDS, undefined);
     } else {
@@ -446,7 +524,10 @@ export class ProvatiaNotices extends LocalizedElement {
       return [
         {
           key: "connection",
-          text: snapshot.hasRefused ? notices.onlineUnsaved : notices.online,
+          text:
+            snapshot.hasRefused || this.comments === "unsaved"
+              ? notices.onlineUnsaved
+              : notices.online,
         },
       ];
     }
@@ -463,14 +544,17 @@ export class ProvatiaNotices extends LocalizedElement {
           : this.asked === "submission"
             ? notices.offlineCheck
             : notices.offline;
-    return [
-      {
-        key: "connection",
-        ...(snapshot.hasUnstored
-          ? { text: notices.offlineUnstored, isError: true }
-          : { text }),
-      },
-    ];
+    return [this.#keptNotice("connection", text, notices.offlineUnstored)];
+  }
+
+  /**
+   * The notice `key`, of `kept`, which says that the answers are kept, or of
+   * `unstored` while the device has not taken one that the kernel lacks.
+   */
+  #keptNotice(key: string, kept: string, unstored: string): Notice {
+    return this.snapshot?.hasUnstored === true
+      ? { key, text: unstored, isError: true }
+      : { key, text: kept };
   }
 
   /** What is told of a refusal, whose item may still take an answer. */
@@ -517,10 +601,9 @@ export class ProvatiaNotices extends LocalizedElement {
   }
 
   /** What a sentence calls the part of the test known by `place`. */
-  #named(place: Place): string {
-    return typeof place === "object"
-      ? this.locale.strings.notices.question(place)
-      : place;
+  #named(place: UnitPlace): string {
+    const { strings } = this.locale;
+    return placeName(place, strings, strings.notices.question);
   }
 
   /** Every notice, the one that matters most last, nearest to the moves. */
@@ -541,19 +624,25 @@ export class ProvatiaNotices extends LocalizedElement {
               ),
             },
           ]),
-      ...this.#timesLeft.map(({ identifier, place, seconds }) => {
+      ...this.#timesLeft.map(({ identifier, place, seconds, change }) => {
         const whole = Math.ceil(seconds);
+        const minutes = Math.floor(whole / MINUTE_SECONDS);
+        const isRounded = change !== undefined && minutes >= ROUNDED_MINUTES;
         const time = duration(
           language,
-          Math.floor(whole / MINUTE_SECONDS),
-          whole % MINUTE_SECONDS,
+          minutes,
+          isRounded ? 0 : whole % MINUTE_SECONDS,
         );
+        const text =
+          place === undefined
+            ? notices.timeLeft(time)
+            : notices.timeLeftFor(time, this.#named(place));
         return {
           key: `time ${identifier ?? ""}`,
           text:
-            place === undefined
-              ? notices.timeLeft(time)
-              : notices.timeLeftFor(time, this.#named(place)),
+            change === undefined
+              ? text
+              : `${change > 0 ? notices.moreTime : notices.lessTime} ${text}`,
         };
       }),
       // One for each question, however often its answers were refused.
@@ -577,9 +666,11 @@ export class ProvatiaNotices extends LocalizedElement {
           : notices.unsaved.closed)(this.#places.get(item)),
         isError: true,
       })),
-      ...this.lostComments.map((item) => ({
+      ...this.lostComments.map(({ item, isElsewhere }) => ({
         key: `comment ${item}`,
-        text: notices.unsaved.comment(this.#places.get(item)),
+        text: (isElsewhere
+          ? notices.unsaved.commentElsewhere
+          : notices.unsaved.comment)(this.#places.get(item)),
         isError: true,
       })),
       ...(Object.keys(snapshot.brokenConstraints).length === 0
@@ -594,10 +685,20 @@ export class ProvatiaNotices extends LocalizedElement {
                   text: notices.unavailableTimeUp,
                   isError: true,
                 }
-              : { key: "unavailable", text: notices.unavailable },
+              : this.#keptNotice(
+                  "unavailable",
+                  notices.unavailable,
+                  notices.unavailableUnstored,
+                ),
           ]
         : snapshot.isTenantSuspended
-          ? [{ key: "tenant-suspended", text: notices.tenantSuspended }]
+          ? [
+              this.#keptNotice(
+                "tenant-suspended",
+                notices.tenantSuspended,
+                notices.tenantSuspendedUnstored,
+              ),
+            ]
           : this.#late !== undefined &&
               snapshot.isConnected &&
               this.#connection !== "offline"
@@ -623,7 +724,13 @@ export class ProvatiaNotices extends LocalizedElement {
         isError: true,
       })),
       ...(snapshot.state === "suspended" && snapshot.breaks?.state !== "running"
-        ? [{ key: "suspended", text: notices.suspended }]
+        ? [
+            this.#keptNotice(
+              "suspended",
+              notices.suspended,
+              notices.suspendedUnstored,
+            ),
+          ]
         : []),
     ];
   }

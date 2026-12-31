@@ -200,7 +200,7 @@ async fn send_rescored(
     for effect in effects {
         if let Effect::Revision(revision) = effect {
             let keys = revision.rescored.iter();
-            rescored.extend(keys.map(|key| (&revision.attempt, key.as_str())));
+            rescored.extend(keys.map(|(key, let_go)| (&revision.attempt, key.as_str(), *let_go)));
         }
     }
     marking::update_rescored(transaction, &rescored).await

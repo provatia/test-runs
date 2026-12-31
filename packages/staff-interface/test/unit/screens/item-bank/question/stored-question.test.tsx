@@ -803,7 +803,7 @@ test("everyone gets the points of a question once it is said how many get how ma
   );
   await expect
     .element(dialog)
-    .toHaveAccessibleName("Give everyone 5 points in Planets, June?");
+    .toHaveAccessibleName("Give everyone 5 points in “Planets, June”?");
   await expect
     .element(dialog)
     .toHaveAccessibleDescription(

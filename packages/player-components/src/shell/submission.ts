@@ -216,11 +216,17 @@ export class ProvatiaSubmission extends LaterElement {
       ? undefined
       : this.isClosed
         ? strings.final
-        : left === undefined || !this.shows
+        : !this.shows
           ? undefined
-          : left === 1
-            ? strings.last
-            : strings.left(left);
+          : this.isChecked && !this.#isAdaptive
+            ? left === 1
+              ? strings.lastAgain
+              : strings.again(left)
+            : left === undefined
+              ? undefined
+              : left === 1
+                ? strings.last
+                : strings.left(left);
     return html`<div part="submission" lang=${language}>
       ${
         this.asks && this.shows

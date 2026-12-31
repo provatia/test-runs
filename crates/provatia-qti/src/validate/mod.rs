@@ -37,7 +37,6 @@ use crate::variables::{
     ResponseDeclaration, TemplateDeclaration, ValueType,
 };
 
-/// The kind of a variable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum VariableKind {
     Context,
@@ -93,7 +92,6 @@ enum AreaMappingTable {
 }
 
 impl Tables {
-    /// No table.
     const NONE: Self = Self {
         lookup: None,
         mapping: false,
@@ -148,7 +146,6 @@ impl Variable {
         }
     }
 
-    /// The type of its values.
     const fn value_type(&self) -> ValueType {
         ValueType {
             cardinality: Some(self.cardinality),

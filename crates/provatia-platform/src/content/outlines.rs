@@ -61,6 +61,9 @@ pub(crate) struct Outline {
     /// questions; where it does not, its candidates read none, whatever an
     /// examination states.
     pub(crate) shows_solutions: bool,
+    /// Whether a section of it presents some of its members alone, so that
+    /// chance chooses which items a candidate is given.
+    draws_items: bool,
 }
 
 /// An outcome variable a test declares.
@@ -159,8 +162,22 @@ impl Outline {
             candidate_needs: CandidateNeeds::of(described, &[]),
             device_check: fitting_device_check(described),
             shows_solutions: described.shows_solutions(),
+            draws_items: (described.structure.iter().flat_map(|test| &test.parts)).any(draws),
         }
     }
+}
+
+/// Whether a section of `part` presents fewer than all of its members, the
+/// items and the sections that it holds itself.
+fn draws(part: &PartStructureDescription) -> bool {
+    (part.sections.iter().enumerate()).any(|(place, section)| {
+        let within = part.sections[place + 1..].iter();
+        let within = within.take_while(|later| later.depth > section.depth);
+        let held = within.filter(|later| later.depth == section.depth + 1);
+        let members = section.item_references.len() + held.count();
+        let presented = section.presented.map(usize::try_from);
+        presented.is_some_and(|presented| presented.is_ok_and(|presented| presented < members))
+    })
 }
 
 /// The title of `part`, or those of its sections where it declares none.
@@ -361,13 +378,13 @@ pub(crate) async fn delete(
 #[cfg(test)]
 mod tests {
     use provatia_kernel_testing::answer;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
 
     #[test]
     fn an_outline_holds_the_tests_outcomes_and_its_parts_and_sections() {
-        let outcomes: Vec<serde_json::Value> = ["SCORE", "TWK", "TIU", "TKP"]
+        let outcomes: Vec<Value> = ["SCORE", "TWK", "TIU", "TKP"]
             .map(|identifier| {
                 json!({
                     "identifier": identifier, "cardinality": "single", "base_type": "float",
@@ -375,7 +392,7 @@ mod tests {
                 })
             })
             .into();
-        let sections: Vec<serde_json::Value> = [
+        let sections: Vec<Value> = [
             ("TWK", "Tes Wawasan Kebangsaan"),
             ("TIU", "Tes Intelegensia Umum"),
             ("TKP", "Tes Karakteristik Pribadi"),
@@ -442,6 +459,44 @@ mod tests {
         );
     }
 
+    /// A section draws where its selection leaves out one of the items and the
+    /// sections that it holds itself.
+    #[test]
+    fn a_test_draws_items_where_a_section_presents_some_of_its_members() {
+        let section = |depth: u32, items: usize, presented: Option<i32>| {
+            let mut section = json!({
+                "depth": depth, "identifier": "S", "title": "S", "time_limits": {},
+                "item_references": vec!["ITEM"; items],
+            });
+            if let Some(presented) = presented {
+                section["presented"] = json!(presented);
+            }
+            section
+        };
+        let draws = |sections: Vec<Value>| {
+            let described = answer(
+                "ContentDescription",
+                json!({
+                    "title": "Mars", "qti_identifier": "mars",
+                    "structure": { "parts": [{ "identifier": "P1", "sections": sections }] },
+                }),
+            );
+            Outline::of(&serde_json::from_value(described).expect("a description")).draws_items
+        };
+        assert!(!draws(vec![section(0, 2, None)]));
+        assert!(!draws(vec![section(0, 2, Some(2)), section(0, 1, None)]));
+        assert!(draws(vec![section(0, 1, None), section(0, 2, Some(1))]));
+        let holding = |drawn| {
+            vec![
+                section(0, 1, Some(drawn)),
+                section(1, 1, None),
+                section(2, 4, None),
+            ]
+        };
+        assert!(!draws(holding(2)));
+        assert!(draws(holding(1)));
+    }
+
     /// platform/access#Invigilator reading how long tests last
     #[test]
     fn an_outline_says_the_longest_an_attempt_runs_where_the_test_or_each_part_has_a_time_limit() {
@@ -462,7 +517,7 @@ mod tests {
             (json!({}), [minutes(30.0), json!({})], json!({}), None),
             (json!({}), [json!({}), json!({})], minutes(10.0), None),
         ] {
-            let parts: Vec<serde_json::Value> = parts
+            let parts: Vec<Value> = parts
                 .into_iter()
                 .map(|limits| {
                     json!({ "time_limits": limits, "sections": [{ "time_limits": section }] })

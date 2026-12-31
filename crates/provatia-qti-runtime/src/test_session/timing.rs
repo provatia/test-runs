@@ -81,7 +81,6 @@ pub enum TimedUnitKind {
 /// A timed unit of a test session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Unit {
-    /// The test.
     Test,
     /// A test part or a section, by its identifier.
     Group(Identifier),
@@ -646,7 +645,6 @@ impl<P: Plan> TestSession<P> {
         ends.into_iter().min_by_key(|(moment, _)| *moment)
     }
 
-    /// The time limits of `unit`.
     pub(super) fn limits(&self, content: &TestContent, unit: &Unit) -> Option<Limits> {
         match unit {
             Unit::Test => self.limits_of(content, None),

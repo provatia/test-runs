@@ -136,8 +136,8 @@ impl ItemSession {
     /// does not declare, lacks a value of one it declares, holds a value of
     /// another cardinality or base type than its variable's, orders the
     /// choices of an interaction other than as that interaction's choices,
-    /// or lacks the order of the choices of an interaction that may shuffle
-    /// them.
+    /// lacks the order of the choices of an interaction that may shuffle
+    /// them, or is in a state that no input leaves a session of it in.
     pub fn restore(content: &ItemContent, saved: &serde_json::Value) -> Result<Self, RestoreError> {
         let record: ItemRecord = saved::from_versioned(saved)?;
         let mut session = Self {
@@ -248,16 +248,16 @@ macro_rules! saved_as_token {
 
 saved_as_token!(AttemptEnd, CompletionStatus, ItemState, StoppedProcessing);
 
-/// Checks that `session`, as restored, is one of `content`: its state is
-/// one the lifecycle reaches, it holds a value of each response, outcome, and
-/// template variable the item declares and of no other, each of the declared
-/// cardinality and base type, names as given by the candidate only responses
-/// it declares, holds context values, correct responses, and a last submission
-/// that fit the variables they are of, and an order of the choices of each of
-/// the item's interactions that may shuffle them and of no other, by the
-/// response variable the interaction is bound to. The orders of a session that
-/// was re-evaluated are those of the version it was created with, which
-/// `content` is not.
+/// Checks that `session`, as restored, is one of `content`: it holds a value
+/// of each response, outcome, and template variable the item declares and of
+/// no other, each of the declared cardinality and base type, names as given by
+/// the candidate only responses it declares, and as scored only outcomes that
+/// an external scorer or a CAT engine sets, holds context values, defaults,
+/// correct responses, and a last submission that fit the variables they are
+/// of, and an order of the choices of each of the item's interactions that may
+/// shuffle them and of no other, by the response variable the interaction is
+/// bound to. The orders of a session that was re-evaluated are those of the
+/// version it was created with, which `content` is not.
 fn check_restored(content: &ItemContent, session: &ItemSession) -> Result<(), RestoreError> {
     for (kind, values) in [
         (Kind::Response, &session.responses),

@@ -18,7 +18,6 @@ pub(crate) trait Scope {
     /// `identifier`, when it names a variable an expression may read.
     fn variable<'i>(&self, identifier: &'i Identifier) -> Result<&'i Identifier, ItemSupportError>;
 
-    /// The declaration of the response variable `identifier`.
     fn response(&self, identifier: &Identifier) -> Result<&ResponseDeclaration, ItemSupportError>;
 
     /// Whether `identifier` names a variable an operator's attribute may
@@ -88,9 +87,10 @@ impl<T> Shared<T> {
     }
 }
 
-/// The expressions of an item, with where each of its variables is
-/// declared, the coordinate space of the image of each graphic interaction,
-/// by the response variable it is bound to, and the tables they share.
+/// What the expressions of an item are resolved against: the item, with
+/// where each of its variables is declared, the coordinate space of the image
+/// of each graphic interaction, by the response variable it is bound to, and
+/// the tables they share.
 pub(crate) struct ItemScope<'i> {
     pub(crate) item: &'i AssessmentItem,
     pub(crate) declarations: &'i Declarations,
@@ -99,7 +99,6 @@ pub(crate) struct ItemScope<'i> {
 }
 
 impl<'i> ItemScope<'i> {
-    /// The declaration of the outcome variable `identifier`.
     pub(crate) fn outcome(&self, identifier: &Identifier) -> Option<&'i OutcomeDeclaration> {
         self.declarations.outcome(self.item, identifier)
     }
@@ -111,11 +110,11 @@ impl<'i> ItemScope<'i> {
 }
 
 impl Scope for ItemScope<'_> {
-    /// `identifier`, when it names a variable the item declares or a
-    /// built-in one; the built-in `duration` only of an item that is
-    /// time-dependent, since "The value of duration for items that are not
-    /// time dependent must not be used in any item or test-level expression"
-    /// (QTI 3.0.1 information model, section 2.2.2.2).
+    /// `identifier`, when it names a variable the item declares,
+    /// `QTI_CONTEXT`, or a built-in one; the built-in `duration` only of an
+    /// item that is time-dependent, since "The value of duration for items
+    /// that are not time dependent must not be used in any item or test-level
+    /// expression" (QTI 3.0.1 information model, section 2.2.2.2).
     fn variable<'i>(&self, identifier: &'i Identifier) -> Result<&'i Identifier, ItemSupportError> {
         let built_in = BuiltIn::from_token(identifier.as_str());
         if built_in == Some(BuiltIn::Duration) && !*self.item.time_dependent.value() {

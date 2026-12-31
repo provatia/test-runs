@@ -24,6 +24,7 @@ import { CodeField } from "../forms/code-field.tsx";
 import { onceSent } from "../forms/once-sent.ts";
 import { grouped } from "../language/grouped.ts";
 import { usePageTitle, useStrings } from "../locales/localization.tsx";
+import { accountStrings } from "../locales/part-strings.ts";
 import { navigate } from "../navigation/routing.tsx";
 import { useToast } from "../toast.tsx";
 import { listenTo } from "../window-events.ts";
@@ -65,7 +66,7 @@ function Key({
   readonly enrollment: Enrollment;
   readonly qrCode: string | undefined;
 }): ReactNode {
-  const words = useStrings().signInLink;
+  const words = accountStrings.useStrings().signInLink;
   const say = useToast();
   const [isHandHeld] = useState(() => window.matchMedia(HAND_HELD).matches);
   const shown = (
@@ -116,7 +117,8 @@ function Key({
 /** The screen of a sign-in link. */
 export function SignInLink(): ReactNode {
   const strings = useStrings();
-  usePageTitle(strings.signInLink.title);
+  const words = accountStrings.useStrings().signInLink;
+  usePageTitle(words.title);
   const [secret] = useState(() => window.location.hash.slice(1));
   const [step, setStep] = useState<Step>({ name: "password" });
   const [password, setPassword] = useState("");
@@ -167,7 +169,7 @@ export function SignInLink(): ReactNode {
           text:
             set.problem?.code === "password_too_common"
               ? strings.problems.password_too_common
-              : strings.signInLink.passwordLength,
+              : words.passwordLength,
         });
       } else {
         setRefusal(set);
@@ -196,7 +198,7 @@ export function SignInLink(): ReactNode {
       // stays.
       setFieldError({
         text: refused.current
-          ? strings.signInLink.codeNotAccepted
+          ? words.codeNotAccepted
           : strings.signIn.missingCode,
       });
       return;
@@ -213,7 +215,7 @@ export function SignInLink(): ReactNode {
     } else if (confirmed.status === 422) {
       refused.current = true;
       setCode(onceSent(entered, ""));
-      setFieldError({ text: strings.signInLink.codeNotAccepted });
+      setFieldError({ text: words.codeNotAccepted });
     } else {
       unanswered.current ||= confirmed.status === 0;
       setRefusal(confirmed);
@@ -243,7 +245,7 @@ export function SignInLink(): ReactNode {
   );
   const notice =
     refusal?.status === 401 ? (
-      <Notice tone="error">{strings.signInLink.linkNotValid}</Notice>
+      <Notice tone="error">{words.linkNotValid}</Notice>
     ) : (
       <RefusalNotice refusal={refusal} />
     );
@@ -252,8 +254,8 @@ export function SignInLink(): ReactNode {
     return (
       <main className="staff-narrow">
         {mark}
-        <h1>{strings.signInLink.title}</h1>
-        <p>{strings.signInLink.linkMissing}</p>
+        <h1>{words.title}</h1>
+        <p>{words.linkMissing}</p>
       </main>
     );
   }
@@ -261,18 +263,18 @@ export function SignInLink(): ReactNode {
   return (
     <main ref={main} className="staff-narrow">
       {mark}
-      <h1>{strings.signInLink.title}</h1>
+      <h1>{words.title}</h1>
       {step.name === "password" ? (
         <form
           className="staff-form"
           noValidate
           onSubmit={submit(choosePassword)}
         >
-          <h2>{strings.signInLink.passwordHeading}</h2>
+          <h2>{words.passwordHeading}</h2>
           {notice}
           <TextField
-            label={strings.signInLink.password}
-            description={strings.signInLink.passwordDescription}
+            label={words.password}
+            description={words.passwordDescription}
             type="password"
             name="password"
             autoComplete="new-password"
@@ -284,7 +286,7 @@ export function SignInLink(): ReactNode {
               : { errorMessage: fieldError.text })}
           />
           <Button variant="primary" type="submit">
-            {strings.signInLink.continue}
+            {words.continue}
           </Button>
         </form>
       ) : (
@@ -294,14 +296,14 @@ export function SignInLink(): ReactNode {
           onSubmit={submit(() => confirm())}
         >
           <p>
-            {strings.signInLink.signsInTo(
+            {words.signsInTo(
               step.enrollment.organization_name,
               window.location.host,
               step.enrollment.roles.map((role) => strings.roleNames[role]),
             )}
           </p>
           <h2 ref={heading} tabIndex={-1}>
-            {strings.signInLink.verificationHeading}
+            {words.verificationHeading}
           </h2>
           {notice}
           <Key enrollment={step.enrollment} qrCode={step.qrCode} />

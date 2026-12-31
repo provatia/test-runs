@@ -127,8 +127,8 @@ const FILLED: &str = "
         FROM examinations;
     INSERT INTO rescoring_comparisons (organization_id, examination_id, held_for)
         SELECT organization_id, examination_id, '{}' FROM examinations;
-    INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id, entry_id)
-        SELECT organization_id, examination_id, 'att_1', entry_id FROM entries;
+    INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id, entry_id, awaited_mark)
+        SELECT organization_id, examination_id, 'att_1', entry_id, false FROM entries;
     INSERT INTO rescoring_changes (organization_id, examination_id, position, attempt_id, entry_id)
         SELECT organization_id, examination_id, 1, 'att_1', entry_id FROM entries;";
 

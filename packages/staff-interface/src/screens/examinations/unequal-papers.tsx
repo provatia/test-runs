@@ -1,8 +1,9 @@
 /**
  * What the page of a draft says where the papers of its candidates are not
- * worth the same, and the score out of 100 that it offers to who may give it
+ * worth the same, and the score out of 100 that it offers to who may give it,
+ * and where chance has a part in who passes
  * (`specs/platform/staff-interface/examinations` "Papers of unequal worth
- * before the publication").
+ * before the publication", "Draw before the publication").
  */
 import type {
   AssembledTest,
@@ -12,18 +13,22 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useRef } from "react";
 
+import { useLoaded } from "../../api/loading.ts";
 import type { Operation, Read } from "../../api/operation.ts";
-import { Button } from "../../components/index.ts";
+import { Button, Notice } from "../../components/index.ts";
 import { UnequalPapers } from "../../forms/unequal-papers.tsx";
 import { useStrings } from "../../locales/localization.tsx";
 import { useNavigate } from "../../navigation/routing.tsx";
+import { offeredPath } from "./offered.ts";
+import { hasPassMark } from "./outcomes.ts";
 
 /**
- * The notice of the draft `examination`, read as `read`: nothing when every
- * paper is worth the same. One who `evens` them, as an author who may change
- * the examination, has the next version of the test scored out of 100 and
- * given to the draft, or, where that would leave out a later version or turn
- * points to pass into a share of 100, is led to the change of the test.
+ * The notice of the draft `examination`, read as `read`: where every paper is
+ * worth the same, only of a draw that decides. One who `evens` them, as an
+ * author who may change the examination, has the next version of the test
+ * scored out of 100 and given to the draft, or, where that would leave out a
+ * later version or turn points to pass into a share of 100, is led to the
+ * change of the test.
  */
 export function UnequalPapersNotice({
   examination,
@@ -47,7 +52,22 @@ export function UnequalPapersNotice({
   // was done of another test, which the draft had before, counts no more.
   const done = useRef<{ test?: string; body?: object; version?: number }>({});
   const { id, test, test_version: offered, paper_points: points } = examination;
+  const { value: outline, refusal: unread } = useLoaded<Test>(
+    offeredPath(test, offered),
+    { isAside: true },
+  );
+  const decides = () =>
+    examination.rank !== undefined ||
+    (outline !== undefined && hasPassMark(outline));
   if (points === undefined) {
+    return outline?.draws_items === true && decides() ? (
+      <Notice>
+        <p>{words.drawnApart}</p>
+      </Notice>
+    ) : null;
+  }
+  // A notice that grows would move the button below it a second time.
+  if (!decides() && outline === undefined && unread === undefined) {
     return null;
   }
   const even = async () => {
@@ -95,7 +115,7 @@ export function UnequalPapersNotice({
     }
   };
   return (
-    <UnequalPapers points={points}>
+    <UnequalPapers points={points} decides={decides()}>
       {evens ? <Button onPress={even}>{words.even}</Button> : null}
     </UnequalPapers>
   );

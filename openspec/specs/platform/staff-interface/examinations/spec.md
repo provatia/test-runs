@@ -452,7 +452,7 @@ The page of a draft examination, and the confirmation of its publication, SHALL 
 - **THEN** the page names 20 of them, and says that these open last
 
 ### Requirement: Papers of unequal worth before the publication
-The page of a draft examination SHALL say from how many to how many points the papers of its candidates are worth, where they differ, and which sections make the difference. It SHALL offer a staff member who may change the draft and write content to score it out of 100, which stores the next version of the test and gives it to the draft, or, where the test has a later version already or a pass mark in points, opens the change of the test.
+The page of a draft examination SHALL say from how many to how many points its candidates' papers are worth, where they differ, and by which sections. It SHALL offer a staff member who may change the draft and write content to score it out of 100, which gives the draft a next version of the test, or, where the test has a later version already or a pass mark in points, opens the change of the test.
 
 #### Scenario: Essays of unequal points before the publication
 - **WHEN** a coordinator who is an author too opens the page of a draft whose papers are worth 18 to 23 points and presses "Score out of 100"
@@ -469,6 +469,17 @@ The page of a draft examination SHALL say from how many to how many points the p
 #### Scenario: Draft given another test meanwhile
 - **WHEN** they press it, the change of the draft is refused since a colleague has given it another test, whose papers are of unequal worth too, and they press it again
 - **THEN** that other test has a next version scored out of 100, and the draft offers it
+
+### Requirement: Draw before the publication
+Where a section of its test gives each candidate some of its questions, and the examination ranks its candidates or passes them, the page of a draft SHALL say that the draw can decide who passes or ranks higher if some questions are harder than others, and to put easy and hard ones in sections of their own, whatever the papers are worth.
+
+#### Scenario: Draw that can decide who passes
+- **WHEN** a coordinator who is an author too opens the page of a draft whose papers are worth 18 to 23 points, once with a rank, once with a pass mark, and once with neither, and has it scored out of 100
+- **THEN** the page says the first two times alone that the draw can decide who passes or ranks higher, before and after
+
+#### Scenario: Draw of questions of the same points
+- **WHEN** they open the page of a ranked draft whose section gives each candidate 10 of 20 questions of 1 point each
+- **THEN** the page says it too, and says nothing of what the papers are worth
 
 ### Requirement: Examination without a candidate
 While an examination that is not closed has no entry, its page SHALL say to a staff member who may add entries that nobody takes it yet, and SHALL lead them to do so first. The page of such a draft SHALL also offer to publish it without candidates, saying that they can be added until it closes.

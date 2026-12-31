@@ -5,7 +5,14 @@ import "../../../src/sum.css";
 
 import type { Me } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
-import { beforeAll, beforeEach, expect, test } from "vitest";
+import {
+  beforeAll,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { INDONESIAN as ACCOUNT_IN_INDONESIAN } from "../../../src/locales/account/indonesian.ts";
@@ -171,11 +178,8 @@ test("the path of an area the roles do not give shows no screen of it", () => {
   expect(headingOf(host)).toBe("Page not found");
 });
 
-// A screen whose code is held is shown by the next frames. React reveals
-// one whose code it had to await 300 ms later at the soonest.
-
 /** platform/staff-interface/loading#Area opened once its link is neared */
-test("an area whose link was pointed at or focused is shown at once when it is opened", async () => {
+test("an area whose link was pointed at or focused takes the place of the one before, with nothing between", async () => {
   answerRequests(() => ({ data: [] }));
   const host = show(member(["invigilator"], INVIGILATOR_SCOPES));
   await expect.poll(() => headingOf(host)).toBe("Examinations");
@@ -184,14 +188,20 @@ test("an area whose link was pointed at or focused is shown at once when it is o
   );
 
   link?.focus();
-  // Its code arrives, and the part's own wait for it ends before a frame.
-  await import("../../../src/screens/candidates/index.tsx");
-  await new Promise(requestAnimationFrame);
+  await vi.dynamicImportSettled();
+  // While the code of an area is awaited, the page has no heading.
+  const headings = new Set<string | undefined>();
+  const watching = new MutationObserver(() => headings.add(headingOf(host)));
+  watching.observe(host, { childList: true, subtree: true });
+  onTestFinished(() => watching.disconnect());
   link?.click();
-  await drawn();
 
-  expect(headingOf(host)).toBe("Candidates");
+  await expect.poll(() => headingOf(host)).toBe("Candidates");
+  expect([...headings]).toEqual(["Candidates"]);
 });
+
+// A screen whose code is held is shown by the next frames. React reveals
+// one whose code it had to await 300 ms later at the soonest.
 
 /** platform/staff-interface/loading#Area opened once its link is neared */
 test("a staff member's first screen is shown with its code", async () => {

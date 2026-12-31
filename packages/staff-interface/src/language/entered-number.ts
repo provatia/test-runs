@@ -25,6 +25,16 @@ export function enteredDecimal(text: string): number | string {
 }
 
 /**
+ * `held`, a number or the text of one, or nothing, as a field shows it: with
+ * the mark before its decimals that the language of the page writes, a comma in
+ * Indonesian, and none between its thousands. `enteredDecimal` reads it back.
+ */
+export function writtenDecimal(held: number | string | undefined): string {
+  const text = String(held ?? "");
+  return document.documentElement.lang === "id" ? text.replace(".", ",") : text;
+}
+
+/**
  * The points or the score `text` holds, a number of at most 2 decimals, or
  * `text` itself for the API to refuse. A score of 1,600 has three, and so is
  * not read as 1.6.

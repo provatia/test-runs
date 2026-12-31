@@ -12,6 +12,7 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
+import { ENGLISH } from "../../../src/locales/index.ts";
 import { handleOf, partOf, placeInteraction } from "../../placed-item.ts";
 import { resizeViewport } from "../../viewport.ts";
 
@@ -75,6 +76,71 @@ test("moving a choice records the order, NULL before the first move, each contro
   expect(reported.get("RESPONSE")).toEqual({
     list: { identifier: ["A", "C", "B"] },
   });
+});
+
+/** What the status of `component` says. */
+function told(component: HTMLElement): string | undefined {
+  return component.shadowRoot
+    ?.querySelector('[role="status"]')
+    ?.textContent.trim();
+}
+
+/** player/accessibility#Choice moved up by the keyboard */
+test("the place that a choice is moved to is told, and where it is added", async () => {
+  const { component } = await placeInteraction(
+    planets(),
+    "provatia-order-interaction",
+  );
+  await userEvent.click(control(component, "C", "up"));
+  await expect.poll(() => told(component)).toBe("Venus, 2 of 3");
+  await userEvent.click(control(component, "C", "up"));
+  await expect.poll(() => told(component)).toBe("Venus, 1 of 3");
+  const { component: subset } = await placeInteraction(
+    planets(' min-choices="1"'),
+    "provatia-order-interaction",
+  );
+  await userEvent.click(control(subset, "B", "add"));
+  await expect.poll(() => told(subset)).toBe("Mars, 1 of 1");
+});
+
+/** player/rendering#Order that is right as it is presented */
+test("an order that nobody has moved is said to be no answer yet, and is given as it stands by the control beneath it", async () => {
+  const { component, reported } = await placeInteraction(
+    planets(),
+    "provatia-order-interaction",
+  );
+  const { order, answer } = ENGLISH.strings;
+  const standing = partOf(component, ".standing", "words beneath the order");
+  const take = partOf(component, "button.clear", "control beneath the order");
+  expect(standing.textContent.trim()).toBe(order.untouched);
+  expect(take.textContent.trim()).toBe(order.take);
+  const start = performance.now();
+  take.focus();
+  // The second of two presses would clear what the first has given.
+  for (let presses = 0; presses < 2; presses += 1) {
+    pressEnterAt(start);
+    await component.updateComplete;
+  }
+  expect(reported.get("RESPONSE")).toEqual({
+    list: { identifier: ["A", "B", "C"] },
+  });
+  await expect.poll(() => told(component)).toBe(order.taken);
+  expect(standing.textContent.trim()).toBe(order.taken);
+  expect(take.textContent.trim()).toBe(answer.clear);
+});
+
+test("a subset of the choices, and an order that is only read, are said to be nothing", async () => {
+  for (const [markup, isReadOnly] of [
+    [planets(' min-choices="1"'), false],
+    [planets(), true],
+  ] as const) {
+    const { component } = await placeInteraction(
+      markup,
+      "provatia-order-interaction",
+      { readOnly: isReadOnly },
+    );
+    expect(component.shadowRoot?.querySelector(".standing")).toBeNull();
+  }
 });
 
 test("in a narrow column the buttons of a choice stand below its words, and cover none of them", async () => {

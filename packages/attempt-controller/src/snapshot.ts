@@ -127,24 +127,23 @@ export interface Snapshot {
    */
   readonly untilOpening: number | undefined;
   /**
-   * Whether the kernel answered the latest request the controller sends
-   * again after a failure: a save, a play, a comment, the waiting request
-   * for the attempt's state, or a retrieval. It is false from a request
-   * that got no answer, for lack of a connection or within its timeout,
-   * until one gets an answer, whatever the answer is.
+   * Whether the latest request to end got an answer, of the kernel or of an
+   * intermediary: a refusal is one, and the page of a network that the device
+   * has yet to join is none. One that got none, for lack of a connection or
+   * within its timeout, is sent again.
    */
   readonly isConnected: boolean;
   /**
-   * Whether the latest answer to such a request was 429 or 503: the kernel,
-   * or an intermediary, takes none for now, and it waits for its
-   * `Retry-After` and its pause to be sent again.
+   * Whether the latest request to end was answered with 429 or 503: the
+   * kernel, or an intermediary, takes none for now, and it is sent again after
+   * the answer's `Retry-After` and its pause.
    */
   readonly isUnavailable: boolean;
   /**
-   * Whether the latest answer to such a request was that the operator has
-   * suspended the tenant: the kernel refuses every request, which is sent
-   * again after its pause until the tenant is reinstated. The attempt's time
-   * goes on meanwhile, and `state` stays what the kernel last reported.
+   * Whether the latest request to end was refused as the operator has
+   * suspended the tenant: the kernel refuses every one, which is sent again
+   * after its pause until the tenant is reinstated. The attempt's time goes on
+   * meanwhile, and `state` stays what the kernel last reported.
    */
   readonly isTenantSuspended: boolean;
   /**
@@ -212,8 +211,9 @@ export interface Snapshot {
    */
   readonly isHolding: boolean;
   /**
-   * Whether the device's store did not take one of those responses, which
-   * is then lost if the page closes before the kernel saves it.
+   * Whether the device's store did not take one of those responses, or has
+   * not within a second, which is then lost if the page closes before the
+   * kernel saves it.
    */
   readonly hasUnstored: boolean;
   /**
@@ -234,7 +234,7 @@ export interface Snapshot {
   /**
    * The responses the kernel refused that the candidate had not given again by
    * then, and those that gave way to one given on another device or in another
-   * page since, in that order.
+   * page since, in the order in which that happened.
    */
   readonly refusals: readonly Refusal[];
   /**

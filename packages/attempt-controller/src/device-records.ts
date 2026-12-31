@@ -7,10 +7,13 @@ export type RunRequest = <T>(
 /**
  * The requests to the store `store` of the IndexedDB database `name`, whose
  * records an `id` names, and an index reaches by their `attempt`. A request
- * resolves once its transaction has committed, by which a write is durable.
- * The first opens the database, and so does the next one after it could not be
- * opened, or was closed: for a page that opens it at a later version, or by the
- * browser, as when its storage fails or is cleared.
+ * resolves once its transaction has committed, by which a write is on the
+ * device's storage: without the durability `strict`, a browser may say so once
+ * the operating system has it in memory (Indexed Database API 3.0,
+ * `IDBTransactionDurability`). The first opens the database, and so does the
+ * next one after it could not be opened, or was closed: for a page that opens
+ * it at a later version, or by the browser, as when its storage fails or is
+ * cleared.
  */
 export function deviceRecords(name: string, store: string): RunRequest {
   let database: Promise<IDBDatabase> | undefined;
@@ -45,7 +48,9 @@ export function deviceRecords(name: string, store: string): RunRequest {
       closed();
       throw error;
     });
-    const transaction = (await database).transaction(store, mode);
+    const transaction = (await database).transaction(store, mode, {
+      durability: "strict",
+    });
     const pending = request(transaction.objectStore(store));
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();

@@ -1,4 +1,5 @@
 /** The answers of a question of options, of which one or several are right. */
+import { writtenDecimal } from "../../../../language/entered-number.ts";
 import { isBlank } from "../words.ts";
 import {
   type Asked,
@@ -106,12 +107,12 @@ export function oneAnswerOf({
   return {
     options: options.map((option) => ({
       ...lineOf(option),
-      points: option.points?.toString() ?? "",
+      points: writtenDecimal(option.points),
     })),
     right,
     // Neither has points in a part of a question that gives them as a whole.
     hasOptionPoints: options.some((option) => option.points !== undefined),
-    wrongCosts: costs?.toString() ?? "",
+    wrongCosts: writtenDecimal(costs),
   };
 }
 

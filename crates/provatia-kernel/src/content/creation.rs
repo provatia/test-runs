@@ -294,6 +294,14 @@ async fn read(
     let modules = match &document {
         Document::Item(item) => {
             refuse_image_problem(credential, &location, item).await?;
+            let recordings = test_content::recording_problems(&location.path, item);
+            if !recordings.is_empty() {
+                return Err(ApiError::new(
+                    Code::InvalidContent,
+                    "nobody could answer the item; errors lists why",
+                )
+                .with_errors(recordings));
+            }
             modules::read_submitted(credential, storage, &location, item).await?
         }
         Document::Test(_) | Document::Section(_) | Document::Stimulus(_) => BTreeMap::new(),

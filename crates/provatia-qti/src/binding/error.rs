@@ -72,8 +72,8 @@ pub enum BindingError {
         /// Its base type.
         base_type: BaseType,
     },
-    /// A file value, which this runtime holds only by reference to octets
-    /// its caller stores, so it reads none.
+    /// A file value, which the library holds only by reference to octets
+    /// its caller stores, where the caller gives nothing to store them.
     #[error("a file value is held by reference and is not read from its binding")]
     File,
 }

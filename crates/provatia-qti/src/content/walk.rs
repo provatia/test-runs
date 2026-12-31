@@ -61,21 +61,22 @@ impl ItemBody {
     }
 
     /// Removes each part of the body that `keep` refuses, with the parts
-    /// inside it, `keep` called in the order of [`ItemBody::visit`] on the
-    /// parts left. A part a field holds where the model requires one, such
-    /// as the image of a graphic interaction, is kept. A list the XSD
-    /// requires to hold one part or more, such as the choices of a choice
-    /// interaction or the cells of a `tr`, keeps its parts when `keep`
-    /// refuses them all, each pruned inside. Only the blocks of a gap match
-    /// and of a hottext interaction, which may be feedback the candidate may
-    /// not see, are kept by `keep` alone.
+    /// inside it. `keep` is called on each part of a list, in document order,
+    /// before it is called on the parts inside those that stay. A part a
+    /// field holds where the model requires one, such as the image of a
+    /// graphic interaction, is kept. A list the XSD requires to hold one part
+    /// or more, such as the choices of a choice interaction or the cells of a
+    /// `tr`, keeps its parts when `keep` refuses them all, each pruned inside.
+    /// Only the blocks of a gap match and of a hottext interaction, which may
+    /// be feedback the candidate may not see, are kept by `keep` alone.
     pub fn retain(&mut self, mut keep: impl FnMut(BodyPart<'_>) -> bool) {
         self.content.prune(&mut keep);
     }
 
     /// Calls `visit` with each inline node of the body, to be changed or
-    /// replaced, in document order, each before the nodes inside it, so
-    /// that a node replaced is visited no further.
+    /// replaced, in document order, each before the nodes inside what it
+    /// becomes: those inside a node replaced are not visited, those inside
+    /// its replacement are.
     pub fn visit_inline_mut(&mut self, mut visit: impl FnMut(&mut Inline)) {
         self.content.walk_inline_mut(&mut visit);
     }

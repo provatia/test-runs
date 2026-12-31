@@ -107,6 +107,13 @@ The kernel SHALL refuse to store a test or an item a delivery would not run for 
 - **WHEN** a client imports a package whose item maps an area in percentages of an image whose item declares no size and whose file is an AVIF image, or whose drawing interaction's canvas is an audio file
 - **THEN** the kernel refuses the package, naming the item's file and the reason, and stores nothing
 
+### Requirement: Recording states its length
+The kernel SHALL refuse to store an item whose recording interaction (`specs/player/rendering` "Recorded spoken answer") states no number above 0 in its `data-response-seconds`, naming the document's file, the line and column of the interaction, and the attribute, since nobody could answer it.
+
+#### Scenario: Recording without a length
+- **WHEN** a client imports a package whose recording interaction has no `data-response-seconds`, or states "thirty" there
+- **THEN** the kernel refuses the package, naming the item's file and the attribute, and stores nothing
+
 ### Requirement: Adaptive section files are stored
 The kernel SHALL refuse to store a test whose adaptive section, inline or in a section document the test pins, names in its selection a file that is no asset of the root, or an asset larger than the 16 MiB a delivery sends the section's CAT engine, naming the document's file and the file's reference.
 

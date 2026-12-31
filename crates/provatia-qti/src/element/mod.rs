@@ -39,7 +39,6 @@ pub(crate) trait ElementType: Sized {
 
 /// An [`ElementType`] whose element has the same name wherever it stands.
 pub(crate) trait NamedElement: ElementType {
-    /// The name of the element.
     const NAME: &'static str;
 }
 

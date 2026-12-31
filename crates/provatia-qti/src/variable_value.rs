@@ -314,8 +314,9 @@ impl VariableValue {
     }
 
     /// Whether the value has a cardinality and base type a variable
-    /// declared with `cardinality` and `base_type` can hold. NULL fits any
-    /// variable, and a record that repeats a field name fits none.
+    /// declared with `cardinality` and `base_type` can hold.
+    /// [`VariableValue::Null`] fits any variable, and a record that repeats a
+    /// field name fits none.
     #[must_use]
     pub fn fits(&self, cardinality: Cardinality, base_type: Option<BaseType>) -> bool {
         let shape = match (self, cardinality) {

@@ -236,6 +236,7 @@ export function ExaminationResults({
     state,
     title,
     results_released: releasedBy,
+    candidates_may_cancel: mayCancel,
     cohort_scores: cohortScores,
   } = examination.value;
   const {
@@ -256,7 +257,13 @@ export function ExaminationResults({
       lead={
         <p>
           {[
-            ...(final.length === 0 ? [] : [words.readyCount(final.length)]),
+            ...(final.length === 0
+              ? []
+              : [
+                  mayCancel && state === "published"
+                    ? words.finalCount(final.length)
+                    : words.readyCount(final.length),
+                ]),
             ...(notFinal === 0 ? [] : [words.notFinalCount(notFinal)]),
             ...(released === 0 ? [] : [words.releasedCount(released)]),
             ...(state === "published" && releasedBy === "by_staff"

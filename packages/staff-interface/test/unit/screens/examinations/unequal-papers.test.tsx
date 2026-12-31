@@ -26,6 +26,18 @@ const UNEQUAL: ExaminationInFull = {
   },
 };
 
+const RANK = { outcomes: ["SCORE"], shown_to_candidates: true };
+
+/** Its test, with a pass mark where it has the outcome of one. */
+const outlined = (hasPassMark: boolean, draws: boolean) => ({
+  outcomes: ["SCORE", ...(hasPassMark ? ["PASS"] : [])].map((identifier) => ({
+    identifier,
+    cardinality: "single",
+  })),
+  parts: [],
+  draws_items: draws,
+});
+
 /** What its test was assembled from, as far as this page reads it. */
 const ASSEMBLY = { title: "Biology", score_scale: "points", parts: [] };
 
@@ -36,12 +48,18 @@ const ASSEMBLY = { title: "Biology", score_scale: "points", parts: [] };
  * `meanwhile`, a change of the draft is refused.
  */
 function shown({
+  draft = UNEQUAL,
+  hasPassMark = false,
+  draws = true,
   scopes = ["examinations:write", "content:read", "content:write"],
   latest = 1,
   assembly = ASSEMBLY,
   lost,
   meanwhile = false,
 }: {
+  readonly draft?: ExaminationInFull;
+  readonly hasPassMark?: boolean;
+  readonly draws?: boolean;
   readonly scopes?: readonly Scope[];
   readonly latest?: number;
   readonly assembly?: object;
@@ -56,6 +74,9 @@ function shown({
   const isStored = () => sent.some(([path]) => path.endsWith("/versions"));
   let isGiven = false;
   answerRequests((asked, body) => {
+    if (asked.startsWith("/v1/tests/tst_1?version=")) {
+      return outlined(hasPassMark, draws);
+    }
     if (asked === "/v1/tests/tst_1/assembly") {
       return { id: "tst_1", version: isStored() ? 2 : latest, assembly };
     }
@@ -76,7 +97,9 @@ function shown({
     if (isGiven && meanwhile) {
       return { ...UNEQUAL, state: "published" };
     }
-    return isGiven ? { ...DRAFT, test_version: 2 } : UNEQUAL;
+    return isGiven
+      ? { ...draft, paper_points: undefined, test_version: 2 }
+      : draft;
   });
   const { host } = showScreen(
     <ExaminationScreen
@@ -123,6 +146,45 @@ test.each([
   },
 );
 
+/** platform/staff-interface/examinations#Draw that can decide who passes */
+test.each([
+  ["a rank", { draft: { ...UNEQUAL, rank: RANK } }, true],
+  ["a pass mark", { hasPassMark: true }, true],
+  ["neither", {}, false],
+])(
+  "the page of a draft with %s says whether the draw can decide who passes, also once the score is out of 100",
+  async (_, held, isSaid) => {
+    const { host } = shown(held);
+    const isThere = () => host.textContent.includes(WORDS.drawnApart);
+    await expect.poll(() => host.textContent).toContain(WORDS.worth(18, 23));
+    expect(isThere()).toBe(isSaid);
+
+    press(buttonOf(host, WORDS.even));
+
+    await expect
+      .poll(() => host.textContent)
+      .not.toContain(WORDS.worth(18, 23));
+    await expect.poll(isThere).toBe(isSaid);
+  },
+);
+
+/** platform/staff-interface/examinations#Draw of questions of the same points */
+test.each([
+  ["draws", true],
+  ["gives every candidate every question", false],
+])(
+  "the page of a ranked draft whose test %s says so, though every paper is worth the same",
+  async (_, draws) => {
+    const { host } = shown({ draft: { ...DRAFT, rank: RANK }, draws });
+    await expect.poll(() => host.querySelector("h1")?.textContent).toBe("Mars");
+    await drawn();
+
+    await expect
+      .poll(() => host.textContent.includes(WORDS.drawnApart))
+      .toBe(draws);
+  },
+);
+
 /** platform/staff-interface/examinations#Answer lost once the version is stored */
 test.each(["/v1/tests/tst_1/versions", "/v1/examinations/exm_1"])(
   "a press whose answer from %s was lost is carried on by the next, which repeats that alone",
@@ -159,6 +221,9 @@ test("a draft that a colleague has given another test meanwhile is offered the n
       if (asked === "/v1/examinations/exm_1" && !wasRefused) {
         return refused(412, "precondition_failed");
       }
+    }
+    if (asked.includes("?version=")) {
+      return outlined(false, true);
     }
     return asked.endsWith("/assembly")
       ? { id: test, version: 1, assembly: { ...ASSEMBLY, title: test } }

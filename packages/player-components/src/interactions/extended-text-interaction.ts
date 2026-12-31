@@ -10,6 +10,7 @@ import { charactersIn, TextInteraction } from "./text-interaction.js";
 import { textOfXhtml, xhtmlOf } from "./text-response.js";
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
 import { numberedClass } from "./vocabulary.js";
+import { wordsIn } from "./word-count.js";
 import type { WrittenAnswerEditing } from "./written-answer-editing.js";
 
 /**
@@ -21,11 +22,6 @@ const LINES_OF_SEVERAL = 3;
 
 /** How long typing pauses before the count is announced. */
 const ANNOUNCEMENT_PAUSE_MILLISECONDS = 1000;
-
-/** The words of `text`: what stands between spaces and line breaks. */
-function wordsIn(text: string): number {
-  return text.split(/\s+/u).filter((word) => word !== "").length;
-}
 
 /**
  * `text`, a count, with its first `count` in an element of its own, which

@@ -69,7 +69,7 @@ export { loadLaterComponents } from "./shell/later-components-loading.js";
 export type { Locale, QuestionNumbers, Strings } from "./locales/locale.js";
 export { loadLocale, shippedLanguage } from "./locales/selection.js";
 export { ProvatiaNavigation } from "./shell/navigation.js";
-export { ProvatiaNotices } from "./shell/notices.js";
+export { type LostComment, ProvatiaNotices } from "./shell/notices.js";
 export type { MinimumTimeHold } from "./shell/notices.js";
 export { ProvatiaProgress } from "./shell/progress.js";
 export { numbersOf } from "./shell/questions.js";

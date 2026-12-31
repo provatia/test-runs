@@ -11,6 +11,9 @@ import type { Strings } from "../../locales/locale.ts";
 /** The outcome that is the score of a whole test. */
 const TOTAL = "SCORE";
 
+/** The outcome that says whether a candidate passed a test. */
+const PASS = "PASS";
+
 /** A test part, or a section of one. */
 interface Held {
   readonly identifier: string;
@@ -28,6 +31,13 @@ export interface NamedOutcome extends DeclaredOutcome {
   readonly name: string;
   /** Whether it ranks candidates as another one does. */
   readonly isRepeated: boolean;
+}
+
+/** Whether `test`, assembled here, has a pass mark. */
+export function hasPassMark({
+  outcomes,
+}: Pick<ScoredTest, "outcomes">): boolean {
+  return outcomes.some(({ identifier }) => identifier === PASS);
 }
 
 /**
@@ -93,7 +103,7 @@ export function namedOutcomes(
     const ofWhole =
       identifier === TOTAL
         ? words.total
-        : identifier === "PASS" && type === "boolean"
+        : identifier === PASS && type === "boolean"
           ? words.passed
           : identifier;
     return {

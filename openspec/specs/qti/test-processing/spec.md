@@ -579,7 +579,7 @@ The library SHALL extend the maximum time of a timed unit of a session in progre
 - **THEN** 640 seconds remain in the test and 100 in the section
 
 ### Requirement: Suspension
-The library SHALL suspend and resume a test session on request, including one that awaits a stage of an adaptive section. A suspended session SHALL accept no candidate input. A session suspended while it awaits a stage SHALL await it again when resumed; a stage supplied while it is suspended SHALL be taken, and the session SHALL present the stage's first item, or move past the section that a stage of no items ends, when resumed.
+The library SHALL suspend and resume a test session on request, including one that awaits a stage of an adaptive section. A suspended session SHALL accept no candidate input and no second suspension. A session suspended while it awaits a stage SHALL await it again when resumed; a stage supplied while it is suspended SHALL be taken, and the session SHALL present the stage's first item, or move past the section that a stage of no items ends, when resumed.
 
 #### Scenario: Input while suspended
 - **WHEN** a candidate responds, submits the item, requests the next one, or ends the test in a suspended session

@@ -30,6 +30,7 @@ import type { Language } from "../../locales/locale.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { useStableCallback } from "../../stable-callback.ts";
+import { currentTime } from "../../time/current.ts";
 import { printedMoment, printedWindow } from "../../time/shown.ts";
 import { DAY_MILLISECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
@@ -123,7 +124,8 @@ export function useSlipPhoto(
   const from = new Date(
     Date.parse(opens) - PHOTOS_BEFORE_OPENING_MILLISECONDS,
   ).toISOString();
-  return me.scopes.includes("admission:write") && Date.now() >= Date.parse(from)
+  return me.scopes.includes("admission:write") &&
+    currentTime() >= Date.parse(from)
     ? {
         is: "printed",
         path: (entry) => `/v1/examinations/${id}/entries/${entry}/photo`,

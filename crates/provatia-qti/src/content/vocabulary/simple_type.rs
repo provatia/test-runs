@@ -9,7 +9,6 @@ use crate::pattern::Automaton;
 use crate::simple_types::{self, Decimal, FromText};
 use crate::xml;
 
-/// A simple type.
 pub(super) enum SimpleType {
     /// A value that `admits` accepts.
     Checked {

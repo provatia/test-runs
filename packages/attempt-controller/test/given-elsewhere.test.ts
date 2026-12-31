@@ -295,6 +295,42 @@ test("such an answer is sent as the attempt is opened again, too", async () => {
   expect(recorded(kernel)).toEqual([CHOICE_B, CHOICE_C]);
 });
 
+/** player/attempt-controller#Earlier answer sent by another page */
+test("an answer that the device did not take is sent by the controller opened after its own, though another page has sent the one before it", async () => {
+  const kernel = new ScriptedKernel();
+  const stored = storeForEnvironment("sent-by-another-page");
+  let isFull = false;
+  const store: SaveStore = {
+    ...stored,
+    put: (save) =>
+      isFull
+        ? Promise.reject(new Error("the device's quota is exceeded"))
+        : stored.put(save),
+  };
+  const before = await kernel.open(store);
+  kernel.online = false;
+  before.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+  await firstSnapshot(before, isHeld);
+  isFull = true;
+  before.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+  await firstSnapshot(before, ({ hasUnstored }) => hasUnstored);
+  kernel.online = true;
+  await openedAgain(kernel, stored);
+  expect(recorded(kernel)).toEqual([CHOICE_B]);
+  before.close();
+
+  const after = await kernel.open(store, undefined, before);
+  try {
+    expect(await firstSnapshot(after, holdsNothing)).toMatchObject({
+      responses: { [RESPONSE]: CHOICE_C },
+      refusals: [],
+    });
+    expect(recorded(kernel)).toEqual([CHOICE_B, CHOICE_C]);
+  } finally {
+    after.close();
+  }
+});
+
 /** player/attempt-controller#Hesitation between two answers */
 test("of two answers hesitated between without a connection, neither takes the place of the first given on another device", async () => {
   const kernel = new ScriptedKernel();

@@ -12,6 +12,7 @@ import type {
 
 import { byName } from "../../../language/by-name.ts";
 import type { Language } from "../../../locales/locale.ts";
+import { currentTime } from "../../../time/current.ts";
 import { shownClock, shownDay, shownWindow } from "../../../time/shown.ts";
 
 /** From when a room's candidates may enter, and after when none starts. */
@@ -74,7 +75,7 @@ export function comingLater(
   return names
     .filter(
       (name) =>
-        Date.parse(hoursOf(examination, name ?? null).opens_at) > Date.now(),
+        Date.parse(hoursOf(examination, name ?? null).opens_at) > currentTime(),
     )
     .reduce(
       (count, name) => count + entriesIn(examination, name).without_attempt,
@@ -204,7 +205,7 @@ export function roomChoices(
 export function isStarting({
   closes_at: closes,
 }: Pick<Hours, "closes_at">): boolean {
-  return Date.parse(closes) > Date.now();
+  return Date.parse(closes) > currentTime();
 }
 
 /**

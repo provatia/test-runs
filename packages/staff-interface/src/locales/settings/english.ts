@@ -167,7 +167,8 @@ export const ENGLISH = {
       "entries:write":
         "Add, move, and withdraw the candidates of an examination, and read their access codes.",
       "admission:write": "Admit and refuse those who wait.",
-      "invigilation:read": "Follow who writes, and read incidents.",
+      "invigilation:read":
+        "Follow who writes, and read start codes, everything that happened, and reports.",
       "invigilation:write":
         "Pause, resume, and end attempts, give time, and record incidents.",
       "coordination:write": "Release the start code of an examination.",

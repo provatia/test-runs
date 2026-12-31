@@ -180,7 +180,6 @@ impl PortableCustomInteractionContext {
         valid.then_some(context)
     }
 
-    /// Writes the context where `writer` is.
     fn write(&self, writer: &mut Writer) {
         let name = qualified("portableCustomInteractionContext");
         writer.elements(&name, WrittenAttributes::new(), |writer| {

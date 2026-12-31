@@ -1,12 +1,13 @@
 import type { RemainingTime } from "@provatia/kernel-client";
 
-import type { QuestionNumbers } from "../locales/locale.js";
+import type { QuestionNumbers, Strings } from "../locales/locale.js";
 
 /** The seconds of a minute. */
 export const MINUTE_SECONDS = 60;
 
-/** The seconds of an hour. */
-const HOUR_SECONDS = 60 * MINUTE_SECONDS;
+/** The minutes and the seconds of an hour. */
+const HOUR_MINUTES = 60;
+const HOUR_SECONDS = HOUR_MINUTES * MINUTE_SECONDS;
 
 /**
  * `seconds` as the clock shows them, with `separator` between their parts,
@@ -25,14 +26,18 @@ export function clock(seconds: number, separator: string): string {
   );
 }
 
-/** The duration of `minutes` and `seconds` in the words of `language`. */
+/**
+ * The duration of `minutes` and `seconds` in the words of `language`, from an
+ * hour on in hours too.
+ */
 export function duration(
   language: string,
   minutes: number,
   seconds: number,
 ): string {
   return new Intl.DurationFormat(language, { style: "long" }).format({
-    minutes,
+    hours: Math.floor(minutes / HOUR_MINUTES),
+    minutes: minutes % HOUR_MINUTES,
     seconds,
   });
 }
@@ -57,16 +62,35 @@ export function isWithinWarning(
  */
 export type Place = QuestionNumbers | string;
 
+/** What the candidate knows a timed unit by: a test part by its number. */
+export type UnitPlace = Place | { readonly part: number };
+
 /**
  * What the candidate knows `unit` by: the item on screen by its `place`, since
- * the title of a question may tell the answer, and any other by its title, else
- * its identifier.
+ * the title of a question may tell the answer, and any other by its title, or
+ * a test part that has none by its number.
  */
 export function unitPlace(
-  { unit, title, identifier }: RemainingTime,
+  { unit, title, number, identifier }: RemainingTime,
   place: Place | undefined,
-): Place {
-  return (unit === "item" ? place : title) ?? identifier;
+): UnitPlace {
+  return (
+    (unit === "item" ? place : title) ??
+    (number === undefined ? identifier : { part: number })
+  );
+}
+
+/** What names `place` in the words of `strings`, a question by `question`. */
+export function placeName(
+  place: UnitPlace,
+  { timers }: Strings,
+  question: (numbers: QuestionNumbers) => string,
+): string {
+  return typeof place === "string"
+    ? place
+    : "part" in place
+      ? timers.part(place.part)
+      : question(place);
 }
 
 /** A time left that ends something: a part of the test, or all of it. */
@@ -77,7 +101,7 @@ export interface Limit {
    */
   readonly identifier: string | undefined;
   /** What the candidate knows the part by, or `undefined` for the whole test. */
-  readonly place: Place | undefined;
+  readonly place: UnitPlace | undefined;
   readonly seconds: number;
 }
 

@@ -37,7 +37,7 @@ pub(crate) enum Constraint {
     /// At least this many strings that are not empty.
     Strings(u64),
     /// Every string matching the pattern mask: one too long to be matched
-    /// against it ([`Pattern::matches`]) is not taken to match
+    /// against it ([`Pattern::masks`]) is not taken to match
     /// (interpretation INT-053).
     Mask(Pattern),
     /// At least this many plays.
@@ -153,8 +153,8 @@ impl Constraint {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Violation {
     /// Its choices or points are fewer than this number: the interaction's
-    /// `min-choices`, the choices shown of an order interaction without
-    /// one, or 1 where a choice is required.
+    /// `min-choices`; the choices shown, where they are fewer, or where an
+    /// order interaction has none; or 1 where a choice is required.
     TooFewChoices(u64),
     /// Its pairs are fewer than the interaction's `min-associations`, this
     /// number.

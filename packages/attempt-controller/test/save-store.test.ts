@@ -5,7 +5,7 @@ import type {
   SaveId,
 } from "@provatia/kernel-client";
 import { storedSaves } from "@provatia/player-testing/indexed-db";
-import { describe, expect, inject, test, vi } from "vitest";
+import { describe, expect, inject, onTestFinished, test, vi } from "vitest";
 
 import {
   forgetHeldResponses,
@@ -66,6 +66,21 @@ test("a save put in memory is listed for its attempt, as it was last changed, un
 });
 
 describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
+  /** player/attempt-controller#Power lost while offline */
+  test("a save is put, changed, and cleared by transactions that end once the storage of the device has it", async () => {
+    const opening = vi.spyOn(IDBDatabase.prototype, "transaction");
+    onTestFinished(() => opening.mockRestore());
+    const store = indexedDbStore(databaseName("durable"));
+    await store.put(SAVE);
+    await store.update(SAVE.attempt, afterThatSave);
+    await store.clear(SAVE.attempt);
+    expect(
+      opening.mock.results.map(
+        ({ value }) => (value as IDBTransaction).durability,
+      ),
+    ).toEqual(["strict", "strict", "strict"]);
+  });
+
   /** player/attempt-controller#Responses of an attempt continued on another computer */
   test("forgetting the held responses removes those of every attempt from the device, also while a store holds them open", async () => {
     const name = databaseName("forgotten");

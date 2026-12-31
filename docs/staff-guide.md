@@ -318,6 +318,8 @@ A formula comes as text on one line, such as "1/3", with "[formula]" behind it, 
 
 **… to check**, above the rest, lists what was stored and will not work: a question on which nobody can score, whose key has an answer that nobody can give, or that comes with a calculator or a document, which Provatia does not show to candidates. Open it to read what is wrong.
 
+What an imported test itself says at its end, such as who has passed, candidates read above their answers, and only where the examination lets them read these.
+
 A package imported again gives a new version to each question that changed; the others stay as they were. Examinations keep the version they were given.
 
 **… put back to an earlier version** stands first where the package is older than what is here: it undid a change made since, such as a corrected key. Press **See version …** to see the version it replaced, and make it again where it was right.
@@ -520,7 +522,7 @@ Publishing gives each candidate an access code, and fixes some settings for good
 3. Where the examination shares questions with another, the screen names it and asks once more.
 4. "Published. Each candidate has a code." appears.
 
-Where a section gives each candidate some of its questions, and these are worth different points, the page says before that "Candidates' papers are worth 18 to 23 points.", for example. Who draws the easier questions can then reach fewer points. Press **Score out of 100**, and everybody's full score is the same. This needs the role Author too.
+Where a section gives each candidate some of its questions, and these are worth different points, the page says before that "Candidates' papers are worth 18 to 23 points.", for example. Who draws those of few points can then reach fewer. Press **Score out of 100**, and everybody's full score is the same. This needs the role Author too. It does not even out how hard the questions are: put easy and hard ones in sections of their own, and draw from each. Drawn together, chance decides who gets the easy ones, and so who passes or ranks higher. The page says that of every such section where the examination has a rank or a pass mark, also when all questions give the same points.
 
 A question that turns out wrong can still be [corrected](#correct-a-question), before the day and after it.
 
@@ -568,7 +570,7 @@ On a published examination, press **Share the codes**, or open **Access codes**.
 
 Candidates who use a device of their own need Chrome or Edge 135, Firefox 136, Safari 16.4, or a later version, and on an iPhone or iPad iOS 16.4 or later. Tell them before the day, and have them open the address on it: the page should ask for the code.
 
-**Reading aloud** uses a voice of the device, which needs one for the language of the test. Where it has none, the candidate is told so, and nothing is read. On Windows, press the Windows logo key, Ctrl, and N, choose to add voices, press "Add voices" under "Manage voices", and choose the language. Do so before the day on each computer at which such a candidate sits.
+**Reading aloud** uses a voice of the device, which needs one for the language of the test. Where it has none, the candidate is told so, and nothing is read. A voice that Chrome or Edge fetches from the network does not count, as the question would go to its maker. On Windows, press the Windows logo key, Ctrl, and N, choose to add voices, press "Add voices" under "Manage voices", and choose the language. Do so before the day on each computer at which such a candidate sits.
 
 | To | Do |
 |---|---|
@@ -708,6 +710,8 @@ Administrators alone. Everyone with the role **Marker** marks every examination,
 The marks of someone you untick still count, and they are given no more answers. Untick everyone, and every marker marks it again.
 
 Whoever is ticked and was deactivated since, or lost the role, stands there with "Can no longer mark." When that is so of everyone ticked, the answers wait for an administrator, and the page says so: tick somebody else.
+
+Where several people have marked the same question, **Marking** on the examination's page lists them for you as an administrator below the questions: how many marks each gave, their mean from 20 marks on, how often they decided between two others' marks, and how many responses they left to another marker, under the mean of all marks. Nobody else sees it. Unless two markers marked the same answers, a difference may be chance: among a few dozen essays of 10 points, equally strict markers can lie a point apart. Read some of the answers before you talk to a marker.
 
 ## Results
 

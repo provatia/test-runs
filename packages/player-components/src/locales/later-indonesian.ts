@@ -41,6 +41,10 @@ export const INDONESIAN_LATER: LaterStrings = {
     check: "Cek jawaban saya",
     left: (checks: number) => `Sisa kesempatan: ${String(checks)}`,
     last: "Anda bisa mengeceknya satu kali. Setelah itu, jawaban Anda tidak bisa diubah lagi.",
+    again: (checks) =>
+      `Ubah jawaban Anda untuk mengeceknya lagi.${checks === undefined ? "" : ` Sisa kesempatan: ${String(checks)}`}`,
+    lastAgain:
+      "Ubah jawaban Anda untuk mengeceknya sekali lagi. Setelah itu, jawaban Anda tidak bisa diubah lagi.",
     final: "Jawaban Anda tidak bisa diubah lagi.",
     checked: "Jawaban Anda sudah dicek.",
     checkedBefore:

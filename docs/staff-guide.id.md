@@ -318,6 +318,8 @@ Rumus menjadi teks satu baris, misalnya "1/3", dengan "[rumus]" di belakangnya, 
 
 **… perlu diperiksa**, di atas isi lainnya, mencantumkan yang tersimpan tetapi tidak akan berfungsi: soal yang tidak bisa memberi poin kepada siapa pun, yang kuncinya memuat jawaban yang tidak bisa diberikan siapa pun, atau yang membawa kalkulator atau dokumen, yang tidak ditampilkan Provatia kepada peserta. Buka soalnya untuk membaca apa yang salah.
 
+Yang dikatakan tes yang diimpor di akhirnya, misalnya siapa yang lulus, dibaca peserta di atas jawaban mereka, dan hanya bila ujiannya mengizinkan mereka membaca jawaban itu.
+
 Paket yang diimpor lagi memberi versi baru kepada setiap soal yang berubah; soal lainnya tetap. Ujian tetap memakai versi yang sudah diberikan kepadanya.
 
 **… kembali ke versi lama** muncul paling atas bila paketnya lebih lama daripada yang ada di sini: impornya membatalkan perubahan sesudahnya, misalnya kunci yang sudah dibetulkan. Tekan **Lihat versi …** untuk melihat versi yang digantikan, lalu ubah lagi bila perubahan itu benar.
@@ -520,7 +522,7 @@ Penerbitan memberi setiap peserta kode akses. Setelah itu, sebagian pengaturanny
 3. Bila ujian ini memakai soal yang sama dengan ujian lain, layar menyebut ujian itu dan bertanya sekali lagi.
 4. "Sudah terbit. Tiap peserta punya kodenya sendiri." muncul.
 
-Bila sebuah bagian mengundi sebagian soalnya, dan poin soal-soal itu tidak sama, halaman itu lebih dulu menyebutkan misalnya "Nilai penuh tiap peserta berbeda, dari 18 sampai 23 poin." Peserta yang mendapat soal berpoin kecil tidak bisa mencapai nilai setinggi yang lain. Tekan **Hitung skor dari 100**, dan nilai penuh semua orang menjadi sama. Untuk ini Anda juga perlu peran Penyusun soal.
+Bila sebuah bagian mengundi sebagian soalnya, dan poin soal-soal itu tidak sama, halaman itu lebih dulu menyebutkan misalnya "Nilai penuh tiap peserta berbeda, dari 18 sampai 23 poin." Peserta yang mendapat soal berpoin kecil tidak bisa mencapai nilai setinggi yang lain. Tekan **Hitung skor dari 100**, dan nilai penuh semua orang menjadi sama. Untuk ini Anda juga perlu peran Penyusun soal. Tingkat kesulitan soalnya tidak ikut disamakan: pisahkan soal mudah dan soal sulit di bagian masing-masing, lalu undi dari tiap bagian. Bila dicampur, undian menentukan siapa yang mendapat soal mudah, dan dengan begitu siapa yang lulus atau peringkatnya lebih tinggi. Halaman itu mengatakannya untuk setiap bagian seperti ini bila ujiannya punya peringkat atau batas lulus, juga bila poin semua soal sama.
 
 Soal yang ternyata salah masih bisa [diperbaiki](#memperbaiki-soal), sebelum harinya maupun sesudahnya.
 
@@ -568,7 +570,7 @@ Pada ujian yang sudah terbit, tekan **Bagikan kode**, atau buka **Kode akses**. 
 
 Peserta yang memakai perangkat sendiri memerlukan Chrome atau Edge 135, Firefox 136, Safari 16.4, atau versi yang lebih baru, dan di iPhone atau iPad iOS 16.4 atau yang lebih baru. Beri tahu mereka sebelum hari ujian, dan minta mereka membuka alamatnya di perangkat itu: halamannya harus meminta kode.
 
-**Pembacaan nyaring** memakai suara dari perangkatnya, yang harus punya suara untuk bahasa tesnya. Bila tidak ada, peserta diberi tahu, dan tidak ada yang dibacakan. Di Windows, tekan tombol logo Windows, Ctrl, dan N, pilih untuk menambahkan suara, tekan "Tambahkan suara" di bawah "Kelola suara", lalu pilih bahasanya. Lakukan sebelum hari ujian di setiap komputer yang akan dipakai peserta tersebut.
+**Pembacaan nyaring** memakai suara dari perangkatnya, yang harus punya suara untuk bahasa tesnya. Bila tidak ada, peserta diberi tahu, dan tidak ada yang dibacakan. Suara yang diambil Chrome atau Edge dari jaringan tidak dihitung, karena soalnya akan terkirim ke pembuatnya. Di Windows, tekan tombol logo Windows, Ctrl, dan N, pilih untuk menambahkan suara, tekan "Tambahkan suara" di bawah "Kelola suara", lalu pilih bahasanya. Lakukan sebelum hari ujian di setiap komputer yang akan dipakai peserta tersebut.
 
 | Untuk | Lakukan |
 |---|---|
@@ -708,6 +710,8 @@ Hanya administrator. Semua yang berperan **Penilai** menilai setiap ujian, sampa
 Yang tidak lagi dicentang tidak mendapat jawaban lagi, dan nilai yang sudah diberikannya tetap berlaku. Bila semua centang dihapus, semua penilai menilainya lagi.
 
 Yang dicentang lalu dinonaktifkan, atau tidak lagi berperan Penilai, tetap ada di sana dengan tulisan "Tidak bisa menilai lagi." Bila semua yang dicentang begitu, jawabannya menunggu administrator, dan halamannya menyebutkannya: centang orang lain.
+
+Bila satu soal dinilai beberapa orang, **Penilaian** di halaman ujiannya mencantumkan mereka untuk Anda sebagai administrator di bawah soal-soalnya: berapa nilai yang diberikan masing-masing, rata-ratanya mulai dari 20 nilai, berapa kali ia memutuskan di antara dua nilai lain, dan berapa jawaban yang diserahkan ke penilai lain, di bawah rata-rata semua nilai. Tidak ada orang lain yang melihatnya. Kecuali bila dua orang menilai jawaban yang sama, selisihnya bisa kebetulan: pada beberapa puluh esai bernilai 10 poin, penilai yang sama ketatnya dapat berselisih satu poin. Baca dulu beberapa jawabannya sebelum berbicara dengan penilainya.
 
 ## Hasil
 

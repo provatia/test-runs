@@ -1,7 +1,7 @@
 //! The entries of a lookup table that no number reaches. QTI takes the first
 //! entry that matches a number, so that a table of lower bounds which begins
-//! with the lowest gives every number the value of its first entry. QTI does
-//! not forbid it, and an author learns of it here.
+//! with the lowest gives every number it matches the value of its first entry.
+//! QTI does not forbid it, and an author learns of it here.
 
 use std::collections::HashMap;
 

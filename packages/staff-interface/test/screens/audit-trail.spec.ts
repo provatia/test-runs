@@ -126,10 +126,30 @@ test("the audit trail shows what happened on the day, and nothing older, in the 
     );
   }
 
-  // By a clock that shows the next day, none of it is of the day.
-  await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
+  // By a platform whose clock shows the next day, none of it is of the day.
+  const tomorrow = new Date(Date.now() + 86_400_000);
+  await page.route("**/v1/**", async (route) => {
+    const response = await route.fetch();
+    const headers = { ...response.headers(), date: tomorrow.toUTCString() };
+    await route.fulfill({ response, headers });
+  });
   await page.goto("/settings/audit-trail");
   await expect(page.getByText(SETTINGS.auditTrail.none)).toBeVisible();
+});
+
+/** platform/staff-interface/accessibility#Audit trail on a computer a day ahead */
+test("the audit trail shows the day of the platform on a computer whose clock is a day ahead", async ({
+  page,
+}) => {
+  await issueCredential();
+  await page.clock.setFixedTime(new Date(Date.now() + 86_400_000));
+  await page.goto("/settings/audit-trail");
+  await expect(
+    page
+      .getByRole("list", { name: SETTINGS.auditTrail.title })
+      .getByRole("listitem")
+      .first(),
+  ).toBeVisible();
 });
 
 /** platform/staff-interface/settings#Examination changed by a colleague */

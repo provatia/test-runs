@@ -696,7 +696,7 @@ const CONSTRUCTOR: Content = Content::Elements(&Sequence(&[
 
 const ANNOTATIONS: Particle = Many(&Choice(&[Element("annotation"), Element("annotation-xml")]));
 
-/// The attributes every element but a few deprecated ones may carry.
+/// The attributes most elements may carry.
 const COMMON: &[Attributes] = &[
     optional("id", &ID),
     optional("class", &NMTOKENS),

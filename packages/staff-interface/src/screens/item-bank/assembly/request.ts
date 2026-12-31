@@ -10,6 +10,7 @@ import {
   enteredNumber,
   enteredPoints,
   enteredSeconds,
+  writtenDecimal,
   writtenSeconds,
 } from "../../../language/entered-number.ts";
 import type { Contents } from "../listed.ts";
@@ -57,7 +58,7 @@ function setDraftOf(set: SetInTest, title: string): DraftSection {
   return {
     ...sectionOfSet({ id: set.question_set, version: set.version }, title),
     qtiIdentifier: set.qti_identifier ?? "",
-    passScore: set.pass_score?.toString() ?? "",
+    passScore: writtenDecimal(set.pass_score),
   };
 }
 
@@ -70,7 +71,7 @@ function sectionDraftOf(section: WrittenSection): DraftSection {
     timeLimit: timeOf(section.time_limit_seconds),
     instructions: section.instructions ?? "",
     rules: section.rules ?? {},
-    passScore: section.pass_score?.toString() ?? "",
+    passScore: writtenDecimal(section.pass_score),
     items: section.items.map((each) => ({
       key: crypto.randomUUID(),
       item: each.item,
@@ -117,7 +118,7 @@ export function draftOf(
     }));
   });
   const [only] = sections;
-  const passScore = assembly.pass_score?.toString() ?? "";
+  const passScore = writtenDecimal(assembly.pass_score);
   const unstated = hasPassScore({ passScore, sections }) ? "passed" : undefined;
   return {
     title: assembly.title,
