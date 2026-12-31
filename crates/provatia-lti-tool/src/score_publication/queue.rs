@@ -258,7 +258,8 @@ pub(crate) async fn insert(
          ORDER BY line_item, subject, created_at DESC
          ON CONFLICT ON CONSTRAINT pending_scores_score DO UPDATE
          SET deployment_id = excluded.deployment_id, attempt_id = excluded.attempt_id,
-             occurred_at = excluded.occurred_at, retry_at = '-infinity', failures = 0, first_failed_at = NULL",
+             occurred_at = excluded.occurred_at, queued_at = excluded.queued_at,
+             retry_at = '-infinity', failures = 0, first_failed_at = NULL",
     )
     .bind(registration_id.0)
     .bind(attempts)

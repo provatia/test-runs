@@ -102,11 +102,15 @@ A number that a candidate types SHALL count by its value: with a point or a comm
 - **THEN** the question is refused with 422, naming the answer and saying that it is accepted as a text
 
 ### Requirement: Digits of a typed number
-Where an accepted number has decimals, a number that a candidate types SHALL count the same in full-width digits and marks, as an input method of Japanese or Chinese types them, in those of Arabic, and in those of Persian and Urdu. Where every accepted number is whole, the item SHALL take the digits of ASCII alone. The accepted numbers of the fields of a question that compare decimals SHALL have 2,000 digits together at most.
+Where an accepted number has decimals, a number that a candidate types SHALL count the same in full-width digits and marks, as an input method of Japanese or Chinese types them, in those of Arabic, and in those of Persian and Urdu; the Arabic mark `٬` SHALL part thousands alone. Where every accepted number is whole, the item SHALL take the digits of ASCII alone. The accepted numbers of the fields of a question that compare decimals SHALL have 2,000 digits together at most.
 
 #### Scenario: Number in full width
 - **WHEN** an author creates a typed question that accepts the number 1384.74, and three candidates type `１３８４．７４`, `١٣٨٤٫٧٤`, and `۱۳۸۴٫۷۴`
 - **THEN** each scores the question's points
+
+#### Scenario: Arabic mark of thousands
+- **WHEN** an author creates a typed question that accepts 1384 and 2.5, and another that accepts 1.384, and a candidate answers both with `١٬٣٨٤`
+- **THEN** the first answer is right, and the second, whose number is a thousand times as great, is wrong
 
 #### Scenario: Numbers of more digits than an item compares
 - **WHEN** an author creates a question of 50 gaps that accept 100 numbers of 21 digits, each with decimals

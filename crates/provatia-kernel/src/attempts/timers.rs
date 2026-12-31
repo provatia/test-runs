@@ -24,8 +24,10 @@ const FORM_VERSION: u32 = 1;
 /// The time left in an active timed unit.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub(crate) struct RemainingTime {
-    /// What the unit is: the end of the test ends the attempt, and that of
-    /// any other moves the candidate on.
+    /// What the unit is: the end of the test ends the attempt, and that of a
+    /// test part, or of a section or an item in one navigated in linear mode,
+    /// moves the candidate on, or ends the attempt where nothing follows.
+    /// Elsewhere the candidate stays at the closed item.
     unit: TimedUnitKind,
     /// The unit's QTI identifier: that of the test, the current test part,
     /// a section holding the current item, or its item reference.

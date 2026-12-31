@@ -184,4 +184,4 @@ Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 | **Ujian ini sudah tidak dibuka** | Bila Anda sudah mengerjakannya, jawaban Anda tersimpan. Bila belum, hubungi pemberi kode |
 | **Ujian Anda dihentikan.** | Tanyakan alasannya kepada pemberi kode |
 | "Jika halaman ini tidak terbuka, muat ulang. …" | Muat ulang halamannya. Bila pesannya muncul lagi, perbarui browser Anda, atau pakai perangkat lain |
-| Halaman tidak termuat, atau "Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda." | Tunggu sebentar, lalu tekan **Coba lagi**. Jika tetap begitu, periksa jaringan. Semua jawaban yang sudah tersimpan tetap ada |
+| Halaman tidak termuat, atau "Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda." | Tunggu sebentar: halaman ujian Anda berlanjut sendiri begitu bisa. Jika tidak, tekan **Coba lagi**, dan periksa jaringan. Semua jawaban yang sudah tersimpan tetap ada |

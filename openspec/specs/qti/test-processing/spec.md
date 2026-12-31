@@ -977,7 +977,7 @@ The library SHALL reject an open saved session whose test parts, adaptive sectio
 - **THEN** the library rejects the restore, and restores the session as ended with the outcomes that a termination of the original gives; saved, the ended session restores
 
 ### Requirement: Session restored as ended without a part
-Asked to restore a session as ended, the library SHALL put another in the place of each part that does not restore, and name the part and why: for an item session, one closed after an attempt without responses whose response processing stopped; for the test-level part, one that gave the candidate every item, and whose outcome processing stopped (`specs/qti/item-processing` "Stopped processing is said"). It SHALL reject a session whose plan its content does not give.
+Asked to restore a session as ended, the library SHALL put another in the place of each part that does not restore, and name the part and why: for an item session, one closed after an attempt without responses, whose response processing stopped if it scores any; for the test-level part, one that gave the candidate every item, and whose outcome processing stopped (`specs/qti/item-processing` "Stopped processing is said"). It SHALL reject a session whose plan its content does not give.
 
 #### Scenario: Session of an item that does not restore
 - **WHEN** a candidate has answered both items of a test right, and the saved session of the first is of a version no library writes
@@ -988,7 +988,7 @@ Asked to restore a session as ended, the library SHALL put another in the place 
 - **THEN** the session restored as ended scores both items, and says that outcome processing stopped until the outcomes are processed again
 
 ### Requirement: Item whose responses are lost
-The library SHALL run no response processing that scores a response of an item whose session does not restore, and SHALL reject a version of that item that is not annulled: either would score that nothing was answered. Until the item is annulled or, where no response counts, has its external scores, each test outcome read from its responses or its built-in variables, or from a count of items that may hold it, SHALL rest on an awaited score.
+The library SHALL run no response processing that scores a response of an item whose session does not restore, and SHALL reject a version of it that is not annulled: either would score that nothing was answered. Where the item takes a response, each test outcome read from its responses or its built-in variables, or from a count that may hold it, SHALL rest on an awaited score until the item is annulled or, where it scores no response and declares external scores, has each of them.
 
 #### Scenario: Counts of an item whose responses are lost
 - **WHEN** a candidate has answered right both items of a test that sums their scores and has an outcome for each `qti-number-*` count, the session restored as ended lacks that of the first, and that item is then annulled
@@ -996,11 +996,23 @@ The library SHALL run no response processing that scores a response of an item w
 
 #### Scenario: Mark beside a lost answer
 - **WHEN** the `SCORE` of that first item adds the mapped points of its choice to the `ESSAY` that a person gives, and `ESSAY` is given 3
-- **THEN** the item's response processing stays named as stopped, and its `SCORE` and the test's sum rest on an awaited score
+- **THEN** the item's response processing stays named as stopped, its `SCORE` and the test's sum rest on an awaited score, and the item cannot be annulled ("Annulled item")
 
 #### Scenario: Lost essay that a person marks
 - **WHEN** the `SCORE` of that first item is `ESSAY` alone, and `ESSAY` is given 3
-- **THEN** its `SCORE` is 3, and no outcome of the test rests on an awaited score
+- **THEN** the count of items answered rests on an awaited score before the mark, and after it the item's `SCORE` is 3 and no outcome of the test does
+
+#### Scenario: Lost answer that the test scores itself
+- **WHEN** a test of two choices without response processing gives a point for each `RESPONSE` that is right, both are answered right, the session restored as ended lacks the first, and that item is then annulled by a version worth 5 points
+- **THEN** no processing of the item is named as stopped, the test's sum rests on an awaited score before the annulment, and it does not after it
+
+#### Scenario: Lost answer that nothing scores
+- **WHEN** no outcome of that test reads a `RESPONSE`
+- **THEN** none of them rests on an awaited score
+
+#### Scenario: Lost page of instructions
+- **WHEN** the first item of a test that sums the scores and counts the items answered is a page of instructions, without a response or an outcome, the second is answered right, and the session restored as ended lacks that of the page
+- **THEN** no processing of the page is named as stopped, the test's sum is that of the second item, and neither the sum nor the count rests on an awaited score
 
 ### Requirement: Deterministic execution
 Test processing SHALL be a pure function of the test and its items, the sequence of inputs, and the supplied timestamps, context, additional testing time, and random seed: the same inputs SHALL produce the same session state and outcomes.

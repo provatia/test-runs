@@ -36,8 +36,8 @@ pub(crate) struct PinnedSection {
     /// The number of the pinned version.
     #[schema(minimum = 1)]
     version: i32,
-    /// The path the test's root holds it at, which the test's reference to
-    /// it names.
+    /// The path the test's root holds it at, where a reference of the test,
+    /// or of another of its sections, leads.
     path: String,
 }
 
@@ -56,7 +56,7 @@ pub(crate) struct PinnedStimulus {
 type PinnedDocument = (String, (Uuid, i32));
 
 /// What a test version pins, each with the path at which the test's root
-/// holds it, as the test's references name it.
+/// holds it.
 #[derive(Debug, Default)]
 pub(super) struct Pins {
     /// The item version of each item reference.

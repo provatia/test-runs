@@ -157,7 +157,7 @@ struct ReviewedItem {
                    item's session control allow. Under `responses`, an item whose effective `allow-review` is true \
                    is shown with the candidate's responses; under `responses_and_solutions`, also its correct \
                    responses and outcomes where `show-solution` is true, and its feedback where `show-feedback` is true or the item is adaptive. \
-                   An annulled item has no correct responses, and no feedback that its answer made visible.",
+                   An annulled item has no correct responses, and only the feedback it shows before any answer.",
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for")),
     responses(
         (status = 200, description = "The review", body = AttemptReview),
@@ -316,17 +316,16 @@ impl Reviewed<'_> {
     /// The markup of the item `planned`, delivered as `delivered`, as the
     /// candidate reviews it: with the feedback
     /// `TestSession::item_feedback` gives where the review policy returns item
-    /// feedback, withheld otherwise; once `catalogs` has collected the cards
-    /// it selects in it.
+    /// feedback and the item is not annulled, withheld otherwise; once
+    /// `catalogs` has collected the cards it selects in it.
     fn markup(
         &self,
         planned: &PlannedItem,
         delivered: &CachedItem,
         catalogs: &mut Catalogs<'_>,
     ) -> Result<String, ApiError> {
-        let (_, session) = self.attempt.item(&planned.key)?;
-        let feedback = self
-            .solutions
+        let (content, session) = self.attempt.item(&planned.key)?;
+        let feedback = (self.solutions && !content.is_annulled())
             .then(|| {
                 self.attempt
                     .session

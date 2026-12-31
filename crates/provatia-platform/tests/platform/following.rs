@@ -450,6 +450,48 @@ async fn a_result_that_a_rescoring_skipped_is_counted_and_found_until_a_later_on
     assert_eq!(left(3, false).await, (json!(0), vec![]));
 }
 
+/// The result awaits no score of anybody.
+///
+/// platform/results-release#Result that rests on an unread answer
+#[tokio::test]
+async fn a_result_that_rests_on_an_answer_the_kernel_could_not_read_is_not_released() {
+    let unread = async |attempt| {
+        let Json(mut result) = result(attempt).await;
+        result["status"] = json!("pending_external_scoring");
+        result["unsettled_outcomes"] = json!(["SCORE"]);
+        Json(result)
+    };
+    let kernel = Router::new()
+        .route(
+            "/v1/attempts/{attempt}/candidate-session-tokens",
+            delete(async || StatusCode::NO_CONTENT),
+        )
+        .route("/v1/attempts/{attempt}/result", get(unread));
+    let events = &[
+        ("attempt.completed", ATTEMPT),
+        ("delivery.closed", DELIVERY),
+    ];
+    let followed = Followed::new(kernel, events).await;
+    followed.complete(2).await;
+    applied(&followed.instance, "2").await;
+    let session = followed
+        .instance
+        .staff_session(
+            followed.organization,
+            "rina@example.org",
+            &[Role::Administrator],
+        )
+        .await;
+
+    let release = format!("/v1/examinations/{}/release", followed.examination);
+    let released = followed.instance.post(&release, &session, None).await;
+
+    let released: Value = released.json_with(StatusCode::OK);
+    assert_eq!(released["released"], json!([]), "{released}");
+    let reason = &released["not_released"][0]["reason"];
+    assert_eq!(reason, "result_not_final", "{released}");
+}
+
 /// The event of an attempt that another client of the kernel erased names
 /// nothing the kernel can be asked about any more.
 #[tokio::test]

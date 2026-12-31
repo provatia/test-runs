@@ -18,7 +18,9 @@ CREATE TABLE attempts (
     state              text        NOT NULL
                        CHECK (state IN ('in_progress', 'suspended', 'completed')),
     -- Increases when the attempt's state or the candidate's position
-    -- changes: the version a candidate's waiting request states it saw.
+    -- changes, a timed unit ends, or a time limit changes other than by the
+    -- passage of time: the version a candidate's waiting request states it
+    -- saw.
     version            integer     NOT NULL DEFAULT 0 CHECK (version >= 0),
     -- The plan index of the item the candidate is at, or NULL once the
     -- attempt has ended.

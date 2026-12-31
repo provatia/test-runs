@@ -29820,7 +29820,7 @@
       },
       "EndedEntryToken": {
         "type": "object",
-        "description": "All that an entry token reads once it has ended, until it expires: how,\nand what the page that says so shows. Whoever holds it may be the wrong\nperson, as after a refusal, so it holds nothing that tells of the\ncandidate but the languages the page is shown in.",
+        "description": "All that an entry token reads once it has ended, until it expires: how,\nand what the page that says so shows. Whoever holds it may be the wrong\nperson, as after a refusal, so it holds nothing that tells of the\ncandidate but the languages the page is shown in, and what their access\ncode tells of a move.",
         "required": [
           "ended",
           "admission_closed",
@@ -29852,6 +29852,10 @@
               "type": "string"
             },
             "description": "The languages the candidate's PNP document asks an interface to use,\nin order."
+          },
+          "moved_to": {
+            "$ref": "#/components/schemas/ExaminationMovedTo",
+            "description": "Where the candidate is entered now, where the entry was moved to another\nexamination."
           },
           "organization_name": {
             "type": "string",
@@ -30692,6 +30696,25 @@
           }
         ],
         "description": "An examination read alone, with its entries and what it awaits."
+      },
+      "ExaminationMovedTo": {
+        "type": "object",
+        "description": "The examination an entry was moved to, as the refusal of its access code\nnames it.",
+        "required": [
+          "title",
+          "opens_at"
+        ],
+        "properties": {
+          "opens_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When its candidate may enter there: the hours of their room, or else\nthe examination's."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title."
+          }
+        }
       },
       "ExaminationOfQuestion": {
         "type": "object",

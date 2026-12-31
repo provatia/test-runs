@@ -55,7 +55,6 @@ const STYLES = [
   PLAYER_STYLES,
 ];
 
-/** The title of the page `view` in `strings`. */
 function titleOf(strings: Strings, view: EnteredView): string {
   switch (view.page) {
     case "end":
@@ -182,7 +181,6 @@ export class EnteredPages {
     forgetVolume();
   }
 
-  /** The title of the page `view`. */
   title(view: EnteredView, { strings }: Locale): string {
     return titleOf(strings, view);
   }
@@ -398,7 +396,6 @@ export class EnteredPages {
     ]);
   }
 
-  /** Loads the player's own locale in `language`. */
   async #loadPlayerLocale(language: Language): Promise<void> {
     if (!this.#playerLocales.has(language)) {
       this.#playerLocales.set(language, await loadLocale([language]));

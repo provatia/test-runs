@@ -23,8 +23,8 @@ use crate::id::{ContentId, ItemId, RootId, TenantId, TestId};
 use crate::storage::AssetObject;
 
 /// The bytes of the rows that one statement of an import stores: 8 MiB, or
-/// one row of more, such as a document of up to 100 MB. A package of fewer
-/// bytes is stored by as many statements whatever its number of files.
+/// one row of more. A package of fewer bytes is stored by as many statements
+/// whatever its number of files.
 const MAX_STATEMENT_BYTES: u64 = 8 * 1024 * 1024;
 
 /// What a row takes of [`MAX_STATEMENT_BYTES`] beside its texts: more than

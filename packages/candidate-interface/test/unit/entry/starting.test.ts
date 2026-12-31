@@ -8,6 +8,7 @@ import {
   admitted,
   ASKING,
   later,
+  MOVED_TO,
   ok,
   REFUSED,
   refused,
@@ -226,6 +227,27 @@ test("a Start whose entry token is refused says how the token ended, or that the
     held.endpoints.follow.mockResolvedValueOnce(answer);
     await held.flow.startAttempt();
     expect(held.page()).toBe(page);
+    expect(held.token()).toBeUndefined();
+  }
+});
+
+/** platform/candidate-interface#Moved to another examination before Start */
+test("a candidate moved while the start page is open reads where to on the entry page, in their language, also where they had entered elsewhere since", async () => {
+  for (const ended of ["refused", "replaced"] as const) {
+    const held = tab("ent_secret");
+    held.endpoints.follow
+      .mockResolvedValueOnce(ok(ADMITTED))
+      .mockResolvedValueOnce(ok({ ...REFUSED, ended, moved_to: MOVED_TO }));
+    await held.flow.start();
+    expect(held.views.at(-1)).toEqual({
+      ...ASKING,
+      refusal: {
+        reason: "moved",
+        title: MOVED_TO.title,
+        opensAt: MOVED_TO.opens_at,
+      },
+    });
+    expect(held.languages.at(-1)).toEqual(["id"]);
     expect(held.token()).toBeUndefined();
   }
 });

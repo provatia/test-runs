@@ -1,5 +1,5 @@
-//! Authentication of management requests by API credential, each of whose
-//! operations checks a scope.
+//! Authentication of management requests by API credential. Each operation
+//! then checks a scope, but for the one that reads the credential itself.
 
 use std::sync::Arc;
 

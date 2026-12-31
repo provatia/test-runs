@@ -342,6 +342,92 @@ async fn an_item_whose_answer_could_not_be_read_awaits_its_score_until_it_is_ann
     assert_eq!(read().await, json!(["final", null, float(4.0), left_out]));
 }
 
+/// kernel/attempts#Page of instructions that could not be read
+#[tokio::test]
+async fn a_result_awaits_nothing_of_a_page_of_instructions_that_could_not_be_read() {
+    let page = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="page" title="Instructions" time-dependent="false"><qti-item-body><p>Read each question.</p></qti-item-body></qti-assessment-item>"#;
+    let documents = [page.to_owned(), labelled_choice("sound", 5)];
+    let attempt = CandidateAttempt::start_of_package(&package_of(&documents)).await;
+    let reader = reader(&attempt).await;
+    answer(&attempt, &[None, Some("Mars")]).await;
+    terminated_with(&attempt, "session = '{}' WHERE plan_index = 0").await;
+
+    let result = result(&reader, &attempt).await;
+
+    let [page, question] = [&result["items"][0], &result["items"][1]];
+    assert_eq!(
+        json!([
+            result["status"],
+            page["stopped_processing"],
+            page["unsettled_outcomes"],
+            question["outcomes"]["SCORE"],
+        ]),
+        json!(["final", null, [], float(5.0)]),
+        "{result}"
+    );
+}
+
+/// kernel/attempts#Unread answer that the test scores itself
+/// kernel/attempts#Unread answer that nothing scores
+#[tokio::test]
+async fn a_result_awaits_an_answer_that_could_not_be_read_only_where_something_scores_it() {
+    let unprocessed = |identifier: &str| {
+        let item = labelled_choice(identifier, 5);
+        let (item, _) = item
+            .split_once("<qti-response-processing")
+            .expect("the item has response processing");
+        format!("{item}</qti-assessment-item>")
+    };
+    let of_nothing = package_of(&[unprocessed("first"), unprocessed("second")]);
+    let point = |item: &str| {
+        format!(
+            r#"<qti-outcome-condition><qti-outcome-if><qti-match><qti-variable identifier="{item}.RESPONSE"/><qti-base-value base-type="identifier">Mars</qti-base-value></qti-match><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">1</qti-base-value></qti-sum></qti-set-outcome-value></qti-outcome-if></qti-outcome-condition>"#
+        )
+    };
+    let mut of_the_test = of_nothing.clone();
+    for (path, bytes) in &mut of_the_test {
+        if path == "test.xml" {
+            let test = String::from_utf8_lossy(bytes)
+                .replace(
+                    "<qti-test-part",
+                    r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-test-part"#,
+                )
+                .replace(
+                    "</qti-assessment-test>",
+                    &format!(
+                        "<qti-outcome-processing>{}{}</qti-outcome-processing></qti-assessment-test>",
+                        point("I1"),
+                        point("I2")
+                    ),
+                );
+            *bytes = test.into_bytes();
+        }
+    }
+    let settled = json!(["final", [], null]);
+    let unsettled = json!(["pending_external_scoring", ["SCORE"], null]);
+    for (files, expected) in [(of_nothing, settled), (of_the_test, unsettled)] {
+        let attempt = CandidateAttempt::start_of_package(&files).await;
+        let reader = reader(&attempt).await;
+        answer(&attempt, &[Some("Mars"), Some("Mars")]).await;
+        terminated_with(&attempt, "session = '{}' WHERE plan_index = 0").await;
+
+        let result = result(&reader, &attempt).await;
+
+        assert_eq!(
+            json!([
+                result["status"],
+                result["unsettled_outcomes"],
+                result["items"][0]["stopped_processing"],
+            ]),
+            expected,
+            "{result}"
+        );
+        let item = item_at(&attempt, &reader, "I1").await;
+        let reached = reach(&attempt, &reader, &item).await.json();
+        assert_eq!(reached["refusal"], "no_highest_score", "{reached}");
+    }
+}
+
 /// kernel/attempts#Score given beside an answer that could not be read
 #[tokio::test]
 async fn a_mark_settles_only_what_an_answer_that_could_not_be_read_does_not_score() {
@@ -364,11 +450,11 @@ async fn a_mark_settles_only_what_an_answer_that_could_not_be_read_does_not_scor
         ["SCORE"]
     ]);
     let settled = json!(["final", null, float(3.0), []]);
-    for (attempt, expected) in [(first, unsettled), (of_the_mark, settled)] {
-        answer(&attempt, &[Some("Mars")]).await;
-        terminated_with(&attempt, "session = '{}'").await;
-        let client = scorer(&attempt).await;
-        let result = supply(&client, &attempt, "ESSAY", float(3.0)).await.json();
+    for (attempt, expected) in [(&first, unsettled), (&of_the_mark, settled)] {
+        answer(attempt, &[Some("Mars")]).await;
+        terminated_with(attempt, "session = '{}'").await;
+        let client = scorer(attempt).await;
+        let result = supply(&client, attempt, "ESSAY", float(3.0)).await.json();
         let item = &result["items"][0];
         assert_eq!(
             json!([
@@ -381,10 +467,16 @@ async fn a_mark_settles_only_what_an_answer_that_could_not_be_read_does_not_scor
             "{result}"
         );
     }
+
+    let reader = reader(&first).await;
+    let refused = annul(&first, &item_at(&first, &reader, "I1").await).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(refused.text().contains("ESSAY"), "{}", refused.text());
 }
 
 /// Terminates `attempt`, the only open one, once `spoilt`, an assignment to a
-/// column of `item_sessions`, has put what no kernel reads in its place.
+/// column of `item_sessions` with the condition of its rows, if any, has put
+/// there what no kernel reads.
 async fn terminated_with(attempt: &CandidateAttempt, spoilt: &str) {
     let spoil = format!("UPDATE item_sessions SET {spoilt}");
     sqlx::query(sqlx::AssertSqlSafe(spoil))

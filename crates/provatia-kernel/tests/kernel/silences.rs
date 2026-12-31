@@ -254,11 +254,10 @@ async fn a_candidate_whom_a_busy_instance_refuses_was_heard() {
 
     assert_eq!(refused.status, StatusCode::SERVICE_UNAVAILABLE);
     drop(held);
-    let read = async || last_heard_at(&attempt).await;
-    let silent = poll_within(WRITTEN_WITHIN, read, Option::is_none).await;
-    assert_eq!(silent, None);
-    let told = silences(&tenant.client, &attempt.id).await;
+    let read = async || silences(&tenant.client, &attempt.id).await;
+    let told = poll_within(WRITTEN_WITHIN, read, |told| !told.is_empty()).await;
     assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(last_heard_at(&attempt).await, None);
 }
 
 /// kernel/attempts#Page that waits as a busy instance asks

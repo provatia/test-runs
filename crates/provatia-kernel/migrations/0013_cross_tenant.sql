@@ -4,8 +4,8 @@
 -- outage met, and deletes what has expired, across every tenant of the
 -- database.
 -- Each runs as a role that a policy of its own lets read every tenant's rows
--- of the tables it reads, and of no other, and returns identifiers and
--- counts alone.
+-- of the tables it reads, and of no other, and returns identifiers, counts,
+-- and times alone, and with a call the reference of its CAT engine.
 --
 -- Each claim selects its rows in a WITH query that is MATERIALIZED, which
 -- PostgreSQL then calculates once ("Common Table Expression Materialization"

@@ -74,7 +74,8 @@ provatia_api::named_values! {
         "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends."
     ) {
         /// An item, or the test, awaits the score of an outcome it declares
-        /// externally scored, or its processing stopped.
+        /// externally scored, or its processing stopped, or an outcome of the
+        /// test rests on an answer that the kernel could not read.
         PendingExternalScoring = "pending_external_scoring",
         /// Every outcome has its value.
         Final = "final",
@@ -108,8 +109,9 @@ struct ItemResult {
     /// may, or the kernel could not read what it had stored of the item as it
     /// completed the attempt; absent when every run ended. A rescoring with a
     /// version of the item whose processing ends, or its annulment, scores it.
-    /// It scores an item that could not be read, which has no response here, as
-    /// one left blank: ask the kernel's operator for the answer first.
+    /// An item that could not be read has no response here: its annulment
+    /// scores it, or its external scores where no response counts, and a
+    /// rescoring leaves it out.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     stopped_processing: Option<ItemProcessing>,
@@ -289,7 +291,8 @@ pub(crate) struct AttemptResult {
     /// score is given, its outcome holds the value it starts with, 0 unless
     /// declared otherwise, so a total that counts it is no result yet. An
     /// item whose processing stopped awaits its scores, and where outcome
-    /// processing stopped, every outcome does.
+    /// processing stopped, every outcome does. One that reads an answer that
+    /// the kernel could not read is among them until the item is annulled.
     #[schema(value_type = Vec<String>)]
     unsettled_outcomes: Vec<Identifier>,
     /// The test's outcomes that hold what a CAT engine set, or a scorer gave

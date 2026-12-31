@@ -127,13 +127,12 @@ async fn keep_reading(pool: PgPool, read: Arc<Mutex<Option<f64>>>) {
     }
 }
 
-/// How long ago, in seconds, the result of the oldest score waiting changed,
-/// by the database's clock, over every learning platform, and 0 when none
-/// waits.
+/// How long, in seconds by the database's clock, the oldest score has waited,
+/// over every learning platform, and 0 when none waits.
 async fn read_oldest_age(pool: &PgPool) -> Result<f64, sqlx::Error> {
     let mut transaction = directory_transaction(pool).await?;
     let age = sqlx::query_scalar(
-        "SELECT coalesce(extract(epoch FROM now() - min(occurred_at)), 0)::float8
+        "SELECT coalesce(extract(epoch FROM now() - min(queued_at)), 0)::float8
          FROM pending_scores",
     )
     .fetch_one(&mut *transaction)

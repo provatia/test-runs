@@ -579,3 +579,52 @@ async fn a_candidate_who_starts_waits_for_no_last_report_of_a_room_that_has_ende
     let reported = reported.filter(|call| call.operation == Operation::SubmitResults);
     assert_eq!(reported.count(), 8, "the ninth report goes after it");
 }
+
+/// The files of the test of [`POOL`] on `engine`, whose items have no response
+/// processing.
+fn unprocessed_package(engine: &TestCatEngine) -> Vec<(String, Vec<u8>)> {
+    let mut files = adaptive_package(&[adaptive_section("S1", engine.url().as_str(), &POOL)]);
+    for (path, bytes) in &mut files {
+        if path.starts_with("items/") {
+            let item = String::from_utf8_lossy(bytes);
+            let (item, _) = item
+                .split_once("<qti-response-processing")
+                .expect("the item has response processing");
+            *bytes = format!("{item}</qti-assessment-item>").into_bytes();
+        }
+    }
+    files
+}
+
+/// The engine would count that nothing was answered, and the result be final.
+///
+/// kernel/adaptive-delivery#Last answer that could not be read
+#[tokio::test]
+async fn an_engine_is_told_nothing_of_an_answer_that_could_not_be_read() {
+    let engine = TestCatEngine::start().await;
+    let files = unprocessed_package(&engine);
+    let tenant = adaptive_tenant().await;
+    let attempt = adaptive_attempt_of_package(tenant, &[&engine], &files, None).await;
+    answer_up_to_q2(&attempt).await;
+    let spoilt = "UPDATE item_sessions SET session = '{}'
+                  WHERE plan_index = (SELECT max(plan_index) FROM item_sessions WHERE revision > 0)";
+    sqlx::query(spoilt)
+        .execute(&attempt.tenant.database())
+        .await
+        .expect("what is stored is spoilt");
+
+    Ended::ByClient.end(&attempt).await;
+
+    engine.received_until(Operation::EndSession, 1).await;
+    let received = engine.received();
+    let reports = (received.iter()).filter(|call| call.operation == Operation::SubmitResults);
+    assert_eq!(reports.map(told).collect::<Vec<_>>(), [["Q1"]]);
+    assert_eq!(
+        standing(&result_at(&attempt, 1).await),
+        (
+            &json!("pending_external_scoring"),
+            &json!(["THETA"]),
+            &float(0.4)
+        )
+    );
+}

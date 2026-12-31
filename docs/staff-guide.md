@@ -837,7 +837,7 @@ Some imported questions keep an old score, and so does [what a CAT engine comput
 |---|---|---|
 | Gives hints between tries | Of a candidate who tried more than once, since only the last answer is kept | Gives no hints between tries, and scores every candidate by their last answer |
 | Shows each candidate numbers of their own | Of a candidate to whom the version would have shown other numbers | Shows the same numbers, and corrects only how the answer is scored |
-| Has an answer that could not be read when the examination ended | Of that candidate, who has no score for the question | None. Press **Correct …**, then **Give everyone its points** |
+| Has an answer that could not be read when the examination ended | Of that candidate, who has no score for the question | None. Press **Correct …**, then **Give everyone its points**. That is refused for an imported question that adds a marker's points to those of a choice, or whose points the test gives itself: the result stays without a score, and the candidate needs another examination |
 
 #### When a score comes from a CAT engine
 

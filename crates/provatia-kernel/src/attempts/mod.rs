@@ -4,14 +4,14 @@
 //! stands beside them and needs none of them.
 //!
 //! An attempt is stored in three kinds of row: its record, which every change
-//! locks first and whose size does not grow with the test's length; its plan,
-//! one row, fixed when the attempt starts, which holds what is kept of each
-//! item before it is presented; and one item session row per item once the
-//! item is presented, which holds what the plan does of its item. A change
-//! reads the record and the item sessions of the items it restores, with the
-//! plan where it may go to another item, and writes the record and the item
-//! sessions it changes: a save reads and writes one of each, however long the
-//! test.
+//! locks first, and which holds of the items only what a view of any one says
+//! of all, such as which are answered; its plan, one row, fixed when the
+//! attempt starts, which holds what is kept of each item before it is
+//! presented; and one item session row per item once the item is presented,
+//! which holds what the plan does of its item. A change reads the record and
+//! the item sessions of the items it restores, with the plan where it may go to
+//! another item, and writes the record and the item sessions it changes: a save
+//! reads and writes one of each, however long the test.
 
 /// The attempts that requests retrieve, as `attempt`, each with the key of
 /// the item at its position, as `item_key`, completed by the conditions and

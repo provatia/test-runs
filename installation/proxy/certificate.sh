@@ -31,6 +31,9 @@ if [ "${1:-}" = once ]; then
   obtain
   exit
 fi
+# A proxy that asked for this container's address while it was away asks again
+# after 3 seconds, and answers the authority with 502 until then.
+sleep 5
 obtain || echo "The certificate was not renewed. The next attempt is in 12 hours."
 sleep 43200
 # Read anew, since an upgrade may have changed it.

@@ -58,8 +58,8 @@ const MAX_FILE_WAIT: Duration = Duration::from_secs(25);
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub(crate) struct UploadQuery {
-    /// The identifier of the response the upload or drawing interaction is
-    /// bound to.
+    /// The identifier of the response the upload, drawing, or recording
+    /// interaction is bound to.
     #[param(value_type = String)]
     response: Option<String>,
     /// An identifier the sender chooses for the upload, from 1 to 255

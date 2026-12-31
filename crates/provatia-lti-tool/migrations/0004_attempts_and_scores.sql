@@ -170,6 +170,9 @@ GRANT SELECT, INSERT, UPDATE (position) ON event_positions TO provatia_lti_regis
 -- result, and deleted once its score is published, refused, or not to be
 -- sent, its retry period has passed, or its attempt is deleted.
 --
+-- queued_at: since when the score waits, which may be long after its result
+-- changed, as where a learning platform gives the line item later.
+--
 -- claimed_until: an instance sets it before publishing the score, and no
 -- other instance publishes a score of the row before then. An instance that
 -- stops before deleting the row leaves the score to be published again.
@@ -186,6 +189,7 @@ CREATE TABLE pending_scores (
     subject          text        NOT NULL,
     attempt_id       text        NOT NULL REFERENCES attempts (attempt_id) ON DELETE CASCADE,
     occurred_at      timestamptz NOT NULL,
+    queued_at        timestamptz NOT NULL DEFAULT now(),
     claimed_until    timestamptz NOT NULL DEFAULT '-infinity',
     retry_at         timestamptz NOT NULL DEFAULT '-infinity',
     failures         integer     NOT NULL DEFAULT 0,
@@ -205,10 +209,10 @@ CALL provatia_lti_isolate('pending_scores');
 -- waited, for its gauge.
 CREATE POLICY directory_count ON pending_scores FOR SELECT TO provatia_lti_directory USING (true);
 
-GRANT SELECT (occurred_at) ON pending_scores TO provatia_lti_directory;
+GRANT SELECT (queued_at) ON pending_scores TO provatia_lti_directory;
 GRANT SELECT, INSERT, DELETE,
-    UPDATE (deployment_id, attempt_id, occurred_at, claimed_until, retry_at, failures,
-            first_failed_at)
+    UPDATE (deployment_id, attempt_id, occurred_at, queued_at, claimed_until, retry_at,
+            failures, first_failed_at)
     ON pending_scores TO provatia_lti_registration;
 
 -- The scores of a learning platform that none is published of until

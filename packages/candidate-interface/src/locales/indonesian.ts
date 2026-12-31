@@ -140,6 +140,7 @@ export const INDONESIAN: Strings = {
     timeElapsed: "Waktu Anda habis.",
     terminated: "Ujian Anda dihentikan.",
     over: "Ujian sudah berakhir.",
+    moved: "Anda dipindahkan ke ujian lain.",
     allSaved: (end) => `${end} Semua jawaban Anda tersimpan.`,
     savedKept:
       "Semua jawaban yang tersimpan sebelum ujian berakhir tetap ada. Yang belum sampai saat itu tidak tersimpan.",

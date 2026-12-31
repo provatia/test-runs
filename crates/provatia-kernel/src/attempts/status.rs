@@ -138,11 +138,9 @@ provatia_api::named_values! {
         Started = "started",
         /// The candidate moved.
         Moved = "moved",
-        /// The maximum time of a timed unit elapsed, which ended it: in a test
-        /// part navigated in linear mode, the candidate moved past a section,
-        /// and when the unit was the test, the attempt ended. Or the
-        /// candidate's breaks reached the limit of the delivery, which ended
-        /// the one they were on.
+        /// The maximum time of a timed unit elapsed, or a scheduled test part
+        /// closed, which moved the candidate past it or, where nothing
+        /// followed, ended the attempt.
         TimeLimitElapsed = "time_limit_elapsed",
         /// The candidate ended the attempt, or moved out of its last test
         /// part.

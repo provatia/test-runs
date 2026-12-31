@@ -1,7 +1,8 @@
 //! An attempt's runtime session, kept in the three kinds of row
 //! [`super`] describes, restored from them ([`stored`]) with the attempt
 //! record locked, so that changes to one attempt apply one at a time, and
-//! written back ([`writes`]).
+//! written back ([`writes`]). A completed one is restored for a reading too,
+//! from a snapshot that locks nothing.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -131,7 +132,7 @@ pub(super) struct AttemptRecord {
     /// The attempt's PNP document, as stored.
     pub(super) pnp_document: Option<String>,
     pub(super) state: AttemptState,
-    /// The content the delivery's test version pins.
+    /// The content the delivery's test version pins, with the replacements.
     pub(super) content: Arc<CachedTest>,
     /// The version of the stored state and position.
     version: i32,
@@ -231,9 +232,9 @@ impl AttemptRecord {
     }
 }
 
-/// An attempt restored for a change: its record is locked until the
-/// transaction ends. Its session knows the whole plan, or, for a change to
-/// one item, only the keys of the items it holds.
+/// An attempt restored for a change, its record locked until the transaction
+/// ends, or, completed, for a reading. Its session knows the whole plan, or,
+/// for one item, only the keys of the items it holds.
 pub(super) struct AttemptSession<P: Following = WholePlan> {
     /// The attempt apart from its items, which a session holding fewer
     /// items keeps whole.
@@ -284,9 +285,9 @@ impl AttemptSession {
         }
     }
 
-    /// Opens a transaction for a candidate's request to the attempt `id` of
-    /// `tenant`, and restores the attempt in it as [`AttemptSession::lock`]
-    /// does, once what is due is applied ([`StoredAttempt::begin`]).
+    /// Opens a transaction for a request to the attempt `id` of `tenant`, and
+    /// restores the attempt in it as [`AttemptSession::lock`] does, once what
+    /// is due is applied ([`StoredAttempt::begin`]).
     pub(super) async fn begin(
         opening: impl Into<Opening<'_>>,
         cache: &Arc<ContentCache>,
@@ -650,7 +651,7 @@ impl AttemptSession<HeldKeys> {
     /// ([`StoredAttempt::begin`]), and restores the attempt in it with its
     /// record locked: with the current item and that item, and without the
     /// plan, whose row is read only for an item that the candidate is not
-    /// at.
+    /// at, or that was not presented.
     pub(super) async fn begin_item(
         opening: impl Into<Opening<'_>>,
         cache: &Arc<ContentCache>,

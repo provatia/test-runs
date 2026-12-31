@@ -270,6 +270,13 @@ When an attempt leaves an adaptive section and owes its engine a last report (`s
 - **WHEN** a client deletes the delivery of an attempt whose last report the engine has refused
 - **THEN** the report is not sent again, and the kernel ends the section on its engine
 
+### Requirement: No last report of a lost answer
+Where the last report of an adaptive section would hold an item whose answer the kernel could not read (`specs/kernel/attempts`), of which the engine would count that nothing was answered, the kernel SHALL send none and end the engine session, and only a scorer SHALL give what the result awaits of the engine.
+
+#### Scenario: Last answer that could not be read
+- **WHEN** a candidate has answered the first of the two items of a second stage, neither of which has response processing, the kernel cannot read that answer, and a client terminates the attempt
+- **THEN** the engine is told nothing of the item, its session is ended, and the result is `pending_external_scoring`, holds the ability the engine gave with the stage, and names it as awaited
+
 ### Requirement: Rescoring while a last report waits
 Where a rescoring changes the results that a last report holds before its engine has answered, the kernel SHALL send the report with the results as they become, and SHALL NOT take the answer to the earlier ones.
 

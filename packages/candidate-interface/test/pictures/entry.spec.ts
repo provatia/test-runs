@@ -86,17 +86,26 @@ test("a mistake in the access code is told under the field, which keeps it, sele
   await expectWaiting(page);
 });
 
-/** platform/candidate-interface#Page left open until the turn */
-test("the wait for a turn goes down each minute while the page is open, in no status, and the field keeps the focus", async ({
+/**
+ * platform/candidate-interface#Page left open until the turn
+ * platform/candidate-interface#Device whose clock is wrong
+ */
+test("the wait for a turn goes down each minute while the page is open, by the platform's clock, in no status, and the field keeps the focus", async ({
   page,
 }) => {
-  await page.clock.install({ time: "2027-01-16T05:25:20+07:00" });
-  await answerWith(page, {
-    "POST /v1/entry": refusal(409, "examination_not_open", {
-      opens_at: "2027-01-16T07:00:00+07:00",
-      room: "Lab 2",
+  await page.clock.install({ time: "2027-01-16T06:25:20+07:00" });
+  await answerWith(page, {});
+  await page.route("**/v1/entry", (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: "application/problem+json",
+      headers: { Date: "Fri, 15 Jan 2027 22:25:20 GMT" },
+      json: refusal(409, "examination_not_open", {
+        opens_at: "2027-01-16T07:00:00+07:00",
+        room: "Lab 2",
+      }),
     }),
-  });
+  );
   await page.goto(WITH_CODE);
   const line = page.locator("#ahead");
   const { begins } = ENGLISH.entry;

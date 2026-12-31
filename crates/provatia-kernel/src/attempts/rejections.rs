@@ -20,7 +20,7 @@ pub(super) enum Input<'a> {
     Save(&'a ItemKey),
     /// Submitting the item.
     Submission(&'a ItemKey),
-    /// A move to another item.
+    /// A move to another item, or out of the test part.
     Move,
     /// Ending the test.
     End,

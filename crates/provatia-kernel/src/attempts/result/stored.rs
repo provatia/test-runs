@@ -131,7 +131,7 @@ pub(super) fn recorded_of(
         .into_iter()
         .cloned()
         .collect();
-    let unsettled_outcomes = attempt
+    let unsettled_outcomes: Vec<Identifier> = attempt
         .session
         .unsettled_outcomes(&attempt.record.content)
         .into_iter()
@@ -144,7 +144,8 @@ pub(super) fn recorded_of(
         .cloned()
         .collect();
     let outcome_processing_stopped = attempt.session.outcome_processing_stopped();
-    let mut pending = !awaiting_scores.is_empty() || outcome_processing_stopped;
+    // An outcome may rest on a lost answer of an item that awaits nothing.
+    let mut pending = !unsettled_outcomes.is_empty() || outcome_processing_stopped;
     let given = attempt.session.question_numbers(&attempt.record.content);
     let mut items = Scorings::new();
     for ((planned, is_presented), numbers) in attempt.plan.values().zip(presented).zip(given) {

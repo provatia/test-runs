@@ -1,18 +1,18 @@
 //! The queues of background work, and the worker that processes the rows of
 //! one queue on one database.
 //!
-//! A worker claims rows for a lease, through a function that returns only
-//! the tenant, the identifier, and the key of each, and then processes each
-//! in transactions of its tenant. A lease that ends before its row is
-//! processed, as when the worker's instance is lost, lets a worker of any
-//! instance claim the row again, so every row is processed at least once and
-//! each step of its processing is written to be repeated. A lease is measured
-//! by PostgreSQL's clock, as every time of the kernel is, so that all
+//! A worker claims rows for a lease, through a function that returns only the
+//! tenant, the identifier, the key, and the end of the lease of each, and then
+//! processes each in transactions of its tenant. A lease that ends before its
+//! row is processed, as when the worker's instance is lost, lets a worker of
+//! any instance claim the row again, so every row is processed at least once
+//! and each step of its processing is written to be repeated. A lease is
+//! measured by PostgreSQL's clock, as every time of the kernel is, so that all
 //! instances agree when it ends. A worker of an instance that stops claims no
-//! more rows, and releases each row it holds when the instance cannot wait
-//! for it any longer, so that another instance claims it at once. A row whose
-//! processing fails is held back for a wait that doubles with each failure in
-//! a row, from [`FIRST_WAIT`] up to [`LONGEST_RETRY_WAIT`], and then processed
+//! more rows, and releases each row it holds when the instance cannot wait for
+//! it any longer, so that another instance claims it at once. A row whose
+//! processing fails is held back for a wait that doubles with each failure in a
+//! row, from [`FIRST_WAIT`] up to [`LONGEST_RETRY_WAIT`], and then processed
 //! beside the rows that did not fail, so that it holds up none of them.
 
 use std::collections::HashMap;
