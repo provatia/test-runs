@@ -1,0 +1,11 @@
+set -uo pipefail
+running=$(docker ps --quiet)
+[ -z "$running" ] || docker rm --force $running >/dev/null
+lscpu | grep -E "Model name"
+git apply "states/$SHARD.patch" || exit 1
+sed -i 's/"migrate", "platform-migrate"/"migrate"/' performance/lib/environment.ts
+{ pnpm install --frozen-lockfile && pnpm build; } >prepare.log 2>&1 || { tail -40 prepare.log; exit 1; }
+(while sleep 50; do echo "at work for $SECONDS s"; done) &
+beating=$!
+node performance/measure.ts waiting-requests 2>&1 | grep -E "^(met|MISSED|FAILED)|rror" | grep -v "Limits of the running" | sed "s/^/state $SHARD: /"
+kill "$beating"
