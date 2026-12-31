@@ -14,7 +14,7 @@ import type { Answer, RequestOptions } from "@provatia/platform-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { endOffer, hush } from "../toast.tsx";
-import { isUnconfirmed, request, requestFile } from "./api.ts";
+import { isAnswerLost, isUnconfirmed, request, requestFile } from "./api.ts";
 import { isMerged, isUntouched } from "./merge-patch.ts";
 import type { Refusal } from "./refusal.tsx";
 
@@ -37,11 +37,15 @@ export interface Read {
   readonly renew: () => Promise<void>;
 }
 
-type Sent = Pick<RequestOptions, "body" | "mediaType" | "file"> & {
+type Sent = Pick<
+  RequestOptions,
+  "body" | "mediaType" | "file" | "timeoutMilliseconds"
+> & {
   /**
-   * What a `PATCH` changes, a signature is of, a score is replaced on, or
-   * rooms are given on, as the screen read it: its tag is sent as `If-Match`,
-   * and it is read again when someone changed it since.
+   * What a `PATCH` changes, a signature or a publication is of, a score is
+   * replaced on, rooms or a list are given on, or a deletion takes, as the
+   * screen read it: its tag is sent as `If-Match`, and it is read again when
+   * someone changed it since.
    */
   readonly changes?: Read;
   /**
@@ -312,11 +316,7 @@ export function useOperation({
           },
           act,
         );
-        if (
-          isChange &&
-          !answer.ok &&
-          (answer.status === 0 || answer.status >= 500)
-        ) {
+        if (isChange && isAnswerLost(answer)) {
           unanswered.set(path, {
             shown: changes?.tag,
             sentOn: on.tag,
