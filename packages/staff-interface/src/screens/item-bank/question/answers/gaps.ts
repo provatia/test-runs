@@ -208,7 +208,7 @@ export function gapsFaults(
       ? [{ kind: "gaps", at: place("text") } as const]
       : []),
     ...(places.length > MAX_PLACES
-      ? [{ kind: "crowded", at: place("text") } as const]
+      ? [{ kind: "manyGaps", at: place("text") } as const]
       : []),
     ...(gaps.filled === "from_bank" && playsAfterPlace(text)
       ? [{ kind: "playedLate", at: place("text") } as const]

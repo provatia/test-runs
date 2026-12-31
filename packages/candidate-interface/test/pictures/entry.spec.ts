@@ -87,6 +87,40 @@ test("a mistake in the access code is told under the field, which keeps it, sele
   await expectWaiting(page);
 });
 
+/** platform/candidate-interface#Page left open until the turn */
+test("the wait for a turn goes down each minute while the page is open, in no status, and the field keeps the focus", async ({
+  page,
+}) => {
+  await page.clock.install({ time: "2027-01-16T05:25:20+07:00" });
+  await answerWith(page, {
+    "POST /v1/entry": refusal(409, "examination_not_open", {
+      opens_at: "2027-01-16T07:00:00+07:00",
+      room: "Lab 2",
+    }),
+  });
+  await page.goto(WITH_CODE);
+  const line = page.locator("#ahead");
+  const { begins } = ENGLISH.entry;
+  await expect(line).toHaveText(begins("in 1 hour 35 minutes"));
+  await expect(fieldOf(page)).toHaveAccessibleDescription(
+    `${ENGLISH.entry.description} ${begins("in 1 hour 35 minutes")}`,
+  );
+  await expect(page.getByRole("status").filter({ has: line })).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  const retry = page.getByRole("button", { name: ENGLISH.entry.retry });
+  await expect(retry).toBeFocused();
+  for (const [minutes, wait] of [
+    [1, "in 1 hour 34 minutes"],
+    [84, "in 10 minutes"],
+    [9, "in 1 minute"],
+    [1, "now"],
+  ] as const) {
+    await page.clock.runFor(minutes * 60_000);
+    await expect(line).toHaveText(begins(wait));
+  }
+  await expect(retry).toBeFocused();
+});
+
 /** platform/candidate-interface#Code that could not be checked */
 test("a code that could not be checked stands in its field, not marked as wrong, with why above Try again", async ({
   page,

@@ -12,6 +12,8 @@ const ENGLISH = {
   room: "Room",
   time: "Time",
   questions: "Questions",
+  /** Before each score that asks for a least value, with it. */
+  toPass: "To pass, at least",
   startBy: "Start by",
   attempt: "Attempt",
   attemptOf: (number: number, limit: number) =>
@@ -46,6 +48,7 @@ export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
     room: "Ruang",
     time: "Waktu",
     questions: "Soal",
+    toPass: "Batas lulus",
     startBy: "Mulai paling lambat",
     attempt: "Kesempatan",
     attemptOf: (number, limit) => `${String(number)} dari ${String(limit)}`,

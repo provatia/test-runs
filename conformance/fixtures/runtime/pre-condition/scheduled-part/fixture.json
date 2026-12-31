@@ -8,12 +8,7 @@
     }
   ],
   "scenarios": ["qti/test-processing#Pre-condition on a scheduled test part"],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "partSchedule": [
       {
         "testPart": "P1",

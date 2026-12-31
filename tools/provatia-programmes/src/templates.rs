@@ -201,8 +201,8 @@ fn template(listed: Listed, whole: &FormatSheet) -> Result<Template> {
             .reported
             .iter()
             .flat_map(|reported| reported.read())
-            .filter(|read| estimates::is_named(&read.label))
-            .map(|read| read.label.clone())
+            .filter(|read| estimates::is_estimated(&sheet, &read.outcome))
+            .map(|read| estimates::label(&sheet, read))
             .collect(),
         cohort_scores,
         summary: TemplateSummary {
@@ -238,19 +238,20 @@ fn seconds(limit: Option<&Cited<Seconds>>) -> Option<u32> {
 /// The format sheet `whole` with the test `parts` named, or with each that
 /// no candidate chooses where none is: without the sections that neither
 /// count nor hold instructions, and the time of their questions, the versions
-/// of a question, and the times that its recording sets, what a candidate is
-/// told of the real test, and what they must answer to have a score, with one
+/// of a question, and the times that its recording sets, the edition and what
+/// else a candidate is told of the real test, and what they must answer to
+/// have a score, with one
 /// score for a response that has several traits, with the scores of the
-/// sections kept alone, each named an estimate only where a value kept is one,
-/// and with the cohort scores that candidates read, which need no parameters
-/// of an item, since an author's questions carry none. Such a score then says
-/// where a candidate stands among the others, so it has no level, and its
-/// points stand beside it.
+/// sections kept alone, and with the cohort scores that candidates read, which
+/// need no parameters of an item, since an author's questions carry none. Such
+/// a score then says where a candidate stands among the others, so it has no
+/// level, and its points stand beside it.
 pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<FormatSheet> {
     let mut sheet = whole.clone();
     sheet.join_traits();
     sheet.leave_out_recording_times();
     leave_out_uncounted_time(&mut sheet)?;
+    sheet.edition = None;
     sheet.needs_answers = None;
     let known = |named: &&String| sheet.parts.iter().any(|part| part.identifier == **named);
     if let Some(unknown) = parts.into_iter().flatten().find(|named| !known(named)) {
@@ -334,24 +335,7 @@ pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<Form
         cohort.method.method = CohortRule::Standardised;
         cohort.scale = None;
     }
-    name_estimates_alone(&mut sheet);
     Ok(sheet)
-}
-
-/// Takes the words for an estimate from the label of each score of `sheet`
-/// that is none.
-fn name_estimates_alone(sheet: &mut FormatSheet) {
-    let mut reported = mem::take(&mut sheet.reported);
-    for reported in &mut reported {
-        if let Reported::Read { read, .. } = &mut **reported {
-            for read in read {
-                if !estimates::is_estimated(sheet, &read.outcome) {
-                    read.label = estimates::without_estimate(&read.label).to_owned();
-                }
-            }
-        }
-    }
-    sheet.reported = reported;
 }
 
 /// Leaves out of the time of each test part of `sheet` the share that its
@@ -393,10 +377,7 @@ fn with_points(sheet: &FormatSheet, read: CandidateScore) -> Vec<CandidateScore>
     let of = is_ability(sheet, &read.outcome).then(|| read.outcome.strip_suffix(COHORT));
     let points = of.flatten().map(|of| CandidateScore {
         outcome: of.to_owned(),
-        label: format!(
-            "{}, poin (points)",
-            estimates::without_estimate(&read.label)
-        ),
+        label: format!("{}, poin (points)", read.label),
     });
     [read].into_iter().chain(points).collect()
 }
@@ -724,9 +705,9 @@ const LEFT_OUT: [LeftOut; 9] = [
         names: DIRECTIONS,
     },
     LeftOut {
-        what: "What a candidate is told of the real test",
-        why: "It is a rule of the owner's test, and none of an author's.",
-        of: |sheet| sheet.sections().any(|section| !section.told.is_empty()),
+        what: "The edition, and what else a candidate is told of the real test",
+        why: "It is of the owner's test, and not of an author's.",
+        of: |sheet| sheet.edition.is_some(),
         names: DIRECTIONS,
     },
     LeftOut {
@@ -896,8 +877,8 @@ mod tests {
         let points = maximum["points"].clone();
         format["parts"][1]["sections"][0]["maximum"] = estimated(json!({ "points": points }));
         format["total"]["of"] = json!([["listening1"], ["listening1", "reading1"]]);
-        let label = "Total (with Reading: perkiraan simulasi, simulation estimate)";
-        format["reported"][0]["read"] = json!([{ "outcome": "SCORE", "label": label }]);
+        let label = "Total, perkiraan simulasi (simulation estimate)";
+        format["reported"][0]["read"] = json!([{ "outcome": "SCORE", "label": "Total" }]);
         let listed = template_list(&[Value::Null, json!(["listening", "reading"])]);
         let templates = written(&listed, &[programme.read()]).expect("written");
         let [without, with] = &templates.written[..] else {
@@ -1113,7 +1094,7 @@ mod tests {
             rows[0],
             "| Sections that count for nothing, such as practice and surveys | TOEFL ITP | An author fills what gives points. |"
         );
-        assert_eq!(left_out(&[self::programme().read()]), Vec::<String>::new());
+        assert_eq!(left_out(&[self::programme().read()]), rows[1..2]);
     }
 
     /// platform/test-templates#Attitude asked with one right option
@@ -1255,7 +1236,7 @@ mod tests {
         );
         let matrix = section_of_matrix(&programmes, &templates);
         let left_out = matrix.iter().filter(|row| row.contains("TOEFL ITP"));
-        assert_eq!(left_out.count(), 0, "{matrix:?}");
+        assert_eq!(left_out.count(), 1, "the edition alone: {matrix:?}");
     }
 
     #[test]
@@ -1409,10 +1390,9 @@ mod tests {
             "of": ["HEARD_COHORT"],
             "table": [[500, "Baik"], [0, "Kurang"]],
         }]));
-        let named = |label: &str| format!("{label}, perkiraan simulasi (simulation estimate)");
         format["reported"][0]["read"] = json!([
-            { "outcome": "HEARD_COHORT", "label": named("Listening") },
-            { "outcome": "HEARD_COHORT_LEVEL", "label": named("Kategori Listening") },
+            { "outcome": "HEARD_COHORT", "label": "Listening" },
+            { "outcome": "HEARD_COHORT_LEVEL", "label": "Kategori Listening" },
             { "outcome": "SCORE", "label": "Total" },
         ]);
         let Template {
@@ -1426,7 +1406,10 @@ mod tests {
             }])
         );
         assert!(!document.contains("MARKED_COHORT"), "{document}");
-        assert_eq!(stated.estimated_scores, [named("Listening")]);
+        assert_eq!(
+            stated.estimated_scores,
+            ["Listening, perkiraan simulasi (simulation estimate)"]
+        );
         assert!(!document.contains("HEARD_COHORT_LEVEL"), "{document}");
         assert!(
             document.contains(

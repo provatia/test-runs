@@ -36,8 +36,8 @@ use crate::tenancy::scope::Scope;
 macro_rules! delivery_columns {
     () => {
         "delivery_id AS id, title, test_id AS test, test_version,
-         CASE WHEN ends_at <= now() THEN 'closed' ELSE state END AS state, review_policy, ends_at,
-         end_waits_for_answers, answers_final_when_chosen, time_warning_minutes,
+         CASE WHEN ends_at <= (SELECT moment FROM provatia_time()) THEN 'closed' ELSE state END AS state,
+         review_policy, ends_at, end_waits_for_answers, time_warning_minutes,
          break_seconds, part_schedule, latest_rescoring,
          coalesce((SELECT jsonb_agg(jsonb_build_array(latest.content_id, latest.version)
                                     ORDER BY latest.content_id)
@@ -145,7 +145,9 @@ pub(crate) struct Delivery {
     /// What a candidate may see of a completed attempt.
     pub(crate) review_policy: ReviewPolicy,
     /// When the kernel closes it and completes every attempt of it then
-    /// open, by its own clock, if it has an end.
+    /// open, by its own clock, if it has an end. While an attempt is open,
+    /// one that falls within an outage of the kernel, or less than 24 hours
+    /// after it, comes later by as long as the outage lasted.
     #[serde(
         with = "time::serde::rfc3339::option",
         skip_serializing_if = "Option::is_none"
@@ -156,9 +158,6 @@ pub(crate) struct Delivery {
     /// every question of the part that asks for an answer and is open is
     /// answered.
     end_waits_for_answers: bool,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer.
-    answers_final_when_chosen: bool,
     /// The minutes before the end of a time limit at which its candidates
     /// are warned.
     #[schema(minimum = 1, maximum = 60)]
@@ -463,7 +462,8 @@ macro_rules! select_page {
             $after,
             " $1)
                AND ($3::text IS NULL
-                    OR state = $3 AND ($3 = 'closed' OR ends_at IS NULL OR ends_at > now())
+                    OR state = $3 AND ($3 = 'closed' OR ends_at IS NULL
+                                       OR ends_at > (SELECT moment FROM provatia_time()))
                     OR $6::uuid[] IS NOT NULL AND delivery_id = ANY ($6))
                AND ($4::uuid IS NULL OR test_id = $4)
                AND ($5::text IS NULL OR strpos(lower(normalize(title)), lower(normalize($5))) > 0)

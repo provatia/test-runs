@@ -185,6 +185,14 @@ export class SaveQueue {
     } satisfies Partial<Snapshot>;
   }
 
+  /** The items with an answer that the kernel has not acknowledged. */
+  get unconfirmedItems(): readonly ItemKey[] {
+    const unconfirmed = this.answers.filter(
+      ({ state, versions }) => state === "refused" || versions.length > 0,
+    );
+    return [...new Set(unconfirmed.map(({ item }) => item))];
+  }
+
   /** The versions held whose response is a file. */
   get files(): readonly Version[] {
     return this.answers

@@ -18,17 +18,26 @@ export interface ActiveSupports {
   readonly names: ReadonlySet<string>;
   /** The candidate's PNP document, which gives the supports' settings. */
   readonly document: PnpDocument;
+  /**
+   * The elements, by name, that give the settings the candidate chose in
+   * "Display" in the place of the document's. They change how content looks and
+   * nothing that is rendered, so that a recording plays on.
+   */
+  readonly chosen?: ReadonlyMap<string, Element>;
 }
 
 /**
- * The element of the support `name` in the candidate's PNP document, whose
- * settings apply while the support is on; none while it is off.
+ * The element whose settings the support `name` applies while it is on, as the
+ * candidate chose them or else as their PNP document gives them; none while it
+ * is off.
  */
 export function elementOf(
-  { names, document }: ActiveSupports,
+  { names, document, chosen }: ActiveSupports,
   name: string,
 ): Element | undefined {
-  return names.has(name) ? document.elements.get(name) : undefined;
+  return names.has(name)
+    ? (chosen?.get(name) ?? document.elements.get(name))
+    : undefined;
 }
 
 /** No support turned on, as for an attempt without a PNP document. */

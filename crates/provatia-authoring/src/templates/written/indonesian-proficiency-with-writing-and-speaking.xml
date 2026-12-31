@@ -2,8 +2,8 @@
 <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="indonesian-proficiency-with-writing-and-speaking" title="Proficiency in Indonesian, with writing and speaking">
-  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Perkiraan skor simulasi (simulation estimate of the score)" cardinality="single" base-type="float" normal-maximum="800"/>
-  <qti-outcome-declaration identifier="SCORE_LEVEL" view="candidate" interpretation="Perkiraan predikat simulasi (simulation estimate of the level)" cardinality="single" base-type="string">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Skor, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="200" normal-maximum="800"/>
+  <qti-outcome-declaration identifier="SCORE_LEVEL" view="candidate" interpretation="Predikat, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
     <qti-interpolation-table>
       <qti-interpolation-table-entry source-value="725" target-value="I Istimewa"/>
       <qti-interpolation-table-entry source-value="641" target-value="II Sangat Unggul"/>

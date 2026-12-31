@@ -1,5 +1,5 @@
 {
-  "title": "Of every subject to choose from, a right answer of each kind scores 1 and a wrong one 0, and the total sums them; one candidate chooses them all here, which no candidate of TKA does",
+  "title": "Of every subject to choose from, a right answer of each kind scores 1 and a wrong one 0, and the total sums them; one candidate chooses them all here, which no candidate of TKA does, and starts each part with its whole time",
   "session": {
     "at": "2026-10-26T07:00:00+07:00",
     "seed": 1,
@@ -35,107 +35,215 @@
     }
   },
   "steps": [
-    { "at": "2026-10-26T07:00:05+07:00", "input": { "type": "endTestPart" } },
-    { "at": "2026-10-26T07:00:10+07:00", "input": { "type": "endTestPart" } },
-    { "at": "2026-10-26T07:00:15+07:00", "input": { "type": "endTestPart" } },
-    { "at": "2026-10-26T07:00:20+07:00", "input": { "type": "endTestPart" } },
-    { "at": "2026-10-26T07:00:25+07:00", "input": { "type": "endTestPart" } },
-    { "at": "2026-10-26T07:00:30+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:00:05+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-indonesia": 4500 } } }
+    },
+    {
+      "at": "2026-10-26T07:00:10+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "survei-karakter": 1500 } } }
+    },
+    {
+      "at": "2026-10-26T07:00:15+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-inggris": 4500 } } }
+    },
+    {
+      "at": "2026-10-26T07:00:20+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": { "remaining": { "survei-lingkungan-belajar": 1500 } }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:25+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "matematika": 4500 } } }
+    },
+    {
+      "at": "2026-10-26T07:00:30+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "matematika-lanjutan": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:00:35+07:00",
       "answers": { "MATL": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:00:40+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:00:40+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": { "remaining": { "bahasa-indonesia-lanjutan": 3600 } }
+      }
+    },
     {
       "at": "2026-10-26T07:00:45+07:00",
       "answers": { "BINL": "+.+A....................." }
     },
-    { "at": "2026-10-26T07:00:50+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:00:50+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-inggris-lanjutan": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:00:55+07:00",
       "answers": { "BINGL": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:01:00+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:01:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "fisika": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:01:05+07:00",
       "answers": { "FIS": "+.+A....................." }
     },
-    { "at": "2026-10-26T07:01:10+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:01:10+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "kimia": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:01:15+07:00",
       "answers": { "KIM": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:01:20+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:01:20+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "biologi": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:01:25+07:00",
       "answers": { "BIO": "+.+A....................." }
     },
-    { "at": "2026-10-26T07:01:30+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:01:30+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "ekonomi": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:01:35+07:00",
       "answers": { "EKO": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:01:40+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:01:40+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "sosiologi": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:01:45+07:00",
       "answers": { "SOS": "+.+A....................." }
     },
-    { "at": "2026-10-26T07:01:50+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:01:50+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "geografi": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:01:55+07:00",
       "answers": { "GEO": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:02:00+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:02:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "sejarah": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:02:05+07:00",
       "answers": { "SEJ": "+.+A....................." }
     },
-    { "at": "2026-10-26T07:02:10+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:02:10+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "antropologi": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:02:15+07:00",
       "answers": { "ANT": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:02:20+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:02:20+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "pendidikan-pancasila": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:02:25+07:00",
       "answers": { "PPKN": "+.+A....................." }
     },
-    { "at": "2026-10-26T07:02:30+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:02:30+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-arab": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:02:35+07:00",
       "answers": { "ARB": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:02:40+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:02:40+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-jerman": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:02:45+07:00",
       "answers": { "JER": "+.+A....................." }
     },
-    { "at": "2026-10-26T07:02:50+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:02:50+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-prancis": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:02:55+07:00",
       "answers": { "PRA": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:03:00+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:03:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-jepang": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:03:05+07:00",
       "answers": { "JEP": "+.+A....................." }
     },
-    { "at": "2026-10-26T07:03:10+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:03:10+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-korea": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:03:15+07:00",
       "answers": { "KOR": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:03:20+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:03:20+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "remaining": { "bahasa-mandarin": 3600 } } }
+    },
     {
       "at": "2026-10-26T07:03:25+07:00",
       "answers": { "MAN": "+.+A....................." }
     },
-    { "at": "2026-10-26T07:03:30+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:03:30+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": { "remaining": { "produk-kreatif-kewirausahaan": 3600 } }
+      }
+    },
     {
       "at": "2026-10-26T07:03:35+07:00",
       "answers": { "PKK": ".+.A....................." }
     },
-    { "at": "2026-10-26T07:03:40+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-10-26T07:03:40+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": { "remaining": { "teori-kompetensi-kejuruan": 3600 } }
+      }
+    },
     {
       "at": "2026-10-26T07:03:45+07:00",
       "answers": { "TKK": "+.+A....................." }

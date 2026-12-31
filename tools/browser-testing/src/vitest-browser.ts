@@ -59,6 +59,23 @@ export function chromiumRefusingAutoplay() {
 }
 
 /**
+ * The `browser` option of a Vitest project whose tests run in headless Firefox
+ * as on a device without headphones or speakers, where it begins to play a
+ * sound and then gives it up.
+ */
+export function firefoxWithoutSpeakers() {
+  return {
+    ...chromium(),
+    provider: playwright({
+      launchOptions: {
+        firefoxUserPrefs: { "media.cubeb.force_null_context": true },
+      },
+    }),
+    instances: [{ browser: "firefox" as const }],
+  };
+}
+
+/**
  * The `browser` option of a Vitest project whose tests use Chromium's fake
  * microphone, granted where `isAllowed`.
  */

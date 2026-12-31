@@ -16,6 +16,9 @@ export const ENGLISH_RECORDING = {
     `Prepare your answer. Recording starts in ${counted(seconds, "second")}.`,
   recording: (seconds: number) =>
     `Recording. Speak now, for up to ${counted(seconds, "second")}.`,
+  /** While it records, for a dead microphone and for somebody who is quiet. */
+  unheard:
+    "Nothing is heard so far. Speak up, or check your microphone. Your answer is still being recorded.",
   recorded: "Your answer is recorded.",
   begin: "Start recording now",
   end: "Stop recording",

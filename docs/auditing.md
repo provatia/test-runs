@@ -26,7 +26,8 @@ An audit that mended a harmful finding is followed by another, of what it change
 | What happens at the smallest, the largest, and the oddest value; twice, at once, taken back, half-way, and in each state of what it acts on? What is accepted, and cannot be finished later? | A failing test |
 | Is a released score computed again, from what is stored, to the same number, and can it be explained to whoever contests it? | An answer whose score comes out otherwise |
 | What was computed, shown, signed, or sent from a fact that then changed, and who still believes the old one? | The place or the person that keeps it |
-| Who can reach, read, or change it that should not? | A request that shows it |
+| Who can reach, read, or change it that should not? What does a log, an address, or a message tell of a person? | A request that shows it, or the line that was written |
+| What goes wrong without each clause of a statement, each index, and each entry of a list, and with the bound of each range moved by one? | The wrong result, or the removal with every check passing |
 | What does a person read when it loads late, fails, or a service is gone, with a keyboard, a screen reader, and a small screen, in either language? | The steps that show it |
 | When a part fails, do the health, the log, the metrics, and the guide say what is wrong and what to do? Does a backup bring everything back? | The fault, brought about, with what each of them said |
 | What grows, and with what? What does each action cost that it need not? | A count at two sizes |
@@ -51,7 +52,7 @@ An audit that mended a harmful finding is followed by another, of what it change
 
 - A finding names the file and line, the rule it breaks or what it costs a user or a reader, and the mend. Without either it is a preference, and is left out. It is known by its title, since numbers move.
 - It is harmful when it gives a wrong result, leaks, loses work, keeps a person from finishing, or states what a reader would act on and is false.
-- A part is clean when its reader names what they tried against it. That they saw nothing is no answer.
+- A part is clean when its reader names what they tried against it, and the line of it that answers each. That they saw nothing is no answer, and neither is a case without its line, which is often one that was only thought of.
 - A cause is mended everywhere it occurs, in one commit, with the check that would have caught it when one is cheap. Then every place is listed that states or reads what the mend changed: mends make new harms.
 - A module is written again when that leaves less to read than mending it. Its specs and their tests pass before and after, unchanged. What scores, times, or admits is compared with the old code over random input before that goes.
 - A ledger stands outside the repository: the files read and by whom, what was tried, each finding with its commit or the reason why it does not hold, and what was not covered.

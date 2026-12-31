@@ -63,15 +63,18 @@ function blockOfRow(row: SheetRow): Block {
   }
   const counted = COUNTED.exec(number);
   const named = EXPLANATION.exec(explanation);
-  return blockOf({
+  const texts = options.slice(0, count);
+  const lines = texts.map((cell) => lineOf(cell));
+  const lettered = lines.flatMap(({ letter }, index) =>
+    letter === letterOf(index) ? [letter] : [],
+  );
+  const areLettered = lettered.length === count;
+  const block = blockOf({
     number: counted === null ? undefined : Number(counted[1]),
     text: text.split("\n"),
     ...(count > 0 && {
       options: {
-        texts: options.slice(0, count).map((cell, index) => {
-          const { letter, rest } = lineOf(cell);
-          return letter === letterOf(index) ? rest : cell;
-        }),
+        texts: areLettered ? lines.map(({ rest }) => rest) : texts,
         isSmall: false,
       },
     }),
@@ -80,6 +83,10 @@ function blockOfRow(row: SheetRow): Block {
       .slice(named?.[1] === undefined ? 0 : named[0].length)
       .split("\n"),
   });
+  // A letter in one cell alone is an initial: `B. J. Habibie`.
+  return block.kind === "question" && !areLettered && lettered.length > 1
+    ? { ...block, lettered }
+    : block;
 }
 
 /** Whether `cell` names a column of explanations. */

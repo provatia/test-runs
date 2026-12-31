@@ -180,15 +180,15 @@ test("a submission and an end whose answers are lost are each carried out once",
   vi.useFakeTimers();
   const kernel = new ScriptedKernel();
   const controller = await kernel.open(storeForEnvironment("end-answer-lost"));
-  const lost = async (asked: Promise<void>) => {
+  const lost = async (asked: Promise<unknown>) => {
     await firstSnapshot(controller, (snapshot) => !snapshot.isConnected);
     kernel.dropsAcknowledgments = false;
     await pass(1000);
-    await asked;
+    return asked;
   };
   try {
     kernel.dropsAcknowledgments = true;
-    await lost(controller.submit());
+    expect(await lost(controller.submit())).toBe(true);
     expect(controller.snapshot.isConnected).toBe(true);
     kernel.dropsAcknowledgments = true;
     await lost(controller.end());
@@ -238,9 +238,35 @@ test("a submission whose answer is lost is not made again for a response given s
     kernel.dropsAcknowledgments = false;
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
     await pass(1000);
-    await submitting;
+    expect(await submitting).toBe(false);
     expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_C });
     expect(kernel.submissions.size).toBe(1);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Response given during a submission */
+test("a submission resolves with whether the response that stands is the one submitted, also where it was changed while the submission waited for the connection", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("submission-which"));
+  try {
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    expect(await controller.submit()).toBe(true);
+    const submitting = controller.submit();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+    expect(await submitting).toBe(false);
+
+    kernel.online = false;
+    const waiting = controller.submit();
+    await firstSnapshot(controller, (snapshot) => !snapshot.isConnected);
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    kernel.online = true;
+    controller.reconnect();
+    await pass(1000);
+    expect(await waiting).toBe(true);
+    expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_B });
   } finally {
     controller.close();
   }

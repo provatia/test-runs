@@ -3,6 +3,7 @@ import { css, html, nothing, type SVGTemplateResult } from "lit";
 import { UnloadableImageError } from "../errors.js";
 import { RenderingFailedEvent } from "../events.js";
 import { slottedCards } from "./exposed-choice.js";
+import { renderedImage } from "./declared-shape.js";
 import {
   GRAPHIC_STYLES,
   imageOf,
@@ -113,7 +114,7 @@ export abstract class GraphicInteraction extends InteractionElement {
     const image =
       this.image === undefined
         ? undefined
-        : this.context.renderElement(this.image);
+        : renderedImage(this.image, this.context);
     const slot = slotted(
       "div",
       "image",

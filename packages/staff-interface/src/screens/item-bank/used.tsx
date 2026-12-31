@@ -7,8 +7,8 @@
  * correction reaches" and "Change of what holds a question").
  */
 import type {
+  Content,
   ExaminationOfQuestion,
-  ListedContent,
   ReferringContent,
   Scope,
 } from "@provatia/platform-client";
@@ -30,10 +30,7 @@ import { shownMoment } from "../../time/shown.ts";
 import { AnnulmentButton } from "./annulment.tsx";
 
 /** Whether one of `versions` is earlier than the latest of `content`. */
-function isEarlier(
-  versions: readonly number[],
-  content: ListedContent,
-): boolean {
+function isEarlier(versions: readonly number[], content: Content): boolean {
   return versions.some((version) => version < content.version);
 }
 
@@ -52,7 +49,7 @@ function standing(
   language: Language,
 ): readonly string[] {
   if (state === "published" && Date.parse(opens) > Date.now()) {
-    return [words.opens(shownMoment(opens, language, false))];
+    return [words.opens(shownMoment(opens, language))];
   }
   return [
     ...(state === "published" ? [words.unclosed] : []),
@@ -74,7 +71,7 @@ function Examinations({
   content,
   scopes,
 }: {
-  readonly content: ListedContent;
+  readonly content: Content;
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const { used: words } = itemBankStrings.useStrings();
@@ -116,6 +113,8 @@ function Examinations({
         {(examination) => {
           const { id, title, versions, started, annulled } = examination;
           const isLatest = !isEarlier(versions, content);
+          const correction =
+            started === 0 ? words.useVersion(content.version) : words.rescore;
           return (
             <Row
               title={
@@ -138,10 +137,11 @@ function Examinations({
                       />
                     ) : null}
                     {isLatest ? null : (
-                      <ActionLink to={`/examinations/${id}/results/rescoring`}>
-                        {started === 0
-                          ? words.useVersion(content.version)
-                          : words.rescore}
+                      <ActionLink
+                        to={`/examinations/${id}/results/rescoring`}
+                        label={words.of(correction, title)}
+                      >
+                        {correction}
                       </ActionLink>
                     )}
                   </>
@@ -166,7 +166,7 @@ export function WhereUsed({
   content,
   scopes,
 }: {
-  readonly content: ListedContent;
+  readonly content: Content;
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const { used: words, itemBank } = itemBankStrings.useStrings();
@@ -207,6 +207,8 @@ export function WhereUsed({
         >
           {(holder) => {
             const sets = waitsFor(holder);
+            const change =
+              holder.kind === "test" ? words.changeTest : words.changeSet;
             return (
               <Row
                 title={
@@ -219,10 +221,9 @@ export function WhereUsed({
                     <ActionLink
                       to={`/item-bank/${holder.id}/revision`}
                       variant="text"
+                      label={words.of(change, holder.title)}
                     >
-                      {holder.kind === "test"
-                        ? words.changeTest
-                        : words.changeSet}
+                      {change}
                     </ActionLink>
                   ) : undefined
                 }

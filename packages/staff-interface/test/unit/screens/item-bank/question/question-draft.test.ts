@@ -702,22 +702,26 @@ test("what is played stands before the first gap of a bank and the first marked 
   expect(lacks({ ...gapped("typed"), text: text + audio })).toEqual([]);
 });
 
-test("a text marks 50 places at most", () => {
+/** platform/questions#Every word of a transcript to mark */
+test("a text has 50 gaps at most, or 300 words to mark", () => {
   const marking = (count: number, words: string) =>
     Array.from(
       { length: count },
       (_, index) => `<span id="w${String(index)}">${words}</span> `,
     ).join("");
-  const marked = { kind: "words", rightWords: ["w1"] } as const;
-  const crowded = ["crowded", "question-text"];
-  expect(lacks({ ...marked, text: `<p>${marking(50, "go")}</p>` })).toEqual([]);
-  expect(lacks({ ...marked, text: `<p>${marking(51, "go")}</p>` })).toEqual([
-    crowded,
-  ]);
+  const marked = (count: number) =>
+    lacks({
+      kind: "words",
+      rightWords: ["w1"],
+      text: `<p>${marking(count, "go")}</p>`,
+    });
+  expect(marked(300)).toEqual([]);
+  expect(marked(301)).toEqual([["manyWords", "question-text"]]);
   const gapped = (count: number) =>
     lacks({ kind: "gaps", text: `<p>Mars ${marking(count, "")}</p>` });
-  expect(gapped(50)).not.toContainEqual(crowded);
-  expect(gapped(51)).toContainEqual(crowded);
+  const tooMany = ["manyGaps", "question-text"];
+  expect(gapped(50)).not.toContainEqual(tooMany);
+  expect(gapped(51)).toContainEqual(tooMany);
 });
 
 test("a right answer and what tells how many to choose have 200 characters at most", () => {

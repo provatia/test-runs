@@ -7,7 +7,7 @@ Defines the candidate interface, the pages on which a candidate enters an access
 ## Requirements
 
 ### Requirement: Entry page
-The entry page SHALL take an access code, shown in the groups it is printed in, and SHALL enter with it as soon as it is whole, which it says beforehand, or when the candidate enters it by a control that the keyboard and assistive technology reach. It SHALL say, in the candidate's language, why a code is refused: that it is not known, when the examination opens, that no attempt is left, that staff ended the last or withdrew the entry, or where it was moved; and SHALL keep the code.
+The entry page SHALL take an access code, shown in groups as it is printed, and SHALL enter with it as soon as it is whole, which it says beforehand, or when the candidate enters it by a control that the keyboard and assistive technology reach. It SHALL say, in the candidate's language, why a code is refused: that it is not known, when the examination opens and in how long, that no attempt is left, that staff ended the last or withdrew the entry, or where it was moved; and SHALL keep the code.
 
 #### Scenario: Code that enters itself
 - **WHEN** a candidate types the 12 symbols of an access code in small letters, or pastes it with its hyphens
@@ -19,11 +19,15 @@ The entry page SHALL take an access code, shown in the groups it is printed in, 
 
 #### Scenario: Too early
 - **WHEN** a candidate enters a valid access code 20 minutes before the examination opens at 08:00
-- **THEN** the page says that their turn is from 08:00, in the candidate's time zone, and offers a control that tries the code again
+- **THEN** the page says that their turn is from 08:00, in the candidate's time zone, in 20 minutes, and offers a control that tries the code again
 
 #### Scenario: Code of a later session
 - **WHEN** a candidate of the room "Bandung 2", whose hours begin at 13:00, enters their access code at 08:00 of the same day
-- **THEN** the page says that their turn is from 13:00, in the room "Bandung 2", and offers a control that tries the code again
+- **THEN** the page says that their turn is from 13:00, in 5 hours, in the room "Bandung 2", and offers a control that tries the code again
+
+#### Scenario: Page left open until the turn
+- **WHEN** a candidate enters their access code at 05:25 for a turn from 07:00, and leaves the page open
+- **THEN** the page says that the turn begins in 1 hour 35 minutes, at 06:50 in 10 minutes, and at 07:00 now, without a screen reader saying it each time
 
 #### Scenario: Session moved while its candidates wait to start
 - **WHEN** the hours of the room "Bandung 2" are moved from 08:00 to 13:00 after a candidate of it was admitted, who then presses Start
@@ -39,7 +43,7 @@ The entry page SHALL take an access code, shown in the groups it is printed in, 
 
 #### Scenario: Moved to another examination
 - **WHEN** a candidate whose entry was moved to "TKA susulan" enters the access code of the entry moved
-- **THEN** the page says that they were moved to "TKA susulan", when it opens, and to ask whoever gave them the code for the new one
+- **THEN** the page says that they were moved to "TKA susulan", when and in how long it opens, and to ask whoever gave them the code for the new one
 
 ### Requirement: Access code in the address
 The entry page SHALL enter with the access code that the fragment of its address holds, as a printed QR code gives it, and SHALL take it out of the address. In a tab that holds an entry, the entry SHALL stay, and the code SHALL be sent nowhere.
@@ -107,6 +111,10 @@ The waiting page SHALL send a request that is not answered again after the pause
 #### Scenario: Page hidden while its candidate waits
 - **WHEN** the waiting request of a hidden page is not answered, or is answered without a change, and the candidate returns to the page 10 minutes later
 - **THEN** the page has sent no request meanwhile, and sends one as it is shown
+
+#### Scenario: Admitted while the phone was locked
+- **WHEN** an invigilator admits a candidate whose phone is locked, and the candidate unlocks it
+- **THEN** the page asks anew at once, whatever became of the request that waited, and shows Start
 
 ### Requirement: Start page
 When the entry is admitted with no open attempt, the candidate interface SHALL show the candidate's name and reference, the examination's title, and Start, and SHALL start the attempt only at the press. Pressed again before its answer, Start SHALL do nothing. The candidate interface SHALL show the attempt that a press began also where the answer to the press was lost.
@@ -307,6 +315,24 @@ The candidate interface SHALL present the attempt in the complete player of `spe
 - **WHEN** a candidate opens the review of a result, and the kernel refuses to open it
 - **THEN** the page shows the results again, and says that the answers could not be opened
 
+### Requirement: Gestures of the browser leave the attempt
+While an attempt is shown, the browser's Back, by its button or by a swipe from the edge of a phone, SHALL leave the candidate at the question on screen, with the tab and its entry token. A page pulled down at its top SHALL not load again.
+
+#### Scenario: Back during an attempt
+- **WHEN** a candidate at the second question swipes from the edge of an Android phone, whose tab was opened by the QR code of the slip
+- **THEN** the tab stays open and shows the second question, and does so again after another touch and another swipe
+
+#### Scenario: Page pulled down at its top
+- **WHEN** a candidate on a phone pulls down the top of a question while its recording plays
+- **THEN** the page is not loaded again, and the recording plays on
+
+### Requirement: No translation offered
+The page SHALL ask the browser to offer no translation of itself, which would change what a test of a language asks.
+
+#### Scenario: Test of English on a phone set to Indonesian
+- **WHEN** a candidate whose phone is set to Indonesian opens a passage in English in Chrome
+- **THEN** nothing is laid over the question that offers to translate it
+
 ### Requirement: Reload continues the attempt
 The candidate interface SHALL keep its entry token for the browser tab only, so that reloading the tab continues the attempt without an access code, and a new tab or a restarted browser asks for the access code. A browser gives the duplicate of a tab its entry token too, so that a tab SHALL take the attempt again only while it is shown, and a start page SHALL leave an attempt that it did not begin where it is.
 
@@ -357,7 +383,7 @@ Once its entry token has expired, 12 hours after its issue, the candidate interf
 - **THEN** the page asks for the access code again, as more than 12 hours have passed, and the access code opens the attempt with the responses given before
 
 ### Requirement: End of the attempt
-When the attempt is completed, the candidate interface SHALL say that every answer is saved only where the player reports that it is, and otherwise that those saved before the end are kept and one that had not arrived by then is not. Unless "Result at the end" applies, it SHALL say how the attempt ended, and SHALL say when only where the candidate ended it or its result says so. It SHALL discard its entry token once the page needs it no more.
+When the attempt is completed, the candidate interface SHALL say that every answer is saved only where the player reports that it is, and otherwise that those saved before the end are kept and one that had not arrived by then is not, and which question's last change that may be. Unless "Result at the end" applies, it SHALL say how the attempt ended, and SHALL say when only where the candidate ended it or its result says so. It SHALL discard its entry token once the page needs it no more.
 
 #### Scenario: Attempt ended by the candidate
 - **WHEN** a candidate ends an attempt at 09:42 on 16 January, of an examination that closes at 17:00, whose candidates read `score` and whose results are released by staff
@@ -374,6 +400,10 @@ When the attempt is completed, the candidate interface SHALL say that every answ
 #### Scenario: CAT engine that failed to the end
 - **WHEN** the CAT engine of the last section fails for 10 minutes, which ends the attempt
 - **THEN** the page says that a failure ended the examination early, and whom to ask what follows
+
+#### Scenario: Attempt that ends while its page is offline
+- **WHEN** a candidate without a connection changes the answer to question 1, their attempt ends meanwhile, and the connection returns
+- **THEN** the page says how the attempt ended, and that the last change to question 1 was not confirmed as saved, also above a result it shows, and the device no longer holds the answer
 
 #### Scenario: Attempt terminated by the close
 - **WHEN** an examination closes while a candidate's attempt is in progress
@@ -399,15 +429,23 @@ The candidate interface SHALL also say how an attempt ended that ended while the
 - **THEN** the page says that the time is up and that the responses saved are kept, and names no time as that of the end
 
 ### Requirement: What follows an attempt
-The end page SHALL name the examination and the candidate, and SHALL say when the attempt ended, where it showed the end; how the candidate learns what is not there yet, by the same access code or from the institution, as `candidates_read` decides; from when at the earliest, until the examination closes; and how many attempts are left and until when one may start, unless staff terminated the last.
+The end page SHALL name the examination and the candidate, and SHALL say when the attempt ended, where it showed the end; how the candidate learns what is not there yet, by the same access code or from the institution, as `candidates_read` decides; from when at the earliest, until the examination closes; and how many attempts are left and until when one may start, unless staff terminated the last. The hours SHALL be those that the examination has as the attempt ends.
 
 #### Scenario: Solutions after the close
 - **WHEN** a candidate reads the result released as their attempt ended, in an examination that shows the solutions at its close, on 16 January at 17:00
 - **THEN** the page says that the same access code shows the solutions from then
 
+#### Scenario: Close brought forward during the attempt
+- **WHEN** staff move the end of an examination from 17:00 to 15:00 while a candidate takes the first of 2 attempts, and the candidate ends it at 14:00
+- **THEN** the page says that the next attempt starts by 15:00
+
 #### Scenario: Attempts left
 - **WHEN** a candidate ends the first of 2 attempts, in an examination whose `closes_at` is 22 January at 17:00
 - **THEN** the page says that one attempt is left, to be started by then with the same access code
+
+#### Scenario: Examination closed before its hour
+- **WHEN** a candidate has ended an attempt, an administrator closes the examination 3 hours before its `closes_at`, and the candidate enters the access code again before the release
+- **THEN** the page says that the same access code shows the result once it is released, and names no hour
 
 ### Requirement: Result at the end
 Where the examination's candidates may cancel a result, the end page SHALL first offer the choice of "Choosing to keep or cancel a result". Where the entry's result is released at completion, the end page SHALL then show the result as "Released result" does, in place of how the attempt ended. Where either is not answered for, the page SHALL say that it could not be loaded, SHALL keep the entry token, and SHALL offer a control that tries again.
@@ -421,15 +459,44 @@ Where the examination's candidates may cancel a result, the end page SHALL first
 - **THEN** the page says that it could not be loaded, and then offers the result to keep or cancel
 
 ### Requirement: Choosing to keep or cancel a result
-Where the examination's candidates may cancel a result, the end page SHALL show the outcomes of `specs/platform/results-release` "Cancelling a result", with their labels and maxima, and the controls Keep the result and Cancel the result. Cancelling SHALL be confirmed in a second step that says that a cancelled result is never released and that the choice cannot be undone. After the choice the page SHALL say which was made, and show the result where it is kept and released at completion.
+Where candidates may cancel a result, the end page SHALL show the outcomes of `specs/platform/results-release` "Cancelling a result", with labels and maxima, and a control for either. It SHALL say until when they can choose, and that a result not chosen is kept. A second step, which says that a cancelled result is not released and that only a later correction of the score lets them undo it, SHALL confirm a cancel. Then it SHALL say what became of the result, and show one kept and released.
 
 #### Scenario: Result cancelled
 - **WHEN** a candidate of the reference simulation of TOEFL iBT reads `READING` 4.5 and `LISTENING` 5.0 at the end, presses Cancel the result, and confirms
 - **THEN** the page says that the result is cancelled and will not be released, and shows no outcome
 
+#### Scenario: Cancel after the close
+- **WHEN** a candidate presses Cancel the result and confirms, and the examination has closed while the page stood open
+- **THEN** the page says that the result was not cancelled, as the examination has closed, and is kept
+
 #### Scenario: Cancel not confirmed
 - **WHEN** a candidate presses Cancel the result and then goes back from the confirmation
 - **THEN** the result is neither kept nor cancelled, and both controls are offered again
+
+### Requirement: Choice while scores are given again
+While the examination is rescored (`specs/platform/rescoring` "Results while a rescoring goes on"), the end page SHALL say that the scores are being computed again, and SHALL show no value and neither control of "Choosing to keep or cancel a result". Once the new scores are there it SHALL show them with both controls, without a press. Of a choice refused meanwhile it SHALL say that it was not saved since the scores were computed again, and SHALL NOT say that the result changed.
+
+#### Scenario: Cancel confirmed as a rescoring begins
+- **WHEN** a candidate reads a result of 412 of 550, an administrator rescores the examination with a corrected answer key that gives the candidate 5 points more, and the candidate confirms Cancel the result
+- **THEN** the page says that the scores are being computed again, and then shows 417 of 550 with both controls and says that the choice was not saved, and the result is not cancelled
+
+#### Scenario: Rescoring that leaves a score alone
+- **WHEN** a candidate reads a result of 412 of 550, and confirms Cancel the result while the examination is rescored with a corrected answer key that gives them nothing more
+- **THEN** the page then shows 412 of 550 with both controls, and says that the choice was not saved since the scores were computed again
+
+### Requirement: Cancelled result offered again
+Where a cancelled result may be kept after all (`specs/platform/results-release` "Cancelled result kept after all"), the page of the access code SHALL offer it as "Choosing to keep or cancel a result" does, before any released result, and SHALL say that the candidate cancelled it, that its scores were computed again and changed since, and that it stays cancelled unless they keep it, now or later with the same code.
+
+#### Scenario: Cancelled result whose score a rescoring corrected
+- **WHEN** a candidate who cancelled a result of 412 of 550 enters the access code after a rescoring that gives them 5 points more, and presses Keep the result
+- **THEN** the page says so and shows 417 of 550 with both controls, and then says that they kept the result, or shows it where it is released
+
+### Requirement: Choice on a result that has changed
+Where a choice is refused since the result holds other outcomes than those shown (`specs/platform/results-release` "Choice made on the result as it was read"), the end page SHALL show the result as it is by then with both controls, and SHALL say that it changed after the candidate read it and that the choice was not saved.
+
+#### Scenario: Score corrected while the page is open
+- **WHEN** a candidate reads 412 of 550 at the end of an attempt, a rescoring that gives them 5 points more begins and ends while the page stays open, and they confirm Cancel the result
+- **THEN** the page shows 417 of 550 with both controls and says that the choice was not saved, and the result is not cancelled
 
 ### Requirement: Result of a section cut short
 Beside a result of which a failure of a CAT engine cut a section short, the candidate interface SHALL say that a part of the examination ended early because of a failure, and whom to ask what that means for the result.
@@ -439,7 +506,7 @@ Beside a result of which a failure of a CAT engine cut a section short, the cand
 - **THEN** the page shows the score, and beside it that a part of the examination ended early because of a failure
 
 ### Requirement: Released result
-For an access code of a released entry, whose candidates read anything but `nothing`, the candidate interface SHALL show what `specs/platform/results-release` "What a candidate reads" gives, with the candidate's name: each outcome with its label, value, and declared maximum, and the rank and number ranked where given (`specs/platform/ranks`). It SHALL say that a result awaiting a mark may still change, and offer the review the examination allows, in the player.
+For an access code of a released entry, whose candidates read anything but `nothing`, the candidate interface SHALL show what `specs/platform/results-release` "What a candidate reads" gives, with the candidate's name: each outcome with its label, value, and declared maximum, and the rank and number ranked where given (`specs/platform/ranks`). It SHALL offer the review the examination allows, in the player.
 
 #### Scenario: Result with a review of responses
 - **WHEN** a candidate whose result of 32 of 40 is released, in an examination whose candidates read `score_and_responses`, enters the access code
@@ -448,10 +515,6 @@ For an access code of a released entry, whose candidates read anything but `noth
 #### Scenario: Section scores and rank
 - **WHEN** a candidate whose result holds 412 of 550 in all and three section scores, ranked 2 of 119, enters the access code after the close of an examination whose candidates read their rank
 - **THEN** the page shows the total first, then the three section scores, each with its label, and says that the candidate is 2 of 119
-
-#### Scenario: Result awaiting a mark
-- **WHEN** a candidate whose result was released at completion while their essay awaits a mark enters the access code
-- **THEN** the page shows the outcomes, says of the total, which counts the essay, that it awaits a mark, and says that the result may still change
 
 #### Scenario: Result not released
 - **WHEN** a candidate enters the access code of an unreleased entry after the examination closed
@@ -480,11 +543,30 @@ Before the close, the candidate interface SHALL show a rank as the one so far, w
 - **THEN** the page says that their rank is still to come, and then shows it without a press
 
 ### Requirement: Outcomes without a value
-The candidate interface SHALL show no outcome that `specs/platform/results-release` "Scores without a value" leaves out, such as the score of a part the candidate was not presented, and SHALL show one that rests on a score still awaited by its label, with the words that it awaits a mark in the place of its value and maximum.
+The candidate interface SHALL show no outcome that `specs/platform/results-release` "Scores without a value" leaves out, such as the score of a part the candidate was not presented. One that rests on a score still awaited it SHALL show by its label, with what it awaits, a mark, a score, or its computation, in the place of its value and maximum. It SHALL say of a result awaiting a mark or a score that it may still change, and of one awaiting cohort scores that the same code shows them later.
+
+#### Scenario: Result awaiting a mark
+- **WHEN** a candidate whose result was released at completion while their essay awaits a mark enters the access code
+- **THEN** the page shows the outcomes, says of the total, which counts the essay, that it awaits a mark, and says that the result may still change
+
+#### Scenario: Interview still to come
+- **WHEN** a candidate whose result was released at completion, with every answer marked, enters the access code before their interview is held, whose score the total adds
+- **THEN** the page says of the interview and of the total that they are still to come, and that the result may still change, and speaks of no answer to be marked
+
+#### Scenario: Scores computed again
+- **WHEN** a key is corrected after the release of a tryout with standardised scores, and a candidate enters the access code before these are computed again
+- **THEN** the page says of the total, which rests on them, that it is being computed, and that the same code shows it later
 
 #### Scenario: Score of a part not taken
 - **WHEN** a candidate who took Listening and Reading of TOEIC, and not Speaking and Writing, enters the access code of their final result
 - **THEN** the page shows the total, Listening, and Reading, and no row of Speaking or Writing
+
+### Requirement: Result without a score
+The candidate interface SHALL show an outcome whose value is NULL by its label with "No score", and SHALL say that no score could be computed from the answers and whom to ask.
+
+#### Scenario: Result without a score
+- **WHEN** a candidate whose ability a CAT engine never sent, and staff went without, enters the access code after the release
+- **THEN** the page says "No score" beside each label, and that no score could be computed from the answers, and names no rank
 
 ### Requirement: Comments of markers on the result page
 A result SHALL show each comment that `specs/platform/results-release` "Comment of a marker" gives, under the number of its question where it has one, as the plain text the marker wrote, with its line breaks, and SHALL say of one whose score was corrected that it was written before.
@@ -663,7 +745,7 @@ The pages of the candidate interface SHALL be served with a content security pol
 - **THEN** the browser refuses to show it
 
 ### Requirement: Microphone of the candidate pages
-The pages of the candidate interface SHALL be served with a permissions policy that allows the camera to no origin, and the microphone to the page's own origin and to the frames it delegates the microphone to, and to no other origin, so that only the start page, for "Device check before Start", and the frame of the recording interaction, to which `specs/player/rendering` "Microphone for the recording interaction alone" delegates it, can ask for it.
+The pages of the candidate interface SHALL be served with a permissions policy that allows the camera to no origin, and the microphone to the page's own origin and to no other, so that only the start page, for "Device check before Start", and the recording interaction, by `specs/player/rendering` "Microphone for the recording interaction alone", ask for it.
 
 #### Scenario: Recording interaction
 - **WHEN** an admitted candidate reaches a recording interaction

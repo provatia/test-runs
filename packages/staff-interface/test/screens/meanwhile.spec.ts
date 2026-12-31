@@ -720,11 +720,18 @@ test.describe("the screen is left half-way", () => {
     await expect(toastOf(page)).toContainText(incidents.recorded);
     await expect(note).toHaveValue("");
 
-    await leave(
+    const reason = await leave(
       `/examinations/${id}/results/${attempt}/${scored}`,
       resultWords.reason,
       "Appeal upheld",
     );
+    await page
+      .getByRole("textbox", { name: resultWords.correctedValue })
+      .fill("3");
+    await page.getByRole("button", { name: resultWords.correct }).click();
+    await expect(toastOf(page)).toContainText(resultWords.corrected);
+    await page.goBack();
+    await expect(reason).toHaveValue("");
   });
 
   /** platform/staff-interface/actions#Signing out with something half entered */

@@ -138,8 +138,8 @@ fn reported(problems: &[String], last: &str) -> ExitCode {
 
 /// The problems of the reference simulation of `programme`, below `root`:
 /// each maximum that its questions do not give, each score that the format
-/// sheet does not account for or that no script shows to move, and each that
-/// it does not call an estimate.
+/// sheet does not account for or that no script shows to move, and each part
+/// whose time limit no script reads.
 ///
 /// # Errors
 ///
@@ -155,15 +155,12 @@ fn simulation_problems(root: &Path, programme: &Programme) -> Result<Vec<String>
             )?)?)
         })
         .map_err(|error| format!("{path}: {error}"))?;
-    let scripts = scripts::read(root, programme)?.into_values();
+    let scripts: Vec<_> = scripts::read(root, programme)?.into_values().collect();
     let mut problems = maxima::problems(&path, sheet)?;
     problems.extend(reported::problems(&path, sheet, &test));
-    problems.extend(estimates::problems(&path, sheet));
-    problems.extend(shown_scores::problems(
-        &programme.path(scripts::RUNS),
-        &test,
-        &scripts.collect::<Vec<_>>(),
-    ));
+    let runs = programme.path(scripts::RUNS);
+    problems.extend(shown_scores::problems(&runs, &test, &scripts));
+    problems.extend(shown_scores::unread_limits(&runs, sheet, &scripts));
     Ok(problems)
 }
 

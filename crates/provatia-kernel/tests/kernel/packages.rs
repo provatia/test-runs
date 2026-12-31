@@ -14,13 +14,11 @@ use tokio::sync::Notify;
 
 use crate::support::adaptive::{adaptive_package, adaptive_section};
 use crate::support::documents::{
-    IMAGE, ITEM_TYPE, MOONS, STIMULUS_TYPE, TEST_TYPE, half_credit, item, item_of, item_ref,
-    keyed_item, moons, package, package_with_parts, processed_item_package, section, section_ref,
-    stimulus, test,
+    IMAGE, ITEM_TYPE, STIMULUS_TYPE, TEST_TYPE, item, item_of, item_ref, keyed_item, package,
+    processed_item_package, section, section_ref, stimulus, test,
 };
 use crate::support::{
-    BACKENDS, Backend, CandidateAttempt, Checked, Installation, Tenant, TenantClient, lock_table,
-    poll,
+    BACKENDS, Backend, Checked, Installation, Tenant, TenantClient, lock_table, poll,
 };
 
 /// The text of the planets package's file at `path`.
@@ -444,52 +442,6 @@ async fn a_package_refused_for_more_problems_than_listed_states_how_many_more() 
     assert_eq!(tenant.client.content().await, json!({ "data": [] }));
 }
 
-/// kernel/content-repository#Re-importing a revised package
-#[tokio::test]
-async fn reimporting_a_revised_package_adds_a_version_to_each_document() {
-    let tenant = content_tenant().await;
-    let client = &tenant.client;
-    let first = client
-        .import(&provatia_service_testing::content::files())
-        .await
-        .json();
-    let files = provatia_service_testing::content::edited(
-        "items/item-2.xml",
-        "title=",
-        r#"data-revised="1" title="#,
-    );
-    let response = client.import(&files).await;
-    assert_eq!(response.status, StatusCode::CREATED, "{}", response.text());
-    let second = response.json();
-    for kind in ["items", "tests"] {
-        let objects = |import: &Value| -> Vec<Value> {
-            import[kind]
-                .as_array()
-                .expect("the import lists its documents")
-                .iter()
-                .map(|object| json!([object["id"], object["version"], object["root"]]))
-                .collect()
-        };
-        let (before, after) = (objects(&first), objects(&second));
-        assert_eq!(before.len(), after.len(), "{kind}");
-        for (before, after) in before.iter().zip(&after) {
-            assert_eq!(before[0], after[0], "{kind}: the same content object");
-            assert_eq!((&before[1], &after[1]), (&json!(1), &json!(2)), "{kind}");
-            assert_eq!(
-                after[2], second["root"],
-                "{kind}: the new version is in the new root"
-            );
-        }
-    }
-    let pinned: Vec<&Value> = second["tests"][0]["items"]
-        .as_array()
-        .expect("the test lists what it pins")
-        .iter()
-        .map(|pinned| &pinned["version"])
-        .collect();
-    assert_eq!(pinned, [&json!(2), &json!(2), &json!(2)]);
-}
-
 /// kernel/content-repository#Two packages sharing an item identifier
 #[tokio::test]
 async fn a_second_package_with_an_item_identifier_in_use_adds_a_version_in_its_own_root() {
@@ -803,8 +755,11 @@ async fn two_imports_of_the_same_items_in_contrary_order_are_both_stored() {
     let (client, database) = (&tenant.client, tenant.database());
     let second = tenant.serve_again().await;
     let through = TenantClient::new(second.url(), client.credential().to_owned()).await;
-    let [there, back] = [["earth", "mars", "venus"], ["venus", "mars", "earth"]].map(|names| {
-        let items = names.map(|name| item(name, name, None));
+    let there = ["earth", "mars", "venus"];
+    let back = ["venus", "mars", "earth"];
+    let packages = [("First", there), ("Second", there), ("Third", back)];
+    let [first, there, back] = packages.map(|(title, names)| {
+        let items = names.map(|name| item(name, title, None));
         let paths = (1..).map(|number| format!("{number}.xml"));
         let items: Vec<_> = paths
             .zip(items)
@@ -812,7 +767,7 @@ async fn two_imports_of_the_same_items_in_contrary_order_are_both_stored() {
             .collect();
         package(&items)
     });
-    let stored = client.import(&there).await;
+    let stored = client.import(&first).await;
     assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
 
     // Each import comes to the item in the middle, whichever it took first.
@@ -875,70 +830,6 @@ async fn an_import_and_a_document_are_stored_though_their_clients_leave() {
         assert_eq!(repeated.status, StatusCode::CREATED, "{}", repeated.text());
     }
     assert_eq!(client.content().await, stored, "the repeats store nothing");
-}
-
-/// kernel/content-repository#Package with a template and a fragment
-#[tokio::test]
-async fn an_item_is_stored_as_the_package_holds_it_and_read_with_its_fragment_and_template() {
-    let files = package_with_parts();
-    let attempt = CandidateAttempt::start_of_package(&files).await;
-    let client = &attempt.tenant.client;
-
-    let listed: Vec<Value> = client.get("/v1/content").await.json()["data"]
-        .as_array()
-        .expect("a page has data")
-        .iter()
-        .map(|object| object["kind"].clone())
-        .collect();
-    assert_eq!(
-        listed,
-        [json!("item"), json!("test")],
-        "no content object for the parts"
-    );
-    let listed = client.get("/v1/content?kind=item").await.json()["data"][0].clone();
-    let id = listed["id"].as_str().expect("the item has an identifier");
-    let item = client.get(&format!("/v1/content/{id}")).await.json();
-    let root = item["root"].as_str().expect("the item has a root");
-    let packaged = |path: &str| {
-        files
-            .iter()
-            .find(|(name, _)| name == path)
-            .map(|(_, bytes)| bytes.clone())
-            .expect("the package holds the file")
-    };
-    let stored = client.get(&format!("/v1/content/{id}/versions/1")).await;
-    assert_eq!(
-        stored.body(),
-        packaged("items/half.xml"),
-        "stored byte for byte"
-    );
-    for (path, text) in [
-        ("fragments/moons.xml", moons()),
-        ("rptemplates/half-credit.xml", half_credit()),
-    ] {
-        let part = client.root_file(root, path).await;
-        assert_eq!(
-            (part.status, part.content_type(), part.text()),
-            (StatusCode::OK, "application/xml", text.as_str()),
-            "{path} is a part of the root"
-        );
-    }
-
-    let view = attempt.item().await.json();
-    let markup = view["markup"].as_str().expect("the view holds the markup");
-    assert!(markup.contains(MOONS), "{markup}");
-    attempt.save("I1", "save-1", 0, "ChoiceA").await;
-    attempt.submit("I1", 1).await;
-    attempt.end().await;
-    let result = client
-        .get(&format!("/v1/attempts/{}/result", attempt.id))
-        .await
-        .json();
-    assert_eq!(
-        result["items"][0]["outcomes"],
-        json!({ "SCORE": { "base": { "float": 0.5 } } }),
-        "the template scores a wrong answer half"
-    );
 }
 
 /// The problem of an import of `files` that `client` refuses as invalid
@@ -1081,7 +972,7 @@ async fn a_package_whose_item_shows_a_document_as_an_asset_is_refused() {
         json!({
             "file": "items/q1.xml",
             "detail": format!(
-                "{name} names a document, a part, or the manifest of the package, which is no asset"
+                "{name} names a document or the manifest of the package, which is no asset"
             ),
         })
     });

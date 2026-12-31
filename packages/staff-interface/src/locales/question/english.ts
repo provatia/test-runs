@@ -364,7 +364,8 @@ export const ENGLISH = {
     long: "a shorter text",
     playedTwice: "one place for each sound and video",
     playedLate: "the sounds and videos before what is marked",
-    crowded: "fewer gaps or marked words",
+    manyGaps: "fewer gaps",
+    manyWords: "fewer marked words",
     transcript: "what is heard",
     captions: "the captions of a video",
     help: "what stands for words that have help",
@@ -416,7 +417,8 @@ export const ENGLISH = {
     long: "Write at most 200 characters.",
     playedTwice: "This sound or video is there already. Delete it here.",
     playedLate: "Put each sound and video before the first gap or marked word.",
-    crowded: "Mark at most 50 places in the text.",
+    manyGaps: "Make at most 50 gaps in the text.",
+    manyWords: "Mark at most 300 words in the text.",
     transcript:
       "Write what is heard, or say that the question tests listening.",
     captions: "Choose captions, or say that nothing is said in it.",
@@ -481,7 +483,7 @@ export const ENGLISH = {
   preview: "Preview",
   previewPurpose: "This is what candidates will see.",
   back: "Back to the question",
-  notWhole: "The question is not whole yet. Go back to it, and finish it.",
+  notWhole: "There is no finished question here to preview. Go back to it.",
   paste: {
     title: "Paste questions",
     about: (passage: string) =>
@@ -541,6 +543,7 @@ export const ENGLISH = {
     isRepeated: "Stands more than once in the text, and is saved once",
     noAnswer: "No answer line",
     unclearAnswer: (stated: string) => `Answer not clear: ${stated}`,
+    haveLetterTwice: (letters: string) => `${letters} have their letter twice`,
     optionPoints: (given: string) => `Points: ${given}`,
     lacksPoints: (letter: string) => `No points for ${letter}`,
     pointsFor: (letter: string) => `Points for ${letter}`,

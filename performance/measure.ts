@@ -92,12 +92,7 @@ function processor(): string {
   const described = execFileSync("lscpu", { encoding: "utf8" });
   return /^Model name:\s*(.+)$/m.exec(described)?.[1] ?? model;
 }
-const revision = execFileSync(
-  "git",
-  ["describe", "--always", "--dirty", "--exclude=*"],
-  { encoding: "utf8" },
-).trim();
-const condition = `${new Date().toISOString().slice(0, 10)}, ${revision}, ${processor()}`;
+const condition = `${new Date().toISOString().slice(0, 10)}, ${processor()}`;
 await build();
 for (const [name, check] of checks) {
   console.log(`\n${name}`);

@@ -3,7 +3,7 @@ import { markedPlacesOf, playsAfterPlace } from "../words.ts";
 import {
   type Asked,
   type Fault,
-  MAX_PLACES,
+  MAX_WORDS_TO_MARK,
   type Place,
   pointsForOf,
   type Stated,
@@ -25,8 +25,8 @@ export function wordsFaults(asked: Asked, place: Place): readonly Fault[] {
     return [{ kind: "marks", at: place("text") }];
   }
   return [
-    ...(marked.length > MAX_PLACES
-      ? [{ kind: "crowded", at: place("text") } as const]
+    ...(marked.length > MAX_WORDS_TO_MARK
+      ? [{ kind: "manyWords", at: place("text") } as const]
       : []),
     ...(playsAfterPlace(asked.text)
       ? [{ kind: "playedLate", at: place("text") } as const]

@@ -30,7 +30,8 @@
     }
   },
   "edition": {
-    "edition": "Tahun Anggaran 2026, from Keputusan Menteri PANRB Nomor 674 Tahun 2026, with the psychological test that BPKP adds",
+    "id": "SKB CPNS Tahun Anggaran 2026, menurut Keputusan Menteri PANRB Nomor 674 Tahun 2026, dengan psikotes yang ditambahkan BPKP",
+    "en": "SKB CPNS of the budget year 2026, from Keputusan Menteri PANRB Nomor 674 Tahun 2026, with the psychological test that BPKP adds",
     "cites": [
       { "document": "K674", "at": "Lampiran I huruf G, p. 20" },
       { "document": "BPKP", "at": "p. 4, angka 2 huruf c" }
@@ -142,7 +143,7 @@
       "read": [
         {
           "outcome": "NILAI_AKHIR",
-          "label": "Nilai akhir (jika ada psikotes: perkiraan simulasi, simulation estimate)"
+          "label": "Nilai akhir"
         }
       ],
       "cites": [
@@ -222,6 +223,17 @@
                   "document": "K674",
                   "at": "Lampiran I huruf G angka 4, p. 20",
                   "quote": "a. 80 (delapan puluh) butir soal untuk Jabatan dengan materi SKB dominan memuat operasi perhitungan"
+                }
+              ]
+            },
+            {
+              "id": "Pelamar dari seleksi KDKMP dan KNMP dengan nilai Tes Potensi Kognitif paling rendah 120 mendapat tambahan 10% dari nilai maksimal SKB. Di sini tambahan itu tidak dihitung.",
+              "en": "Applicants from the selection of KDKMP and KNMP with at least 120 in Tes Potensi Kognitif are given another 10% of the greatest score of SKB. It is not added here.",
+              "cites": [
+                {
+                  "document": "K674",
+                  "at": "Lampiran I huruf G angka 6 and 7, p. 20",
+                  "quote": "diberikan penambahan nilai sebesar 10% dari nilai maksimal SKB"
                 }
               ]
             },

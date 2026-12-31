@@ -1,6 +1,7 @@
 //! Reading the JSON of the sheets: the place of what it holds and may not,
 //! and what each value rests on.
 
+use std::fmt::{self, Display, Formatter};
 use std::ops::{Deref, DerefMut};
 
 use serde::de::{DeserializeOwned, Error, Unexpected};
@@ -37,10 +38,10 @@ pub(crate) struct Grounds {
     /// What a reader needs beside it, such as another document of the owner
     /// that disagrees with it.
     note: Option<String>,
-    /// The numbers of the value that a candidate is told, and that neither a
+    /// What a candidate is told of the value as it stands, and neither a
     /// quote nor the note holds.
     #[serde(skip)]
-    pub(crate) unquoted: Vec<f64>,
+    pub(crate) unquoted: Vec<String>,
 }
 
 /// Why a value is one that its owner keeps to itself.
@@ -76,10 +77,11 @@ impl Grounds {
         let taken = names.iter().filter_map(|name| members.remove_entry(*name));
         let mut grounds: Self = read(taken.collect())?;
         if grounds.placeholder.is_none() {
-            let held = grounds.numbers();
+            let quotes = grounds.cites.iter().filter_map(|of| of.quote.as_ref());
+            let texts: Vec<&String> = quotes.chain(&grounds.note).collect();
             let told = told(members).into_iter();
-            let unquoted = told.filter(|(_, forms)| !forms.iter().any(|of| held.contains(of)));
-            grounds.unquoted = unquoted.map(|(number, _)| number).collect();
+            let unquoted = told.filter(|told| !texts.iter().any(|text| told.stands_in(text)));
+            grounds.unquoted = unquoted.map(|told| told.to_string()).collect();
         }
         match (&grounds.placeholder, grounds.cites.is_empty()) {
             (None, true) => Err("cites no document, and is no placeholder".to_owned()),
@@ -94,49 +96,115 @@ impl Grounds {
         let sought = self.placeholder.iter().flat_map(|of| &of.sought);
         cited.chain(sought).chain(&self.unsaid)
     }
+}
 
-    /// The numbers that its quotes and its note write in digits, each with a
-    /// comma, and with a point, as what parts thousands.
-    fn numbers(&self) -> Vec<f64> {
-        let quotes = self.cites.iter().filter_map(|of| of.quote.as_ref());
-        let is_other = |of: char| !of.is_ascii_digit() && of != '.' && of != ',';
-        let numbers = quotes
-            .chain(&self.note)
-            .flat_map(|text| text.split(is_other));
-        let numbers = numbers.map(|digits| digits.trim_matches(['.', ',']));
-        let read = numbers.flat_map(|digits| {
-            let continental = digits.replace('.', "").replace(',', ".");
-            [digits.replace(',', ""), continental]
-        });
-        read.filter_map(|digits| digits.parse().ok()).collect()
+/// What a candidate is told of a value as it stands there.
+enum Told {
+    /// An end of a scale, the least score of a pass, or a number of a table.
+    Number(f64),
+    Seconds(f64),
+    LeastWords(f64),
+    /// The name of a level in a table.
+    Name(String),
+}
+
+impl Told {
+    /// Whether `text`, a quote or a note, holds it: a time and the least words
+    /// of a text by their unit, a time in minutes or hours too, and a name by
+    /// its whole words.
+    fn stands_in(&self, text: &str) -> bool {
+        const TIMES: [(&str, f64); 6] = [
+            ("sec", 1.0),
+            ("detik", 1.0),
+            ("min", 60.0),
+            ("menit", 60.0),
+            ("hour", 3600.0),
+            ("jam", 3600.0),
+        ];
+        const WORDS: [(&str, f64); 2] = [("word", 1.0), ("kata", 1.0)];
+        let with_unit = |units: &[(&str, f64)], told: &f64| {
+            let numbers = numbers(text).into_iter().flat_map(|(number, unit)| {
+                let unit = unit.to_lowercase();
+                let units = units.iter().filter(move |(name, _)| unit.starts_with(name));
+                units.map(move |(_, part)| number * part)
+            });
+            numbers.collect::<Vec<_>>().contains(told)
+        };
+        match self {
+            Self::Number(told) => with_unit(&[("", 1.0)], told),
+            Self::Seconds(told) => with_unit(&TIMES, told),
+            Self::LeastWords(told) => with_unit(&WORDS, told),
+            Self::Name(name) => text.match_indices(name.as_str()).any(|(at, _)| {
+                let ends = |of: Option<char>| !of.is_some_and(char::is_alphanumeric);
+                ends(text[..at].chars().next_back()) && ends(text[at + name.len()..].chars().next())
+            }),
+        }
     }
 }
 
-/// The numbers of a value of `members` that a candidate is told as they
-/// stand, but for 0: its seconds, the least words of a text, the numbers of a
-/// scale, the least score of a pass, and each number of a table. Each has the forms in which its owner
-/// may write it, a time in minutes and hours too.
-fn told(members: &Map<String, Value>) -> Vec<(f64, Vec<f64>)> {
+impl Display for Told {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Number(number) => write!(formatter, "{number}"),
+            Self::Seconds(number) => write!(formatter, "the time of {number} seconds"),
+            Self::LeastWords(number) => write!(formatter, "the least of {number} words"),
+            Self::Name(name) => write!(formatter, "\"{name}\""),
+        }
+    }
+}
+
+/// The numbers that `text` writes in digits, each with a comma, and with a
+/// point, as what parts thousands, and each with the word after it, past the
+/// end of a range and what stands in parentheses, as in `23–30 (thirty) min`.
+fn numbers(text: &str) -> Vec<(f64, &str)> {
+    let mut numbers = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(|of: char| of.is_ascii_digit()) {
+        let is_other = |of: char| !of.is_ascii_digit() && of != '.' && of != ',';
+        let number = &rest[at..];
+        let (digits, after) = number.split_at(number.find(is_other).unwrap_or(number.len()));
+        let digits = digits.trim_end_matches(['.', ',']);
+        let is_range =
+            |of: char| of.is_ascii_digit() || of.is_whitespace() || of == '-' || of == '–';
+        let unit = after.trim_start_matches(is_range);
+        let beyond = unit.strip_prefix('(').and_then(|of| of.split_once(')'));
+        let unit = beyond.map_or(unit, |(_, unit)| unit.trim_start());
+        let continental = digits.replace('.', "").replace(',', ".");
+        let read = [digits.replace(',', ""), continental].into_iter();
+        numbers.extend(read.filter_map(|digits| Some((digits.parse().ok()?, unit))));
+        rest = after;
+    }
+    numbers
+}
+
+/// What a candidate is told of a value of `members`, but for 0.
+fn told(members: &Map<String, Value>) -> Vec<Told> {
     let mut names = members.keys();
     let is_range = names.all(|name| ["minimum", "maximum", "unanswered"].contains(&name.as_str()));
+    let number = |value: &Value, told: fn(f64) -> Told| {
+        let number = value.as_f64().filter(|number| *number != 0.0);
+        number.map(told)
+    };
+    let cell = |value: &Value| match value {
+        Value::String(name) => Some(Told::Name(name.clone())),
+        value => number(value, Told::Number),
+    };
     let told = members
         .iter()
         .flat_map(|(name, value)| match name.as_str() {
-            "minimum" | "maximum" | "unanswered" if is_range => vec![(value.as_f64(), 1.0)],
+            "minimum" | "maximum" | "unanswered" if is_range => vec![number(value, Told::Number)],
             "seconds" | "preparationSeconds" | "responseSeconds" | "silentSeconds" => {
-                vec![(value.as_f64(), 60.0)]
+                vec![number(value, Told::Seconds)]
             }
-            "leastWords" => vec![(value.as_f64(), 1.0)],
+            "leastWords" => vec![number(value, Told::LeastWords)],
             "table" => {
                 let rows = value.as_array().into_iter().flatten();
-                let numbers = rows.flat_map(|row| [row[0].as_f64(), row[1].as_f64()]);
-                numbers.map(|number| (number, 1.0)).collect()
+                let cells = rows.flat_map(|row| row.as_array().into_iter().flatten());
+                cells.map(cell).collect()
             }
             _ => Vec::new(),
         });
-    let told = told.filter_map(|(number, part)| Some((number.filter(|of| *of != 0.0)?, part)));
-    told.map(|(number, part)| (number, vec![number, number / part, number / part / part]))
-        .collect()
+    told.flatten().collect()
 }
 
 impl<'de, T: DeserializeOwned> Deserialize<'de> for Cited<T> {

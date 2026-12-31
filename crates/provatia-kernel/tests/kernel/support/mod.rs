@@ -52,6 +52,21 @@ pub(crate) const POLL_DEADLINE: Duration = Duration::from_secs(30);
 /// PostgreSQL's log more than once, stays well within it.
 pub(crate) const WAIT_SECONDS: u64 = 55;
 
+/// Lets `by` pass at once by the clock of `database`, as
+/// [`provatia_service_testing::pass_time`] does, with an instance serving all
+/// along: its last note that it serves moves with the clock. Without that, the
+/// time that passes is an outage.
+pub(crate) async fn pass_time(database: &PgPool, by: Duration) {
+    let mut passing = database.begin().await.expect("a transaction begins");
+    sqlx::query("UPDATE serving SET serves_until = serves_until + $1")
+        .bind(by)
+        .execute(&mut *passing)
+        .await
+        .expect("the instance has noted that it serves");
+    provatia_service_testing::pass_time(&mut *passing, by).await;
+    passing.commit().await.expect("the time passes");
+}
+
 /// What `waiting` answers, one or more requests that wait for
 /// [`WAIT_SECONDS`], which a change is to end sooner.
 pub(crate) async fn woken<T>(waiting: impl Future<Output = T>) -> T {

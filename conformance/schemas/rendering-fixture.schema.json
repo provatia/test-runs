@@ -11,38 +11,38 @@
       "minLength": 1
     },
     "features": {
-      "$ref": "fixture-definitions.schema.json#/$defs/features"
+      "type": "array"
     },
     "sources": {
-      "$ref": "fixture-definitions.schema.json#/$defs/sources"
+      "type": "array"
     },
     "interpretations": {
-      "$ref": "fixture-definitions.schema.json#/$defs/interpretations"
+      "type": "array"
     },
     "scenarios": {
-      "$ref": "fixture-definitions.schema.json#/$defs/scenarios"
+      "type": "array"
     },
     "subject": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "item": {
-          "$ref": "fixture-definitions.schema.json#/$defs/path"
+          "$ref": "#/$defs/path"
         },
         "test": {
-          "$ref": "fixture-definitions.schema.json#/$defs/path"
+          "$ref": "#/$defs/path"
         },
         "pnp": {
-          "$ref": "fixture-definitions.schema.json#/$defs/path"
+          "$ref": "#/$defs/path"
         },
         "responses": {
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
-            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+            "$ref": "#/$defs/identifier"
           },
           "additionalProperties": {
-            "$ref": "fixture-definitions.schema.json#/$defs/value"
+            "$ref": "#/$defs/value"
           }
         },
         "review": {
@@ -52,7 +52,7 @@
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
-            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+            "$ref": "#/$defs/identifier"
           },
           "additionalProperties": {
             "type": "array",
@@ -123,10 +123,10 @@
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
-            "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+            "$ref": "#/$defs/identifier"
           },
           "additionalProperties": {
-            "$ref": "fixture-definitions.schema.json#/$defs/value"
+            "$ref": "#/$defs/value"
           }
         },
         "drawn": {
@@ -174,8 +174,62 @@
     }
   },
   "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^[^/].*\\.xml$"
+    },
+    "identifier": {
+      "type": "string",
+      "minLength": 1
+    },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "pair": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/identifier"
+        },
+        {
+          "$ref": "#/$defs/identifier"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "file": {
+      "type": "object",
+      "required": ["mime"],
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "value": {
+      "type": "object"
+    },
     "interaction": {
-      "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+      "$ref": "#/$defs/identifier"
     },
     "testFeedback": {
       "type": "object",
@@ -186,10 +240,10 @@
           "enum": ["during", "atEnd"]
         },
         "outcome": {
-          "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          "$ref": "#/$defs/identifier"
         },
         "identifier": {
-          "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+          "$ref": "#/$defs/identifier"
         }
       }
     },
@@ -207,7 +261,7 @@
               "$ref": "#/$defs/interaction"
             },
             "choice": {
-              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              "$ref": "#/$defs/identifier"
             }
           }
         },
@@ -223,7 +277,7 @@
               "$ref": "#/$defs/interaction"
             },
             "choice": {
-              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              "$ref": "#/$defs/identifier"
             }
           }
         },
@@ -239,7 +293,7 @@
               "$ref": "#/$defs/interaction"
             },
             "choice": {
-              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              "$ref": "#/$defs/identifier"
             }
           }
         },
@@ -280,7 +334,7 @@
               "minItems": 1,
               "uniqueItems": true,
               "items": {
-                "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+                "$ref": "#/$defs/identifier"
               }
             }
           }
@@ -297,7 +351,7 @@
               "$ref": "#/$defs/interaction"
             },
             "pair": {
-              "$ref": "fixture-definitions.schema.json#/$defs/pair"
+              "$ref": "#/$defs/pair"
             }
           }
         },
@@ -313,7 +367,7 @@
               "$ref": "#/$defs/interaction"
             },
             "point": {
-              "$ref": "fixture-definitions.schema.json#/$defs/point"
+              "$ref": "#/$defs/point"
             }
           }
         },
@@ -360,7 +414,7 @@
             "file": {
               "allOf": [
                 {
-                  "$ref": "fixture-definitions.schema.json#/$defs/file"
+                  "$ref": "#/$defs/file"
                 },
                 {
                   "required": ["data", "name"]
@@ -384,7 +438,7 @@
               "type": "array",
               "minItems": 2,
               "items": {
-                "$ref": "fixture-definitions.schema.json#/$defs/point"
+                "$ref": "#/$defs/point"
               }
             }
           }
@@ -414,7 +468,7 @@
               "$ref": "#/$defs/interaction"
             },
             "choice": {
-              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              "$ref": "#/$defs/identifier"
             }
           }
         },
@@ -548,7 +602,7 @@
               "$ref": "#/$defs/interaction"
             },
             "choice": {
-              "$ref": "fixture-definitions.schema.json#/$defs/identifier"
+              "$ref": "#/$defs/identifier"
             }
           }
         },
@@ -619,7 +673,7 @@
           }
         },
         "at": {
-          "$ref": "fixture-definitions.schema.json#/$defs/point"
+          "$ref": "#/$defs/point"
         },
         "block": {
           "const": true

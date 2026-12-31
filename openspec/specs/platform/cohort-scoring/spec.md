@@ -171,7 +171,7 @@ A question given (`specs/kernel/results` "Items never opened") and not answered 
 - **THEN** both are written 461.40
 
 ### Requirement: When cohort scores are computed
-The assessment platform SHALL compute every cohort score of an examination within 60 seconds after the latest of its close, the moment it knows the end of every attempt the close ended, and the moment none that the scores cover awaits a mark, and again within 60 seconds after its rescoring ends, staff correct a score or give an outcome, or it learns of another attempt that ended. One due while no instance ran SHALL be made within 60 seconds of a start, and those of one examination one at a time.
+The assessment platform SHALL compute every cohort score of an examination within 60 seconds after the latest of its close, the moment it knows the end of every attempt the close ended, and the moment none that the scores cover awaits a mark, and again as soon after a rescoring ends, the kernel holds a score staff correct or give, or another attempt ends ("Scale of the first release"). One due while no instance ran SHALL be made within 60 seconds of a start, those of one examination singly.
 
 #### Scenario: Examination closed with every result machine scored
 - **WHEN** an examination with one `standardised` cohort score and 200 completed attempts, all machine scored, closes at 12:00:00
@@ -189,12 +189,54 @@ The assessment platform SHALL compute every cohort score of an examination withi
 - **WHEN** an examination whose cohort scores were written is rescored with version 2 of the item `q7`, and the rescoring changes the `PU_RAW` of 12 attempts
 - **THEN** within 60 seconds after the rescoring ends every attempt's `PU_STD` is computed again over the new values, and the candidate of a released entry reads the new one
 
+### Requirement: Cohort scores that count no more
+From the moment a computation is due until one has written the scores, also while it waits for a mark or was refused, no cohort score of the results it covers SHALL count. Until then each completed one SHALL have the status `awaiting_cohort_scores`, unless it is cancelled or awaits another score, SHALL hold a value only of the outcomes the scores are computed from, and SHALL be neither released, ranked, nor reported. An ability of "Abilities at completion" awaits its own attempt alone.
+
+#### Scenario: Mark let go after the computation
+- **WHEN** a rescoring with a version of an essay that is worth 4 points lets go of the mark of 5 that one of three attempts of a closed examination was given, after the cohort scores of the three were computed
+- **THEN** that result has the status `awaiting_marking` and the two others `awaiting_cohort_scores`, none holds a cohort score, has a rank, or can be released, and the examination names no last computation, until the essay is marked again and, within 60 seconds, all three are `final` with a score computed over the three
+
+#### Scenario: Interview of one candidate put right
+- **WHEN** two candidates of a closed examination have 600 and 400 as the cohort score of a total that counts an interview, the second is given 550 for the interview in place of 400, and a staff member reads the results and the count of the release before the kernel has taken it
+- **THEN** neither result has a cohort score or a rank or can be released, the first with the status `awaiting_cohort_scores` and the second with `awaiting_outcome`, and within 60 seconds after the kernel has taken the 550, the first holds 400 and the second 600
+
+#### Scenario: Score out of range once a key is corrected
+- **WHEN** the computation after a rescoring with a corrected key is refused, since the highest of four cohort scores now lies above the maximum of 650 that its outcome declares, and the mean of the scale is then lowered from 500 to 460
+- **THEN** until then the four results have the status `awaiting_cohort_scores`, no cohort score, and no rank, and none can be released, and then each is `final` with a score on the new scale
+
+#### Scenario: Released results that await a score again
+- **WHEN** an administrator has released the results of the first of these examinations, whose candidates read the cohort score and receive score reports, before the rescoring
+- **THEN** within 60 seconds after it the three reports are withdrawn, and each candidate reads no score but that it is still to come, and once the essay is marked again, the new score and a new report
+
+### Requirement: Scale of the first release
+Once a result of an examination is released, the scale of its last computation SHALL stand. A change of an entry's scores, and its reinstatement, SHALL then have its own cohort scores alone computed again, by that scale, while those of the others stay as they are and count on. A rescoring and "Computing again on request" alone SHALL compute every score on a new scale.
+
+#### Scenario: Interview put right after the release
+- **WHEN** two released candidates of a closed examination have 600 and 400 as the cohort score of a total that counts an interview, and the second is given 430 for the interview in place of 400
+- **THEN** within 60 seconds the second holds 545.45, as a total on the scale of the first computation gives, and a new score report, and the first holds 600 throughout, with the report that they had
+
+#### Scenario: Score beyond the maximum of a scale that stands
+- **WHEN** the interview given is 550, by which the cohort score would be 1127.27, above the maximum of 800 that its outcome declares
+- **THEN** the computation is refused with `score_out_of_range`, naming the attempt, the second result alone awaits its cohort score, and it holds 400 again once the interview is put back to 400
+
+#### Scenario: Interview put right while the entry is withdrawn
+- **WHEN** two released candidates of a closed examination have 600 and 400 as the cohort score of a total that counts an interview, the entry of the second is withdrawn, is then given 430 for the interview in place of 400, and is reinstated
+- **THEN** within 60 seconds the second holds 545.45, and the first holds 600 throughout
+
+#### Scenario: New scale on request
+- **WHEN** an administrator then asks for the cohort scores of the first of these examinations to be computed again
+- **THEN** both are computed over the two of them, and hold 600 and 400
+
 ### Requirement: Abilities at completion
-In an examination whose results are released `at_completion`, whose cohort scores are thus `irt_2pl` (`specs/platform/results-release` "When results are released"), the assessment platform SHALL compute them for each attempt, in place of "When cohort scores are computed": within 10 seconds after the kernel records its completion and before its entry is released, or, where its result awaits a mark, within 10 seconds after the last mark.
+In an examination whose results are released `at_completion`, whose cohort scores are thus `irt_2pl` (`specs/platform/results-release` "When results are released"), the assessment platform SHALL compute them for each attempt, in place of "When cohort scores are computed": within 10 seconds after the kernel records its completion and before its entry is released or its candidate chooses, or, where its result awaits a mark, within 10 seconds after the last mark.
 
 #### Scenario: Ability at the end
 - **WHEN** an examination whose results are released `at_completion` states one `irt_2pl` cohort score with the mean 500 and the standard deviation 100 over three items whose discrimination and difficulty are 1.0 and −1, 1.5 and 0, and 0.8 and 1, and a candidate who answered the first two correctly and the third wrongly ends the attempt at 10:15:00, while 30 others are in progress
 - **THEN** by 10:15:10 the entry is released and its candidate reads 541.29, never the result without it, and the 30 others have no score
+
+#### Scenario: Ability before the choice
+- **WHEN** a candidate of such an examination, whose candidates may cancel a result, ends the attempt
+- **THEN** the result that the candidate is asked to keep or cancel holds the ability, and is `final`
 
 #### Scenario: Ability after a mark
 - **WHEN** an attempt of that examination whose essay awaits a mark is completed at 10:15:00, and the essay is marked at 11:00:00
@@ -242,7 +284,7 @@ A request with `results:write` SHALL compute the cohort scores of a closed exami
 - **THEN** the assessment platform refuses with 409 and the code `result_not_final`, naming the 2 attempts, and writes no score
 
 ### Requirement: Refused computation
-A refused computation SHALL write no score, and SHALL be refused with `no_completed_attempts` where a score of the whole test covers no attempt, since the examination has none; `item_parameters_missing`, naming the item, where an item of an ability lacks a default value for a parameter; `source_missing`, naming the attempt, where a `standardised` score's source is NULL; and `score_out_of_range`, naming the attempt, where a value lies outside the bounds its outcome declares.
+A refused computation SHALL write no score, and SHALL be refused with `no_completed_attempts` where a score of the whole test covers no attempt; `item_parameters_missing`, naming the item, where an item of an ability lacks a default value for a parameter; `source_missing`, naming the attempt, where a `standardised` score's source is NULL or rests on a score still awaited; and `score_out_of_range`, naming the attempt, where a value lies outside the bounds its outcome declares.
 
 #### Scenario: Examination no one took
 - **WHEN** an examination with a cohort score closes with no completed attempt
@@ -250,21 +292,25 @@ A refused computation SHALL write no score, and SHALL be refused with `no_comple
 
 #### Scenario: Item without its parameters
 - **WHEN** an `irt_2pl` cohort score uses the item `q12`, whose outcome variable for the difficulty has no default value
-- **THEN** the computation is refused with `item_parameters_missing`, naming `q12`, and no result changes
+- **THEN** the computation is refused with `item_parameters_missing`, naming `q12`, and no score is written
+
+#### Scenario: Interview of one candidate not given yet
+- **WHEN** an examination of two candidates closes whose `standardised` cohort score has the source `TOTAL`, which adds an interview, given for the first of them alone, and the second interview is given a week later
+- **THEN** the computation is refused with `source_missing`, naming the attempt of the second, and neither result can be released, until both hold a cohort score within 60 seconds of the second interview
 
 #### Scenario: Score beyond its declared maximum
 - **WHEN** a `standardised` cohort score is written to an outcome declared with a maximum of 800, and one attempt's value is 812.45
-- **THEN** the computation is refused with `score_out_of_range`, naming that attempt, and no result changes
+- **THEN** the computation is refused with `score_out_of_range`, naming that attempt, and no score is written
 
 ### Requirement: Refused cohort scores in the list
-With each examination it lists, and with one read alone, the assessment platform SHALL return to a request with `results:read` the code of its last cohort score computation where that was refused ("Last computation reported").
+With each examination it lists, and with one read alone, the assessment platform SHALL return to a request with `results:read` the code of its last cohort score computation, or of one entry's since, where that was refused ("Last computation reported").
 
 #### Scenario: Cohort scores refused
 - **WHEN** an administrator lists the examinations, one of which is closed with a last cohort score computation refused with `score_out_of_range`
 - **THEN** that examination is returned with `score_out_of_range`, and the others with no code
 
 ### Requirement: Last computation reported
-The assessment platform SHALL return, with an examination that states cohort scores, to a request with `results:read`, when its last computation ended, and, if it was refused, the code and what the refusal names.
+The assessment platform SHALL return, with an examination that states cohort scores, to a request with `results:read`, whether a computation is due or at work, and otherwise, unless they wait for one ("Cohort scores that count no more"), when the last ended, and, if it was refused, the code and what the refusal names. Of an entry whose own computation was refused since ("Scale of the first release") it SHALL return the same apart from that.
 
 #### Scenario: Refusal read by staff
 - **WHEN** an administrator reads an examination whose last computation, ended at 12:00:40, was refused with `score_out_of_range`, naming one attempt

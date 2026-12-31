@@ -7,6 +7,7 @@ import {
   answerRequests,
   buttonOf,
   press,
+  settle,
   showScreen,
 } from "../../../support.tsx";
 import { DRAFT, refusal } from "./support.ts";
@@ -196,4 +197,76 @@ test("the cohort scores of a closed examination say beside their computation tha
   await expect
     .poll(() => host.textContent)
     .toContain(`${WORDS.withoutWithdrawn}${WORDS.computeAgain}`);
+  expect(host.querySelector('[role="status"]')?.nextSibling?.textContent).toBe(
+    WORDS.withoutWithdrawn,
+  );
+});
+
+/** platform/staff-interface/examinations#Computed again after the release */
+test("released cohort scores are computed again once the reader has confirmed what may change", async () => {
+  const sent: string[] = [];
+  answerRequests((path, body) => {
+    if (path.endsWith("/release")) {
+      return { released: 312 };
+    }
+    if (path.endsWith("/cohort-scoring")) {
+      sent.push(path);
+      return { computing: true };
+    }
+    expect(body).toBeUndefined();
+    return {
+      ...DRAFT,
+      state: "closed",
+      first_released_at: "2027-01-12T02:00:00Z",
+      cohort_scores: [standardised("PU_STD")],
+    };
+  });
+  const { host } = showScreen(
+    <CohortScores
+      id="exm_1"
+      me={{ ...SCORER, scopes: ["results:read", "results:write"] }}
+    />,
+  );
+  await expect.poll(() => host.textContent).toContain(WORDS.computeAgain);
+  const dialog = () => document.querySelector("dialog, [role=alertdialog]");
+  await expect
+    .poll(() => {
+      if (dialog() === null) {
+        press(buttonOf(host, WORDS.computeAgain));
+      }
+      return dialog()?.textContent;
+    })
+    .toContain("312 results are released.");
+  expect(sent).toEqual([]);
+
+  settle();
+  press(buttonOf(dialog() as HTMLElement, WORDS.computeAgain));
+
+  await expect.poll(() => sent).toHaveLength(1);
+});
+
+/** platform/staff-interface/examinations#Changed result whose score is refused */
+test("a changed result whose cohort score was refused is told from every result", async () => {
+  answerRequests(() => ({
+    ...DRAFT,
+    state: "closed",
+    results_released: "by_staff",
+    first_released_at: "2027-01-12T02:00:00Z",
+    cohort_scores: [standardised("PU_STD")],
+    cohort_scoring: {
+      computing: false,
+      last_computation: { ended_at: "2027-01-11T02:00:00Z" },
+      refused_since: { code: "score_out_of_range", attempt: "att_1" },
+    },
+  }));
+  const { host } = showScreen(
+    <CohortScores id="exm_1" me={{ ...SCORER, scopes: ["results:read"] }} />,
+  );
+  const said = WORDS.refusedSince(WORDS.refusals.score_out_of_range);
+  await expect.poll(() => host.textContent).toContain(said);
+  expect(host.textContent).not.toContain(WORDS.awaited);
+  const link = [...host.querySelectorAll("a")].find(
+    ({ textContent }) => textContent === WORDS.itsResult,
+  );
+  expect(link?.getAttribute("href")).toBe("/examinations/exm_1/results/att_1");
 });

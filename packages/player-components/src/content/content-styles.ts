@@ -1,6 +1,7 @@
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { FOCUS } from "@provatia/tokens/parts/focus";
 import { FORMULA } from "@provatia/tokens/parts/formula";
+import { GRID } from "@provatia/tokens/parts/grid";
 import { css, type CSSResultOrNative } from "lit";
 
 import { LANGUAGE_FONTS } from "./language-fonts.js";
@@ -21,7 +22,7 @@ export function sheetOf(text: string): CSSStyleSheet {
 /**
  * The styles every rendering of content takes, in the item renderer's shadow
  * root and in each a document of its own is shown in: the ring of the focus,
- * the button, the font of formulas, the ground of pictures, the shared CSS
+ * the button, the font of formulas, the lines of tables, the ground of pictures, the shared CSS
  * classes, of which those that hide a text or mark a word come last and the
  * others load with the first content that names one, the player's own, and
  * then the widths of the shared vocabulary, which load with those others. A
@@ -43,6 +44,7 @@ export const CONTENT_STYLES = [
   FOCUS,
   BUTTON,
   FORMULA,
+  GRID,
   PICTURE,
   LANGUAGE_FONTS,
   LATER_SHARED_SHEET,

@@ -29,7 +29,7 @@ The event types of candidate records, examinations, and entries SHALL be `candid
 - **THEN** the log gains `entry.waiting` and then `entry.admitted` for the entry, both naming the same attempt
 
 ### Requirement: Event types of incidents, marking, and results
-The event types of incidents, marking, and results SHALL be `incident.recorded`, `response.created`, `response.awaiting_adjudication`, `response.settled`, `score.corrected`, `result.cancelled`, and `results.released`, each recorded by the change its name describes.
+The event types of incidents, marking, and results SHALL be `incident.recorded`, `response.created`, `response.awaiting_adjudication`, `response.settled`, `response.reopened`, when none of its marks counts any more, `score.corrected`, `result.cancelled`, and `results.released`, each recorded by the change its name describes.
 
 #### Scenario: Response settled by two equal marks
 - **WHEN** the second marker of a response records the value the first recorded
@@ -44,7 +44,7 @@ The event types of incidents, marking, and results SHALL be `incident.recorded`,
 - **THEN** the log gains a `results.released` event naming the assessment platform as its actor and holding the entry
 
 ### Requirement: Event types of content, interventions, and final results
-The log SHALL also hold `content.versioned` and `content.deleted`, recorded when an import, an assembly, or a deletion creates a content version or deletes a content object; `attempt.started`, `attempt.suspended`, `attempt.resumed`, and `attempt.time_granted`, recorded by a start and each intervention in an entry's attempt; and `result.finalized`, recorded with the assessment platform as actor when the result of such an attempt becomes final. The log SHALL hold an event of no other type.
+The log SHALL also hold `content.versioned` and `content.deleted`, recorded when an import, an assembly, or a deletion creates a content version or deletes a content object; `attempt.started`, `attempt.suspended`, `attempt.resumed`, `attempt.time_granted`, and `attempt.terminated`, recorded by a start and each intervention in an entry's attempt; and those of "Events of final results". The log SHALL hold an event of no other type.
 
 #### Scenario: Package imported
 - **WHEN** an author imports a package of 3 items
@@ -58,9 +58,36 @@ The log SHALL also hold `content.versioned` and `content.deleted`, recorded when
 - **WHEN** an invigilator suspends an examination with 28 attempts in progress and then resumes it
 - **THEN** the log gains 28 `attempt.suspended` and then 28 `attempt.resumed` events, each holding its entry and attempt
 
+#### Scenario: Attempt terminated
+- **WHEN** an invigilator terminates the attempt of an entry
+- **THEN** the log gains one `attempt.terminated` event naming the invigilator as its actor and holding the entry and the attempt
+
+### Requirement: Events of final results
+The log SHALL gain a `result.finalized` event when a result becomes final, for the first time or again, and a `result.revised` when one it last said to be final holds other outcomes or awaits a score again, whatever changed it. Each SHALL name the assessment platform as its actor, and hold the examination, entry, attempt, and revision. It SHALL say nothing of a cancelled result until that is kept, or while the examination is rescored, cohort scores are computed, or a score goes to the kernel.
+
 #### Scenario: Last mark of an attempt
 - **WHEN** the one response to mark of an attempt is settled
-- **THEN** the log gains one `result.finalized` event holding the entry and the attempt, and no outcome
+- **THEN** the log gains one `result.finalized` event holding the entry, the attempt, and the revision, and no outcome
+
+#### Scenario: Score from elsewhere changed after the release
+- **WHEN** an administrator changes a score from elsewhere of a final result from 350 to 450
+- **THEN** the log gains one `result.revised` event for the result
+
+#### Scenario: Corrected key that decides one of two results
+- **WHEN** an examination with two final results is rescored with a corrected key, which gives the first another score and the second the score it had
+- **THEN** the log gains one `result.revised` event, for the first
+
+#### Scenario: Mark corrected where scores are standardised
+- **WHEN** the mark of one of three released results with a `standardised` cohort score is corrected
+- **THEN** the log gains one `result.revised` event, for that result, once its cohort score is computed again
+
+#### Scenario: Mark let go by a rescoring
+- **WHEN** a rescoring lets go the mark of one of three final results with a `standardised` cohort score, and the response is then marked again
+- **THEN** the log gains one `response.reopened` event for the response and one `result.revised` for each result, and, once the cohort scores are computed again, one `result.finalized` for each
+
+#### Scenario: Cancelled result kept after all
+- **WHEN** a candidate cancels a final result, a rescoring gives them a point, and they keep it after all
+- **THEN** the log gains a second `result.finalized` event for the attempt, after that of `result.cancelled`
 
 ### Requirement: Events and state change together
 An event SHALL be recorded if and only if the change it describes took effect.

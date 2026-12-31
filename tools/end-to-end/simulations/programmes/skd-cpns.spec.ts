@@ -9,6 +9,7 @@ import {
   cutRun,
   deliveryRuns,
   noQuestionBeforeStart,
+  tieRun,
 } from "../steps/delivery.ts";
 import { takenByEachHand } from "../steps/each-hand.ts";
 import { answerEach, detailsRun, optionOf } from "../steps/question-screen.ts";
@@ -28,6 +29,7 @@ import {
   least,
   questionRuns,
   QUESTIONS,
+  tiedInSkd,
 } from "../steps/skd.ts";
 
 /** What sets this run's names apart from those of another. */
@@ -168,9 +170,7 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
       CUT_LABEL,
     );
     await expect(
-      ani.getByText(
-        "The cut marks the ranks that this rule of the testing programme passes to its next stage. It is no decision of the programme's owner.",
-      ),
+      ani.getByText("applies this rule to the ranks of this examination."),
     ).toBeVisible();
     // Budi, below a threshold, is outside it, whatever his rank.
     await expect(budi.getByText("You are outside the cut")).toBeVisible();
@@ -228,6 +228,19 @@ test("three times the places of SKD CPNS pass its cut, and every entry tied at i
     test: "SKD CPNS",
     label: CUT_LABEL,
     end: endTest,
+  });
+});
+
+/** programmes/coverage#Three equal totals */
+test("three candidates of SKD CPNS with equal totals rank by TKP, then TIU, then TWK, as the regulation says", async ({
+  browser,
+  runs,
+}) => {
+  await tieRun(runs, browser, {
+    programme: "skd-cpns",
+    test: "SKD CPNS",
+    score: "5 of 550",
+    tied: tiedInSkd(endTest),
   });
 });
 

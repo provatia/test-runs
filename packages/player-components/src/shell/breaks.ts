@@ -393,7 +393,7 @@ export class ProvatiaBreak extends BreakElement {
       ${times.map((time) =>
         time === undefined
           ? nothing
-          : html`<p class="left"><bdi>${time}</bdi></p>`,
+          : html`<p class="left"><bdi .textContent=${time}></bdi></p>`,
       )}
       <button
         part="return"

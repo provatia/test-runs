@@ -26,6 +26,8 @@ export const INDONESIAN: typeof ENGLISH = {
     addQuestion: "Tambah soal",
     makeLike: "Buat soal lain seperti ini",
     explanation: "Pembahasan",
+    testsListening:
+      "Suaranya menguji kemampuan mendengar: peserta yang tidak bisa mendengarnya tidak mendapat penggantinya.",
     savedMeanwhile: (yours, theirs) =>
       `Versi Anda adalah versi ${String(yours)}. Sementara itu versi ${String(theirs)} disimpan, dan tetap ada:`,
   },
@@ -44,12 +46,13 @@ export const INDONESIAN: typeof ENGLISH = {
     examinations: (count) => `${String(count)} ujian`,
     changeTest: "Ubah tes",
     changeSet: "Ubah kumpulan",
+    of: (action, title) => `${action}: ${title}`,
     setFirst: (sets) => `Mengambilnya dari ${sets}: ubah dulu kumpulan soalnya`,
     examinationsOf: "Ujian dengan soal ini",
     noneOnPage: "Tidak ada di halaman ini.",
     useCorrected: "Pakai soal yang sudah dibetulkan",
     reachesExaminations: (version) =>
-      `Skor semua yang sudah mulai dihitung dengan versi ${String(version)}. Yang belum mulai mendapat versi ${String(version)}.`,
+      `Skor semua yang sudah mulai dihitung dengan versi ${String(version)}. Peserta yang belum mulai mendapat versi yang sudah diperbaiki.`,
     byAdministrator: "Administrator yang melakukannya.",
     withoutRightAnswer:
       "Bila tidak ada jawaban yang benar, semua bisa mendapat poinnya.",
@@ -166,7 +169,16 @@ export const INDONESIAN: typeof ENGLISH = {
     unreadPackage:
       "Ini bukan paket QTI 3 yang bisa dibaca, atau terlalu besar. Pilih berkas ZIP seperti yang disimpan program pembuatnya.",
     imported: (count) => `${shown(count)} isi sudah diimpor.`,
+    nothingNew: "Tidak ada yang baru: semua isi paket ini sudah ada di sini.",
     storedHeading: "Isi paketnya",
+    broughtBack: (count) => `${shown(count)} kembali ke versi lama`,
+    broughtBackWarning:
+      "Paket ini lebih lama daripada yang ada di sini, dan membatalkan perubahan sesudahnya. Bila perubahannya benar, lihat versi yang digantikan, lalu buat lagi perubahannya.",
+    isAgain: (earlier) => `Sama dengan versi ${String(earlier)}`,
+    replacedVersion: (version) => `Lihat versi ${String(version)}`,
+    replacedVersionOf: (version, title) =>
+      `Lihat versi ${String(version)} dari ${title}`,
+    unchanged: "Tidak berubah, sudah ada di sini",
     toCheck: (count) => `${shown(count)} perlu diperiksa`,
     rest: "Isi lainnya",
     faults: {
@@ -252,6 +264,7 @@ export const INDONESIAN: typeof ENGLISH = {
     usedByExaminations: "Ujian yang memakainya",
     usedByNoneNow: "Sudah tidak ada.",
     usedByTests: "Tes yang memakainya",
+    usedByQuestions: "Soal dan kumpulan soal yang memakainya",
     usedByDeliveries: "Penyajian program lain yang memakainya",
     preview: "Pratinjau",
     previewTitle: (title) => `Pratinjau ${title}`,
@@ -450,7 +463,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "Disebut juga nilai ambang batas atau passing grade. Peserta lalu membaca apakah mereka lulus. Kosongkan jika tes ini tidak punya batas lulus.",
     sectionPassScore: "Poin minimal untuk lulus bagian ini",
     sectionPassScoreDescription:
-      "Disebut juga nilai ambang batas atau passing grade. Yang poinnya kurang tidak lulus tes. Kosongkan jika tidak ada.",
+      "Disebut juga nilai ambang batas atau passing grade. Yang poinnya kurang tidak lulus tes. Peserta yang melihat totalnya juga melihat skor bagian ini dan batasnya. Kosongkan jika tidak ada.",
     passLabel: "Tulisan tentang kelulusan bagi peserta",
     passLabelDescription:
       "Tertulis sebelum Ya atau Tidak di hasil mereka. Kalau kosong, mereka membaca “Lulus” dalam bahasa mereka sendiri.",

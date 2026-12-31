@@ -6,7 +6,7 @@ use std::future;
 use axum::Router;
 use axum::routing::get;
 use provatia_kernel::endpoints::DESCRIPTION;
-use provatia_service_testing::LocalServer;
+use provatia_service_testing::{Description, LocalServer};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -46,6 +46,21 @@ fn the_api_guide_lists_every_problem_code_in_the_order_of_the_description() {
         })
         .collect();
     assert_eq!(listed, described, "docs/kernel-api/conventions.md, Errors");
+}
+
+/// A run of the guide compares what its commands print. What none prints, such
+/// as the answer to the save of a file, is held here.
+#[test]
+fn each_example_of_the_guide_is_of_a_schema_of_the_description() {
+    let committed = serde_json::from_str(COMMITTED).expect("the committed description is JSON");
+    let description = Description::new(committed);
+    for page in [
+        include_str!("../../../../docs/kernel-api/candidate.md"),
+        include_str!("../../../../docs/kernel-api/conventions.md"),
+        include_str!("../../../../docs/kernel-api/events.md"),
+    ] {
+        description.check_examples(page);
+    }
 }
 
 #[tokio::test]

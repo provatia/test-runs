@@ -16,14 +16,14 @@ use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems, NOT_CHOSEN};
-use crate::cohort_scoring;
+use crate::cohort_scoring::standing_scale;
 use crate::database::{organization_transaction, read_time};
 use crate::examinations::{self, entries};
 use crate::id::{MarkId, ResponseToMarkId};
 use crate::marking::outcome_values::{checked_values, described_item, numbers};
 use crate::marking::{self, ResponseState, markers, settlements};
 use crate::records::AuditRecord;
-use crate::results::ranks;
+use crate::results;
 use crate::state::ApiState;
 
 /// The last mark that the marker gave in the examination and may still change,
@@ -84,7 +84,7 @@ pub(crate) fn entity_tag(mark: Option<&Mark>) -> EntityTag {
         )),
         (status = 403, description = NOT_CHOSEN),
         (status = 404, description = "No response has the identifier that a mark of the marker counts for, or it names another type: `not_found`"),
-        (status = 409, description = "The mark stood as it was recorded, or its result is released, a score of the response is corrected, or a third marker has taken it for adjudication: `mark_stands`; or the kernel does not hold its scores yet: `response_not_settled`"),
+        (status = 409, description = "The mark stood as it was recorded, or its result is released, or with cohort scores another of its examination, a score of the response is corrected, or a third marker has taken it for adjudication: `mark_stands`; or the kernel does not hold its scores yet: `response_not_settled`"),
         (status = 422, description = "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`"),
         KernelProblems,
     ),
@@ -200,9 +200,10 @@ async fn replace(
             }
             if locked.state == ResponseState::Settled {
                 if !examination.settings.cohort_scores.is_empty() {
-                    cohort_scoring::restart(&mut *transaction, examination.id).await?;
+                    let changed = [(examination.id, held.entry)];
+                    standing_scale::make_due_of(&mut *transaction, &changed).await?;
                 }
-                ranks::make_due(transaction, &[examination.id]).await?;
+                results::propagate(transaction, &[(examination.id, held.entry)]).await?;
             }
             Ok(Changed::new(mark, record, events))
         },

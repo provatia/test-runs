@@ -132,24 +132,11 @@ macro_rules! processing_rules {
             /// `qti-lookup-outcome-value`: gives an outcome variable the
             /// value its lookup table holds for the value of an expression.
             LookupOutcomeValue(SetValue),
-            /// An `xi:include`, which the model does not resolve.
-            Include(Box<Include<$name>>),
         }
 
         impl $name {
             /// Reads `element`, if it is a rule.
             fn read(reporter: &mut Reporter, element: &Element) -> Option<Read<Self>> {
-                if is_include(&element.name) {
-                    let read = |reporter: &mut Reporter, child: &Element, fallback: &Element| {
-                        read::qti_local(&child.name)?;
-                        Some(
-                            Self::read(reporter, child)
-                                .unwrap_or_else(|| read::not_allowed(reporter, child, fallback)),
-                        )
-                    };
-                    let include = Include::read(reporter, element, &read);
-                    return Some(include.map(|include| $name::Include(Box::new(include))));
-                }
                 Some(match read::qti_local(&element.name)? {
                     $condition_name => read_condition(reporter, element).map($name::$condition),
                     $fragment_name => read_content(reporter, element).map($name::$fragment),
@@ -193,9 +180,7 @@ macro_rules! processing_rules {
                 match self {
                     $name::SetOutcomeValue(set) => Some((SetElement::OutcomeValue, set)),
                     $name::LookupOutcomeValue(set) => Some((SetElement::LookupOutcomeValue, set)),
-                    $name::$condition(_) | $name::$fragment(_) | $name::$exit | $name::Include(_) => {
-                        None
-                    }
+                    $name::$condition(_) | $name::$fragment(_) | $name::$exit => None,
                 }
             }
 
@@ -203,7 +188,6 @@ macro_rules! processing_rules {
                 match self {
                     $name::$condition(condition) => branch_rules(condition).collect(),
                     $name::$fragment(rules) => rules.iter().collect(),
-                    $name::Include(include) => include.fallback_contents().collect(),
                     $name::SetOutcomeValue(_) | $name::$exit | $name::LookupOutcomeValue(_) => {
                         Vec::new()
                     }
@@ -230,7 +214,6 @@ macro_rules! processing_rules {
                     $name::LookupOutcomeValue(lookup) => {
                         lookup.write_as(writer, SetElement::LookupOutcomeValue.token());
                     }
-                    $name::Include(include) => include.write(writer),
                 }
             }
         }
@@ -250,8 +233,7 @@ pub(crate) trait Rule: Child + WriteXml {
     fn set(&self) -> Option<(SetElement, &SetValue)>;
 
     /// The rules this rule holds, in document order: those of a condition's
-    /// branches, of a fragment, and of an inclusion's fallback, the rules
-    /// they hold left out.
+    /// branches or of a fragment, the rules they hold left out.
     fn held(&self) -> Vec<&Self>;
 
     /// The expressions of this rule, in document order: those of a

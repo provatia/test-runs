@@ -44,6 +44,8 @@ pub(crate) enum Reason {
     NotReleased,
     /// The queue issues it within seconds.
     NotIssued,
+    /// The queue has looked, and issued none.
+    NoScore,
     /// It is issued, and holds letters that none of the fonts has.
     NotPrintable,
 }
@@ -60,6 +62,7 @@ impl Reason {
             Self::NotFinal => words.not_final,
             Self::NotReleased => words.not_released,
             Self::NotIssued => words.not_issued,
+            Self::NoScore => words.no_score,
             Self::NotPrintable => words.not_printable,
         }
     }

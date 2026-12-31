@@ -82,8 +82,10 @@ struct ItemToMark {
     /// The item's key in the examination's test, such as `ESSAY`, by which
     /// its next response is taken.
     item: String,
-    /// The item's number in the examination's test, unless each attempt may
-    /// be given its items in an order of its own.
+    /// The number of its first question in the examination's test, as its
+    /// candidates read it. Absent where the test may give each attempt other
+    /// items or another order, or holds sections in documents of their own,
+    /// and for an item that stands for no question.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1)]
     number: Option<u32>,

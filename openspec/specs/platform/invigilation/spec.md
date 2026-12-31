@@ -176,6 +176,13 @@ A request with `invigilation:write` SHALL terminate the open attempt of an entry
 - **WHEN** an invigilator terminates, for a second telephone, an attempt in which 12 of 20 items have a saved response
 - **THEN** the attempt is completed, its result holds the 12 responses, and the entry is `completed`
 
+### Requirement: Reason of a termination
+A termination SHALL state a reason of 1 to 500 characters, which may have several lines, and one without it SHALL be refused with 422. The report of the examination and the record of the entry SHALL give the reason, without the line breaks at its ends.
+
+#### Scenario: Candidate asks why their attempt was ended
+- **WHEN** an invigilator terminates an attempt with the reason "A second telephone on the desk" and a line break behind it, and the candidate later asks why
+- **THEN** the entry's record and the report of the examination answer with that reason, the time, and who terminated it
+
 ### Requirement: Intervention whose answer is lost
 Where the kernel's answer to a suspension, a resumption, a grant of time, or a termination is lost, the assessment platform SHALL find out within 3 minutes, or once the kernel answers again, whether the kernel carried it out. It SHALL record one that was carried out for who asked for it, the report giving it the time it was asked for, and SHALL ask for no other again. A termination that was not carried out SHALL count as none, whatever ended the attempt.
 

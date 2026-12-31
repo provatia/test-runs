@@ -7,8 +7,6 @@
       "quote": "When an interaction is contained in a hidden feedback element it must also be hidden. The candidate must not be able to set or update the value of the associated response variables. Feedback elements can be embedded inside each other"
     }
   ],
-  "subject": { "item": "item.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

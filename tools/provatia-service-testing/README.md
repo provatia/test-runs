@@ -17,6 +17,7 @@
 | `wait_for_locks` | That as many connections to a database wait for a lock, by which a test knows that its requests wait for each other |
 | `database_now` | The time by a database's own clock, with which a test compares what `now()` stored there, since that clock and the test's differ |
 | `pass_time` | An hour that passes at once by the clock of a database that has its own, so that a test of a time limit does not wait for it |
+| `assert_commands_told` | A guide that gives each command of a service with every option it takes |
 | `Description` | A service's OpenAPI description, which a response must match, with no member or status it does not name |
 | `LogCapture`, `metric_data` | The log records of the test's process, and the metrics a `StandIn` received as a collector |
 | `http_client`, `output`, `output_with_input`, `output_within` | Requests, and child processes |

@@ -13,8 +13,9 @@ import {
 import "../../../src/shell/later-components.ts";
 import { INDONESIAN, INDONESIAN_LATER } from "../../../src/locales/index.ts";
 import { accessibleNodes } from "../../accessibility-tree.ts";
-import { partOf, placeInPage, placeItem } from "../../placed-item.ts";
+import { bodyRoot, partOf, placeInPage, placeItem } from "../../placed-item.ts";
 import { turnedOn } from "../../supports.ts";
+import { resizeViewport } from "../../viewport.ts";
 
 /** The markup of an item whose modal feedback holds the paragraph `text`. */
 function withFeedback(text: string, head = ""): string {
@@ -69,6 +70,34 @@ test("the dialog opens once for each markup, and again for other markup with mod
   await feedback.updateComplete;
   expect(dialogOf(feedback)?.open).toBe(true);
   expect(sectionOf(feedback)?.textContent).toContain("Venus comes second");
+});
+
+test("the dialog is as wide as its feedback once a question before it had columns", async () => {
+  await resizeViewport(1280, 696);
+  const markup = withFeedback(
+    "Mercury is the nearest, at about 58 million kilometres. Venus comes second.",
+  );
+  const widthOf = async () => {
+    const feedback = await placeModalFeedback(markup);
+    const width = dialogOf(feedback)?.getBoundingClientRect().width;
+    feedback.remove();
+    return width;
+  };
+  const width = await widthOf();
+  expect(width).toBeGreaterThan(400);
+  const item = placeItem(
+    itemMarkup(
+      '<div class="qti-layout-row"><div class="qti-layout-col6">Mercury</div></div>',
+    ),
+  );
+  await item.updateComplete;
+  await expect
+    .poll(() => {
+      const column = bodyRoot(item).querySelector(".qti-layout-col6");
+      return column && getComputedStyle(column).float;
+    })
+    .toBe("left");
+  expect(await widthOf()).toBe(width);
 });
 
 test("a new list of the same catalog cards leaves the feedback shown", async () => {

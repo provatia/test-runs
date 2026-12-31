@@ -21,7 +21,6 @@ QTI content packages written for this repository, stored unpacked. Each director
 | `operations/` | Uploads, plays, comments, feedback, solutions, and validated responses |
 | `moons/` | The example of the player guide's [Portable custom interactions](../docs/player.md#portable-custom-interactions) |
 | `portable/` | Two modules that test the frame of a portable custom interaction |
-| `companion-tools/` | An item whose companion materials declare a scientific calculator and a digital material, and one that declares none |
 | `timing/` | Time limits that end, and that come to their last five minutes, while a test waits |
 | `adaptive/` | An adaptive section with a stage of two items |
 | `templates/` | Template variables, a branch rule, and recorded durations |
@@ -44,7 +43,6 @@ Navigation is nonlinear and submission individual where the table names no other
 | `portable-moons` | The four [items](#items-of-portable) of `portable/` | |
 | `portable-linear`, linear | `VALIDATED`, then `MOON` | Moving on submits `VALIDATED` |
 | `portable-simultaneous`, submitted simultaneously | `MOON` | Its `ondone` submits nothing |
-| `companion-tools-mars` | `ORBIT`, then `MOONS` | `ORBIT` declares the tools, the material being `materials/periods.txt`, and holds a choice and a text entry; `MOONS` holds an extended text |
 | `timing-planets`, linear | Three choice items in two sections | A `max-time` of 306 s leaves 5 minutes 6 s after the start, and the first section's, 2 s, moves the candidate to the second |
 | `adaptive-planets`, linear | `A1`, then `A2` and `A3` | [Adaptive](#adaptive-tests), whose engine sets the ability `THETA` |
 | `templates-mars`, linear | The [items](#items-of-templates) `SUM`, `MOONS`, `PRODUCT`, `LARGER`, and `ESSAY` | A branch rule skips `MOONS` once `SUM` is right, which moving on, by submitting the item, lets it read |

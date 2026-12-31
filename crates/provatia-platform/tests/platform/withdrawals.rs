@@ -48,7 +48,11 @@ async fn after_the_close_who_releases_results_withdraws_and_reinstates_with_a_re
 
     for (action, reason, left) in [
         ("withdrawal", REASON, "withdrawn"),
-        ("reinstatement", "Identity confirmed on 14 May", "completed"),
+        (
+            "reinstatement",
+            "Identity confirmed\non 14 May\n",
+            "completed",
+        ),
     ] {
         let because = json!({ "reason": reason });
         let by_invigilator = act(&room, &room.session, action, &because).await;
@@ -64,7 +68,7 @@ async fn after_the_close_who_releases_results_withdraws_and_reinstates_with_a_re
         for unreasoned in [
             silent,
             act(&room, &releases, action, &json!({})).await,
-            act(&room, &releases, action, &json!({ "reason": "" })).await,
+            act(&room, &releases, action, &json!({ "reason": "\n" })).await,
             act(
                 &room,
                 &releases,
@@ -104,7 +108,7 @@ async fn after_the_close_who_releases_results_withdraws_and_reinstates_with_a_re
         kept,
         [
             ("entry.withdrawn", Some(REASON)),
-            ("entry.reinstated", Some("Identity confirmed on 14 May")),
+            ("entry.reinstated", Some("Identity confirmed\non 14 May")),
             ("entry.withdrawn", Some(REASON)),
         ]
     );

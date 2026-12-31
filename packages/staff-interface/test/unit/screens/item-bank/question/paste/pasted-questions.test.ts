@@ -294,6 +294,56 @@ test("a key whose number no question has, or two have, is named and is no answer
   ]);
 });
 
+/** platform/staff-interface/questions#Key that may be of a question not read */
+test("a key that may be of a question whose options are not read is named, and is no answer", () => {
+  const [first, second] = [WITHOUT_KEYS.slice(0, 3), WITHOUT_KEYS.slice(3, 6)];
+  const options = "A. Block B. Floor 2 B. Station C. Mill";
+  for (const unread of [["1. Where?", options], [`1. Where? ${options}`]]) {
+    expect(
+      read(
+        ...["Part I", ...unread, ...second, "Part II", ...first],
+        "Kunci: 1. B 2. A",
+      ),
+    ).toEqual([
+      "unread: Part I",
+      "unread: Where? A. Block B. Floor 2 B. Station \u2026",
+      "Blue? | A Neptune, B Mars | A",
+      "unread: Part II",
+      "Red? | A Venus, B Mars | ?",
+      "unread: Kunci: 1. B",
+    ]);
+  }
+});
+
+/** platform/staff-interface/questions#Question behind one whose options are not read */
+test("a question behind one whose options are not read has its own text and options", () => {
+  const counting = [
+    ...["Look at these:", "(1) yeast", "(2) a mould", "(3) a virus"],
+    "Which lives in the gut?",
+  ];
+  const lettered = ["A. yeast", "B. a mould", "C. bacteria E. coli"];
+  const [, ...options] = WITHOUT_KEYS.slice(0, 3);
+  expect(
+    read(
+      ...[`3. ${counting.join("\n")}`, ...lettered],
+      ...["4. Red?", ...options, "Kunci: 3. A 4. B"],
+    ),
+  ).toEqual([
+    "unread: Look at these: (1) yeast (2) a mould \u2026",
+    "Red? | A Venus, B Mars | B",
+    "unread: Kunci: 3. A",
+  ]);
+  expect(
+    read(
+      ...["5. Where?", ...lettered, "Part II"],
+      ...[`1. ${counting.join("\n")}`, ...options],
+    ),
+  ).toEqual([
+    "unread: Where? A. yeast B. a mould C. bacteria \u2026",
+    `${counting.join("\n")} | A Venus, B Mars | ?`,
+  ]);
+});
+
 /** platform/staff-interface/questions#Two parts, each with its keys */
 test("keys are of the questions between them and the keys before", () => {
   expect(
@@ -389,7 +439,7 @@ test("a question that stands twice with another answer has none, nor points of a
     "Which is red? | A Venus, B Mars | ? B / A",
   ]);
   expect(answeredBy("A5 B1", "A5 B2", "A5 B2")).toEqual([
-    "Which is red? | A Venus 5, B Mars | ?",
+    "Which is red? | A Venus 5, B Mars | ? A 5, B 1 / A 5, B 2",
   ]);
 });
 
@@ -408,6 +458,23 @@ test("the points of each option are read from the line of the answer, and from t
   expect(read("Red?\tVenus\tMars\tA2,5 B0", "Blue?\tVenus\tMars\tB")).toEqual([
     "Red? | A Venus 2,5, B Mars 0 | ?",
     "Blue? | A Venus, B Mars | B",
+  ]);
+});
+
+/** platform/staff-interface/questions#Two different points for an option */
+test("points that contradict others, or that are of no option, are named with what is stated", () => {
+  const asked = ["Red?", "A. Venus", "B. Mars"];
+  expect(read(...asked, "Jawaban: A5 B4 A3")).toEqual([
+    "Red? | A Venus, B Mars 4 | ? A5 B4 A3",
+  ]);
+  expect(read(...asked, "Jawaban: A5 B4", "Kunci: A4 B5")).toEqual([
+    "Red? | A Venus, B Mars | ? A5 B4 / A4 B5",
+  ]);
+  expect(read(...asked, "Jawaban: A5 B4 C3")).toEqual([
+    "Red? | A Venus 5, B Mars 4 | ? A5 B4 C3",
+  ]);
+  expect(read(...asked, "Jawaban: A5 B4", "Kunci: A5 B4")).toEqual([
+    "Red? | A Venus 5, B Mars 4 | ?",
   ]);
 });
 
@@ -977,6 +1044,18 @@ test("rows of a spreadsheet are each a question", () => {
   expect(row?.kind === "question" && row.question.labels).toBe(
     "capital_letters",
   );
+});
+
+test("the letters before the options of a row are of none of them, and one in some alone begins a name", () => {
+  expect(
+    read(
+      "Red?\tA. Venus\tB. Mars\tB",
+      "Who was it?\tSoekarno\tB. J. Habibie\tMegawati\tB",
+    ),
+  ).toEqual([
+    "Red? | A Venus, B Mars | B",
+    "Who was it? | A Soekarno, B B. J. Habibie, C Megawati | B",
+  ]);
 });
 
 /** platform/staff-interface/questions#Column of explanations under a heading */

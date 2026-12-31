@@ -78,7 +78,7 @@ use std::fmt;
 use crate::diagnostics::DocumentError;
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
-use crate::extension::{ExtensionElement, Include, is_include};
+use crate::extension::ExtensionElement;
 use crate::simple_types::{FromText, qti_enumeration};
 use crate::xml::{self, Element, Node, QTI};
 use vocabulary::Vocabulary;
@@ -228,8 +228,6 @@ pub enum BlockStatic {
     Html(HtmlBlock),
     /// A `math` element of MathML.
     Math(Box<ExtensionElement>),
-    /// An `xi:include`.
-    Include(Box<Include<Flow>>),
     /// `qti-feedback-block`.
     FeedbackBlock(Box<FeedbackBlock>),
     /// `qti-template-block`.
@@ -267,10 +265,6 @@ impl Kind for BlockStatic {
                 RubricBlock::read(reporter, element)
                     .map(|block| BlockStatic::RubricBlock(Box::new(block)))
             }
-            _ if model.admits(ContentModel::INCLUDE) && is_include(&element.name) => {
-                read_include(reporter, element, model)
-                    .map(|include| BlockStatic::Include(Box::new(include)))
-            }
             _ => {
                 return match vocabulary::recognize_math(reporter, element, model) {
                     Some(math) => Recognized::Read(Ok(BlockStatic::Math(Box::new(math)))),
@@ -286,7 +280,6 @@ impl WriteXml for BlockStatic {
         match self {
             BlockStatic::Html(block) => block.write(writer),
             BlockStatic::Math(math) => math.write(writer),
-            BlockStatic::Include(include) => include.write(writer),
             BlockStatic::FeedbackBlock(block) => block.write(writer),
             BlockStatic::TemplateBlock(block) => block.write(writer),
             BlockStatic::RubricBlock(block) => block.write(writer),
@@ -305,8 +298,6 @@ pub enum Inline {
     Math(Box<ExtensionElement>),
     /// An element of SSML.
     Ssml(Box<ExtensionElement>),
-    /// An `xi:include`.
-    Include(Box<Include<Flow>>),
     /// `qti-printed-variable`.
     PrintedVariable(Box<PrintedVariable>),
     /// `qti-feedback-inline`.
@@ -352,10 +343,6 @@ impl Kind for Inline {
             Some("qti-gap") if model.admits(ContentModel::GAP) => {
                 Gap::read(reporter, element).map(|gap| Inline::Gap(Box::new(gap)))
             }
-            _ if model.admits(ContentModel::INCLUDE) && is_include(&element.name) => {
-                read_include(reporter, element, model)
-                    .map(|include| Inline::Include(Box::new(include)))
-            }
             _ => {
                 if model.admits(ContentModel::INLINE_INTERACTION)
                     && let Recognized::Read(interaction) =
@@ -390,7 +377,6 @@ impl WriteXml for Inline {
             Inline::Html(inline) => inline.write(writer),
             Inline::Math(math) => math.write(writer),
             Inline::Ssml(ssml) => ssml.write(writer),
-            Inline::Include(include) => include.write(writer),
             Inline::PrintedVariable(printed) => printed.write(writer),
             Inline::FeedbackInline(feedback) => feedback.write(writer),
             Inline::TemplateInline(template) => template.write(writer),
@@ -663,18 +649,6 @@ impl<T: BodyField> WriteXml for Body<'_, T> {
     fn write(&self, writer: &mut Writer) {
         self.0.write_body(writer);
     }
-}
-
-/// Reads `element`, an `xi:include` in content that `model` admits, whose
-/// fallback holds content `model` admits.
-fn read_include(
-    reporter: &mut Reporter,
-    element: &Element,
-    model: ContentModel,
-) -> Read<Include<Flow>> {
-    Include::read(reporter, element, &|reporter, child, _| {
-        Flow::recognize(reporter, child, model).read()
-    })
 }
 
 /// Reads `element` as content of kind `T` in `parent`, reporting it as not

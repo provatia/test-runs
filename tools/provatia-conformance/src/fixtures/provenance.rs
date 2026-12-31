@@ -1,14 +1,12 @@
-//! The provenance check: every document a fixture cites is one of the
-//! Public sources table of `conformance/README.md`, and says what the fixture
-//! quotes of it. The JSON Schema of the fixture formats requires that it cite
-//! one and a section of it, and `information_model` checks the citations of
-//! that document, whose sections it tells apart.
+//! The provenance check: a fixture cites a document and a section of it, every
+//! document it cites is one of the Public sources table of
+//! `conformance/README.md`, and says what the fixture quotes of it.
+//! `information_model` checks the citations of that document, whose sections
+//! it tells apart.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
-
-use serde_json::Value;
 
 use super::Fixture;
 use crate::Result;
@@ -64,40 +62,56 @@ impl PublicDocuments {
         Ok(Self(documents))
     }
 
-    /// Each document `fixture` cites that is none of these, and each quotation
-    /// its page does not bear out, prefixed with the fixture's identifier.
+    /// Each citation of `fixture` that names no document and section, or a
+    /// document that is none of these, and each quotation its page does not
+    /// bear out, prefixed with the fixture's identifier.
     pub(crate) fn problems(&self, fixture: &Fixture) -> Vec<String> {
-        fixture
-            .document
-            .get("sources")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
+        let sources = fixture.document["sources"].as_array();
+        let Some(sources) = sources.filter(|sources| !sources.is_empty()) else {
+            return vec![format!("{}: cites no document", fixture.id)];
+        };
+        sources
+            .iter()
             .enumerate()
             .filter_map(|(index, source)| {
-                let name = source.get("document")?.as_str()?;
-                let problem = match (self.0.get(name), source.get("quote").and_then(Value::as_str)) {
-                    (None, _) => format!(
-                        "source {index} cites \"{name}\", which is not a public source listed in conformance/README.md"
-                    ),
-                    (Some(_), _) if name == information_model::NAME => return None,
-                    (Some(None), Some(_)) => format!(
-                        "source {index} quotes \"{name}\", whose page conformance/fetch-sources.sh does not fetch"
-                    ),
-                    (Some(Some(said)), Some(quote)) if !says(said, quote) => format!(
-                        "\"{name}\" does not say \"{quote}\", or it is too short to look up"
-                    ),
-                    _ => return None,
+                let stated = |member: &str| {
+                    source[member]
+                        .as_str()
+                        .filter(|text| !text.trim().is_empty())
+                };
+                let problem = match (stated("document"), stated("section"), stated("quote")) {
+                    (None, _, _) | (_, None, _) => {
+                        format!("source {index} names no document and section")
+                    }
+                    (Some(name), Some(_), quote) => self.problem(index, name, quote)?,
                 };
                 Some(format!("{}: {problem}", fixture.id))
             })
             .collect()
     }
+
+    /// What is wrong with source `index`, which cites the document `name`, and
+    /// may `quote` it.
+    fn problem(&self, index: usize, name: &str, quote: Option<&str>) -> Option<String> {
+        match (self.0.get(name), quote) {
+            (None, _) => Some(format!(
+                "source {index} cites \"{name}\", which is not a public source listed in conformance/README.md"
+            )),
+            (Some(_), _) if name == information_model::NAME => None,
+            (Some(None), Some(_)) => Some(format!(
+                "source {index} quotes \"{name}\", whose page conformance/fetch-sources.sh does not fetch"
+            )),
+            (Some(Some(said)), Some(quote)) if !says(said, quote) => Some(format!(
+                "\"{name}\" does not say \"{quote}\", or it is too short to look up"
+            )),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::test_material::{self, Scratch, fixture};
@@ -117,6 +131,21 @@ mod tests {
         PublicDocuments::new(test_material::README, fetched.path())
             .expect("the README lists the public sources")
             .problems(&fixture(json!({ "sources": sources })))
+    }
+
+    /// qti/conformance-suite#Fixture without a citation
+    #[test]
+    fn a_fixture_without_a_document_and_a_section_is_named() {
+        assert_eq!(problems(&json!([])), ["runtime/example: cites no document"]);
+        for source in [
+            json!({ "section": "2" }),
+            json!({ "document": "CAT 1.0 REST binding", "section": " " }),
+        ] {
+            assert_eq!(
+                problems(&json!([source])),
+                ["runtime/example: source 0 names no document and section"]
+            );
+        }
     }
 
     /// qti/conformance-suite#Fixture without a citation

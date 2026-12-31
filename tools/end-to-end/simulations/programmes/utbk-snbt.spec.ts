@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
@@ -17,6 +17,7 @@ import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   reportRuns,
   resultLaterRun,
+  scoresReadRun,
   terminatedRuns,
 } from "../steps/results.ts";
 import {
@@ -34,25 +35,40 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 const CITRA = { name: "Citra Lestari", reference: `${MARK}-3` };
 
 /**
- * The subtests after the practice, in order: those whose first question,
- * of one option, Ani answers rightly with `A`, and the others.
+ * The subtests after the practice, in order: the numbers of their questions,
+ * and the points of Ani, Budi, and Citra. `A` answers the first question of
+ * each rightly, and `D` the fourth.
  */
-const SUBTESTS = [true, true, false, false, true, false, false] as const;
+const SUBTESTS: readonly {
+  readonly first: number;
+  readonly last: number;
+  readonly points: readonly [number, number, number];
+}[] = [
+  { first: 4, last: 33, points: [1, 0, 0] },
+  { first: 34, last: 53, points: [0, 0, 0] },
+  { first: 54, last: 73, points: [1, 1, 0] },
+  { first: 74, last: 93, points: [0, 1, 0] },
+  { first: 94, last: 123, points: [2, 1, 0] },
+  { first: 124, last: 143, points: [0, 1, 1] },
+  { first: 144, last: 163, points: [0, 1, 2] },
+];
 
 /**
- * The candidate of `page` enters `code`, and ends the practice and each
- * subtest without an answer.
+ * The candidate of `page`, whose points stand at `place` of each subtest's,
+ * ends the practice and each subtest, before its time.
  */
-async function takeUnanswered(page: Page, code: string): Promise<void> {
-  await enterCode(page, code);
-  await page.getByRole("button", { name: "Start" }).click();
-  // The practice and each subtest but the last end their part.
-  let ended = 0;
-  while (ended < SUBTESTS.length) {
-    await endPart(page);
-    ended += 1;
+async function takeSubtests(page: Page, place: 0 | 1 | 2): Promise<void> {
+  await endPart(page);
+  for (const [index, { first, last, points }] of SUBTESTS.entries()) {
+    if (points[place] > 0) {
+      await answer(page, "A");
+    }
+    if (points[place] > 1) {
+      await open(page, first + 3, last);
+      await answer(page, "D");
+    }
+    await (index < SUBTESTS.length - 1 ? endPart(page) : endTest(page));
   }
-  await endTest(page);
   await expectPage(page, "Done. All your answers are saved.");
 }
 
@@ -84,23 +100,16 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
     await ani.getByRole("textbox").fill("3");
     await expectSaved(ani);
   });
-  await endPart(ani);
-
-  // Each subtest, ended before its time.
-  for (const [index, answers] of SUBTESTS.entries()) {
-    if (answers) {
-      await answer(ani, "A");
-    }
-    if (index < SUBTESTS.length - 1) {
-      await endPart(ani);
-    }
+  await takeSubtests(ani, 0);
+  for (const [candidate, place] of [
+    [BUDI, 1],
+    [CITRA, 2],
+  ] as const) {
+    const page = await newPage(browser);
+    await enterCode(page, codeOf(candidate));
+    await page.getByRole("button", { name: "Start" }).click();
+    await takeSubtests(page, place);
   }
-  await endTest(ani);
-  await expectPage(ani, "Done. All your answers are saved.");
-
-  // Budi and Citra answer nothing.
-  await takeUnanswered(await newPage(browser), codeOf(BUDI));
-  await takeUnanswered(await newPage(browser), codeOf(CITRA));
 
   await closeExamination(administrator, id);
   await resultLaterRun(runs, ani, codeOf(ANI));
@@ -108,36 +117,23 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
   await runs.run("result after release", async () => {
     await expectResult(ani, codeOf(ANI), "641.42");
   });
-  // A score of each subtest, and none of the whole test.
-  await runs.run("subtest scores read", async () => {
-    await expect(ani.locator(".total .label")).toHaveText(
-      estimate("Penalaran Umum"),
-    );
-    await expect(ani.locator(".values dt")).toHaveText(
-      [
-        "Pengetahuan dan Pemahaman Umum",
-        "Pemahaman Bacaan dan Menulis",
-        "Pengetahuan Kuantitatif",
-        "Literasi Ilmu Pengetahuan",
-        "Literasi Bahasa Inggris",
-        "Penalaran Matematika",
-      ].map(estimate),
-    );
-  });
-  // Of three candidates, one point where the others have none is 1.41
-  // deviations above their mean of 1/3, and a subtest that nobody scored is
-  // at the mean.
-  await runs.run("standardised score", async () => {
-    await expect(ani.locator(".total .score")).toHaveText("641.42");
-    await expect(ani.locator(".values dd")).toHaveText([
-      "641.42",
-      "500",
-      "500",
-      "641.42",
-      "500",
-      "500",
-    ]);
-  });
+  // A score of each subtest, and none of the whole test: where Ani alone has
+  // a point it is 1.41 deviations above the mean of 1/3 of the three, where
+  // Budi has one too 0.71, and where nobody has any at the mean.
+  await scoresReadRun(
+    runs,
+    "subtest scores read",
+    { page: ani, code: codeOf(ANI) },
+    [
+      [estimate("Penalaran Umum"), "641.42"],
+      [estimate("Pengetahuan dan Pemahaman Umum"), "500"],
+      [estimate("Pemahaman Bacaan dan Menulis"), "570.71"],
+      [estimate("Pengetahuan Kuantitatif"), "429.29"],
+      [estimate("Literasi Ilmu Pengetahuan"), "622.47"],
+      [estimate("Literasi Bahasa Inggris"), "358.58"],
+      [estimate("Penalaran Matematika"), "377.53"],
+    ],
+  );
   await reportRuns(
     runs,
     browser,

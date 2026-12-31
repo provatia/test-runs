@@ -1,12 +1,14 @@
 /**
  * What happened in an examination, or in a room of it, as its report tells
- * it: in the order of time, each with who did it, and what was done to several
- * at once as one line with how many, which opens to their names.
+ * it: a table in the order of time, each line with who did it, and what was
+ * done to several at once as one line with how many, which opens to their
+ * names.
  */
 import type { Report } from "@provatia/platform-client";
 import { Fragment, type ReactNode } from "react";
 
 import { ActorName } from "../../api/actor-names.tsx";
+import { Table } from "../../components/index.ts";
 import type { Language } from "../../locales/locale.ts";
 import { useLanguage } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
@@ -15,6 +17,9 @@ import { MINUTE_SECONDS } from "../../time/units.ts";
 import { movedText, severalOf } from "./invigilation/entry-record.tsx";
 
 type Occurrence = Report["happenings"][number];
+
+/** What a line of the report shows: what one person did, to one or several. */
+type Line = readonly [Occurrence, ...Occurrence[]];
 
 /** The names of who did something, by their identifiers. */
 type Names = ReadonlyMap<string, string>;
@@ -44,9 +49,7 @@ function minuteOf(instant: string): number {
  * The lines of `happenings`: what one person did to several within a minute
  * is one, and the close is told with whom it found writing, if anybody.
  */
-function linesOf(
-  happenings: readonly Occurrence[],
-): readonly (readonly [Occurrence, ...Occurrence[]])[] {
+function linesOf(happenings: readonly Occurrence[]): readonly Line[] {
   const lines = new Map<string, [Occurrence, ...Occurrence[]]>();
   const isWritingClosed = happenings.some(
     ({ type, entry }) => type === "examination.closed" && entry !== undefined,
@@ -139,52 +142,67 @@ export function Happenings({
   if (happenings.length === 0) {
     return <p>{words.nothingHappened}</p>;
   }
+  const nameOf = ({ entry }: Occurrence) =>
+    entry === undefined ? [] : [names.get(entry) ?? ""];
+  const what = (line: Line) => {
+    const [first] = line;
+    const kind = kindOf(first);
+    const whom = line.flatMap(nameOf);
+    const { incident } = first;
+    const them =
+      incident === undefined || first.entry !== undefined
+        ? whom
+        : [severalOf(incident, incidents)];
+    return (
+      <>
+        {words.happened(kind, them, detailOf(first, language))}
+        {kind === "break.taken" ? (
+          <BreakEnd happening={first} actors={actors} />
+        ) : null}
+        {whom.length < 2 ? null : (
+          <details className="staff-details">
+            <summary>{absences.who}</summary>
+            <p>
+              {whom.map((name, index) => (
+                <Fragment key={line[index]?.entry}>
+                  {index === 0 ? null : ", "}
+                  <span lang="">{name}</span>
+                </Fragment>
+              ))}
+            </p>
+          </details>
+        )}
+      </>
+    );
+  };
   return (
-    <ol>
-      {linesOf(happenings).map((line, place) => {
-        const [first] = line;
-        const kind = kindOf(first);
-        const whom = line.flatMap(({ entry }) =>
-          entry === undefined ? [] : [names.get(entry) ?? ""],
-        );
-        const { incident } = first;
-        const them =
-          incident === undefined || first.entry !== undefined
-            ? whom
-            : [severalOf(incident, incidents)];
-        const isBySomebody =
-          first.actor !== "candidate" && kind !== "entry.unstarted";
-        return (
-          <li key={`${first.occurred_at} ${String(place)}`}>
-            <time dateTime={first.occurred_at}>
-              {shownTime(first.occurred_at, language, "minute")}
-            </time>{" "}
-            {words.happened(kind, them, detailOf(first, language))}
-            {kind === "break.taken" ? (
-              <BreakEnd happening={first} actors={actors} />
-            ) : null}
-            {isBySomebody ? (
-              <>
-                {" ("}
-                <ActorName actor={first.actor} names={actors} />)
-              </>
-            ) : null}
-            {whom.length < 2 ? null : (
-              <details className="staff-details">
-                <summary>{absences.who}</summary>
-                <p>
-                  {whom.map((name, index) => (
-                    <Fragment key={line[index]?.entry}>
-                      {index === 0 ? null : ", "}
-                      <span lang="">{name}</span>
-                    </Fragment>
-                  ))}
-                </p>
-              </details>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    <Table
+      label={words.happenings}
+      columns={[
+        {
+          id: "time",
+          name: incidents.occurredAt,
+          cell: ({ line: [first] }) =>
+            shownTime(first.occurred_at, language, "minute"),
+        },
+        {
+          id: "what",
+          name: words.happenings,
+          isRowHeader: true,
+          cell: ({ line }) => what(line),
+        },
+        {
+          id: "actor",
+          name: words.actor,
+          cell: ({ line: [first] }) =>
+            first.actor === "candidate" ||
+            kindOf(first) === "entry.unstarted" ? null : (
+              <ActorName actor={first.actor} names={actors} />
+            ),
+        },
+      ]}
+      rows={linesOf(happenings).map((line, place) => ({ line, place }))}
+      rowKey={({ place }) => String(place)}
+    />
   );
 }

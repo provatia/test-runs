@@ -3,7 +3,7 @@
 //! An incident is never changed, and goes with its entry or its examination.
 //! The module owns the table `incidents`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
@@ -242,6 +242,22 @@ pub(crate) async fn list(
         statement.push(" LIMIT ").push_bind(page.rows_to_fetch());
     }
     statement.build_query_as().fetch_all(transaction).await
+}
+
+/// The entries of `examination`, of the organisation `transaction` acts for,
+/// of which an incident is recorded.
+pub(crate) async fn list_entries(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<HashSet<EntryId>, sqlx::Error> {
+    let entries: Vec<EntryId> = sqlx::query_scalar(
+        "SELECT DISTINCT entry_id FROM incidents
+         WHERE examination_id = $1 AND entry_id IS NOT NULL",
+    )
+    .bind(examination)
+    .fetch_all(transaction)
+    .await?;
+    Ok(entries.into_iter().collect())
 }
 
 /// The incidents of `examination`, of the organisation `transaction` acts

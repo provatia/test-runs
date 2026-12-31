@@ -31,7 +31,7 @@ function languageIn(
  * author's own words where a part of it or a formula has some, and with the name
  * of a letter such as 𝐯, which few voices know.
  */
-function saidOf(content: Element, host: Element): string {
+export function saidOf(content: Element, host: Element): string {
   const said = content.cloneNode(true) as Element;
   for (const part of said.querySelectorAll(UNSAID)) {
     part.remove();

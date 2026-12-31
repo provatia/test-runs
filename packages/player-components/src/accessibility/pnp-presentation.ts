@@ -274,7 +274,7 @@ export function pnpPresentation(supports: ActiveSupports): PnpPresentation {
     );
   }
   if (supports.names.has("layout-single-column")) {
-    own.push('[part="stimuli"], [part="body"] { flex-basis: 100%; }');
+    own.push('[part="stimuli"], .question { flex-basis: 100%; }');
     content.push(
       '.qti-layout-row [class*="qti-layout-col"], .qti-layout-row [class*="qti-layout-col"][class*="qti-layout-offset"]:first-child { float: none; width: 100%; margin-left: 0; }',
     );

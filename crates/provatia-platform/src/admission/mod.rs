@@ -33,7 +33,7 @@ use crate::candidates;
 use crate::database::directory_transaction;
 use crate::examinations::context::ContextValues;
 use crate::examinations::entries::{
-    self, AdmittedAttempt, AttemptEnd, Choice, Entry, EntryQuery, EntryState, StartedAttempt,
+    self, AdmittedAttempt, AttemptEnd, Entry, EntryQuery, EntryState, StartedAttempt,
 };
 use crate::examinations::kernel_requests::{self, Asked};
 use crate::examinations::supports::OfferedSupports;
@@ -46,6 +46,7 @@ use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::organizations;
 use crate::records::Event;
 use crate::records::event_type::EventType;
+use crate::results::candidate::CandidateOutcome;
 use crate::results::ranks::DecidingAttempt;
 
 /// The entry whose access code the candidate typed as `typed`, with its
@@ -133,9 +134,9 @@ pub(crate) enum EntryError {
 /// an examination that admits automatically, the entry is admitted at once,
 /// and the entry token it was admitted with before ends. After the end of
 /// admission, before it for an entry whose results were released as its last
-/// attempt was completed, and while the result of its last attempt awaits its
-/// candidate's choice (`specs/platform/results-release` "Access code while the
-/// choice is open"), an entry with no open attempt stays as it is, and the
+/// attempt was completed, and while a result of it awaits its candidate's
+/// choice (`specs/platform/results-release` "Access code while the choice is
+/// open" and "Cancelled result kept after all"), an entry with no open attempt stays as it is, and the
 /// entry token reads it, its released results, and the result to choose.
 ///
 /// The examination is locked before the entry, as its close locks them, so
@@ -170,17 +171,24 @@ pub(crate) async fn enter(
     if examination.state == ExaminationState::Draft {
         return Err(EntryError::Unknown);
     }
-    let last = if locked.open_attempt {
-        None
+    let attempts = if locked.open_attempt || locked.attempts == 0 {
+        Vec::new()
     } else {
-        load_last_completed(transaction, &locked).await?
+        entries::list_attempts_of(transaction, entry).await?
     };
+    let last = last_completed(&attempts);
     // `specs/platform/results-release` "Result read before the close".
+    let has_ended = !locked.open_attempt && attempts_left(&examination, &locked, last) == 0;
     let read_before_close = examination.settings.results_released == ResultsReleased::AtCompletion
         && results_readable(&locked, &examination)
-        && !locked.open_attempt
-        && attempts_left(&examination, &locked, last.as_ref()) == 0;
-    let choosing = result_choice(last.as_ref(), &examination) == Some(ResultChoice::Open);
+        && has_ended;
+    // One cancelled may be chosen again at any time, so that no attempt waits
+    // for it.
+    let choosing = match result_choice(&attempts, &examination) {
+        Some(ResultChoice::Open) => true,
+        Some(ResultChoice::Reopened) => has_ended,
+        Some(ResultChoice::Kept | ResultChoice::Cancelled) | None => false,
+    };
     let window = examination.settings.window_in(locked.room.as_deref());
     let waiting = examination.state == ExaminationState::Published
         && (locked.open_attempt || examination.read_at < window.closes_at())
@@ -232,50 +240,52 @@ pub(crate) async fn enter(
 }
 
 provatia_api::named_values! {
-    /// Where the choice to keep or cancel the result of an entry's last
-    /// completed attempt stands.
+    /// Where the choice to keep or cancel a result of an entry stands.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum ResultChoice(
         "a state of a result's choice",
-        "Where the choice to keep or cancel the result of the entry's last completed attempt stands."
+        "Where the choice to keep or cancel the result of the entry's last completed attempt stands, or that of \
+         the last one cancelled that may be kept after all."
     ) {
         /// The candidate may keep or cancel it until the examination closes.
         Open = "open",
         /// It is kept, by the candidate or by the close.
         Kept = "kept",
-        /// The candidate cancelled it, and it is never released.
+        /// The candidate cancelled it, and it is not released.
         Cancelled = "cancelled",
+        /// The candidate cancelled it, and a rescoring has changed its scores
+        /// since: it stays cancelled, and the candidate may keep it at any time.
+        Reopened = "reopened",
     }
 }
 
-/// Where the choice of the result of `last`, the last completed attempt of
-/// an entry of `examination`, stands, where the examination offers the choice.
-fn result_choice(
-    last: Option<&AdmittedAttempt>,
+/// Where the choice of a result among those of `attempts`, those of an entry of
+/// `examination` in the order they started, stands, where the examination
+/// offers the choice.
+fn result_choice(attempts: &[AdmittedAttempt], examination: &Examination) -> Option<ResultChoice> {
+    let last = last_completed(attempts).filter(|_| examination.settings.candidates_may_cancel)?;
+    let choice = match result_to_choose(attempts, examination) {
+        Some(made) if made.cancelled() => ResultChoice::Reopened,
+        Some(_) => ResultChoice::Open,
+        None if last.cancelled() => ResultChoice::Cancelled,
+        // A result not chosen by the close is kept.
+        None => ResultChoice::Kept,
+    };
+    Some(choice)
+}
+
+/// The one of `attempts`, those of an entry of `examination` in the order they
+/// started, whose result its candidate is to keep or cancel first: the last
+/// completed, until they chose or the examination closed, and then the last one
+/// they cancelled that they may keep after all.
+pub(crate) fn result_to_choose<'a>(
+    attempts: &'a [AdmittedAttempt],
     examination: &Examination,
-) -> Option<ResultChoice> {
-    last.filter(|_| examination.settings.candidates_may_cancel)
-        .map(|last| match last.chosen {
-            Some(Choice::Cancelled) => ResultChoice::Cancelled,
-            None if examination.choosing() => ResultChoice::Open,
-            // A result not chosen by the close is kept.
-            Some(Choice::Kept) | None => ResultChoice::Kept,
-        })
-}
-
-/// The last attempt that `entry` completed, if any.
-async fn load_last_completed(
-    transaction: &mut PgConnection,
-    entry: &Entry,
-) -> Result<Option<AdmittedAttempt>, sqlx::Error> {
-    if entry.attempts == 0 {
-        return Ok(None);
-    }
-    let attempts = entries::list_attempts_of_each(transaction, &[entry.id])
-        .await?
-        .remove(&entry.id)
-        .unwrap_or_default();
-    Ok(last_completed(&attempts).cloned())
+) -> Option<&'a AdmittedAttempt> {
+    last_completed(attempts)
+        .filter(|last| last.chosen.is_none() && examination.choosing())
+        .or_else(|| attempts.iter().rfind(|made| made.reopened))
+        .filter(|_| examination.settings.candidates_may_cancel)
 }
 
 /// The last of `attempts`, in the order they started, that is completed.
@@ -334,7 +344,9 @@ pub(crate) struct Followed {
     /// Where the choice to keep or cancel the result of the entry's last
     /// completed attempt stands, where the examination offers the choice and
     /// an attempt is completed: `open` until the candidate chooses with
-    /// `POST /v1/entry/attempts/{attempt}/choice`, or the examination closes.
+    /// `POST /v1/entry/attempts/{attempt}/choice`, or the examination closes;
+    /// and `reopened` where a rescoring changed one they cancelled, which they
+    /// may keep at any time.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) result_choice: Option<ResultChoice>,
@@ -369,11 +381,13 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) room: Option<String>,
-    /// Until when the entry may start an attempt.
+    /// Until when the entry may start an attempt, or when the examination
+    /// closed, where that came first.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) closes_at: OffsetDateTime,
-    /// When the examination closes, for every entry: staff release results
-    /// after it, and solutions shown at the close are shown from it.
+    /// When the examination closes, for every entry, or closed, where that
+    /// came first: staff release results after it, and solutions shown at
+    /// the close are shown from it.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) examination_closes_at: OffsetDateTime,
     /// When every attempt ends, whatever time it has left, where the
@@ -417,7 +431,12 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     pub(crate) questions: Option<u32>,
-    /// What the time, the test parts, and the questions are told from.
+    /// The scores that candidates read, each without a value, of which one
+    /// has to reach its `pass_score` to pass; none where candidates read no
+    /// result, or the kernel does not describe the test within 1 second.
+    pub(crate) to_pass: Vec<CandidateOutcome>,
+    /// What the time, the test parts, the questions, and the scores to pass
+    /// are told from.
     #[serde(skip)]
     #[schema(ignore)]
     test_of_entry: TestOfEntry,
@@ -554,10 +573,10 @@ pub(crate) async fn followed_of(
     examination: Examination,
 ) -> Result<Option<Followed>, sqlx::Error> {
     let record = candidates::load_with_document(transaction, entry.candidate_record).await?;
-    let last = if examination.settings.candidates_may_cancel {
-        load_last_completed(transaction, entry).await?
+    let attempts = if examination.settings.candidates_may_cancel && entry.attempts > 0 {
+        entries::list_attempts_of(transaction, entry.id).await?
     } else {
-        None
+        Vec::new()
     };
     let organization_name = organizations::load_name(transaction).await?;
     let state = if token.standing == Standing::Admitted && entry.open_attempt {
@@ -571,6 +590,8 @@ pub(crate) async fn followed_of(
         None
     };
     let window = examination.settings.window_in(entry.room.as_deref());
+    let closed_at = examination.closed_at;
+    let or_closed = |hour| closed_at.map_or(hour, |closed| closed.min(hour));
     Ok(record.map(|(record, document)| Followed {
         state,
         attempt_open: entry.open_attempt,
@@ -584,7 +605,7 @@ pub(crate) async fn followed_of(
         results_released: examination.settings.results_released,
         candidates_may_cancel: examination.settings.candidates_may_cancel,
         start_code: examination.settings.start_code_minutes.is_some(),
-        result_choice: result_choice(last.as_ref(), &examination),
+        result_choice: result_choice(&attempts, &examination),
         score_board: examination.settings.score_board.then_some(examination.id),
         safe_exam_browser: examination.settings.safe_exam_browser,
         name: record.name,
@@ -593,8 +614,8 @@ pub(crate) async fn followed_of(
         organization_name,
         interface_languages: interface_languages(document.as_ref()),
         room: entry.room.clone(),
-        closes_at: window.closes_at(),
-        examination_closes_at: examination.settings.window.closes_at(),
+        closes_at: or_closed(window.closes_at()),
+        examination_closes_at: or_closed(examination.settings.window.closes_at()),
         ends_at: window.ends_at(),
         part_schedule: (examination.settings.part_schedule.iter())
             .map(CandidatePart::from)
@@ -606,6 +627,7 @@ pub(crate) async fn followed_of(
         solutions_shown: examination.settings.solutions_shown,
         maximum_seconds: None,
         questions: None,
+        to_pass: Vec::new(),
         test_of_entry: TestOfEntry::of(entry, &examination, document.as_ref()),
         examination_title: examination.settings.title.into(),
     }))

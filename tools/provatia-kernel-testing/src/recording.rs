@@ -102,6 +102,10 @@ impl Held {
     /// Answers the request in the kernel's place, and each one of the same
     /// path and query after it, with `problem`, a problem document whose
     /// `status` is the answer's.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `problem` lacks what the kernel's client reads.
     pub fn refuse(&self, problem: Value) {
         self.answer(Refusal {
             problem,
@@ -111,6 +115,10 @@ impl Held {
 
     /// Answers the request in the kernel's place with `problem`, and passes
     /// each one after it on, as a kernel busy for a moment does.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `problem` lacks what the kernel's client reads.
     pub fn refuse_once(&self, problem: Value) {
         self.answer(Refusal {
             problem,
@@ -120,6 +128,12 @@ impl Held {
 
     /// Lets the request go on to `refusal`.
     fn answer(&self, refusal: Refusal) {
+        // Without them, the client takes the answer for a failure of the
+        // kernel, and the test shows what follows one in place of a refusal.
+        for member in ["code", "detail"] {
+            let problem = &refusal.problem;
+            assert!(problem[member].is_string(), "no `{member}`: {problem}");
+        }
         *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = Some(refusal);
         self.release();
     }

@@ -11,8 +11,10 @@ provatia_api::named_values! {
     pub enum Method("a method of a cohort score", "How a cohort score is computed.") {
         /// The source outcome standardised over the cohort.
         Standardised = "standardised",
-        /// The ability a two-parameter logistic model estimates from the items'
-        /// parameters.
+        /// The ability a two-parameter logistic model estimates from the
+        /// attempt's own answers and the items' parameters. An item left
+        /// without an answer counts as answered wrong, and one the attempt
+        /// was not given for nothing.
         Irt2pl = "irt_2pl",
     }
 }
@@ -48,8 +50,9 @@ pub struct CohortScore {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 1024)]
     pub difficulty: Option<Identifier>,
-    /// The test part or section whose attempts it covers, and whose items
-    /// an ability uses; the whole test when absent.
+    /// The test part or section it is of: it covers the attempts that were
+    /// given a question of it, opened or not, and writes NULL to the others,
+    /// and an ability uses its items alone. The whole test when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 1024)]
     pub items_of: Option<Identifier>,

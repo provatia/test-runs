@@ -1,7 +1,7 @@
 //! The parts of an item body, and of any content: each element of content,
 //! from the interactions and their choices, feedback, rubric blocks, template
-//! content, and printed variables to the elements of the HTML subset, the
-//! MathML and SSML trees, and the inclusions.
+//! content, and printed variables to the elements of the HTML subset, and the
+//! MathML and SSML trees.
 
 use crate::catalog::{Card, CatalogInfo, FileHref};
 use crate::content::interaction::InteractionKind;
@@ -10,8 +10,8 @@ use crate::content::{
     A, AssociableHotspot, AssociateInteraction, Audio, Bdi, Bdo, BlockQuote, ChoiceAttributes,
     ChoiceInteraction, Col, ColGroup, CommonAttributes, CustomInteraction, DescriptionList,
     Details, Div, DrawingInteraction, EmptyElement, EndAttemptInteraction, ExtendedTextInteraction,
-    FeedbackBlock, FeedbackInline, Figure, Flow, FlowElement, Gap, GapImg, GapMatchInteraction,
-    GapText, GraphicAssociateInteraction, GraphicGapMatchInteraction, GraphicOrderInteraction,
+    FeedbackBlock, FeedbackInline, Figure, FlowElement, Gap, GapImg, GapMatchInteraction, GapText,
+    GraphicAssociateInteraction, GraphicGapMatchInteraction, GraphicOrderInteraction,
     HotspotChoice, HotspotInteraction, Hottext, HottextInteraction, HtmlText, Img, InlineChoice,
     InlineChoiceInteraction, InteractionModules, Label, List, MatchInteraction, MediaInteraction,
     Object, OrderInteraction, Param, PhrasingElement, Picture, PortableCustomInteraction,
@@ -21,7 +21,7 @@ use crate::content::{
     TextEntryInteraction, Track, UploadInteraction, Video, Walk,
 };
 use crate::diagnostics::Location;
-use crate::extension::{ExtensionElement, Include};
+use crate::extension::ExtensionElement;
 use crate::simple_types::Identifier;
 use crate::stylesheet::Stylesheet;
 
@@ -84,9 +84,6 @@ macro_rules! body_parts {
             /// An element of the HTML subset other than those that load a
             /// resource.
             Html(HtmlPart<'a>),
-            /// An `xi:include`, whose fallback holds the content it stands in
-            /// for.
-            Include(&'a Include<Flow>),
             $($(#[$leaf_meta])* $leaf(&'a $leaf_type),)+
         }
 
@@ -102,9 +99,6 @@ macro_rules! body_parts {
             /// An element of the HTML subset other than those that load a
             /// resource.
             Html(HtmlPartMut<'a>),
-            /// An `xi:include`, whose fallback holds the content it stands in
-            /// for.
-            Include(&'a mut Include<Flow>),
             $($(#[$leaf_meta])* $leaf(&'a mut $leaf_type),)+
         }
 
@@ -175,7 +169,6 @@ macro_rules! body_parts {
                         $(HtmlPart::$html(part) => part.walk_content(visit),)+
                         $(HtmlPart::$html_plain(part) => part.walk_content(visit),)+
                     },
-                    BodyPart::Include(include) => include.walk_content(visit),
                     $(BodyPart::$leaf(_) => {})+
                 }
             }
@@ -200,7 +193,6 @@ macro_rules! body_parts {
                     | $(BodyPart::$plain(_))|+
                     | $(BodyPart::$resource(_))|+
                     | BodyPart::Html(_)
-                    | BodyPart::Include(_)
                     | $(BodyPart::$leaf(_))|+ => None,
                 }
             }
@@ -217,7 +209,6 @@ macro_rules! body_parts {
                         $(HtmlPart::$html_plain(_))|+ => None,
                     },
                     $(BodyPart::$plain(_))|+
-                    | BodyPart::Include(_)
                     | $(BodyPart::$leaf(_))|+ => None,
                 }
             }
@@ -236,7 +227,6 @@ macro_rules! body_parts {
                         $(HtmlPartMut::$html_plain(_))|+ => None,
                     },
                     $(BodyPartMut::$plain(_))|+
-                    | BodyPartMut::Include(_)
                     | $(BodyPartMut::$leaf(_))|+ => None,
                 }
             }
@@ -302,8 +292,8 @@ interactions!(body_parts {
         /// The stage of position object interactions: the image on which
         /// they place their objects.
         PositionObjectStage,
-        /// An element kept as written, of a custom interaction, of an
-        /// inclusion, or inside another.
+        /// An element kept as written, of a custom interaction or inside
+        /// another.
         ExtensionElement,
     }
     resources {
@@ -392,6 +382,22 @@ impl<'a> BodyPart<'a> {
         self.interaction().map(|interaction| interaction.response)
     }
 
+    /// The response variable that holds what a candidate answers by the
+    /// part, when it is an interaction that asks: a media interaction counts
+    /// how often it was played, and an end attempt interaction ends an
+    /// attempt.
+    #[must_use]
+    pub fn response_asked_for(self) -> Option<&'a Identifier> {
+        self.interaction()
+            .filter(|interaction| {
+                !matches!(
+                    interaction.kind,
+                    InteractionKind::Media | InteractionKind::EndAttempt
+                )
+            })
+            .map(|interaction| interaction.response)
+    }
+
     /// The attributes of the part as a choice of an interaction, when it is
     /// one: a simple, simple associable, or inline choice, a hotspot or an
     /// associable hotspot, a hottext, a gap, a gap text, or a gap image.
@@ -436,15 +442,5 @@ impl Part for Stylesheet {
 
     fn part_mut(&mut self) -> BodyPartMut<'_> {
         BodyPartMut::Stylesheet(self)
-    }
-}
-
-impl Part for Include<Flow> {
-    fn part(&self) -> BodyPart<'_> {
-        BodyPart::Include(self)
-    }
-
-    fn part_mut(&mut self) -> BodyPartMut<'_> {
-        BodyPartMut::Include(self)
     }
 }

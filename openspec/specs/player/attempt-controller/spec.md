@@ -383,6 +383,10 @@ The attempt controller SHALL remove every response held on the device for an att
 - **WHEN** the device holds a response in a form of a later version of the attempt controller and the attempt controller first uses the device's storage
 - **THEN** the attempt controller keeps that response on the device, sends nothing for it, and reports it as unreadable
 
+#### Scenario: Attempt that the host knows to be completed
+- **WHEN** the kernel refuses the candidate session token of a completed attempt whose last response the device holds, or refuses that response as the attempt is completed, and the host has the device leave the attempt
+- **THEN** the attempt controller gives the item of that response, and removes every response held on the device for the attempt
+
 ### Requirement: Change overtaken by the end is told of
 Of a response the kernel has neither acknowledged nor refused once the attempt controller learns that the attempt is completed, the attempt controller SHALL hold the identifier of its newest save, the item, and the response's identifier, without the response, until the kernel has answered it, so that the attempt opened again can tell the candidate that their last change was not saved.
 
@@ -555,9 +559,9 @@ The attempt controller SHALL give a host that asks for it any file that a respon
 - **THEN** the attempt controller tells the host of the refusal, and then asks the kernel again
 
 ### Requirement: Moves are sent until they are answered
-The attempt controller SHALL send a move, a submission, and the end of the attempt again while they get no answer, as "Pauses between retries" states, so that each is carried out once, and SHALL send a response given meanwhile before them.
+The attempt controller SHALL send a move, a submission, and the end of the attempt again while they get no answer, as "Pauses between retries" states, so that each is carried out once, and SHALL send a response given meanwhile before them. It SHALL tell whether a submission had the response that stands.
 
-A move SHALL be made from the item exposed as it was asked for: where the attempt has gone on from that item meanwhile, the attempt controller SHALL expose where the attempt stands, and pass over no other item.
+A move SHALL be made from the item exposed as it was asked for: where the attempt has gone on meanwhile, the attempt controller SHALL expose where it stands, and pass over no other item.
 
 #### Scenario: Move overtaken by the end of an item's time
 - **WHEN** the kernel has moved the candidate from `I1` to `I2` as the time of `I1` ran out, and the host asks for the next item while `I1` is still exposed
@@ -570,6 +574,10 @@ A move SHALL be made from the item exposed as it was asked for: where the attemp
 #### Scenario: Answer given while a move waits
 - **WHEN** a host asks for the next item while offline, the candidate changes the answer to the item on screen, and the connection returns
 - **THEN** the attempt controller sends the answer, and then the move
+
+#### Scenario: Response given during a submission
+- **WHEN** a candidate changes the answer after the submission of the item has left, and before the kernel answers it
+- **THEN** the attempt controller saves the new answer, and tells that the submission had an earlier one
 
 #### Scenario: End whose answer is lost
 - **WHEN** the kernel ends the attempt and its answer is lost
@@ -635,7 +643,7 @@ The attempt controller SHALL expose whether the kernel lacks the response last g
 - **THEN** the attempt controller exposes that the kernel lacks a response, and the item as one that takes it again, until it is saved, and no longer
 
 #### Scenario: Response that cannot be given again
-- **WHEN** the kernel refuses a response because its item has closed, its answer is final, or the attempt awaits a test part or a stage, or the candidate leaves for good the item of a refused one
+- **WHEN** the kernel refuses a response because its item has closed, or the attempt awaits a test part or a stage, or the candidate leaves for good the item of a refused one
 - **THEN** the attempt controller exposes that the kernel lacks a response, and no item that takes it again
 
 #### Scenario: Attempt that ends past a response no longer sent

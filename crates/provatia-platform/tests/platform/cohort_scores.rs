@@ -173,7 +173,7 @@ async fn settle(
     marking::update_state(transaction, response, ResponseState::Settled)
         .await
         .expect("the response is settled");
-    cohort_scoring::make_due_after_settlement(transaction, examination)
+    cohort_scoring::make_due(transaction, &[examination])
         .await
         .expect("the computation");
 }
@@ -194,6 +194,13 @@ async fn a_computation_is_due_once_the_last_two_responses_are_settled_at_once() 
     let [first, second] = responses[..] else {
         panic!("two responses await a mark");
     };
+    sqlx::query(
+        "INSERT INTO cohort_computations (organization_id, examination_id)
+         SELECT organization_id, examination_id FROM examinations",
+    )
+    .execute(pool)
+    .await
+    .expect("the computation waits for both");
     // The requests that record two marks cannot be timed to meet.
     let (mut earlier, organization) = transaction_of_the_organization(&instance).await;
     settle(&mut earlier, examination, first.into()).await;
@@ -248,9 +255,12 @@ async fn a_computation_is_due_once_the_last_response_to_mark_is_erased_with_its_
         let path = format!("/v1/candidate-records/{record}");
         let erased = instance.delete(&path, &session).await;
         assert_eq!(erased.status(), StatusCode::ACCEPTED, "{}", erased.text());
-        let due = "WITH due AS (DELETE FROM cohort_computations RETURNING 1)
-                   SELECT count(*) FROM due";
-        sqlx::query_scalar(due)
+        // A computation due then ends, having written every score.
+        let ended = "WITH ended AS (UPDATE cohort_computations
+                                    SET due_at = NULL, ended_at = now(), scale = '[]'
+                                    WHERE due_at IS NOT NULL RETURNING 1)
+                     SELECT count(*) FROM ended";
+        sqlx::query_scalar(ended)
             .fetch_one(pool)
             .await
             .expect("the computations")
@@ -266,7 +276,7 @@ async fn a_computation_is_due_once_the_last_response_to_mark_is_erased_with_its_
 /// platform/cohort-scoring#Last essay of a withdrawn entry
 /// platform/cohort-scoring#Reinstated after a computation without it
 #[tokio::test]
-async fn a_withdrawal_and_a_reinstatement_make_a_computation_due_only_where_scores_are_awaited() {
+async fn a_reinstatement_makes_a_computation_due_only_where_the_last_left_the_entry_out() {
     let (instance, session, examination) = closed_awaiting_marks().await;
     let pool = &instance.database.pool;
     let entry: Uuid = sqlx::query_scalar(
@@ -276,16 +286,15 @@ async fn a_withdrawal_and_a_reinstatement_make_a_computation_due_only_where_scor
     .fetch_one(pool)
     .await
     .expect("the response is settled");
-    // The attempt of each entry, which a kernel would make, awaits its mark
-    // and its cohort score.
+    // The attempt of each entry, which a kernel would make.
     sqlx::query(
         "WITH made AS (
              UPDATE entries SET state = 'completed', attempt_id = responses.attempt_id
              FROM responses WHERE responses.entry_id = entries.entry_id
              RETURNING entries.organization_id, entries.entry_id, entries.attempt_id)
          INSERT INTO entry_attempts (organization_id, attempt_id, entry_id, started_at,
-                                     completed_at, awaiting_outcomes)
-         SELECT organization_id, attempt_id, entry_id, now(), now(), '{PU_STD}' FROM made",
+                                     completed_at)
+         SELECT organization_id, attempt_id, entry_id, now(), now() FROM made",
     )
     .execute(pool)
     .await
@@ -316,24 +325,36 @@ async fn a_withdrawal_and_a_reinstatement_make_a_computation_due_only_where_scor
             .expect("the computation")
     };
 
+    let set = async |statement: &'static str| {
+        sqlx::query(statement).execute(pool).await.expect(statement);
+    };
+    let write_scores =
+        "UPDATE cohort_computations SET due_at = NULL, ended_at = now(), scale = '[]'";
+
     act(awaiting, "withdrawal").await;
     assert_eq!(stands().await, Some((true, false)));
 
     // The scores are written over the entry that is left.
-    for statement in [
-        "UPDATE cohort_computations SET due_at = NULL, ended_at = now()",
-        "UPDATE entry_attempts SET awaiting_outcomes = '{}'
-         WHERE entry_id IN (SELECT entry_id FROM entries WHERE state = 'completed')",
-    ] {
-        sqlx::query(statement)
-            .execute(pool)
-            .await
-            .expect("the scores written");
-    }
+    set(write_scores).await;
     act(marked, "withdrawal").await;
     act(marked, "reinstatement").await;
-    assert_eq!(stands().await, Some((false, true)));
+    assert_eq!(
+        stands().await,
+        Some((false, true)),
+        "it counted in the last"
+    );
 
     act(awaiting, "reinstatement").await;
-    assert_eq!(stands().await, Some((true, false)));
+    assert_eq!(stands().await, Some((true, false)), "the last left it out");
+
+    set(write_scores).await;
+    act(awaiting, "withdrawal").await;
+    set(write_scores).await;
+    set("UPDATE entry_attempts SET chosen = 'cancelled'").await;
+    act(awaiting, "reinstatement").await;
+    assert_eq!(
+        stands().await,
+        Some((false, true)),
+        "a cancelled one counts in none"
+    );
 }

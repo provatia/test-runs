@@ -985,7 +985,9 @@ export class ScriptedKernel {
       this.#kept(item).revision += 1;
       this.submissions.add(save);
     }
-    return this.#acknowledge(jsonResponse(this.#status()));
+    return this.#acknowledge(
+      jsonResponse({ ...this.#status(), revision: this.#kept(item).revision }),
+    );
   }
 
   /**

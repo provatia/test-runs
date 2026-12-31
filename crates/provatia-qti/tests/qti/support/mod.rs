@@ -33,7 +33,7 @@ pub(crate) const PNP: &str = "http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0
 
 /// The start of an item document, on one line, up to the content of its
 /// body.
-pub(crate) const BEFORE_BODY: &str = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xi="http://www.w3.org/2001/XInclude" identifier="i" title="t" time-dependent="false"><qti-item-body>"#;
+pub(crate) const BEFORE_BODY: &str = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false"><qti-item-body>"#;
 
 /// The kind of each interaction that `description` lists.
 pub(crate) fn kinds(description: &Description) -> Vec<InteractionKind> {
@@ -165,7 +165,7 @@ pub(crate) fn validate(documents: &[(&str, String)]) {
 }
 
 /// Validates documents against the XSD `schema` of the QTI 3 schemas, such as
-/// that of Results Reporting, as [`validate`] does.
+/// that of PNP documents, as [`validate`] does.
 pub(crate) fn validate_against(schema: &str, documents: &[(&str, String)]) {
     let directory = tempfile::tempdir().expect("the directory is created");
     let paths: Vec<PathBuf> = documents

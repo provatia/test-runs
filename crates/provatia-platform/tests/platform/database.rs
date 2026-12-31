@@ -103,10 +103,16 @@ async fn every_table_of_an_organizations_data_compares_its_rows_organization_wit
     .expect("the tables without isolation");
 
     // The records of the migrations and of the key secrets are sealed under
-    // are no organisation's.
+    // are no organisation's, and neither is the note that the assessment
+    // platform serves.
     assert_eq!(
         open,
-        ["_sqlx_migrations", "schema_compatibility", "sealing_key"]
+        [
+            "_sqlx_migrations",
+            "schema_compatibility",
+            "sealing_key",
+            "serving"
+        ]
     );
 }
 
@@ -118,6 +124,44 @@ async fn every_foreign_key_has_an_index() {
     assert_eq!(
         foreign_keys_without_an_index(&database.pool).await,
         Vec::<String>::new()
+    );
+}
+
+/// A table that names a row of another by its identifier finds its own rows by
+/// it, with a foreign key or without: what is kept of an entry goes with it.
+/// The three left are read whole, or by other columns, and hold what is soon
+/// done.
+#[tokio::test]
+async fn an_index_serves_every_identifier_of_a_row_of_another_table() {
+    let database = PlatformDatabase::create().await;
+
+    let unserved: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT format('%s (%I)', named.attrelid::regclass, named.attname)
+         FROM pg_constraint AS key
+         JOIN pg_attribute AS identifier
+              ON identifier.attrelid = key.conrelid
+             AND identifier.attnum = key.conkey[cardinality(key.conkey)]
+         JOIN pg_attribute AS named
+              ON named.attname = identifier.attname AND named.atttypid = 'uuid'::regtype
+         JOIN pg_class AS holding ON holding.oid = named.attrelid AND holding.relkind = 'r'
+         WHERE key.contype = 'p' AND cardinality(key.conkey) = 2
+           AND NOT EXISTS (
+               SELECT FROM pg_index AS serving
+               WHERE serving.indrelid = named.attrelid
+                 AND named.attnum = ANY ((serving.indkey::int2[])[0:1]))
+         ORDER BY 1",
+    )
+    .fetch_all(&database.pool)
+    .await
+    .expect("the catalogue is read");
+
+    assert_eq!(
+        unserved,
+        [
+            "erasures (candidate_record_id)",
+            "publications (examination_id)",
+            "unconfirmed_records (audit_record_id)",
+        ]
     );
 }
 

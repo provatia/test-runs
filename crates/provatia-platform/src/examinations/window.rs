@@ -2,6 +2,7 @@
 //! when no attempt starts, and when the kernel completes every attempt still
 //! open.
 
+use provatia_service::outages::Outage;
 use serde::Serialize;
 use thiserror::Error;
 use time::OffsetDateTime;
@@ -57,6 +58,28 @@ impl Window {
         Self {
             opens_at,
             closes_at,
+            ..self
+        }
+    }
+
+    /// The window after `outage`: where it had opened by then, the hours at
+    /// which it closes and ends come later by as long as it was open during the
+    /// outage, each if it falls within the outage or less than 24 hours after
+    /// it, and it closes no later than it ends.
+    pub(super) fn after(self, outage: Outage) -> Self {
+        if self.opens_at >= outage.ended_at {
+            return self;
+        }
+        let missed = outage.ended_at - outage.began_at.max(self.opens_at);
+        let moved = |hour| {
+            let near = (outage.began_at..outage.moves_before()).contains(&hour);
+            if near { hour + missed } else { hour }
+        };
+        let closes_at = moved(self.closes_at);
+        let ends_at = self.ends_at.map(moved);
+        Self {
+            closes_at: ends_at.map_or(closes_at, |ends_at| closes_at.min(ends_at)),
+            ends_at,
             ..self
         }
     }
@@ -131,5 +154,55 @@ mod tests {
             Err(WindowError::EndsBeforeClosing)
         );
         assert!(Window::new(OPENS_AT, CLOSES_AT, Some(CLOSES_AT)).is_ok());
+    }
+
+    #[test]
+    fn an_outage_moves_the_hours_within_it_or_less_than_24_hours_after_it() {
+        let hour = time::Duration::HOUR;
+        let after = |opens_at, (closes_at, ends_at), began_at: OffsetDateTime| {
+            let ended_at = began_at + 2 * hour;
+            let window = Window::new(opens_at, closes_at, ends_at).expect("a window");
+            let after = window.after(Outage { began_at, ended_at });
+            assert_eq!(after.opens_at, opens_at);
+            (
+                after.closes_at - closes_at,
+                after.ends_at.zip(ends_at).map(|(to, from)| to - from),
+            )
+        };
+        let (none, second, whole) = (time::Duration::ZERO, time::Duration::SECOND, 2 * hour);
+        let days_before = CLOSES_AT - 72 * hour;
+        for (opens_at, began_at, by) in [
+            (days_before, CLOSES_AT - 26 * hour, none),
+            (days_before, CLOSES_AT - 26 * hour + second, whole),
+            (days_before, CLOSES_AT - hour, whole),
+            (days_before, CLOSES_AT, whole),
+            (days_before, CLOSES_AT + second, none),
+            // It opens as the outage ends, a second before, and an hour before.
+            (OPENS_AT, OPENS_AT - 2 * hour, none),
+            (OPENS_AT, OPENS_AT - 2 * hour + second, second),
+            (OPENS_AT, OPENS_AT - hour, hour),
+        ] {
+            assert_eq!(
+                after(opens_at, (CLOSES_AT, None), began_at),
+                (by, None),
+                "{began_at}"
+            );
+        }
+        let ends_at = CLOSES_AT + hour;
+        assert_eq!(
+            after(OPENS_AT, (CLOSES_AT, Some(ends_at)), CLOSES_AT - hour),
+            (whole, Some(whole))
+        );
+        assert_eq!(
+            after(OPENS_AT, (CLOSES_AT, Some(ends_at)), ends_at),
+            (none, Some(whole))
+        );
+        // An end that stays holds the hour at which it closes.
+        let later = CLOSES_AT + 26 * hour;
+        let far = Some(later + hour);
+        assert_eq!(
+            after(OPENS_AT, (later, far), CLOSES_AT + hour),
+            (hour, Some(none))
+        );
     }
 }

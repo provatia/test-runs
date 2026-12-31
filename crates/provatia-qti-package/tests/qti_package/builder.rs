@@ -186,11 +186,11 @@ fn an_image_two_items_show_is_written_once_and_declared_for_both() {
 }
 
 #[test]
-fn an_items_template_and_fragment_and_an_outcome_declaration_are_written() {
+fn an_items_template_and_an_outcome_declaration_are_written() {
     let item = AssessmentItem::read(&support::item(
         "mars",
         "",
-        r#"    <xi:include href="../fragments/moons.xml"/>"#,
+        "    <p>Mars has two moons.</p>",
         r#"  <qti-response-processing template="https://example.org/rptemplates/half-credit.xml" template-location="../rptemplates/half-credit.xml"/>
 "#,
     ))
@@ -199,15 +199,8 @@ fn an_items_template_and_fragment_and_an_outcome_declaration_are_written() {
         r#"<qti-response-processing {QTI}><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0.5</qti-base-value></qti-set-outcome-value></qti-response-processing>"#
     ))
     .expect("the template reads");
-    let fragment = Bytes::from(format!("<p {QTI}>Mars has two moons.</p>"));
-    let default = format!("<qti-default-value {QTI}><qti-value>1</qti-value></qti-default-value>");
-    let declaration = |content: &str| {
-        format!(
-            r#"<qti-outcome-declaration {QTI} identifier="SCORE" cardinality="single" base-type="float">{content}</qti-outcome-declaration>"#
-        )
-    };
-    let including = declaration(
-        r#"<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="../fragments/default.xml"/>"#,
+    let declaration = format!(
+        r#"<qti-outcome-declaration {QTI} identifier="SCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration>"#
     );
     let mut builder = PackageBuilder::new(Identifier::from_static("planets"));
     builder
@@ -222,19 +215,9 @@ fn an_items_template_and_fragment_and_an_outcome_declaration_are_written() {
             template.to_xml().into(),
         )
         .typed_file(
-            path("fragments/moons.xml"),
-            ResourceType::Fragment,
-            fragment.clone(),
-        )
-        .typed_file(
-            path("fragments/default.xml"),
-            ResourceType::Fragment,
-            default.clone().into(),
-        )
-        .typed_file(
             path("outcomes/score.xml"),
             ResourceType::OutcomeDeclaration,
-            including.into(),
+            declaration.clone().into(),
         );
     let package = written_and_read(&builder);
 
@@ -244,25 +227,10 @@ fn an_items_template_and_fragment_and_an_outcome_declaration_are_written() {
         package.templates()["rptemplates/half-credit.xml"].processing,
         template
     );
-    assert!(
-        package
-            .item("items/mars.xml")
-            .is_some_and(|mars| mars.to_xml().contains("Mars has two moons.")),
-        "the fragment is included"
-    );
-    assert_eq!(
-        package.file("items/mars.xml").map(PackagedFile::bytes),
-        Some(Bytes::from(item.to_xml())),
-        "the item is written with its inclusion"
-    );
-    assert_eq!(
-        package.file("fragments/moons.xml").map(PackagedFile::bytes),
-        Some(fragment)
-    );
     let [score] = package.outcome_declarations() else {
         panic!("the package holds one outcome declaration")
     };
-    let whole = xml::parse(&declaration(&default)).expect("the declaration parses");
+    let whole = xml::parse(&declaration).expect("the declaration parses");
     assert_eq!(
         score.declaration,
         OutcomeDeclaration::read_tree(&whole).expect("the declaration reads")
@@ -274,15 +242,8 @@ fn an_items_template_and_fragment_and_an_outcome_declaration_are_written() {
     };
     assert_eq!(
         declared("items/mars.xml").dependencies,
-        [
-            declared("rptemplates/half-credit.xml").identifier,
-            declared("fragments/moons.xml").identifier
-        ],
-        "the item depends on its template and the fragment it includes"
-    );
-    assert_eq!(
-        declared("outcomes/score.xml").dependencies,
-        [declared("fragments/default.xml").identifier]
+        [declared("rptemplates/half-credit.xml").identifier],
+        "the item depends on its template"
     );
 }
 
@@ -666,27 +627,6 @@ fn a_manifest_states_the_memory_that_reading_it_is_counted_at() {
     let bytes = package.manifest().reading_bytes();
     read(bytes).expect("reading takes no more than it states");
     read(bytes - 1).expect_err("reading is counted at no less");
-}
-
-#[test]
-fn a_template_depends_on_the_fragment_it_includes() {
-    let template = format!(
-        r#"<qti-response-processing {QTI} xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="rule.xml"/></qti-response-processing>"#
-    );
-    let rule = format!(
-        r#"<qti-set-outcome-value {QTI} identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value>"#
-    );
-    let mut builder = PackageBuilder::new(Identifier::from_static("planets"));
-    builder
-        .typed_file(
-            path("template.xml"),
-            ResourceType::ResponseProcessingTemplate,
-            template.into(),
-        )
-        .typed_file(path("rule.xml"), ResourceType::Fragment, rule.into());
-    let package = written_and_read(&builder);
-    let resources = &package.manifest().resources;
-    assert_eq!(resources[0].dependencies, [resources[1].identifier.clone()]);
 }
 
 #[test]

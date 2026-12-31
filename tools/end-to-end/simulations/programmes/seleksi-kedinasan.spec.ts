@@ -7,6 +7,7 @@ import {
   cutRun,
   deliveryRuns,
   noQuestionBeforeStart,
+  tieRun,
 } from "../steps/delivery.ts";
 import {
   answer,
@@ -31,6 +32,7 @@ import {
   least,
   questionRuns,
   QUESTIONS,
+  tiedInSkd,
 } from "../steps/skd.ts";
 
 /** What sets this run's names apart from those of another. */
@@ -67,6 +69,16 @@ async function answerPart(
       await page.locator('[part="next"]').click();
     }
   }
+}
+
+/** Ends SKD on `page`, and each part after it without an answer. */
+async function endEachPart(page: Page): Promise<void> {
+  await endPart(page);
+  await expectPlace(page, QUESTIONS + 1, TPA_TBI);
+  await endPart(page);
+  await endBreak(page);
+  await expectPlace(page, TPA_TBI + 1, PSYCHOLOGY);
+  await endTest(page);
 }
 
 /**
@@ -179,14 +191,19 @@ test("three times the places of Seleksi Kedinasan pass its cut, and every entry 
     programme: "seleksi-kedinasan",
     test: "Seleksi Kedinasan",
     label: CUT_LABEL,
-    end: async (page) => {
-      await endPart(page);
-      await expectPlace(page, QUESTIONS + 1, TPA_TBI);
-      await endPart(page);
-      await endBreak(page);
-      await expectPlace(page, TPA_TBI + 1, PSYCHOLOGY);
-      await endTest(page);
-    },
+    end: endEachPart,
+  });
+});
+
+test("three candidates of Seleksi Kedinasan with equal totals of SKD rank by TKP, then TIU, then TWK, as the regulation says", async ({
+  browser,
+  runs,
+}) => {
+  await tieRun(runs, browser, {
+    programme: "seleksi-kedinasan",
+    test: "Seleksi Kedinasan",
+    score: "5 of 550",
+    tied: tiedInSkd(endEachPart),
   });
 });
 

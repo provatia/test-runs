@@ -30,7 +30,7 @@ console.log(greeting, refused);
 ```mermaid
 flowchart LR
   handlers["provatia-platform's handlers"] -- "provatia-platform openapi" --> description["docs/platform-api/openapi.json"]
-  description -- "openapi-typescript" --> generated["src/openapi.ts<br/>the schemas by name"]
+  description -- "scripts/generate-api-types.ts" --> generated["src/openapi.ts<br/>the schemas by name"]
   generated --> index["src/index.ts"]
 ```
 

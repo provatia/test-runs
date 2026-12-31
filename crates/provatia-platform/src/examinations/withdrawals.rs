@@ -89,14 +89,14 @@ pub(crate) async fn list(
 /// Why an entry is withdrawn, reinstated, or moved, or a question annulled, as
 /// `value` states it.
 pub(crate) fn reason(value: &Value) -> Result<String, String> {
-    member::line(value, MAX_REASON_CHARACTERS)
+    member::lines(value, MAX_REASON_CHARACTERS)
 }
 
 /// A request to withdraw an entry or to reinstate it.
 #[derive(Debug, Default, ToSchema)]
 struct EntryReason {
-    /// Why, in 1 to 500 characters, none a control character; it is required
-    /// once the examination is closed.
+    /// Why, in 1 to 500 characters, none a control character but tabs and line
+    /// breaks; it is required once the examination is closed.
     #[schema(required = false, nullable = false, min_length = 1, max_length = 500)]
     reason: Option<String>,
 }
@@ -123,9 +123,10 @@ impl EntryReason {
                    a closed one, whether its result is released or not, at one with `results:release`, which gives \
                    the reason. From then on its access code is refused, its entry token too, it leaves the rank and \
                    the score board, and its score report is withdrawn within 60 seconds, until the entry is \
-                   reinstated. Cohort scores written before stay until they are computed again. Its results stay \
-                   and say that it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it \
-                   is. A request may send no body.",
+                   reinstated. A review its candidate has open goes on until its candidate session token ends, and \
+                   cohort scores written before stay until they are computed again. Its results stay and say that \
+                   it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it is. A request \
+                   may send no body.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -184,10 +185,7 @@ pub(crate) async fn withdraw(
             // The browser admitted before its candidate's start starts nothing,
             // and one that reads the entry reads it no longer.
             admission::end_entry_tokens(transaction, held).await?;
-            // The first computation may have awaited a mark of this entry alone.
-            if cohort_scoring::load_awaited(transaction, examination).await? {
-                cohort_scoring::make_due(transaction, &[examination]).await?;
-            }
+            cohort_scoring::make_awaited_due(transaction, &[examination]).await?;
             Ok(Some(to))
         },
     )
@@ -250,11 +248,7 @@ pub(crate) async fn reinstate(
             // A release at completion since the withdrawal left it out.
             queue::insert_after(transaction, Kind::Releases, Duration::ZERO).await?;
         }
-        // A computation made since the withdrawal left it out, and no result
-        // is released without its scores.
-        if entries::awaits_cohort_score(transaction, entry).await? {
-            cohort_scoring::restart(transaction, examination).await?;
-        }
+        cohort_scoring::make_due_with(transaction, examination, entry).await?;
         Ok(Some(to))
     })
     .await

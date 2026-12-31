@@ -13,6 +13,7 @@ use utoipa::ToSchema;
 
 use crate::api::body::Members;
 use crate::api::problem::{ApiError, Invalid};
+use crate::database::Transaction;
 use crate::timestamps::timestamp;
 
 /// The most test parts a schedule names. Chosen, as a bound on the body: a
@@ -35,8 +36,9 @@ pub(crate) struct ScheduledPart {
     /// When the part closes, an RFC 3339 time after `opens_at`: the kernel
     /// ends it with the responses recorded, whether or not the candidate is
     /// connected. It closes later for an attempt by its additional time, and
-    /// by the time it was suspended or granted in the part or stayed in the
-    /// one before after `opens_at`.
+    /// by the time it was suspended or granted in the part, stood still there
+    /// in an outage of the kernel, or stayed in the one before after
+    /// `opens_at`.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) closes_at: OffsetDateTime,
 }
@@ -127,6 +129,35 @@ pub(crate) fn windows(schedule: &[ScheduledPart]) -> BTreeMap<Identifier, PartWi
             )
         })
         .collect()
+}
+
+/// `schedule` for an attempt that starts now: each part later by as long as
+/// each outage of the kernel lasted in it, so that the start has missed no more
+/// of the part than the kernel served.
+pub(crate) async fn after_outages(
+    transaction: &mut Transaction,
+    schedule: &[ScheduledPart],
+) -> Result<Vec<ScheduledPart>, sqlx::Error> {
+    let mut schedule = schedule.to_vec();
+    let Some(first) = schedule.first() else {
+        return Ok(schedule);
+    };
+    let outages: Vec<(OffsetDateTime, OffsetDateTime)> = sqlx::query_as(
+        "SELECT began_at, ended_at FROM outages WHERE ended_at > $1 ORDER BY ended_at",
+    )
+    .bind(first.opens_at)
+    .fetch_all(&mut **transaction)
+    .await?;
+    for part in &mut schedule {
+        for &(began_at, ended_at) in &outages {
+            if began_at < part.closes_at && ended_at > part.opens_at {
+                let lasted = ended_at - began_at.max(part.opens_at);
+                part.opens_at += lasted;
+                part.closes_at += lasted;
+            }
+        }
+    }
+    Ok(schedule)
 }
 
 /// The close of the last test part of `schedule`, after which no attempt

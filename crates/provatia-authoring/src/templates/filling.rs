@@ -172,7 +172,7 @@ mod tests {
                 let members = members.iter().map(|member| match member {
                     SectionMember::ItemRef(item) => (item.identifier.as_str(), &*item.href),
                     SectionMember::SectionRef(set) => (set.identifier.as_str(), &*set.href),
-                    _ => panic!("neither an item nor a question set"),
+                    SectionMember::Section(_) => panic!("neither an item nor a question set"),
                 });
                 members.collect()
             })

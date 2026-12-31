@@ -2,7 +2,7 @@
 //! verdicts.
 
 use crate::authoring::{self, Authoring};
-use crate::format_sheet::Reported;
+use crate::format_sheet::{FormatSheet, Reported};
 use crate::sheets::{Demand, Demands, Programme};
 use crate::verdicts::{Recorded, SHARED_PROGRAMME};
 
@@ -37,6 +37,7 @@ pub(crate) fn matrix(
     lines.extend(coverage.verdicts());
     lines.extend(coverage.outside());
     lines.extend(coverage.exceptions());
+    lines.extend(coverage.ranks());
     lines.extend(authoring::section(authoring));
     lines.extend(templates);
     lines.extend(coverage.left_out());
@@ -59,7 +60,7 @@ impl Coverage<'_> {
     /// The verdict of `programme` on `demand`, or that it has none.
     fn verdict(programme: Option<&Programme>, demand: &str) -> &'static str {
         match programme.and_then(|programme| programme.verdicts.get(demand)) {
-            Some(Recorded::Met { .. }) => MET,
+            Some(Recorded::Met(_)) => MET,
             Some(Recorded::Unmet { .. }) => "unmet",
             None => "no run",
         }
@@ -80,10 +81,10 @@ impl Coverage<'_> {
             String::new(),
             "## Testing programmes".to_owned(),
             String::new(),
-            "In every simulation the questions are plain words, the pictures simple shapes, and the recordings tones, since none holds material of an owner, and a candidate is told which values are the simulation's estimates. The table says how each differs from the real test besides; what an owner does around the test stands under [Outside a simulation](#outside-a-simulation), and what its report gives besides under [Scores left out](#scores-left-out).".to_owned(),
+            "In every simulation the questions are plain words, the pictures simple shapes, and the recordings tones, since none holds material of an owner; what to do at a question is said in Indonesian, also where the real test says it in another language, which JFT-Basic alone shows too; and a candidate is told which values are the simulation's estimates, but for the number of versions of a question. The table says how each differs from the real test besides; what an owner does around the test stands under [Outside a simulation](#outside-a-simulation), and what its report gives besides under [Scores left out](#scores-left-out).".to_owned(),
             String::new(),
-            "| Testing programme | Simulated | Demands not met | How the simulation differs from the real test |".to_owned(),
-            "|---|---|---|---|".to_owned(),
+            "| Testing programme | Edition simulated | Simulated | Demands not met | How the simulation differs from the real test |".to_owned(),
+            "|---|---|---|---|---|".to_owned(),
         ];
         for programme in self.programmes {
             let not_met: Vec<String> = programme
@@ -93,8 +94,10 @@ impl Coverage<'_> {
                 .filter(|demand| Self::verdict(Some(programme), demand) != MET)
                 .map(|demand| format!("`{demand}`"))
                 .collect();
+            let edition = programme.sheet.edition.as_ref();
             lines.push(row(&[
                 programme.title().to_owned(),
+                edition.map_or_default(|edition| edition.en.clone()),
                 (if not_met.is_empty() { "yes" } else { "no" }).to_owned(),
                 if not_met.is_empty() {
                     "—".to_owned()
@@ -221,6 +224,24 @@ impl Coverage<'_> {
         )
     }
 
+    /// The scores by which each owner that ranks candidates does so.
+    fn ranks(&self) -> Vec<String> {
+        let ranked = self.programmes.iter().filter_map(|programme| {
+            let order = &programme.sheet.rank.as_ref()?.order;
+            let order: Vec<String> = order
+                .iter()
+                .map(|outcome| named(&programme.sheet, outcome))
+                .collect();
+            Some(row(&[programme.title().to_owned(), order.join(", then ")]))
+        });
+        table(
+            "Ranks",
+            "| Testing programme | Its owner ranks by |",
+            ranked.collect(),
+            "No owner ranks candidates.",
+        )
+    }
+
     /// The scores that owners report and no candidate reads.
     fn left_out(&self) -> Vec<String> {
         let of_programme = |programme: &Programme| -> Vec<String> {
@@ -246,44 +267,75 @@ impl Coverage<'_> {
         )
     }
 
-    /// The placeholders of each programme. A reason that stands in several
-    /// is written with the first, to which the others refer.
+    /// The placeholders, a row for each reason with the programmes and the
+    /// values that it stands for.
     fn placeholders(&self) -> Vec<String> {
-        let mut rows = Vec::new();
-        let mut written: Vec<(&str, String)> = Vec::new();
+        let mut reasons: Vec<(&str, Vec<&str>, Vec<&str>)> = Vec::new();
         for programme in self.programmes {
-            // Values that share a reason, such as the scoring of each
-            // section, stand in one row, so that no reason is written twice.
-            let mut reasons: Vec<(&str, Vec<String>)> = Vec::new();
             for (location, reason) in programme.placeholders() {
-                match reasons.iter_mut().find(|(known, _)| *known == reason) {
-                    Some((_, locations)) => locations.push(format!("`{location}`")),
-                    None => reasons.push((reason, vec![format!("`{location}`")])),
+                let place = reasons.iter().position(|(known, ..)| *known == reason);
+                let place = place.unwrap_or_else(|| {
+                    reasons.push((reason, Vec::new(), Vec::new()));
+                    reasons.len() - 1
+                });
+                let (_, titles, values) = &mut reasons[place];
+                for (names, name) in [(titles, programme.title()), (values, value(location))] {
+                    if !names.contains(&name) {
+                        names.push(name);
+                    }
                 }
             }
-            for (reason, locations) in reasons {
-                let first = written.iter().find(|(known, _)| *known == reason);
-                let why = if let Some((_, place)) = first {
-                    format!("As {place}")
-                } else {
-                    let place = format!("{} at {}", programme.title(), locations[0]);
-                    written.push((reason, place));
-                    reason.to_owned()
-                };
-                rows.push(row(&[
-                    programme.title().to_owned(),
-                    locations.join(", "),
-                    why,
-                ]));
-            }
         }
+        let rows = reasons.into_iter().map(|(reason, titles, values)| {
+            row(&[titles.join(", "), values.join(", "), reason.to_owned()])
+        });
         table(
             "Placeholders",
-            "| Testing programme | Values | Why |",
-            rows,
+            "| Testing programmes | Values | Why |",
+            rows.collect(),
             "No format sheet holds a placeholder.",
         )
     }
+}
+
+/// What the value at `location` of a format sheet is.
+fn value(location: &str) -> &str {
+    let members = location.rsplit('/');
+    let mut members = members.filter(|member| member.parse::<usize>().is_err());
+    match members.next().unwrap_or_default() {
+        "conversion" => "the conversion of points into a score",
+        "maximum" => "the greatest score",
+        "method" => "the method of a score that depends on the other candidates",
+        "minimumTime" => "the least time",
+        "navigation" => "whether one can go back",
+        "parallelForms" => "the number of versions of a question",
+        "placement" => "the place of an ability on the scale",
+        "questionKinds" => "the form of the questions",
+        "questions" => "the number of questions",
+        "questionTimeLimit" => "the time of each question",
+        "routing" => "which part follows",
+        "scale" => "the scale of a score",
+        "scores" => "a score of several sections",
+        "scoring" => "the points of an answer",
+        "sharing" => "the texts or recordings that questions share",
+        "timeLimit" => "the time limit",
+        "total" => "the total",
+        _ => location,
+    }
+}
+
+/// The score `outcome` of `sheet` by its name and by its identifier, by which
+/// staff choose it.
+fn named(sheet: &FormatSheet, outcome: &str) -> String {
+    let read = sheet.reported.iter().flat_map(|reported| reported.read());
+    let read = read.map(|read| (&read.outcome, &read.label));
+    let given = sheet.stages.iter().flat_map(|stages| &stages.given);
+    let given = given.map(|given| (&given.identifier, &given.title));
+    let name = read.chain(given).find(|(of, _)| *of == outcome);
+    name.map_or_else(
+        || format!("`{outcome}`"),
+        |(_, name)| format!("{name} (`{outcome}`)"),
+    )
 }
 
 /// The section `title` of a table of `header` and `rows`, or of `none` where
@@ -293,7 +345,8 @@ pub(crate) fn table(title: &str, header: &str, rows: Vec<String>, none: &str) ->
     if rows.is_empty() {
         lines.push(none.to_owned());
     } else {
-        lines.extend([header.to_owned(), "|---|---|---|".to_owned()]);
+        let columns = header.matches(" | ").count() + 1;
+        lines.extend([header.to_owned(), format!("|{}", "---|".repeat(columns))]);
         lines.extend(rows);
     }
     lines
@@ -301,8 +354,11 @@ pub(crate) fn table(title: &str, header: &str, rows: Vec<String>, none: &str) ->
 
 /// The table row of `cells`, with any `|` in them escaped.
 pub(crate) fn row(cells: &[String]) -> String {
-    let cells: Vec<String> = cells.iter().map(|cell| cell.replace('|', "\\|")).collect();
-    format!("| {} |", cells.join(" | ")).replace("|  |", "| |")
+    let cells = cells.iter().map(|cell| match cell.as_str() {
+        "" => " |".to_owned(),
+        cell => format!(" {} |", cell.replace('|', "\\|")),
+    });
+    format!("|{}", cells.collect::<String>())
 }
 
 #[cfg(test)]
@@ -322,10 +378,11 @@ mod tests {
     #[test]
     fn a_programme_with_one_unmet_demand_is_not_simulated_and_its_demand_is_listed() {
         // programmes/coverage#Programme with one unmet demand
+        // programmes/coverage#Edition before a later regulation
         let matrix = written(&[&programme()], &demands());
         assert!(
             matrix.contains(
-                "| TOEFL ITP | no | `recording-plays-once-by-itself` | the real test is on paper |\n\nThe list of demands holds no practice demand.\n"
+                "| TOEFL ITP | Level 1 of 2026 | no | `recording-plays-once-by-itself` | the real test is on paper |\n\nThe list of demands holds no practice demand.\n"
             ),
             "{matrix}"
         );
@@ -336,10 +393,10 @@ mod tests {
             "{matrix}"
         );
         let mut programme = programme();
-        programme.verdicts["recording-plays-once-by-itself"] =
-            json!({ "verdict": "met", "runs": ["recording.json"] });
+        programme.verdicts["recording-plays-once-by-itself"] = json!(["recording.json"]);
         assert!(
-            written(&[&programme], &demands()).contains("| TOEFL ITP | yes | — |"),
+            written(&[&programme], &demands())
+                .contains("| TOEFL ITP | Level 1 of 2026 | yes | — |"),
             "a programme whose every demand is met is simulated"
         );
     }
@@ -355,8 +412,7 @@ mod tests {
         heard.exception = Some("no value of an attempt in progress".to_owned());
         heard.reason = Some("A candidate could learn whether an answer is right.".to_owned());
         let mut programme = programme();
-        programme.verdicts["recording-plays-once-by-itself"] =
-            json!({ "verdict": "met", "runs": ["recording.json"] });
+        programme.verdicts["recording-plays-once-by-itself"] = json!(["recording.json"]);
         let matrix = written(&[&programme], &demands);
         assert!(
             matrix.contains(
@@ -366,7 +422,7 @@ mod tests {
         );
         assert!(
             matrix.contains(
-                "| TOEFL ITP | yes | — | the real test is on paper; no value of an attempt in progress |\n"
+                "| TOEFL ITP | Level 1 of 2026 | yes | — | the real test is on paper; no value of an attempt in progress |\n"
             ),
             "{matrix}"
         );
@@ -394,8 +450,7 @@ mod tests {
         let mut programme = programme();
         programme.journey["screens"][0]["statements"][0]["demands"] =
             json!(["recording-plays-once-by-itself", "offline-delivery"]);
-        programme.verdicts["recording-plays-once-by-itself"] =
-            json!({ "verdict": "met", "runs": ["recording.json"] });
+        programme.verdicts["recording-plays-once-by-itself"] = json!(["recording.json"]);
         let matrix = written(&[&programme], &demands);
         assert!(
             matrix.contains("| `start-without-invigilator` | | no run |\n"),
@@ -405,7 +460,10 @@ mod tests {
             matrix.contains("Not every practice demand is met.\n"),
             "{matrix}"
         );
-        assert!(matrix.contains("| TOEFL ITP | yes | — |"), "{matrix}");
+        assert!(
+            matrix.contains("| TOEFL ITP | Level 1 of 2026 | yes | — |"),
+            "{matrix}"
+        );
         assert!(
             matrix.contains(
                 "## Outside a simulation\n\n| Demand | Testing programmes | Why |\n|---|---|---|\n| `offline-delivery` | TOEFL ITP | A simulation is taken online. |\n"
@@ -416,7 +474,7 @@ mod tests {
     }
 
     #[test]
-    fn a_placeholder_is_listed_under_its_programme_and_its_reason_written_once() {
+    fn a_placeholder_is_listed_with_its_programmes_and_its_reason_written_once() {
         // programmes/coverage#Placeholder of a scaled score table
         let mut programme = programme();
         let reason = json!({
@@ -438,7 +496,7 @@ mod tests {
         let matrix = written(&[&programme, &another], &demands());
         assert!(
             matrix.contains(
-                "| Testing programme | Values | Why |\n|---|---|---|\n| TOEFL ITP | `/parts/0/sections/0/maximum`, `/parts/1/sections/0/maximum`, `/total` | ETS does not publish its table of scaled scores |\n| TOEIC | `/total` | As TOEFL ITP at `/parts/0/sections/0/maximum` |\n"
+                "| Testing programmes | Values | Why |\n|---|---|---|\n| TOEFL ITP, TOEIC | the greatest score, the total | ETS does not publish its table of scaled scores |\n"
             ),
             "{matrix}"
         );
@@ -468,12 +526,29 @@ mod tests {
     }
 
     #[test]
+    fn the_scores_by_which_an_owner_ranks_are_named_in_their_order() {
+        // programmes/coverage#Scores that break a tie
+        let mut programme = programme();
+        assert!(written(&[&programme], &demands()).contains("No owner ranks candidates.\n"));
+        programme.format["rank"] = cited(json!({ "order": ["SCORE", "reading1"] }));
+        let matrix = written(&[&programme], &demands());
+        assert!(
+            matrix.contains(
+                "## Ranks\n\n| Testing programme | Its owner ranks by |\n|---|---|\n| TOEFL ITP | Total (`SCORE`), then `reading1` |\n"
+            ),
+            "{matrix}"
+        );
+    }
+
+    #[test]
     fn a_demand_the_list_lacks_is_judged_by_its_verdict_and_left_to_the_check() {
         let mut demands = demands();
         demands.remove("time-limit-of-a-part");
         let matrix = written(&[&programme()], &demands);
         assert!(
-            matrix.contains("| TOEFL ITP | no | `recording-plays-once-by-itself` |"),
+            matrix.contains(
+                "| TOEFL ITP | Level 1 of 2026 | no | `recording-plays-once-by-itself` |"
+            ),
             "{matrix}"
         );
     }

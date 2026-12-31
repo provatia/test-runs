@@ -47,6 +47,7 @@ pub mod metrics;
 mod notifications;
 mod organization_settings;
 pub mod organizations;
+mod outages;
 pub mod pages;
 mod pictures;
 mod platform_credentials;

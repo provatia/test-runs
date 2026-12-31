@@ -149,7 +149,7 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
   await expect(instructions).toBeVisible();
   await runs.run("instructions before the next subtest", async () => {
     await expect(ani.locator("provatia-player #item-label")).toHaveText(
-      "Petunjuk",
+      "Petunjuk (Instructions)",
     );
     await expect(
       ani.getByText(/^Next: Penalaran Kuantitatif, 25 questions, 40 minutes\./),

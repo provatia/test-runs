@@ -26,6 +26,7 @@ export const WAITING: CandidateEntry = {
   closes_at: "2027-01-11T10:00:00Z",
   examination_closes_at: "2027-01-11T10:00:00Z",
   part_schedule: [],
+  to_pass: [],
   attempts: 0,
   attempt_limit: 1,
 };

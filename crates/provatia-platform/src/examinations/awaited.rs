@@ -41,10 +41,16 @@ pub(crate) struct Awaited {
     #[schema(required = false, nullable = false, minimum = 0)]
     responses_to_mark: Option<i64>,
     /// The entries whose attempts are completed and whose results are not
-    /// released, for a request with `results:read`.
+    /// released, without those whose every result is cancelled, for a request
+    /// with `results:read`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     entries_unreleased: Option<i64>,
+    /// Those of `entries_unreleased` that a release leaves out, since a result
+    /// of theirs awaits a mark or another score.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    entries_not_final: Option<i64>,
     /// Why the last computation of its cohort scores wrote no score, for a
     /// request with `results:read`, when it was refused.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -87,12 +93,13 @@ pub(crate) async fn count(
         let counted = entries.get(&examination).copied().unwrap_or_default();
         let refused = computations
             .get(&examination)
-            .and_then(|standing| standing.last.as_ref()?.refused.as_ref());
+            .and_then(cohort_scoring::Standing::refused);
         Awaited {
             codes_used: used.contains(&examination),
             entries_waiting: counted.waiting,
             responses_to_mark: marks.then(|| responses.get(&examination).copied().unwrap_or(0)),
             entries_unreleased: reads.then_some(counted.unreleased),
+            entries_not_final: reads.then_some(counted.not_final),
             cohort_scores_refused: refused.map(|refused| refused.refusal),
         }
     })

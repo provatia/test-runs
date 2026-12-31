@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { ENGLISH as PLAYER_ENGLISH } from "@provatia/player-components/locales";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { ATTEMPT_STRINGS } from "../../src/locales/attempt.ts";
@@ -93,6 +94,45 @@ test("an answer typed after the end is not said to be saved", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     new RegExp(`^(${ENGLISH.end.terminated}|${ENGLISH.end.over})$`),
   );
+});
+
+/** platform/candidate-interface#Attempt that ends while its page is offline */
+test("an attempt that ends while its page is offline names the question whose last change may not be saved, and leaves no answer on the device", async ({
+  context,
+  page,
+}) => {
+  const examination = await publishedExamination("nothing");
+  await startAttempt(page, examination);
+  await answerFirst(page);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole("radio").last().check();
+  await expect(page.getByText("Saved", { exact: true })).toHaveCount(0);
+
+  await terminate(examination);
+  await context.setOffline(false);
+
+  await expectPage(page, ENGLISH.end.terminated);
+  await expect(
+    page.getByText(
+      PLAYER_ENGLISH.strings.notices.unsaved.unconfirmed({ first: 1, last: 1 }),
+    ),
+  ).toBeVisible();
+  const held = await page.evaluate(
+    () =>
+      new Promise<unknown[]>((resolve, reject) => {
+        const opening = indexedDB.open("provatia-saves");
+        opening.onerror = () => reject(new Error("no database"));
+        opening.onsuccess = () => {
+          const saves = opening.result
+            .transaction("saves")
+            .objectStore("saves");
+          const reading = saves.getAll();
+          reading.onsuccess = () => resolve(reading.result);
+        };
+      }),
+  );
+  expect(JSON.stringify(held)).not.toContain('"base"');
 });
 
 /** platform/candidate-interface#Attempt terminated by the close */

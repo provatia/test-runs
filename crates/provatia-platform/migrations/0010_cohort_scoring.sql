@@ -5,9 +5,13 @@
 -- was due. One is due from due_at, and at work until running_until, which
 -- ends it for whoever asks for another when its instance stopped half-way.
 -- The last ended at ended_at, and wrote every score unless it was refused,
--- with the code refusal and the item or the attempt the refusal names. A
--- change of the cohort scores deletes the row, so that the results await
--- a computation of the new ones.
+-- with the code refusal and the item or the attempt the refusal names; it is
+-- forgotten once another is due. A row that is neither due nor ended waits for
+-- an attempt that is open or awaits a mark. Of one that wrote every score,
+-- scale holds the mean and the standard deviation of each source, in the order
+-- of the examination's cohort scores: once a result is released, a changed
+-- entry has its own scores computed by it (entries.cohort_scores_due_at), and
+-- refusal then says why the last of those was refused.
 CREATE TABLE cohort_computations (
     organization_id uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
@@ -19,9 +23,10 @@ CREATE TABLE cohort_computations (
                                     'source_missing', 'score_out_of_range')),
     refused_item    text,
     refused_attempt text,
+    scale           jsonb       CHECK (jsonb_typeof(scale) = 'array'),
     PRIMARY KEY (organization_id, examination_id),
     FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE,
-    CHECK (refusal IS NULL OR ended_at IS NOT NULL),
+    CHECK (num_nonnulls(refusal, scale) = 0 OR ended_at IS NOT NULL),
     CHECK (refusal IS NOT NULL OR num_nulls(refused_item, refused_attempt) = 2)
 );
 
@@ -35,5 +40,6 @@ CREATE INDEX cohort_computations_refused ON cohort_computations (organization_id
 CALL provatia_isolate('cohort_computations');
 
 GRANT SELECT, INSERT, DELETE,
-      UPDATE (due_at, running_until, ended_at, refusal, refused_item, refused_attempt)
+      UPDATE (due_at, running_until, ended_at, refusal, refused_item, refused_attempt,
+              scale)
     ON cohort_computations TO provatia_platform_organization;

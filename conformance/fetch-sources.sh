@@ -44,7 +44,6 @@ https://www.imsglobal.org/spec/cat/v1p0/impl
 https://www.imsglobal.org/spec/cat/v1p0/info
 https://www.imsglobal.org/spec/cat/v1p0/bind
 https://www.imsglobal.org/spec/afa/v3p0/info
-https://www.w3.org/TR/2006/REC-xinclude-20061115
 https://www.w3.org/TR/2004/REC-xmlschema-2-20041028
 https://www.w3.org/TR/2004/REC-xmlschema-1-20041028
 https://www.w3.org/TR/2000/REC-xml-20001006
@@ -67,7 +66,6 @@ https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xs
 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_cpextv1p2_v1p0.xsd
 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_csmv1p1_v1p0.xsd
 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_metadatav3p0_v1p0.xsd
-https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_resultv3p0_v1p0.xsd
 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_afa3p0drd_v1p0.xsd
 https://purl.imsglobal.org/spec/md/v1p3/schema/xsd/imsmd_loose_v1p3p2.xsd
 https://purl.imsglobal.org/spec/md/v1p3/schema/xsd/imsmd_strict_v1p3p2.xsd

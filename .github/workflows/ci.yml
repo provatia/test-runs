@@ -19,12 +19,13 @@ concurrency:
 # a second compilation follows. What a job compiles is not kept for others:
 # with the crates that the workspace depends on compiled before, it compiled
 # for 3 to 14 s less of 66 to 141 s, which fetching them takes too. Of the
-# tests 8 run at once, on 4 processors: 103 of the kernel's took 64 s, and
-# 74 s by 4.
+# tests 16 run at once, on 4 processors, since most wait: the kernel's took
+# 225 s, and 287 s by 8; those of the assessment platform against a kernel
+# 339 s, and 485 s by 8. By 24, two of its other tests failed.
 env:
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
-  RUST_TEST_THREADS: 8
+  RUST_TEST_THREADS: 16
 
 jobs:
   # What the change can alter, for which alone each other job starts.
@@ -129,8 +130,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # Optimised a little, and 8 at once, the tests take 8 to 10 minutes in
-      # place of 16, for 3 more of compiling.
+      # Optimised a little, the tests took 8 to 10 minutes in place of 16, by
+      # 8 at once, for 3 more of compiling.
       CARGO_PROFILE_DEV_OPT_LEVEL: 1
       PROVATIA_TEST_DATABASE_URL: postgres://provatia:provatia@127.0.0.1:5433/postgres
       PROVATIA_TEST_S3_ENDPOINT: http://127.0.0.1:8334

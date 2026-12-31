@@ -51,9 +51,7 @@ pub(crate) fn example() -> Value {
         }
       ],
       "scenarios": ["qti/item-processing#match_correct"],
-      "subject": { "item": "item.xml" },
       "session": {
-        "at": "2026-01-05T09:00:00Z",
         "seed": 7,
         "expect": {
           "item": {

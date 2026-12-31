@@ -61,6 +61,10 @@ export class ProvatiaTestFeedback extends FeedbackElement {
       [part="read-aloud"] {
         align-self: start;
       }
+      /* It takes no gap before it says anything. */
+      [part="voiceless"]:not(:has(*)) {
+        position: absolute;
+      }
     `,
   ];
 

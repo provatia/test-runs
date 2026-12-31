@@ -12,8 +12,9 @@ use serde_json::{Value, json};
 
 use crate::instance::SendChecked;
 use crate::instance::staff_operations::with_body;
+use crate::rescoring::rescore_essay;
 use crate::support::{
-    Published, access_codes, end, erasure_completed, essay_package, import_package,
+    MISCONDUCT, Published, access_codes, end, erasure_completed, essay_package, import_package,
     numbered_package, open_window, signed_in, taken_attempt, within, write_essay_and_end,
 };
 
@@ -234,10 +235,11 @@ impl Organization {
         response
     }
 
-    /// Has the candidate of `record` take a practice examination of the same
-    /// test, which admits them as they enter their code and lets them cancel
-    /// a result, and cancel the result at its end.
-    async fn cancel_elsewhere(&self, record: &Value) {
+    /// Has the candidates of `records`, two, take a practice examination of the
+    /// same test, which admits them as they enter their code and lets them
+    /// cancel a result: the first cancels the result at its end, and the
+    /// attempt of the second is terminated.
+    async fn practise(&self, records: &[Value]) {
         let path = format!("/v1/examinations/{}", self.published.examination);
         let published = self
             .published
@@ -256,22 +258,31 @@ impl Organization {
             .await;
         let practice = practice["id"].as_str().expect("the examination");
         let path = format!("/v1/examinations/{practice}");
-        let records = json!({ "candidate_records": [record] });
+        let records = json!({ "candidate_records": records });
         self.act(Method::POST, &format!("{path}/entries"), Some(records))
             .await;
         self.act(Method::POST, &format!("{path}/publication"), None)
             .await;
-        let (_, code) = access_codes(&self.published.instance, &self.administrator, practice)
-            .await
-            .remove(0);
-        let entered: Value = self.published.instance.enter(&code).await.json();
-        let entry_token = entered["entry_token"].as_str().expect("an entry token");
-        let (token, attempt) = taken_attempt(&self.published, entry_token).await;
+        let codes = access_codes(&self.published.instance, &self.administrator, practice).await;
+        let [(_, cancels), (terminated, stopped)] = &codes[..] else {
+            panic!("two entries: {codes:?}");
+        };
+        let start = async |code: &str| {
+            let entered: Value = self.published.instance.enter(code).await.json();
+            let entry_token = entered["entry_token"].as_str().expect("an entry token");
+            let (token, attempt) = taken_attempt(&self.published, entry_token).await;
+            (entry_token.to_owned(), token, attempt)
+        };
+        start(stopped).await;
+        let termination = format!("{path}/entries/{terminated}/termination");
+        let reason = json!({ "reason": MISCONDUCT });
+        self.act(Method::POST, &termination, Some(reason)).await;
+        let (entry_token, token, attempt) = start(cancels).await;
         end(&token, &attempt).await;
         within(Duration::from_secs(30), || async {
             let entry: Value = self
                 .published
-                .as_candidate(Method::GET, "/v1/entry", entry_token)
+                .as_candidate(Method::GET, "/v1/entry", &entry_token)
                 .await
                 .json();
             entry["result_choice"] == "open"
@@ -279,51 +290,20 @@ impl Organization {
         .await;
         let cancelled = self
             .published
-            .instance
-            .request(
-                Method::POST,
-                &format!("/v1/entry/attempts/{attempt}/choice"),
-            )
-            .bearer_auth(entry_token)
-            .json(&json!({ "choice": "cancelled" }))
-            .send_checked()
+            .choose(&entry_token, &attempt, "cancelled")
             .await;
         assert_eq!(cancelled.status(), StatusCode::OK, "{}", cancelled.text());
         self.logged(EventType::ResultCancelled).await;
     }
 
-    /// Closes the examination, rescores it, releases its results, erases
-    /// its first candidate, and deletes another, a draft.
+    /// Closes the examination, releases its results, rescores it with the essay
+    /// out of 3 points, which lets go the score it was corrected to, erases its
+    /// first candidate, and deletes another examination, a draft.
     async fn end(&self) {
         self.post("close", None).await;
-        let package: Vec<(String, Vec<u8>)> = essay_package()
-            .into_iter()
-            .map(|(path, bytes)| {
-                if path != "items/moons.xml" {
-                    return (path, bytes);
-                }
-                let item = String::from_utf8(bytes).expect("the item is UTF-8");
-                let item = item.replacen("title=\"", "title=\"Corrected: ", 1);
-                (path, item.into_bytes())
-            })
-            .collect();
-        let imported: Value =
-            import_package(&self.published.instance, &self.administrator, &package)
-                .await
-                .json();
-        let corrected = imported["content"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|content| content["qti_identifier"] == "examination-moons")
-            .expect("the corrected item");
-        self.post(
-            "rescoring",
-            Some(json!({ "item": corrected["id"], "version": corrected["version"] })),
-        )
-        .await;
-        self.logged(EventType::ExaminationRescored).await;
         self.post("release", None).await;
+        rescore_essay(&self.published, &self.administrator, 3).await;
+        self.logged(EventType::ResponseReopened).await;
         let entries = self.published.entries().await;
         let records: Vec<&Value> = entries
             .iter()
@@ -447,9 +427,8 @@ async fn everything_that_happens_leaves_an_event_of_its_type_that_holds_no_secre
     organization.change_and_withdraw().await;
     let tokens = organization.conduct(entry).await;
     let response = organization.mark().await;
-    organization
-        .cancel_elsewhere(&candidates[2]["candidate_record"])
-        .await;
+    let others = [1, 2].map(|place| candidates[place]["candidate_record"].clone());
+    organization.practise(&others).await;
     organization.end().await;
 
     let log = organization.log().await;
@@ -515,6 +494,7 @@ async fn everything_that_happens_leaves_an_event_of_its_type_that_holds_no_secre
             "examination": organization.published.examination,
             "entry": entry.to_string(),
             "attempt": attempt,
+            "revision": 2,
         })
     );
 }

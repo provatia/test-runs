@@ -118,13 +118,7 @@ impl Memory {
 
     /// Counts the reading of the document `text`, whose parts take `weights`.
     pub(super) fn read(&mut self, text: &str, weights: Weights) -> Counted {
-        self.reading = 0;
-        self.include(text, weights)
-    }
-
-    /// Counts the reading of `text`, which the document being read includes.
-    pub(super) fn include(&mut self, text: &str, weights: Weights) -> Counted {
-        self.reading = self.reading.saturating_add(reading(text, weights));
+        self.reading = reading(text, weights);
         self.count(0)
     }
 

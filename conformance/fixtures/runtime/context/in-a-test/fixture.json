@@ -18,10 +18,7 @@
       "quote": "Context variables are typically used to inject the \"context\" under which an item or test session is operating."
     }
   ],
-  "subject": { "test": "test.xml" },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "context": {
       "candidateIdentifier": "candidate-0417",
       "environmentIdentifier": "lab-3",

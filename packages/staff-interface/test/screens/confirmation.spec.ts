@@ -43,6 +43,8 @@ interface Action {
   readonly title: string;
   /** What the dialog says the action does. */
   readonly consequences: string;
+  /** What the field of the dialog that asks for a reason is called. */
+  readonly reason?: string;
   /** The request that carries it out. */
   readonly request: {
     readonly method: "DELETE" | "POST";
@@ -78,6 +80,7 @@ const ACTIONS: Readonly<
       label: words.end,
       title: words.endTitle(code?.name ?? ""),
       consequences: words.endConsequences,
+      reason: EXAMINATIONS.moves.reason,
       request: { method: "POST", path: `${entry}/termination` },
     };
   },
@@ -110,7 +113,7 @@ const ACTIONS: Readonly<
       screen: `/examinations/${id}/results`,
       label: words.release(1),
       title: words.releaseTitle(1, title),
-      consequences: words.releaseConsequences(0),
+      consequences: words.releaseConsequences(0, 0),
       request: { method: "POST", path: `${path}/release` },
     };
   },
@@ -224,7 +227,7 @@ for (const [name, prepare] of Object.entries(ACTIONS)) {
     page,
     baseURL,
   }) => {
-    const { screen, label, isSeldom, title, consequences, request } =
+    const { screen, label, isSeldom, title, consequences, reason, request } =
       await prepare(baseURL ?? "");
     const made = changes(page);
     await page.goto(screen);
@@ -252,6 +255,10 @@ for (const [name, prepare] of Object.entries(ACTIONS)) {
     await expect(isSeldom === true ? more : button).toBeFocused();
 
     await ask();
+    if (reason !== undefined) {
+      await reach(page, dialog.getByLabel(reason));
+      await page.keyboard.type("A second telephone on the desk");
+    }
     const carriedOut = page.waitForResponse(
       (response) =>
         response.request().method() === request.method &&

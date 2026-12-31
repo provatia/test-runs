@@ -6,11 +6,12 @@ use std::ops::Range;
 use provatia_qti::xml::{self, Attribute, Element, Node};
 use provatia_qti::{CappedList, Diagnostic, DocumentError, rewrite_file_references};
 
-use super::inclusion::{based, included_files};
+use super::text_offsets::TextOffsets;
+use super::xml_base::based;
 use crate::path::{Base, PackagePath};
 
-/// `text`, that of the test or the section document at `path`, each of whose
-/// item and section references names the path that `moved` gives for its
+/// `text`, that of the document at `path`, each of whose item, section, and
+/// stimulus references names the path that `moved` gives for its
 /// identifier and the path it names, where it gives one. The rest of the text
 /// is unchanged.
 ///
@@ -46,15 +47,11 @@ pub fn name_moved_documents(
     let directory = Base::of(path);
     let mut renamed = Vec::new();
     collect_moved(&root, Some(&directory), &mut moved, &mut renamed);
-    // Positions count no byte order mark.
-    let first = if text.starts_with('\u{FEFF}') { 3 } else { 0 };
-    let lines: Vec<usize> = std::iter::once(first)
-        .chain(text.match_indices('\n').map(|(at, _)| at + 1))
-        .collect();
+    let offsets = TextOffsets::new(text);
     let mut written = String::with_capacity(text.len());
     let mut copied = 0;
     for (href, base, target) in renamed {
-        let Some(value) = value_of(text, &lines, href) else {
+        let Some(value) = value_of(text, &offsets, href) else {
             let mut diagnostics = CappedList::new(1);
             diagnostics.push(Diagnostic::new(
                 href.position,
@@ -70,10 +67,9 @@ pub fn name_moved_documents(
     Ok(written)
 }
 
-/// Whether `text`, that of the test at `path`, names a file of its package
-/// other than the items and the sections it refers to: one that its content
-/// loads, one that it includes, or the settings, the usage data, or the
-/// metadata of an adaptive section.
+/// Whether `text`, that of the document at `path`, names a file of its package
+/// other than the documents it refers to: one that its content loads, or the
+/// settings, the usage data, or the metadata of an adaptive section.
 ///
 /// ```
 /// use provatia_qti_package::{names_other_files, package_path};
@@ -101,12 +97,12 @@ pub fn name_moved_documents(
 /// Returns why the text is not a document [`xml::parse`] reads.
 pub fn names_other_files(text: &str, path: &PackagePath) -> Result<bool, DocumentError> {
     let mut root = xml::parse(text)?;
-    Ok(!included_files(&root, path).is_empty() || names_file(&mut root, Some(&Base::of(path))))
+    Ok(names_file(&mut root, Some(&Base::of(path))))
 }
 
 /// Whether `element`, whose parent's base is `base`, or an element inside it
-/// names a file of the package other than by a reference to an item or a
-/// section. No name is changed.
+/// names a file of the package other than by a reference to an item, a
+/// section, or a stimulus. No name is changed.
 fn names_file(element: &mut Element, base: Option<&Base>) -> bool {
     let base = based(element, base.cloned());
     let mut names = false;
@@ -125,9 +121,14 @@ fn names_file(element: &mut Element, base: Option<&Base>) -> bool {
         })
 }
 
-/// Whether `element` refers to an item or a section of a test.
+/// Whether `element` refers to an item, a section, or a stimulus.
 fn is_reference(element: &Element) -> bool {
-    ["qti-assessment-item-ref", "qti-assessment-section-ref"].contains(&element.name.local.as_str())
+    [
+        "qti-assessment-item-ref",
+        "qti-assessment-section-ref",
+        "qti-assessment-stimulus-ref",
+    ]
+    .contains(&element.name.local.as_str())
 }
 
 /// Appends `reference`, in which [`Base::href_to`] encodes each `<` and `"`,
@@ -142,9 +143,10 @@ fn push_escaped(written: &mut String, reference: &str) {
     }
 }
 
-/// Appends to `renamed` the `href` of each item and section reference of
-/// `element`, whose parent's base is `base`, that `moved` gives another path,
-/// with the base it resolves against and that path, in document order.
+/// Appends to `renamed` the `href` of each item, section, and stimulus
+/// reference of `element`, whose parent's base is `base`, that `moved` gives
+/// another path, with the base it resolves against and that path, in document
+/// order.
 fn collect_moved<'e>(
     element: &'e Element,
     base: Option<&Base>,
@@ -166,15 +168,10 @@ fn collect_moved<'e>(
     }
 }
 
-/// Where `text`, whose lines begin at `lines`, holds the value of
+/// Where `text`, whose positions `offsets` finds, holds the value of
 /// `attribute`, without its quotes.
-fn value_of(text: &str, lines: &[usize], attribute: &Attribute) -> Option<Range<usize>> {
-    let position = attribute.position;
-    let line = *lines.get(position.line().checked_sub(1)?)?;
-    let (column, _) = text[line..]
-        .char_indices()
-        .nth(position.column().checked_sub(1)?)?;
-    let name = line + column;
+fn value_of(text: &str, offsets: &TextOffsets<'_>, attribute: &Attribute) -> Option<Range<usize>> {
+    let name = offsets.of(attribute.position)?;
     let after = text[name..].strip_prefix(attribute.qualified.as_str())?;
     let quoted = after.trim_start().strip_prefix('=')?.trim_start();
     let quote = quoted
@@ -197,7 +194,7 @@ mod tests {
     #[test]
     fn references_are_named_wherever_they_stand_and_the_rest_is_kept() {
         let text = "\u{FEFF}<?xml version=\"1.0\"?>\r\n<!-- href=\"b.xml\" é --><q:s xmlns:q=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\">\r\n\
-            é<q:qti-assessment-item-ref identifier='b.xml' href = 'b.xml'/><q:qti-assessment-section-ref\n href=\"&#98;.xml\"/>\
+            é<q:qti-assessment-stimulus-ref identifier='b.xml' href = 'b.xml'/><q:qti-assessment-section-ref\n href=\"&#98;.xml\"/>\
             <q:d xml:base=\"far/\"><q:qti-assessment-item-ref href=\"../b.xml\"/><q:qti-assessment-item-ref href=\"b.xml\"/>\
             <q:qti-assessment-item-ref identifier=\" I1 \" href=\"b.xml\"/></q:d>\
             <q:a href=\"b.xml\"/></q:s>";
@@ -218,10 +215,10 @@ mod tests {
     }
 
     #[test]
-    fn a_file_is_named_by_content_an_inclusion_or_an_adaptive_section_of_the_package() {
+    fn a_file_is_named_by_content_or_an_adaptive_section_of_the_package() {
         let names = |held: &str| {
             let text = format!(
-                "<t xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" xmlns:xi=\"http://www.w3.org/2001/XInclude\">\
+                "<t xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\">\
                  <qti-assessment-item-ref href=\"b.xml\"/><qti-assessment-section-ref href=\"c.xml\"/>{held}</t>"
             );
             names_other_files(&text, &path("a/t.xml")).expect("it is read")
@@ -236,7 +233,6 @@ mod tests {
         for held in [
             "<p><img src=\"orbits.png\"/></p>",
             "<qti-stylesheet href=\"../planets.css\"/>",
-            "<xi:include href=\"moons.xml\"/>",
             "<qti-adaptive-selection><qti-adaptive-settings-ref href=\"cat.json\"/></qti-adaptive-selection>",
         ] {
             assert!(names(held), "{held}");

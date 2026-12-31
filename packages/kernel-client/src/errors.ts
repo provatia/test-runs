@@ -30,8 +30,9 @@ export class ProblemError extends Error {
 
 /**
  * The statuses below 500 that ask for the same request later: 408 Request
- * Timeout, and 429 Too Many Requests (RFC 9110, section 15.5.9, and RFC
- * 6585, section 4). The kernel answers with neither.
+ * Timeout, the kernel's answer to a body that stopped arriving, and 429 Too
+ * Many Requests, an intermediary's (RFC 9110, section 15.5.9, and RFC 6585,
+ * section 4).
  */
 const LATER_STATUSES: ReadonlySet<number> = new Set([408, 429]);
 
@@ -42,8 +43,9 @@ export function asksForLater(status: number): boolean {
 
 /**
  * A response that is neither the answer the operation describes, whole, nor a
- * problem document of the kernel's, such as an intermediary sends when it
- * cannot reach the kernel or takes no more requests for now.
+ * problem of the kernel's that {@link ProblemError} holds, such as an
+ * intermediary sends when it cannot reach the kernel or takes no more requests
+ * for now, or the kernel to a body that stopped arriving.
  */
 export class UnexpectedResponseError extends Error {
   override readonly name = "UnexpectedResponseError";

@@ -414,8 +414,9 @@ pub(crate) enum Code {
     PathInUse,
     /// Content of the same kind already has the QTI identifier.
     QtiIdentifierInUse,
-    /// A delivery or a test version references a version of the content
-    /// object, which therefore stays.
+    /// A delivery, a test version, or the latest version of other content
+    /// references the content object, or a delivery whose removal is in
+    /// progress does, so it stays.
     ContentInUse,
     /// The delivery is closed, so it starts no new attempt, and its end and
     /// its keys of Safe Exam Browser do not change; or the last of its
@@ -458,9 +459,6 @@ pub(crate) enum Code {
     /// The item is not presented, or is closed, so its responses cannot
     /// change.
     ItemNotOpen,
-    /// The delivery makes the first option chosen the answer, and the
-    /// item's answer is final, so it changes no more.
-    AnswerFinal,
     /// The move goes where the test part does not let the candidate go.
     MoveNotAvailable,
     /// The move or the end leaves a timed unit before its minimum time has
@@ -556,7 +554,6 @@ impl Code {
             | Code::StalePosition
             | Code::StaleVersion
             | Code::ItemNotOpen
-            | Code::AnswerFinal
             | Code::MoveNotAvailable
             | Code::MinimumTimeNotElapsed
             | Code::ItemsUnanswered
@@ -812,8 +809,8 @@ pub(crate) struct Problem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     position: Option<String>,
-    /// With `content_in_use`: the deliveries and test versions that
-    /// reference the content.
+    /// With `content_in_use`: what references the content; nothing where only
+    /// deliveries whose removal is in progress do.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     referenced_by: Option<ReferencedBy>,

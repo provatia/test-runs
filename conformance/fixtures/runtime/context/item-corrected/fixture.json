@@ -13,12 +13,7 @@
     "qti/test-processing#Context value that a corrected item declares otherwise",
     "qti/item-processing#Context value supplied and declared otherwise"
   ],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "context": {
       "variables": {
         "PENS": {

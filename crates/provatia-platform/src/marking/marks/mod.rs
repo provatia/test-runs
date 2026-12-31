@@ -59,17 +59,12 @@ macro_rules! mark_columns {
 /// The condition that a mark of the response `response`, of the examination
 /// `$examination`, stands as it is recorded: somebody may have read, or chosen
 /// by, a result that it adds to. That is the response's own, released or, before
-/// that, its candidate's to cancel, and in an examination with cohort scores
-/// each result that is released, since every candidate's scores add to them.
+/// that, its candidate's to cancel.
 macro_rules! stands_at_once {
     ($examination:literal) => {
         concat!(
             "((SELECT examination.results_released = 'at_completion'
                       OR examination.candidates_may_cancel
-                      OR examination.cohort_scores <> '[]'
-                         AND (SELECT true FROM entries AS released
-                              WHERE released.examination_id = examination.examination_id
-                                AND released.released_at IS NOT NULL LIMIT 1) IS NOT NULL
                FROM examinations AS examination WHERE examination.examination_id = ",
             $examination,
             ")

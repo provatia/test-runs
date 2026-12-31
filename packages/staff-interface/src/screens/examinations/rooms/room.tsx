@@ -31,6 +31,7 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../../navigation/routing.tsx";
 import { shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
+import { OutagesNotice } from "../outages.tsx";
 import type { Reach } from "../reach.ts";
 import { PrintedBefore, printedQuery, usePrinted } from "./printed-before.tsx";
 import { RoomTime } from "./room-time.tsx";
@@ -335,9 +336,10 @@ export function RoomScreen({
         to={`${path}/access-codes?${new URLSearchParams({ room: name }).toString()}`}
         count={room.entries}
       />
+      <OutagesNotice examination={examination} />
       <RoomForm
         examination={examination}
-        read={{ tag, renew }}
+        read={{ value: examination, tag, renew }}
         room={room}
         members={byName(
           members.entries,

@@ -6,6 +6,7 @@
  */
 import type { ListedExamination } from "@provatia/platform-client";
 
+import { sentenceCase } from "../../language/sentence-case.ts";
 import type { Language } from "../../locales/locale.ts";
 import type { ExaminationsStrings } from "../../locales/part-strings.ts";
 import { shownEnd, shownWindow } from "../../time/shown.ts";
@@ -25,8 +26,10 @@ export type Stage =
   | "marking"
   /** Closed, its cohort scores refused. */
   | "scoring"
-  /** Closed and marked, with results to release. */
+  /** Closed, with final results to release. */
   | "releasing"
+  /** Closed, with results that await a mark or another score. */
+  | "awaiting"
   | "done";
 
 /** The stage of `examination`, as far as the staff member's scopes tell. */
@@ -38,6 +41,7 @@ export function stageOf(
     | "candidates_read"
     | "responses_to_mark"
     | "entries_unreleased"
+    | "entries_not_final"
     | "cohort_scores_refused"
   >,
 ): Stage {
@@ -47,6 +51,7 @@ export function stageOf(
     candidates_read: reads,
     responses_to_mark: toMark = 0,
     entries_unreleased: unreleased = 0,
+    entries_not_final: notFinal = 0,
     cohort_scores_refused: refused,
   } = examination;
   switch (state) {
@@ -59,10 +64,27 @@ export function stageOf(
         ? "marking"
         : refused !== undefined
           ? "scoring"
-          : unreleased > 0 && reads !== "nothing"
-            ? "releasing"
-            : "done";
+          : unreleased === 0 || reads === "nothing"
+            ? "done"
+            : unreleased > notFinal
+              ? "releasing"
+              : "awaiting";
   }
+}
+
+/** How many results of `examination` are to be released, and how many wait. */
+export function shownResults(
+  {
+    entries_unreleased: unreleased = 0,
+    entries_not_final: notFinal = 0,
+  }: Pick<ListedExamination, "entries_unreleased" | "entries_not_final">,
+  { examinations: words }: ExaminationsStrings,
+): string {
+  const final = unreleased - notFinal;
+  return [
+    ...(final === 0 ? [] : [words.toRelease(final)]),
+    ...(notFinal === 0 ? [] : [words.awaitScore(notFinal)]),
+  ].join(" \u00b7 ");
 }
 
 /**
@@ -78,7 +100,7 @@ export function needsNobody({
 
 /**
  * From when to when candidates start `examination`, or did: a close before the
- * time stated ended it.
+ * time stated ended it. It begins what is said.
  */
 export function shownOpenTimes(
   {
@@ -92,7 +114,7 @@ export function shownOpenTimes(
   const end = Date.parse(closed) < Date.parse(closes) ? closed : closes;
   return Date.parse(end) <= Date.parse(opens)
     ? words.neverOpened
-    : shownWindow(opens, end, language);
+    : sentenceCase(shownWindow(opens, end, language), language);
 }
 
 /** Until `closes`, or no longer, candidates start one that is running. */

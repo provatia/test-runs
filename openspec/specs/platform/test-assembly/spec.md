@@ -7,7 +7,7 @@ Defines how an author assembles a test of their own from items of the item bank:
 ## Requirements
 
 ### Requirement: Assembly
-The assessment platform SHALL create a test from an assembly: a title, an optional time limit, and 1 or more test parts in order, each with a title and 1 or more sections in order, each with a title, an optional time limit, and 1 or more items of the item bank in order. A title SHALL have 1 to 200 characters, and an assembly at most 100 sections and 1,000 items. The test SHALL be stored in the kernel as a QTI 3.0.1 test of those test parts and sections, in that order.
+The assessment platform SHALL create a test from an assembly: a title, an optional time limit, and 1 or more test parts in order, each with 1 or more sections in order, each with a title, an optional time limit, and 1 or more items of the item bank in order. A title SHALL have 1 to 200 characters, and an assembly at most 100 sections and 1,000 items. The test SHALL be stored in the kernel as a QTI 3.0.1 test of those test parts and sections, in that order.
 
 #### Scenario: Two sections
 - **WHEN** an author assembles "Algebra 1" from one test part holding the section "Linear equations" with the items `q1` and `q2` and the section "Quadratics" with `q3`
@@ -36,6 +36,13 @@ The assessment platform SHALL create a test from an assembly: a title, an option
 #### Scenario: More than 1,000 items
 - **WHEN** an author assembles a test of 1,001 items
 - **THEN** the assessment platform refuses with 422, naming `/parts`
+
+### Requirement: Title of a test part
+A test part SHALL have the title that its assembly states, or, where that states none, those of its sections in order, joined by a comma and a space, so that whoever reads its score, its time, or its opening knows all that it holds. Of titles that are longer than 200 characters together it SHALL have the first 199 and an ellipsis.
+
+#### Scenario: Test part titled by its sections
+- **WHEN** an author assembles a test of a test part with the sections "Matematika" and "Bahasa Indonesia" and one with the section "Kimia", and states no title for either
+- **THEN** the first is titled "Matematika, Bahasa Indonesia" and the second "Kimia"
 
 ### Requirement: Item versions of an assembly
 An assembly SHALL name each item by its identifier and, optionally, a version, and the test SHALL reference the version named or, when none is named, the item's latest version at the moment the test is created.
@@ -244,7 +251,7 @@ An assembly with the scale `out_of_100` SHALL be refused with 422 where an item 
 - **THEN** the assessment platform refuses with 422, naming `/score_scale`
 
 ### Requirement: Scores shown to candidates
-An assembly SHALL be able to state as `scores_shown` the label, of 1 to 100 characters, by which candidates read the test's score, and that they read after it that of each section, by its title, or of each topic. The test SHALL declare these for the view `candidate`, so interpreted, and every other score for no view (`specs/platform/results-release` "Outcomes candidates read"). Without it, candidates SHALL read the test's score alone, or, where it has a pass mark, whether they passed alone.
+An assembly SHALL be able to state as `scores_shown` the label, of 1 to 100 characters, by which candidates read the test's score, and that they read after it that of each section, by its title, or of each topic. The test SHALL declare these for the view `candidate`, so interpreted, and every other score, but as "Least score that candidates read" says, for no view. Without it, candidates SHALL read the test's score alone, or, where it has a pass mark, whether they passed alone.
 
 #### Scenario: Section scores shown
 - **WHEN** an author assembles one test part of the sections `TWK`, `TIU`, and `TKP`, stating the scores of the sections and the label "Total"
@@ -309,6 +316,13 @@ The assembly and each section or question set in its place SHALL be able to stat
 #### Scenario: Least score of a section above the maximum
 - **WHEN** an author assembles a test whose first section presents one of two items worth 4 points each and has a least score of 5
 - **THEN** the assessment platform refuses with 422, naming `/parts/0/sections/0/pass_score`
+
+### Requirement: Least score that candidates read
+Each score with a least score SHALL declare it as its `mastery-value`. Where `scores_shown` is stated, the test SHALL declare the score of each section with a least score for the view `candidate`, by its title, whether or not it shows those of the others: a total above the pass mark says nothing of the section that failed the test.
+
+#### Scenario: Section below its least score
+- **WHEN** a test shows its candidates the total alone, which has to reach 25 of 29, and its sections `PU` and `PK` ask for 12 of 16 and 10 of 13, and one candidate has 16 and 9
+- **THEN** the candidate reads "Total 25 of 29 (25 to pass)", that they have not passed, "PU 16 of 16 (12 to pass)", and "PK 9 of 13 (10 to pass)"
 
 ### Requirement: Revising an assembled test
 The assessment platform SHALL return the assembly of a test it assembled, with the QTI identifier of each test part and section, generated ones included, and SHALL create a new version of that test from a revised assembly. It SHALL refuse to return or revise the assembly of a test that was imported or made from a template.

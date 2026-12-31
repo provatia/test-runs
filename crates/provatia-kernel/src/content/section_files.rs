@@ -30,10 +30,11 @@ pub(crate) struct SectionSource {
 }
 
 /// Withholds from modules the files that `sections`, the adaptive sections of
-/// test versions being stored, name in their selections, each an asset of its root of at most [`MAX_SECTION_FILE_BYTES`], so that a
-/// delivery of the version can send the file to the section's CAT engine. An
-/// asset is never replaced, and stays while its root holds a version, so a
-/// delivery finds the files.
+/// test versions being stored, name in their selections, each an asset of its
+/// root of at most [`MAX_SECTION_FILE_BYTES`], so that a delivery of the
+/// version can send the file to the section's CAT engine. An asset is never
+/// replaced, and stays while its root holds a version, so a delivery finds the
+/// files.
 ///
 /// # Errors
 ///

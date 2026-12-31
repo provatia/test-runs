@@ -433,9 +433,12 @@ export class ProvatiaProgress extends LocalizedElement {
         ? place
         : progress.shortPlace(numbers, last);
     if (!this.items.includes(position)) {
-      return html`<span part="numbers" dir="auto" lang=${language}
-        >${shortPlace}</span
-      >`;
+      return html`<span
+        part="numbers"
+        dir="auto"
+        lang=${language}
+        .textContent=${shortPlace}
+      ></span>`;
     }
     const listed = questionsOf(
       this.items,
@@ -470,8 +473,8 @@ export class ProvatiaProgress extends LocalizedElement {
           }
         }}
       >
-        <span dir="auto">${shortPlace}</span>
-        <span part="tally" dir="auto">${tally}</span>
+        <span dir="auto" .textContent=${shortPlace}></span>
+        <span part="tally" dir="auto" .textContent=${tally}></span>
       </button>
       ${
         this.#list?.questionList(this, listed, counts, (event) => {

@@ -13,6 +13,7 @@ import {
   ADMITTED,
   admitted,
   answerWith,
+  CHOICE,
   COMMENTED,
   COMPLETED,
   endedBy,
@@ -121,6 +122,17 @@ test("the digits of a score stay on one line 320 pixels wide with text at 200%",
   expect(lines).toBe(1);
 });
 
+test("a candidate who may cancel a result reads until when they can choose, and that it is kept if they do not", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime("2027-01-11T03:00:00Z");
+  await answerWith(page, OFFERED);
+  await page.goto(WITH_CODE);
+  await expect(
+    page.getByText(ENGLISH.choice.until("Monday, January 11, 2027 at 17:00")),
+  ).toBeVisible();
+});
+
 /** platform/candidate-interface#Confirmation opened by a key pressed twice */
 test("the second Enter of two neither answers the confirmation that the first opened, nor opens it again once closed", async ({
   page,
@@ -196,6 +208,40 @@ test("a candidate whose attempt ends reads the result, goes back from the confir
   await expect(heading).toBeFocused();
   await expect(page.locator(".score")).toHaveCount(0);
   await expect(buttonOf(page, words.keep)).toHaveCount(0);
+});
+
+/** platform/candidate-interface#Cancel confirmed as a rescoring begins */
+test("a candidate who cancels a result as its examination is rescored reads that the scores are computed again, and then the new score with both controls, without a press", async ({
+  page,
+}) => {
+  const words = ENGLISH.choice;
+  const total = { identifier: "SCORE", maximum: 550 };
+  const offer = (result: Partial<typeof RESULT>) =>
+    answerWith(page, {
+      ...OFFERED,
+      "GET /v1/entry": COMPLETED,
+      "GET /v1/entry/choice": { ...RESULT, ...result },
+      [CHOICE]: refusal(409, "rescoring_in_progress"),
+    });
+  await page.clock.install();
+  await offer({});
+  await page.goto(WITH_CODE);
+  await buttonOf(page, words.cancel).click();
+  await offer({ status: "awaiting_rescoring", outcomes: [total] });
+  await buttonOf(page, words.confirm).click();
+  await expect(page.locator(".provatia-notice")).toHaveText(
+    ENGLISH.result.computedAgain,
+  );
+  await expect(page.locator(".score")).toHaveCount(0);
+  await expect(buttonOf(page, words.keep)).toHaveCount(0);
+  await expect(buttonOf(page, words.cancel)).toHaveCount(0);
+
+  await offer({ outcomes: [{ ...total, value: { base: { float: 417 } } }] });
+  await page.clock.runFor(4_000);
+  await expect(page.locator(".score")).toContainText("417");
+  await expect(page.locator(".provatia-notice")).toHaveText(words.scoredAgain);
+  await expect(buttonOf(page, words.keep)).toBeVisible();
+  await expect(buttonOf(page, words.cancel)).toBeVisible();
 });
 
 /**

@@ -45,6 +45,8 @@ export const INDONESIAN: Locale = {
         "Jaringan terputus. Teruskan menjawab soal ini: jawaban Anda disimpan di perangkat ini, dan dikirim begitu jaringan kembali.",
       offlineUnstored:
         "Jaringan terputus, dan perangkat ini tidak bisa menyimpan jawaban terakhir Anda. Jangan tutup halaman ini sampai jawaban itu tersimpan.",
+      offlineTimeUp:
+        "Waktu habis, dan jaringan terputus. Hanya jawaban yang tersimpan sebelum itu yang dihitung. Cari jaringan sekarang, atau lanjutkan dari perangkat lain: tesnya bisa berjalan terus tanpa halaman ini.",
       offlineMove:
         "Jaringan terputus. Soalnya terbuka sendiri begitu jaringan kembali. Jawaban Anda disimpan di perangkat ini.",
       offlineEnd:
@@ -69,6 +71,8 @@ export const INDONESIAN: Locale = {
           `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan, karena soalnya sudah ditutup. Yang tersimpan sebelumnya tetap ada.`,
         ended: (place) =>
           `Perubahan terakhir Anda pada ${question(place)} baru sampai setelah semuanya berakhir, jadi tidak tersimpan. Yang tersimpan sebelumnya tetap ada.`,
+        unconfirmed: (place) =>
+          `Perubahan terakhir Anda pada ${question(place)} belum dipastikan tersimpan sebelum semuanya berakhir. Kalau belum tersimpan, perubahan itu tidak dihitung.`,
         elsewhere: (place) =>
           `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan, karena soal itu juga dijawab di perangkat atau jendela lain. Yang tersimpan dari sana tetap ada.`,
         other: (place) =>
@@ -78,7 +82,9 @@ export const INDONESIAN: Locale = {
       },
       invalid:
         "Jawaban ini perlu diubah dulu sebelum lanjut. Yang perlu diubah tertulis di dekatnya.",
-      held: "Belum bisa lanjut. Jawab dulu soal ini.",
+      held: "Jawab dulu soal ini.",
+      offlineCheck:
+        "Jaringan terputus. Jawaban Anda dicek begitu jaringan kembali: jangan tutup halaman ini sampai saat itu. Jawaban Anda disimpan di perangkat ini.",
       endAfterMinimumTime: (time) =>
         `Tes baru bisa diakhiri ${time} lagi. Sampai saat itu, Anda bisa melanjutkan menjawab.`,
       partAfterMinimumTime: (time) =>
@@ -101,6 +107,7 @@ export const INDONESIAN: Locale = {
         "Sebagian soal ini tidak bisa ditampilkan. Periksa jaringan Anda, lalu coba lagi. Jika tetap begitu, lanjutkan saja, dan beri tahu pemberi tes.",
       retry: "Coba lagi",
       formulaLoading: "(rumus sedang dimuat…)",
+      wide: "Masih ada lanjutannya di samping. Geser ke samping untuk membacanya.",
     },
     answer: {
       label: "Jawaban",
@@ -143,10 +150,10 @@ export const INDONESIAN: Locale = {
       add: "Tambah",
       remove: "Hapus",
       choices: "Pilihan",
-      answer: "Urutan Anda",
+      answer: "Urutan",
     },
     association: {
-      pairs: "Pasangan Anda",
+      pairs: "Pasangan",
       joint: "dengan",
       remove: "Hapus",
       unpairable: "Keduanya tidak dapat dipasangkan.",
@@ -197,8 +204,11 @@ export const INDONESIAN: Locale = {
       captions: "Takarir",
       captionsOff: "Tanpa takarir",
       audioDescription: "Deskripsi",
+      refused: "Media ini tidak mulai sendiri. Tekan Putar.",
       unloaded:
         "Media ini tidak bisa dimuat. Periksa jaringan Anda, lalu tekan Putar lagi.",
+      unplayable:
+        "Media ini tidak bisa diputar. Pastikan headset atau pengeras suara tersambung, lalu tekan Putar lagi.",
       volume: "Volume suara",
     },
     portableCustom: {
@@ -249,6 +259,8 @@ export const INDONESIAN: Locale = {
       start: "Bacakan soal",
       startFeedback: "Bacakan umpan balik",
       stop: "Berhenti membacakan",
+      noVoice: (language) =>
+        `Perangkat ini tidak punya suara untuk ${language === undefined ? "membacakan" : `bahasa ${language}`}. Beri tahu pemberi tes.`,
     },
     masking: {
       masked: (place) => `Pilihan ${String(place)}, tersembunyi`,

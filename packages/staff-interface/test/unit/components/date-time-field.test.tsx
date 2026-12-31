@@ -218,6 +218,22 @@ test("the group is named by its label and described by its error", () => {
   expect(part(host, "Day").getAttribute("aria-invalid")).toBe("true");
 });
 
+/** platform/staff-interface/accessibility#Required field left to fill in */
+test("the empty parts of a time that is required are not invalid", () => {
+  const { host } = showScreen(
+    <DateTimeField
+      label="Opens at"
+      partLabels={PART_LABELS}
+      value=""
+      onChange={() => undefined}
+      isRequired
+    />,
+  );
+  const day = part(host, "Day");
+  expect(day.ariaRequired).toBe("true");
+  expect(day.validity.valid).toBe(true);
+});
+
 /** platform/staff-interface/accessibility#Text enlarged on a phone */
 test("every digit of a time is seen 320 pixels wide, with text at 200% too", async () => {
   await page.viewport(320, 640);

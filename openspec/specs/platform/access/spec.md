@@ -204,7 +204,7 @@ A test SHALL need of each candidate each score that comes from elsewhere, by the
 - **THEN** the first answer names no score and the second `SKD`, and a request that names version 3 is refused with 404
 
 ### Requirement: Needs of the test an examination offers
-An examination read alone SHALL say what the version of the test it offers needs of each candidate, without the scores that its own cohort scores target, to whoever may read the examination. It SHALL count the entries that are not withdrawn and hold no score, for each score needed, and those that take each number of chosen parts. Where the kernel has not described that version within 1 second, the answer SHALL leave this out and hold the rest.
+An examination read alone SHALL say what the version of the test it offers needs of each candidate, without the scores that its own cohort scores target, to whoever may read the examination. It SHALL count the entries that are not withdrawn and hold no score, for each score needed, and those that take each number of chosen parts. Where the kernel has not described that version within 1 second, the answer SHALL leave this out and hold the rest, and the platform SHALL await it for the next.
 
 #### Scenario: Examinations of two tests
 - **WHEN** an invigilator reads an examination without cohort scores whose test declares `SKD` `externalMachine`, a single float, and another of that test with a cohort score that targets `SKD`
@@ -217,6 +217,10 @@ An examination read alone SHALL say what the version of the test it offers needs
 #### Scenario: Examination read while the kernel does not answer
 - **WHEN** an invigilator reads an examination while the kernel accepts requests and answers none, and has not described its test since the platform started
 - **THEN** the examination is returned 1 second later, and does not say what its test needs of each candidate
+
+#### Scenario: Examination read again once the kernel has answered late
+- **WHEN** an invigilator reads an examination, whose test the kernel describes only after the answer, and reads it again
+- **THEN** the second answer says what its test needs of each candidate, and the kernel was asked for the description once
 
 ### Requirement: Cohort scores stated with the content
 A request that states cohort scores (`specs/platform/cohort-scoring` "Cohort scoring settings"), which name items of the test, SHALL need `content:read` besides `examinations:write`.

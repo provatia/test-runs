@@ -22,6 +22,7 @@ import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
+import { Loudness } from "./loudness.js";
 import type {
   ItemStatus,
   PortableCustomInteractionComponent,
@@ -41,7 +42,7 @@ type Phase =
   | "listening"
   | "preparing"
   | "recording"
-  /** The recorder did not start, or handed nothing over. */
+  /** The recorder did not start, or nothing came from it or the microphone. */
   | "empty"
   /** The time left holds no recording, or the item takes no answer. */
   | "unrecorded"
@@ -102,6 +103,13 @@ const TICK_MILLISECONDS = 250;
  */
 const MAX_STILL_SECONDS = 20;
 
+/**
+ * The seconds without a voice, since a recording began, after which the
+ * candidate is told that nothing is heard. Chosen: most have begun to speak by
+ * then, and most of a recording of 45 seconds is still to come.
+ */
+const UNHEARD_SECONDS = 5;
+
 /** The state the interaction reports while it records. */
 const RECORDING_STATE = "recording";
 
@@ -143,20 +151,20 @@ function fileName(type: string): string {
  * could not take a second. It records once: a response that holds a
  * file is shown as recorded. While it records, its state is `recording`, so
  * that it says, where the page was reloaded before the recording was saved,
- * that the recording was lost, and starts again.
+ * that the recording was lost, and starts again. Where nobody is heard as it
+ * begins, it says so until somebody is, and one in which not a sound came is
+ * none.
  *
  * Where its `data-begin-early` is true, the candidate may end the preparation,
  * and record at once. Where its `data-playback` is true, they may end the
  * recording, and hear it once it is recorded, as often as they like: its bytes
  * are those just recorded, or those a `RetrieveFileEvent` asks the host for.
  *
- * It asks for the microphone through a frame of its own, which holds no
- * content, runs no script, and has the page's origin, since a browser
- * grants a microphone to no frame of an opaque origin, as the frames of the
- * content's interactions have; the frame's `allow` delegates the microphone
- * to it. A page whose permissions policy keeps the microphone from it is
- * told so before anything is asked, and a refused or missing microphone is
- * told with what the candidate can do, and a control that asks again.
+ * It asks for the microphone as the page itself, whose answer an iPhone keeps
+ * for it, so that the candidate is asked once in a test. That the permissions
+ * policy of the page keeps the microphone from it is told before anything is
+ * asked, and a refused or missing microphone with what the candidate can do,
+ * and a control that asks again.
  *
  * Each phase is said once, as it starts, through a status, and the time
  * left shows in a timer that a screen reader reads when asked, so that it
@@ -237,6 +245,13 @@ class ProvatiaRecordingInteraction
   /** Settles at once: the interaction needs no module of the content. */
   readonly constructed = Promise.resolve();
 
+  /**
+   * Settles once the browser has answered for the microphone, or is not to be
+   * asked, until when media that would start by itself waits.
+   */
+  readonly answered: Promise<void>;
+  readonly #settle: () => void;
+
   readonly #words = new LoadedWords(this, "recording", {
     en: async () =>
       (await import("../locales/recording-english.js")).ENGLISH_RECORDING,
@@ -252,6 +267,10 @@ class ProvatiaRecordingInteraction
   /** Looks at the time of the phase, or at the media it waits for. */
   #ticks: ReturnType<typeof setInterval> | undefined;
   #stream: MediaStream | undefined;
+  /** How loud the microphone is, where the browser measures it. */
+  #loudness: Loudness | undefined;
+  /** Whether nobody has been heard since the recording began. */
+  #isUnheard = false;
   /** The recording under way. */
   #recording: Recording | undefined;
   /** Settles once a recording that has ended is reported, and is gone then. */
@@ -260,7 +279,7 @@ class ProvatiaRecordingInteraction
   #next: "asking" | "empty" = "asking";
   /**
    * What the browser is being asked for the microphone by, until it answers
-   * or the component leaves the page, whose frame then never answers.
+   * or the component leaves the page, which asks anew where it is back.
    */
   #asking: symbol | undefined;
   /** Plays the recording to the candidate, once it is given its bytes. */
@@ -272,6 +291,11 @@ class ProvatiaRecordingInteraction
 
   constructor() {
     super();
+    let settle: () => void = () => undefined;
+    this.answered = new Promise((resolve) => {
+      settle = resolve;
+    });
+    this.#settle = settle;
     this.portable = undefined;
     this.secondsLeft = () => Infinity;
     this.state = undefined;
@@ -310,7 +334,6 @@ class ProvatiaRecordingInteraction
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    // The frame it asked through is gone, and never answers.
     this.#asking = undefined;
     this.#stop();
     this.#silence();
@@ -325,6 +348,10 @@ class ProvatiaRecordingInteraction
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.has("readOnly") && this.readOnly) {
+      // As the test is paused.
+      this.#silence();
+    }
     if (!this.hasUpdated) {
       if (valuesOf(this.response, "file").length > 0) {
         this.#phase = "recorded";
@@ -343,6 +370,13 @@ class ProvatiaRecordingInteraction
     super.update(changed);
     if (focused?.isConnected === false) {
       this.focusAfterUpdate(".phase");
+    }
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    if (this.#phase !== "asking" || !this.#takesAnswer) {
+      this.#settle();
     }
   }
 
@@ -380,14 +414,9 @@ class ProvatiaRecordingInteraction
     }
   }
 
-  /** The frame the microphone is delegated to. */
-  get #frame(): HTMLIFrameElement | null {
-    return this.renderRoot.querySelector("iframe");
-  }
-
   /**
-   * Asks the browser for the microphone through the frame, unless the page
-   * cannot record, and starts the preparation once it is granted.
+   * Asks the browser for the microphone, unless the page cannot record, and
+   * starts the preparation once it is granted.
    */
   async #ask(): Promise<void> {
     if (this.#asking !== undefined) {
@@ -407,29 +436,21 @@ class ProvatiaRecordingInteraction
 
   /** What {@link #ask} does, while `isAsking` says that its answer counts. */
   async #askOnce(isAsking: () => boolean): Promise<void> {
+    // What the microphone is for is said before the browser asks.
     await this.updateComplete;
-    const element = this.#frame;
-    if (element?.contentDocument?.URL !== "about:srcdoc") {
-      await new Promise((loaded) => {
-        element?.addEventListener("load", loaded, { once: true });
-      });
-    }
     if (!isAsking()) {
       return;
     }
-    const frame = this.#frame?.contentWindow;
-    const policy = (
-      this.#frame?.contentDocument as
-        | (Document & {
-            featurePolicy?: { allowsFeature(feature: string): boolean };
-          })
-        | null
-        | undefined
-    )?.featurePolicy;
+    // A page served without TLS has no devices, and Chromium alone tells of
+    // its policy.
+    const { mediaDevices } = navigator as Partial<Navigator>;
+    const { featurePolicy } = document as {
+      featurePolicy?: { allowsFeature(feature: string): boolean };
+    };
     if (
-      frame?.navigator.mediaDevices === undefined ||
+      mediaDevices === undefined ||
       typeof MediaRecorder === "undefined" ||
-      policy?.allowsFeature("microphone") === false
+      featurePolicy?.allowsFeature("microphone") === false
     ) {
       this.#show("impossible");
       return;
@@ -437,14 +458,13 @@ class ProvatiaRecordingInteraction
     this.#show("asking");
     let stream: MediaStream;
     try {
-      stream = await frame.navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await mediaDevices.getUserMedia({ audio: true });
     } catch (error) {
       if (!isAsking()) {
         return;
       }
-      // An exception of the frame, which is none of this page's classes.
       this.#show(
-        (error as DOMException).name === "NotFoundError"
+        error instanceof DOMException && error.name === "NotFoundError"
           ? "missing"
           : "refused",
       );
@@ -455,6 +475,7 @@ class ProvatiaRecordingInteraction
       return;
     }
     this.#stream = stream;
+    this.#loudness = Loudness.of(stream);
     for (const track of stream.getTracks()) {
       // Told when the microphone is gone, as one unplugged, and not when the
       // component frees it.
@@ -551,6 +572,8 @@ class ProvatiaRecordingInteraction
     clearInterval(this.#ticks);
     release(this.#stream);
     this.#stream = undefined;
+    this.#loudness?.close();
+    this.#loudness = undefined;
     this.#show(phase);
   }
 
@@ -628,26 +651,30 @@ class ProvatiaRecordingInteraction
       this.#tick(() => this.#record(stream));
       return;
     }
-    const mimeType = RECORDED_TYPES.find((type) =>
-      MediaRecorder.isTypeSupported(type),
-    );
-    const recorder = new MediaRecorder(stream, {
-      ...(mimeType === undefined ? {} : { mimeType }),
-      audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
-    });
     const parts: Blob[] = [];
-    recorder.addEventListener("dataavailable", ({ data }) => {
-      parts.push(data);
-    });
-    const stopped = new Promise((resolve) => {
-      recorder.addEventListener("stop", resolve, { once: true });
-    });
+    let recorder: MediaRecorder;
+    let stopped: Promise<unknown>;
     try {
+      const mimeType = RECORDED_TYPES.find((type) =>
+        MediaRecorder.isTypeSupported(type),
+      );
+      recorder = new MediaRecorder(stream, {
+        ...(mimeType === undefined ? {} : { mimeType }),
+        audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
+      });
+      recorder.addEventListener("dataavailable", ({ data }) => {
+        parts.push(data);
+      });
+      stopped = new Promise((resolve) => {
+        recorder.addEventListener("stop", resolve, { once: true });
+      });
       recorder.start(SLICE_MILLISECONDS);
     } catch {
       this.#end("empty");
       return;
     }
+    this.#loudness?.begin();
+    this.#isUnheard = false;
     const recording = { recorder, parts, stopped };
     this.#recording = recording;
     void stopped.then(() => {
@@ -658,7 +685,12 @@ class ProvatiaRecordingInteraction
     });
     this.#countDown(
       "recording",
-      (spoken) => this.#recordable(spoken),
+      (spoken) => {
+        this.#loudness?.listen();
+        this.#isUnheard =
+          (this.#loudness?.unheardSeconds ?? 0) >= UNHEARD_SECONDS;
+        return this.#recordable(spoken);
+      },
       () => this.#stop("empty"),
     );
     this.state = RECORDING_STATE;
@@ -679,13 +711,15 @@ class ProvatiaRecordingInteraction
       const { recorder, stopped } = recording;
       this.#recording = undefined;
       clearInterval(this.#ticks);
+      this.#loudness?.listen();
+      const isSilent = this.#loudness?.isEmpty === true;
       if (recorder.state !== "inactive") {
         recorder.stop();
       }
       this.#given = Promise.race([
         stopped,
         new Promise((resolve) => setTimeout(resolve, STOP_MILLISECONDS)),
-      ]).then(() => this.#give(recording));
+      ]).then(() => this.#give(recording, isSilent));
     } else if (this.#given === undefined && this.#phase !== "recorded") {
       this.#end(next);
     }
@@ -693,23 +727,29 @@ class ProvatiaRecordingInteraction
 
   /**
    * Reports what `recording` holds as the response. One that holds nothing,
-   * as where it was stopped within its first 0.1 seconds, is no answer: the
-   * response stays as it was.
+   * as where it was stopped within its first 0.1 seconds, or where not a sound
+   * came, by `isSilent`, or whose bytes the browser does not give, is no
+   * answer: the response stays as it was.
    */
-  async #give({ recorder, parts }: Recording): Promise<void> {
+  async #give(
+    { recorder, parts }: Recording,
+    isSilent: boolean,
+  ): Promise<void> {
     const type = recorder.mimeType;
-    const recorded = new Blob(parts, { type });
-    const isEmpty = recorded.size === 0;
-    if (isEmpty) {
+    const recorded = new Blob(isSilent ? [] : parts, { type });
+    const value =
+      recorded.size === 0
+        ? undefined
+        : await fileValue(recorded, fileName(type)).catch(() => undefined);
+    if (value === undefined) {
       this.#isLost = true;
       this.dispatchEvent(new ResponseKeptEvent());
     } else {
-      const value = await fileValue(recorded, fileName(type));
       this.state = RECORDED_STATE;
       this.report(value, RECORDED_STATE);
     }
     this.#given = undefined;
-    this.#end(isEmpty ? this.#next : "recorded");
+    this.#end(value === undefined ? this.#next : "recorded");
   }
 
   /** Whether the attribute `name` of the interaction lets the candidate. */
@@ -777,12 +817,6 @@ class ProvatiaRecordingInteraction
     const isError = mayAskAgain || phase === "impossible" || this.#isUnplayed;
     const isCounted = phase === "preparing" || phase === "recording";
     return html`${this.promptTemplate()}
-      <iframe
-        hidden
-        sandbox="allow-same-origin"
-        allow="microphone"
-        srcdoc=""
-      ></iframe>
       <div part="recording" class="recording" lang=${locale.language}>
         ${
           this.#isLost && phase !== "recorded" && phase !== "unrecorded"
@@ -810,8 +844,21 @@ class ProvatiaRecordingInteraction
                       : strings.recordingLeft
                   }</span
                 >
-                <span>${clock(this.#left)}</span>
+                <span .textContent=${clock(this.#left)}></span>
               </p>`
+            : nothing
+        }
+        ${
+          phase === "recording"
+            ? html`<div role="status">
+                ${
+                  this.#isUnheard
+                    ? html`<p class="notice provatia-notice">
+                        <bdi>${strings.unheard}</bdi>
+                      </p>`
+                    : nothing
+                }
+              </div>`
             : nothing
         }
         ${

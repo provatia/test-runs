@@ -70,7 +70,7 @@ Every public component SHALL appear in a gallery with its documentation, in each
 - **THEN** each of its states is shown, in each theme variant, with its documentation
 
 ### Requirement: Minimum width
-Every component SHALL need no horizontal scrolling in a viewport 320 CSS pixels wide (WCAG 2.2 success criterion 1.4.10 Reflow), also with its text at 200%, but for an interaction in vertical lines, which scrolls sideways. No text of the interface SHALL be cut short there, also not the title of an item, which may be of any length, and none SHALL lie over a control or another text.
+Every component SHALL need no horizontal scrolling in a viewport 320 CSS pixels wide (WCAG 2.2 success criterion 1.4.10 Reflow), also with its text at 200%, but for an interaction in vertical lines and content wider than its column, which scroll sideways. No text of the interface SHALL be cut short there, also not a title, which may be of any length, and none SHALL lie over a control or another text.
 
 #### Scenario: Gap match on a phone
 - **WHEN** a candidate on a touch screen 320 CSS pixels wide answers a gap match interaction

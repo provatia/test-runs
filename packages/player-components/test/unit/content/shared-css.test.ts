@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 
 import * as ITEM_STORIES from "../../../gallery/item.stories.ts";
@@ -261,6 +261,26 @@ test("the columns of a layout row share its width, offsets included, and stack o
   const stacked = byId(root, "second").getBoundingClientRect();
   expect(stacked.top).toBeGreaterThanOrEqual(above.bottom);
   expect(above.left).toBe(stacked.left);
+});
+
+/** player/rendering#Columns of the content at twice the size */
+test("the columns of a layout row stack where the text is large for the room they have, whatever the screen", async () => {
+  const root = await render(`<div class="qti-layout-row">
+    <div id="first" class="qti-layout-col6">Mars</div>
+    <div id="second" class="qti-layout-col6">Venus</div>
+  </div>`);
+  await resizeViewport(900, 720);
+  const areStacked = () =>
+    byId(root, "second").getBoundingClientRect().top >=
+    byId(root, "first").getBoundingClientRect().bottom;
+  expect(areStacked()).toBe(false);
+  document.documentElement.style.fontSize = "200%";
+  onTestFinished(() => {
+    document.documentElement.style.fontSize = "";
+  });
+  expect(areStacked()).toBe(true);
+  const { width } = byId(root, "first").getBoundingClientRect();
+  expect(width).toBe(byId(root, "first").parentElement?.clientWidth);
 });
 
 test.each([

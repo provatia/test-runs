@@ -78,7 +78,7 @@ fn together<'a>(
 }
 
 /// What `total` gives of `count` scores that come to `sum` together.
-fn by_its_rule(total: &Total, count: usize, sum: f64) -> Result<f64> {
+pub(crate) fn by_its_rule(total: &Total, count: usize, sum: f64) -> Result<f64> {
     let scores = match total.rule {
         TotalRule::Sum => 1.0,
         TotalRule::Mean => f64::from(u32::try_from(count)?),

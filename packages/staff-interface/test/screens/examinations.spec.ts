@@ -176,7 +176,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
         one?.name ?? "",
         usual,
         /\w{3}, \d{1,2} \w{3} 20\d{2}/,
-        `, ${TIME_ZONE}`,
+        ", WIB",
         "/candidate/",
       ]) {
         await expect(slip).toContainText(fact);
@@ -197,7 +197,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const downloaded = page.waitForEvent("download");
       await press(words.saveAccessCodes);
       expect((await downloaded).suggestedFilename()).toBe(
-        `${words.accessCodesFile}.xlsx`,
+        `${words.accessCodesFile} ${usual}.xlsx`,
       );
 
       await follow(usual);
@@ -832,7 +832,7 @@ test("an opening time entered in Jakarta is sent in UTC, and the page names the 
   const date = [COMING.year, two(COMING.month), two(COMING.day)].join("-");
   const mark = await importMarkedPackage();
   await page.goto("/examinations/new");
-  await expect(page.getByText(ENGLISH.shell.timeZone(TIME_ZONE))).toBeVisible();
+  await expect(page.getByText(ENGLISH.shell.timeZone("WIB"))).toBeVisible();
   const blank = (name: string | RegExp) =>
     page.locator(".staff-sentence").getByRole("button", { name }).first();
   await blank(words.whichTest).click();

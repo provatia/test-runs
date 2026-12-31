@@ -70,6 +70,29 @@ export function isMerged(held: unknown, patch: unknown): boolean {
   return asGivenBack(held) === asGivenBack(patch);
 }
 
+/**
+ * Whether what `patch` changes, and `made` did not, is in `now` as it was in
+ * `before`.
+ */
+export function isUntouched(
+  patch: unknown,
+  made: unknown,
+  before: unknown,
+  now: unknown,
+): boolean {
+  if (!isObject(patch) || !isObject(made)) {
+    return made !== undefined || isSame(before, now);
+  }
+  const [was, is] = [before, now].map((value) =>
+    isObject(value) ? value : {},
+  );
+  return Object.entries(patch).every(
+    ([name, given]) =>
+      given === undefined ||
+      isUntouched(given, made[name], was?.[name], is?.[name]),
+  );
+}
+
 /** Whether `held`, as the platform gives it, is `given`, and nothing more. */
 export function isStored(held: unknown, given: unknown): boolean {
   return isMerged(held, given) && isMerged(given, held);

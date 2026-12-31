@@ -1,33 +1,29 @@
 //! What an attempt allows the candidate of an entry beside what the entry
 //! and its examination state (`specs/platform/admission` "What an attempt
 //! allows"): the test parts it is presented, with their titles, its time, its
-//! questions, and whether it shows solutions, from the kernel's description of
-//! the test.
+//! questions, the scores it asks for, and whether it shows solutions, from the
+//! kernel's description of the test.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use provatia_kernel_client::{ContentDescription, TestId};
 use provatia_qti::pnp::PnpDocument;
-use provatia_service::log;
 use serde::Serialize;
-use serde_json::json;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::{EndedEntryToken, Followed, FollowedEntry};
 use crate::api::kernel;
-use crate::examinations::Examination;
+use crate::content::outlines::title_of;
 use crate::examinations::entries::Entry;
+use crate::examinations::offered_test::soon;
 use crate::examinations::part_schedule::ScheduledPart;
 use crate::examinations::test_times::{TestTimes, TimeTerms, shown_seconds};
+use crate::examinations::{CandidatesRead, Examination};
 use crate::id::OrganizationId;
 use crate::kernel::numbering::Numbering;
+use crate::results::candidate::outcomes_to_pass;
 use crate::state::ApiState;
-
-/// How long the kernel is given to describe the test, without which the
-/// candidate reads the rest. Chosen, not measured.
-const DESCRIPTION_DEADLINE: Duration = Duration::from_secs(1);
 
 /// The test an entry's attempts are made at, and how long each may run.
 #[derive(Debug, Clone, PartialEq)]
@@ -59,8 +55,9 @@ impl TestOfEntry {
 pub(crate) struct CandidatePart {
     /// The QTI identifier of the test part.
     test_part: String,
-    /// The title of the test part, where it has one; absent too when the
-    /// kernel does not describe the test within 1 second.
+    /// The title of the test part, or those of its sections where it declares
+    /// none; absent when the kernel does not describe the test within 1
+    /// second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     title: Option<String>,
@@ -85,7 +82,7 @@ impl From<&ScheduledPart> for CandidatePart {
 
 impl Followed {
     /// The entry with what the kernel tells of its test, for `organization`:
-    /// as it is where the kernel does not within [`DESCRIPTION_DEADLINE`].
+    /// as it is where the kernel does not [`soon`].
     pub(super) async fn with_test(
         mut self,
         state: &ApiState,
@@ -102,13 +99,16 @@ impl Followed {
         self.part_schedule
             .retain(|scheduled| times.presents(&scheduled.test_part, terms));
         self.questions = numbering.questions();
+        if self.candidates_read != CandidatesRead::Nothing {
+            self.to_pass = outcomes_to_pass(&described);
+        }
         self.candidates_read = self.candidates_read.of_test(&described);
         self.solutions_shown = self.solutions_shown.filter(|_| described.shows_solutions());
         let parts = described.structure.iter().flat_map(|test| &test.parts);
         for part in parts {
             for scheduled in &mut self.part_schedule {
                 if scheduled.test_part == part.identifier.as_str() {
-                    scheduled.title.clone_from(&part.title);
+                    scheduled.title = Some(title_of(part));
                 }
             }
         }
@@ -137,37 +137,30 @@ impl FollowedEntry {
 }
 
 /// The description and the numbering of a version of a test of
-/// `organization`, or `None` where the kernel does not give them within
-/// [`DESCRIPTION_DEADLINE`].
+/// `organization`, or `None` where the kernel does not give them [`soon`].
 async fn described(
     state: &ApiState,
     organization: OrganizationId,
     (test, version): &(TestId, u32),
 ) -> Option<(Arc<ContentDescription>, Arc<Numbering>)> {
-    let version = (test, *version);
-    if let Some(kept) = (state.descriptions.kept_of_test(organization, version))
-        .zip(state.numberings.kept_of_test(organization, version))
-    {
-        return Some(kept);
+    let kept = (state
+        .descriptions
+        .kept_of_test(organization, (test, *version)))
+    .zip(
+        state
+            .numberings
+            .kept_of_test(organization, (test, *version)),
+    );
+    if kept.is_some() {
+        return kept;
     }
-    let read = async {
-        let client = kernel::client(state, organization).await.ok()?;
-        let numbering =
-            state
-                .numberings
-                .of_test(&client, &state.descriptions, organization, version);
-        let described = state.descriptions.of_test(&client, organization, version);
-        tokio::try_join!(described, numbering)
-            .inspect_err(|error| {
-                log::warning(
-                    "the kernel did not describe the test of an entry",
-                    [("error", json!(log::chain(error)))],
-                );
-            })
-            .ok()
+    let (reading, test, version) = (state.clone(), test.clone(), *version);
+    let read = async move {
+        let client = kernel::client(&reading, organization).await?;
+        let (descriptions, version) = (&reading.descriptions, (&test, version));
+        let numbering = (reading.numberings).of_test(&client, descriptions, organization, version);
+        let described = descriptions.of_test(&client, organization, version);
+        tokio::try_join!(described, numbering).map_err(|error| kernel::failure(&error))
     };
-    tokio::time::timeout(DESCRIPTION_DEADLINE, read)
-        .await
-        .ok()
-        .flatten()
+    soon(state, read).await
 }

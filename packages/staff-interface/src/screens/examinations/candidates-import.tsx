@@ -24,7 +24,11 @@ import {
 } from "../../components/index.ts";
 import { saveFile } from "../../forms/file-button.tsx";
 import { Form } from "../../forms/form.tsx";
-import { ListEntry, type PreviewedList } from "../../forms/list-entry.tsx";
+import {
+  AsRead,
+  ListEntry,
+  type PreviewedList,
+} from "../../forms/list-entry.tsx";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   candidatesStrings,
@@ -46,6 +50,7 @@ import {
   type ChosenPart,
   chosenParts,
   enteredScore,
+  type NeededScore,
   useScores,
 } from "./needs.tsx";
 import { ownRoom, type Reach } from "./reach.ts";
@@ -61,6 +66,17 @@ const CHANGES_SHOWN = 100;
 const REASON = "/reason";
 
 const NO_NEEDS: CandidateNeeds = { scores: [], parts: [] };
+
+/** What stands in a list in the place of a score that a candidate has not. */
+const NONE = "-";
+
+/** The score `needed` that `text` of a list gives, `null` for none. */
+function listedScore(
+  text: string,
+  needed: NeededScore,
+): number | null | undefined {
+  return text === NONE ? null : enteredScore(text, needed);
+}
 
 /** An entry as it was before a list changed it. */
 type ReplacedEntry = TakenList["changes"][number];
@@ -171,7 +187,7 @@ function ofWhole(
 
 /** The screen of what `list` would do. */
 function ToTake({
-  list: { file, rows, preview },
+  list: read,
   newRooms,
   usualRoom,
   nameOf,
@@ -210,6 +226,7 @@ function ToTake({
   const say = useToast();
   const taking = useOperation();
   const [reason, setReason] = useState("");
+  const { file, rows, preview } = read;
   const { entered, registered, unchanged, withdrawn, released, changes } =
     preview;
   const { list } = words;
@@ -283,6 +300,7 @@ function ToTake({
       }
     >
       <Form operation={taking} rules={rules} layout="section" onSubmit={take}>
+        <AsRead list={read} />
         {newRooms.length === 0 ? null : (
           <p>
             <Highlight>
@@ -292,31 +310,34 @@ function ToTake({
         )}
         {usualRoom === undefined ? null : <p>{list.usualRoom(usualRoom)}</p>}
         {changed.length === 0 ? null : (
-          <Rows
-            label={list.wouldChange(changed.length)}
-            rows={changed.slice(0, CHANGES_SHOWN)}
-            rowKey={({ reference }) => reference}
-          >
-            {(each) => (
-              <Row
-                title={nameOf(each.reference)}
-                value={each.differences.map(({ label: of, from, to }) => (
-                  <div key={of}>
-                    <span
-                      className={
-                        isOneScore ? "provatia-visually-hidden" : undefined
-                      }
-                    >
-                      <span lang="">{of}</span>:{" "}
-                    </span>
-                    {becomes(from || list.nothing, to || list.nothing)}
-                  </div>
-                ))}
-              >
-                {each.reference}
-              </Row>
-            )}
-          </Rows>
+          <>
+            <h2>{list.changes}</h2>
+            <Rows
+              label={list.changes}
+              rows={changed.slice(0, CHANGES_SHOWN)}
+              rowKey={({ reference }) => reference}
+            >
+              {(each) => (
+                <Row
+                  title={nameOf(each.reference)}
+                  value={each.differences.map(({ label: of, from, to }) => (
+                    <div key={of}>
+                      <span
+                        className={
+                          isOneScore ? "provatia-visually-hidden" : undefined
+                        }
+                      >
+                        <span lang="">{of}</span>:{" "}
+                      </span>
+                      {becomes(from || list.nothing, to || list.nothing)}
+                    </div>
+                  ))}
+                >
+                  {each.reference}
+                </Row>
+              )}
+            </Rows>
+          </>
         )}
         {changed.length > CHANGES_SHOWN ? (
           <p>{others(changed.length - CHANGES_SHOWN)}</p>
@@ -394,7 +415,7 @@ export function CandidatesImport({
       headings: [scoreName(needed), needed.identifier] as const,
       rule: listRuleOf(needed),
       isAccepted: (content: string) =>
-        content === "" || enteredScore(content, needed) !== undefined,
+        content === "" || listedScore(content, needed) !== undefined,
       isNumber: true,
     })),
     ...(needs.parts.length === 0
@@ -425,7 +446,7 @@ export function CandidatesImport({
     parts:
       partsNamed(cells["context_values"] ?? "", needs.parts, partName) ?? [],
     scores: scores.flatMap((needed) => {
-      const score = enteredScore(
+      const score = listedScore(
         cells[scoreColumn(needed.identifier)] ?? "",
         needed,
       );
@@ -466,7 +487,10 @@ export function CandidatesImport({
         .map(({ needed, score }) => ({
           label: scoreName(needed),
           from: written(before.outcomes[needed.identifier]),
-          to: written(score),
+          to:
+            score === null
+              ? words.noScoreOf(scoreName(needed))
+              : written(score),
           isScore: true,
         })),
       ...(room === "" || room === before.room
@@ -516,13 +540,14 @@ export function CandidatesImport({
         entry.reference,
         entry.name,
         entry.room ?? "",
-        ...scores.map(
-          ({ identifier }) => entry.outcomes?.[identifier] ?? undefined,
-        ),
+        ...scores.map(({ identifier }) => {
+          const score = entry.outcomes?.[identifier];
+          return score === null ? NONE : score;
+        }),
         chosenParts(needs, entry, examination).map(partName).join("; "),
       ]),
     );
-    saveFile(workbook, `${words.list.fileName}.xlsx`);
+    saveFile(workbook, `${words.list.fileName} ${examination.title}.xlsx`);
   };
   const rooms = roomsOf(examination, [], language).map(({ name }) => name);
   const newRoomsOf = (rows: readonly ListRow[]) =>
@@ -540,7 +565,7 @@ export function CandidatesImport({
       parent={parent}
       columns={columns}
       rowKey="reference"
-      check={(checking, rows) => send(checking, rows, { preview: true })}
+      check={(checking, { rows }) => send(checking, rows, { preview: true })}
       confirm={(list, leave, answered) => (
         <ToTake
           list={list}

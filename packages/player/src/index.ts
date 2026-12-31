@@ -15,9 +15,6 @@ export {
   AttemptLoadedEvent,
   PlayerFailedEvent,
   PositionChangedEvent,
-  ToolAnnouncedEvent,
-  ToolRenewedEvent,
-  ToolWithdrawnEvent,
 } from "./events.js";
 export { forgetFlagsAndSupports } from "./kept.js";
-export { ProvatiaPlayer } from "./player.js";
+export { type AttemptLeft, ProvatiaPlayer } from "./player.js";

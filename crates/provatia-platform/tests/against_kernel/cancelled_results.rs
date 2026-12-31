@@ -11,7 +11,6 @@ use provatia_platform::results::releases;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::SendChecked;
 use crate::support::{
     Published, Unserved, access_codes, end, hold_next_page, open_window, publish, taken_attempt,
     within, work_done,
@@ -20,7 +19,7 @@ use crate::support::{
 /// The members of an examination open now whose candidates read `SCORE`,
 /// may cancel it, and are ranked by it, and whose results are released as
 /// `released`.
-fn cancelling(released: &str) -> Value {
+pub(crate) fn cancelling(released: &str) -> Value {
     let mut members = open_window();
     members["candidates_read"] = json!("score");
     members["results_released"] = json!(released);
@@ -63,29 +62,24 @@ async fn followed(published: &Published, token: &str) -> Value {
         .json()
 }
 
-/// The answer to the choice `choice` of the result of `attempt`, made with
-/// the entry token `token`.
-async fn choose(
+/// The status and body of the answer to the choice `choice` of the result of
+/// `attempt`, made with the entry token `token` as [`Published::choose`] has it.
+pub(crate) async fn choose(
     published: &Published,
     token: &str,
     attempt: &str,
     choice: &str,
 ) -> (StatusCode, Value) {
-    let answer = published
-        .instance
-        .request(
-            Method::POST,
-            &format!("/v1/entry/attempts/{attempt}/choice"),
-        )
-        .bearer_auth(token)
-        .json(&json!({ "choice": choice }))
-        .send_checked()
-        .await;
+    let answer = published.choose(token, attempt, choice).await;
     (answer.status(), answer.json())
 }
 
 /// The status and body of a candidate's request with `token` to `path`.
-async fn as_candidate(published: &Published, path: &str, token: &str) -> (StatusCode, Value) {
+pub(crate) async fn as_candidate(
+    published: &Published,
+    path: &str,
+    token: &str,
+) -> (StatusCode, Value) {
     let answer = published.as_candidate(Method::GET, path, token).await;
     (answer.status(), answer.json())
 }
@@ -137,7 +131,7 @@ async fn exported(published: &Published, session: &str) -> Vec<[String; 2]> {
 
 /// Releases what the close of `published` kept, as the queue's worker does
 /// within 15 seconds, which no test may wait for.
-async fn release_at_close(published: &Published) {
+pub(crate) async fn release_at_close(published: &Published) {
     releases::release_due(&published.tenant().await)
         .await
         .expect("the results kept are released");
@@ -323,6 +317,7 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
         json!({
             "releasable": 2,
             "releasable_entries": named,
+            "releasable_with_incidents": [],
             "not_final": 0,
             "released": 0,
             "results": 2,

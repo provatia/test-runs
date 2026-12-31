@@ -321,149 +321,6 @@
         ]
       }
     },
-    "/v1/attempts/{attempt}/result/document": {
-      "get": {
-        "tags": [
-          "results"
-        ],
-        "summary": "Retrieve the result of an attempt as a QTI document",
-        "description": "The current result of a completed attempt as an `assessmentResult` of QTI Results Reporting 3.0: the outcomes of the test and, for a request that also has `content:read`, each item presented with its responses, outcomes, template variables, tries, and time. The candidate is named by the identifier of the candidate record, and a file by its path in this API.",
-        "operationId": "get_result_document",
-        "parameters": [
-          {
-            "name": "attempt",
-            "in": "path",
-            "description": "The attempt, completed",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/AttemptId"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The document",
-            "content": {
-              "application/xml": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The path cannot be decoded: `malformed_request`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`",
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The staff session or the platform credential lacks `results:read`: `missing_scope`; or the operator has suspended the organisation: `organization_suspended`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No attempt of an examination of the organisation has the identifier, it names another type, or the attempt is not completed: `not_found`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The candidate cancelled the result: `result_cancelled`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: `temporarily_unavailable`; the request may be repeated",
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "format": "int64",
-                  "minimum": 0
-                },
-                "description": "The seconds after which to repeat the request"
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "staff_session": [
-              "results:read"
-            ]
-          },
-          {
-            "platform_credential": [
-              "results:read"
-            ]
-          }
-        ]
-      }
-    },
     "/v1/attempts/{attempt}/result/items/{item_key}": {
       "get": {
         "tags": [
@@ -1382,7 +1239,7 @@
           "candidates"
         ],
         "summary": "Import candidate records",
-        "description": "Creates a candidate record for each row of a file whose reference no record has, and gives the record of any other row the row's groups, creating each group not held. A row that names somebody else than the record of its reference is invalid, unless `replace_names` asks for the row's name. A row that is invalid leaves every record as it was. A repeat of the request finds each record as its row gives it, and changes nothing.",
+        "description": "Creates a candidate record for each row of a file whose reference no record has, and gives the record of any other row the row's groups, creating each group not held; a file without the column `groups` leaves each record in its groups. A row that names somebody else than the record of its reference is invalid, unless `replace_names` asks for the row's name. A row that is invalid leaves every record as it was. A repeat of the request finds each record as its row gives it, and changes nothing.",
         "operationId": "import_candidate_records",
         "parameters": [
           {
@@ -1405,7 +1262,7 @@
           }
         ],
         "requestBody": {
-          "description": "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together",
+          "description": "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups` or `reference,name`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together",
           "content": {
             "text/csv": {
               "schema": {
@@ -2201,7 +2058,7 @@
           "candidates"
         ],
         "summary": "Store a candidate's photo",
-        "description": "Stores, in the place of an earlier one, a copy of the photo of at most 400 pixels on its longer side, as a JPEG without the metadata of the file, such as where it was taken; a photo turned by its orientation is stored as shown. The photo is shown again only for an entry of the record, from 24 hours before its examination opens until its close.",
+        "description": "Stores, in the place of an earlier one, a copy of the photo of at most 400 pixels on its longer side, as a JPEG without the metadata of the file, such as where it was taken; a photo turned by its orientation is stored as shown. The photo is returned only for an entry of the record, from 24 hours before its examination opens until its close, and in the copy of what is held about the candidate.",
         "operationId": "store_photo",
         "parameters": [
           {
@@ -2645,7 +2502,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: `temporarily_unavailable`; the request may be repeated",
+            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or others leave no turn to read results: `temporarily_unavailable`; the request may be repeated",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3004,7 +2861,7 @@
           "content"
         ],
         "summary": "Delete a content object",
-        "description": "Deletes a content object of the item bank and every version of it, permanently, unless an examination, a test version, or a delivery references one of its versions.",
+        "description": "Deletes a content object of the item bank and every version of it, permanently, unless an examination, a test version, or a delivery references one of its versions, or the latest version of a question or a question set refers to it. The questions of a deleted test stay.",
         "operationId": "delete_content",
         "parameters": [
           {
@@ -3070,7 +2927,7 @@
             }
           },
           "409": {
-            "description": "An examination, a test version, or a delivery references a version of the content, which `referenced_by` states: `content_in_use`",
+            "description": "What `referenced_by` names uses the content: `content_in_use`. Where only previews hold it, `referenced_by` names nothing, the previews are ended, and the request succeeds when it is repeated some seconds later",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3513,7 +3370,7 @@
           "content"
         ],
         "summary": "List where a content object is used",
-        "description": "The content objects whose latest versions hold a version of the content object, oldest first, a page at a time: the tests, each with the number of examinations that offer a version of it, the sections kept as documents of their own, and, for a stimulus, the items that present it.",
+        "description": "The content objects whose latest versions hold a version of the content object, oldest first, a page at a time: the tests, each with the number of examinations that offer a version of it, the sections kept as documents of their own, and, for a stimulus, the items that present it. The test of a preview is not among them.",
         "operationId": "list_content_references",
         "parameters": [
           {
@@ -4503,7 +4360,7 @@
           "candidate"
         ],
         "summary": "Keep or cancel a result",
-        "description": "In an examination whose candidates may cancel a result, keeps or cancels the result of a completed attempt of the entry, until the examination closes, which keeps every result not chosen. A cancelled result is never released, and leaves the rank and the cohort scores. A result kept in an examination whose results are released `at_completion` releases the entry. The choice does not change: the same choice repeated has the effect of one.",
+        "description": "In an examination whose candidates may cancel a result, keeps or cancels the result of a completed attempt of the entry, until the examination closes, which keeps every result not chosen. A cancelled result is not released, and leaves the rank and the cohort scores. A result kept in an examination whose results are released `at_completion` releases the entry. It is made on the outcomes as the candidate read them, by the entity tag of the result to choose. The choice does not change, and the same choice repeated has the effect of one, but where a rescoring has changed the scores of a cancelled result since: it may then be kept after all, or cancelled again, at any time, also once the examination is closed or its results are released.",
         "operationId": "choose_result",
         "parameters": [
           {
@@ -4513,6 +4370,18 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/AttemptId"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` of the resource as the client read it, from its `GET` or\nits last change: the change is refused with `precondition_failed`\nwhen another has changed it since.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         ],
@@ -4596,7 +4465,17 @@
             }
           },
           "409": {
-            "description": "The candidate made the other choice already: `result_chosen`; or the examination offers no choice, or is closed: `choice_closed`",
+            "description": "The candidate made the other choice already: `result_chosen`; the examination offers no choice, or is closed: `choice_closed`; or no result of it counts while it is rescored: `rescoring_in_progress`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4627,6 +4506,16 @@
           },
           "422": {
             "description": "`choice` is missing or invalid: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "The request has no `If-Match`: `precondition_required`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4784,11 +4673,19 @@
           "candidate"
         ],
         "summary": "Read the result to keep or cancel",
-        "description": "In an examination whose candidates may cancel a result, from the completion of the entry's last attempt until its candidate chooses or the examination closes, the result of that attempt as `GET /v1/entry/results` gives one: the outcomes the test declares for candidates, before any release.",
+        "description": "In an examination whose candidates may cancel a result, from the completion of the entry's last attempt until its candidate chooses or the examination closes, the result of that attempt as `GET /v1/entry/results` gives one: the outcomes the test declares for candidates, before any release. Where a rescoring has changed the scores of one the candidate cancelled, that result, at any time: it stays cancelled until they keep it.",
         "operationId": "read_result_to_choose",
         "responses": {
           "200": {
             "description": "The result",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The entity tag of what the choice is made on"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -5078,7 +4975,7 @@
           "candidate"
         ],
         "summary": "Read the released results",
-        "description": "Once the entry's results are released, in an examination that lets its candidates read them, the examination's title, the time each attempt completed, where its result stands, whether a failure ended a part of it early, and the outcomes the test declares for candidates, each with its label and declared maximum, or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that hold a value, and without one those that rest on a score still awaited, 20 at most, with the comments of its markers where the examination's candidates read them; whether the candidate may review the attempts, and with the solutions; how many attempts they may still make; and, in an examination whose candidates read their rank, the entry's rank and the number ranked, before the close so far and with the time of the close, and from it with whether it is within the rank's cut and the cut's label where the rank states one, or whether the rank is still to come. Ranks are computed within 30 seconds of a result, and returned again once a rescoring has ended; a terminated attempt leaves the entry without one.",
+        "description": "Once the entry's results are released, in an examination that lets its candidates read them, the examination's title, the time each attempt completed, where its result stands, whether a failure ended a part of it early, and the outcomes the test declares for candidates, each with its label and the least, unless that is 0, and the greatest value declared for it, and the least that passes, or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that hold a value, and without one those that rest on a score still awaited, 20 at most; and where there is neither, each with the value NULL; with the comments of its markers where the examination's candidates read them; whether the candidate may review the attempts, and with the solutions; how many attempts they may still make; and, in an examination whose candidates read their rank, the entry's rank and the number ranked, before the close so far and with the time of the close, and from it with whether it is within the rank's cut and the cut's label where the rank states one, or whether the rank is still to come. Ranks are computed within 30 seconds of a result, and returned again once a rescoring has ended; a terminated attempt, and a final result without the score that the rank compares first, leave the entry without one.",
         "operationId": "read_released_results",
         "responses": {
           "200": {
@@ -5352,7 +5249,7 @@
           {
             "name": "awaiting",
             "in": "query",
-            "description": "With `true`, only the examinations that await something of the staff\nthat the request's scopes read: an entry that waits; a response to\nmark, with `marks:write`; or, with `results:read`, the release of a\nclosed examination whose candidates read something of their results.\nWith `false`, only the others.",
+            "description": "With `true`, only the examinations that await something of the staff\nthat the request's scopes read: an entry that waits; a response to\nmark, with `marks:write`; or, with `results:read`, the release of a\nclosed examination whose candidates read something of their results,\nor cohort scores whose last computation was refused. With `false`,\nonly the others.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -6091,7 +5988,7 @@
           "examinations"
         ],
         "summary": "Change an examination",
-        "description": "Changes an examination: a draft, anything a request that creates one gives; a published one, its title, its window, its rooms, the context of its attempts, its offered supports, its Browser Exam Keys, whether its results are issued as score reports, and its score board to off, and, until an attempt of it starts, the schedule of its test parts; and a closed one, its title, whether its results are issued as score reports, and its score board to off. Until its first release, what its candidates read, its rank, and its cohort scores change in any state. A change of a published examination's `ends_at`, `part_schedule`, or `browser_exam_keys` changes its delivery's in the kernel. In an examination with rooms, an invigilator or a coordinator who is not an administrator changes it only with an assignment to the whole of it.",
+        "description": "Changes an examination: a draft, anything a request that creates one gives, and its Browser Exam Keys; and a published one, its window, its rooms, the context of its attempts, its offered supports, its Browser Exam Keys, and, until an attempt of it starts, the schedule of its test parts. In any state its title changes, whether its results are issued as score reports, whether its candidates read the comments of their markers, and its score board to off, and, until its first release, what its candidates read, its rank, and its cohort scores. A change of a published examination's `ends_at`, `part_schedule`, or `browser_exam_keys` changes its delivery's in the kernel. In an examination with rooms, an invigilator or a coordinator who is not an administrator changes it only with an assignment to the whole of it.",
         "operationId": "update_examination",
         "parameters": [
           {
@@ -6990,7 +6887,7 @@
           "results"
         ],
         "summary": "Compute cohort scores again",
-        "description": "Has the cohort scores of a closed examination computed again over its completed attempts, in the background, as after a correction of their settings; each attempt whose result holds another value gains a revision. The answer says that a computation is due, and `last_computation` says how it ended once it has.",
+        "description": "Has the cohort scores of a closed examination computed again over its completed attempts, in the background, as after a correction of their settings, and on a new scale, by which released results may change too; each attempt whose result holds another value gains a revision. The answer says that a computation is due, and `last_computation` says how it ended once it has.",
         "operationId": "compute_cohort_scores",
         "parameters": [
           {
@@ -8923,7 +8820,7 @@
           "examinations"
         ],
         "summary": "Move an entry to another examination",
-        "description": "Moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with the reason: in one step it withdraws the entry, as a withdrawal does, and adds to the other an entry of the same candidate record that has made no attempt, with an access code once that examination is published, which the answer discloses once, and in the room the request names, if any, as adding an entry does. The entry added states the additional time, the values of context variables, and the scores from elsewhere of the one withdrawn, but for those that the test there does not take, which the answer names. The request names the attempt of the entry as it was read, and is refused where the candidate has begun or ended one since. An attempt open at the move is completed with the responses saved so far, once the kernel answers, which is no termination: the record of the entry and the report of the examination hold the move. A moved entry is not reinstated.",
+        "description": "Moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with the reason: in one step it withdraws the entry, as a withdrawal does, and adds to the other an entry of the same candidate record that has made no attempt, with an access code once that examination is published, which the answer discloses once, and in the room the request names, if any, as adding an entry does. The entry added states the additional time, the values of context variables, and the scores from elsewhere of the one withdrawn, but for those that the test there does not take, which the answer names. The request names the attempt of the entry as it was read, and is refused where the candidate has begun or ended one since. An attempt open at the move is completed with the responses saved so far, once the kernel answers, which is no termination: the record of the entry and the report of the examination hold the move. A moved entry is neither reinstated nor moved again before the entry added is withdrawn or deleted.",
         "operationId": "move_entry",
         "parameters": [
           {
@@ -10481,7 +10378,7 @@
           "invigilation"
         ],
         "summary": "Terminate an attempt",
-        "description": "Completes the entry's open attempt with the responses saved so far. The entry is `completed` once the assessment platform has followed the kernel's event of it. This is the measure for misconduct: the attempt has no score report, and the entry no rank and no further attempt. An entry whose candidate cannot go on for another cause, as one taken ill, is moved to another examination instead.",
+        "description": "Completes the entry's open attempt with the responses saved so far. The entry is `completed` once the assessment platform has followed the kernel's event of it. This is the measure for misconduct: the attempt has no score report, and the entry no rank and no further attempt. The report of the examination and the record of the entry hold the reason. An entry whose candidate cannot go on for another cause, as one taken ill, is moved to another examination instead.",
         "operationId": "terminate_attempt",
         "parameters": [
           {
@@ -10512,6 +10409,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Termination"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "The entry, whose attempt stays `attempt_open` until the assessment platform follows the kernel's event of its completion",
@@ -10524,7 +10431,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10571,6 +10478,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The entry has no open attempt: `no_open_attempt`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`",
             "content": {
@@ -10581,8 +10498,28 @@
               }
             }
           },
+          "413": {
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`: `unsupported_media_type`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The query or the body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10843,7 +10780,7 @@
           "examinations"
         ],
         "summary": "Withdraw an entry",
-        "description": "Withdraws an entry that neither waits nor has an open attempt, one admitted whose candidate has not started included: of a published examination at a request with `entries:write`, and of a closed one, whether its result is released or not, at one with `results:release`, which gives the reason. From then on its access code is refused, its entry token too, it leaves the rank and the score board, and its score report is withdrawn within 60 seconds, until the entry is reinstated. Cohort scores written before stay until they are computed again. Its results stay and say that it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it is. A request may send no body.",
+        "description": "Withdraws an entry that neither waits nor has an open attempt, one admitted whose candidate has not started included: of a published examination at a request with `entries:write`, and of a closed one, whether its result is released or not, at one with `results:release`, which gives the reason. From then on its access code is refused, its entry token too, it leaves the rank and the score board, and its score report is withdrawn within 60 seconds, until the entry is reinstated. A review its candidate has open goes on until its candidate session token ends, and cohort scores written before stay until they are computed again. Its results stay and say that it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it is. A request may send no body.",
         "operationId": "withdraw_entry",
         "parameters": [
           {
@@ -11573,7 +11510,7 @@
           "marking"
         ],
         "summary": "Take the next response of an item",
-        "description": "Reserves to the marker for 30 minutes a response of the item, chosen at random among those that await a mark from them, and returns it as the marker is shown it. A response taken while the kernel does not answer stays reserved to the marker, whom taking again gives it.",
+        "description": "Reserves to the marker for 30 minutes a response of the item, chosen at random among those that await a mark from them, and returns it as the marker is shown it. One that is reserved to them already comes first, as after the kernel did not answer, and one that they have returned comes last. None is given whose entry is withdrawn or whose candidate cancelled the result.",
         "operationId": "take_next_response",
         "parameters": [
           {
@@ -12750,7 +12687,7 @@
           "results"
         ],
         "summary": "Count what a release would release",
-        "description": "How many entries of the examination a release of every entry whose results are final would release, and which, how many it would leave out, and how many are released already, of those that have made an attempt; how many results the examination has; in how many of them a rescoring left the score of an item as it was; and, while a result is not released, the three questions answered right least often. The answer to a request with `content:read` as well names each of these and, where it has one right option, that one and the wrong one chosen most, and is then recorded as `content.read` of the version of the test.",
+        "description": "How many entries of the examination a release of every entry whose results are final would release, and which, of which of them an incident is recorded, how many it would leave out, and how many are released already, of those that have made an attempt; how many results the examination has; in how many of them a rescoring left the score of an item as it was; and, while a result is not released, the three questions answered right least often. The answer to a request with `content:read` as well names each of these and, where it has one right option, that one and the wrong one chosen most, and is then recorded as `content.read` of the version of the test.",
         "operationId": "count_release",
         "parameters": [
           {
@@ -12881,7 +12818,7 @@
           "results"
         ],
         "summary": "Release the results of an examination",
-        "description": "Releases the results of the entries of the closed examination that the request names, or, when it names none, of every entry that is not withdrawn and whose attempts all have a final result: each is completed, each of its responses to mark settled, and the examination's cohort scores, if it states any, written. A cancelled result counts as final, and an entry whose every result is cancelled is neither released nor named. Such a request names each other entry that is not withdrawn and made an attempt, with `result_not_final`; one that names entries releases all of them or none. A release is never withdrawn; an entry released before stays released. The first release ends every candidate session token of the examination, and lets a released candidate review their attempts when the examination's `candidates_read` names their responses. A request may send no body.",
+        "description": "Releases the results of the entries of the closed examination that the request names, or, when it names none, of every entry that is not withdrawn and whose attempts all have a final result: each is completed, each of its responses to mark settled, no rescoring of the examination goes on, and its cohort scores, if it states any, are written. A cancelled result counts as final, and an entry whose every result is cancelled is neither released nor named. Such a request names each other entry that is not withdrawn and made an attempt, with `result_not_final`; one that names entries releases all of them or none. A release is never withdrawn; an entry released before stays released. The first release ends every candidate session token of the examination, and lets a released candidate review their attempts when the examination's `candidates_read` names their responses. A request may send no body.",
         "operationId": "release_results",
         "parameters": [
           {
@@ -13458,7 +13395,7 @@
           "results"
         ],
         "summary": "Rescore an examination",
-        "description": "Has the kernel put a version of an item in the place of the one the examination's test presents, such as one whose answer key is corrected, or the scoring of a version of the test in the place of that of the one it offers, such as one whose conversion table is corrected, with the later versions of its items that this one holds, and score every completed attempt again, in the background. An item whose version gives other points at most goes with a version of the test that holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: every candidate given it has its points, whatever they answered, until a later rescoring with the item takes the place of that. Each result that other versions then score gains a revision, and a released one is read as changed. A mark stands, unless its score lies outside the range that the version gives the outcome: the response then awaits a mark again. An item that the version cannot score keeps its score, and the result of the attempt says why with `not_rescored`. A score that a CAT engine computed stays too, and its `engine_outcomes` say that it is `outdated`. The examination reports the progress and what it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents the version of the item; of a test it takes the scoring alone.",
+        "description": "Has the kernel put a version of an item in the place of the one the examination's test presents, such as one whose answer key is corrected, or the scoring of a version of the test in the place of that of the one it offers, such as one whose conversion table is corrected, with the later versions of its items that this one holds, and score every completed attempt again, in the background. An item whose version gives other points at most goes with a version of the test that holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: every candidate given it has its points, whatever they answered, until a later rescoring that names the item takes the place of that. A version that gives 0 for any answer takes its points from everyone instead. Each result that other versions then score gains a revision, and a released one is read as changed. A mark stands, unless its score lies outside the range that the version gives the outcome: the response then awaits a mark again. An item that the version cannot score keeps its score, and the result of the attempt says why with `not_rescored`. A score that a CAT engine computed stays too, and its `engine_outcomes` say that it is `outdated`. The examination reports the progress and what it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents the version of the item; of a test it takes the scoring alone.",
         "operationId": "rescore_examination",
         "parameters": [
           {
@@ -13650,7 +13587,7 @@
           "results"
         ],
         "summary": "List what the last rescoring changed",
-        "description": "Each result of a published or closed examination whose score, or by which the rank of its entry, was not at the end of the rescoring that ended last what it was when it was asked for, a page at a time, from the rank that rose most to the one that fell most, first of all those that got or lost a score or a rank. Each has its scores and its rank before and after. A mark corrected while the rescoring ran is among the changes. Rescorings of which one was asked for before another had ended, or before the cohort scores were computed after it, are compared as one. The list is empty before a rescoring has ended, and once a program that is not the assessment platform has the kernel rescore the delivery; while the cohort scores are computed after one, it is that of the rescoring before. A result cancelled before the rescoring had ended, an entry withdrawn since, and one whose candidate is erased are left out.",
+        "description": "Each result of a published or closed examination whose score, or by which the rank of its entry, was not at the end of the rescoring that ended last what it was when it was asked for, a page at a time, from the rank that rose most to the one that fell most, first of all those that got or lost a score or a rank. Each has its scores and its rank before and after. A mark corrected while the rescoring ran is among the changes. Rescorings of which one was asked for before another had ended, or before the cohort scores were computed after it, are compared as one. The list is empty before a rescoring has ended, and once a program that is not the assessment platform has the kernel rescore the delivery; while the results await their cohort scores after one, it is that of the rescoring before. An entry withdrawn since, and one whose candidate is erased, are left out.",
         "operationId": "list_rescoring_changes",
         "parameters": [
           {
@@ -13956,7 +13893,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: `temporarily_unavailable`; the request may be repeated",
+            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or others leave no turn to read results: `temporarily_unavailable`; the request may be repeated",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -13990,14 +13927,14 @@
         ]
       }
     },
-    "/v1/examinations/{examination}/results/documents": {
+    "/v1/examinations/{examination}/results/answers": {
       "get": {
         "tags": [
           "results"
         ],
-        "summary": "Export the results of an examination as QTI documents",
-        "description": "A ZIP archive of the document of each completed attempt of a published or closed examination, as `GET /v1/attempts/{attempt}/result/document` returns it to the same request, named by the attempt's identifier. Cancelled results and those of withdrawn entries are left out. The export is recorded in the audit trail. It is sent as it is written, an attempt at a time, so a failure of the kernel after the first ends the answer before the directory of the archive.",
-        "operationId": "export_result_documents",
+        "summary": "Export the answers of an examination",
+        "description": "Every answer of a published or closed examination as comma-separated values: a first line that names the columns, and a row for each question that a completed attempt was given, in the order of the candidates' references and of the numbers they saw. Cancelled results and those of withdrawn entries are left out. `question` is the number, and `last_question` the last one of an item that holds several; `opened` says whether the candidate opened it, `annulled` whether everyone has its points, and `correct` whether the answer is right, empty where nothing says so. `score` is what the item earned, before the test weighs it, empty while a mark is awaited, and `maximum` the greatest it gives. `title`, `answer`, and `right_answer` are empty but for a request that also has `content:read` or, once the examination is closed, `results:release`: the audit trail then holds that it read the test, as `content.read`. An option is named by its label or, where it has none or each candidate saw the options in an order of their own, by its first words, a place on a picture by its name, a statement and a gap filled from a bank of words by its number, and otherwise by its QTI identifier; several values stand with `, ` between two, in the order of the question, and those of several gaps or parts with `; `. A text that a spreadsheet program would read as a formula, and one that starts with `{`, is written in the JSON binding of QTI values. The export is recorded in the audit trail. It is sent as it is written: a failure of the kernel after the first part, or a rescoring or a computation of the cohort scores that began or ended since, ends the answer before its last chunk.",
+        "operationId": "export_answers",
         "parameters": [
           {
             "name": "examination",
@@ -14011,16 +13948,11 @@
         ],
         "responses": {
           "200": {
-            "description": "The archive",
+            "description": "The answers",
             "content": {
-              "application/zip": {
+              "text/csv": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "type": "string"
                 }
               }
             }
@@ -14074,7 +14006,7 @@
             }
           },
           "409": {
-            "description": "The examination is a draft: `examination_not_published`",
+            "description": "The examination is a draft: `examination_not_published`; or no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14104,7 +14036,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: `temporarily_unavailable`; the request may be repeated",
+            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or others leave no turn to read results: `temporarily_unavailable`; the request may be repeated",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -14144,7 +14076,7 @@
           "results"
         ],
         "summary": "Export the results of an examination",
-        "description": "The results of a published or closed examination as comma-separated values: a first line that names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, `released_at`, `withdrawn`, `sections_cut_short` in one whose test has an adaptive section, `terminated` and `rank` in an examination that ranks, `within_cut` in one whose rank states a cut, and each outcome the test declares, and a row for each attempt. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed, and in every row while a rescoring goes on. The names of the groups the candidate is in stand with `;` between two. The sections a CAT engine's failure cut short are named by their QTI identifiers, with a space between two. An outcome that is a single value is written as it is, and any other in the JSON binding of QTI values, as is a string a spreadsheet program would read as a formula; one without a value is empty. The export is recorded in the audit trail. It is sent as it is written, a part of up to 100 entries at a time, so a failure of the kernel after the first part ends the answer before its last chunk.",
+        "description": "The results of a published or closed examination as comma-separated values: a first line that names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, `released_at`, `withdrawn`, `sections_cut_short` in one whose test has an adaptive section, `terminated` and `rank` in an examination that ranks, `within_cut` in one whose rank states a cut, and each outcome the test declares, and a row for each attempt, in the order of the candidates' references. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed. The names of the groups the candidate is in stand with `;` between two. The sections a CAT engine's failure cut short are named by their QTI identifiers, with a space between two. An outcome that is a single value is written as it is, and any other in the JSON binding of QTI values, as is a string that a spreadsheet program would read as a formula or that starts with `{`; one without a value is empty. The export is recorded in the audit trail. It is sent as it is written, a part of up to 100 entries at a time: a failure of the kernel after the first part, or a rescoring or a computation of the cohort scores that began or ended since, ends the answer before its last chunk.",
         "operationId": "export_results",
         "parameters": [
           {
@@ -14159,7 +14091,7 @@
           {
             "name": "labels",
             "in": "query",
-            "description": "With `true`, the column of an outcome is named by what the test says\nit means, its `interpretation`, for people to read.",
+            "description": "With `true`, the column of an outcome is named by what the test says\nit means, its `interpretation`, for people to read, with the\nidentifier after it in parentheses where two have the same. An outcome\nwithout one, or with one that a spreadsheet program would read as a\nformula, keeps its identifier.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -14226,7 +14158,7 @@
             }
           },
           "409": {
-            "description": "The examination is a draft: `examination_not_published`",
+            "description": "The examination is a draft: `examination_not_published`; or no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14256,7 +14188,7 @@
             }
           },
           "503": {
-            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: `temporarily_unavailable`; the request may be repeated",
+            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or others leave no turn to read results: `temporarily_unavailable`; the request may be repeated",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -14296,7 +14228,7 @@
           "results"
         ],
         "summary": "Download the score reports of an examination",
-        "description": "One PDF document, to print, of the issued score reports of a published or closed examination, or of one of its rooms: a page for each report, as `POST /v1/reports/{report_number}/document` gives it, in the order of the entry numbers. Before them stand pages that list each entry that has none, by its number and its candidate's name and reference, with the reason: withdrawn, no attempt, still writing, ended for misconduct, cancelled by the candidate, not final yet, not released, not issued yet, or with letters that none of the fonts has. Those without an attempt in a room that no assignment of the staff member covers are left out. One document holds at most 10,000 reports: those of a larger examination are downloaded a room at a time. The export is recorded in the audit trail. It is sent as it is drawn, a page at a time, so a failure of the database after the first page ends the answer before its last chunk.",
+        "description": "One PDF document, to print, of the issued score reports of a published or closed examination, or of one of its rooms: a page for each report, as `POST /v1/reports/{report_number}/document` gives it, in the order of the entry numbers. Before them stand pages that list each entry that has none, by its number and its candidate's name and reference, with the reason: withdrawn, no attempt, still writing, ended for misconduct, cancelled by the candidate, not final yet, not released, not issued yet, or with letters that none of the fonts has. Those without an attempt in a room that no assignment of the staff member covers are left out. One document holds at most 10,000 reports: those of a larger examination are downloaded a room at a time. The export is recorded in the audit trail. It is sent as it is drawn, a page at a time: a failure of the database after the first page, or a rescoring or a computation of the cohort scores that began or ended since, ends the answer before its last chunk.",
         "operationId": "download_score_reports",
         "parameters": [
           {
@@ -14394,7 +14326,7 @@
             }
           },
           "409": {
-            "description": "The examination is a draft: `examination_not_published`; or it issues no score reports: `reports_off`",
+            "description": "The examination is a draft: `examination_not_published`; it issues no score reports: `reports_off`; or no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15055,7 +14987,7 @@
           "invigilation"
         ],
         "summary": "Disclose the quit password of Safe Exam Browser",
-        "description": "The password that quits Safe Exam Browser before the end of an examination taken in it, and unlocks it where it has locked itself, for the invigilator to type on a candidate's computer. It is the examination's own, from the draft on. Each disclosure is recorded in the audit trail. In an examination with rooms, an invigilator or a coordinator who is not an administrator reads it only with an assignment that covers one of its entries.",
+        "description": "The password that quits Safe Exam Browser before the end of an examination taken in it, and unlocks it where it has locked itself, for the invigilator to type on a candidate's computer. It is the examination's own, and stays from the draft on, since another would give the configuration other keys. Each disclosure is recorded in the audit trail. In an examination with rooms, an invigilator or a coordinator who is not an administrator reads it only with an assignment that covers one of its entries.",
         "operationId": "disclose_quit_password",
         "parameters": [
           {
@@ -18383,7 +18315,7 @@
           "content"
         ],
         "summary": "Import a content package",
-        "description": "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each content object the import created or gave a new version.",
+        "description": "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each content object of the package. One that the package holds as its latest version is gains no version.",
         "operationId": "import_package",
         "parameters": [
           {
@@ -18414,7 +18346,7 @@
         },
         "responses": {
           "201": {
-            "description": "The content objects the import stored",
+            "description": "The content objects of the package",
             "content": {
               "application/json": {
                 "schema": {
@@ -19969,7 +19901,7 @@
           }
         ],
         "requestBody": {
-          "description": "A JPEG or PNG picture of at most 10 MiB and 10,000 pixels on a side, an MP3, M4A, or WAV sound of at most 50 MiB, an MP4 video of at most 95 MiB, or WebVTT captions of at most 1 MiB",
+          "description": "A JPEG or PNG picture of at most 10 MiB and 10,000 pixels on a side, an MP3, M4A, or WAV sound of at most 50 MiB, an MP4 video of at most 95 MiB, or WebVTT captions of at most 1 MiB. A PNG and a progressive JPEG, which are held whole while they are copied, take at most 96 MiB then: 25 million pixels of a PNG with transparency",
           "content": {
             "application/octet-stream": {
               "schema": {
@@ -20190,7 +20122,7 @@
             }
           },
           "404": {
-            "description": "The organisation has no such root, or no file at the path: `not_found`",
+            "description": "The organisation has no such root, or no file at the path but a document, such as that of a question: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21320,7 +21252,7 @@
           "candidate"
         ],
         "summary": "Read the report keys of an organisation",
-        "description": "The public parts of an organisation's report keys, read without a sign-in or a token, as a JSON Web Key Set (RFC 7517) of Ed25519 keys (RFC 8037): its current key, a key a rotation stored that signs from a minute after it, and each earlier key, not revoked, that signed a report still issued. The signature of a report names its key by `kid`. An organisation that has issued no report has none.",
+        "description": "The public parts of an organisation's report keys, read without a sign-in or a token, as a JSON Web Key Set (RFC 7517) of Ed25519 keys (RFC 8037): its current key, a key a rotation stored that signs from a minute after it, and each earlier key, not revoked, that signed a report still issued. An organisation that has issued no report has none. The QR code of a report holds the address of its lookup page and, after a `#`, unless the two are too long for one, a JSON Web Signature in its compact serialisation (RFC 7515, section 7.1), whose `kid` names its key, whose `alg` is `Ed25519` (RFC 9864, section 2.2), and whose payload holds the report's `number`, `examination`, `examination_title`, `name`, `entry_number`, `completed_at`, `issued_at`, and `outcomes`.",
         "operationId": "read_report_keys",
         "parameters": [
           {
@@ -21413,7 +21345,7 @@
           "candidate"
         ],
         "summary": "Look up a score report",
-        "description": "The score report of a number, read without a sign-in or a token, the number read without regard to case, spaces, or hyphens: while it is issued, the organisation's name, the examination's title, the candidate's name, the entry number, when the attempt completed, the outcomes with their labels, values, and maxima, when it was issued, and when it was signed again after a revocation; once it is withdrawn, when, and nothing else. It holds no reference. A number of no report, or of one erased, is the same 404.",
+        "description": "The score report of a number, read without a sign-in or a token, the number read without regard to case, spaces, or hyphens: while it is issued, the organisation's name, the examination's title, the candidate's name, the entry number, when the attempt completed, the outcomes with their labels, values, and ranges, when it was issued, and when it was signed again after a revocation; once it is withdrawn, when, and nothing else. It holds no reference. A number of no report, or of one erased, is the same 404.",
         "operationId": "look_up_score_report",
         "parameters": [
           {
@@ -22665,7 +22597,7 @@
             }
           },
           "409": {
-            "description": "The mark stood as it was recorded, or its result is released, a score of the response is corrected, or a third marker has taken it for adjudication: `mark_stands`; or the kernel does not hold its scores yet: `response_not_settled`",
+            "description": "The mark stood as it was recorded, or its result is released, or with cohort scores another of its examination, a score of the response is corrected, or a third marker has taken it for adjudication: `mark_stands`; or the kernel does not hold its scores yet: `response_not_settled`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23007,7 +22939,7 @@
           "candidate"
         ],
         "summary": "Read a score board",
-        "description": "A page of the score board of an examination whose board is on, read without a sign-in or a token: its title, whether it is closed, the outcomes its candidates read with their labels and maxima, and for each released entry that is not withdrawn its number and the values of its last completed attempt whose result is neither cancelled nor open to its candidate's choice, unless a request terminated that attempt, 100 entries a page in the order of their numbers, those whose result awaits a mark after every other, and how many of these there are. It names no candidate, attempt, or time. An instance reads it at most once every 5 seconds, whoever asks.",
+        "description": "A page of the score board of an examination whose board is on, read without a sign-in or a token: its title, whether it is closed, the outcomes its candidates read with their labels and maxima, and for each released entry that is not withdrawn its number and the values of its last completed attempt whose result is neither cancelled nor open to its candidate's choice, unless a request terminated that attempt, 100 entries a page in the order of their numbers, those whose result awaits a score after every other, and how many of these there are. It names no candidate, attempt, or time. An instance reads it at most once every 5 seconds, whoever asks.",
         "operationId": "read_score_board",
         "parameters": [
           {
@@ -25345,7 +25277,7 @@
           "content"
         ],
         "summary": "Make a test from a template",
-        "description": "Creates a test of the item bank that has the test parts, the times, the rules, and the scoring of a template, and in each of its sections the questions and the question sets named, in order, each in the version named or its latest at that moment. The questions of a section give together the points it asks for, or each those of its place where the section has places.",
+        "description": "Creates a test of the item bank that has the test parts, the times, the rules, and the scoring of a template, and in each of its sections the questions and the question sets named, in order, each in the version named or its latest at that moment. The questions of a section give together the points it asks for, or each those of its place where the section has places. Each declares the most points it gives, and gives for one answer what the section's `answer_points` say, where it shows that; a question set presents all of its items.",
         "operationId": "make_test_from_template",
         "parameters": [
           {
@@ -25687,7 +25619,7 @@
           "content"
         ],
         "summary": "Assemble a test",
-        "description": "Creates a test of the item bank from test parts of sections of its items, in order, stored in the kernel as a QTI 3.0.1 test, whose first version refers to the version of each item and each question set the request names or, where it names none, to the latest at that moment. The test declares `SCORE`, and an outcome named by each test part and section, as the sum of the `SCORE`s of the items presented in it; `score_scale` may make `SCORE` a score out of 100.",
+        "description": "Creates a test of the item bank from test parts of sections of its items, in order, stored in the kernel as a QTI 3.0.1 test, whose first version refers to the version of each item and each question set the request names or, where it names none, to the latest at that moment. The test declares `SCORE`, and an outcome named by each test part and section, as the sum of the `SCORE`s of the items presented in it; `score_scale` may make `SCORE` a score out of 100. What an assembly has no member for, such as a table that turns points into another score, the time of one question, or a test part that the candidate chooses, a template or an imported package brings.",
         "operationId": "assemble_test",
         "parameters": [
           {
@@ -26375,7 +26307,7 @@
           "content"
         ],
         "summary": "List the questions of a test that can be exchanged",
-        "description": "The questions that the latest version of an imported test, or of one made from a template, holds in each of its places, by test part and section, with their points, in the version the test holds: what an exchange of questions names.",
+        "description": "The questions that the latest version of an imported test, or of one made from a template, holds in each of its places, by test part and section, with their points, in the version the test holds: what an exchange of questions names. A page of instructions is no question, and is left out.",
         "operationId": "list_test_questions",
         "parameters": [
           {
@@ -26854,7 +26786,7 @@
         "oneOf": [
           {
             "type": "object",
-            "description": "A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the\nsame. Where every accepted number is whole, a whole number is typed.",
+            "description": "A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the\nsame, as are `1384.5` and `1.384,5`. Where every accepted number is\nwhole, a whole number is typed.",
             "required": [
               "accepted",
               "answer"
@@ -26865,7 +26797,7 @@
                 "items": {
                   "$ref": "#/components/schemas/AcceptedNumber"
                 },
-                "description": "A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the\nsame. Where every accepted number is whole, a whole number is typed."
+                "description": "A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the\nsame, as are `1384.5` and `1.384,5`. Where every accepted number is\nwhole, a whole number is typed."
               },
               "answer": {
                 "type": "string",
@@ -26877,7 +26809,7 @@
           },
           {
             "type": "object",
-            "description": "A text, in any case, and with its apostrophes, quotation marks, dashes,\nand dots as a keyboard types them or as a word processor writes them.",
+            "description": "A text, in any case, and with its apostrophes, quotation marks, dashes,\nand dots as a keyboard types them or as a word processor writes them.\nIt is kept without characters that show nothing, with one space between\nits words and none around them.",
             "required": [
               "accepted",
               "answer"
@@ -26888,7 +26820,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "A text, in any case, and with its apostrophes, quotation marks, dashes,\nand dots as a keyboard types them or as a word processor writes them."
+                "description": "A text, in any case, and with its apostrophes, quotation marks, dashes,\nand dots as a keyboard types them or as a word processor writes them.\nIt is kept without characters that show nothing, with one space between\nits words and none around them."
               },
               "answer": {
                 "type": "string",
@@ -27179,12 +27111,12 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "What names the option in a response, unique within the question: a\nletter or `_`, then letters, digits, `.`, `-`, and `_`. An option that\nstays in a later version keeps it, so that a response given to an\nearlier one counts for the option its candidate chose.",
+            "description": "What names the option in a response, unique within the question: a\nletter or `_`, then letters, digits, `.`, `-`, and `_`. An option that\nstays in a later version keeps it, so that a response given to an\nearlier one counts for the option its candidate chose. It reaches the\ncandidate's browser, as the order of the options does, and the `uses`\nor the `takes` of one: none of them should tell what is right.",
             "example": "B"
           },
           "text": {
             "$ref": "#/components/schemas/Line",
-            "description": "Its text: one line, in the markup of QTI's HTML subset."
+            "description": "Its text: one line, in the markup of QTI's HTML subset, which reads\notherwise than that of each other option."
           }
         }
       },
@@ -27659,7 +27591,6 @@
         "type": "object",
         "description": "A test part of an assembly: sections that a candidate moves through\ntogether, before those of the next.",
         "required": [
-          "title",
           "sections"
         ],
         "properties": {
@@ -27682,7 +27613,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Its title.",
+            "description": "Its title, where it has one of its own; the test titles it by those of\nits sections otherwise.",
             "maxLength": 200,
             "minLength": 1
           }
@@ -27957,10 +27888,16 @@
             "$ref": "#/components/schemas/Refusal",
             "description": "Why the last computation of its cohort scores wrote no score, for a\nrequest with `results:read`, when it was refused."
           },
+          "entries_not_final": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Those of `entries_unreleased` that a release leaves out, since a result\nof theirs awaits a mark or another score.",
+            "minimum": 0
+          },
           "entries_unreleased": {
             "type": "integer",
             "format": "int64",
-            "description": "The entries whose attempts are completed and whose results are not\nreleased, for a request with `results:read`.",
+            "description": "The entries whose attempts are completed and whose results are not\nreleased, without those whose every result is cancelled, for a request\nwith `results:read`.",
             "minimum": 0
           },
           "entries_waiting": {
@@ -28054,6 +27991,16 @@
             "type": "number",
             "format": "double",
             "description": "The greatest value the test declares it normally takes, if it does;\nabsent while the versions of the test that scored the results of the\npage declare different ones."
+          },
+          "minimum": {
+            "type": "number",
+            "format": "double",
+            "description": "The least value the test declares it normally takes, if it does and\nthat is not 0; absent while the versions of the test that scored the\nresults of the page declare different ones."
+          },
+          "pass_score": {
+            "type": "number",
+            "format": "double",
+            "description": "The least value that passes, where the test declares one; absent while\nthe versions of the test that scored the results of the page declare\ndifferent ones."
           }
         }
       },
@@ -28113,7 +28060,8 @@
           "examination_closes_at",
           "part_schedule",
           "attempts",
-          "attempt_limit"
+          "attempt_limit",
+          "to_pass"
         ],
         "properties": {
           "admission_closed": {
@@ -28156,7 +28104,7 @@
           "closes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Until when the entry may start an attempt."
+            "description": "Until when the entry may start an attempt, or when the examination\nclosed, where that came first."
           },
           "device_check": {
             "$ref": "#/components/schemas/DeviceCheck",
@@ -28177,7 +28125,7 @@
           "examination_closes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the examination closes, for every entry: staff release results\nafter it, and solutions shown at the close are shown from it."
+            "description": "When the examination closes, for every entry, or closed, where that\ncame first: staff release results after it, and solutions shown at\nthe close are shown from it."
           },
           "examination_state": {
             "$ref": "#/components/schemas/ExaminationState",
@@ -28231,7 +28179,7 @@
           },
           "result_choice": {
             "$ref": "#/components/schemas/ResultChoice",
-            "description": "Where the choice to keep or cancel the result of the entry's last\ncompleted attempt stands, where the examination offers the choice and\nan attempt is completed: `open` until the candidate chooses with\n`POST /v1/entry/attempts/{attempt}/choice`, or the examination closes."
+            "description": "Where the choice to keep or cancel the result of the entry's last\ncompleted attempt stands, where the examination offers the choice and\nan attempt is completed: `open` until the candidate chooses with\n`POST /v1/entry/attempts/{attempt}/choice`, or the examination closes;\nand `reopened` where a rescoring changed one they cancelled, which they\nmay keep at any time."
           },
           "results_readable": {
             "type": "boolean",
@@ -28264,6 +28212,13 @@
           "state": {
             "$ref": "#/components/schemas/EntryState",
             "description": "The entry's state, as the browser of the entry token stands to it:\nwhile the entry waits for another browser, the one admitted before\nreads `admitted`."
+          },
+          "to_pass": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateOutcome"
+            },
+            "description": "The scores that candidates read, each without a value, of which one\nhas to reach its `pass_score` to pass; none where candidates read no\nresult, or the kernel does not describe the test within 1 second."
           }
         }
       },
@@ -28332,7 +28287,7 @@
       },
       "CandidateOutcome": {
         "type": "object",
-        "description": "An outcome a candidate reads.",
+        "description": "An outcome a candidate reads: one of single cardinality that the test\ndeclares for them, by a `view` that names `candidate`, or the `SCORE` of a\ntest that declares none so.",
         "required": [
           "identifier"
         ],
@@ -28343,16 +28298,26 @@
           },
           "label": {
             "type": "string",
-            "description": "The label the test gives it, its `interpretation`, in the language\nits author writes in; absent for what the candidate's interface labels\nin its own language: the `SCORE` of a test that names no outcome for\ncandidates, and a boolean `PASS` that the test gives none."
+            "description": "The label the test gives it, its `interpretation`, in the language\nits author writes in, or else its identifier, cut where it is longer\nthan 200 characters; absent for what the candidate's interface labels\nin its own language: the `SCORE` of a test that names no outcome for\ncandidates, and a boolean `PASS` that the test gives none."
           },
           "maximum": {
             "type": "number",
             "format": "double",
             "description": "The greatest value the test declares it normally takes, if it does."
           },
+          "minimum": {
+            "type": "number",
+            "format": "double",
+            "description": "The least value the test declares it normally takes, if it does and that is\nnot 0."
+          },
+          "pass_score": {
+            "type": "number",
+            "format": "double",
+            "description": "The least value that passes, where the test declares one, its\n`mastery-value`."
+          },
           "value": {
             "$ref": "#/components/schemas/QtiValue",
-            "description": "Its value, in the JSON binding of QTI values; absent while it rests on\na score still awaited."
+            "description": "Its value, in the JSON binding of QTI values; absent while it rests on\na score still awaited, and NULL in a result that has no score."
           }
         }
       },
@@ -28381,7 +28346,7 @@
           },
           "title": {
             "type": "string",
-            "description": "The title of the test part, where it has one; absent too when the\nkernel does not describe the test within 1 second."
+            "description": "The title of the test part, or those of its sections where it declares\nnone; absent when the kernel does not describe the test within 1\nsecond."
           }
         }
       },
@@ -28415,7 +28380,7 @@
           },
           "has_photo": {
             "type": "boolean",
-            "description": "Whether it holds a photo, which is read only for an entry."
+            "description": "Whether it holds a photo, which is read only for an entry and in the\ncopy of what is held about the candidate."
           },
           "id": {
             "$ref": "#/components/schemas/CandidateRecordId",
@@ -28496,11 +28461,11 @@
           },
           "report_number": {
             "type": "string",
-            "description": "The number of its score report, which\n`POST /v1/entry/reports/{report_number}/document` downloads, in an\nexamination whose results are issued as reports, once one is issued."
+            "description": "The number of its score report, which\n`POST /v1/entry/reports/{report_number}/document` downloads, in an\nexamination whose results are issued as reports, once one is issued,\nwhile the result is final."
           },
           "status": {
             "$ref": "#/components/schemas/Standing",
-            "description": "Where the result stands: `final`, or `awaiting_marking` while a score\nmay still change it; never `cancelled`, which no candidate reads."
+            "description": "Where the result stands: `final`, or what it awaits: the end of a\nrescoring with `awaiting_rescoring`, a mark with `awaiting_marking`,\nanother score, such as that of an interview, with `awaiting_outcome`,\nor the scores over everyone in the examination with\n`awaiting_cohort_scores`. Never `cancelled`, which no candidate reads."
           }
         }
       },
@@ -28536,7 +28501,7 @@
           },
           "rank_to_come": {
             "type": "boolean",
-            "description": "Whether the entry's rank is still to come, in an examination whose\ncandidates read theirs: its result is not final or not yet compared\nwith the others, or a rescoring goes on. `false` where the attempt\nthat decides the rank was terminated, which leaves the entry without\none."
+            "description": "Whether the entry's rank is still to come, in an examination whose\ncandidates read theirs: its result is not final, or not yet compared\nwith the others. `false` where the attempt that decides the rank was\nterminated, or its final result lacks the score that the rank compares\nfirst, which leaves the entry without one."
           },
           "ranked_attempt": {
             "$ref": "#/components/schemas/DecidingAttempt",
@@ -28561,7 +28526,7 @@
       },
       "CandidatesRead": {
         "type": "string",
-        "description": "What a candidate reads with their access code once their result is released.\n\n- `nothing`: Nothing of the result.\n- `score`: The score.\n- `score_and_responses`: The score and their responses.\n- `score_responses_and_solutions`: The score, their responses, and the correct responses.",
+        "description": "What a candidate reads with their access code once their result is released.\n\n- `nothing`: Nothing of the result.\n- `score`: The outcomes the test declares for candidates, or else its `SCORE`.\n- `score_and_responses`: These, and a review of the attempt with their responses.\n- `score_responses_and_solutions`: These, and a review of the attempt with their responses and, from\n  when `solutions_shown` says, the correct responses and the\n  explanations, where the test lets a review show them.",
         "enum": [
           "nothing",
           "score",
@@ -28717,7 +28682,7 @@
       },
       "Choice": {
         "type": "string",
-        "description": "What the candidate of a completed attempt chose to do with its result.\n\n- `kept`: The result is kept.\n- `cancelled`: The result is cancelled, and never released.",
+        "description": "What the candidate of a completed attempt chose to do with its result.\n\n- `kept`: The result is kept.\n- `cancelled`: The result is cancelled, and is not released.",
         "enum": [
           "kept",
           "cancelled"
@@ -28732,7 +28697,7 @@
         "properties": {
           "choice": {
             "$ref": "#/components/schemas/Choice",
-            "description": "`kept`, or `cancelled`, so that the result is never released."
+            "description": "`kept`, or `cancelled`, so that the result is not released."
           }
         }
       },
@@ -28741,6 +28706,7 @@
         "description": "A test part that is presented to whoever chose it.",
         "required": [
           "identifier",
+          "title",
           "variable"
         ],
         "properties": {
@@ -28750,11 +28716,11 @@
           },
           "title": {
             "type": "string",
-            "description": "Its title, when it declares one."
+            "description": "Its title, or those of its sections where it declares none."
           },
           "variable": {
             "type": "string",
-            "description": "The context variable, a list of identifiers, whose value names the\nparts chosen, such as `CHOSEN_PARTS`."
+            "description": "The context variable, a list of identifiers, whose value names the\nparts chosen, such as `CHOSEN_PARTS`. A candidate for whom it holds\nnone is presented the part, unless its condition also asks whether\nthere are any, since a condition that is NULL keeps nobody from a part."
           }
         }
       },
@@ -28800,7 +28766,7 @@
           },
           "items_of": {
             "type": "string",
-            "description": "The test part or section whose attempts it covers, and whose items\nan ability uses; the whole test when absent.",
+            "description": "The test part or section it is of: it covers the attempts that were\ngiven a question of it, opened or not, and writes NULL to the others,\nand an ability uses its items alone. The whole test when absent.",
             "maxLength": 1024,
             "minLength": 1
           },
@@ -28846,7 +28812,11 @@
           },
           "last_computation": {
             "$ref": "#/components/schemas/LastCohortComputation",
-            "description": "The last computation, since the cohort scores last changed; absent\nbefore the first has ended."
+            "description": "The last computation, by whose scores the results count; absent before\nthe first has ended, and once what it was computed from has changed.\nOnce a result is released, a changed attempt has its own scores computed\nagain by the scale of this one, which stands."
+          },
+          "refused_since": {
+            "$ref": "#/components/schemas/CohortScoringRefusal",
+            "description": "Why the scores of an attempt that changed since were refused, whose\nresult alone awaits them."
           }
         }
       },
@@ -28859,7 +28829,7 @@
         "properties": {
           "attempt": {
             "$ref": "#/components/schemas/AttemptId",
-            "description": "With `source_missing` and `score_out_of_range`: the attempt."
+            "description": "With `source_missing` and `score_out_of_range`, and in\n`refused_since`: the attempt."
           },
           "code": {
             "$ref": "#/components/schemas/Refusal",
@@ -29421,10 +29391,6 @@
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries: `invigilator`, by an admission of each\nwaiting entry, or `automatic`, as its access code is accepted;\n`invigilator` when omitted."
           },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer; `false` when omitted."
-          },
           "attempt_limit": {
             "type": "integer",
             "format": "int32",
@@ -29461,7 +29427,7 @@
           },
           "context_values": {
             "type": "object",
-            "description": "The value of each context variable its attempts start with, by the\nvariable's identifier, in the JSON binding of QTI values, at most\n65,536 bytes and 1,000 values in all, each a value its test takes.",
+            "description": "The value of each context variable its attempts start with, by the\nvariable's identifier, in the JSON binding of QTI values, at most\n65,536 bytes and 1,000 values in all, each a value its test takes: of\na variable that chooses test parts, the identifiers of those alone.",
             "additionalProperties": {
               "$ref": "#/components/schemas/QtiValue"
             },
@@ -29471,11 +29437,11 @@
           },
           "device_check": {
             "$ref": "#/components/schemas/DeviceCheck",
-            "description": "What its candidates check before Start: `none`, when omitted,\n`sound`, that they hear a sample sound, or `sound_and_microphone`,\nthat they also hear a recording of their voice played back."
+            "description": "What its candidates check before Start: `none`, when omitted,\n`sound`, that they hear a sample sound, or `sound_and_microphone`,\nthat they also hear a recording of their voice played back. The list\nof the tests gives the one that fits each."
           },
           "end_waits_for_answers": {
             "type": "boolean",
-            "description": "Whether a candidate's end waits until every question they can still\nanswer is answered; `false` when omitted."
+            "description": "Whether a candidate's end waits until every question they can still\nanswer is answered; `false` when omitted. In a test without a time\nlimit, nothing but `ends_at` then ends the attempt of whoever leaves\none open."
           },
           "ends_at": {
             "type": "string",
@@ -29694,7 +29660,7 @@
           "entries": {
             "type": "integer",
             "format": "int64",
-            "description": "How many entries.",
+            "description": "How many entries, among them, where the examination states no\n`break_minutes`, each whose candidate is granted breaks.",
             "minimum": 0
           },
           "finishes_at": {
@@ -30168,7 +30134,7 @@
         "properties": {
           "reason": {
             "type": "string",
-            "description": "Why, in 1 to 500 characters, none a control character; it is required\nonce the examination is closed.",
+            "description": "Why, in 1 to 500 characters, none a control character but tabs and line\nbreaks; it is required once the examination is closed.",
             "maxLength": 500,
             "minLength": 1
           }
@@ -30330,7 +30296,7 @@
       },
       "EventType": {
         "type": "string",
-        "description": "What changed, as an event of the log names it.\n\n- `candidate.created`: A candidate record was created.\n- `candidate.changed`: A candidate record's name, reference, or PNP document was changed.\n- `candidate.erased`: The kernel removed the data of an erased candidate record.\n- `content.versioned`: A version of a content object was stored.\n- `content.deleted`: A content object was deleted.\n- `examination.created`: An examination was created.\n- `examination.changed`: An examination's settings were changed.\n- `examination.published`: An examination was published.\n- `examination.closed`: An examination was closed, on request or at its end.\n- `examination.rescored`: A rescoring of an examination ended.\n- `examination.deleted`: An examination was deleted.\n- `entry.added`: A candidate was entered in an examination.\n- `entry.withdrawn`: An entry was withdrawn.\n- `entry.reinstated`: A withdrawn entry was reinstated.\n- `entry.deleted`: An entry of a draft was deleted.\n- `entry.waiting`: An access code was accepted, and its entry waits.\n- `entry.admitted`: A waiting entry was admitted to an attempt.\n- `entry.refused`: A waiting entry was refused, by a request or by the end of admission.\n- `entry.completed`: An entry's attempt was completed.\n- `attempt.started`: The candidate of an admitted entry started an attempt.\n- `attempt.suspended`: An attempt was suspended.\n- `attempt.resumed`: A suspended attempt was resumed.\n- `attempt.time_granted`: A timed unit of an attempt was given time.\n- `incident.recorded`: An incident was recorded.\n- `response.created`: A completed attempt left a response to mark.\n- `response.awaiting_adjudication`: Two marks of a response gave it no score.\n- `response.settled`: The marks of a response gave it its scores.\n- `score.corrected`: A score of a settled response was replaced.\n- `result.finalized`: The result of an entry's attempt became final.\n- `result.cancelled`: The candidate of an entry cancelled the result of an attempt.\n- `results.released`: Results of an examination were released.",
+        "description": "What changed, as an event of the log names it.\n\n- `candidate.created`: A candidate record was created.\n- `candidate.changed`: A candidate record's name, reference, or PNP document was changed.\n- `candidate.erased`: The kernel removed the data of an erased candidate record.\n- `content.versioned`: A version of a content object was stored.\n- `content.deleted`: A content object was deleted.\n- `examination.created`: An examination was created.\n- `examination.changed`: An examination's settings were changed.\n- `examination.published`: An examination was published.\n- `examination.closed`: An examination was closed, on request or at its end.\n- `examination.rescored`: A rescoring of an examination ended.\n- `examination.deleted`: An examination was deleted.\n- `entry.added`: A candidate was entered in an examination.\n- `entry.withdrawn`: An entry was withdrawn.\n- `entry.reinstated`: A withdrawn entry was reinstated.\n- `entry.deleted`: An entry of a draft was deleted.\n- `entry.waiting`: An access code was accepted, and its entry waits.\n- `entry.admitted`: A waiting entry was admitted to an attempt.\n- `entry.refused`: A waiting entry was refused, by a request or by the end of admission.\n- `entry.completed`: An entry's attempt was completed.\n- `attempt.started`: The candidate of an admitted entry started an attempt.\n- `attempt.suspended`: An attempt was suspended.\n- `attempt.resumed`: A suspended attempt was resumed.\n- `attempt.time_granted`: A timed unit of an attempt was given time.\n- `attempt.terminated`: An attempt was terminated.\n- `incident.recorded`: An incident was recorded.\n- `response.created`: A completed attempt left a response to mark.\n- `response.awaiting_adjudication`: Two marks of a response gave it no score.\n- `response.settled`: The marks of a response gave it its scores.\n- `response.reopened`: A rescoring let go what settled a response, which awaits a mark\n  again.\n- `score.corrected`: A score of a settled response was replaced.\n- `result.finalized`: The result of an entry's attempt became final.\n- `result.revised`: A final result came to hold other outcomes, or to await a score\n  again.\n- `result.cancelled`: The candidate of an entry cancelled the result of an attempt.\n- `results.released`: Results of an examination were released.",
         "enum": [
           "candidate.created",
           "candidate.changed",
@@ -30355,12 +30321,15 @@
           "attempt.suspended",
           "attempt.resumed",
           "attempt.time_granted",
+          "attempt.terminated",
           "incident.recorded",
           "response.created",
           "response.awaiting_adjudication",
           "response.settled",
+          "response.reopened",
           "score.corrected",
           "result.finalized",
+          "result.revised",
           "result.cancelled",
           "results.released"
         ]
@@ -30381,7 +30350,6 @@
           "admitted_by",
           "device_check",
           "end_waits_for_answers",
-          "answers_final_when_chosen",
           "rooms",
           "without_room",
           "time_warning_minutes",
@@ -30400,10 +30368,6 @@
           "admitted_by": {
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries: an invigilator, or the acceptance of their\naccess code."
-          },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer, which they confirm before it is given."
           },
           "attempt_limit": {
             "type": "integer",
@@ -30451,7 +30415,7 @@
           },
           "config_key": {
             "type": "string",
-            "description": "The Config Key of its configuration of Safe Exam Browser, which its\npublication writes; absent before."
+            "description": "The Config Key of its configuration of Safe Exam Browser, which its\npublication writes; absent before. Whoever reads the configuration\ncomputes it, while a Browser Exam Key rests on the browser's own code\ntoo."
           },
           "context_values": {
             "type": "object",
@@ -30519,6 +30483,13 @@
               "type": "string"
             },
             "description": "What `offered_supports` offers besides, which stays in it when the\nneeds change, by the names of its elements, that of a setting after\nits support's and a slash."
+          },
+          "outages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KernelOutage"
+            },
+            "description": "The outages of the kernel between its `opens_at` and its close, in\nwhich the time of every attempt stood still, the earliest first; absent\nwhen there was none, and in a list."
           },
           "part_schedule": {
             "type": "array",
@@ -30668,7 +30639,7 @@
               },
               "last_rescoring": {
                 "$ref": "#/components/schemas/EndedRescoring",
-                "description": "The last of its rescorings that ended, and how much it changed, for a\nrequest with `results:read`; absent before one has, while the cohort\nscores are computed after it, and once a program that is not the\nassessment platform has the kernel rescore the delivery."
+                "description": "The last of its rescorings that ended, and how much it changed, for a\nrequest with `results:read`; absent before one has, while the results\nawait their cohort scores after it, and once a program that is not the\nassessment platform has the kernel rescore the delivery."
               },
               "longer_times": {
                 "type": "array",
@@ -30685,7 +30656,7 @@
               },
               "paper_points": {
                 "$ref": "#/components/schemas/PaperPoints",
-                "description": "Of a draft, what the papers of its candidates are worth, where its test\nis scored in points and gives them items worth different points."
+                "description": "Of a draft, what the papers of its candidates are worth, where its test\nis scored in points and gives them items worth different points; absent\nwhere an item declares no maximum of its score."
               },
               "score_reports_issued": {
                 "type": "integer",
@@ -31232,7 +31203,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why the attempt was suspended, if for a reason, or `break` for a\nresumption that ended a break."
+            "description": "Why the attempt was suspended, if for a reason, or, for a resumption,\n`break` where it ended a break, and `outage` at the end of an outage of\nthe kernel."
           },
           "seconds": {
             "type": "integer",
@@ -31242,7 +31213,7 @@
           },
           "stated_reason": {
             "type": "string",
-            "description": "Why the entry was withdrawn or reinstated, if the request said so."
+            "description": "Why the entry was withdrawn or reinstated, if the request said so, or\nits attempt terminated."
           },
           "type": {
             "type": "string",
@@ -31278,7 +31249,9 @@
             "items": {
               "$ref": "#/components/schemas/Translation"
             },
-            "description": "What they say in other languages, one text for each, for\n`keyword-translation`."
+            "description": "What they say in other languages, one text for each, for\n`keyword-translation`.",
+            "maxItems": 20,
+            "minItems": 1
           }
         }
       },
@@ -31313,7 +31286,7 @@
       },
       "HowMany": {
         "type": "object",
-        "description": "How many a candidate chooses.",
+        "description": "How many a candidate chooses: bounds within which the number of right ones\nlies.",
         "properties": {
           "greatest": {
             "type": "integer",
@@ -31341,6 +31314,7 @@
         "required": [
           "created",
           "changed",
+          "regrouped",
           "unchanged",
           "renamed",
           "score_reports"
@@ -31354,6 +31328,11 @@
           "created": {
             "type": "integer",
             "description": "The rows that created a candidate record.",
+            "minimum": 0
+          },
+          "regrouped": {
+            "type": "integer",
+            "description": "Those of them that changed the groups.",
             "minimum": 0
           },
           "renamed": {
@@ -31377,14 +31356,15 @@
       },
       "ImportedContent": {
         "type": "object",
-        "description": "A content object an import created or gave a new version.",
+        "description": "A content object of an imported package.",
         "required": [
           "id",
           "kind",
           "qti_identifier",
           "title",
           "version",
-          "companion_materials"
+          "companion_materials",
+          "unchanged"
         ],
         "properties": {
           "companion_materials": {
@@ -31408,11 +31388,21 @@
           },
           "qti_identifier": {
             "type": "string",
-            "description": "The QTI identifier of the version the import stored."
+            "description": "The QTI identifier of the version the import stored, or found."
+          },
+          "restored_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the earlier version whose document that version has, where\nthe import put it in place of a later one; absent for any other.",
+            "minimum": 0
           },
           "title": {
             "type": "string",
             "description": "The title of that version."
+          },
+          "unchanged": {
+            "type": "boolean",
+            "description": "Whether the package holds it as its latest version is, so that the\nimport stored no version of it."
           },
           "version": {
             "type": "integer",
@@ -31424,7 +31414,7 @@
       },
       "ImportedPackage": {
         "type": "object",
-        "description": "What an import stored.",
+        "description": "What an imported package holds.",
         "required": [
           "content"
         ],
@@ -31434,7 +31424,7 @@
             "items": {
               "$ref": "#/components/schemas/ImportedContent"
             },
-            "description": "Each content object the import created or gave a new version: its\ntests, sections, items, and stimuli, each kind in order of path."
+            "description": "Each content object of the package: its tests, sections, items, and\nstimuli, each kind in order of path."
           }
         }
       },
@@ -31562,10 +31552,7 @@
         ],
         "properties": {
           "expires_at": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "format": "date-time",
             "description": "When it expires, a time to come; it does not when omitted."
           },
@@ -31726,7 +31713,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Its title, for a request that reads the answers, as each member after\nthis one."
+            "description": "Its title. Like the labels, the responses, the correct responses, and\nthe comment, it is given to a request that reads the answers alone."
           },
           "version": {
             "type": "integer",
@@ -31752,7 +31739,7 @@
           "number": {
             "type": "integer",
             "format": "int32",
-            "description": "The item's number in the examination's test, unless each attempt may\nbe given its items in an order of its own.",
+            "description": "The number of its first question in the examination's test, as its\ncandidates read it. Absent where the test may give each attempt other\nitems or another order, or holds sections in documents of their own,\nand for an item that stands for no question.",
             "minimum": 1
           },
           "responses": {
@@ -31762,6 +31749,26 @@
           "title": {
             "type": "string",
             "description": "The item's title."
+          }
+        }
+      },
+      "KernelOutage": {
+        "type": "object",
+        "description": "A time in which the kernel did not serve.",
+        "required": [
+          "began_at",
+          "ended_at"
+        ],
+        "properties": {
+          "began_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it began."
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it ended."
           }
         }
       },
@@ -31911,7 +31918,7 @@
       },
       "Line": {
         "type": "string",
-        "description": "One line of text, such as an option's, as markup.",
+        "description": "One line of text, such as an option's, as markup without a line break or\na block, such as a table: words, a formula, or a picture that its `alt`\ndescribes.",
         "example": "Mars"
       },
       "LinkKind": {
@@ -32477,7 +32484,7 @@
       },
       "MarkingSettings": {
         "type": "object",
-        "description": "How the responses of an examination are marked.",
+        "description": "How the responses of an examination are marked. With 2 markers, the\ntolerance and the resolution are both stated; with 1, neither is.",
         "required": [
           "markers"
         ],
@@ -32606,7 +32613,7 @@
       },
       "Method": {
         "type": "string",
-        "description": "How a cohort score is computed.\n\n- `standardised`: The source outcome standardised over the cohort.\n- `irt_2pl`: The ability a two-parameter logistic model estimates from the items'\n  parameters.",
+        "description": "How a cohort score is computed.\n\n- `standardised`: The source outcome standardised over the cohort.\n- `irt_2pl`: The ability a two-parameter logistic model estimates from the\n  attempt's own answers and the items' parameters. An item left\n  without an answer counts as answered wrong, and one the attempt\n  was not given for nothing.",
         "enum": [
           "standardised",
           "irt_2pl"
@@ -32747,7 +32754,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why, in 1 to 500 characters, none a control character.",
+            "description": "Why, in 1 to 500 characters, none a control character but tabs and line\nbreaks.",
             "maxLength": 500,
             "minLength": 1
           },
@@ -33075,7 +33082,7 @@
       },
       "NotRescoredReason": {
         "type": "string",
-        "description": "Why an item of a result could not be scored again.\n\n- `tried_more_than_once`: The candidate tried an adaptive item more than once: its score\n  builds on every try, and only the last answer is kept.\n- `shown_otherwise`: The version would have shown the candidate the item otherwise, such\n  as with another number.\n- `answer_unreadable`: The candidate's answer could not be read when the attempt ended, so\n  that the item awaits its score until it is annulled.",
+        "description": "Why an item of a result could not be scored again.\n\n- `tried_more_than_once`: The candidate tried an adaptive item more than once: its score\n  builds on every try, and only the last answer is kept. A version\n  that is not adaptive scores every candidate by that.\n- `shown_otherwise`: The version would have shown the candidate the item otherwise, such\n  as with another number. One that shows what the item showed, and\n  corrects how it is scored, scores every candidate.\n- `answer_unreadable`: The candidate's answer could not be read when the attempt ended, so\n  that the item awaits its score until it is annulled.",
         "enum": [
           "tried_more_than_once",
           "shown_otherwise",
@@ -33389,7 +33396,7 @@
           },
           "stated_reason": {
             "type": "string",
-            "description": "Why the entry was withdrawn or reinstated, if the request said so."
+            "description": "Why the entry was withdrawn or reinstated, if the request said so, or\nits attempt terminated."
           },
           "type": {
             "type": "string",
@@ -33571,6 +33578,7 @@
         "description": "A test part, with its sections.",
         "required": [
           "identifier",
+          "title",
           "sections"
         ],
         "properties": {
@@ -33587,7 +33595,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Its title, when it declares one."
+            "description": "Its title, or those of its sections where it declares none."
           }
         }
       },
@@ -33595,7 +33603,8 @@
         "type": "object",
         "description": "A section of a test part.",
         "required": [
-          "identifier"
+          "identifier",
+          "title"
         ],
         "properties": {
           "identifier": {
@@ -34099,7 +34108,7 @@
         "allOf": [
           {
             "$ref": "#/components/schemas/Asked",
-            "description": "What it asks, and its points; it states none where the question does,\nwhich a candidate then gets only where every part is right."
+            "description": "What it asks, and its points. Where the question states points, which\na candidate then gets only where every part is right, a part states\nnone, nor `wrong_costs`, nor a `points_for` other than `all`."
           },
           {
             "$ref": "#/components/schemas/Answers",
@@ -34139,6 +34148,7 @@
         "description": "A test part, with its sections.",
         "required": [
           "identifier",
+          "title",
           "navigation_mode",
           "submission_mode",
           "time_limits",
@@ -34183,7 +34193,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Its `title`, when it has one."
+            "description": "Its title, or those of its sections where it declares none."
           }
         }
       },
@@ -34580,7 +34590,7 @@
           "expires_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the preview is removed, unless it is ended before."
+            "description": "When the preview is removed, unless it is ended before: 23 hours after\nit began."
           },
           "id": {
             "$ref": "#/components/schemas/PreviewId",
@@ -34786,6 +34796,7 @@
           "room_not_finished",
           "too_few_entries",
           "result_not_final",
+          "rescoring_in_progress",
           "cohort_scoring_in_progress",
           "no_cohort_scores",
           "results_not_released",
@@ -34824,7 +34835,6 @@
           "response_not_reserved",
           "response_not_settled",
           "mark_stands",
-          "result_cancelled",
           "qti_identifier_in_use",
           "test_not_assembled",
           "test_assembled",
@@ -35238,7 +35248,7 @@
       },
       "QuestionText": {
         "type": "string",
-        "description": "The text of a question, as the markup of its blocks. The last of them\nmay be words in no paragraph.",
+        "description": "A text, as the markup of its blocks, such as `<p>`, in the HTML that QTI\ntakes; the last of them may be words in no paragraph. An `<img>` states\nits `alt`, empty where it only decorates. An `<audio>` or a `<video>`\nstands between the blocks and holds nothing, with its file as its `src`:\nin the text that asks and in that of a passage, and a video in an\nexplanation too.",
         "example": "<p>Which planet is known as the red planet?</p>"
       },
       "QuestionsOfPart": {
@@ -35246,6 +35256,7 @@
         "description": "The questions of a test part.",
         "required": [
           "identifier",
+          "title",
           "sections"
         ],
         "properties": {
@@ -35262,7 +35273,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Its title, when it declares one."
+            "description": "Its title, or those of its sections where it declares none."
           }
         }
       },
@@ -35350,7 +35361,7 @@
               "maxLength": 1024,
               "minLength": 1
             },
-            "description": "The test outcomes of single cardinality and base type `integer` or\n`float` that the test version declares, 1 to 5, in the order they\nare compared, each later one breaking the ties of those before.",
+            "description": "The test outcomes of single cardinality and base type `integer` or\n`float` that the test version declares, 1 to 5, in the order they\nare compared, each later one breaking the ties of those before. The\nhighest value ranks first, and an entry without a value last.",
             "maxItems": 5,
             "minItems": 1
           },
@@ -35398,7 +35409,7 @@
           "rank": {
             "type": "integer",
             "format": "int32",
-            "description": "Its rank, from 1, shared by the entries equal to it in every outcome\nthe examination ranks by.",
+            "description": "Its rank, from 1, shared by the entries equal to it in every outcome\nthe examination ranks by; the rank after them counts them all, as in\n1, 2, 2, 4.",
             "minimum": 1
           },
           "ranked": {
@@ -35450,10 +35461,7 @@
         ],
         "properties": {
           "comment": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "What the marker notes, of 1 to 2,000 characters, none a control\ncharacter but tabs and line breaks. Its candidate may read it with\ntheir result where the response was taken with `comment_shown` true.",
             "maxLength": 2000,
             "minLength": 1
@@ -35552,9 +35560,17 @@
         "required": [
           "examinations",
           "test_versions",
+          "content",
           "deliveries"
         ],
         "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferringObject"
+            },
+            "description": "The content whose latest version refers to the content, up to 100: the\nquestions about a passage, and the question sets that hold a question;\nnone of a test."
+          },
           "deliveries": {
             "type": "array",
             "items": {
@@ -35631,9 +35647,34 @@
           }
         }
       },
+      "ReferringObject": {
+        "type": "object",
+        "description": "Content whose latest version refers to other content.",
+        "required": [
+          "content",
+          "title",
+          "version"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Its identifier, with the prefix of its kind."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of its latest version."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of its latest version.",
+            "minimum": 1
+          }
+        }
+      },
       "Refusal": {
         "type": "string",
-        "description": "Why a computation of an examination's cohort scores wrote no score.\n\n- `no_completed_attempts`: A score covers no completed attempt.\n- `item_parameters_missing`: An item of an ability lacks a value for a parameter, which the\n  refusal names.\n- `source_missing`: The source of a standardised score is NULL in the attempt the\n  refusal names.\n- `score_out_of_range`: A value lies outside the bounds its outcome declares, in the\n  attempt the refusal names.",
+        "description": "Why a computation of an examination's cohort scores wrote no score.\n\n- `no_completed_attempts`: A score of the whole test covers no completed attempt.\n- `item_parameters_missing`: An item of an ability lacks a value for a parameter, which the\n  refusal names.\n- `source_missing`: The source of a standardised score is NULL in the attempt the\n  refusal names, or rests on a score that it still awaits.\n- `score_out_of_range`: A value lies outside the bounds its outcome declares, in the\n  attempt the refusal names.",
         "enum": [
           "no_completed_attempts",
           "item_parameters_missing",
@@ -35647,6 +35688,7 @@
         "required": [
           "releasable",
           "releasable_entries",
+          "releasable_with_incidents",
           "not_final",
           "released",
           "results",
@@ -35664,7 +35706,7 @@
           },
           "not_final": {
             "type": "integer",
-            "description": "The entries that have made an attempt and whose results are not final,\nwhich it leaves out.",
+            "description": "The entries that have made an attempt and whose results are not final,\nwhich it leaves out: all while the examination is rescored.",
             "minimum": 0
           },
           "not_rescored": {
@@ -35684,6 +35726,13 @@
             },
             "description": "Those entries, so that a release of them releases what was counted\nand none that became final since."
           },
+          "releasable_with_incidents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryId"
+            },
+            "description": "Those of these entries of which an incident is recorded, so that staff\nread it before they release the result."
+          },
           "released": {
             "type": "integer",
             "description": "The entries whose results are released already.",
@@ -35691,7 +35740,7 @@
           },
           "results": {
             "type": "integer",
-            "description": "The results of the examination, one of each completed attempt but those\ncancelled and those of withdrawn entries, which its export as QTI\ndocuments holds.",
+            "description": "The results of the examination, one of each completed attempt but those\ncancelled and those of withdrawn entries.",
             "minimum": 0
           }
         }
@@ -35927,10 +35976,11 @@
       },
       "ReportAbsence": {
         "type": "string",
-        "description": "Why a released result has no score report.\n\n- `pending`: A report is issued once the result is final.\n- `terminated`: An invigilator terminated the attempt, which has no report.",
+        "description": "Why a released result has no score report.\n\n- `pending`: A report is issued within a minute of the result being final.\n- `terminated`: An invigilator terminated the attempt, which has no report.\n- `no_score`: The result has none of the scores its candidate reads.",
         "enum": [
           "pending",
-          "terminated"
+          "terminated",
+          "no_score"
         ]
       },
       "ReportDocumentRequest": {
@@ -35979,7 +36029,7 @@
       },
       "ReportState": {
         "type": "string",
-        "description": "Whether a score report is issued, or withdrawn since.\n\n- `issued`: It holds the values of a final released result.\n- `withdrawn`: It is withdrawn: a value it held changed, its entry was\n  withdrawn, or its candidate cancelled the result.",
+        "description": "Whether a score report is issued, or withdrawn since.\n\n- `issued`: It holds the values of a final released result.\n- `withdrawn`: It is withdrawn: its entry was withdrawn, its candidate cancelled\n  the result, or a value it held changed, for which another is issued\n  under a number of its own.",
         "enum": [
           "issued",
           "withdrawn"
@@ -36051,7 +36101,7 @@
               },
               "reason": {
                 "type": "string",
-                "description": "Why, in 1 to 500 characters, none a control character.",
+                "description": "Why, in 1 to 500 characters, none a control character but tabs and\nline breaks.",
                 "maxLength": 500,
                 "minLength": 1
               }
@@ -36143,6 +36193,7 @@
           "name",
           "reference",
           "attempt",
+          "cancelled",
           "scores"
         ],
         "properties": {
@@ -36154,6 +36205,10 @@
             "type": "integer",
             "description": "The attempt's number, from 1, where the entry made several.",
             "minimum": 1
+          },
+          "cancelled": {
+            "type": "boolean",
+            "description": "Whether the candidate has cancelled the result, which stays so unless\nthey keep it after all."
           },
           "entry": {
             "$ref": "#/components/schemas/EntryId",
@@ -36182,7 +36237,7 @@
       },
       "RescoringProgress": {
         "type": "object",
-        "description": "The progress of a rescoring, in completed attempts: 0 of each once the\nlast is evaluated, until its ranks are computed and every reading gives\nwhat it changed.",
+        "description": "The progress of a rescoring, in completed attempts: 0 of each until the\nkernel is known to have accepted it, and once the last is evaluated, until\nits ranks are computed and every reading gives what it changed.",
         "required": [
           "attempts_rescored",
           "attempts_skipped",
@@ -36280,7 +36335,7 @@
       },
       "ResponseState": {
         "type": "string",
-        "description": "Where a response to mark stands.\n\n- `awaiting_first`: No marker has marked it.\n- `awaiting_second`: One of two markers has marked it.\n- `awaiting_adjudication`: Its two marks differ beyond what resolves them.\n- `settling`: Its marks, or a correction, give its scores, which the kernel does\n  not hold yet.\n- `settled`: The kernel holds its scores.",
+        "description": "Where a response to mark stands.\n\n- `awaiting_first`: No mark of it counts: nobody has marked it, or a rescoring let go\n  the score that its marks gave.\n- `awaiting_second`: One of two markers has marked it.\n- `awaiting_adjudication`: Its two marks give an outcome no score: they differ by more than\n  the tolerance, their mean is no whole number where its type is\n  `integer`, or what they give lies outside its range.\n- `settling`: Its marks, or a correction, give its scores, which the kernel does\n  not hold yet.\n- `settled`: The kernel holds its scores.",
         "enum": [
           "awaiting_first",
           "awaiting_second",
@@ -36296,11 +36351,12 @@
       },
       "ResultChoice": {
         "type": "string",
-        "description": "Where the choice to keep or cancel the result of the entry's last completed attempt stands.\n\n- `open`: The candidate may keep or cancel it until the examination closes.\n- `kept`: It is kept, by the candidate or by the close.\n- `cancelled`: The candidate cancelled it, and it is never released.",
+        "description": "Where the choice to keep or cancel the result of the entry's last completed attempt stands, or that of the last one cancelled that may be kept after all.\n\n- `open`: The candidate may keep or cancel it until the examination closes.\n- `kept`: It is kept, by the candidate or by the close.\n- `cancelled`: The candidate cancelled it, and it is not released.\n- `reopened`: The candidate cancelled it, and a rescoring has changed its scores\n  since: it stays cancelled, and the candidate may keep it at any time.",
         "enum": [
           "open",
           "kept",
-          "cancelled"
+          "cancelled",
+          "reopened"
         ]
       },
       "ResultOfAttempt": {
@@ -36565,7 +36621,7 @@
           },
           "rank": {
             "$ref": "#/components/schemas/RankOfEntry",
-            "description": "Its rank, in an examination that states one, once its last\ncompleted attempt has a final result, unless a request terminated it."
+            "description": "Its rank, in an examination that states one, once the completed attempt\nthat decides it has a final result, unless a request terminated that."
           },
           "reference": {
             "type": "string",
@@ -36695,7 +36751,7 @@
           "right": {
             "type": "integer",
             "format": "int32",
-            "description": "Those of them who answered it right.",
+            "description": "Those of them who answered it right, which is with the greatest score\nit gives.",
             "minimum": 0
           }
         }
@@ -36880,15 +36936,15 @@
           "closed",
           "outcomes",
           "rows",
-          "awaiting_marking",
+          "awaiting_score",
           "page",
           "pages"
         ],
         "properties": {
-          "awaiting_marking": {
+          "awaiting_score": {
             "type": "integer",
             "format": "int64",
-            "description": "The released entries whose result awaits a mark, on every page.",
+            "description": "The released entries whose result awaits a score, on every page.",
             "minimum": 0
           },
           "closed": {
@@ -36919,7 +36975,7 @@
             "items": {
               "$ref": "#/components/schemas/BoardRow"
             },
-            "description": "Its released entries of the page, 100 a page, in the order of their\nnumbers, those whose result awaits a mark after every other."
+            "description": "Its released entries of the page, 100 a page, in the order of their\nnumbers, those whose result awaits a score after every other."
           },
           "title": {
             "type": "string",
@@ -37377,7 +37433,7 @@
       },
       "Sound": {
         "type": "object",
-        "description": "A sound of a text, and what stands for it: a transcript, or that the\nquestion tests listening.",
+        "description": "A sound of a text, and what stands for it: a transcript, or that the\nquestion tests listening. A request has to state one of them; only an\nimported document may lack both.",
         "required": [
           "file"
         ],
@@ -37517,9 +37573,10 @@
       },
       "Standing": {
         "type": "string",
-        "description": "Where an attempt's result stands.\n\n- `in_progress`: The attempt is not completed.\n- `awaiting_marking`: The result awaits a mark.\n- `awaiting_cohort_scores`: The result awaits only the cohort scores of its examination.\n- `awaiting_outcome`: The result awaits another score from outside the test, as one its\n  CAT engine left out, which staff give.\n- `final`: The result is final.\n- `cancelled`: The result is cancelled by its candidate, and never released.",
+        "description": "Where an attempt's result stands.\n\n- `in_progress`: The attempt is not completed, or the assessment platform has not\n  learnt from the kernel yet that it is.\n- `awaiting_rescoring`: The result awaits the end of a rescoring of its examination.\n- `awaiting_marking`: The result awaits a mark.\n- `awaiting_cohort_scores`: The result awaits only the cohort scores of its examination.\n- `awaiting_outcome`: The result awaits another score from outside the test, as one its\n  CAT engine left out, which staff give, or for which it has yet to\n  count the last answers.\n- `final`: The result is final.\n- `cancelled`: The result is cancelled by its candidate, and not released.",
         "enum": [
           "in_progress",
+          "awaiting_rescoring",
           "awaiting_marking",
           "awaiting_cohort_scores",
           "awaiting_outcome",
@@ -37615,10 +37672,7 @@
         "description": "A request to start the attempt.",
         "properties": {
           "start_code": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "The start code the invigilator announces, in an examination that\nasks for one, read as an access code is.",
             "maxLength": 100,
             "minLength": 1
@@ -37941,7 +37995,7 @@
           },
           "stands_at_once": {
             "type": "boolean",
-            "description": "Whether a mark of the response stands as it is recorded, so that its\nmarker cannot change it."
+            "description": "Whether a mark of the response stands as it is recorded, so that its\nmarker cannot change it, as in an examination that releases its results\nat completion or lets its candidates cancel theirs, and in one with\ncohort scores once a result of it is released."
           },
           "stimuli": {
             "type": "array",
@@ -38139,6 +38193,21 @@
           }
         }
       },
+      "Termination": {
+        "type": "object",
+        "description": "A request to terminate an attempt.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why, in 1 to 500 characters, none a control character but tabs and line\nbreaks: what the candidate did.",
+            "maxLength": 500,
+            "minLength": 1
+          }
+        }
+      },
       "Test": {
         "allOf": [
           {
@@ -38203,7 +38272,7 @@
       },
       "TestOutcome": {
         "type": "object",
-        "description": "An outcome of a test or an item, with its declared maximum.",
+        "description": "An outcome of a test or an item, with the range it declares.",
         "required": [
           "identifier"
         ],
@@ -38212,10 +38281,24 @@
             "type": "string",
             "description": "The outcome's identifier, such as `SCORE`."
           },
+          "label": {
+            "type": "string",
+            "description": "Its label, the `interpretation` it declares, if any."
+          },
           "maximum": {
             "type": "number",
             "format": "double",
             "description": "The greatest value its declaration says it normally takes, if it does."
+          },
+          "minimum": {
+            "type": "number",
+            "format": "double",
+            "description": "The least value its declaration says it normally takes, if it does and that is\nnot 0."
+          },
+          "pass_score": {
+            "type": "number",
+            "format": "double",
+            "description": "The least value that passes, where its declaration says one, its\n`mastery-value`."
           },
           "value": {
             "$ref": "#/components/schemas/QtiValue",
@@ -38385,6 +38468,7 @@
         "description": "A unit of a test that has a time limit: the test, a part, or a section.",
         "required": [
           "identifier",
+          "title",
           "maximum_seconds"
         ],
         "properties": {
@@ -38399,7 +38483,7 @@
           },
           "title": {
             "type": "string",
-            "description": "Its title, when it declares one."
+            "description": "Its title; that of a test part that declares none holds those of its\nsections."
           }
         }
       },
@@ -38708,7 +38792,7 @@
               "object",
               "null"
             ],
-            "description": "A merge patch of the values of context variables the entry's attempts start with in the place of the examination's, by the variable's identifier: a value sets its variable's, and `null` removes it, or, in place of the object, every one; at most 4,096 bytes of JSON and 100 values in all.",
+            "description": "A merge patch of the values of context variables the entry's attempts start with in the place of the examination's, by the variable's identifier: a value sets its variable's, and `null` removes it, or, in place of the object, every one; at most 4,096 bytes of JSON and 100 values in all. They go to the kernel, which learns no candidate's name, so none of them holds one.",
             "additionalProperties": {
               "oneOf": [
                 {
@@ -38742,10 +38826,6 @@
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries, of a draft."
           },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer, of a draft."
-          },
           "attempt_limit": {
             "type": "integer",
             "format": "int32",
@@ -38768,7 +38848,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The Browser Exam Keys of the versions of Safe Exam Browser its\ncandidates run, from 1 to 20, in the place of those it listed, until\nthe close, which its delivery takes at once. Those of a draft count as\ncomputed from its configuration downloaded last.",
+            "description": "The Browser Exam Keys of the versions of Safe Exam Browser its\ncandidates run, from 1 to 20, each 64 hexadecimal digits, in the place\nof those it listed, until the close, which its delivery takes at once.\nThose of a draft count as computed from its configuration downloaded\nlast, which another test or device check may change.",
             "maxItems": 20
           },
           "candidates_may_cancel": {
@@ -39105,7 +39185,7 @@
               "maxLength": 1024,
               "minLength": 1
             },
-            "description": "The test outcomes of single cardinality and base type `integer` or\n`float` that the test version declares, 1 to 5, in the order they\nare compared, each later one breaking the ties of those before.",
+            "description": "The test outcomes of single cardinality and base type `integer` or\n`float` that the test version declares, 1 to 5, in the order they\nare compared, each later one breaking the ties of those before. The\nhighest value ranks first, and an entry without a value last.",
             "maxItems": 5,
             "minItems": 1
           },
@@ -39219,7 +39299,7 @@
       },
       "Video": {
         "type": "object",
-        "description": "A video of a text, and what stands for what is said in it: captions, or\nthat nothing is.",
+        "description": "A video of a text, and what stands for what is said in it: captions, or\nthat nothing is. A request has to state one of them; only an imported\ndocument may lack both.",
         "required": [
           "file"
         ],
@@ -39356,11 +39436,11 @@
     },
     {
       "name": "results",
-      "description": "The results of an examination, as the kernel holds them, and their release"
+      "description": "The results of an examination, as the kernel holds them, and their release. An instance answers 2 lists or exports of an organisation's results at once, so a client reads those of many examinations one after another"
     },
     {
       "name": "marking",
-      "description": "Marking the responses no machine scores, blind to the candidate"
+      "description": "Marking the responses no machine scores, blind to the candidate, once their attempt is completed"
     },
     {
       "name": "candidate",

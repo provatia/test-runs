@@ -6,6 +6,7 @@
  * stands in its description, so that a screen reader reads both. The pages
  * of a candidate whose code is accepted are in `accepted-code/`.
  */
+import { whenShownAfter } from "@provatia/platform-client";
 import wordmark from "@provatia/tokens/wordmark.svg";
 import { html, nothing, type TemplateResult } from "lit";
 
@@ -14,6 +15,8 @@ import { refusalNotice } from "../page/refusal-notice.ts";
 import { CODE_SYMBOLS, grouped, symbolsOf } from "../page/symbols.ts";
 import { PRODUCT } from "../page/title.ts";
 import type { EntryRefusal, ViewOf } from "./views.ts";
+
+const MINUTE_MILLISECONDS = 60_000;
 
 /** `instant` in the time zone of the browser, as `language` writes it. */
 export function shownTime(
@@ -35,6 +38,66 @@ export function shownSoon(instant: string, language: Language): string {
   return shownTime(instant, language, !isToday);
 }
 
+/** The units that a wait is told in, in minutes, the longest first. */
+const UNITS = [
+  ["day", 1440],
+  ["hour", 60],
+  ["minute", 1],
+] as const;
+
+/**
+ * How long `minutes` are, in the longest unit they hold and the next, such as
+ * "in 1 hour 35 minutes", or "now".
+ */
+export function shownWait(minutes: number, language: Language): string {
+  for (const [index, [unit, length]] of UNITS.entries()) {
+    if (minutes >= length) {
+      const wait = new Intl.RelativeTimeFormat(language).format(
+        Math.floor(minutes / length),
+        unit,
+      );
+      const [next, nextLength = 1] = UNITS[index + 1] ?? [];
+      const rest = Math.floor((minutes % length) / nextLength);
+      return next === undefined || rest === 0
+        ? wait
+        : `${wait} ${rest.toLocaleString(language, { style: "unit", unit: next, unitDisplay: "long" })}`;
+    }
+  }
+  return new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(
+    0,
+    "second",
+  );
+}
+
+/**
+ * A line that says how long it is until the turn that begins at `instant`,
+ * which holds on a computer whose time zone is not that of the room. It is
+ * written anew each minute while it is in the page, and stands in no status,
+ * which would have a screen reader say it each time.
+ */
+function turnAhead(
+  instant: string,
+  { language, strings: { entry } }: Locale<FirstStrings>,
+): HTMLElement {
+  const line = document.createElement("p");
+  line.id = "ahead";
+  const write = () => {
+    const left = Math.max(0, Date.parse(instant) - Date.now());
+    line.textContent = entry.begins(
+      shownWait(Math.ceil(left / MINUTE_MILLISECONDS), language),
+    );
+    if (left > 0) {
+      whenShownAfter(left % MINUTE_MILLISECONDS || MINUTE_MILLISECONDS, () => {
+        if (line.isConnected) {
+          write();
+        }
+      });
+    }
+  };
+  write();
+  return line;
+}
+
 /** What the page says of `refusal`, in the strings of `locale`. */
 function refusalText(
   refusal: EntryRefusal,
@@ -46,7 +109,7 @@ function refusalText(
     case "notOpen":
       return entry.notOpen(shownSoon(refusal.opensAt, language), refusal.room);
     case "moved":
-      return html`${entry.moved(shownTime(refusal.opensAt, language))}
+      return html`${entry.moved(shownSoon(refusal.opensAt, language))}
         <span lang="">${refusal.title}</span>`;
     case "safeExamBrowser":
       return entry.safeExamBrowser;
@@ -103,6 +166,10 @@ export function entryPage(
   const told = refusal === undefined ? undefined : refusalText(refusal, locale);
   const isOfCode = refusal !== undefined && OF_THE_CODE.has(refusal.reason);
   const mayRetry = refusal !== undefined && FOR_THE_MOMENT.has(refusal.reason);
+  const ahead =
+    !isEntering && refusal !== undefined && "opensAt" in refusal
+      ? turnAhead(refusal.opensAt, locale)
+      : undefined;
   return html`<img class="wordmark" src=${wordmark} alt=${PRODUCT} />
     <h1 tabindex="-1">${entry.title}</h1>
     <form
@@ -128,7 +195,7 @@ export function entryPage(
           enterkeyhint="go"
           spellcheck="false"
           aria-invalid=${isOfCode ? "true" : nothing}
-          aria-describedby="description"
+          aria-describedby=${ahead === undefined ? "description" : "description ahead"}
           @input=${(event: Event) => {
             const symbols = regroup(event.currentTarget as HTMLInputElement);
             if (symbols.length === CODE_SYMBOLS) {
@@ -144,7 +211,7 @@ export function entryPage(
           ${isEntering ? entry.entering : isOfCode ? told : entry.description}
         </p>
       </div>
-      ${refusalNotice(isEntering || isOfCode ? undefined : told)}
+      ${refusalNotice(isEntering || isOfCode ? undefined : told)} ${ahead}
       <button
         class="provatia-button ${mayRetry ? "" : "unseen"}"
         data-variant="primary"

@@ -168,6 +168,33 @@ test("a recorded answer that names its file alone is played once the host gives 
   expect(audio.paused).toBe(true);
 });
 
+/** player/rendering#Recorded answer heard as the test is paused */
+test("a recording that is played falls silent as the test is paused, and plays again from its button", async () => {
+  const { item, component } = await placeRecording({
+    preparation: 0,
+    response: 4,
+    attributes: PLAYBACK,
+  });
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+  onTestFinished(() => play.mockRestore());
+  await waitToSay(component, ENGLISH_RECORDING.recorded);
+  await press(component, ENGLISH_RECORDING.play);
+  await expect.poll(buttons).toEqual([ENGLISH_RECORDING.stopPlaying]);
+  const audio = play.mock.contexts[0] as HTMLAudioElement;
+
+  item.readOnly = true;
+  await expect.poll(buttons).toEqual([ENGLISH_RECORDING.play]);
+  expect(audio.paused).toBe(true);
+  expect(audio.ended).toBe(false);
+
+  item.readOnly = false;
+  // The second of two presses would undo the first.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await press(component, ENGLISH_RECORDING.play);
+  await expect.poll(buttons).toEqual([ENGLISH_RECORDING.stopPlaying]);
+  item.remove();
+});
+
 /** player/rendering#Recorded answer that cannot be played */
 test("where the recording cannot be fetched, the interaction says so, that the answer is recorded all the same, and offers to play it again", async () => {
   const { item, component } = await placeRecording({

@@ -26,10 +26,9 @@ pub use session::{OpenSession, open, parse_timestamp};
 pub enum Refusal {
     /// The runtime rejected it.
     Rejected,
-    /// The runtime does not run the content, for the reason given.
-    Pending(String),
     /// It cannot be carried out, for the reason given: a document does not
-    /// read, or the request asks for what the session does not have.
+    /// read, the runtime does not run its content, or the request asks for what
+    /// the session does not have.
     Error(String),
 }
 

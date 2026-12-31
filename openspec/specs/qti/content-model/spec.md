@@ -7,7 +7,7 @@ Represents QTI 3.0.1 items, tests, sections, and stimuli, and PNP documents, as 
 ## Requirements
 
 ### Requirement: Read QTI 3.0.1 documents
-The library SHALL read every item, test, section, and stimulus document that conforms to the QTI 3.0.1 XSD and its embedded Schematron rules and meets the rules of this spec. It SHALL reject one only for a violation of the XSD or of a requirement of this spec, or as `specs/qti/content-packages` "Unresolvable inclusions" and "Inclusions beyond the reader limits" state.
+The library SHALL read every item, test, section, and stimulus document that conforms to the QTI 3.0.1 XSD and its embedded Schematron rules and meets the rules of this spec. It SHALL reject one only for a violation of the XSD or of a requirement of this spec.
 
 #### Scenario: Item document
 - **WHEN** a schema-valid `qti-assessment-item` document is read
@@ -100,6 +100,17 @@ The library SHALL read, and write back as read, five things that the QTI 3.0.1 X
 #### Scenario: Number in a match table
 - **WHEN** an outcome of base type float has a match table with `<qti-match-table-entry source-value="1" target-value="0.5"/>`
 - **THEN** the library reads the item and writes the number back
+
+### Requirement: Documents that include files
+The library SHALL reject a document that holds an `xi:include`, wherever in it the XSD admits one, giving its line and column, and say to write what the file holds in its place: a document holds all of its content itself, so that nothing outside it changes what was reviewed.
+
+#### Scenario: File included into an item
+- **WHEN** the body of an item, a paragraph in it, or a prompt holds `<xi:include href="passage.xml"/>`
+- **THEN** the library rejects the item, giving the line and column of the `xi:include`
+
+#### Scenario: File included into what the library keeps as written
+- **WHEN** a formula, or an element of a vendor in a custom interaction, holds `<xi:include href="passage.xml"/>`
+- **THEN** the library rejects the item, giving the line and column of the `xi:include`
 
 ### Requirement: Values quoted in a diagnostic
 The library SHALL cut a value of a document that a diagnostic quotes, such as an attribute value, a text, a pattern, an entity name, or an ID, to its first 1,024 bytes, the longest path in a package, and mark it `…`, so that a report stays small whatever the document holds.

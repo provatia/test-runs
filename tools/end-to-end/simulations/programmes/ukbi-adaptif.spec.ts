@@ -97,7 +97,9 @@ test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the fi
   await endPartOrTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   await runs.run("score at end", async () => {
-    await expect(ani.locator(".score")).toHaveText(/^\s*205\s+of 800\s*$/);
+    await expect(ani.locator(".score")).toHaveText(
+      /^\s*205\s+on a scale from 200 to 800\s*$/,
+    );
   });
 
   // Budi, of Paket 3, goes through the same six testlets to Menulis and to
@@ -150,13 +152,10 @@ test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the fi
     "all scores read",
     { page: ani, code: codeOf(ANI) },
     [
-      [
-        "Perkiraan skor simulasi (simulation estimate of the score)",
-        "205 of 800",
-      ],
-      [estimate("Seksi I Mendengarkan"), "215 of 800"],
-      [estimate("Seksi II Merespons Kaidah"), "200 of 800"],
-      [estimate("Seksi III Membaca"), "200 of 800"],
+      [estimate("Skor"), "205 on a scale from 200 to 800"],
+      [estimate("Seksi I Mendengarkan"), "215 on a scale from 200 to 800"],
+      [estimate("Seksi II Merespons Kaidah"), "200 on a scale from 200 to 800"],
+      [estimate("Seksi III Membaca"), "200 on a scale from 200 to 800"],
     ],
   );
   await reportRuns(
@@ -177,7 +176,7 @@ test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the fi
         .getByRole("list", { name: EXAMINATIONS.results.otherScores })
         .getByRole("listitem")
         .filter({ hasText: "SCORE_COHORT" }),
-    ).toHaveText(/272\.53 of 800$/);
+    ).toHaveText(/272\.53 on a scale from 200 to 800$/);
   });
 });
 

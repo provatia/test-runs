@@ -3,7 +3,7 @@
  * outcomes of a result and the responses a candidate gave. The kernel's API
  * guide describes the binding (`docs/kernel-api/conventions.md`).
  */
-import type { QtiValue } from "@provatia/platform-client";
+import type { QtiValue, TestOutcome } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { FileButton } from "../../../forms/file-button.tsx";
@@ -50,6 +50,39 @@ function singlesOf(value: QtiValue): readonly unknown[] {
   return "base" in value
     ? Object.values(value.base ?? {})
     : Object.values(value.list ?? {}).flat();
+}
+
+/**
+ * The score `shown` with what its outcome declares: its maximum, or on a scale
+ * that does not begin at 0 both its ends, and the least score that passes.
+ */
+export function inItsRange(
+  shown: string,
+  {
+    minimum,
+    maximum,
+    pass_score: least,
+  }: Pick<TestOutcome, "maximum" | "minimum" | "pass_score">,
+  language: Language,
+  words: Pick<
+    ExaminationsStrings["results"],
+    "scoreOf" | "scoreOnScale" | "scoreToPass"
+  >,
+): string {
+  const number = new Intl.NumberFormat(language);
+  const measured =
+    maximum === undefined
+      ? shown
+      : minimum === undefined
+        ? words.scoreOf(shown, number.format(maximum))
+        : words.scoreOnScale(
+            shown,
+            number.format(minimum),
+            number.format(maximum),
+          );
+  return least === undefined
+    ? measured
+    : words.scoreToPass(measured, number.format(least));
 }
 
 /** The words for a truth value. */

@@ -141,7 +141,7 @@ async fn ask_the_kernel(
         transaction,
         organization,
         (entry, &attempt),
-        &Act::Suspend,
+        (&Act::Suspend, None),
         actor,
         "suspension",
     )
@@ -1042,6 +1042,9 @@ async fn long_work_of_other_organisations_holds_up_no_close() {
     }
 }
 
+/// Nor what an invigilator does in an attempt, the change of an end, or a
+/// rank.
+///
 /// platform/examinations#Long work of the same organisation
 #[tokio::test]
 async fn long_work_of_an_organisation_holds_up_no_close_of_its_own() {
@@ -1049,8 +1052,9 @@ async fn long_work_of_an_organisation_holds_up_no_close_of_its_own() {
     let pool = &database.pool;
     let organization = database.store_organization("Northfield").await;
     let long = Kind::ExpiredRecords;
-    for kind in [long, Kind::Closes] {
-        queue_now(pool, organization, kind).await;
+    let prompt = [Kind::Closes, Kind::Interventions, Kind::Ends, Kind::Ranks];
+    for kind in [long].iter().chain(&prompt) {
+        queue_now(pool, organization, *kind).await;
     }
     let holder = hold(pool, organization, long).await;
 
@@ -1058,7 +1062,7 @@ async fn long_work_of_an_organisation_holds_up_no_close_of_its_own() {
     wait_for_locks(pool, 1).await;
 
     queued_once(pool, organization, |queued| {
-        queued.iter().all(|(kind, _)| kind != "closes")
+        (queued.iter()).all(|(queued, _)| prompt.iter().all(|kind| kind.name() != queued))
     })
     .await;
     holder.rollback().await.expect("the row is released");

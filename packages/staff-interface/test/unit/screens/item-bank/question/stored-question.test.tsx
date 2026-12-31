@@ -1,3 +1,4 @@
+import "@provatia/tokens/tokens.css";
 /** The page of a question the item bank holds, and its change. */
 import type { AnnulmentOfQuestion, Scope } from "@provatia/platform-client";
 import { ENGLISH as PLAYER } from "@provatia/player-components/locales";
@@ -697,12 +698,17 @@ test("the page of a question names each examination that holds it, and leads to 
   expect(host.textContent).toContain(
     `${used.holds("3")}. ${used.unclosed}. ${used.started(5)}.`,
   );
-  const opens = shownMoment("2126-07-01T01:00:00Z", "en", false);
+  const opens = shownMoment("2126-07-01T01:00:00Z", "en");
   expect(host.textContent).toContain(
     `${used.holds("2")}. ${used.opens(opens)}.`,
   );
   const rescoring = (id: string) => `/examinations/${id}/results/rescoring`;
   expect(linkTo(host, rescoring("exm_1"))).toBe(used.rescore);
+  expect(
+    host
+      .querySelector(`a[href="${rescoring("exm_1")}"]`)
+      ?.getAttribute("aria-label"),
+  ).toBe(used.of(used.rescore, "Planets, June"));
   expect(linkTo(host, rescoring("exm_2"))).toBe(used.useVersion(3));
   expect(linkTo(host, rescoring("exm_3"))).toBeUndefined();
   expect(linkTo(host, "/examinations/exm_1")).toBe("Planets, June");
@@ -974,3 +980,34 @@ test("the page of an essay shows what it asks, and says of no answer that there 
     .element(page.getByText(PLAYER.strings.answer.none))
     .not.toBeInTheDocument();
 });
+
+/** platform/staff-interface/questions#Question that tests listening opened */
+test.each([
+  [{ tests_listening: true }, true],
+  [{ transcript: "A pendulum swings." }, false],
+])(
+  "the page of a question whose sound states %o says that nothing stands for it: %s",
+  async (stands, isTold) => {
+    contentPage(1, (path) =>
+      path === "/v1/questions/itm_2?version=1"
+        ? {
+            ...stored(1),
+            question: {
+              ...stored(1).question,
+              text: '<audio src="a.mp3"></audio><p>What do you hear?</p>',
+              sounds: [{ file: "a.mp3", ...stands }],
+            },
+          }
+        : path === "/v1/content/itm_2/versions/1"
+          ? new Response(
+              '<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="red" title="Red planet" adaptive="false" time-dependent="false"><qti-item-body><p>What do you hear?</p></qti-item-body></qti-assessment-item>',
+            )
+          : undefined,
+    );
+    const { host } = await open("/item-bank/itm_2");
+    await expect.element(page.getByText("What do you hear?")).toBeVisible();
+    expect(
+      host.textContent.includes(ITEM_BANK.contentPage.testsListening),
+    ).toBe(isTold);
+  },
+);

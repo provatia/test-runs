@@ -66,14 +66,19 @@ impl Fixture {
         })
     }
 
-    /// A problem for each XML document of the fixture that neither its file
-    /// nor another of its documents names: an implementation never reads it,
-    /// so what it holds is shown by nothing. A package names its documents
-    /// in its manifest, or leaves one out on purpose.
+    /// A problem for each XML document of the fixture that is not the
+    /// [`subject`] of a session and that neither its file nor another of its
+    /// documents names: an implementation never reads it, so what it holds is
+    /// shown by nothing. A package names its documents in its manifest, or
+    /// leaves one out on purpose.
     pub(crate) fn unnamed_documents(&self) -> Result<Vec<String>> {
         if self.id.kind() == "package" {
             return Ok(Vec::new());
         }
+        let opened = match self.id.kind() {
+            "runtime" => subject(&self.directory),
+            _ => Vec::new(),
+        };
         let mut texts = vec![(PathBuf::new(), self.document.to_string())];
         for path in self.documents()? {
             let text = crate::read(&path)?;
@@ -83,9 +88,10 @@ impl Fixture {
             .iter()
             .filter_map(|(path, _)| Some((path, path.file_name()?.to_str()?)))
             .filter(|(path, name)| {
-                !texts
-                    .iter()
-                    .any(|(other, text)| other != *path && names(text, name))
+                !opened.iter().any(|(_, opened)| opened == *path)
+                    && !texts
+                        .iter()
+                        .any(|(other, text)| other != *path && names(text, name))
             })
             .map(|(_, name)| format!("{}: names {name} nowhere", self.id))
             .collect())
@@ -137,8 +143,7 @@ impl Fixture {
             .collect())
     }
 
-    /// The strings of the array `member` of the fixture file, which the
-    /// format check requires to hold only strings.
+    /// The strings of the array `member` of the fixture file.
     fn strings(&self, member: &str) -> Vec<String> {
         self.document
             .get(member)
@@ -149,6 +154,20 @@ impl Fixture {
             .map(str::to_owned)
             .collect()
     }
+}
+
+/// What the session of a runtime fixture in `directory` is of, the document
+/// that declares its variables first: the test `test.xml`, with the PNP
+/// document `pnp.xml` of its candidate where there is one, or, without a
+/// test, the item `item.xml`.
+pub(crate) fn subject(directory: &Path) -> Vec<(&'static str, PathBuf)> {
+    let document = |kind| (kind, directory.join(kind).with_extension("xml"));
+    let mut held = ["test", "pnp"].map(document).to_vec();
+    held.retain(|(_, path)| path.is_file());
+    if held.first().is_none_or(|(kind, _)| *kind != "test") {
+        return vec![document("item")];
+    }
+    held
 }
 
 /// Whether `text` names the file `name`, and not one whose name ends in it.
@@ -332,18 +351,18 @@ mod tests {
     #[test]
     fn a_document_that_the_fixture_names_nowhere_is_a_problem() {
         let root = Scratch::new();
-        root.write(
-            "runtime/choice/fixture.json",
-            r#"{ "subject": { "test": "test.xml" } }"#,
-        );
-        root.write("runtime/choice/test.xml", r#"<x href="items/item.xml"/>"#);
-        root.write("runtime/choice/items/item.xml", "<x/>");
+        root.write("runtime/choice/fixture.json", "{}");
+        root.write("runtime/choice/test.xml", r#"<x href="items/one.xml"/>"#);
+        root.write("runtime/choice/pnp.xml", "<x/>");
+        root.write("runtime/choice/items/one.xml", "<x/>");
+        root.write("runtime/choice/item.xml", "<x/>");
         root.write("runtime/choice/left.xml", r#"<x href="left.xml"/>"#);
         root.write("runtime/choice/m.xml", "<x/>");
         let fixtures = discover(root.path()).expect("the fixtures are found");
         assert_eq!(
             fixtures[0].unnamed_documents().expect("they are read"),
             [
+                "runtime/choice: names item.xml nowhere",
                 "runtime/choice: names left.xml nowhere",
                 "runtime/choice: names m.xml nowhere"
             ]
