@@ -54,12 +54,17 @@ function addressed(): string {
   }
 }
 
-/** Whether `report` is issued, or since when it is withdrawn. */
+/**
+ * Whether `report` is issued, or since when it is withdrawn and whether a
+ * newer one took its place.
+ */
 function stateOf(report: LookedUpReport, language: Language): string {
   const words = REPORT_STRINGS[language].lookUp;
-  return report.state === "withdrawn"
-    ? words.withdrawn(zonedTime(report.withdrawn_at, language))
-    : words.isIssued;
+  if (report.state === "issued") {
+    return words.isIssued;
+  }
+  const withdrawn = words.withdrawn(zonedTime(report.withdrawn_at, language));
+  return report.replaced ? `${withdrawn} ${words.isReplaced}` : withdrawn;
 }
 
 class ProvatiaReportLookup extends LitElement {
