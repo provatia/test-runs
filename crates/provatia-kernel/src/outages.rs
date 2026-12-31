@@ -7,8 +7,8 @@
 //! it once it is next locked (`attempts::session`): nobody waits for a
 //! statement over every attempt.
 
-use provatia_service::outages::{self, Outage};
-use provatia_service::{Background, log};
+use provatia_service::log;
+use provatia_service::outages::{self, Noting, Outage};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -18,34 +18,35 @@ use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::TenantId;
 
 /// Notes on `database` that this instance serves it, and goes on noting so for
-/// as long as the task returned is kept. It returns once the database holds the
+/// as long as what it returns is kept. It returns once the database holds the
 /// first note, so that whatever starts after it finds the kernel's time.
 ///
 /// # Errors
 ///
 /// Returns the database's error of the first note.
-pub(crate) async fn keep_noting(database: &Database) -> Result<Background, sqlx::Error> {
+pub(crate) async fn keep_noting(database: &Database) -> Result<Noting, sqlx::Error> {
     let database = database.clone();
-    let note_once = move || {
+    let note_once = move |starts| {
         let database = database.clone();
-        async move { note(&database).await }
+        async move { note(&database, starts).await }
     };
     outages::keep_noting(note_once).await
 }
 
-/// Notes on `database` that an instance serves it, and records the outage that
-/// this ends, if one does.
-async fn note(database: &Database) -> Result<(), sqlx::Error> {
+/// Notes on `database` that an instance serves it, or `starts` to, and records
+/// the outage that this ends, if one does.
+async fn note(database: &Database, starts: bool) -> Result<(), sqlx::Error> {
     let mut transaction = directory_transaction(database).await?;
-    let Some(outage) = outages::note(&mut transaction).await? else {
+    let Some(outage) = outages::note(&mut transaction, starts).await? else {
         return transaction.commit().await;
     };
     let attempts = record(&mut transaction, outage).await?;
     transaction.commit().await?;
     let told = json!(outage);
     log::warning(
-        "no instance served, and the time of attempts in progress stood still; the end of a delivery a day or more \
-         after that stays, for staff to move",
+        "no instance served, or the database's clock was set forward; the time of attempts in progress stood still, \
+         and the ends of their deliveries within the next day moved by as much: after a clock set forward, staff set \
+         these back, and after an outage, they move the later ones",
         [
             ("began_at", told["began_at"].clone()),
             ("ended_at", told["ended_at"].clone()),
