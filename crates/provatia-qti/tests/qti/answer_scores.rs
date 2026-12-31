@@ -1,6 +1,7 @@
 //! What one answer gives the score of an item, from the worst to the best.
 
-use provatia_qti::{AssessmentItem, Penalty};
+use provatia_qti::Cost::{NotShown, Nothing, Points};
+use provatia_qti::{AssessmentItem, Cost, Penalty};
 
 /// An option of each of `identifiers` for the response `response`, of which
 /// `most` may be chosen, or any number where that is 0.
@@ -413,8 +414,158 @@ fn a_score_from_outside_gives_its_declared_range_and_an_item_without_one_nothing
     assert_eq!(scores("", "<p>Read.</p>", ""), none);
 }
 
+/// The declaration of a `SCORE` of the greatest value `greatest`, with `more`
+/// attributes.
+fn worth(greatest: &str, more: &str) -> String {
+    format!(
+        r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="{greatest}"{more}/>"#
+    )
+}
+
+/// qti/content-inspection#Options worth a part of the points
+/// qti/content-inspection#Right answer worth less than the greatest score
+#[test]
+fn an_item_scores_in_part_where_a_template_gives_less_than_its_greatest_score() {
+    let in_part = |declarations: &str, processing: &str| {
+        let body = choice("RESPONSE", 1, &["A", "B", "C"]);
+        item(declarations, &body, processing).scores_in_part()
+    };
+    let score = |greatest: &str| worth(greatest, "");
+    let of_each = mapped("single", &[("A", "2"), ("B", "4"), ("C", "0")], "0");
+    let of_one = mapped("single", &[("B", "4")], "-1");
+    for (declarations, processing, expected) in [
+        (of_each.clone() + &score("4"), "map_response", true),
+        (of_one.clone() + &score("4"), "map_response", false),
+        (of_one.clone() + &score("5"), "map_response", true),
+        (of_one.clone() + &score("1"), "match_correct", false),
+        (of_one.clone() + &score("4"), "match_correct", true),
+        // No greatest score is declared, of which another would be a part.
+        (of_each + SCORE, "map_response", false),
+    ] {
+        assert_eq!(
+            in_part(&declarations, &template(processing)),
+            expected,
+            "{declarations} {processing}"
+        );
+    }
+}
+
+/// qti/content-inspection#Points for each gap
+/// qti/content-inspection#Points for all or nothing
+#[test]
+fn an_item_scores_in_part_where_a_rule_gives_a_part_that_stays() {
+    let responses = ["FIRST", "SECOND"].map(|identifier| {
+        format!(
+            r#"<qti-response-declaration identifier="{identifier}" cardinality="single" base-type="string"><qti-correct-response><qti-value>x</qti-value></qti-correct-response></qti-response-declaration>"#
+        )
+    });
+    let if_right = |response: &str, rule: &str| {
+        format!(
+            r#"<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="{response}"/><qti-correct identifier="{response}"/></qti-match>{rule}</qti-response-if></qti-response-condition>"#
+        )
+    };
+    let of_each = if_right("FIRST", &add(&points("1"))) + &if_right("SECOND", &add(&points("1")));
+    let unless_all = format!(
+        r#"<qti-response-condition><qti-response-if><qti-lt><qti-variable identifier="SCORE"/>{}</qti-lt>{}</qti-response-if></qti-response-condition>"#,
+        points("2"),
+        set(&points("0"))
+    );
+    let by_branch = if_right("FIRST", &set(&points("2"))).replace(
+        "</qti-response-if>",
+        &format!("</qti-response-if>{}", otherwise(&set(&points("0.5")))),
+    );
+    let looked_up = worth("2", "").replace(
+        "/>",
+        r#"><qti-match-table><qti-match-table-entry source-value="1" target-value="0.5"/><qti-match-table-entry source-value="2" target-value="2"/></qti-match-table></qti-outcome-declaration>"#,
+    );
+    let look_up = r#"<qti-lookup-outcome-value identifier="SCORE"><qti-base-value base-type="integer">1</qti-base-value></qti-lookup-outcome-value>"#;
+    let score = worth("2", "");
+    for (score, rules_of, expected) in [
+        (&score, of_each.clone(), true),
+        (&score, of_each + &unless_all, false),
+        (&score, by_branch, true),
+        (&score, if_right("FIRST", &set(&points("2"))), false),
+        (&looked_up, look_up.to_owned(), true),
+    ] {
+        let declarations = responses.concat() + score;
+        let of = item(&declarations, "<p>Write.</p>", &rules(&rules_of));
+        assert_eq!(of.scores_in_part(), expected, "{rules_of}");
+    }
+}
+
+/// qti/content-inspection#Points that a person gives
+#[test]
+fn a_score_from_outside_is_given_in_part_and_one_that_a_rule_makes_of_a_mark_is_not() {
+    let human = r#" external-scored="human""#;
+    let by_hand = item(&worth("1", human), "<p>Write.</p>", "");
+    assert!(by_hand.scores_in_part());
+    let mark = worth("5", human).replace("SCORE", "MARK");
+    let from_three = format!(
+        r#"<qti-response-condition><qti-response-if><qti-gte><qti-variable identifier="MARK"/>{}</qti-gte>{}</qti-response-if></qti-response-condition>"#,
+        points("3"),
+        set(&points("1"))
+    );
+    let by_rule = item(
+        &(worth("1", "") + &mark),
+        "<p>Write.</p>",
+        &rules(&from_three),
+    );
+    assert!(!by_rule.scores_in_part());
+}
+
+/// What a wrong answer takes, and no answer.
+fn takes(wrong_answer: Cost, no_answer: Cost) -> Option<Penalty> {
+    Some(Penalty {
+        wrong_answer,
+        no_answer,
+    })
+}
+
+/// qti/content-inspection#Wrong options that take only what right ones gave
+/// qti/content-inspection#Points taken for a value that no option has
+#[test]
+fn a_whole_response_that_cannot_give_less_than_0_takes_no_points() {
+    let bounded = |least: &str| format!(r#"-1" lower-bound="{least}"#);
+    let by_rules = rules(&set(r#"<qti-map-response identifier="RESPONSE"/>"#));
+    let three = [("A", "1"), ("B", "1"), ("C", "0")];
+    for (entries, default, penalty) in [
+        (&three[..2], "-1".to_owned(), takes(Points, Nothing)),
+        (&three[..2], bounded("0"), None),
+        (&three[..2], bounded("1"), None),
+        (&three[..2], bounded("-1"), takes(Points, Nothing)),
+        (
+            &three[..],
+            r#"0" upper-bound="-1"#.to_owned(),
+            takes(Points, Points),
+        ),
+        (&three[..], "-1".to_owned(), None),
+        (
+            &[("A", "1"), ("B", "1"), ("C", "-1")],
+            "0".to_owned(),
+            takes(Points, Nothing),
+        ),
+    ] {
+        let declared = mapped("multiple", entries, &default) + SCORE;
+        let body = choice("RESPONSE", 0, &["A", "B", "C"]);
+        for processing in [&template("map_response"), &by_rules] {
+            let item = item(&declared, &body, processing);
+            assert_eq!(item.penalty(), penalty, "{declared} {processing}");
+        }
+    }
+    // The bounds are those of a container alone.
+    let one = mapped("single", &three[..2], &bounded("0")) + SCORE;
+    let item = item(
+        &one,
+        &choice("RESPONSE", 1, &["A", "B", "C"]),
+        &template("map_response"),
+    );
+    assert_eq!(item.penalty(), takes(Points, Nothing));
+}
+
 /// qti/content-inspection#Wrong answer that costs, and none that does not
 /// qti/content-inspection#No answer that costs as a wrong one does
+/// qti/content-inspection#No answer that alone costs
+/// qti/content-inspection#Answer that is there from the start
 /// qti/content-inspection#Points that a person takes away
 #[test]
 fn an_item_shows_that_a_wrong_answer_takes_points_and_whether_none_does() {
@@ -433,9 +584,9 @@ fn an_item_shows_that_a_wrong_answer_takes_points_and_whether_none_does() {
             "<qti-response-condition>{branches}</qti-response-condition>"
         ))
     };
-    let blank = |points_for_none: &str| {
+    let blank = |points_for_none: &str, points_for_wrong: &str| {
         let none = set(&points(points_for_none));
-        let branches = judged("response-else-if", "-1");
+        let branches = judged("response-else-if", points_for_wrong);
         rules(&format!(
             r#"<qti-response-condition><qti-response-if><qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null>{none}</qti-response-if>{branches}</qti-response-condition>"#
         ))
@@ -454,25 +605,24 @@ fn an_item_shows_that_a_wrong_answer_takes_points_and_whether_none_does() {
         "<qti-default-value><qti-value>A</qti-value></qti-default-value><qti-correct-response>",
     );
     let begun = item(&(begun + SCORE), &body, &template("map_response"));
-    let costs = |spares_blanks| {
-        Some(Penalty {
-            is_shown: true,
-            spares_blanks,
-        })
-    };
     assert_eq!(
         begun.penalty(),
-        costs(false),
+        takes(Points, NotShown),
         "an answer is there from the start"
     );
     for (outcomes, processing, penalty) in [
-        (&plain, template("map_response"), costs(true)),
+        (&plain, template("map_response"), takes(Points, Nothing)),
         (&plain, template("match_correct"), None),
-        (&plain, blank("0"), costs(true)),
-        (&plain, blank("-1"), costs(false)),
-        (&plain, unasked("-1"), costs(false)),
+        (&plain, blank("0", "-1"), takes(Points, Nothing)),
+        (&plain, blank("-1", "-1"), takes(Points, Points)),
+        (&plain, blank("-1", "0"), takes(Nothing, Points)),
+        (&plain, unasked("-1"), takes(Points, Points)),
         (&plain, unasked("0"), None),
-        (&start("-1"), template("CC2_match_basic"), costs(false)),
+        (
+            &start("-1"),
+            template("CC2_match_basic"),
+            takes(Points, Points),
+        ),
         (&start("0"), template("CC2_match_basic"), None),
         (&marked.to_owned(), String::new(), None),
     ] {
@@ -524,26 +674,20 @@ fn an_item_whose_rules_are_not_read_may_take_points_only_where_they_hold_less_th
             r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point"><qti-area-mapping default-value="{other}"><qti-area-map-entry shape="circle" coords="5,5,5" mapped-value="1"/></qti-area-mapping></qti-response-declaration>"#
         )
     };
-    let penalty = |is_shown, spares_blanks| {
-        Some(Penalty {
-            is_shown,
-            spares_blanks,
-        })
-    };
     let raw = rules(&set(&points("-1")).replace("SCORE", "RAW"));
     let plain = declared.to_owned() + SCORE;
     let on_areas = template("map_response_point");
     for (declarations, processing, expected) in [
-        (&plain, judged(&any, "-1", "0"), penalty(true, true)),
-        (&plain, judged(&any, "-1", "-2"), penalty(true, false)),
-        (&plain, judged(null, "0", "-1"), penalty(true, true)),
-        (&plain, judged(null, "-2", "-1"), penalty(true, false)),
+        (&plain, judged(&any, "-1", "0"), takes(Points, Nothing)),
+        (&plain, judged(&any, "-1", "-2"), takes(Points, Points)),
+        (&plain, judged(null, "0", "-1"), takes(Points, Nothing)),
+        (&plain, judged(null, "-2", "-1"), takes(Points, Points)),
         (&plain, judged(null, "0", "0"), None),
         (&plain, judged(&is("C"), "2", "0"), None),
-        (&plain, judged(&is("C"), "2", "-1"), penalty(false, false)),
+        (&plain, judged(&is("C"), "2", "-1"), takes(NotShown, Points)),
         (&plain, rules(&less("1")), None),
-        (&plain, rules(&less("-1")), penalty(false, false)),
-        (&plain, rules(&subtracted), penalty(false, false)),
+        (&plain, rules(&less("-1")), takes(NotShown, NotShown)),
+        (&plain, rules(&subtracted), takes(NotShown, NotShown)),
         (
             &(declared.to_owned() + &from("SCORE", "1")),
             judged(null, "0", "0"),
@@ -552,15 +696,24 @@ fn an_item_whose_rules_are_not_read_may_take_points_only_where_they_hold_less_th
         (
             &(declared.to_owned() + &from("SCORE", "-1")),
             judged(null, "0", "0"),
-            penalty(false, true),
+            takes(NotShown, Nothing),
         ),
         (
             &(declared.to_owned() + &from("RAW", "0")),
             raw,
-            penalty(false, false),
+            takes(NotShown, NotShown),
         ),
         (&(areas("0") + SCORE), on_areas.clone(), None),
-        (&(areas("-1") + SCORE), on_areas, penalty(false, true)),
+        (
+            &(areas("-1") + SCORE),
+            on_areas.clone(),
+            takes(NotShown, Nothing),
+        ),
+        (
+            &(areas(r#"0" upper-bound="-1"#) + SCORE),
+            on_areas,
+            takes(NotShown, Points),
+        ),
     ] {
         let item = item(declarations, "<p>Which?</p>", &processing);
         assert_eq!(item.penalty(), expected, "{declarations} {processing}");

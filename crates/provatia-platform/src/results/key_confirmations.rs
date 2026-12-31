@@ -79,9 +79,7 @@ pub(crate) async fn confirm(
     transaction.commit().await?;
     let KeyOfVersion { item, version } = &confirmed;
     if once.earlier(state.pool(), organization).await?.is_none()
-        && corrected_content::is_corrected(&client, &delivery, item)
-            .await
-            .map_err(|error| kernel::failure(&error))?
+        && corrected_content::is_corrected(&client, &delivery, item).await?
     {
         return Err(refused(format!(
             "a later version of {item} than {version} is stored: rescore the examination with it"

@@ -11,6 +11,7 @@ pub(crate) mod bearer;
 pub(crate) mod candidate;
 pub(crate) mod endpoints;
 pub mod entry_tokens;
+mod penalty;
 pub(crate) mod start_codes;
 pub(crate) mod unanswered_starts;
 
@@ -27,8 +28,9 @@ use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 
-use self::allowance::{CandidatePart, CandidatePenalty, TestOfEntry};
+use self::allowance::{CandidatePart, TestOfEntry};
 use self::entry_tokens::{EntryToken, EntryTokenEnd, Standing};
+use self::penalty::CandidatePenalty;
 use crate::candidates;
 use crate::database::directory_transaction;
 use crate::examinations::context::ContextValues;
@@ -440,10 +442,11 @@ pub(crate) struct Followed {
     /// gives the results; none where candidates read no result, or the kernel
     /// does not describe the test within 1 second.
     pub(crate) to_pass: Vec<CandidateOutcome>,
-    /// Where a wrong answer can take points away, by the version of the test
-    /// that gives the results; absent where the documents of the questions show
-    /// that none does, or the kernel does not describe the test within 1
-    /// second.
+    /// Where a wrong answer can take points away, and whether a question left
+    /// unanswered can, by the version of the test that gives the results, with
+    /// the questions that it holds: one that a rescoring corrected alone is told
+    /// as it was. Absent where the test and its questions show that neither
+    /// does, or the kernel does not describe the test within 1 second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) penalty: Option<CandidatePenalty>,

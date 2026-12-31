@@ -37,8 +37,8 @@ pub use catalog::{
 };
 pub use content::interaction::InteractionKind;
 pub use content_inspection::{
-    AdaptiveSection, AnswerScores, AssetHref, AssetKind, CatalogCard, ContextVariable, Description,
-    DocumentKind, Outcome, PartChoice, PartStructure, Penalty, SectionStructure,
+    AdaptiveSection, AnswerScores, AssetHref, AssetKind, CatalogCard, ContextVariable, Cost,
+    Description, DocumentKind, Outcome, PartChoice, PartStructure, Penalty, SectionStructure,
     SectionsDescription, TestStructure, TimeLimitsDescription, UnmatchedKey, UsedInteraction,
     VendorExtension, VendorExtensionKind, rewrite_file_references, visit_asset_references,
 };

@@ -7,9 +7,9 @@ use std::fmt::Write as _;
 
 use provatia_qti::{
     AdaptiveSection, AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest,
-    BaseType, Cardinality, ContextVariable, Description, DocumentKind, ExternalScored, Identifier,
-    InteractionKind, NavigationMode, PartStructure, Penalty, SectionStructure, SectionsDescription,
-    SubmissionMode, TestStructure, TimeLimitsDescription, View, Views,
+    BaseType, Cardinality, ContextVariable, Cost, Description, DocumentKind, ExternalScored,
+    Identifier, InteractionKind, NavigationMode, PartStructure, Penalty, SectionStructure,
+    SectionsDescription, SubmissionMode, TestStructure, TimeLimitsDescription, View, Views,
 };
 
 use crate::support;
@@ -63,8 +63,8 @@ fn identifiers(first: usize, count: usize) -> Vec<Identifier> {
 
 /// That of items whose documents are not given.
 const NOT_GIVEN: Option<Penalty> = Some(Penalty {
-    is_shown: false,
-    spares_blanks: false,
+    wrong_answer: Cost::NotShown,
+    no_answer: Cost::NotShown,
 });
 
 /// A section at `depth` without a time limit of its own, holding
@@ -112,6 +112,7 @@ fn a_part_of_three_sections_is_described_with_its_limit_and_their_items() {
         &TestStructure {
             time_limits: TimeLimitsDescription::default(),
             shows_solutions: false,
+            penalty: None,
             parts: vec![PartStructure {
                 identifier: Identifier::from_static("SKD"),
                 title: None,
@@ -185,13 +186,7 @@ fn a_section_says_that_a_wrong_answer_to_an_item_it_holds_itself_takes_points() 
     };
     let (costing, plain) = (item("-1"), item("0"));
     let unsparing = Description {
-        kind: DocumentKind::Item(
-            1,
-            Some(Penalty {
-                is_shown: false,
-                spares_blanks: false,
-            }),
-        ),
+        kind: DocumentKind::Item(1, NOT_GIVEN),
         ..costing.clone()
     };
     let section = |identifier: &str, held: &str| {
@@ -213,21 +208,85 @@ fn a_section_says_that_a_wrong_answer_to_an_item_it_holds_itself_takes_points() 
     );
     let sections = structure(&description).parts[0].sections.iter();
     let penalties = sections.map(|section| (section.identifier.as_str(), section.penalty));
-    let penalty = |is_shown, spares_blanks| {
-        Some(Penalty {
-            is_shown,
-            spares_blanks,
-        })
-    };
+    let shown = Some(Penalty {
+        wrong_answer: Cost::Points,
+        no_answer: Cost::Nothing,
+    });
     assert_eq!(
         penalties.collect::<Vec<_>>(),
         [
             ("OUTER", None),
-            ("INNER", penalty(true, true)),
-            ("LAST", penalty(false, false)),
-            ("MISSING", penalty(false, false)),
+            ("INNER", shown),
+            ("LAST", NOT_GIVEN),
+            ("MISSING", NOT_GIVEN),
         ]
     );
+}
+
+/// qti/content-inspection#Quarter of a point for each wrong answer
+/// qti/content-inspection#Points of a test taken by its own rules
+/// qti/content-inspection#Number taken whatever the answers
+#[test]
+fn a_test_says_that_its_own_rules_may_take_points_for_a_wrong_answer() {
+    const NUMBER_WRONG: &str = "<qti-number-incorrect/>";
+    let sum = |outcome: &str| {
+        format!(r#"<qti-sum><qti-test-variables variable-identifier="{outcome}"/></qti-sum>"#)
+    };
+    let number =
+        |number: &str| format!(r#"<qti-base-value base-type="float">{number}</qti-base-value>"#);
+    let scores = &sum("SCORE");
+    let less = |taken: &str| format!("<qti-subtract>{scores}{taken}</qti-subtract>");
+    let times = |factor: &str| {
+        format!(
+            "<qti-product>{}{NUMBER_WRONG}</qti-product>",
+            number(factor)
+        )
+    };
+    let weighed = |weight: &str| {
+        format!(
+            r#"<qti-assessment-item-ref identifier="W" href="w.xml"><qti-weight identifier="COST" value="{weight}"/></qti-assessment-item-ref>"#
+        )
+    };
+    let penalty = |no_answer| {
+        Some(Penalty {
+            wrong_answer: Cost::NotShown,
+            no_answer,
+        })
+    };
+    for (items, score, expected) in [
+        (String::new(), less(&times("0.25")), penalty(Cost::Points)),
+        (
+            String::new(),
+            format!("<qti-sum>{scores}{}</qti-sum>", times("-0.25")),
+            penalty(Cost::Points),
+        ),
+        (
+            weighed("-0.25"),
+            format!("<qti-integer-to-float>{NUMBER_WRONG}</qti-integer-to-float>"),
+            penalty(Cost::Points),
+        ),
+        (String::new(), less(&sum("WRONG")), penalty(Cost::NotShown)),
+        (weighed("-0.25"), scores.clone(), penalty(Cost::NotShown)),
+        (String::new(), less(&number("-10")), penalty(Cost::NotShown)),
+        (String::new(), less(&number("10")), None),
+        (weighed("0.25"), scores.clone(), None),
+        (
+            String::new(),
+            format!("<qti-integer-to-float>{NUMBER_WRONG}</qti-integer-to-float>"),
+            penalty(Cost::NotShown),
+        ),
+    ] {
+        let section = format!(
+            r#"<qti-assessment-section identifier="S" title="S" visible="true">{}{items}</qti-assessment-section>"#,
+            item_refs(1, 1)
+        );
+        let test = AssessmentTest::read(&format!(
+            r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="t"><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">{section}</qti-test-part><qti-outcome-processing><qti-set-outcome-value identifier="SCORE">{score}</qti-set-outcome-value></qti-outcome-processing></qti-assessment-test>"#
+        ))
+        .expect("the test reads");
+        let description = test.describe(|_, _| None, |_, _| None);
+        assert_eq!(structure(&description).penalty, expected, "{items} {score}");
+    }
 }
 
 /// qti/content-inspection#Solutions of one section

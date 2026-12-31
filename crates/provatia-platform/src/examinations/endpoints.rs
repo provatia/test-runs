@@ -57,6 +57,7 @@ use crate::content::{deletion, outlines};
 use crate::database::organization_transaction;
 use crate::examinations::offered_test::{read_description, soon};
 use crate::id::{ExaminationId, OrganizationId, TestId};
+use crate::marking::comparison;
 use crate::marking::settings::{self, MarkingSettings, StatedSettings};
 use crate::outages::KernelOutage;
 use crate::records::AuditRecord;
@@ -587,7 +588,7 @@ fn stated_supports(members: &mut Members<ApiError>) -> Option<OfferedSupports> {
     responses(
         (status = 201, description = "The examination, a draft", body = ExaminationView, headers(("Location" = String, description = "The path of the examination"))),
         (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores, `content:read`: `missing_scope`"),
-        (status = 422, description = "A member is missing or invalid, `closes_at` is no later than `opens_at`, `ends_at` is earlier than `closes_at`, the marking settings do not go together, Safe Exam Browser is required in an examination that admits automatically, a context value is one the test does not take, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT`, or the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, or the test is being deleted from the item bank, named as `/test`: `invalid_request`"),
+        (status = 422, description = "A member is missing or invalid, `closes_at` is no later than `opens_at`, `ends_at` is earlier than `closes_at`, the marking settings do not go together, Safe Exam Browser is required in an examination that admits automatically, a context value is one the test does not take, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT`, or the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test is being deleted from the item bank, named as `/test`, or the item bank lacks the version of it that one of these settings is checked against, named as `/test_version`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -1073,6 +1074,14 @@ pub(crate) struct ExaminationInFull {
     /// What it awaits.
     #[serde(flatten)]
     awaited: Awaited,
+    /// Whether a marker has marked a response of it, for a request with
+    /// `marks:read`, so that `GET
+    /// /v1/examinations/{examination}/markers/comparison` may have markers to
+    /// compare once `responses_to_mark` is 0. A mark that a rescoring let go
+    /// is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    marked: Option<bool>,
     /// Where its cohort scores stand, for a request with `results:read`,
     /// when it states any.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1276,8 +1285,7 @@ pub(crate) async fn get(
     authenticated: Authenticated,
     PathId(examination): PathId<ExaminationId>,
 ) -> Result<Tagged<ExaminationInFull>, ApiError> {
-    let organization = authenticated.organization();
-    let actor = authenticated.actor();
+    let (organization, actor) = (authenticated.organization(), authenticated.actor());
     let (mut transaction, held) =
         authorized(state.pool(), organization, actor, Scope::ExaminationsRead).await?;
     let mut found = found(&mut transaction, examination).await?;
@@ -1305,6 +1313,7 @@ pub(crate) async fn get(
     let bound = covered.bound(actor);
     let reader = (authenticated.staff_actor(), held.as_slice());
     let awaited = awaited::count(&mut transaction, reader, bound, &[examination]).await?;
+    let marked = comparison::load_marked(&mut transaction, &held, examination).await?;
     let cohort_scoring = if held.contains(&Scope::ResultsRead) {
         cohort_endpoints::view(&mut transaction, &found).await?
     } else {
@@ -1365,6 +1374,7 @@ pub(crate) async fn get(
             deletes_at,
             score_reports_issued,
             awaited: awaited(examination),
+            marked,
             cohort_scoring,
             counting_right_answers,
             last_rescoring,
