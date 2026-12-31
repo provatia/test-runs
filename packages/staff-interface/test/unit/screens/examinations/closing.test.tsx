@@ -98,6 +98,43 @@ test("the close says for how many it ends the examination, as they are while it 
     .toBe(`${WORDS.closeEnds(0)} ${WORDS.closeKeepsOut(9)}`);
 });
 
+/** platform/staff-interface/actions#Draft published and closed while its deletion is asked about */
+test("a draft that a colleague publishes and closes while its deletion is asked about is kept, and shown closed", async () => {
+  let state: ExaminationInFull["state"] = "draft";
+  answerRequests((path, _, headers) => {
+    if (path !== "/v1/examinations/exm_1") {
+      return { data: [] };
+    }
+    const tag = JSON.stringify(state);
+    const read = headers.get("if-match") ?? tag;
+    return read === tag
+      ? Response.json({ ...DRAFT, state }, { headers: { ETag: tag } })
+      : refused(412, "precondition_failed");
+  });
+  const { host } = showScreen(
+    <ExaminationScreen
+      id="exm_1"
+      me={{
+        assignments: [],
+        roles: ["administrator"],
+        scopes: ["examinations:write", "records:delete"],
+      }}
+    />,
+  );
+  press(await shownButton(host, ENGLISH.more));
+  press(await shownButton(host, WORDS.delete));
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  state = "closed";
+  settle();
+  await dialog.getByRole("button", { name: WORDS.delete }).click();
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ENGLISH.problems.examination_changed);
+  expect(host.textContent).toContain(WORDS.stages.done);
+});
+
 test("the close says whom it ends the examination for while they are not counted", async () => {
   const dialog = await askToClose(() =>
     refused(503, "temporarily_unavailable"),

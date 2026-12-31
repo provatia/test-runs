@@ -42,6 +42,7 @@ test("an examination is ended for misconduct once the reason is entered, and not
                   attempt: {
                     id: "att_1",
                     state: "in_progress",
+                    break_held: false,
                     items_presented: 3,
                     items_responded: 2,
                     remaining_times: [],

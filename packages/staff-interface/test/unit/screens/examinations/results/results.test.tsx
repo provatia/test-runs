@@ -17,10 +17,12 @@ import { LocaleContext } from "../../../../../src/locales/localization.tsx";
 import { AttemptResult } from "../../../../../src/screens/examinations/results/attempt-result.tsx";
 import { ExaminationResults } from "../../../../../src/screens/examinations/results/examination-results.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
+import { NO_RESULT } from "../../../../release-counts.ts";
 import { localTimeZone } from "@provatia/player-components/time-zone";
 import {
   answerRequests,
   buttonOf,
+  cellsOf,
   heldAnswer,
   press,
   refused,
@@ -40,7 +42,7 @@ const CORRECTED: ResultsOfEntry = {
   reference: "2027-0042",
   released_at: "2027-02-03T08:00:00Z",
   withdrawn: false,
-  rank: { attempt: "att_1", rank: 1, ranked: 2 },
+  rank: { attempt: "att_1", rank: 1, ranked: 2, final: true, to_rank: 0 },
   attempts: [
     {
       attempt: "att_1",
@@ -96,19 +98,7 @@ const CLOSED = {
 };
 
 /** What is left to release where the one result there is has been released. */
-const RELEASED = {
-  releasable: 0,
-  releasable_entries: [],
-  releasable_with_incidents: [],
-  not_final: 0,
-  released: 1,
-  results: 1,
-  not_rescored: 0,
-  keys_to_check: [],
-  keys_unchecked: [],
-  keys_counted: true,
-  wrong_options_lead: false,
-};
+const RELEASED = { ...NO_RESULT, released: 1, results: 1 };
 
 /** The results of an examination of the entry `CORRECTED` alone. */
 function correctedShown(): HTMLElement {
@@ -164,7 +154,7 @@ test("the results of an examination that ranks show the score that ranks beside 
     name: entry,
     reference: entry,
     withdrawn: false,
-    rank: { attempt: entry, rank, ranked: 3 },
+    rank: { attempt: entry, rank, ranked: 3, final: true, to_rank: 0 },
     attempts: CORRECTED.attempts.map((attempt) => ({
       ...attempt,
       attempt: entry,
@@ -176,6 +166,7 @@ test("the results of an examination that ranks show the score that ranks beside 
         },
         {
           identifier: "TPS",
+          label: "Scholastic",
           value: {
             base: standardised === null ? null : { float: standardised },
           },
@@ -214,9 +205,9 @@ test("the results of an examination that ranks show the score that ranks beside 
   await expect
     .poll(byCohort.scores)
     .toEqual([
-      WORDS.score(WORDS.scoreOnScale("612.4", "200", "1,000")),
-      WORDS.score(WORDS.scoreOnScale("480.2", "200", "1,000")),
-      WORDS.score(WORDS.noValue),
+      "Scholastic: 612.4 on a scale from 200 to 1,000",
+      "Scholastic: 480.2 on a scale from 200 to 1,000",
+      `Scholastic: ${WORDS.noValue}`,
     ]);
   byCohort.show(null);
   const byTotal = examinationShown(["SCORE"]);
@@ -411,6 +402,8 @@ async function askedBeforeRelease(
 }
 
 /** platform/staff-interface/results#Release of session B */
+/** platform/staff-interface/results#Release of session B by the results role */
+/** platform/staff-interface/results#Scoring corrected before the release */
 /** platform/staff-interface/results#Corrections that could not be checked */
 test("a release says first what was annulled elsewhere and corrected since, or that it is not known", async () => {
   const consequences = WORDS.releaseConsequences(0, 0);
@@ -421,19 +414,30 @@ test("a release says first what was annulled elsewhere and corrected since, or t
     ...["Tides", "Rivers", "Lakes", "Seas"].map((title) =>
       content(title, title),
     ),
-  ];
+    { id: "tst_1", kind: "test", title: "Tryout SKD", annulled: false },
+  ] as const;
   expect(await askedBeforeRelease(corrected, ["results:write"])).toEqual({
     lines: [
       `${WORDS.annulledElsewhere}: Kinship`,
       `${WORDS.correctedNotUsed}: Tides; Rivers; Lakes; …`,
+      WORDS.scoringCorrected,
       WORDS.lookAtCorrected,
       consequences,
     ],
     links: ["/examinations/exm_1/results/rescoring"],
   });
-  const untitled = [{ id: "itm_1", kind: "item", annulled: true }] as const;
-  expect(await askedBeforeRelease(untitled, [])).toEqual({
-    lines: [`${WORDS.annulledElsewhere}: 1`, consequences],
+  // Whoever reads no content is told the title of the annulled one alone.
+  const partlyTitled = [
+    content("itm_1", "Kinship", true),
+    { id: "itm_2", kind: "item", annulled: false },
+  ] as const;
+  expect(await askedBeforeRelease(partlyTitled, [])).toEqual({
+    lines: [
+      `${WORDS.annulledElsewhere}: Kinship`,
+      "1 question corrected since this examination, but not used here.",
+      WORDS.askAboutCorrected,
+      consequences,
+    ],
     links: [],
   });
   expect(await askedBeforeRelease([], [])).toEqual({
@@ -470,9 +474,6 @@ test("a release says that the keys are not checked yet, or how many are in doubt
   const said = ["The keys of 2 questions may be wrong.", consequences];
   const read = await askedBeforeRelease([], ["content:read"], listed);
   expect(read.lines).toEqual(said);
-  // Whoever reads no content is told of no question without a number.
-  const unread = await askedBeforeRelease([], [], {}, { keys_in_doubt: 2 });
-  expect(unread.lines).toEqual(said);
 });
 
 /** platform/staff-interface/results#Candidate under investigation held back */
@@ -1122,6 +1123,27 @@ test("a result saves the score report its candidate holds, printed as the page i
   expect(without.textContent).not.toContain(WORDS.downloadReport);
 });
 
+/** platform/staff-interface/results#Result of a test without labels for the results role */
+test("the scores of a whole test without a label are called what they are, also to whoever reads no test", async () => {
+  const host = resultShown(
+    {
+      candidate_outcomes: [
+        { identifier: "SCORE", value: { base: { float: 74 } } },
+        { identifier: "PASS", value: { base: { boolean: true } } },
+      ],
+    },
+    ["results:read"],
+  );
+
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(".provatia-row")]
+        .slice(0, 2)
+        .map(({ textContent }) => textContent),
+    )
+    .toEqual(["Total74", "PassedYes"]);
+});
+
 /** platform/staff-interface/results#Candidate who asks what they scored */
 test("a result says first what its candidate reads, and changes a score from outside the test beside it", async () => {
   const float = (value: number) => ({ base: { float: value } });
@@ -1163,7 +1185,13 @@ test("a result says first what its candidate reads, and changes a score from out
         outdated: false,
       },
     ],
-    rank: { attempt: "att_1", rank: 12, ranked: 500 },
+    rank: {
+      attempt: "att_1",
+      rank: 12,
+      ranked: 500,
+      final: true,
+      to_rank: 0,
+    },
   };
   const ranked = (shown: boolean) => ({
     ...CLOSED,
@@ -1221,6 +1249,145 @@ test("a result says first what its candidate reads, and changes a score from out
   expect([...without.querySelectorAll("section")].at(-1)?.textContent).toBe(
     `${WORDS.otherScores}RAW72${WORDS.rank}12 of 500`,
   );
+});
+
+/**
+ * platform/staff-interface/results#Results before the last mark
+ * platform/staff-interface/results#Place that a correction changed
+ */
+test("a rank is the one so far until the last result is there, and one that changed says when, in the list and beside the result", async () => {
+  const changed = "2027-02-05T08:00:00Z";
+  const soFar = { ...CORRECTED.rank, final: false, to_rank: 1 };
+  const moved = {
+    ...CORRECTED.rank,
+    rank: 2,
+    final: true,
+    to_rank: 0,
+    cut: { entries_within: 1, within: false },
+    changed_at: changed,
+  };
+  const at = shownMoment(changed, "en");
+  const listed = (rank: object) => {
+    answerRequests((path) =>
+      path.endsWith("/results")
+        ? { data: [{ ...CORRECTED, rank }] }
+        : path.endsWith("/release")
+          ? RELEASED
+          : CLOSED,
+    );
+    const screen = showScreen(
+      <ExaminationResults id="exm_1" scopes={["results:read"]} />,
+    );
+    return () => screen.host.querySelector(".provatia-row p")?.textContent;
+  };
+  const opened = (rank: object) => {
+    const result = { ...CORRECTED.attempts[0], ...RESULT, rank };
+    const host = resultShown(result, ["results:read", "examinations:read"], {
+      ...CLOSED,
+      candidates_read: "score",
+      rank: { outcomes: ["SCORE"], shown_to_candidates: true },
+    });
+    return () => host.textContent;
+  };
+
+  await expect.poll(listed(soFar)).toMatch(/, rank 1 of 2 so far$/);
+  await expect
+    .poll(listed(moved))
+    .toMatch(
+      new RegExp(
+        `, rank 2 of 2, outside the cut, which holds 1 entry, place changed ${at}$`,
+      ),
+    );
+  await expect
+    .poll(opened(soFar))
+    .toContain("This is the rank so far: 1 result is still to be ranked.");
+  await expect
+    .poll(opened(moved))
+    .toContain(`Their place among those ranked changed ${at}.`);
+});
+
+/** platform/staff-interface/results#Candidate who asks about the cut */
+test("the rank of a result stands with the rule of its cut, as its candidate reads it, once it is final", async () => {
+  const opened = async (rank: object) => {
+    const result = {
+      ...CORRECTED.attempts[0],
+      ...RESULT,
+      rank: { ...CORRECTED.rank, ...rank },
+    };
+    const host = resultShown(result, ["results:read", "examinations:read"], {
+      ...CLOSED,
+      candidates_read: "score",
+      rank: {
+        outcomes: ["SCORE"],
+        shown_to_candidates: true,
+        cut: { places: 5, multiple: 2, label: "2 × 5 posts" },
+      },
+    });
+    await expect.poll(() => host.textContent).toContain(WORDS.candidateReads);
+    return [...host.querySelectorAll(".provatia-row-note")].map(
+      ({ textContent }) => textContent,
+    );
+  };
+  const final = { final: true, to_rank: 0 };
+  const cut = (within: boolean) => ({ entries_within: 11, within });
+
+  expect(await opened({ ...final, cut: cut(true) })).toContain(
+    "Within the cut: 2 × 5 posts",
+  );
+  expect(await opened({ ...final, cut: cut(false) })).toContain(
+    "Outside the cut: 2 × 5 posts",
+  );
+  expect(await opened({ final: false, to_rank: 1 })).toContain(
+    WORDS.rankAwaits(1),
+  );
+  expect(await opened(final)).not.toContain("");
+});
+
+/** platform/staff-interface/results#Release while an essay awaits a mark */
+test("the confirmation of a release says that the ranks are not final, while a result that candidates are ranked with is awaited", async () => {
+  const asked = async (toRank: number, isShown: boolean) => {
+    const sent: string[] = [];
+    answerRequests((path, body) => {
+      if (body !== undefined) {
+        sent.push(path);
+      }
+      return path.endsWith("/results")
+        ? { data: [{ ...CORRECTED, released_at: undefined }] }
+        : path.endsWith("/release")
+          ? {
+              ...NO_RESULT,
+              releasable: 1,
+              releasable_entries: [CORRECTED.entry],
+              not_final: 1,
+              results: 2,
+              to_rank: toRank,
+            }
+          : {
+              ...CLOSED,
+              rank: { outcomes: ["SCORE"], shown_to_candidates: isShown },
+            };
+    });
+    const { host } = showScreen(
+      <ExaminationResults
+        id="exm_1"
+        scopes={["results:read", "results:release", "examinations:read"]}
+      />,
+    );
+    (await shownButton(host, WORDS.release(1))).click();
+    const dialog = () => document.querySelector("dialog");
+    await expect
+      .poll(() => dialog()?.textContent)
+      .toContain(WORDS.releaseConsequences(1, 0));
+    const said = dialog()?.textContent;
+    expect(sent).toEqual([]);
+    buttonOf(document.body, ENGLISH.cancel).click();
+    await expect.poll(dialog).toBeNull();
+    return said;
+  };
+  const words = "The ranks are not final yet: 1 result is still to be ranked.";
+  expect(await asked(1, true)).toContain(words);
+  expect(await asked(1, false)).not.toContain(words);
+  expect(await asked(0, true)).not.toContain("The ranks are not final yet");
 });
 
 /** platform/staff-interface/results#Test of one section that nobody named */
@@ -1476,7 +1643,7 @@ test("the result of an attempt says how far a rescoring is, and shows what it ch
             candidate_outcomes: [
               { identifier: "SCORE", value: { base: { float: 2 } } },
             ],
-            rank: { rank: 7, ranked: 9 },
+            rank: { rank: 7, ranked: 9, final: true, to_rank: 0 },
           }
         : {
             ...result,
@@ -1523,6 +1690,69 @@ test("the result of an attempt says how far a rescoring is, and shows what it ch
   });
   expect(host.textContent).toContain(WORDS.scoreOf("7", "9"));
   expect(host.textContent).not.toContain(WORDS.rescoringProgress(1, 2, 0));
+});
+
+/** platform/staff-interface/results#Rescoring begun while a result is open */
+test("the open result of an attempt gives up its score once a colleague's rescoring has begun, also one that ends between two readings", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  let score: number | undefined = 3;
+  let of: object = {};
+  answerRequests((path) =>
+    path.startsWith("/v1/attempts/")
+      ? {
+          ...CORRECTED.attempts[0],
+          ...RESULT,
+          ...(score === undefined ? { status: "awaiting_rescoring" } : {}),
+          candidate_outcomes: [
+            {
+              identifier: "SCORE",
+              ...(score === undefined
+                ? {}
+                : { value: { base: { float: score } } }),
+            },
+          ],
+        }
+      : { ...CLOSED, ...of },
+  );
+  const { host } = showScreen(
+    <AttemptResult
+      examination="exm_1"
+      id="att_1"
+      scopes={["results:read", "examinations:read"]}
+    />,
+  );
+  const shows = async (total: string) => {
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain(`${WORDS.total}${total}`);
+    });
+  };
+  await shows("3");
+
+  score = undefined;
+  of = {
+    rescoring: {
+      attempts_rescored: 0,
+      attempts_remaining: 2,
+      attempts_skipped: 0,
+    },
+  };
+  await vi.advanceTimersByTimeAsync(15_000);
+  await shows(WORDS.awaited);
+  expect(host.textContent).toContain(WORDS.rescoringProgress(0, 2, 0));
+
+  const ended = { scores_changed: 1, ranks_changed: 0 };
+  score = 2;
+  of = { last_rescoring: { ...ended, ended_at: "2027-02-03T10:00:00Z" } };
+  await vi.advanceTimersByTimeAsync(2000);
+  await shows("2");
+
+  score = 1;
+  of = { last_rescoring: { ...ended, ended_at: "2027-02-03T11:00:00Z" } };
+  await vi.advanceTimersByTimeAsync(15_000);
+  await shows("1");
 });
 
 /**
@@ -1690,6 +1920,115 @@ test("the results say that the answers are being counted, beside what the last r
   expect(counted()).toBe(2);
 });
 
+/**
+ * platform/staff-interface/results#Standardised score computed again by hand
+ * platform/staff-interface/results#Standardised score beyond the maximum
+ * platform/staff-interface/results#Standardised score of an earlier scale
+ * platform/staff-interface/results#Standardised score that is due
+ * platform/staff-interface/results#Standardised score while that of another candidate is due
+ * platform/staff-interface/results#Standardised score of a reinstated candidate
+ */
+test("a standardised score says how it was computed from the candidate's own, or that its scale is an earlier one", async () => {
+  const float = (value: number) => ({ base: { float: value } });
+  const scale = {
+    computed_at: "2027-01-11T02:00:00Z",
+    compared: [
+      {
+        target: "STD",
+        candidates: 59,
+        source_mean: 6.389830508474576,
+        source_standard_deviation: 2.603888546864661,
+      },
+    ],
+  };
+  /**
+   * What the result, of which `stated` is said besides, says beside the score
+   * `held`, none while it is due, in an examination of which a score `isDue`.
+   */
+  const besides = async (
+    raw: number,
+    held: number | undefined,
+    stated: object = {},
+    isDue = false,
+  ) => {
+    const score = {
+      identifier: "STD",
+      label: "Skor baku",
+      maximum: 800,
+      ...(held === undefined ? {} : { value: float(held) }),
+    };
+    answerRequests((path) =>
+      path.startsWith("/v1/attempts/")
+        ? {
+            ...CORRECTED.attempts[0],
+            ...RESULT,
+            candidate_outcomes: [score],
+            outcomes: [{ identifier: "RAW", value: float(raw) }, score],
+            ...stated,
+          }
+        : {
+            ...CLOSED,
+            cohort_scores: [
+              {
+                method: "standardised",
+                source: "RAW",
+                target: "STD",
+                mean: 500,
+                standard_deviation: 100,
+              },
+            ],
+            candidates_read: "nothing",
+            cohort_scoring: {
+              computing: isDue,
+              scales: [scale],
+            },
+          },
+    );
+    const { host } = showScreen(
+      <AttemptResult
+        examination="exm_1"
+        id="att_1"
+        scopes={["results:read", "examinations:read"]}
+      />,
+    );
+    // Its name while the examination is not read says what candidates read.
+    const headings = () =>
+      [...host.querySelectorAll("h2")].map((heading) => heading.textContent);
+    await expect.poll(headings).toContain(WORDS.scores);
+    return host.querySelector(".provatia-row-note > p")?.textContent;
+  };
+  const over =
+    "Over 59 candidates, RAW has the mean 6.3898305085 and the standard deviation 2.6038885469.";
+  const computed = `Computed as 500 + 100 × (1 − 6.3898305085) ÷ 2.6038885469. ${over}`;
+  expect(await besides(1, 293.01)).toBe(computed);
+  expect(await besides(15, 800)).toBe(
+    `Computed as 500 + 100 × (15 − 6.3898305085) ÷ 2.6038885469. ${over} ${WORDS.cohort.beyond("800")}`,
+  );
+  const event = (type: string, day: number) => ({
+    type,
+    actor: "stf_1",
+    occurred_at: `2027-01-${String(day)}T02:00:00Z`,
+    reason: "Wrong person",
+  });
+  const named = { identifier: "RAW", label: "Points", value: float(1) };
+  expect(await besides(1, 293.01, { outcomes: [named] })).toBe(
+    computed.replace("RAW", "Points"),
+  );
+  const withdrawals = [event("entry.withdrawn", 10)];
+  const withdrawn = { withdrawn: true, withdrawals };
+  expect(await besides(1, 288.4, withdrawn)).toBe(WORDS.cohort.ofEarlierScale);
+  withdrawals.push(event("entry.reinstated", 12));
+  const reinstated = { withdrawn: false, withdrawals };
+  expect(await besides(1, 293.01, reinstated)).toBe(computed);
+  // Read before a computation whose scale is read after it.
+  expect(await besides(1, 288.4)).toBeUndefined();
+
+  const due = { status: "awaiting_cohort_scores" };
+  expect(await besides(2, undefined, due)).toBeUndefined();
+  expect(await besides(1, undefined, due, true)).toBeUndefined();
+  expect(await besides(1, 293.01, {}, true)).toBe(computed);
+});
+
 /** platform/staff-interface/results#Results of two examinations to be ranked together */
 test("the download says that standardised scores compare within one examination, where it holds one", async () => {
   const more = async (method: "standardised" | "irt_2pl") => {
@@ -1713,6 +2052,13 @@ test("the download says that standardised scores compare within one examination,
   expect(await more("standardised")).toContain(said);
   expect(await more("irt_2pl")).not.toContain(said);
 });
+
+/** The name of the saved results of the examination `title`, at any moment. */
+function resultsFile(title: string): string {
+  return expect.stringMatching(
+    new RegExp(String.raw`^results ${title} \d{4}-\d\d-\d\d \d\d\.\d\d\.xlsx$`),
+  ) as string;
+}
 
 /** platform/staff-interface/examinations#Results of two subjects */
 test("the results of each examination are saved under its title", async () => {
@@ -1741,8 +2087,71 @@ test("the results of each examination are saved under its title", async () => {
     await expect.poll(() => saved).toHaveLength(index + 1);
   }
   expect(saved.map(({ name }) => name)).toEqual(
-    subjects.map((title) => `results ${title}.xlsx`),
+    subjects.map((title) => resultsFile(title)),
   );
+});
+
+test("a download holds those without an attempt, and heads the scores by what the test says", async () => {
+  const saved = savedFiles();
+  const test = {
+    outcomes: [
+      { identifier: "SCORE", cardinality: "single", base_type: "float" },
+      { identifier: "P1", cardinality: "single", base_type: "float" },
+      { identifier: "S1", cardinality: "single", base_type: "float" },
+      { identifier: "S2", cardinality: "single", base_type: "float" },
+    ],
+    parts: [
+      {
+        identifier: "P1",
+        title: "Reading, Writing",
+        sections: [
+          { identifier: "S1", title: "Reading" },
+          { identifier: "S2", title: "Writing" },
+        ],
+      },
+    ],
+  };
+  const asked = answerRequests((path) =>
+    path.includes("/results/export")
+      ? new Response("reference,status,SCORE,P1,S1,S2\n0041,absent,,,,\n")
+      : path.endsWith("/results/answers")
+        ? new Response("reference,name\n")
+        : path.endsWith("/results")
+          ? { data: [CORRECTED] }
+          : path.endsWith("/release")
+            ? RELEASED
+            : path.startsWith("/v1/tests/")
+              ? test
+              : {
+                  ...CLOSED,
+                  test: "tst_1",
+                  test_version: 3,
+                  scored_test_version: 4,
+                },
+  );
+  const scopes = ["results:read", "examinations:read", "content:read"] as const;
+  const { host } = showScreen(
+    <ExaminationResults id="exm_1" scopes={scopes} />,
+  );
+  await expect.poll(asked).toContain("/v1/tests/tst_1?version=4");
+  (await shownButton(host, ENGLISH.more)).click();
+  (await shownButton(host, WORDS.export)).click();
+  await expect.poll(() => saved).toHaveLength(1);
+
+  expect(asked()).toContain(
+    "/v1/examinations/exm_1/results/export?labels=true&without_attempt=true",
+  );
+  expect(await cellsOf(saved[0])).toEqual([
+    [
+      "Number",
+      WORDS.exportHeadings.status,
+      "Total",
+      "Reading",
+      "Writing",
+      expect.stringMatching(/^As of /),
+    ],
+    ["0041", "Absent"],
+  ]);
 });
 
 /** platform/staff-interface/results#More answers than a workbook takes */
@@ -1772,11 +2181,13 @@ test("a workbook that takes no more answers says so, and the answers are saved a
   (await shownButton(host, ENGLISH.more)).click();
   (await shownButton(host, WORDS.export)).click();
   await expect.poll(() => host.textContent).toContain(WORDS.withoutAnswers);
+  const names = () => saved.map(({ name }) => name);
+  await expect.poll(names).toEqual([resultsFile(CLOSED.title)]);
   (await shownButton(host, WORDS.downloadAnswers)).click();
 
   await expect
-    .poll(() => saved.map(({ name }) => name))
-    .toEqual([`results ${CLOSED.title}.xlsx`, `Answers ${CLOSED.title}.csv`]);
+    .poll(names)
+    .toEqual([resultsFile(CLOSED.title), `Answers ${CLOSED.title}.csv`]);
 });
 
 /** platform/staff-interface/results#Answers that cannot be given */
@@ -1802,7 +2213,7 @@ test("the results are saved without the answers where these are refused, and the
   await expect.poll(() => host.textContent).toContain(WORDS.withoutAnswers);
   await expect
     .poll(() => saved.map(({ name }) => name))
-    .toEqual([`results ${CLOSED.title}.xlsx`]);
+    .toEqual([resultsFile(CLOSED.title)]);
   expect(host.querySelector('[role="alert"]')).toBeNull();
 });
 
