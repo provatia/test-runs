@@ -19,7 +19,7 @@ use crate::support::adaptive::{
     adaptive_package, adaptive_section, adaptive_tenant, delivery_request, engine_credentials,
     imported_test, scopes, two_stages,
 };
-use crate::support::{Checked, Tenant, poll};
+use crate::support::{Checked, Installation, Tenant, TenantClient, poll};
 
 /// A delivery whose section's pool names exactly the items it references
 /// is created, after one access token, Create Section, and Get Section.
@@ -390,6 +390,27 @@ async fn an_engine_or_token_endpoint_named_on_an_internal_address_refuses_the_de
             refused.text()
         );
     }
+}
+
+/// Nothing listens at the proxy, so that a call through it would fail.
+///
+/// kernel/adaptive-delivery#Proxy in the environment
+#[tokio::test]
+async fn an_engine_is_called_past_the_proxy_the_environment_names() {
+    let engine = TestCatEngine::start().await;
+    let installation = Installation::new().await;
+    let proxied = [
+        &CAT_ENGINE_VARIABLES[..],
+        &[("HTTP_PROXY", "http://127.0.0.1:1")],
+    ]
+    .concat();
+    let kernel = installation.spawn(&proxied).await;
+    let client = TenantClient::new(&kernel.url, installation.credential(&scopes())).await;
+
+    let section = adaptive_section("S1", engine.url().as_str(), &["Q1", "Q2"]);
+    adaptive_delivery(&client, &[&engine], &[section]).await;
+
+    assert_eq!(engine.received_for(Operation::CreateSection).len(), 1);
 }
 
 /// The redirect leads to the engine, which would grant the token.

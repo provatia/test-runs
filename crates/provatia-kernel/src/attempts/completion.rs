@@ -7,6 +7,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use super::session::{AttemptSession, Before, ItemWrite};
+use super::silences::{self, Silence};
 use super::status::PositionChange;
 use super::trail::{Action, TrailKind};
 use super::{AttemptState, reevaluation, result};
@@ -48,6 +49,8 @@ pub(super) async fn complete(
     actor: EventActor,
     presented: &[bool],
 ) -> Result<(), ApiError> {
+    let now = attempt.record.now;
+    let last_heard_at = silences::end(transaction, attempt.record.id, now).await?;
     reevaluation::reevaluate(transaction, attempt).await?;
     attempt.record.state = AttemptState::Completed;
     attempt.record.breaks.end(attempt.record.now);
@@ -62,12 +65,8 @@ pub(super) async fn complete(
         })
         .collect();
     attempt.update_items(transaction, &ended).await?;
-    attempt
-        .append_to_trail(
-            transaction,
-            Action::of(TrailKind::AttemptCompleted, actor, attempt.record.now),
-        )
-        .await?;
+    let action = Action::of(TrailKind::AttemptCompleted, actor, now).after_silence(last_heard_at);
+    attempt.append_to_trail(transaction, action).await?;
     let completed = NewEvent {
         kind: EventType::AttemptCompleted,
         actor,
@@ -77,6 +76,7 @@ pub(super) async fn complete(
             state: AttemptState::Completed,
             completed_at: attempt.record.now,
             reason: attempt.record.position_change,
+            silences: silences::list(transaction, attempt.record.id).await?,
         }),
         preview: attempt.record.preview,
     };
@@ -102,4 +102,6 @@ struct CompletedAttempt {
     #[serde(with = "time::serde::rfc3339")]
     completed_at: OffsetDateTime,
     reason: PositionChange,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    silences: Vec<Silence>,
 }

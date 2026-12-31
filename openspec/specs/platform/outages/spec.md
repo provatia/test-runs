@@ -32,12 +32,20 @@ Where a published examination, or a room of it with hours of its own, opened bef
 - **WHEN** an examination admits candidates from 07:30 to 09:30 and ends at 10:00, and an outage lasts from 17:00 on the day before to 07:40
 - **THEN** the examination admits until 09:40 and ends at 10:10
 
+#### Scenario: Change of the end lost before an outage
+- **WHEN** staff change the end of an examination, the change never reaches the kernel, and an outage of the platform of 20 minutes follows
+- **THEN** the examination ends 20 minutes later, as its delivery does
+
 ### Requirement: Outage of the kernel alone
-Where the kernel has moved the end of a delivery after an outage of its own (`specs/kernel/outages` "Delivery's end near an outage"), the examination SHALL end when its delivery does. Of an end that the kernel moved and one that the assessment platform moved, the later SHALL stand for both.
+Where the kernel has moved the end of a delivery after an outage of its own (`specs/kernel/outages` "Delivery's end near an outage"), the examination SHALL end when its delivery does. Of an end that the kernel moved and one that the assessment platform moved, the later SHALL stand for both. A delivery that closed meanwhile takes no end: the examination closes, and ends when it did.
 
 #### Scenario: Outage of the kernel alone
 - **WHEN** the kernel alone does not serve from 11:50 to 12:20, while a candidate writes in an examination that ends at 12:00
 - **THEN** the examination ends at 12:30, and its hours of admission stay
+
+#### Scenario: Examination that ended while the kernel served
+- **WHEN** the platform alone does not serve from 11:50 to 12:20, and an examination ends at 12:00
+- **THEN** the examination ends at 12:00, and admits nobody after it
 
 ### Requirement: Outage told to staff
 An examination SHALL state in `outages` each outage of the kernel between its opening and its close, and the staff interface SHALL say on the page of the examination, of its rooms, and of its invigilation from when to when Provatia could not be reached, and that the time of everyone who was writing stood still.

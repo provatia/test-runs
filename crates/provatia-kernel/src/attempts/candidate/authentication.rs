@@ -3,14 +3,17 @@
 
 use std::sync::Arc;
 
-use axum::extract::{FromRef, FromRequestParts, OriginalUri};
+use axum::extract::{FromRef, FromRequestParts, OriginalUri, Request, State};
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, Uri};
+use axum::http::{HeaderMap, StatusCode, Uri};
+use axum::middleware::Next;
+use axum::response::Response;
 use provatia_api::{BearerError, safe_exam_browser};
 use provatia_service::telemetry::RequestContext;
 
 use crate::api::problem::{ApiError, Code};
 use crate::attempts::effects;
+use crate::attempts::silences::{Heard, Sender};
 use crate::attempts::trail::SuspensionReason;
 use crate::content::cache::ContentCache;
 use crate::database::{Database, Opening, Transaction, tenant_snapshot, tenant_transaction};
@@ -38,6 +41,8 @@ pub(crate) struct Candidate {
     /// Exam Browser, against which they are checked once the delivery's
     /// keys are read; a request that carries none passes no check.
     safe_exam_browser: Option<(HeaderMap, Uri)>,
+    /// Where the request is noted once its token is verified.
+    heard: Heard,
     /// The request's observation, which the verified token's tenant and
     /// attempt are recorded in.
     context: Option<Arc<RequestContext>>,
@@ -76,7 +81,7 @@ impl Verified<'_> {
 impl Candidate {
     /// The request of `parts`, refused where it carries no candidate session
     /// token.
-    fn of(parts: &Parts, database: Database) -> Result<Self, ApiError> {
+    fn of(parts: &Parts, database: Database, heard: Heard) -> Result<Self, ApiError> {
         let unauthenticated = || {
             ApiError::unauthenticated(
                 &parts.headers,
@@ -102,6 +107,7 @@ impl Candidate {
             digest: provatia_api::secret_digest(token),
             safe_exam_browser: carries_safe_exam_browser
                 .then(|| (parts.headers.clone(), uri.clone())),
+            heard,
             context: parts.extensions.get::<Arc<RequestContext>>().cloned(),
         })
     }
@@ -182,11 +188,35 @@ impl Candidate {
                 ));
             }
         }
+        self.heard.note(self.tenant, Sender::Candidate(attempt));
         Ok(Verified {
             opening: Opening::Opened(transaction, &self.database),
             attempt,
         })
     }
+}
+
+/// The middleware that notes a candidate whom `next` refuses with 503, however
+/// far their request came: they were heard, and may be asked to come again
+/// long after.
+pub(crate) async fn note_refused(
+    State(heard): State<Heard>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let holder = provatia_api::bearer_token(request.headers()).and_then(|token| {
+        Some((
+            secret::candidate_session_token_tenant(token)?,
+            token.to_owned(),
+        ))
+    });
+    let response = next.run(request).await;
+    if response.status() == StatusCode::SERVICE_UNAVAILABLE
+        && let Some((tenant, token)) = holder
+    {
+        heard.note(tenant, Sender::Holder(provatia_api::secret_digest(&token)));
+    }
+    response
 }
 
 /// Why a candidate's request without a valid candidate session token is
@@ -196,6 +226,7 @@ const CANDIDATE_REFUSAL: &str = "the request needs an Authorization header of th
 impl<S> FromRequestParts<S> for Candidate
 where
     Database: FromRef<S>,
+    Heard: FromRef<S>,
     S: Send + Sync,
 {
     type Rejection = ApiError;
@@ -204,7 +235,8 @@ where
         parts: &mut Parts,
         state: &S,
     ) -> impl Future<Output = Result<Self, ApiError>> + Send {
-        std::future::ready(Self::of(parts, Database::from_ref(state)))
+        let (database, heard) = (Database::from_ref(state), Heard::from_ref(state));
+        std::future::ready(Self::of(parts, database, heard))
     }
 }
 

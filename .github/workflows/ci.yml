@@ -172,7 +172,7 @@ jobs:
       # mirror of these, and none of the others took one: a job given up here is
       # run again alone.
       - name: Install the browsers of the suites
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: >-
           pnpm exec playwright install --with-deps chromium
           ${{ contains(matrix.suites, 'end-to-end/launch') && 'firefox webkit'
@@ -232,7 +232,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium for the browser test
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test-local-start
       - name: Keep what the failed tests left
@@ -290,7 +290,7 @@ jobs:
       # The unit tests of the player's components run in all three, as those of
       # the staff interface's small copies of photos do.
       - name: Install the browsers of the packages
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: pnpm exec playwright install --with-deps chromium firefox webkit
       - uses: ./.github/actions/sound-device
       - run: pnpm build

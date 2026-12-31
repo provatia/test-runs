@@ -66,15 +66,18 @@ const COLUMNS: [&str; 11] = [
     "withdrawn",
 ];
 
+/// Those that only some exports have, after [`COLUMNS`].
+const COLUMNS_OF_SOME: [&str; 4] = ["sections_cut_short", "terminated", "rank", "within_cut"];
+
 /// How an export is asked for.
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub(crate) struct ExportQuery {
     /// With `true`, the column of an outcome is named by what the test says
     /// it means, its `interpretation`, for people to read, with the
-    /// identifier after it in parentheses where two have the same. An outcome
-    /// without one, or with one that a spreadsheet program would read as a
-    /// formula, keeps its identifier.
+    /// identifier after it in parentheses where another column has the same. An
+    /// outcome without one, or with one that a spreadsheet program would read
+    /// as a formula, keeps its identifier.
     #[param(value_type = Option<bool>, nullable = false)]
     labels: Option<String>,
 }
@@ -330,9 +333,10 @@ impl Export {
     /// The first line, which names the columns.
     fn columns(&self) -> String {
         let ranking = self.ranking.as_ref();
-        let rank = ranking.into_iter().flat_map(|_| ["terminated", "rank"]);
-        let cut = ranking.and_then(|ranking| ranking.cut.then_some("within_cut"));
-        let cut_short = self.adaptive.then_some("sections_cut_short");
+        let [sections_cut_short, terminated, rank, within_cut] = COLUMNS_OF_SOME;
+        let rank = ranking.into_iter().flat_map(|_| [terminated, rank]);
+        let cut = ranking.and_then(|ranking| ranking.cut.then_some(within_cut));
+        let cut_short = self.adaptive.then_some(sections_cut_short);
         csv::write([COLUMNS
             .iter()
             .copied()
@@ -404,20 +408,27 @@ impl Export {
 
 /// What the columns of `outcomes` are named: by their identifiers, or, where
 /// the export `has_labels`, by their `interpretation`, beside the identifier
-/// where two have the same. One without it, or whose `interpretation` a
-/// spreadsheet program would read as a formula, keeps its identifier.
+/// where another column has the same name, one of those that stand before them
+/// in some exports too. One without it, or whose `interpretation` a spreadsheet
+/// program would read as a formula, keeps its identifier.
 fn headings(outcomes: &[OutcomeDescription], has_labels: bool) -> Vec<String> {
     let label = |outcome: &OutcomeDescription| {
         label_of(outcome).filter(|label| has_labels && !starts_as_formula(label))
     };
-    outcomes
-        .iter()
-        .map(|outcome| {
+    let labels: Vec<Option<String>> = outcomes.iter().map(label).collect();
+    let named = || outcomes.iter().zip(&labels);
+    let mut columns: HashMap<&str, u32> = HashMap::new();
+    let of_exports = COLUMNS.into_iter().chain(COLUMNS_OF_SOME);
+    let of_outcomes =
+        named().map(|(outcome, label)| label.as_deref().unwrap_or(outcome.identifier.as_str()));
+    for name in of_exports.chain(of_outcomes) {
+        *columns.entry(name).or_default() += 1;
+    }
+    named()
+        .map(|(outcome, label)| {
             let identifier = outcome.identifier.as_str();
-            let named = label(outcome);
-            let alike = outcomes.iter().filter(|other| label(other) == named);
-            match &named {
-                Some(label) if alike.count() > 1 => format!("{label} ({identifier})"),
+            match label {
+                Some(label) if columns[label.as_str()] > 1 => format!("{label} ({identifier})"),
                 Some(label) => label.clone(),
                 None => identifier.to_owned(),
             }
@@ -568,9 +579,46 @@ pub(super) fn cell(value: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
+    use provatia_kernel_testing::answer;
     use serde_json::json;
 
     use super::*;
+
+    /// platform/results#Label that another column has as its name
+    #[test]
+    fn a_label_that_names_another_column_stands_beside_its_identifier() {
+        let outcomes: Vec<OutcomeDescription> = [
+            ("SCORE", None),
+            ("TOTAL", Some("SCORE")),
+            ("PLACE", Some("rank")),
+            ("RATIOS", Some("Skor")),
+            ("ALGEBRA", Some("Skor")),
+            ("PASSED", Some("Lulus")),
+        ]
+        .into_iter()
+        .map(|(identifier, label)| {
+            let mut declared = json!({ "identifier": identifier });
+            if let Some(label) = label {
+                declared["interpretation"] = json!(label);
+            }
+            let declared = answer("OutcomeDescription", declared);
+            serde_json::from_value(declared).expect("a declared outcome")
+        })
+        .collect();
+
+        assert_eq!(
+            headings(&outcomes, true),
+            [
+                "SCORE",
+                "SCORE (TOTAL)",
+                "rank (PLACE)",
+                "Skor (RATIOS)",
+                "Skor (ALGEBRA)",
+                "Lulus",
+            ]
+        );
+        assert_eq!(headings(&outcomes, false)[1..3], ["TOTAL", "PLACE"]);
+    }
 
     /// platform/results#Outcome that starts as a formula
     #[test]

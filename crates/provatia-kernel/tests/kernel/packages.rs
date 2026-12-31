@@ -434,9 +434,9 @@ async fn a_package_refused_for_more_problems_than_listed_states_how_many_more() 
         .collect();
     assert_eq!(files, expected.iter().collect::<Vec<_>>(), "{problem}");
     assert!(
-        problem["detail"].as_str().is_some_and(
-            |detail| detail.ends_with("50 more problems were found and are not listed")
-        ),
+        problem["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.ends_with("50 more found and not listed")),
         "{problem}"
     );
     assert_eq!(tenant.client.content().await, json!({ "data": [] }));

@@ -84,6 +84,15 @@ struct Happening {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>, required = false, nullable = false)]
     reason: Option<SuspensionReason>,
+    /// Since when nothing had been heard of the candidate until then, where
+    /// that was more than 90 seconds: for `reconnected`, and for the
+    /// suspension or the completion that came before one.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    last_heard_at: Option<OffsetDateTime>,
     /// Why the entry was withdrawn or reinstated, if the request said so, or
     /// its attempt terminated.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -112,6 +121,7 @@ impl Happening {
             unit: None,
             seconds: None,
             reason: None,
+            last_heard_at: None,
             stated_reason: None,
             incident: None,
             moved: None,
@@ -134,6 +144,7 @@ impl Happening {
             unit: entry.unit.as_ref().map(QtiIdentifier::to_string),
             seconds: entry.seconds,
             reason: entry.reason,
+            last_heard_at: entry.last_heard_at,
             ..Self::new(entry.occurred_at, trail_kind(entry.kind), actor)
         }
     }
@@ -342,7 +353,7 @@ fn of_attempt(
     asked: &[Intervention],
     closed_by: Option<Actor>,
 ) -> Vec<Happening> {
-    let made = interventions::carried_out(attempt, &trail, asked);
+    let made = interventions::carried_out(&trail, asked);
     trail
         .into_iter()
         .map(|entry| {

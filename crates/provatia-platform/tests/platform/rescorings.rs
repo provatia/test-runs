@@ -3,6 +3,7 @@
 //! kernel: every answer of both its entries is right, which the version it
 //! offers gives 2 points, and the corrected one 4.
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
@@ -17,14 +18,15 @@ use provatia_platform::id::{ExaminationId, OrganizationId, StaffMemberId, TestId
 use provatia_platform::records::Actor;
 use provatia_platform::results::ranks;
 use provatia_platform::results::rescorings::{self, Replacement};
-use provatia_service_testing::LocalServer;
+use provatia_service_testing::{LocalServer, free_address};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
+use tokio::net::TcpListener;
 use uuid::Uuid;
 
 use crate::instance::results::final_results;
-use crate::instance::{Instance, PlatformDatabase, SendChecked};
+use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked};
 use crate::support::{published_on, rank_by_scores};
 
 /// How many of the attempts of [`rank_by_scores`], from the first, the kernel
@@ -69,7 +71,9 @@ async fn description(Path((_, version)): Path<(String, u32)>) -> Json<Value> {
 
 /// A closed examination of two released entries, which the kernel scores again.
 struct Rescored {
-    _kernel: LocalServer,
+    /// The kernel, once it is served at `address`.
+    kernel: Option<LocalServer>,
+    address: SocketAddr,
     /// What the kernel has rescored: at first the attempt of the first entry.
     attempts: RescoredAttempts,
     instance: Instance,
@@ -83,30 +87,25 @@ struct Rescored {
 
 impl Rescored {
     async fn begun() -> Self {
-        let attempts = RescoredAttempts::new(1.into());
-        let kernel = Router::new()
-            .route("/v1/deliveries/{delivery}/results", get(results))
-            .route("/v1/attempts/{attempt}/result", get(result))
-            .route(
-                "/v1/attempts/{attempt}/result/answers",
-                get(async || Json(json!({ "answers": [] }))),
-            )
-            .route(
-                "/v1/content/{test}/versions/{version}/description",
-                get(description),
-            )
-            .with_state(Arc::clone(&attempts));
-        let kernel = LocalServer::start(std::future::ready(kernel)).await;
+        let mut begun = Self::without_its_kernel().await;
+        begun.serve_the_kernel().await;
+        begun
+    }
+
+    /// As [`Self::begun`], while the kernel accepts no connection.
+    async fn without_its_kernel() -> Self {
+        let address = free_address();
         let database = PlatformDatabase::create().await;
-        let instance = Instance::on_with_test_clock(database, kernel.url().as_str()).await;
+        let instance = Instance::on_with_test_clock(database, &format!("http://{address}")).await;
         let (instance, organization, examination, entries) = published_on(instance, 2).await;
         rank_by_scores(&instance.database.pool, &entries, &[4.0, 2.0]).await;
         let session = instance
             .staff_session(organization, "ani@example.org", &[Role::Administrator])
             .await;
         let begun = Self {
-            _kernel: kernel,
-            attempts,
+            kernel: None,
+            address,
+            attempts: RescoredAttempts::new(1.into()),
             instance,
             organization,
             examination,
@@ -122,6 +121,25 @@ impl Rescored {
             )
             .await;
         begun
+    }
+
+    /// Has the kernel accept connections.
+    async fn serve_the_kernel(&mut self) {
+        let kernel = Router::new()
+            .route("/v1/deliveries/{delivery}/results", get(results))
+            .route("/v1/attempts/{attempt}/result", get(result))
+            .route(
+                "/v1/attempts/{attempt}/result/answers",
+                get(async || Json(json!({ "answers": [] }))),
+            )
+            .route(
+                "/v1/content/{test}/versions/{version}/description",
+                get(description),
+            )
+            .with_state(Arc::clone(&self.attempts));
+        let listener = TcpListener::bind(self.address).await.expect("its address");
+        let kernel = LocalServer::serve(listener, std::future::ready(kernel)).await;
+        self.kernel = Some(kernel.expect("the kernel is served"));
     }
 
     /// Changes what the database holds by `statement`.
@@ -182,6 +200,18 @@ impl Rescored {
     async fn end(&self) {
         self.change("UPDATE examinations SET scored_test_version = 2, rescorings_ended = 1")
             .await;
+    }
+
+    /// The answer to the administrator, who asks for the rescoring under the
+    /// idempotency key `key`.
+    async fn rescore(&self, key: &str) -> Answer {
+        let path = format!("/v1/examinations/{}/rescoring", self.examination);
+        self.instance
+            .with_session(Method::POST, &path, &self.session)
+            .header("idempotency-key", key)
+            .json(&json!({ "test_version": 2 }))
+            .send_checked()
+            .await
     }
 
     /// Computes the ranks, as a minute from now.
@@ -337,4 +367,36 @@ async fn no_rank_is_returned_while_a_rescoring_goes_on_and_a_candidate_reads_tha
             (&json!(1), &json!(false))
         );
     }
+}
+
+/// platform/api-conventions#Kernel that accepts no connection
+#[tokio::test]
+async fn each_entry_keeps_its_rank_when_a_rescoring_never_reaches_the_kernel() {
+    let mut rescored = Rescored::without_its_kernel().await;
+    rescored.rank().await;
+
+    let refused = rescored.rescore("corrected").await;
+    rescored.serve_the_kernel().await;
+
+    let refusal = refused.json_with(StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(refusal["code"], "kernel_unavailable");
+    assert_eq!(rescored.ranks().await, [json!(1), json!(2)]);
+}
+
+/// The kernel is served without its rescorings, whose answer therefore does
+/// not say what came of the request, and is gone when that is repeated.
+#[tokio::test]
+async fn no_entry_has_a_rank_once_a_rescoring_may_have_reached_the_kernel() {
+    let mut rescored = Rescored::begun().await;
+    rescored.rank().await;
+
+    let failed = rescored.rescore("corrected").await;
+    rescored.kernel = None;
+    let repeated = rescored.rescore("corrected").await;
+    rescored.serve_the_kernel().await;
+
+    for refused in [failed, repeated] {
+        assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+    assert_eq!(rescored.ranks().await, [Value::Null, Value::Null]);
 }

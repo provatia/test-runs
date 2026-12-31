@@ -6,6 +6,8 @@
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
+use crate::annulment::{annulled, item_at};
+use crate::rescoring::reader;
 use crate::results::supply;
 use crate::support::documents::{
     ESSAY, ITEM_TYPE, QTI, TEST_TYPE, first_asking_nothing, item_of, item_ref, notes, package,
@@ -255,6 +257,43 @@ async fn a_review_says_whether_the_answer_is_right_where_it_shows_the_right_one(
         let review = attempt.review().await;
         assert_eq!(items(&review)[0]["correct"], is_right, "{review}");
     }
+}
+
+/// kernel/review#Annulled question
+#[tokio::test]
+async fn a_review_names_an_annulled_item_without_its_correct_response_or_feedback() {
+    let planets = planets(false).replace(
+        r#"base-type="float"/>"#,
+        r#"base-type="float" normal-maximum="1"/>"#,
+    );
+    let control = r#"show-solution="true" show-feedback="true""#;
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (TEST_TYPE, "test.xml".to_owned(), reviewed_test(control)),
+        (ITEM_TYPE, "items/planets.xml".to_owned(), planets),
+    ]))
+    .await;
+    answer_and_end(&attempt, &["ChoiceA"]).await;
+    attempt.set_review_policy("responses_and_solutions").await;
+    let review = attempt.review().await;
+    let item = &items(&review)[0];
+    assert_eq!(item["annulled"], false, "{item}");
+    assert!(markup(item).contains(WRONG), "{item}");
+    let reader = reader(&attempt).await;
+    let item = item_at(&attempt, &reader, "I1").await;
+    annulled(&attempt, &reader, &item, 1).await;
+
+    let review = attempt.review().await;
+    let item = &items(&review)[0];
+    assert_eq!(item["annulled"], true, "{item}");
+    assert_eq!(
+        (&item["responses"], &item["outcomes"]["SCORE"]),
+        (&choice("ChoiceA"), &float(1.0))
+    );
+    assert_eq!(item.get("correct_responses"), None, "{item}");
+    assert!(!markup(item).contains(WRONG), "{item}");
+    attempt.set_review_policy("responses").await;
+    let review = attempt.review().await;
+    assert_eq!(items(&review)[0].get("annulled"), None, "{review}");
 }
 
 /// kernel/review#Review of responses only

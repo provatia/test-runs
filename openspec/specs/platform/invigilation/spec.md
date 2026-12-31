@@ -41,7 +41,7 @@ Where an examination states `ends_at`, an observation SHALL give no attempt, non
 - **THEN** the most time left in an attempt is theirs
 
 ### Requirement: Observed entries found and counted
-An observation SHALL be read a page at a time, filterable by room, by the start of a candidate's name or reference, and by where an entry stands: `waiting` for admission; admitted with an attempt `suspended`, `awaiting_engine`, a CAT engine that fails, or `writing`; `not_started`; `absent`, `refused`, `completed`, or `withdrawn`. The assessment platform SHALL count the entries that stand each way, with the most time left in an attempt in progress and the timed units active in the open attempts.
+An observation SHALL be read a page at a time, filterable by room, by the start of a candidate's name or reference, and by where an entry stands: `waiting`; admitted with an attempt `suspended`, `cut_off`, `awaiting_engine`, a CAT engine that fails, or `writing`; `not_started`; `absent`, `refused`, `completed`, or `withdrawn`. The assessment platform SHALL count the entries that stand each way, with the most time left in an attempt in progress and the timed units active in the open attempts.
 
 #### Scenario: Those who stand one way
 - **WHEN** an invigilator observes the entries that stand `suspended` of an examination in which 28 attempts are in progress, 1 is suspended in the kernel, and 1 entry waits
@@ -59,8 +59,15 @@ An observation SHALL be read a page at a time, filterable by room, by the start 
 - **WHEN** an invigilator observes the entries whose candidate's name or reference starts with `2027-0043` in an examination of the references `2027-0042`, `2027-0043`, and `2027-0044`
 - **THEN** the entry of `2027-0043` alone is returned
 
+### Requirement: Candidate who is cut off
+An admitted entry whose attempt is in progress SHALL stand `cut_off`, and neither `writing` nor `awaiting_engine`, once the kernel has heard nothing of its candidate for more than 90 seconds (`specs/kernel/attempts` "Attempt that is not heard of"), until at most 22 seconds after their next request. An observation SHALL give since when.
+
+#### Scenario: Network gone in the middle of an examination
+- **WHEN** the last request of one of two candidates comes at 09:12:00, and the page of the other asks at least each 55 seconds
+- **THEN** from 09:13:32 at the latest until their next request the first stands `cut_off` since 09:12:00, the other `writing`, and the counts are 1 cut off and 1 writing
+
 ### Requirement: Candidates still to come
-The counts of an observation SHALL say how many of the absent are still to come: those whose access code is accepted as they are counted, by the hours of their room where it has its own. They SHALL say in the same way how many of the completed may start a further attempt.
+The counts of an observation SHALL say how many of the absent are still to come: those whose access code is accepted as they are counted, by the hours of their room where it has its own. They SHALL say in the same way how many of the completed may start a further attempt. They SHALL say too how many of the waiting have an attempt open.
 
 #### Scenario: Rooms one after the other
 - **WHEN** an examination that is open for 4 hours has 1 absent entry in "Lab 2", whose hours are the first, 2 in "Lab 3", whose hours are the second, and 1 in "Lab 4", which has none of its own
@@ -69,6 +76,10 @@ The counts of an observation SHALL say how many of the absent are still to come:
 #### Scenario: Second attempt left
 - **WHEN** an examination that allows 2 attempts and is open for 4 hours has 3 completed entries, of which one has made 1 attempt, one 2, and one an attempt that an invigilator terminated
 - **THEN** 1 may start again, and none once the 4 hours are over
+
+#### Scenario: Attempt open at another computer
+- **WHEN** of 3 candidates one writes, one, whose attempt is open, waits at another computer, and one waits who has made none
+- **THEN** 1 writes and 2 wait, of whom 1 has an attempt open
 
 ### Requirement: Breaks observed
 An observation SHALL give an entry whose attempt is on a candidate's break as `on_break`, apart from those that stand `suspended`, with the time the break started and, where breaks are limited, the time left of them, and SHALL be filterable by it and count it. It SHALL give no other support of the candidate's PNP document.
@@ -100,11 +111,15 @@ A request with `invigilation:write` SHALL suspend every attempt in progress of a
 - **THEN** the 2 attempts of "Lab 2" are suspended and then in progress again, and the 2 of "Lab 3" stay in progress throughout
 
 ### Requirement: Examination suspended until it is resumed
-An examination whose every attempt a request suspended, bound to no room, SHALL stay suspended until one resumes every attempt, also once each was resumed by itself or with its room, and SHALL start no attempt until then (`specs/platform/admission` "Start refused"). The counts of its observation SHALL say so.
+An examination whose every attempt a request suspended, bound to no room, SHALL stay suspended until one resumes every attempt, also once each was resumed by itself or with its room, and SHALL start no attempt until then (`specs/platform/admission` "Start refused"). The counts of its observation SHALL say so, and the audit trail SHALL hold who suspended and who resumed it, also while nobody writes.
 
 #### Scenario: Everyone resumed one by one
 - **WHEN** an invigilator suspends an examination in which one candidate writes and another is admitted and has not started, and resumes the attempt of the first by itself
 - **THEN** the counts are 0 suspended and say that the examination is suspended, and the second starts only once the invigilator has resumed the examination
+
+#### Scenario: Suspended before anybody started
+- **WHEN** an invigilator suspends an examination that nobody has started, suspends it again, and resumes it
+- **THEN** the audit trail holds one `examination.suspend` and one `examination.resume` of it, each by the invigilator
 
 ### Requirement: Attempt started in a suspension
 An attempt whose start the kernel makes while every attempt of its examination is suspended SHALL be suspended with them, and its candidate SHALL receive no candidate session token until the kernel has suspended it. Where the kernel cannot be reached, the assessment platform SHALL ask for the suspension again, as background work and at the candidate's next request, until the examination is resumed.
@@ -190,6 +205,10 @@ Where the kernel's answer to a suspension, a resumption, a grant of time, or a t
 - **WHEN** the kernel suspends an attempt for an invigilator, its answer is lost, and the invigilator resumes the attempt a minute later
 - **THEN** within 3 minutes the audit trail holds the suspension, with the invigilator as its actor, and the report lists it before the resumption
 
+#### Scenario: Suspended by one of two whose answers are lost
+- **WHEN** two invigilators ask, a second apart, to suspend one attempt, both read a failure, and the kernel received the first alone
+- **THEN** within 3 minutes the audit trail holds one suspension, with the first invigilator as its actor
+
 #### Scenario: Termination that never reached the kernel
 - **WHEN** the termination that an invigilator asks for never reaches the kernel, and the examination closes a minute later, which completes the attempt
 - **THEN** the report lists no termination, and the attempt has a rank
@@ -268,6 +287,10 @@ The assessment platform SHALL return to a request with `invigilation:read`, for 
 - **WHEN** an entry was admitted at 08:02, suspended at 09:10, resumed at 09:25, readmitted on a second computer at 09:40, and completed at 10:30, with an incident at 09:38
 - **THEN** its record lists those events in that order, each with its time and its actor, between the item views and saved responses of the attempt
 
+#### Scenario: Act of another client of the kernel
+- **WHEN** another client of the kernel suspends and resumes an attempt with the credential of the assessment platform, and an invigilator does so after it
+- **THEN** the record names the invigilator for the second suspension and resumption alone, and `assessment_platform` for the first
+
 #### Scenario: Record after the events are deleted
 - **WHEN** an entry's access code was accepted 91 days ago, and the event log no longer holds the event
 - **THEN** the entry's record still lists it, with its time and its actor
@@ -333,6 +356,13 @@ The record of an entry and the report of an examination SHALL list each break wi
 #### Scenario: Two breaks in the report
 - **WHEN** an examination is closed in which a candidate took a break from 09:40 to 09:45 that they ended, and one from 10:10 to 10:15 that the limit ended
 - **THEN** its report lists both with those times, the first ended by the candidate and the second by the limit
+
+### Requirement: Cut off in the record and the report
+The record of an entry SHALL give, with their return or with the suspension or the completion that came first, since when nothing had been heard of a candidate who was cut off. The report of an examination SHALL list each such time with its beginning and its end. It SHALL be no incident.
+
+#### Scenario: Cut off in the record and the report
+- **WHEN** nothing is heard of a candidate from 09:12 to 09:21, and the examination is closed later
+- **THEN** the record of the entry gives their return at 09:21 with nothing heard since 09:12, the report lists the time from 09:12 to 09:21, and the examination has no incident
 
 ### Requirement: Breaks kept from readers of results
 No result, export of results, rank, score board, or score report of the assessment platform SHALL say that a candidate was granted or took a break.

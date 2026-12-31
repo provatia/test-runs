@@ -104,7 +104,7 @@ On creating a delivery, the kernel SHALL compare the item pool the engine report
 - **THEN** the kernel refuses the delivery and identifies the item
 
 ### Requirement: CAT engine targets are restricted
-Unless the operator has configured the kernel to allow insecure and internal engine addresses, the kernel SHALL refuse an engine or token endpoint URL that does not use HTTPS or that resolves to an address the IANA IPv4 and IPv6 Special-Purpose Address Registries mark not globally reachable, or a multicast address. It SHALL resolve and check both URLs' hosts before sending any request of a call, the token request included, and SHALL follow no redirect, which could lead to an address it refuses.
+Unless the operator has configured the kernel to allow insecure and internal engine addresses, the kernel SHALL refuse an engine or token endpoint URL that does not use HTTPS or that resolves to an address the IANA IPv4 and IPv6 Special-Purpose Address Registries mark not globally reachable, or a multicast address. It SHALL resolve and check both URLs' hosts before sending any request of a call, the token request included.
 
 #### Scenario: Engine on an internal address
 - **WHEN** a test's engine reference resolves to the private network address `10.0.0.5`
@@ -118,13 +118,20 @@ Unless the operator has configured the kernel to allow insecure and internal eng
 - **WHEN** a test's engine reference resolves to `198.18.0.10`, of the benchmarking block the IPv4 registry marks not globally reachable
 - **THEN** the kernel refuses the delivery without sending a request
 
+#### Scenario: Engine without HTTPS
+- **WHEN** a test's engine reference uses the `http` scheme and the operator has not allowed it
+- **THEN** the kernel refuses the delivery
+
+### Requirement: No way around the checked address of a CAT engine
+The kernel SHALL follow no redirect of an engine or token endpoint, and use no proxy that its environment names, since either could lead a call to an address that the kernel has not checked.
+
 #### Scenario: Token endpoint that redirects
 - **WHEN** the token endpoint of a test's engine answers the token request with a redirect
 - **THEN** the kernel refuses the delivery and sends no request to where the redirect leads
 
-#### Scenario: Engine without HTTPS
-- **WHEN** a test's engine reference uses the `http` scheme and the operator has not allowed it
-- **THEN** the kernel refuses the delivery
+#### Scenario: Proxy in the environment
+- **WHEN** the environment of the kernel names a proxy in `HTTP_PROXY`, and a client creates a delivery whose engine the kernel reaches over HTTP
+- **THEN** the kernel calls the engine itself, and the proxy receives nothing
 
 ### Requirement: CAT engine URLs
 In every configuration the kernel SHALL refuse an engine or token endpoint URL whose scheme is neither HTTPS nor HTTP, or that carries a user name or password, which a log of the URL would show.
@@ -297,7 +304,7 @@ The kernel SHALL call the CAT engine's End Session endpoint when an engine sessi
 - **THEN** the kernel sends the last report of the section, and then calls End Session for that attempt's engine session
 
 ### Requirement: Ending engine sections
-The kernel SHALL call the CAT engine's End Section endpoint once for each adaptive section of a delivery: when the delivery is closed, has no open attempt left, and owes no engine a last report, or when it is deleted, whichever comes first.
+The kernel SHALL call the CAT engine's End Section endpoint once for each adaptive section of a delivery: when the delivery is closed, has no open attempt left, and owes no engine a last report, or when it is deleted, whichever comes first. The deletion of a tenant ("Tenant deletion" in `specs/kernel/access`) SHALL call none for its deliveries, and SHALL drop the calls to engines not yet sent.
 
 #### Scenario: Delivery closed
 - **WHEN** a delivery with an adaptive section is closed and its last open attempt completes
@@ -314,6 +321,10 @@ The kernel SHALL call the CAT engine's End Section endpoint once for each adapti
 #### Scenario: Closed delivery deleted
 - **WHEN** a delivery with an adaptive section is closed, its last open attempt completes, and the delivery is then deleted
 - **THEN** the kernel calls End Section for that section once
+
+#### Scenario: Tenant with an adaptive delivery deleted
+- **WHEN** the operator deletes a tenant with an open delivery of an adaptive section, and the command says that what is open is deleted too
+- **THEN** the kernel calls no End Section for that section
 
 ### Requirement: Failed ending calls
 When an End Session or End Section call fails, the kernel SHALL send it again with the waits of "Engine failures" until it succeeds or the retry period of "Engine that does not recover" has passed, and SHALL then log an `error` naming the call, the engine, what failed, the delivery, and the engine's identifiers of the section and any session it was to end. A call whose credentials do not open under the kernel's key fails so too. A failed ending call SHALL change no attempt, result, or delivery.

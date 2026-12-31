@@ -444,8 +444,8 @@ export class CandidateClient {
   }
 
   /**
-   * Moves the candidate, and answers with the item moved to, presented, or,
-   * for a move out of the last test part, the attempt, completed.
+   * Moves the candidate, and answers with the item moved to, presented, or
+   * with the attempt, completed or awaiting a test part or a stage.
    */
   move(move: MoveCandidate, options?: RequestOptions): Promise<MoveOutcome> {
     return this.#send(
@@ -510,8 +510,9 @@ export class CandidateClient {
 
   /**
    * What the candidate may see of the completed attempt: the test feedback
-   * shown at its end, and the items the delivery's review policy and each
-   * item's session control let the candidate review.
+   * shown at its end, and the items the review policy, the attempt's own or
+   * else its delivery's, and each item's session control let the candidate
+   * review.
    */
   review(options?: RequestOptions): Promise<AttemptReview> {
     return this.#send({ method: "GET", path: "/review" }, options);

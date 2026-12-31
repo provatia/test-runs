@@ -12,7 +12,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Router, middleware};
 use provatia_api::{cors, refuse_invalid_query, refuse_method};
-use provatia_service::transactions::end_silent;
+use provatia_service::transactions::{end_silent, spread_repeats};
 use provatia_service::{headers, telemetry};
 use utoipa::openapi::OpenApi as Description;
 use utoipa::openapi::security::{Http, HttpAuthScheme, SecurityScheme};
@@ -21,7 +21,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::api::problem::{ApiError, Problem};
-use crate::attempts::candidate::authentication::CANDIDATE_SESSION_TOKEN_SCHEME;
+use crate::attempts::candidate::authentication::{CANDIDATE_SESSION_TOKEN_SCHEME, note_refused};
 use crate::id::FileId;
 use crate::instance::Instance;
 use crate::tenancy::authentication::API_CREDENTIAL_SCHEME;
@@ -46,6 +46,10 @@ pub fn router(instance: Instance) -> Router {
             ))
         })
         .layer(middleware::from_fn(refuse_method::<ApiError>))
+        .layer(middleware::from_fn_with_state(
+            instance.clone(),
+            note_refused,
+        ))
         .with_state(instance);
     headers::with_answer_headers(router)
 }
@@ -223,6 +227,7 @@ fn candidate_endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::candidate::review::review))
         .routes(routes!(attempts::candidate::following::state))
         .route_layer(middleware::from_fn(end_silence))
+        .route_layer(middleware::from_fn(spread_repeats))
         .route_layer(middleware::from_fn(refuse_invalid_query::<ApiError>))
         // A candidate endpoint may take a JSON body, and the hashes of Safe
         // Exam Browser a page read.

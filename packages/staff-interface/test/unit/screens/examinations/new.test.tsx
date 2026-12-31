@@ -460,6 +460,63 @@ test.each([
   },
 );
 
+/** platform/staff-interface/examinations#Hour and a half entered as 1.5 */
+test.for(["1.5", "0", "", "99999999999999"])(
+  "an examination open for the minutes '%s' is not created, until others are entered",
+  async (entered) => {
+    const { host, sent, tick, create } = await forGroups("Mars");
+    await tick("Class A");
+    const field = page.getByRole("spinbutton", { name: WORDS.anotherLength });
+    await userEvent.click(blankOf(host, 4));
+    await userEvent.fill(field, entered);
+    await userEvent.click(page.getByRole("heading", { level: 1 }));
+    await userEvent.click(buttonOf(host, WORDS.submitCreate));
+
+    expect(document.activeElement).toBe(field.element());
+    expect(field.element()).toHaveProperty("value", entered);
+    await expect
+      .element(field)
+      .toHaveAccessibleDescription(WORDS.anotherLengthRule(525_600));
+    expect(sent).toEqual([]);
+
+    await userEvent.fill(field, "90");
+    await expect.element(field).not.toHaveAccessibleDescription();
+    await create();
+    const [, body] = sent[0] as [string, Record<string, string>];
+    expect(
+      Date.parse(body["closes_at"] ?? "") - Date.parse(body["opens_at"] ?? ""),
+    ).toBe(90 * 60_000);
+  },
+);
+
+test("a length or a last day that is chosen takes the place of minutes that do not count", async () => {
+  const { host, tick } = await forGroups("Mars");
+  await tick("Class A");
+  const field = page.getByRole("spinbutton", { name: WORDS.anotherLength });
+  const blank = blankOf(host, 4);
+  await userEvent.click(blank);
+  const usual = Number((field.element() as HTMLInputElement).value);
+  await userEvent.fill(field, "1.5");
+  // The one that counted all along.
+  const chosen = host.querySelector(":popover-open [aria-current]");
+  await userEvent.click(chosen ?? host);
+  await userEvent.click(blank);
+  await expect.element(field).toHaveValue(usual);
+
+  await userEvent.fill(field, "1.5");
+  const year = page.getByRole("textbox", { name: ENGLISH.time.parts.year });
+  await userEvent.fill(
+    year,
+    String(Number((year.element() as HTMLInputElement).value) + 1),
+  );
+  await userEvent.click(page.getByRole("heading", { level: 1 }));
+  await userEvent.click(blank);
+  await expect.element(field).not.toHaveAccessibleDescription();
+  expect(Number((field.element() as HTMLInputElement).value)).toBeGreaterThan(
+    usual,
+  );
+});
+
 /** platform/staff-interface/examinations#Try-out for two classes */
 test("an examination is created for two groups, which its title names, and each is entered", async () => {
   const { sent, tick, chosen, create } = await forGroups("Mars");

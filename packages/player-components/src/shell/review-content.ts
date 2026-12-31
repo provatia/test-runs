@@ -236,6 +236,7 @@ function itemShown(
           ${progress.question({ first: number, last: reviewed.last_number ?? number })}
         </h2>
         ${isAwaited ? html`<p part="reason">${strings.awaitsMark}</p>` : nothing}
+        ${reviewed.annulled === true ? html`<p part="reason">${strings.annulled}</p>` : nothing}
         ${
           scored === undefined
             ? nothing

@@ -10,7 +10,7 @@ mod messages;
 pub use client::{
     ANY_TAG, AttemptEnd, AttemptQuery, Choice, ChosenItem, Client, ContentQuery, DeliveryQuery,
     Download, EarlierTokens, Event, EventPage, EventQuery, EventResource, EventState, EventWait,
-    HeldFile, HttpClient, QtiValue, ResultQuery, Tagged, TestQuery,
+    HeldFile, HttpClient, QtiValue, ResultQuery, Silence, Tagged, TestQuery,
 };
 pub use connection::{ApiCredential, ApiCredentialError, KernelUrl, KernelUrlError};
 pub use error::{Problem, RequestError};

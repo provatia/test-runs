@@ -1,6 +1,7 @@
 //! The record of an entry, from the assessment platform's events and
 //! incidents and the kernel's activity trail.
 
+use provatia_kernel_client::AttemptId;
 use provatia_platform::access::Role;
 use provatia_platform::{expiry, organizations};
 use reqwest::{Method, StatusCode};
@@ -139,6 +140,45 @@ async fn the_record_of_an_entry_tells_what_happened_in_order_with_who_did_it() {
     }) {
         assert_eq!(named["attempt"], attempt, "{named}");
     }
+}
+
+/// Both use the one credential of the assessment platform.
+///
+/// platform/invigilation#Act of another client of the kernel
+#[tokio::test]
+async fn the_record_of_an_entry_names_nobody_for_what_another_client_of_the_kernel_did() {
+    let published = Published::of_package(&timed_package(1..=1, 3_000), 1).await;
+    let entry = published.entry();
+    let entry_token = published.started(entry).await;
+    let (_, attempt) = taken_attempt(&published, &entry_token).await;
+    let attempt = AttemptId::from(attempt);
+    let (kernel, instance) = (&published.kernel, &published.instance);
+    let suspended = kernel.suspend_attempt(&attempt, None, "elsewhere-1").await;
+    suspended.expect("another client suspends the attempt");
+    let resumed = kernel.resume_attempt(&attempt, "elsewhere-2").await;
+    resumed.expect("another client resumes it");
+    for act in ["suspension", "resumption"] {
+        let done = published.act(&format!("entries/{entry}/{act}")).await;
+        assert_eq!(done.status(), StatusCode::OK, "{}", done.text());
+    }
+
+    let path = format!(
+        "/v1/examinations/{}/entries/{entry}/record",
+        published.examination
+    );
+    let record = instance.read(&path, &published.session).await;
+
+    let by: Vec<&Value> = (record["happenings"].as_array().expect("the record").iter())
+        .filter(|happening| {
+            ["suspended", "resumed"]
+                .map(Value::from)
+                .contains(&happening["type"])
+        })
+        .map(|happening| &happening["actor"])
+        .collect();
+    let staff = &instance.read("/v1/me", &published.session).await["id"];
+    let nobody = &json!("assessment_platform");
+    assert_eq!(by, [nobody, nobody, staff, staff]);
 }
 
 /// platform/invigilation#Record after the events are deleted

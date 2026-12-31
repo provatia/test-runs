@@ -35,10 +35,10 @@ use crate::organizations::{self, CredentialError};
 use crate::queue::Kind;
 
 /// How long after a request of the assessment platform began no request to
-/// the kernel it made is still at work: more than the 30 seconds
-/// [`HttpClient::REQUEST_TIMEOUT`] bounds each, with time for the kernel to
-/// finish one whose answer was given up. What such a request may still
-/// create is looked for again after it. Chosen, not measured.
+/// the kernel it made is still at work: more than the minute each takes at
+/// most with its repeats, with time for the kernel to finish one whose answer
+/// was given up. What such a request may still create is looked for again
+/// after it. Chosen, not measured.
 pub(crate) const SETTLING_TIME: time::Duration = time::Duration::minutes(2);
 
 /// The requests to the kernel one request or piece of work makes at once,
@@ -84,7 +84,8 @@ impl Kernel {
     pub fn new(url: KernelUrl, keys: SealingKeys) -> Self {
         Self {
             url,
-            // `specs/platform/api-conventions` "Kernel failures".
+            // `specs/platform/api-conventions` "Requests the kernel is too
+            // busy for" and "Kernel's answer lost on its way".
             http: HttpClient::new().repeating(),
             keys,
         }

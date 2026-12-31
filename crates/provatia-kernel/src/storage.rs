@@ -21,11 +21,13 @@
 
 use std::ops::Range;
 use std::path::PathBuf;
+use std::pin::pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use std::{fmt, fs, io};
 
 use axum::body::{Body, Bytes};
+use futures_util::stream::{self, BoxStream};
 use futures_util::{Stream, StreamExt, TryStreamExt};
 use object_store::aws::{AmazonS3, AmazonS3Builder};
 use object_store::local::LocalFileSystem;
@@ -48,8 +50,8 @@ use crate::id::{AttemptId, FileId, TenantId};
 /// since it begins to fill the next once that is stored.
 pub(crate) const UPLOAD_PART_BYTES: usize = 5 * 1024 * 1024;
 /// The longest a request to an S3-compatible service takes to connect, and a
-/// read, a removal, or the beginning of an upload to be answered: as long as
-/// a request waits for a connection to a database.
+/// read, a listing, a removal, or the beginning of an upload to be answered: as
+/// long as a request waits for a connection to a database.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 /// The longest an S3-compatible service takes to store an asset or a part of
 /// one, to copy one, or to send one that the kernel holds whole: 2 minutes, in
@@ -489,7 +491,7 @@ impl Storage {
     ) -> impl Stream<Item = Result<Written, object_store::Error>> + use<> {
         let prefix = tenant_path(tenant);
         let before = before.unix_timestamp_nanos() / 1000;
-        self.store.list(Some(&prefix)).filter_map(move |listed| {
+        each_within(ANSWER_TIMEOUT, self.store.list(Some(&prefix))).filter_map(move |listed| {
             let written = match listed {
                 Ok(meta) => written(&prefix, before, meta).map(Ok),
                 // An object removed since it was listed was written by
@@ -507,7 +509,7 @@ impl Storage {
     ///
     /// Returns the object store's error.
     pub(crate) async fn remove(&self, written: &Written) -> Result<(), object_store::Error> {
-        match self.store.delete(&written.path).await {
+        match within(ANSWER_TIMEOUT, self.store.delete(&written.path)).await {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
             Err(error) => Err(error),
         }
@@ -532,7 +534,8 @@ impl Storage {
             .list(Some(&prefix))
             .map_ok(|object| object.location)
             .boxed();
-        let mut deleted = self.store.delete_stream(objects);
+        let deleted = each_within(ANSWER_TIMEOUT, self.store.delete_stream(objects));
+        let mut deleted = pin!(deleted);
         let mut objects = 0;
         while let Some(object) = deleted.next().await {
             match object {
@@ -767,6 +770,19 @@ async fn within<T>(
                 source: silent.into(),
             })
         })
+}
+
+/// The items of `asked` of the object store, with the error of [`within`]
+/// where the next has not come within `limit`.
+fn each_within<T>(
+    limit: Duration,
+    asked: BoxStream<'static, Result<T, object_store::Error>>,
+) -> impl Stream<Item = Result<T, object_store::Error>> {
+    stream::unfold(asked, move |mut asked| async move {
+        let next = async { asked.next().await.transpose() };
+        let next = within(limit, next).await.transpose()?;
+        Some((next, asked))
+    })
 }
 
 /// The client of `bucket`.
@@ -1023,5 +1039,46 @@ mod tests {
         assert_eq!(failed_after(read).await, limit);
         let removed = storage.discard(&staged);
         assert_eq!(failed_after(removed).await, ANSWER_TIMEOUT);
+    }
+
+    /// kernel/operations#Collection while the object store is silent
+    #[tokio::test(start_paused = true)]
+    async fn a_listing_or_a_removal_that_a_silent_store_leaves_is_given_up_after_10_seconds() {
+        let tenant = TenantId::generate();
+        let hour = Duration::from_mins(60);
+        let to_list = ThrottleConfig {
+            wait_list_per_call: hour,
+            ..ThrottleConfig::default()
+        };
+        let to_remove = ThrottleConfig {
+            wait_delete_per_call: hour,
+            ..ThrottleConfig::default()
+        };
+        let silent = async |silence| {
+            let held = InMemory::new();
+            let object = object_path(tenant, &AssetObject::new(vec![1]));
+            let stored = held.put(&object, Bytes::from_static(b"<svg/>").into());
+            stored.await.expect("an object");
+            Storage {
+                store: Arc::new(ThrottledStore::new(held, silence)),
+                directory: None,
+            }
+        };
+        #[expect(clippy::disallowed_methods, reason = "the store wrote by this clock")]
+        let later = OffsetDateTime::now_utc() + hour;
+        let first = async |storage: &Storage| {
+            let mut written = pin!(storage.written_before(tenant, later));
+            written.next().await.expect("an object is there")
+        };
+        let limit = Duration::from_secs(10);
+
+        assert_eq!(failed_after(first(&silent(to_list).await)).await, limit);
+        for silence in [to_list, to_remove] {
+            let storage = silent(silence).await;
+            assert_eq!(failed_after(storage.delete_tenant(tenant)).await, limit);
+        }
+        let storage = silent(to_remove).await;
+        let written = first(&storage).await.expect("the store lists it");
+        assert_eq!(failed_after(storage.remove(&written)).await, limit);
     }
 }

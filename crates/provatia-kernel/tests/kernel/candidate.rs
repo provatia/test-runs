@@ -4,21 +4,25 @@
 use std::time::Duration;
 
 use axum::body::Bytes;
+use futures_util::future::join_all;
 use opentelemetry_proto::tonic::collector::metrics::v1::ExportMetricsServiceRequest;
 use opentelemetry_proto::tonic::metrics::v1::metric::Data;
 use opentelemetry_proto::tonic::metrics::v1::number_data_point::Value as Number;
 use prost::Message;
+use provatia_kernel::configuration::DATABASE_POOL_SIZE;
 use provatia_qti::{AssessmentItem, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{ItemContent, ItemSession};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use tokio::time::sleep;
 
 use crate::support::documents::{
     ITEM_TYPE, STIMULUS_TYPE, TEST_TYPE, first_asking_nothing, gaps_filled, item, item_ref, notes,
     package, section, section_ref, stimulus, templated_item, test, timed_planets,
 };
 use crate::support::{
-    CandidateAttempt, ORIGIN, ObservedKernel, SCOPES, Tenant, attempt_uuid, choice, image_source,
+    CandidateAttempt, ORIGIN, ObservedKernel, SCOPES, Tenant, TenantClient, attempt_uuid, choice,
+    image_source,
 };
 
 /// The counter of the test contents an instance builds, each with the
@@ -1218,4 +1222,47 @@ async fn a_move_stated_from_a_position_no_longer_current_is_refused() {
         (StatusCode::CONFLICT, json!("item_not_open"))
     );
     assert_eq!(attempt_state(&attempt).await, before);
+}
+
+/// kernel/candidate-session#Instance asked for more than it serves
+#[tokio::test]
+async fn a_candidate_refused_while_a_line_stands_is_asked_to_come_again_much_later() {
+    let attempt = CandidateAttempt::start().await;
+    let tenant = &attempt.tenant;
+    let server = tenant
+        .installation()
+        .serve_with(&[(DATABASE_POOL_SIZE, "1")])
+        .await;
+    let client = TenantClient::new(server.url(), tenant.client.credential().to_owned()).await;
+    let attempt = attempt.through(&client);
+    // Whoever has the one connection waits for the attempt, and everybody else
+    // for the connection.
+    let database = tenant.database();
+    let mut held = database.begin().await.expect("a transaction begins");
+    sqlx::query("SELECT FROM attempts FOR UPDATE")
+        .execute(&mut *held)
+        .await
+        .expect("the attempt is locked");
+    let saves = [0, 1, 4, 7].map(|second| {
+        let attempt = &attempt;
+        async move {
+            sleep(Duration::from_secs(second)).await;
+            let save = format!("save-{second}");
+            attempt.save("I1", &save, 0, "ChoiceA").await
+        }
+    });
+    let path = format!("/v1/attempts/{}", attempt.id);
+    let reading = async {
+        sleep(Duration::from_secs(12)).await;
+        tokio::join!(attempt.item(), client.get(&path))
+    };
+    let (candidate, other) = tokio::select! {
+        _ = join_all(saves) => panic!("some still wait"),
+        refused = reading => refused,
+    };
+    let unavailable = StatusCode::SERVICE_UNAVAILABLE;
+    assert_eq!((candidate.status, other.status), (unavailable, unavailable));
+    let later: u32 = candidate.header("retry-after").parse().expect("seconds");
+    assert!((30..=60).contains(&later), "{later} s");
+    assert_eq!(other.header("retry-after"), "1");
 }

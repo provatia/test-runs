@@ -186,7 +186,7 @@ Every 401 SHALL carry in `WWW-Authenticate` a challenge whose realm names the cr
 - **THEN** the answer is 401 with the challenge `Cookie realm="staff_session"`, for which a browser opens no dialog
 
 ### Requirement: Wait after a 503
-Every 503 of an API SHALL carry a `Retry-After` (RFC 9110, section 10.2.3): 10 seconds where the request waited that long for a turn, such as one to read content or to check a password, and otherwise 1 second, since neither service can foresee when what failed it answers again.
+Every 503 of an API SHALL carry a `Retry-After` (RFC 9110, section 10.2.3): 10 seconds where the request waited that long for a turn, such as one to read content or to check a password, and otherwise, but in a crowd (`specs/kernel/candidate-session` "Wait of a crowd after a 503"), 1 second, since neither service can foresee when what failed it answers again.
 
 #### Scenario: Database too busy for a while
 - **WHEN** a request waits for a lock past the lock timeout

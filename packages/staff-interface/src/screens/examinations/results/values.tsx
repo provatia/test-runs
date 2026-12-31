@@ -85,28 +85,46 @@ export function inItsRange(
     : words.scoreToPass(measured, number.format(least));
 }
 
+/**
+ * `held` as `language` writes it, with each of its decimals, of which a score
+ * is shown 3 at most. The last of the 17 digits that a sum of decimals may
+ * leave are not its own.
+ */
+function inFull(held: number, language: Language): string {
+  return new Intl.NumberFormat(language, {
+    maximumFractionDigits: 20,
+  }).format(Number(held.toPrecision(15)));
+}
+
 /** The words for a truth value. */
 type Truth = Pick<ExaminationsStrings["results"], "no" | "yes">;
 
-/** The single value `held`, with a number as `language` writes it. */
-function shownSingle(held: unknown, language: Language, words: Truth): string {
+/** The single value `held`, with a number as `written` gives it. */
+function shownSingle(
+  held: unknown,
+  written: (held: number) => string,
+  words: Truth,
+): string {
   return typeof held === "number"
-    ? new Intl.NumberFormat(language).format(held)
+    ? written(held)
     : typeof held === "boolean"
       ? words[held ? "yes" : "no"]
       : textOf(held);
 }
 
-/** The values of `value` in one line, or `undefined` for NULL. */
+/** The values of the score `value` in one line, or `undefined` for NULL. */
 export function shownValue(
   value: QtiValue | undefined,
   language: Language,
   words: Truth,
 ): string | undefined {
   const singles = value === undefined ? [] : singlesOf(value);
+  const number = new Intl.NumberFormat(language);
   return singles.length === 0
     ? undefined
-    : singles.map((held) => shownSingle(held, language, words)).join(", ");
+    : singles
+        .map((held) => shownSingle(held, (one) => number.format(one), words))
+        .join(", ");
 }
 
 /**
@@ -121,7 +139,7 @@ export function shownText(
   const typed = members(base);
   const held = typed["string"] ?? typed["integer"] ?? typed["float"];
   return typeof held === "number"
-    ? new Intl.NumberFormat(language).format(held)
+    ? inFull(held, language)
     : typeof held === "string"
       ? held
       : undefined;
@@ -150,7 +168,9 @@ function Single({
       name={held.name}
     />
   ) : (
-    <span className="staff-written">{shownSingle(held, language, words)}</span>
+    <span className="staff-written">
+      {shownSingle(held, (number) => inFull(number, language), words)}
+    </span>
   );
 }
 

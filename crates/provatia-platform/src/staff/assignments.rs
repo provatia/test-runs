@@ -248,6 +248,8 @@ pub(crate) async fn insert_for_creator(
     let Some(creator) = bound_staff_member(transaction, actor).await? else {
         return Ok(None);
     };
+    // Two creations at once are counted one after the other.
+    super::lock(transaction, creator).await?;
     let held: i64 =
         sqlx::query_scalar("SELECT count(*) FROM staff_assignments WHERE staff_member_id = $1")
             .bind(creator)

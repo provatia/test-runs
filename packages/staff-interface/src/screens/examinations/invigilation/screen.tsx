@@ -11,11 +11,11 @@ import type {
   Intervened,
   ObservedEntry,
 } from "@provatia/platform-client";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { useEvery } from "../../../api/lists.ts";
 import { useLoaded } from "../../../api/loading.ts";
-import { useOperation } from "../../../api/operation.ts";
+import { type Operation, useOperation } from "../../../api/operation.ts";
 import { type Refusal, RefusalNotice } from "../../../api/refusal.tsx";
 import {
   type Act,
@@ -132,6 +132,9 @@ function Room({
   const language = useLanguage();
   const say = useToast();
   const everyone = useOperation();
+  const admissions = useOperation({ isOfRows: true });
+  /** Settles once every admission of several has. */
+  const admitted = useRef<Promise<unknown>>(Promise.resolve());
   const [left, setLeft] = useState(NOBODY);
   const [unchanged, setUnchanged] = useState(NOBODY);
   const { id } = examination;
@@ -145,10 +148,11 @@ function Room({
     isShowingPhotos:
       isOpen && arePhotosHeld && scopes.includes("admission:write"),
   };
-  const { counts, waiting, suspended, withoutEngine } = observed;
+  const { counts, waiting, suspended, cutOff, withoutEngine } = observed;
   const {
     writing,
     on_break: onBreak,
+    cut_off: unheard,
     awaiting_engine: held,
     suspended: paused,
     not_started: notStarted,
@@ -158,13 +162,13 @@ function Room({
   } = counts;
   const unitName = useUnitNames(examination, counts.timed_units.length > 1);
   // Pausing everyone holds those on a break too, until they are resumed.
-  const pausable = writing + onBreak + held;
+  const pausable = writing + onBreak + unheard + held;
   const areAllPaused = areEveryonePaused(counts);
-  const needing = counts.waiting + held + (areAllPaused ? 0 : paused);
-  const total = everyoneIn(counts);
+  const needing = counts.waiting + unheard + held + (areAllPaused ? 0 : paused);
+  const total = everyoneIn(counts) - counts.withdrawn;
   const needs = useMemo(
-    () => [...withoutEngine, ...suspended, ...waiting],
-    [withoutEngine, suspended, waiting],
+    () => [...cutOff, ...withoutEngine, ...suspended, ...waiting],
+    [cutOff, withoutEngine, suspended, waiting],
   );
   const asksForCode = isOpen && examination.start_code_minutes !== undefined;
   const startCode = useStartCode(id, asksForCode);
@@ -179,13 +183,21 @@ function Room({
   /** What that was as something was last done for everyone. */
   const [servedAt, setServedAt] = useState(standing);
 
+  /** As `admit`, which what is done for everyone after it may wait for. */
+  const admitting =
+    (admit: Act<[shown: readonly ObservedEntry[]]>) =>
+    (shown: readonly ObservedEntry[]) => {
+      const done = admit(shown);
+      admitted.current = Promise.all([admitted.current, done]);
+      return done;
+    };
   /** Admits `shown` alone: nobody is let in whom the invigilator has not seen. */
-  const admitEveryone = async (shown: readonly ObservedEntry[]) => {
+  const admitEveryone = admitting(async (shown) => {
     setServedAt(standing);
     let count = 0;
     const refused: EntryRefusal[] = [];
     for (const part of partsOf(shown.map(({ id }) => id))) {
-      const admitted = await everyone.send<AdmittedEvery>(
+      const done = await admissions.send<AdmittedEvery>(
         "POST",
         `${path}/admission`,
         {
@@ -193,16 +205,47 @@ function Room({
           isAnew: true,
         },
       );
-      if (admitted === undefined) {
+      if (done === undefined) {
         break;
       }
-      count += admitted.value.admitted;
-      refused.push(...admitted.value.not_admitted);
+      count += done.value.admitted;
+      refused.push(...done.value.not_admitted);
       say(words.admittedCount(count));
     }
     setLeft(refused);
     onChanged();
-  };
+  });
+  /**
+   * Admits `shown`, who come back to a paused attempt, each by a request of
+   * its own, since that takes the attempt from the computer it was on.
+   */
+  const admitPaused = admitting(async (shown) => {
+    setServedAt(standing);
+    let count = 0;
+    const refused: EntryRefusal[] = [];
+    for (const { id: entry } of shown) {
+      const answer = await admissions.answerTo(
+        "POST",
+        `${path}/entries/${entry}/admission`,
+        { isAnew: true },
+      );
+      if (answer?.ok === true) {
+        count += 1;
+      } else if (answer?.status === 409 && answer.problem !== undefined) {
+        const { code: reason, detail } = answer.problem;
+        refused.push({ entry, reason, detail });
+        // Their row says why.
+        admissions.refuse();
+      } else {
+        break;
+      }
+    }
+    if (count > 0) {
+      say(words.admittedCount(count));
+    }
+    setLeft(refused);
+    onChanged();
+  });
   /** Acts on every attempt of the room `of`, or `""` for every room. */
   const intervene = async (
     operation: "suspension" | "resumption" | "time",
@@ -234,12 +277,25 @@ function Room({
     }
     onChanged();
   };
-  const resumeEveryone = () => intervene("resumption", words.resumedCount);
+  /** Resumes those too whose admission is under way. */
+  const resumeEveryone = async () => {
+    await admitted.current;
+    await intervene("resumption", words.resumedCount);
+  };
+  /** What was done though its answer was lost is not to be tried again. */
+  const refusalOf = ({ refusal }: Operation) =>
+    refusal?.status === 0 && standing !== servedAt ? null : (
+      <RefusalNotice
+        refusal={refusal}
+        rules={words.timeRules}
+        isAlone
+        isOfRows
+      />
+    );
   const covers = examination.covers_every_entry;
   /** Whether they may end a pause of the whole examination. */
   const mayResumeWhole = abilities.isIntervening && covers;
-  const haveAllFinished =
-    counts.completed > 0 && counts.completed + counts.withdrawn === total;
+  const haveAllFinished = counts.completed > 0 && counts.completed === total;
   const longest = counts.longest_remaining_seconds ?? 0;
   const isNobodyShown = isOpen && total === 0;
   const rooms = filled(examination);
@@ -403,7 +459,7 @@ function Room({
                 {words.resumeEveryone(paused)}
               </Button>
             )}
-            {longest === 0 || counts.timed_units.length === 0 ? null : (
+            {counts.timed_units.length === 0 ? null : (
               <>
                 <p>{words.timeForEveryone}</p>
                 <TimeChoice
@@ -441,15 +497,8 @@ function Room({
       {choice}
       <Behind refusal={unread} />
       <OutagesNotice examination={examination} />
-      {/* What was done though its answer was lost is not to be tried again. */}
-      {everyone.refusal?.status === 0 && standing !== servedAt ? null : (
-        <RefusalNotice
-          refusal={everyone.refusal}
-          rules={words.timeRules}
-          isAlone
-          isOfRows
-        />
-      )}
+      {refusalOf(everyone)}
+      {refusalOf(admissions)}
       {unchanged.length === 0 ? null : <NotDone id={id} refusals={unchanged} />}
       {isOpen && isPaused ? (
         <Notice>
@@ -498,6 +547,7 @@ function Room({
             left={left}
             onServed={onChanged}
             onAdmitAll={admitEveryone}
+            onAdmitPaused={admitPaused}
             {...abilities}
           />
         </div>

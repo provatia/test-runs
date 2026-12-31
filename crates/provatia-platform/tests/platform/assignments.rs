@@ -370,6 +370,7 @@ async fn an_assignment_repeated_in_a_request_is_held_once() {
 }
 
 /// platform/assignments#Start code of another examination
+/// platform/assignments#Release repeated once the assignment is removed
 /// platform/assignments#Operations on an examination within the assignments
 #[tokio::test]
 async fn a_room_s_coordinator_releases_and_reads_the_start_code_of_their_examination_alone() {
@@ -412,10 +413,24 @@ async fn a_room_s_coordinator_releases_and_reads_the_start_code_of_their_examina
         )
         .await;
     assert_eq!(assigned.status(), StatusCode::OK);
-    let released = rooms.send(&coordinator, Method::POST, &path).await;
+    let release = async || {
+        rooms
+            .instance
+            .with_session(Method::POST, &path, &coordinator)
+            .header("Idempotency-Key", "release-again")
+            .send_checked()
+            .await
+    };
+    let released = release().await;
     assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
     let read = rooms.send(&rooms.sari, Method::GET, &path).await;
     assert_eq!(read.json::<Value>(), released.json::<Value>());
+
+    let assigned = rooms.assign("dewi@example.org", &json!([])).await;
+    assert_eq!(assigned.status(), StatusCode::OK);
+    let repeated = release().await;
+    assert_eq!(repeated.status(), StatusCode::FORBIDDEN);
+    assert_eq!(repeated.json::<Value>()["code"], "not_assigned");
 }
 
 /// platform/assignments#Operations within the assignments
@@ -1479,9 +1494,9 @@ async fn an_examination_of_an_administrator_or_a_platform_credential_assigns_nob
     assert_eq!(assigned, [&json!([])]);
 }
 
-/// platform/assignments#Examination created by who holds the most assignments
-#[tokio::test]
-async fn a_creator_is_assigned_to_no_more_than_1000() {
+/// An instance of one organisation, and a staff session of its coordinator,
+/// who holds 999 assignments.
+async fn coordinator_of_999() -> (Instance, String) {
     let (instance, organization, examination, _) = published_entries(KERNEL, 1).await;
     let administrator = instance
         .staff_session(organization, "rina@example.org", &[Role::Administrator])
@@ -1501,6 +1516,13 @@ async fn a_creator_is_assigned_to_no_more_than_1000() {
         )
         .await;
     assert_eq!(assigned.status(), StatusCode::OK, "{}", assigned.text());
+    (instance, ani)
+}
+
+/// platform/assignments#Examination created by who holds the most assignments
+#[tokio::test]
+async fn a_creator_is_assigned_to_no_more_than_1000() {
+    let (instance, ani) = coordinator_of_999().await;
 
     let first = draft(&instance, &ani).await;
     draft(&instance, &ani).await;
@@ -1514,6 +1536,39 @@ async fn a_creator_is_assigned_to_no_more_than_1000() {
         .map(|assignment| &assignment["examination"])
         .collect();
     assert_eq!(whole, [&json!(first)]);
+}
+
+/// platform/assignments#Examination created by who holds the most assignments
+///
+/// Neither creation is done before the other has begun: they are of two tests,
+/// since creations of one wait for each other.
+#[tokio::test]
+async fn two_creations_at_once_assign_their_creator_to_no_more_than_1000() {
+    let (instance, ani) = coordinator_of_999().await;
+    let create = async |test: &str| {
+        let stated = algebra(&json!({ "test": test }));
+        let created = instance.post("/v1/examinations", &ani, &stated).await;
+        assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
+    };
+    let pool = &instance.database.pool;
+    let mut held = pool.begin().await.expect("a transaction");
+    sqlx::query("LOCK TABLE audit_records IN EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .expect("the audit trail held");
+
+    tokio::join!(
+        create("tst_01m92pkxq2ebc9va3d6mefk9v4"),
+        create("tst_01m92pkxq2ebc9va3d6mefk9v5"),
+        async {
+            wait_for_locks(pool, 2).await;
+            held.commit().await.expect("the audit trail is let go");
+        }
+    );
+
+    let me = instance.read("/v1/me", &ani).await;
+    let assignments = me["assignments"].as_array().expect("assignments");
+    assert_eq!(assignments.len(), 1000);
 }
 
 /// Each request of a room's invigilator on an entry waits for the change of

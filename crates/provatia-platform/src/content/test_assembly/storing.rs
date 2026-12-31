@@ -10,7 +10,7 @@ use provatia_qti::Identifier;
 
 use super::paper_points::PaperPoints;
 use super::qti_document::{self, Maxima, PlacedSet, TopicScores, extents};
-use super::{AssembledVersion, Assembly, PartSection, ScoreScale, ShownEach};
+use super::{AssembledVersion, Assembly, PartSection, ScoreScale, ShownEach, TopicIdentifiers};
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::Once;
 use crate::api::kernel;
@@ -30,8 +30,9 @@ use crate::state::ApiState;
 pub(crate) enum Target {
     /// A test, with the QTI identifier stated or one generated for it.
     New(Option<Identifier>),
-    /// The next version of the test, which has the QTI identifier.
-    NextVersion(TestId, Identifier),
+    /// The next version of the test, which has the QTI identifier, and whose
+    /// earlier versions gave their scores by topic these.
+    NextVersion(TestId, Identifier, TopicIdentifiers),
 }
 
 /// Assembles `target` from `assembly` in the kernel, asked with `client`,
@@ -55,7 +56,8 @@ pub(crate) async fn assemble(
     if let Some(assembled) = earlier(state, organization, once).await? {
         return Ok(assembled);
     }
-    assembly.identify(identifiers_before(state, organization, &target).await?);
+    let earlier_identifiers = identifiers_before(state, organization, &target).await?;
+    assembly.identify(earlier_identifiers.clone());
     let key = once.kernel_key(organization, "assemble root");
     let root = to_place(&assembly).place(client, &key).await?;
     let sets = placed_sets(state, organization, &assembly, &root).await?;
@@ -76,16 +78,22 @@ pub(crate) async fn assemble(
     if !refused.is_empty() {
         return Err(RequestError::Invalid(refused).into());
     }
-    let (test, qti_identifier) = match target {
-        Target::New(stated) => (None, stated.unwrap_or_else(|| generated(&root))),
-        Target::NextVersion(test, identifier) => (Some(test), identifier),
+    let (test, qti_identifier, mut topic_identifiers) = match target {
+        Target::New(stated) => {
+            let identifier = stated.unwrap_or_else(|| generated(&root));
+            (None, identifier, TopicIdentifiers::default())
+        }
+        Target::NextVersion(test, identifier, topics) => (Some(test), identifier, topics),
     };
+    if let Some(topics) = &topics {
+        topic_identifiers.identify(&assembly, topics, earlier_identifiers);
+    }
     let xml = qti_document::document(
         qti_identifier.clone(),
         &assembly,
         (&root.items, &sets),
         &maxima,
-        topics.as_ref(),
+        topics.as_ref().map(|topics| (topics, &topic_identifiers)),
     );
     store(
         (state, client),
@@ -101,6 +109,7 @@ pub(crate) async fn assemble(
                 version: i32::try_from(version).unwrap_or(i32::MAX),
                 qti_identifier: qti_identifier.to_string(),
                 assembly,
+                topic_identifiers,
             };
             super::insert(transaction, organization, test, &assembled, unequal).await
         },
@@ -117,7 +126,7 @@ async fn identifiers_before(
     organization: OrganizationId,
     target: &Target,
 ) -> Result<HashSet<String>, ApiError> {
-    let Target::NextVersion(test, _) = target else {
+    let Target::NextVersion(test, ..) = target else {
         return Ok(HashSet::new());
     };
     let mut transaction = organization_transaction(state.pool(), organization).await?;

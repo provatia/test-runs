@@ -399,7 +399,7 @@ async fn a_candidates_requests_send_as_many_statements_for_a_hundred_entries_as_
             ("first access code", 19, 2),
             ("access code", 18, 0),
             ("entry", 7, 0),
-            ("entry after a wait", 14, 0),
+            ("entry after a wait", 15, 0),
             ("start", 23, 1),
             ("entry with its attempt", 7, 0),
             ("session token", 10, 2),
@@ -416,7 +416,7 @@ async fn a_candidates_requests_send_as_many_statements_for_a_hundred_entries_as_
 /// The end page of a terminated attempt waits up to 55 seconds for the
 /// platform to learn who ended it, with one waiting request for its entry,
 /// which sends as many statements held 2 seconds as held 1, and nothing to
-/// the kernel: 14 in that minute.
+/// the kernel: 15 in that minute.
 #[tokio::test]
 async fn an_end_page_sends_as_many_statements_waiting_2_seconds_for_the_end_as_1() {
     let counted = Counted::admitted(1).await;
@@ -429,7 +429,7 @@ async fn an_end_page_sends_as_many_statements_waiting_2_seconds_for_the_end_as_1
         sent.push(counted.count_of(waiting).await.1);
     }
     assert_eq!(sent[0], sent[1]);
-    assert_eq!(sent[0], (14, Vec::new()));
+    assert_eq!(sent[0], (15, Vec::new()));
 }
 
 /// Closes the examination of `published`, and waits until the attempt of each

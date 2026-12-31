@@ -13,8 +13,8 @@ use crate::release_at_completion::{answer, read_results, started};
 use crate::score_reports::{all_checked, issued, look_up, reports_once};
 use crate::support::{
     Published, Unserved, end, examination_of, examination_with_entries, import_package,
-    open_window, organization_of, publish, second_stage_package, signed_in, the_attempt, within,
-    work_due,
+    open_window, organization_of, overtaken_by, publish, second_stage_package, signed_in,
+    the_attempt, within, work_due,
 };
 
 /// An examination of a second stage with one entry, conducted by an
@@ -595,4 +595,23 @@ async fn a_test_and_its_examinations_name_the_scores_they_need_of_each_candidate
         let read = instance.read(&path, &administrator).await;
         assert_eq!(read["candidate_needs"], needed);
     }
+}
+
+/// platform/entries#Cohort score stated as a score is given
+#[tokio::test]
+async fn a_score_given_as_a_cohort_score_comes_to_stand_for_its_outcome_is_refused() {
+    let published = second_stage(provatia_kernel_testing::kernel_url().as_str()).await;
+
+    let refused = overtaken_by(
+        &published.instance,
+        r#"UPDATE examinations SET cohort_scores =
+           '[{"method": "standardised", "source": "SCORE", "target": "SKD", "mean": 500,
+              "standard_deviation": 100}]'"#,
+        give_skd(&published, json!({ "value": 400 })),
+    )
+    .await;
+
+    assert_eq!(refused.conflict(), "examination_changed");
+    let entries = published.entries().await;
+    assert_eq!(entries[0].get("outcomes"), None, "{entries:?}");
 }

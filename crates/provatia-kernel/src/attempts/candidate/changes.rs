@@ -234,7 +234,7 @@ pub(super) fn responses_too_long() -> ApiError {
         Code::InvalidResponse,
         format!(
             "the responses of the attempt would take more than {MAX_RESPONSE_BYTES} bytes together, \
-             each value of a list counted as {VALUE_BYTES} more"
+             each value of a list or a record counted as {VALUE_BYTES} more"
         ),
     )
 }

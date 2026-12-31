@@ -33,7 +33,7 @@ An audit record SHALL exist whenever the change it describes took effect, and no
 - **THEN** the examination is still published and the request is answered with an error
 
 ### Requirement: Imports, assemblies, and outcomes recorded first
-The assessment platform SHALL record an import, an assembly, and an outcome staff give before asking the kernel, so that one whose answer is lost is in the audit trail within 3 minutes, with its actor and when it was asked, as `content.import_unconfirmed`, `content.assemble_unconfirmed`, or `outcome.supply_unconfirmed`, of the organisation, or of the test revised or the attempt's outcome. One whose outcome is learnt SHALL leave only that record; one the kernel refuses SHALL leave none.
+The assessment platform SHALL record an import, an assembly, and an outcome staff give before asking the kernel, so that one whose answer is lost is in the audit trail within 3 minutes, with its actor and when it was asked, as `content.import_unconfirmed`, `content.assemble_unconfirmed`, or `outcome.supply_unconfirmed`, of the organisation, or of the test revised or the attempt's outcome. One whose outcome is learnt SHALL leave only that record; one known not to be carried out SHALL leave none.
 
 #### Scenario: Import whose outcome is not known
 - **WHEN** the author `stf_02` imports a package at 2027-01-11T08:02:10Z, and the assessment platform's database fails once the kernel has the package

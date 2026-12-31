@@ -399,8 +399,10 @@ impl ItemSession {
 
     /// The session, which is initial, in the place of one that is lost:
     /// closed after an attempt whose responses nobody knows, so that its
-    /// response processing counts as stopped.
+    /// response processing counts as stopped until the item is annulled or,
+    /// where its rules score no response, has its external scores.
     pub(crate) fn closed_without_responses(mut self) -> Self {
+        self.responses_lost = true;
         self.num_attempts = 1;
         self.completion_status = self.starting_status();
         self.stopped_processing

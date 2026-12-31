@@ -528,9 +528,10 @@ start_earlier() {
     echo "The kernel is of the new release. Beside it the earlier one serves: $(printf '%s\n' "${others[@]}" | listed)." >&2
 }
 
-# Whether a service of the installation is ready, asked at its container.
+# Whether a service of the installation is ready, asked at its container: the
+# name of a stopped one is asked of the machine's DNS, which may not answer.
 is_ready() {
-  installation exec --no-TTY proxy curl --silent --fail --output /dev/null "http://$1/health/ready" </dev/null
+  installation exec --no-TTY proxy curl --silent --fail --max-time 3 --output /dev/null "http://$1/health/ready" </dev/null
 }
 
 # Whether the container of the second argument becomes ready at the address of

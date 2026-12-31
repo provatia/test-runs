@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use provatia_platform::access::Role;
-use reqwest::StatusCode;
+use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::Answer;
@@ -238,6 +238,55 @@ async fn a_marker_is_told_one_thing_of_their_comment_while_they_hold_the_respons
     let read = json!(comments_read(&published).await).to_string();
     assert!(read.contains(COMMENT), "{read}");
     assert!(!read.contains("For staff alone."), "{read}");
+}
+
+/// platform/results-release#Second result still to be kept
+#[tokio::test]
+async fn a_comment_stays_away_from_a_result_that_its_candidate_has_still_to_keep() {
+    let mut members = practice();
+    members["marker_comments_shown"] = json!(true);
+    members["candidates_may_cancel"] = json!(true);
+    members["attempt_limit"] = json!(2);
+    let published = Published::by_administrator((&essay_package(), 1), &members).await;
+    let marker = published
+        .staff_session("ani@example.org", &[Role::Marker])
+        .await;
+    let comments = async |entry_token: &str| -> Vec<bool> {
+        let read = read_results(&published, entry_token).await;
+        let results = read["results"].as_array().expect("the results");
+        let has_comment = |result: &Value| result["marker_comments"][0]["comment"] == COMMENT;
+        results.iter().map(has_comment).collect()
+    };
+    let mut read = Vec::new();
+    for number in 1..=2 {
+        let entry_token = published.enter(published.entry()).await;
+        write_essay_and_end(&published, &entry_token).await;
+        within(Duration::from_secs(30), || async {
+            published.responses().await == number
+        })
+        .await;
+        let taken = held(&published.take(&marker).await);
+        mark(&published, &marker, &taken, (4.0, COMMENT)).await;
+        if number == 2 {
+            read.push(comments(&entry_token).await);
+        }
+        let offered = published
+            .as_candidate(Method::GET, "/v1/entry/choice", &entry_token)
+            .await;
+        let offered: Value = offered.json_with(StatusCode::OK);
+        let attempt = offered["attempt"].as_str().expect("an attempt");
+        let kept = published.choose(&entry_token, attempt, "kept").await;
+        assert_eq!(kept.status(), StatusCode::OK, "{}", kept.text());
+        read.push(comments(&entry_token).await);
+    }
+
+    let mut shown = read.iter().map(|results| {
+        let shown = results.iter().filter(|shown| **shown);
+        (results.len(), shown.count())
+    });
+    assert_eq!(shown.next(), Some((1, 1)));
+    assert_eq!(shown.next(), Some((2, 1)));
+    assert_eq!(shown.next(), Some((2, 2)));
 }
 
 /// platform/results-release#Practice essay marked after the end

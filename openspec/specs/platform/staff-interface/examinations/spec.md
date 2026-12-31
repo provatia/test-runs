@@ -55,7 +55,7 @@ Until its close, the page of an examination SHALL say when everyone stops, where
 - **THEN** its page says that 2 are, without a time limit, and its filled button closes the examination once that is confirmed
 
 #### Scenario: Last candidates of a timed test
-- **WHEN** the last start of an examination of a test of one hour has passed, and 2 candidates are still taking it, or 1 who is paused
+- **WHEN** the last start of an examination of a test of one hour has passed, and 2 candidates are still taking it, or 1 who is paused, or who waits to be admitted at another computer
 - **THEN** its page says how many are, and its filled button leads to its invigilation
 
 #### Scenario: End for everyone on the page
@@ -119,6 +119,13 @@ While an organisation has no examination, its list SHALL say what the first one 
 #### Scenario: Examinations of a new organisation
 - **WHEN** an administrator of an organisation without a test opens the examinations
 - **THEN** the page says that an examination needs a test, "New test" leads to the choice between a template and an empty test, and "Import a test" stands beside it
+
+### Requirement: Minutes for which an examination is open
+The sentence of a new examination SHALL take a whole number of minutes, from 1 to those of a year, for how long it is open. While the field holds anything else, no examination SHALL be created, and the field SHALL say what it takes, until that is corrected or a length or a last day is chosen in its place.
+
+#### Scenario: Hour and a half entered as 1.5
+- **WHEN** a coordinator enters 1.5 as the minutes of a new examination, presses beside the menu that asks for them, and creates the examination
+- **THEN** no examination is created, and the menu is open again at the field, which holds 1.5 and says that it takes a whole number
 
 ### Requirement: Settings from the creation on
 The screen that creates an examination SHALL ask in one sentence for the test, who takes it, when, and what they see, and SHALL offer every other setting one step away, in the order and the words of the settings screen, but for further cohort scores, which need the examination first. A setting that the staff member's roles do not let them change SHALL say so on both screens.
@@ -385,6 +392,13 @@ Until a test is chosen, the settings of a new examination SHALL say beside the r
 - **WHEN** a coordinator opens the other settings of a new examination and has chosen no test
 - **THEN** the rank and the times of the parts say "Choose the test first.", and nothing asks for a score to rank by
 
+### Requirement: Score chosen for the rank
+While a score is chosen to rank by and not added to the rank, the settings SHALL say so beside the button that adds it, SHALL NOT be saved, and SHALL lead a press that would save them to that button.
+
+#### Scenario: Score chosen and not added to the rank
+- **WHEN** a coordinator chooses "S2" to rank by, saves the settings, and then adds it and saves them again
+- **THEN** the first press saves nothing and gives the focus to the button that adds a score, beside which stands that "S2" is not in the rank yet, and the second saves a rank by "S2"
+
 ### Requirement: Rank that is full
 Where the rank of an examination compares as many scores as it may, or every score of the test, its settings SHALL say so beside the button that adds one, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
 
@@ -571,6 +585,13 @@ The candidates of an examination SHALL be saved as a file with the number, name,
 - **WHEN** an administrator enters a list of 1,001 candidates, the last of whom is registered under another name
 - **THEN** the screen shows the fault at line 1,002, and enters nobody
 
+### Requirement: How many candidates an examination has
+Where the page of an examination, the list of its candidates, and its invigilation say how many candidates it has, they SHALL count nobody who was withdrawn. The list SHALL show them all the same.
+
+#### Scenario: One of two withdrawn
+- **WHEN** an invigilator withdraws Budi from an examination of Ani and Budi, opens the list of its candidates, and opens its invigilation while Ani writes
+- **THEN** the list says "1 entered" above both, and the invigilation says "1 of 1 are writing."
+
 ### Requirement: Who still lacks a score or a part
 The list of the candidates of an examination SHALL say how many who are not withdrawn have none of each score that its test needs from elsewhere, and, where the test has no part but those that candidates choose, how many have chosen none, and SHALL show them alone on request. The screen that publishes the examination SHALL say it too, and how many candidates take how many of the parts they choose, and SHALL offer the publication all the same.
 
@@ -717,6 +738,21 @@ The page of a room SHALL change its name and its hours, saying when the last of 
 - **WHEN** an administrator changes the name of the room "Bandung 2" to "Bandung 1", which the examination has
 - **THEN** the page refuses it beside the name, and both rooms keep their candidates
 
+### Requirement: What was entered on the page of a room
+The page of a room SHALL keep what was entered on it and not saved over the room as it is now (`specs/platform/staff-interface/actions` "What was entered is kept"), and SHALL say so and offer to throw it away once the page is opened again.
+
+#### Scenario: Room renamed after a colleague moved it
+- **WHEN** an administrator enters "Bandung 1, Hall A" as the name of "Bandung 1", which opens at 08:00, and leaves the page, a colleague moves the room to 14:00 and assigns "Dewi" to it, and the administrator returns and saves
+- **THEN** the page shows the new name with 14:00 and "Dewi", and the room has all three
+
+#### Scenario: Entered on the page of a room and not saved
+- **WHEN** an administrator enters 09:00 as the time after which nobody starts in "Bandung 1", in the place of 08:30, leaves the page, and returns
+- **THEN** the page shows 09:00, says that it was not saved, and shows 08:30 once they throw it away
+
+#### Scenario: Hours of a room changed by two people
+- **WHEN** an administrator enters 08:15 as the time "Bandung 1" opens, a colleague changes its times to 08:10 and 09:00 and assigns "Dewi" to it, and the administrator saves
+- **THEN** the page keeps 08:15 and says there that it was changed to 08:10 meanwhile, shows 09:00 and "Dewi", and gives the room 08:15 and 09:00 once the administrator saves again
+
 ### Requirement: Longer time in a room on the screens
 Where additional time or breaks let a candidate of a room take longer (`specs/platform/attempt-settings` "Longer time in a room"), the list of the rooms and the page of the room SHALL say until when one who starts last may, or that nothing limits them, and SHALL name neither candidate nor need. Where everyone stops before, both SHALL say so, and it SHALL stand out. Neither SHALL count a time where the test parts have a schedule, which ends them.
 
@@ -803,6 +839,13 @@ Where it asks for the room of a candidate, of those who are added, or of an assi
 - **WHEN** an administrator chooses a list in which Budi has the room "Lab2", of an examination with the room "Lab 2"
 - **THEN** the screen of what the list would do says "1 new room: Lab2.", and the list is entered as it stands once that is asked for
 
+### Requirement: Withdrawal offered
+The page of a candidate of a published examination SHALL offer a staff member whose roles give `entries:write` to withdraw them wherever the assessment platform accepts it (`specs/platform/entries` "Withdrawing an entry"): unless they wait or their attempt is open.
+
+#### Scenario: Candidate refused at the door
+- **WHEN** an invigilator opens the page of a candidate who waits to be admitted, and again once they have been refused
+- **THEN** the page offers to take them out of the examination only the second time
+
 ### Requirement: A move is an action of its own
 The screen of an entry neither waiting nor withdrawn, of a published examination, SHALL offer a staff member whose roles give `entries:write` to move it to another examination (`specs/platform/entries` "Moving an entry to another examination") as an action of its own, beside pausing and ending its attempt, whether or not an attempt is open, so that a candidate taken ill is moved without first choosing to end their attempt.
 
@@ -825,8 +868,8 @@ The screen that moves a candidate SHALL say whether they have the test open, hav
 From the invigilation of a room, or of every room, a staff member whose roles give `entries:write` SHALL be able to move those whose attempt is open to another examination at once, as when the ministry held the TKA of 27 October 2026 again after a fault (circular 22/2026). The page SHALL tick those paused, say where each stands and what time is left, say that each attempt ends with its saved answers and is not taken up again, and name on its button how many go where, and when.
 
 #### Scenario: Power cut in one room
-- **WHEN** Ani and Budi are paused in "Lab 2" with 40 minutes and with 52 minutes 10 seconds left, Citra goes on writing there, and a coordinator opens the move of that room and chooses the make-up examination of 20 January with the reason "Power cut, 09:10"
-- **THEN** Ani and Budi are ticked and Citra is not, the button names 2 candidates, the make-up examination, and its day, and once it is pressed both have an entry there with a new code, and Citra writes on
+- **WHEN** Ani and Budi are paused in "Lab 2" with 40 minutes and with 52 minutes 10 seconds left, Citra goes on writing there, Dewi, who is not paused, has had no connection since 09:12, and a coordinator opens the move of that room and chooses the make-up examination of 20 January with the reason "Power cut, 09:10"
+- **THEN** Ani and Budi are ticked, Citra and Dewi, who stands there without a connection since 09:12, are not, the button names 2 candidates, the make-up examination, and its day, and once it is pressed both have an entry there with a new code, and Citra writes on
 
 #### Scenario: One who waits with the test open
 - **WHEN** a coordinator opens that move while Eka, who has entered the code at another computer, waits for admission with the attempt open

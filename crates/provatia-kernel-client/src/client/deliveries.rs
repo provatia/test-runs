@@ -3,7 +3,7 @@
 use reqwest::header::{CONTENT_TYPE, IF_MATCH};
 use serde::Serialize;
 
-use super::{Client, MAX_ATTEMPT_PAGE_BYTES, MERGE_PATCH_MEDIA_TYPE, Tagged};
+use super::{Client, MAX_ATTEMPT_PAGE_BYTES, MAX_BODY_BYTES, MERGE_PATCH_MEDIA_TYPE, Tagged};
 use crate::error::RequestError;
 use crate::identifiers::Cursor;
 use crate::lists::{ListOrder, ListQuery, Page};
@@ -81,10 +81,11 @@ impl Client {
     /// # Errors
     ///
     /// Returns the kernel's refusal, such as `precondition_failed` for a
-    /// delivery changed since `if_match` was read, `delivery_closed` for a
-    /// change of the end of a closed delivery, or `attempt_started` for one
-    /// of the schedule of a delivery an attempt of which has started, or the
-    /// failure of the request.
+    /// delivery changed since `if_match` was read, which this change may have
+    /// done where its answer was lost and it was sent again,
+    /// `delivery_closed` for a change of the end of a closed delivery, or
+    /// `attempt_started` for one of the schedule of a delivery an attempt of
+    /// which has started, or the failure of the request.
     pub async fn update_delivery(
         &self,
         delivery: &DeliveryId,
@@ -100,7 +101,8 @@ impl Client {
             .header(CONTENT_TYPE, MERGE_PATCH_MEDIA_TYPE)
             .header(IF_MATCH, if_match)
             .json(update);
-        self.send_tagged(request).await
+        let answer = self.exchange(request, MAX_BODY_BYTES, true).await?;
+        Tagged::of(answer.read()?, answer.status, answer.tag)
     }
 
     /// Closes `delivery`, which starts no attempt from then on. A request

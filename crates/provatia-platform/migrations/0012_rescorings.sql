@@ -40,7 +40,7 @@ GRANT SELECT, INSERT, UPDATE (asked_at, number), DELETE ON rescorings
 -- compared, NULL before the first was, the rescorings that ended together, and
 -- how many scores and ranks differ. held_for names the rescorings asked for
 -- since what stood before the first of them was copied to
--- results_before_rescoring, one the kernel refused among them, and none once
+-- results_before_rescoring, one not carried out among them, and none once
 -- nothing is held. to_compare names the outcomes to compare since rescorings
 -- ended, until that is done: the cohort scores are computed again first.
 CREATE TABLE rescoring_comparisons (

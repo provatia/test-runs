@@ -316,7 +316,7 @@ pub(crate) async fn move_candidate(
                 None,
                 attempt.record.now,
             )
-            .for_save(&save),
+            .for_request(Some(&save)),
         )
         .await?;
     // Presented before the attempt is written, so that the move writes its

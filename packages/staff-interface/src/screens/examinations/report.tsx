@@ -26,7 +26,7 @@ import {
 import { timeZoneName } from "../../time/time-zone.ts";
 import { useToast } from "../../toast.tsx";
 import { useSectionNames } from "./invigilation/units.ts";
-import { Happenings } from "./report-happenings.tsx";
+import { Happenings, kindOf } from "./report-happenings.tsx";
 import { hoursOf, reportOf } from "./rooms/rooms.ts";
 
 /**
@@ -147,6 +147,16 @@ export function ReportScreen({
     (attended) => attended.state === "absent" || attended.state === "refused",
   );
   const whoMissed = words.missing(missing.length, expected.length);
+  /** The last refusal of each entry, by what it is called. */
+  const refusals = new Map(
+    happenings
+      .filter(({ type }) => type === "entry.refused")
+      .map((refusal) => [refusal.entry, kindOf(refusal)]),
+  );
+  const stateOf = ({ entry, state }: Report["attendance"][number]) =>
+    state === "refused" && refusals.get(entry) === "entry.unstarted"
+      ? words.unstarted
+      : words.states[state];
   /** Signs the report as it is shown; one changed since is shown instead. */
   const sign = async () => {
     const signed = await signing.send("POST", `${path}/report/signatures`, {
@@ -188,10 +198,7 @@ export function ReportScreen({
             rowKey={(attended) => attended.entry}
           >
             {(attended) => (
-              <Row
-                title={names.get(attended.entry)}
-                value={words.states[attended.state]}
-              >
+              <Row title={names.get(attended.entry)} value={stateOf(attended)}>
                 {attended.reference}
               </Row>
             )}
@@ -224,7 +231,7 @@ export function ReportScreen({
                 name: words.state,
                 cell: (attended) =>
                   attended.moved_to === undefined
-                    ? words.states[attended.state]
+                    ? stateOf(attended)
                     : words.movedTo(attended.moved_to.title),
               },
               {

@@ -66,6 +66,11 @@ test.each([
     "akar pangkat tiga dari 8",
   ],
   [
+    "<math><mroot><mn>16</mn><mn>4</mn></mroot></math>",
+    "the fourth root of 16",
+    "akar pangkat empat dari 16",
+  ],
+  [
     "<math><msubsup><mi>x</mi><mn>1</mn><mn>2</mn></msubsup></math>",
     "x sub 1 to the power of 2",
     "x indeks 1 pangkat 2",
@@ -80,6 +85,11 @@ test.each([
     '<math><mfenced open="[" close=")"><mn>0</mn><mn>1</mn></mfenced></math>',
     "open square bracket 0,1 close bracket",
     "buka kurung siku 0,1 tutup kurung",
+  ],
+  [
+    '<math><mfenced open="(" close="]"><mn>0</mn><mn>1</mn></mfenced></math>',
+    "open bracket 0,1 close square bracket",
+    "buka kurung 0,1 tutup kurung siku",
   ],
   [
     "<math><mo>|</mo><mi>x</mi><mo>|</mo></math>",

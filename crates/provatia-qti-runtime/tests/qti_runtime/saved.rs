@@ -246,8 +246,8 @@ fn a_scheduled_session_with_an_external_score_has_the_form_of_version_1() {
 }
 
 /// What of the form no fixture leaves in a session: the state that outcome
-/// processing draws its numbers from, that processing stopped, and the last
-/// submission of an answer changed since.
+/// processing draws its numbers from, that processing stopped, that the
+/// responses are lost, and the last submission of an answer changed since.
 #[test]
 fn a_session_with_what_no_fixture_leaves_has_the_form_of_version_1() {
     let content = individual();
@@ -264,15 +264,14 @@ fn a_session_with_what_no_fixture_leaves_has_the_form_of_version_1() {
         .and_then(|item| item.session.as_mut())
         .expect("the first item is saved");
     item["state"]["stoppedProcessing"] = json!("responseProcessing");
+    item["state"]["responsesLost"] = json!(true);
     item["state"]["lastSubmission"] = json!({ "RESPONSE": { "single": { "identifier": "B" } } });
     let restored = TestSession::restore(&content, &form, Restored::All).expect("the form restores");
     assert!(restored.outcome_processing_stopped());
-    assert_eq!(
-        restored
-            .item_session(&content, &key("I1"))
-            .and_then(|item| item.stopped_processing()),
-        Some(StoppedProcessing::Response)
-    );
+    let item = restored.item_session(&content, &key("I1"));
+    let item = item.expect("the test has the item");
+    assert_eq!(item.stopped_processing(), Some(StoppedProcessing::Response));
+    assert!(item.responses_lost());
     assert_eq!(restored.save(), form);
 }
 

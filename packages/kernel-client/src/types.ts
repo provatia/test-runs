@@ -233,8 +233,9 @@ export type SubmittedItem = Omit<Schemas.SubmittedItem, StatusMember | "item"> &
   };
 
 /**
- * What a move leads to: the item moved to, presented, or, for a move out of
- * the last test part, the attempt, completed.
+ * What a move leads to: the item moved to, presented, or the attempt where it
+ * presents no item: completed by a move out of its last test part, or awaiting
+ * the opening of the next or a stage of an adaptive section.
  */
 export type MoveOutcome = ItemView | AttemptStatus;
 

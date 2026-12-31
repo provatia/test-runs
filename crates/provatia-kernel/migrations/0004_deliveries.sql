@@ -1,7 +1,8 @@
 -- Deliveries: test versions made available to candidates, and the queue of
 -- their ends. A delivery's test version never changes; a client changes its
--- title, review policy, end, keys of Safe Exam Browser, and, until an
--- attempt starts, the schedule of its test parts; closes it; and deletes it.
+-- title, review policy, end, keys of Safe Exam Browser, credentials of its
+-- CAT engines, and, until an attempt starts, the schedule of its test parts;
+-- closes it; and deletes it.
 
 CREATE TABLE deliveries (
     tenant_id          uuid        NOT NULL REFERENCES tenants (tenant_id),
@@ -79,6 +80,8 @@ CREATE TABLE delivery_replacements (
     -- Whether it is an item version that the test version of the same
     -- request pins, recorded before that one, and not one asked for alone.
     with_test   boolean NOT NULL,
+    -- The idempotency key of the request that asked for it, if it had one.
+    request     text    CHECK (length(request) BETWEEN 1 AND 255),
     PRIMARY KEY (tenant_id, delivery_id, rescoring),
     FOREIGN KEY (tenant_id, delivery_id) REFERENCES deliveries (tenant_id, delivery_id),
     FOREIGN KEY (tenant_id, content_id, version) REFERENCES content_versions (tenant_id, content_id, version)

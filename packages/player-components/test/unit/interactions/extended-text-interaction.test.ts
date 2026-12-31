@@ -349,7 +349,7 @@ test.for([
   ["text-entry-interaction", "input"],
   ["extended-text-interaction", "textarea"],
 ] as const)(
-  "the field of a %s is spell checked and corrected while the spell checker is on, and not otherwise",
+  "the field of a %s is spell checked and corrected while the spell checker is on, and not otherwise, and never written on for the candidate",
   async ([interaction, field]) => {
     const checkingOf = async (supports: ActiveSupports) => {
       const { component } = await placeInteraction(
@@ -361,14 +361,15 @@ test.for([
         { supports },
       );
       const shown = component.shadowRoot?.querySelector(field);
-      return ["spellcheck", "autocorrect"].map((each) =>
+      return ["spellcheck", "autocorrect", "writingsuggestions"].map((each) =>
         shown?.getAttribute(each),
       );
     };
-    expect(await checkingOf(NO_SUPPORTS)).toEqual(["false", "off"]);
+    expect(await checkingOf(NO_SUPPORTS)).toEqual(["false", "off", "false"]);
     expect(await checkingOf(turnedOn(["spell-checker-on-screen"]))).toEqual([
       "true",
       "on",
+      "false",
     ]);
   },
 );

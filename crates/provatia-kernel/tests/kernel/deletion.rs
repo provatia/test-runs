@@ -416,7 +416,7 @@ async fn a_refusal_lists_the_first_100_test_versions_and_counts_the_rest() {
     assert!(
         problem["detail"]
             .as_str()
-            .is_some_and(|detail| detail.ends_with("so it stays; 3 more are not listed")),
+            .is_some_and(|detail| detail.ends_with("so it stays; 3 more not listed")),
         "{problem}"
     );
 }

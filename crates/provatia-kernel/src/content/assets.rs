@@ -107,7 +107,7 @@ pub(crate) struct Asset {
     request_body(content = Vec<u8>, content_type = "*/*", description = "The asset's bytes, declared in its media type: at most 100 MB, and of a stylesheet at most 2 MiB"),
     responses(
         (status = 201, description = "The asset created, or created by the first request with the idempotency key", body = Asset),
-        (status = 409, description = "The path holds a content object or another asset: `path_in_use`"),
+        (status = 409, description = "The path holds a content object or another asset, or lies in the directory of a placed item or section: `path_in_use`"),
         (status = 413, description = "The body is longer than 100 MB, or than 2 MiB when it is a stylesheet: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
         (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`"),
         (status = 422, description = "The root or the path is invalid: `invalid_request`; or no content package may hold the file, or a stylesheet names more than 1,000 files: `invalid_content`"),

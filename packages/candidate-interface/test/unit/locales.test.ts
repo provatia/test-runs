@@ -71,3 +71,26 @@ test("in Indonesian, a score is skor, a mark is nilai, and a result is neither",
   );
   expect(strays).toEqual([]);
 });
+
+test.each([
+  ["first", /\bfirst\b/i, /\b(?:pertama|dulu)\b/i],
+  ["last", /\blast\b/i, /\bterakhir\b/i],
+  [
+    "all",
+    /\b(?:all|each|every|everyone|everything|whole)\b/i,
+    /\b(?:semua|semuanya|seluruh|setiap|tiap)\b/i,
+  ],
+  [
+    "not",
+    /\b(?:cannot|never|no|nobody|none|not|nothing|without)\b/i,
+    /\b(?:belum|bukan|jangan|tanpa|tidak)\b/i,
+  ],
+])(
+  "a text that says %s in one language says so in the other",
+  (_, english, indonesian) => {
+    const strays = PAIRS.filter(
+      ([one, other]) => english.test(one) !== indonesian.test(other),
+    );
+    expect(strays).toEqual([]);
+  },
+);

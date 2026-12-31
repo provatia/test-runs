@@ -2363,3 +2363,47 @@ async fn a_computation_the_kernel_refuses_holds_up_no_other_examination() {
     })
     .await;
 }
+
+/// platform/cohort-scoring#Cohort score of an outcome given before
+#[tokio::test]
+async fn a_cohort_score_takes_the_place_of_the_scores_that_entries_were_given_from_elsewhere() {
+    let mut members = open_window();
+    members["cohort_scores"] = json!([standardised(500.0)]);
+    let files = cohort_package(&[PU_STD, &PU_STD.replace("PU_STD", "PK_STD")].concat());
+    let published = Published::by_administrator((&files, 2), &members).await;
+    let session = published.session.clone();
+    let path = format!("/v1/examinations/{}", published.examination);
+    let entry = format!("{path}/entries/{}", published.entry());
+    let given = json!({ "value": 600 });
+    let given = give(&published.instance, &session, (&entry, "PK_STD"), given).await;
+    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    take(&published, 0, 1).await;
+    take(&published, 1, 3).await;
+    published.completed(2).await;
+
+    let both = json!({ "cohort_scores": [standardised(500.0), standardised_to("PK_STD", 50.0)] });
+    let changed = published.instance.patch(&path, &session, &both).await;
+
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    let read = published.instance.read(&entry, &session).await;
+    assert_eq!(read.get("outcomes"), None, "{read}");
+    let records = published
+        .instance
+        .read("/v1/audit-records?action=outcome.remove", &session)
+        .await;
+    let removed: Vec<_> = (records["data"].as_array().expect("the records").iter())
+        .map(|record| record["resource"].clone())
+        .collect();
+    assert_eq!(removed, [json!(published.entry().to_string())]);
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    computed(&published, &session).await;
+    let mut written = Vec::new();
+    for attempt in attempts(&published).await {
+        let result = published.kernel.get_result(&attempt).await;
+        let result = result.expect("the result");
+        written.push((result.revision, result.test_outcomes["PK_STD"].number()));
+    }
+    assert_eq!(written, [(3, Some(-50.0)), (2, Some(150.0))]);
+    let results = results(&published, &session).await;
+    assert_eq!(results, self::written(&[400.0, 600.0]));
+}

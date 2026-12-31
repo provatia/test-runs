@@ -13,8 +13,8 @@ The tool SHALL reach the kernel only through the public HTTP API, including its 
 - **WHEN** the tool handles a deep linking request, a learner launch, and a score publication
 - **THEN** every request it made to the kernel was to a documented public endpoint with its API credential
 
-### Requirement: Kernel too busy for a request
-Where the kernel answers with 503, the tool SHALL send the request again as the assessment platform does ("Requests the kernel is too busy for" in `specs/platform/api-conventions`), before it refuses a launch or a choice, or holds a score back.
+### Requirement: Requests sent to the kernel again
+Where the kernel answers with 503, or its answer is lost on its way, the tool SHALL send the request again as the assessment platform does ("Requests the kernel is too busy for" and "Kernel's answer lost on its way" in `specs/platform/api-conventions`), before it refuses a launch or a choice, or holds a score back.
 
 #### Scenario: Kernel busy for a moment
 - **WHEN** an instructor launches a link, and the kernel answers the tool's first request with 503 and the next with the delivery

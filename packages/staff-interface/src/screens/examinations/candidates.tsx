@@ -398,7 +398,11 @@ function Entered({
       {entries.length === 0 ||
       (isOpen && isSought && found.length === 0) ? null : (
         <SteadySection>
-          <h2>{words.enteredCount(found.length)}</h2>
+          <h2>
+            {words.enteredCount(
+              found.filter(({ state }) => state !== "withdrawn").length,
+            )}
+          </h2>
           {isOpen && isDivisible(examination) ? (
             <WithoutRoom examination={examination} variant="text" />
           ) : null}

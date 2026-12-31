@@ -17,7 +17,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ranks::{self, DecidingAttempt, Placed};
-use super::{Results, ScoringVersions, Standing, Values, read_described, with_result};
+use super::{Results, ScoringVersions, Standing, Values, choices, read_described, with_result};
 use crate::admission;
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::candidate::AttemptAccess;
@@ -140,19 +140,7 @@ pub(crate) async fn results(
     } else {
         None
     };
-    let mut comments: BTreeMap<AttemptId, Vec<MarkerComment>> = BTreeMap::new();
-    if examination.settings.marker_comments_shown {
-        for shown in marks::list_shown(&mut transaction, entry.id).await? {
-            comments
-                .entry(shown.attempt)
-                .or_default()
-                .push(MarkerComment {
-                    number: shown.number,
-                    comment: shown.comment,
-                    score_corrected: shown.corrected,
-                });
-        }
-    }
+    let mut comments = comments_read(&mut transaction, &examination, entry.id, &admitted).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let reader = (&state, &client);
@@ -263,6 +251,38 @@ pub(crate) async fn review(
         attempt,
         candidate_session_token: issued.token.0,
     }))
+}
+
+/// The comments that the candidate of `entry`, of `examination`, reads beside
+/// the results of its attempts `admitted`, by attempt: none beside a result
+/// that they have still to keep or cancel, which they choose by its scores
+/// alone.
+async fn comments_read(
+    transaction: &mut PgConnection,
+    examination: &Examination,
+    entry: EntryId,
+    admitted: &[AdmittedAttempt],
+) -> Result<BTreeMap<AttemptId, Vec<MarkerComment>>, ApiError> {
+    let mut comments: BTreeMap<AttemptId, Vec<MarkerComment>> = BTreeMap::new();
+    if !examination.settings.marker_comments_shown {
+        return Ok(comments);
+    }
+    for shown in marks::list_shown(transaction, entry).await? {
+        comments
+            .entry(shown.attempt)
+            .or_default()
+            .push(MarkerComment {
+                number: shown.number,
+                comment: shown.comment,
+                score_corrected: shown.corrected,
+            });
+    }
+    for attempt in admitted {
+        if choices::awaits_choice(examination, attempt) {
+            comments.remove(&attempt.id);
+        }
+    }
+    Ok(comments)
 }
 
 /// The entry `entry`, of the organisation `transaction` acts for, with its

@@ -641,7 +641,7 @@ When the PNP document's `captions` support is active, the player SHALL show the 
 - **THEN** the video is shown, and neither its controls nor those of a media interaction offer the captions
 
 ### Requirement: Browser spell checking
-The player SHALL let the browser check and correct spelling in text entry and extended text interactions only while `spell-checker-on-screen` is active, and SHALL otherwise give each such field `spellcheck="false"` and `autocorrect="off"`: without `autocorrect="off"`, the HTML Standard lets a browser correct spelling as the candidate types (section 6.8.8, "Autocorrection").
+The player SHALL let the browser check and correct spelling in text entry and extended text interactions only while `spell-checker-on-screen` is active, and SHALL otherwise give each such field `spellcheck="false"` and `autocorrect="off"`: without `autocorrect="off"`, the HTML Standard lets a browser correct spelling as the candidate types (section 6.8.8, "Autocorrection"). Each SHALL carry `writingsuggestions="false"`, so that no browser offers to finish a sentence (section 6.8.6).
 
 #### Scenario: Spell checking prohibited
 - **WHEN** the PNP document prohibits `spell-checker-on-screen`
@@ -653,7 +653,7 @@ The player SHALL let the browser check and correct spelling in text entry and ex
 
 #### Scenario: Spell checking activated
 - **WHEN** the PNP document activates `spell-checker-on-screen` at initialisation
-- **THEN** every text entry and extended text field of the attempt carries `spellcheck="true"` and `autocorrect="on"`
+- **THEN** every text entry and extended text field of the attempt carries `spellcheck="true"`, `autocorrect="on"`, and `writingsuggestions="false"`
 
 ### Requirement: Candidate's colours on either ground
 Where the PNP document gives a text colour and a background, the player SHALL take the theme's other colours, such as that of an error and of the line reader, from its light or its dark variant, as the background is the lighter or the darker of the two. Where it gives one of them alone, the player SHALL take the other too from the variant in which the two stand out from one another.

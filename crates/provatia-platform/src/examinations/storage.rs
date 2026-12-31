@@ -664,18 +664,25 @@ pub(crate) async fn update_rescored(
 }
 
 /// Records whether every attempt of the examination `examination` is
-/// `suspended`.
+/// `suspended`, and returns whether that changed it. It is locked either way,
+/// so that a start comes before or after.
 pub(crate) async fn update_suspended(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     suspended: bool,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE examinations SET suspended = $2 WHERE examination_id = $1")
-        .bind(examination)
-        .bind(suspended)
-        .execute(transaction)
-        .await?;
-    Ok(())
+) -> Result<bool, sqlx::Error> {
+    let changed: Option<bool> = sqlx::query_scalar(
+        "UPDATE examinations AS examination SET suspended = $2
+         FROM (SELECT suspended FROM examinations WHERE examination_id = $1 FOR NO KEY UPDATE)
+             AS held
+         WHERE examination.examination_id = $1
+         RETURNING held.suspended <> $2",
+    )
+    .bind(examination)
+    .bind(suspended)
+    .fetch_optional(transaction)
+    .await?;
+    Ok(changed.unwrap_or(false))
 }
 
 /// Counts a change of the end, the schedule, or the Browser Exam Keys of the

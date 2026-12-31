@@ -112,8 +112,8 @@ async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_stan
     assert_eq!(
         counts,
         json!({
-            "waiting": 1, "suspended": 1, "on_break": 0, "awaiting_engine": 0, "writing": 28, "not_started": 0, "absent": 0,
-            "still_to_come": 0, "refused": 0, "completed": 0, "may_start_again": 0, "withdrawn": 0,
+            "waiting": 1, "waiting_to_go_on": 0, "suspended": 1, "on_break": 0, "cut_off": 0, "awaiting_engine": 0, "writing": 28,
+            "not_started": 0, "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0, "may_start_again": 0, "withdrawn": 0,
             "examination_suspended": false,
             "longest_remaining_seconds": counts["longest_remaining_seconds"],
             "timed_units": ["timed"],
@@ -153,6 +153,27 @@ async fn the_most_time_left_is_that_of_a_candidate_who_waits_at_another_computer
     assert!(longest.is_some_and(|longest| longest > 3_500.0), "{counts}");
 }
 
+/// platform/invigilation#Attempt open at another computer
+#[tokio::test]
+async fn whoever_waits_with_an_attempt_open_is_counted_among_those_who_wait() {
+    let published = Published::with_entries(3).await;
+    let [writing, moving, new] = [0, 1, 2].map(|place: usize| published.codes[place].0);
+    for entry in [writing, moving] {
+        published.started(entry).await;
+    }
+    published.enter(moving).await;
+    published.enter(new).await;
+
+    let path = format!(
+        "/v1/examinations/{}/observation/counts",
+        published.examination
+    );
+    let counts = published.instance.read(&path, &published.session).await;
+
+    let counted = ["waiting", "waiting_to_go_on", "writing"].map(|member| &counts[member]);
+    assert_eq!(counted, [2, 1, 1], "{counts}");
+}
+
 /// platform/invigilation#CAT engine that fails
 #[tokio::test]
 async fn whoever_waits_for_an_engine_that_fails_stands_apart_from_those_who_write() {
@@ -189,6 +210,77 @@ async fn whoever_waits_for_an_engine_that_fails_stands_apart_from_those_who_writ
     assert_eq!(others.len(), 1, "{others:?}");
     assert_eq!(others[0]["id"], published.codes[0].0.to_string());
     assert_eq!(others[0]["attempt"].get("cat_engine_failed_at"), None);
+}
+
+/// The kernel's clock is not moved from here, so that the test takes the 90
+/// seconds after which a candidate is cut off.
+///
+/// platform/invigilation#Network gone in the middle of an examination
+/// platform/invigilation#Cut off in the record and the report
+#[tokio::test]
+async fn a_candidate_of_whom_nothing_is_heard_stands_apart_until_they_are_and_in_the_report() {
+    let published = Published::of_package(&timed_package(1..=2, 3_000), 2).await;
+    let (_, silent_token, silent) = started(&published, 0).await;
+    let (_, token, attempt) = started(&published, 1).await;
+    let (cut_off, connected) = (published.codes[0].0, published.codes[1].0);
+    let path = format!("/v1/examinations/{}", published.examination);
+    let read = async |of: &str| -> Value {
+        let path = format!("{path}/{of}");
+        published.instance.read(&path, &published.session).await
+    };
+    let ask = async |token: &str, attempt: &str| {
+        let state = &["v1", "attempts", attempt, "state"];
+        provatia_kernel_testing::send_as_candidate(token, Method::GET, state, None).await
+    };
+    let silences = |happenings: &Value, kind: &str| -> Vec<Value> {
+        let happenings = happenings["happenings"].as_array().expect("the happenings");
+        let of_kind = happenings
+            .iter()
+            .filter(|happening| happening["type"] == kind);
+        of_kind.cloned().collect()
+    };
+
+    within(Duration::from_secs(150), async || {
+        ask(&token, &attempt).await;
+        read("observation/counts").await["cut_off"] == 1
+    })
+    .await;
+
+    assert_eq!(read("observation/counts").await["writing"], 1);
+    let listed = read("observation?standing=cut_off").await;
+    let listed = listed["data"].as_array().expect("the entries");
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert_eq!(listed[0]["id"], cut_off.to_string());
+    let since = &listed[0]["attempt"]["last_heard_at"];
+    assert!(since.is_string(), "{listed:?}");
+    let others = read("observation?standing=writing").await;
+    assert_eq!(others["data"][0]["id"], connected.to_string());
+    assert_eq!(others["data"][0]["attempt"].get("last_heard_at"), None);
+
+    ask(&silent_token, &silent).await;
+    within(Duration::from_secs(30), async || {
+        read("observation/counts").await["writing"] == 2
+    })
+    .await;
+    let record = read(&format!("entries/{cut_off}/record")).await;
+    let told = silences(&record, "reconnected");
+    assert_eq!(told.len(), 1, "{record}");
+    assert_eq!(told[0]["actor"], "candidate");
+    assert_eq!(&told[0]["last_heard_at"], since);
+
+    for (token, attempt) in [(&silent_token, &silent), (&token, &attempt)] {
+        end(token, attempt).await;
+    }
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    published.completed(2).await;
+    let report = read("report").await;
+    let reported = silences(&report, "attempt.cut_off");
+    assert_eq!(reported.len(), 1, "{report}");
+    assert_eq!(reported[0]["entry"], cut_off.to_string());
+    assert_eq!(&reported[0]["occurred_at"], since);
+    assert_eq!(reported[0]["ended_at"], told[0]["occurred_at"]);
+    assert_eq!(reported[0]["ended_by"], "candidate");
+    assert_eq!(read("incidents").await["data"], json!([]));
 }
 
 /// platform/invigilation#Started late before a common end
@@ -261,7 +353,7 @@ async fn an_entry_admitted_and_not_started_is_not_counted_as_writing() {
     assert_eq!(
         counts,
         json!({
-            "waiting": 1, "suspended": 0, "on_break": 0, "awaiting_engine": 0, "writing": 0, "not_started": 1,
+            "waiting": 1, "waiting_to_go_on": 0, "suspended": 0, "on_break": 0, "cut_off": 0, "awaiting_engine": 0, "writing": 0, "not_started": 1,
             "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0,
             "may_start_again": 0, "withdrawn": 0, "examination_suspended": false,
             "timed_units": [],

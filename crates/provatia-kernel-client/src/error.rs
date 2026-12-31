@@ -88,16 +88,48 @@ impl RequestError {
             .is_some_and(|problem| problem.status.is_client_error())
     }
 
+    /// Whether the kernel did not carry the request out: it refused it, or no
+    /// connection to it came about. After any other failure it may have.
+    #[must_use]
+    pub fn is_not_carried_out(&self) -> bool {
+        self.is_refusal() || self.is_unsent()
+    }
+
+    /// Whether no connection came about to send the request through.
+    pub(crate) fn is_unsent(&self) -> bool {
+        matches!(self, Self::Transport(error) if error.is_connect())
+    }
+
+    /// Whether the kernel's answer was lost on its way: the connection broke,
+    /// or a proxy answered in the kernel's place that it got none, with the
+    /// status 502 or 504 and no problem of the kernel's.
+    pub(crate) fn is_lost(&self) -> bool {
+        match self {
+            Self::Transport(_) => !self.is_unsent(),
+            Self::Problem(_) => false,
+            Self::UnexpectedResponse { status, .. }
+            | Self::OversizedBody { status }
+            | Self::MalformedBody { status, .. } => {
+                matches!(
+                    *status,
+                    StatusCode::BAD_GATEWAY | StatusCode::GATEWAY_TIMEOUT
+                )
+            }
+        }
+    }
+
     /// Whether the failure is of this request alone, so that another may
     /// succeed: the kernel refused it, failed on it with the status 500, or
     /// answered what cannot be read. No other succeeds where nothing answers,
-    /// or where the kernel, or a proxy before it, answers that it cannot be
-    /// served now, with the status 502, 503, or 504.
+    /// where the kernel refuses the credential, with the status 401, or where
+    /// it, or a proxy before it, answers that it cannot be served now, with the
+    /// status 502, 503, or 504.
     #[must_use]
     pub fn is_of_one_request(&self) -> bool {
         match self {
             Self::Problem(Problem { status, .. }) | Self::UnexpectedResponse { status, .. } => {
-                status.is_client_error() || *status == StatusCode::INTERNAL_SERVER_ERROR
+                *status == StatusCode::INTERNAL_SERVER_ERROR
+                    || (status.is_client_error() && *status != StatusCode::UNAUTHORIZED)
             }
             Self::OversizedBody { .. } | Self::MalformedBody { .. } => true,
             Self::Transport(_) => false,

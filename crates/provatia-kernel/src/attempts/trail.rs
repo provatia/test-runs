@@ -35,6 +35,10 @@ provatia_api::named_values! {
         /// or the kernel did at the limit of the breaks. With the `reason`
         /// `outage`, the time of the attempt ran again.
         Resumed = "resumed",
+        /// The candidate of an attempt in progress was heard again, of whom
+        /// nothing had been since `last_heard_at`, more than 90 seconds
+        /// before.
+        Reconnected = "reconnected",
         /// A client granted `seconds` to the timed unit `unit`.
         TimeGranted = "time_granted",
         /// The maximum time of the timed unit `unit` elapsed, which ended it.
@@ -81,15 +85,18 @@ pub(super) struct Action<'a> {
     item: Option<&'a ItemKey>,
     /// The item session's revision the action produced, if it changed one.
     revision: Option<i32>,
-    /// The identifier of the candidate's request it carried out, if the
-    /// request has one.
-    save: Option<&'a str>,
+    /// The identifier of the request it carried out, if the request has one:
+    /// the one a candidate's names, or the idempotency key of a client's.
+    request: Option<&'a str>,
     /// The timed unit the action concerns, if one, and the seconds it
     /// granted the unit.
     unit: Option<(&'a Identifier, Option<i32>)>,
     /// Why the attempt was suspended, where a reason was given, or what its
     /// resumption ended, a break or an outage.
     reason: Option<SuspensionReason>,
+    /// Since when nothing had been heard of the candidate, where the action
+    /// ended a silence.
+    last_heard_at: Option<OffsetDateTime>,
     /// The kernel's time of the action.
     at: OffsetDateTime,
 }
@@ -109,9 +116,10 @@ impl<'a> Action<'a> {
             actor: EventActor::Candidate,
             item,
             revision,
-            save: None,
+            request: None,
             unit: None,
             reason: None,
+            last_heard_at: None,
             at,
         }
     }
@@ -124,7 +132,8 @@ impl<'a> Action<'a> {
         revision: i32,
         at: OffsetDateTime,
     ) -> Self {
-        Self::candidate(TrailKind::ResponseSaved, Some(item), Some(revision), at).for_save(save)
+        Self::candidate(TrailKind::ResponseSaved, Some(item), Some(revision), at)
+            .for_request(Some(save))
     }
 
     /// The action `kind` of `actor` on the attempt as a whole at the
@@ -135,16 +144,18 @@ impl<'a> Action<'a> {
             actor,
             item: None,
             revision: None,
-            save: None,
+            request: None,
             unit: None,
             reason: None,
+            last_heard_at: None,
             at,
         }
     }
 
-    /// The action that carried out the request identified by `save`.
-    pub(super) fn for_save(mut self, save: &'a str) -> Self {
-        self.save = Some(save);
+    /// The action that carried out the request identified by `request`, if it
+    /// has an identifier.
+    pub(super) const fn for_request(mut self, request: Option<&'a str>) -> Self {
+        self.request = request;
         self
     }
 
@@ -158,6 +169,13 @@ impl<'a> Action<'a> {
     /// a break or an outage.
     pub(super) fn for_reason(mut self, reason: SuspensionReason) -> Self {
         self.reason = Some(reason);
+        self
+    }
+
+    /// The action, which ended a silence that had lasted since `last_heard_at`,
+    /// where there was one.
+    pub(super) const fn after_silence(mut self, last_heard_at: Option<OffsetDateTime>) -> Self {
+        self.last_heard_at = last_heard_at;
         self
     }
 
@@ -181,8 +199,8 @@ pub(super) async fn insert(
     sqlx::query(
         "INSERT INTO attempt_trail
              (tenant_id, attempt_id, sequence, kind, actor, credential_id, item, revision, unit, seconds,
-              occurred_at, save, reason)
-         SELECT $1, $2, coalesce(max(sequence), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+              occurred_at, request, reason, last_heard_at)
+         SELECT $1, $2, coalesce(max(sequence), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
          FROM attempt_trail WHERE attempt_id = $2",
     )
     .bind(tenant)
@@ -195,28 +213,29 @@ pub(super) async fn insert(
     .bind(action.unit.map(|(unit, _)| unit.as_str()))
     .bind(action.unit.and_then(|(_, seconds)| seconds))
     .bind(action.at)
-    .bind(action.save)
+    .bind(action.request)
     .bind(action.reason)
+    .bind(action.last_heard_at)
     .execute(&mut **transaction)
     .await?;
     Ok(())
 }
 
 /// Whether the trail of `attempt` holds an action `kind`, on `item` where one
-/// is given, that carried out the request identified by `save`.
+/// is given, that carried out the request identified by `request`.
 pub(super) async fn holds(
     transaction: &mut Transaction,
     attempt: AttemptId,
     (kind, item): (TrailKind, Option<&ItemKey>),
-    save: &str,
+    request: &str,
 ) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM attempt_trail
-                        WHERE attempt_id = $1 AND save = $2 AND kind = $3
+                        WHERE attempt_id = $1 AND request = $2 AND kind = $3
                           AND ($4::text IS NULL OR item = $4))",
     )
     .bind(attempt)
-    .bind(save)
+    .bind(request)
     .bind(kind)
     .bind(item.map(ItemKey::to_string))
     .fetch_one(&mut **transaction)

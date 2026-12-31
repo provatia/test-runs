@@ -5,6 +5,7 @@
 import type { BrowserCommand } from "vitest/node";
 
 import {
+  annulItem,
   attemptResult,
   issueCandidateSessionToken,
   resumeAttempt,
@@ -27,6 +28,7 @@ export function asCommands(
 
 /** The commands that `management-in-browser.ts` calls. */
 export const MANAGEMENT_COMMANDS = asCommands({
+  annulItem,
   attemptResult,
   issueCandidateSessionToken,
   resumeAttempt,

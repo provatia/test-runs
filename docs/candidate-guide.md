@@ -135,6 +135,7 @@ Enter the same code again once your result is released. Until then: "The results
 | "No score" | None could be computed from your answers. Ask whoever gave you the code what happens now |
 | "Passed", with Yes or No | Whether you have what it takes to pass, over the whole and in each section that asks for a score of its own |
 | "You are within the cut", or "outside" | Whether your rank is among those that the rule beside it takes |
+| "This question was annulled: everyone has its points.", above an answer of yours | The question had a fault. You have all its points, whatever you answered, and no answer to it is shown as correct |
 
 A few points more or less may be chance.
 

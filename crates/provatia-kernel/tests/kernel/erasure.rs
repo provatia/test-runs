@@ -159,6 +159,7 @@ async fn an_erased_candidates_attempts_files_and_results_are_not_retrievable_and
             "attempts",
             "candidate_files",
             "candidate_session_tokens",
+            "heard_attempts",
             "item_sessions",
             "results"
         ]

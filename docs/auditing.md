@@ -46,6 +46,7 @@ An audit that mended a harmful finding is followed by another, of what it change
 | Each score computed again by a second program, from what is stored | A wrong score that looks right |
 | Each service, its database, and its disk stopped, frozen, and cut at each step | What was called saved and is not |
 | What a guide says, word by word, on a machine that has nothing | The sentence that is false |
+| The comments by themselves, each statement beside the line that does it | The step that is gone, which whoever reads the code takes for one never meant |
 | Code broken by machine, and defects planted in a state kept apart, whose readers are told of neither | The question that is missing above |
 
 ## Findings

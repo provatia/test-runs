@@ -150,7 +150,7 @@ async fn the_readers_of_a_board_share_a_reading_that_fails() {
     let results = async move || {
         counted.fetch_add(1, Ordering::Relaxed);
         tokio::time::sleep(Duration::from_millis(500)).await;
-        StatusCode::BAD_GATEWAY.into_response()
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
     };
     let board = Board::of(1, get(results)).await;
 

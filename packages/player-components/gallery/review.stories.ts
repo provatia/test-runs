@@ -118,6 +118,35 @@ export const Review: Story = {
 };
 
 /**
+ * A question that was annulled, which comes without a correct response and an
+ * explanation: that everyone has its points stands above the answer.
+ */
+export const Annulled: Story = {
+  args: {
+    review: reviewOf([
+      {
+        item: "I1" as ItemKey,
+        number: 1,
+        markup: itemMarkup(
+          `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt>Which planet has two moons?</qti-prompt><qti-simple-choice identifier="ChoiceA">Venus</qti-simple-choice><qti-simple-choice identifier="ChoiceB">Mars</qti-simple-choice></qti-choice-interaction>`,
+          RESPONSE_DECLARATION,
+        ),
+        stimuli: [],
+        portable_custom_interactions: [],
+        responses: {
+          ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceA" } },
+        },
+        annulled: true,
+        outcomes: {
+          SCORE: { base: { float: 1 } },
+          MAXSCORE: { base: { float: 1 } },
+        },
+      },
+    ]),
+  },
+};
+
+/**
  * An essay whose score is still awaited, and a question that has its score: a
  * notice says so first, and the essay in the place of its score.
  */

@@ -37,7 +37,7 @@ Any number of instances serves one database. Each event of the kernel and each q
 | An examination may admit each entry as its access code is accepted, with no invigilator | A simulation is taken when its candidate chooses; the [threat model](threat-model.md#limits) says what that gives up |
 | An admission asks nothing of the kernel; the candidate's Start has it start the attempt | The time runs from when the candidate has read their details and the examination, and an invigilator admits a room of any size in one transaction |
 | The entries that wait, or are admitted with no open attempt, are refused 10 seconds after `closes_at`, and no attempt is started from `closes_at` on | A start asked of the kernel just before is recorded first |
-| After an [outage](kernel.md#outages) of its own, which it finds by notes as the kernel does, the platform moves `closes_at` and `ends_at` of each examination and room it met, by as long as that was open meanwhile, and has the kernel move the end of the delivery; until then it refuses what those hours decide | Candidates who could not enter meanwhile enter after it, and have the time of those who had |
+| After an [outage](kernel.md#outages) of its own, which it finds by notes as the kernel does, the platform moves `closes_at` and `ends_at` of each examination and room it met, by as long as that was open meanwhile, and has the kernel move the end of the delivery; until then it refuses what those hours decide | Candidates who could not enter meanwhile enter after it, and have the time of those who had, but for a test part with hours of its own, which stay |
 | A close on request terminates every attempt the kernel holds open, one no entry names included | A start whose commit failed, or whose entry was refused meanwhile, leaves such an attempt, with which the delivery could not be deleted |
 | No attempt starts while every attempt of the examination is suspended | A candidate who presses Start during a fire alarm would otherwise begin as the others stop; a start that passed the check as the suspension began suspends its own attempt |
 | An entry token that a refusal, a withdrawal, a completion, or a later one ended says so until it expires, to any later request too | A phone sleeps and a connection drops. Refused with 401, as one that has expired is, the candidate of an attempt left open overnight would be told that somebody else entered their code |
@@ -61,23 +61,23 @@ sequenceDiagram
   kernel-->>platform: answer
   platform->>platform: 3. one transaction: the change, its audit record and events, the stored row settled
   platform-->>client: answer
-  Note over platform,queue: when 2 or 3 fails, the row stays
+  Note over platform,queue: when it is not known what came of 2, or 3 fails, the row stays
   queue->>kernel: 2 minutes later: was it carried out?
   queue->>platform: yes: record it, for who asked. No: drop it
 ```
 
 - A request repeated by its client has the effect of one: the kernel answers it as it answered the first.
-- The queue waits 2 minutes, `SETTLING_TIME`, since a request to the kernel is given up after 30 seconds.
+- The queue waits 2 minutes, `SETTLING_TIME`, since a request to the kernel is given up within 1: it is sent again after a 503, and once after an answer lost on its way, while the repeat begins within 30 seconds.
 - The queue asks for nothing that was not carried out, since an attempt suspended minutes after its request failed would surprise the room, but for what stands without the kernel's answer: a refusal outside Safe Exam Browser, a start in a suspension of its examination, a move, and the deletion of an examination whose retention has passed.
 
 | What is asked | Stored in | The kernel carried it out when |
 |---|---|---|
-| A new `ends_at` or `part_schedule`, or new `browser_exam_keys` | `kernel_requests` | The delivery has it. Of two changes at once neither request knows which came last, so each one recorded counts in `end_changes`, and a request that finds the count moved asks again |
+| A new `ends_at` or `part_schedule`, or new `browser_exam_keys` | `kernel_requests` | The delivery has it. Of two changes at once neither request knows which came last, so each one recorded counts in `end_changes`, and a request that finds the count moved asks again. One lost before the examination closed is recorded after it, since candidates may have been cut off by it |
 | A close, or a deletion, of an examination | `kernel_requests` | The delivery is closed, or gone |
 | A publication | `publications` | The kernel holds a delivery titled with the examination's identifier that the examination does not name. It is deleted 25 hours later, when the idempotency key that gives it to a repeat has ended |
-| A suspension, a resumption, time, or a termination | `interventions` | The attempt's activity trail holds more entries of the act than are recorded |
+| A suspension, a resumption, time, or a termination | `interventions` | The attempt's activity trail names the request's idempotency key |
 | The suspension of an attempt outside Safe Exam Browser, or of one started in a suspension of its examination, and the completion of a moved entry's | `interventions` | It answers so: the queue asks again until it does |
-| A rescoring | `rescorings` | The delivery lists the version of the item, or of the test, more often than it is recorded. How many it lists by then is recorded: the rescoring has ended once as many have |
+| A rescoring | `rescorings` | The delivery lists the request's idempotency key among the rescorings it accepted. Its place among them is recorded: the rescoring has ended once as many have |
 | The deletion of a content object | `content_deletions` | The kernel holds it no more |
 | The erasure of a candidate | `erasures` | Its event log names, as removed, an erasure asked for 2 minutes after the deletion or later, which covers an attempt that a start under way at the deletion started. A [retention](staff-guide.md#have-old-examinations-deleted) that leaves a record without an entry and in no group has the queue alone ask |
 | The import of a package, an assembly, a test made from a template, a question, a passage, a question set, an exchange of questions, and an outcome given where a CAT engine left it out | `unconfirmed_records` | The platform cannot tell: nothing the kernel lists names the request that made it. Its audit record, written before the kernel is asked, enters the trail as an [`_unconfirmed`](platform-api/audit.md#what-is-recorded) one, and the cohort scores of the attempt given an outcome are due again |
@@ -170,14 +170,14 @@ Two transactions that change the same rows wait for each other, and the database
 | Order | What | Locked by, among others |
 |---|---|---|
 | 1 | The examination | Its change, its close, a release, an outage, an entry added, removed, moved, or given a room, the [follower](#following-the-kernel) for each result its events name, and, beside others like it, each score the kernel has taken |
-| 2 | The entry | A move, a withdrawal, the same two for each [result they change](#a-changed-result), an erasure |
+| 2 | The entry, and after it its entry tokens | An access code entered, an admission, the recording of a start, a move, a withdrawal, the same two for each [result they change](#a-changed-result), an erasure |
 | 3 | The candidate record | A change of a name, a list of candidates, a move, an erasure |
 | 4 | The attempt of the entry | Its completion, a candidate's choice |
 | 5 | The response to mark | A mark, a change of one, a correction, the [follower](#following-the-kernel) for each mark a rescoring let go |
 | 6 | The computation of the cohort scores | Each change after which they count no more, and the computation as it begins and ends |
-| 7 | The report keys | A revocation, and the queue as it issues reports |
-| 8 | The score reports | The same |
-| 9 | The queued checks of reports | Each change of a result or a name |
+| 7 | The queued checks of reports | Each change of a result or a name, and the queue as it takes them |
+| 8 | The report keys | A revocation, and the queue as it issues reports |
+| 9 | The score reports | The same |
 | 10 | The ranks of the examination | Each change of what they depend on, beside other such changes, and their computation, alone |
 | 11 | The organisation | A close, beside other closes, and a change of a retention, alone |
 
@@ -204,7 +204,7 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 |---|---|---|
 | Any, before its own | 5, which authenticate it and read its scopes | None |
 | A page of a list, members added to a group, the markers of an examination chosen, candidate records or staff members imported, what there is to mark | Constant | None |
-| Candidate records entered | Constant. One counts the entries of a draft against the 999,999 it may have, in 8 ms at 100,000 entries, and in 40 while the table's last vacuum is before them | None, or 1 for the test version's description, as below, where they take along what the entries of an examination of another test state |
+| Candidate records entered | Constant | None, or 1 for the test version's description, as below, where they take along what the entries of an examination of another test state |
 | A publication | Constant | 1 for the delivery, 1 for the test version's description, 1 for the versions of its items, and, the first time an instance reads them, 1 for the description of each |
 | A change of an entry's settings, or of an examination's context or test | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps, and 1 where the kernel did not answer the entry's start |
 | An examination read alone | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps; and once it was rescored, 1 for its delivery, and 1 for each question annulled by its last rescoring |
@@ -315,14 +315,13 @@ The bounds that no spec states.
 | Limit | Value |
 |---|---|
 | A waiting request for an entry's state, and the kernel's waiting reads | 55 seconds, 5 less than the 60 after which a proxy closes an idle connection by default |
-| A request to the kernel | 10 seconds to connect and 30 seconds in all, beyond the wait of a waiting read, and for a package or a file 30 seconds for its head; then the request it serves is answered with 503 and `kernel_unavailable` |
-| Repeats of a request the kernel answers with 503 | A read, the start of an attempt, the issue of a candidate session token, and a request with an idempotency key, after the answer's `Retry-After` and a pause of up to 1 second, doubling to 8, while the repeat begins within 30 seconds of the first request |
+| A request to the kernel | 10 seconds to connect and 30 seconds in all, a minute with its repeats, beyond the wait of a waiting read, and for a package or a file 30 seconds for its head; then the request it serves is answered with 503 and `kernel_unavailable` |
 | Requests to the kernel that one request, or one queued row, makes at once | 8, a quarter of the connections a kernel instance holds to its database by default |
 | The result of one attempt with its responses, or an item of it | 64 MiB; a longer one is not shown, and ends an export of the answers early, while its scores are read, listed, and exported from an answer of up to 1 GiB, of which the responses are passed over |
 | The answer to an import, and a description of content | 151 MB and 300 MB, more than the kernel writes for the 65,535 files of a package and a document of 100 MB |
 | Answers of the kernel of more than 1 MiB that an instance holds while it reads them | 64 MiB together; another waits for room within the 30 seconds of its request |
 | Descriptions of content, and the numbers of the items of tests, that an instance keeps | 16 MiB, and 4 MiB |
-| A connection, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated. The statement that removes an organisation has no limit: it takes 9 seconds at 100,000 entries, and 59 at 400,000 |
+| A connection, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated. A connection is waited for less long while an instance is [asked for more than it serves](kernel.md#limits). The statement that removes an organisation has no limit: it takes 9 seconds at 100,000 entries, and 59 at 400,000 |
 | A request that holds a transaction and hears nothing, its database server gone without closing the connection | 50 seconds, more than a lock and a statement may take; then it is answered with 503 and `temporarily_unavailable`, its transaction rolled back. The server ends a transaction whose client is gone after as long |
 | A JSON body | 2 MiB, and 30,000 values, as for the [kernel](kernel-api/conventions.md#representation); 16 KiB for signing in, a sign-in link, and the candidate endpoints, an access code and the document of a score report among them, which take one from anybody |
 | A connection that lay idle | 500 milliseconds to answer, before another is opened in its place |

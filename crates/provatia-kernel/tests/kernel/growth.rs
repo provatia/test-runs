@@ -244,13 +244,13 @@ async fn a_candidates_requests_send_as_many_statements_in_a_long_test_as_in_a_sh
     assert_eq!(
         counts,
         [
-            ("start", 15),
+            ("start", 16),
             ("first retrieval", 9),
             ("retrieval", 7),
             ("save", 8),
             ("submission", 10),
             ("move", 11),
-            ("end", 13),
+            ("end", 15),
             ("review", 7),
         ]
     );
@@ -572,7 +572,8 @@ async fn a_candidates_requests_write_no_more_than_was_measured() {
         .map(|(operation, cost)| (operation, cost.rows, cost.bytes))
         .collect();
     let most = [
-        ("start", 4, 2_110),
+        // One of them says when the candidate was heard of.
+        ("start", 5, 2_190),
         ("retrieval", 1, 120),
         ("save", 3, 1_880),
         ("submission", 3, 1_920),

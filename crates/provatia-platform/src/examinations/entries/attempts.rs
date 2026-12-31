@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use provatia_api::fingerprint;
 use provatia_kernel_client::{
-    AttemptId, AttemptResult, DeliveryId, QtiIdentifier, ResultStatus, ScoredItem,
+    AttemptId, AttemptResult, DeliveryId, QtiIdentifier, ResultStatus, ScoredItem, Silence,
 };
 use sqlx::PgConnection;
 use time::OffsetDateTime;
@@ -417,6 +417,52 @@ pub(crate) async fn update_completed_at(
     .fetch_all(transaction)
     .await?;
     Ok(completed.into_iter().map(AttemptId::from).collect())
+}
+
+/// Keeps the times in which nothing was heard of the candidate of each of
+/// `told`.
+pub(crate) async fn update_silences(
+    transaction: &mut PgConnection,
+    told: &[(&AttemptId, &[Silence])],
+) -> Result<(), sqlx::Error> {
+    let (attempts, silences): (Vec<&str>, Vec<_>) = told
+        .iter()
+        .filter(|(_, silences)| !silences.is_empty())
+        .map(|(attempt, silences)| (attempt.as_str(), sqlx::types::Json(silences)))
+        .unzip();
+    if attempts.is_empty() {
+        return Ok(());
+    }
+    sqlx::query(
+        "UPDATE entry_attempts AS attempt SET silences = told.silences
+         FROM unnest($1::text[], $2::jsonb[]) AS told (attempt_id, silences)
+         WHERE attempt.attempt_id = told.attempt_id",
+    )
+    .bind(attempts)
+    .bind(silences)
+    .execute(transaction)
+    .await?;
+    Ok(())
+}
+
+/// The times in which nothing was heard of the candidates of `entries` in
+/// their completed attempts, in no order.
+pub(crate) async fn list_silences(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<Vec<(EntryId, AttemptId, Silence)>, sqlx::Error> {
+    let rows: Vec<(EntryId, String, sqlx::types::Json<Silence>)> = sqlx::query_as(
+        "SELECT entry_id, attempt_id, silence
+         FROM entry_attempts, jsonb_array_elements(silences) AS silence
+         WHERE entry_id = ANY($1)",
+    )
+    .bind(entries)
+    .fetch_all(transaction)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(entry, attempt, silence)| (entry, AttemptId::from(attempt), silence.0))
+        .collect())
 }
 
 /// How the last completed attempt of `entry` ended, where it completed one and

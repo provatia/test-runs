@@ -395,7 +395,7 @@ impl Intervention<'_> {
             let effect = change(&mut attempt)?;
             effects::write(
                 &mut transaction,
-                (tenant, credential.actor()),
+                (credential.actor(), idempotency_key.as_str()),
                 &mut attempt,
                 effect,
                 &before,

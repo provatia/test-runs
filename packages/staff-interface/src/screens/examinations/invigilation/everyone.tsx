@@ -18,8 +18,13 @@ import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { useKept } from "../../../navigation/kept.ts";
 import { Link } from "../../../navigation/routing.tsx";
-import { shownMinutes, shownRemaining } from "../../../time/shown.ts";
 import {
+  shownClock,
+  shownMinutes,
+  shownRemaining,
+} from "../../../time/shown.ts";
+import {
+  cutOffSince,
   type EntryStanding,
   everyoneIn,
   isOnBreak,
@@ -35,6 +40,7 @@ type Standing =
   | "writing"
   | "paused"
   | "onBreak"
+  | "cutOff"
   | "notStarted"
   | "absent"
   | "refused"
@@ -48,6 +54,7 @@ const STANDINGS: readonly (readonly [Standing, EntryStanding])[] = [
   ["writing", "writing"],
   ["paused", "suspended"],
   ["onBreak", "on_break"],
+  ["cutOff", "cut_off"],
   ["notStarted", "not_started"],
   ["absent", "absent"],
   ["refused", "refused"],
@@ -58,6 +65,7 @@ const STANDINGS: readonly (readonly [Standing, EntryStanding])[] = [
 const RARE: ReadonlySet<EntryStanding> = new Set([
   "suspended",
   "on_break",
+  "cut_off",
   "refused",
 ]);
 
@@ -104,6 +112,7 @@ export function Everyone({
       const { attempt } = entry;
       const left = attempt?.seconds_left;
       const withoutEngine = minutesWithoutEngine(entry);
+      const unheardSince = cutOffSince(entry);
       return (
         <Row
           title={
@@ -118,16 +127,21 @@ export function Everyone({
                 ? words.onBreak
                 : attempt.state === "suspended"
                   ? sentenceCase(words.isPaused, language)
-                  : withoutEngine !== undefined
+                  : unheardSince !== undefined
                     ? sentenceCase(
-                        words.awaitsEngine(
-                          shownMinutes(withoutEngine, language),
-                        ),
+                        words.isCutOff(shownClock(unheardSince, language)),
                         language,
                       )
-                    : left === undefined
-                      ? words.writes
-                      : shownRemaining(left)
+                    : withoutEngine !== undefined
+                      ? sentenceCase(
+                          words.awaitsEngine(
+                            shownMinutes(withoutEngine, language),
+                          ),
+                          language,
+                        )
+                      : left === undefined
+                        ? words.writes
+                        : shownRemaining(left)
           }
         >
           {referenceOf(entry)}

@@ -56,6 +56,13 @@ Where a review gives the correct response of an item, the kernel SHALL say wheth
 - **WHEN** the correct pair of an associate item is Antonio and Prospero, and a candidate chooses Prospero first, completes the attempt, and reviews it with its solutions
 - **THEN** the review says that the answer is right
 
+### Requirement: Annulled item in review
+Where a review gives the outcomes of an item, the kernel SHALL say whether the item is annulled (`specs/kernel/results` "Annulling an item"). Of an annulled one it SHALL give no correct response, and no feedback that an answer to it made visible: what it was annulled for may be the answer they name.
+
+#### Scenario: Annulled question
+- **WHEN** a candidate answers a question worth 1 point wrong, the question is annulled, and the candidate reviews the attempt with its solutions
+- **THEN** the review says that the question is annulled, and gives the answer and 1 point, and neither a correct response nor the feedback for a wrong answer
+
 ### Requirement: Items left out of a review
 In a review the kernel SHALL give each item its number, and that of its last question where it stands for several (`specs/kernel/candidate-session` "Number of a question"), and SHALL name by their numbers the questions of each item it leaves out: those whose session control does not allow their review, and of the others those the candidate could have opened and did not. It SHALL say nothing of an item that a pre-condition or a branch rule passed over, nor of one that stands for no question.
 

@@ -208,3 +208,17 @@ test("the name keeps the words that the author gives a formula, a part, or a cho
     "ten squared",
   ]);
 });
+
+/** player/accessibility#Screen reader suppression */
+test("a prompt with formulas is named without what it keeps from a screen reader", async () => {
+  const parts = ["screen-reader", "all", "computer-read-aloud"].map(
+    (suppressed, index) =>
+      `<span data-qti-suppress-tts="${suppressed}">${String(index + 1)}${math("<msqrt><mn>2</mn></msqrt>")}</span>`,
+  );
+  const nodes = await nodesOf(
+    "choice",
+    `<qti-prompt>Which is ${POWER}? ${parts.join(" ")}</qti-prompt>${choices("qti-simple-choice")}`,
+    'cardinality="single" base-type="identifier"',
+  );
+  expect(namesOf(nodes, "radiogroup")).toEqual(["Which is 10²? 3√2"]);
+});

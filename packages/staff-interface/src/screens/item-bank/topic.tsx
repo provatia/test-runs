@@ -49,9 +49,14 @@ export function TopicField({
   );
 }
 
+/** The topic that `entered` states to the API, `null` for none. */
+function statedIn(entered: string): string | null {
+  return entered.trim() === "" ? null : entered.trim();
+}
+
 /**
- * Files the item `id`, just stored, under `topic` with `operation`; resolves
- * with whether it is.
+ * Files the item `id`, just stored, under `topic`, or under none where that is
+ * empty, with `operation`; resolves with whether it is.
  */
 export async function fileUnder(
   operation: Operation,
@@ -63,7 +68,7 @@ export async function fileUnder(
   const filed =
     read &&
     (await operation.send<Content>("PATCH", path, {
-      body: { topic: topic.trim() },
+      body: { topic: statedIn(topic) },
       mediaType: "application/merge-patch+json",
       changes: { tag: read.tag, renew: () => Promise.resolve() },
     }));
@@ -90,7 +95,7 @@ export function TopicForm({
       "PATCH",
       `/v1/content/${question.id}`,
       {
-        body: { topic: topic.trim() === "" ? null : topic.trim() },
+        body: { topic: statedIn(topic) },
         mediaType: "application/merge-patch+json",
         changes: read,
       },

@@ -189,13 +189,17 @@ fn push_standing(
         EntryStanding::Withdrawn => EntryState::Withdrawn,
         EntryStanding::Suspended
         | EntryStanding::OnBreak
+        | EntryStanding::CutOff
         | EntryStanding::AwaitingEngine
         | EntryStanding::Writing
         | EntryStanding::NotStarted => EntryState::Admitted,
     };
     statement.push(" AND entry.state = ").push_bind(state);
     match standing {
-        EntryStanding::Suspended | EntryStanding::OnBreak | EntryStanding::AwaitingEngine => {
+        EntryStanding::Suspended
+        | EntryStanding::OnBreak
+        | EntryStanding::CutOff
+        | EntryStanding::AwaitingEngine => {
             statement
                 .push(
                     " AND entry.entry_id IN (

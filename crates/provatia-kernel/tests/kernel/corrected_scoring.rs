@@ -704,7 +704,10 @@ async fn a_correction_is_listed_with_what_a_rescoring_would_be_refused_for() {
 }
 
 /// The corrected content of a delivery reaches its reader page after page,
-/// the latest stored first.
+/// the latest stored first, and none of it twice, though the item at the end
+/// of a page gains a version before the next is read.
+///
+/// kernel/results#Item corrected again between two pages
 #[tokio::test]
 async fn corrected_content_is_listed_by_pages_the_latest_first() {
     let attempt = answered().await;
@@ -717,18 +720,22 @@ async fn corrected_content_is_listed_by_pages_the_latest_first() {
         .json()["root"]
         .clone();
     let root = root.as_str().expect("the import names its root");
-    let mut stored = Vec::new();
-    for (place, name) in ["one", "two", "three"].into_iter().enumerate() {
+    let correct = async |place: usize, name: &str, title: &str| {
         let id = items[place]["item"]
             .as_str()
             .expect("the item's identifier");
-        let corrected = item(name, &format!("{name}, corrected"), None);
         let path = format!("items/{name}.xml");
+        let corrected = item(name, title, None);
         let revised = client
             .create_version(id, root, &path, &corrected, None)
             .await;
         assert_eq!(revised.status, StatusCode::CREATED, "{}", revised.text());
-        stored.insert(0, format!("{name}, corrected"));
+    };
+    let mut stored = Vec::new();
+    for (place, name) in ["one", "two", "three"].into_iter().enumerate() {
+        let title = format!("{name}, corrected");
+        correct(place, name, &title).await;
+        stored.insert(0, title);
     }
     let path = format!(
         "/v1/deliveries/{}/corrected-content?limit=2",
@@ -736,6 +743,7 @@ async fn corrected_content_is_listed_by_pages_the_latest_first() {
     );
     let first = read(&reader, &path).await;
     let cursor = first["next_cursor"].as_str().expect("another page follows");
+    correct(1, "two", "two, corrected again").await;
     let second = read(&reader, &format!("{path}&cursor={cursor}")).await;
     assert_eq!(second["next_cursor"], Value::Null);
     let titles: Vec<&str> = [&first, &second]

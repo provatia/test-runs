@@ -173,7 +173,7 @@ impl ApiError {
         let omitted = omitted_deliveries + omitted_test_versions + omitted_content;
         if omitted > 0 {
             // Writing to a string does not fail.
-            let _ = write!(self.problem.detail, "; {omitted} more are not listed");
+            let _ = write!(self.problem.detail, "; {omitted} more not listed");
         }
         self
     }

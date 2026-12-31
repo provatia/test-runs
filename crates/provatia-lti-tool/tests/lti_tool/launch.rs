@@ -544,6 +544,11 @@ async fn a_launch_while_the_kernel_is_gone_says_to_launch_again() {
         "{}",
         page.body
     );
+    let under_way: i64 = sqlx::query_scalar("SELECT count(*) FROM launch_starts")
+        .fetch_one(&tool.database.pool)
+        .await
+        .expect("the launches under way");
+    assert_eq!(under_way, 0, "the kernel started no attempt");
 }
 
 /// lti/operations#Kernel busy for a moment

@@ -287,6 +287,8 @@ export const ENGLISH = {
       "examination.release_start_code": "Released the start code",
       "examination.sign_report": "Signed the report of an examination",
       "entry.move": "Moved a candidate to another examination",
+      "examination.suspend": "Paused an examination",
+      "examination.resume": "Let an examination go on",
       "examination.close": "Closed an examination",
       "examination.delete": "Deleted an examination",
       "examination.expire":
@@ -313,6 +315,7 @@ export const ENGLISH = {
       "outcome.supply": "Gave a score from outside the test",
       "outcome.supply_unconfirmed":
         "Asked to give a score from outside the test, outcome unknown",
+      "outcome.remove": "Removed a score from outside the test",
       "results.release": "Released results",
       "examination.export_results": "Downloaded the results",
       "examination.rescore": "Rescored an examination",

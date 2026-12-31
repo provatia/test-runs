@@ -400,6 +400,7 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
               }
               spellcheck=${this.checksSpelling() ? "true" : "false"}
               autocorrect=${this.checksSpelling() ? "on" : "off"}
+              writingsuggestions="false"
               ?readonly=${
                 this.readOnly ||
                 (this.#keepsText && this.#editing === undefined)

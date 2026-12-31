@@ -2,6 +2,7 @@ import { whenShown } from "@provatia/browser-testing/shadow-roots";
 import { nextEvent } from "@provatia/browser-testing/events";
 import type { SaveId } from "@provatia/kernel-client";
 import {
+  annulItem,
   attemptResult,
   type Opening,
   startAttemptOf,
@@ -148,6 +149,43 @@ test("under the review policy responses_and_solutions, the player shows a choice
     ...(review.shadowRoot?.querySelectorAll('[part="score"]') ?? []),
   ].map((score) => score.textContent.replace(/\s+/g, " ").trim());
   expect(scores.at(-1)).toBe(ENGLISH_LATER.review.score(0));
+});
+
+/** player/shell#Annulled question reviewed */
+test("the review says of a question annulled since that everyone has its points, and shows neither its correct answer nor its feedback", async () => {
+  // One that ends is of a delivery that no other attempt shares.
+  const { attempt, candidateSessionToken } = await startAttemptOf(OPERATIONS, {
+    review_policy: "responses_and_solutions",
+    endsInSeconds: 3600,
+  });
+  await moveTo(candidateSessionToken, "I2");
+  const element = placePlayer(candidateSessionToken);
+  await userEvent.click(
+    await whenShown(element, '[data-choice-identifier="ChoiceA"]'),
+  );
+  await endTest(element);
+  await whenShown(element, "provatia-review");
+  await annulItem(attempt, "I2");
+  await expect
+    .poll(async () => (await attemptResult(attempt))["annulled_items"])
+    .toHaveLength(1);
+
+  const review = await whenShown(
+    placePlayer(candidateSessionToken),
+    "provatia-review",
+  );
+  await expect
+    .poll(() => textOf(review, '[part="reason"]'))
+    .toBe(ENGLISH_LATER.review.annulled);
+  const answered = reviewedItems(review).at(-1);
+  await answered?.updateComplete;
+  expect(checkedChoice(answered)).toBe("ChoiceA");
+  expect(textOf(review, '[part="score"]')).toBe(ENGLISH_LATER.review.score(1));
+  const said = [review, ...reviewedItems(review)]
+    .map((shown) => shown.shadowRoot?.textContent)
+    .join();
+  expect(said).not.toContain(ENGLISH_LATER.review.correct);
+  expect(bodyOf(answered)?.textContent).not.toContain(WRONG);
 });
 
 /** player/rendering#Feedback and review asked for again */

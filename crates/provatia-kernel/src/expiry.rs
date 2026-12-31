@@ -3,9 +3,9 @@
 //! older than the log keeps them (`specs/kernel/operations` "Expired
 //! records").
 //!
-//! A request deletes only its own key once expired, so that requests with
-//! different keys never wait for each other; the rest are deleted here, in
-//! batches that pass over the rows a request holds.
+//! A request claims its own key anew once expired, and touches no other, so
+//! that requests with different keys never wait for each other; the rest are
+//! deleted here, in batches that pass over the rows a request holds.
 
 use std::time::Duration;
 

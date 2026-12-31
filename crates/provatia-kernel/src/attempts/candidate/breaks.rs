@@ -118,7 +118,7 @@ pub(crate) async fn take(
         attempt.record.breaks.start(save, attempt.record.now);
         effects::write(
             &mut transaction,
-            (candidate.tenant, EventActor::Candidate),
+            (EventActor::Candidate, None),
             &mut attempt,
             Effect::BreakTaken,
             &before,
@@ -173,7 +173,7 @@ pub(crate) async fn end(
             attempt.resume()?;
             effects::write(
                 &mut transaction,
-                (candidate.tenant, EventActor::Candidate),
+                (EventActor::Candidate, None),
                 &mut attempt,
                 Effect::Resumed(Some(SuspensionReason::Break)),
                 &before,

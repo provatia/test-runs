@@ -22,7 +22,7 @@ use crate::{Background, log};
 
 /// How long after a note an instance makes the next: a third of
 /// [`LONGEST_GAP`], so that no outage comes of one that fails.
-const NOTE_INTERVAL: Duration = Duration::from_secs(5);
+pub(crate) const NOTE_INTERVAL: Duration = Duration::from_secs(5);
 
 /// How long after a note that failed an instance tries again: soon, since
 /// nobody is served until an outage is recorded.
@@ -30,7 +30,7 @@ const RETRY_INTERVAL: Duration = Duration::from_secs(1);
 
 /// The longest time between two notes that is no outage, which leaves room for
 /// a restart. Chosen, not measured.
-const LONGEST_GAP: Duration = Duration::from_secs(15);
+pub(crate) const LONGEST_GAP: Duration = Duration::from_secs(15);
 
 /// How long after an outage an hour is one that whoever was interrupted runs
 /// into: a day, which leaves the end of an examination that is taken over

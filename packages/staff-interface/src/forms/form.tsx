@@ -20,36 +20,57 @@ import { type FieldRules, RefusalNotice } from "../api/refusal.tsx";
 import type { Act } from "../components/index.ts";
 import { useStrings } from "../locales/localization.tsx";
 
+/** A value entered over one that the resource holds. */
+export interface Entered<Value> {
+  /** The value as the resource held it when it was read last. */
+  readonly held: Value;
+  readonly value: Value;
+  /** The JSON pointers of what was changed there meanwhile too. */
+  readonly changed: readonly string[];
+}
+
 /**
- * A value a staff member enters over `held`, a value as the resource holds it.
- * It follows what is read until it is changed, and again once what is read is
- * the same. Once changed it stays as entered, and so does each member of an
- * object by itself, while the others follow what is read
+ * `entered` over `held`, the value as the resource holds it now. It is what is
+ * read until it is changed, and again once what is read is the same. Once
+ * changed it stays as entered, and so does each member of an object by itself,
+ * while the others follow what is read
  * (`specs/platform/staff-interface/actions` "A colleague's change first").
- * Gives the value, what sets it, and the JSON pointers of what was changed
- * there meanwhile too.
+ */
+export function followed<Value>(
+  entered: Entered<Value>,
+  held: Value,
+): Entered<Value> {
+  if (isSame(entered.held, held)) {
+    return entered;
+  }
+  const value = rebased(entered.value, entered.held, held);
+  return isStored(held, value)
+    ? { held, value: held, changed: [] }
+    : {
+        held,
+        value,
+        changed: [
+          ...entered.changed,
+          ...disputed(entered.value, entered.held, held),
+        ],
+      };
+}
+
+/**
+ * A value a staff member enters over `held`, a value as the resource holds it,
+ * which it follows as {@link followed} has it. Gives the value, what sets it,
+ * and the JSON pointers of what was changed there meanwhile too.
  */
 function useRebased<Value>(
   held: Value,
 ): readonly [Value, Dispatch<SetStateAction<Value>>, readonly string[]] {
-  const [entered, setEntered] = useState({
+  const [entered, setEntered] = useState<Entered<Value>>({
     held,
     value: held,
-    changed: [] as readonly string[],
+    changed: [],
   });
-  let current = entered;
-  if (!isSame(entered.held, held)) {
-    const value = rebased(entered.value, entered.held, held);
-    current = isStored(held, value)
-      ? { held, value: held, changed: [] }
-      : {
-          held,
-          value,
-          changed: [
-            ...entered.changed,
-            ...disputed(entered.value, entered.held, held),
-          ],
-        };
+  const current = followed(entered, held);
+  if (current !== entered) {
     setEntered(current);
   }
   return [
@@ -183,11 +204,14 @@ export function useRemoval<Element extends HTMLElement>(): readonly [
 
 /**
  * Gives the focus to the first field of `form` that holds what does not count,
- * and opens the popover that hides it; says whether there is one.
+ * and opens what hides it; says whether there is one.
  */
 function showUncounted(form: HTMLFormElement): boolean {
-  const field = form.querySelector<HTMLElement>("[data-uncounted] input");
+  const field = form.querySelector<HTMLElement>(
+    "[data-uncounted] :is(input, button)",
+  );
   field?.closest<HTMLElement>("[popover]")?.togglePopover(true);
+  field?.closest("details")?.setAttribute("open", "");
   field?.focus();
   return field !== null;
 }

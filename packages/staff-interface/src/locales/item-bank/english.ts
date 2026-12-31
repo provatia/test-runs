@@ -267,9 +267,9 @@ export const ENGLISH = {
         : `All ${String(versions)} versions are gone for good. Export them first if you may need them again.`,
     isDeleted: (title: string) => `${title} is deleted.`,
     deletedAfterPreview:
-      "It is being deleted. Someone was previewing it, and that preview is ending first.",
+      "It is being deleted. A preview or a deleted examination that used it is being removed first.",
     keptByPreview:
-      "It is not deleted yet, because a preview of it is still ending. Delete it again in a minute.",
+      "It is not deleted yet, because a preview or a deleted examination that used it is still being removed. Delete it again in a minute.",
     usedByExaminations: "Examinations that use it",
     usedByNoneNow: "None any more.",
     usedByTests: "Tests that use it",

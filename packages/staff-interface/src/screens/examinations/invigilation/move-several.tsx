@@ -22,12 +22,12 @@ import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useQuery } from "../../../navigation/routing.tsx";
-import { shownDay, shownRemaining } from "../../../time/shown.ts";
+import { shownClock, shownDay, shownRemaining } from "../../../time/shown.ts";
 import { ChosenCandidates } from "../chosen-candidates.tsx";
 import { LeftBehindNotice } from "../left-out.tsx";
 import { NewCodes } from "../new-codes.tsx";
 import { Appointment, type Move, MoveForm } from "./move.tsx";
-import { isOnBreak, nameOf, standingPath } from "./observation.ts";
+import { cutOffSince, isOnBreak, nameOf, standingPath } from "./observation.ts";
 
 /**
  * What moving a candidate came to: their entry in `to` and what it lacks of
@@ -61,6 +61,7 @@ export function MoveCandidatesScreen({
   const room = useQuery().get("room") ?? undefined;
   const paused = useEvery<ObservedEntry>(standingPath(id, "suspended", room));
   const onBreak = useEvery<ObservedEntry>(standingPath(id, "on_break", room));
+  const cutOff = useEvery<ObservedEntry>(standingPath(id, "cut_off", room));
   const withoutEngine = useEvery<ObservedEntry>(
     standingPath(id, "awaiting_engine", room),
   );
@@ -83,7 +84,7 @@ export function MoveCandidatesScreen({
     to: `/examinations/${id}/invigilation`,
     title: invigilation.title,
   };
-  const lists = [paused, onBreak, withoutEngine, writing, waiting];
+  const lists = [paused, onBreak, cutOff, withoutEngine, writing, waiting];
   const unread = lists.find(({ refusal }) => refusal !== undefined);
   if (unread !== undefined || lists.some(({ isRead }) => !isRead)) {
     return (
@@ -97,7 +98,7 @@ export function MoveCandidatesScreen({
   // Whoever is paused between two readings is in both lists.
   const open = [
     ...new Map(
-      [paused, onBreak, withoutEngine, writing].flatMap(({ entries }) =>
+      [paused, onBreak, cutOff, withoutEngine, writing].flatMap(({ entries }) =>
         entries.map((entry) => [entry.id, entry]),
       ),
     ).values(),
@@ -224,11 +225,19 @@ export function MoveCandidatesScreen({
             summary={words.chosenOf(chosen.length, here.length)}
             options={here.map((entry) => {
               const left = entry.attempt?.seconds_left;
+              const unheardSince = cutOffSince(entry);
               const standing = isOnBreak(entry)
                 ? invigilation.onBreak
                 : entry.attempt?.state === "suspended"
                   ? sentenceCase(invigilation.isPaused, language)
-                  : invigilation.writes;
+                  : unheardSince === undefined
+                    ? invigilation.writes
+                    : sentenceCase(
+                        invigilation.isCutOff(
+                          shownClock(unheardSince, language),
+                        ),
+                        language,
+                      );
               return {
                 value: entry.id,
                 label: nameOf(entry),

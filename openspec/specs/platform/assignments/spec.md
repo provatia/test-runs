@@ -58,6 +58,10 @@ In an examination that "Operations within the assignments" bounds, a staff sessi
 - **WHEN** a coordinator assigned to the room "Lab 2" of one examination releases the start code of another examination with rooms
 - **THEN** the assessment platform refuses with 403 and the code `not_assigned`, and no period of the code starts
 
+#### Scenario: Release repeated once the assignment is removed
+- **WHEN** a coordinator releases the start code of their examination, an administrator removes their assignment to it, and the coordinator repeats the release with its idempotency key
+- **THEN** the repeat is refused with 403 and the code `not_assigned`
+
 #### Scenario: Report of another room
 - **WHEN** the invigilator assigned to "Lab 2" reads the report of "Lab 3", and that of the examination
 - **THEN** both are refused with 403 and the code `not_assigned`

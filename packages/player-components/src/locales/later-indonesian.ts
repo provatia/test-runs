@@ -57,6 +57,7 @@ export const INDONESIAN_LATER: LaterStrings = {
     correct: "Jawaban benar",
     right: "Jawaban Anda, benar",
     explanation: "Pembahasan",
+    annulled: "Soal ini dianulir: semua peserta mendapat poinnya.",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi halaman ini bisa berubah.",
     awaitsMark: "Menunggu penilaian",

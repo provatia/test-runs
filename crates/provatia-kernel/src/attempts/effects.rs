@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::session::{AttemptSession, Before, Restore};
 use super::trail::{Action, SuspensionReason, TrailKind};
-use super::{AttemptState, completion};
+use super::{AttemptState, completion, silences};
 use crate::api::problem::ApiError;
 use crate::content::cache::ContentCache;
 use crate::database::{Database, Transaction};
@@ -35,12 +35,12 @@ pub(super) enum Effect<'a> {
     Terminated,
 }
 
-/// Writes `effect`, which `actor` made on `attempt` of `tenant`, with its
-/// entry in the trail and its event, and what else it changed from `before`,
-/// as [`completion::write`] does.
+/// Writes `effect`, which `actor` made on `attempt`, by the `request` of a
+/// client that names it, with its entry in the trail and its event, and what
+/// else it changed from `before`, as [`completion::write`] does.
 pub(super) async fn write(
     transaction: &mut Transaction,
-    (tenant, actor): (TenantId, EventActor),
+    (actor, request): (EventActor, Option<&str>),
     attempt: &mut AttemptSession,
     effect: Effect<'_>,
     before: &Before,
@@ -59,7 +59,7 @@ pub(super) async fn write(
         Effect::TimeGranted { .. } | Effect::Terminated => None,
     };
     let position = attempt.position();
-    let mut action = Action::of(kind, actor, attempt.record.now);
+    let mut action = Action::of(kind, actor, attempt.record.now).for_request(request);
     if matches!(effect, Effect::BreakTaken) {
         action = action.on_item(position.as_ref());
     }
@@ -69,7 +69,14 @@ pub(super) async fn write(
     if let Effect::TimeGranted { unit, seconds } = effect {
         action = action.on_unit(unit, Some(seconds));
     }
+    let (id, now) = (attempt.record.id, attempt.record.now);
+    if matches!(kind, TrailKind::Suspended) {
+        action = action.after_silence(silences::read(transaction, id, now).await?);
+    }
     attempt.append_to_trail(transaction, action).await?;
+    if matches!(kind, TrailKind::Resumed) {
+        silences::begin(transaction, (attempt.record.tenant, id), now).await?;
+    }
     if let Some(kind) = event {
         let mut state =
             json!({ "delivery": attempt.record.delivery, "state": attempt.record.state });
@@ -78,7 +85,7 @@ pub(super) async fn write(
         }
         events::insert(
             transaction,
-            tenant,
+            attempt.record.tenant,
             NewEvent {
                 kind,
                 actor,
@@ -114,7 +121,7 @@ pub(super) async fn suspend_for(
         attempt.suspend()?;
         write(
             &mut transaction,
-            (tenant, EventActor::Kernel),
+            (EventActor::Kernel, None),
             &mut attempt,
             Effect::Suspended(Some(reason)),
             &before,

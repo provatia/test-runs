@@ -82,8 +82,6 @@ CI runs the same commands (`.github/workflows/ci.yml`), and `scripts/changed-par
 
 A machine runs one line of the suites in `scripts/test-with-kernel.sh`: keep the lines about as long as one another when a suite grows, and move a testing programme of the suite `simulations` from one to another.
 
-The tests of a Rust suite begin in the order of their names. A module whose tests last a minute and more has a name that begins with `a_`, such as `a_successor`: as the last of the alphabet, that test of the kernel's ran alone for 140 s once the others had ended.
-
 The advisories and the licences of the dependencies, and the layers of the crates, are read when a manifest changes, and once a day besides (`.github/workflows/dependencies.yml`); GitHub ends the daily runs of a public repository in which nothing has happened for 60 days, and tells whoever last changed their time when one fails ([Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
 
 ## Suites against a kernel

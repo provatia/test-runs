@@ -23,8 +23,8 @@ use crate::tenancy::scope::Scope;
     summary = "Delete a content object",
     description = "Deletes the content object and every version of it, permanently, unless a delivery, a test version, or the \
                    latest version of another content object references one. Its paths and its QTI identifier are free \
-                   again. The assets of its roots stay: a root that holds no version of any content object is \
-                   deleted with them 30 days after it and its last asset were created.",
+                   again. The assets of its roots stay: a root that stores no version of any content object, \
+                   whatever is placed in it, is deleted with them 30 days after it and its last asset were created.",
     params(("content" = ContentId, Path, description = "The content object")),
     responses(
         (status = 204, description = "The content object was deleted"),

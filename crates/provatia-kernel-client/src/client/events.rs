@@ -31,6 +31,11 @@ pub struct EventState {
     pub completed_at: Option<OffsetDateTime>,
     /// What ended the attempt of `attempt.completed`.
     pub reason: Option<AttemptEnd>,
+    /// The times in which nothing was heard of the candidate of
+    /// `attempt.completed`, in order, the 100 longest where there are more;
+    /// empty for an event of any other type.
+    #[serde(default)]
+    pub silences: Vec<Silence>,
     /// The attempt of a result's event.
     pub attempt: Option<AttemptId>,
     /// The revision of a result's event, as
@@ -53,6 +58,21 @@ pub struct EventState {
     /// When that outage ended.
     #[serde(default, with = "time::serde::rfc3339::option")]
     pub ended_at: Option<OffsetDateTime>,
+}
+
+/// A time in which nothing was heard of the candidate of an attempt in
+/// progress.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Silence {
+    /// When something was heard last.
+    #[serde(with = "time::serde::rfc3339")]
+    pub last_heard_at: OffsetDateTime,
+    /// When it ended: with the candidate's next request, or with the suspension
+    /// or the completion that came first.
+    #[serde(with = "time::serde::rfc3339")]
+    pub ended_at: OffsetDateTime,
+    /// Whether the candidate's request ended it.
+    pub heard_again: bool,
 }
 
 /// What ended an attempt.

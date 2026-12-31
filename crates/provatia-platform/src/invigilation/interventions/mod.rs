@@ -4,10 +4,8 @@
 //! asked, and recorded once the kernel has carried it out. Where the kernel's
 //! answer is lost, the queue's worker finds out whether it did, as work of
 //! the kind [`Kind::Interventions`], from the attempt's activity trail, which
-//! names the organisation's API credential for every one: so each is stored,
-//! also one the assessment platform makes by itself, but the termination of
-//! the attempts still open at a close. The module owns the table
-//! `interventions`.
+//! names the idempotency key of each request it carried out. The module owns
+//! the table `interventions`.
 
 pub(crate) mod endpoints;
 
@@ -15,8 +13,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::slice;
 
 use provatia_kernel_client::{
-    Attempt, AttemptId, Client, ClientSuspensionReason, Cursor, EventActor, ProblemCode,
-    QtiIdentifier, RequestError, TrailEntry, TrailKind,
+    Attempt, AttemptId, Client, ClientSuspensionReason, Cursor, ProblemCode, QtiIdentifier,
+    RequestError, TrailEntry,
 };
 use serde_json::json;
 use sqlx::postgres::PgRow;
@@ -57,7 +55,7 @@ macro_rules! terminated {
 pub(crate) use terminated;
 
 /// What an intervention does to an attempt.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Act {
     /// Stops its time and refuses its candidate's requests.
     Suspend,
@@ -104,25 +102,6 @@ impl Act {
             seconds.unwrap_or_default(),
             unit.unwrap_or_default()
         )
-    }
-
-    /// The act that `entry` of the kernel's activity trail records, or `None`
-    /// when it records none, as of a break, which its candidate starts and
-    /// the candidate or the kernel ends.
-    fn of_trail(entry: &TrailEntry) -> Option<Self> {
-        if !matches!(entry.actor, EventActor::Credential { .. }) {
-            return None;
-        }
-        match entry.kind {
-            TrailKind::Suspended => Some(Self::Suspend),
-            TrailKind::Resumed => Some(Self::Resume),
-            TrailKind::TimeGranted => Some(Self::GrantTime {
-                unit: entry.unit.as_ref()?.as_str().to_owned(),
-                seconds: entry.seconds?.try_into().ok()?,
-            }),
-            TrailKind::Terminated => Some(Self::Terminate),
-            _ => None,
-        }
     }
 }
 
@@ -221,7 +200,8 @@ macro_rules! columns {
 
 /// Stores that `actor` asks the kernel, now and under `kernel_key`, for `act`
 /// on the attempt `attempt` of `entry`, and of a termination why, in the
-/// organisation `organization`, which `transaction` acts for. A repeat under
+/// organisation `organization`, which `transaction` acts for; and returns the
+/// intervention, and whether this request is the first for it. A repeat under
 /// the same key, as after an answer that was lost, is the same intervention,
 /// and one that is recorded keeps its time.
 ///
@@ -235,7 +215,7 @@ pub async fn insert(
     (act, stated_reason): (&Act, Option<&str>),
     actor: Actor,
     kernel_key: &str,
-) -> Result<Intervention, sqlx::Error> {
+) -> Result<(Intervention, bool), sqlx::Error> {
     insert_as(
         transaction,
         organization,
@@ -263,7 +243,8 @@ pub(crate) async fn insert_for(
         key = format!("{key}-{}", Uuid::now_v7());
     }
     let (of, made) = ((entry, attempt), (&cause.act(), Some(cause), None));
-    insert_as(transaction, organization, of, made, actor, &key).await
+    let (stored, _) = insert_as(transaction, organization, of, made, actor, &key).await?;
+    Ok(stored)
 }
 
 async fn insert_as(
@@ -273,7 +254,8 @@ async fn insert_as(
     (act, cause, stated_reason): (&Act, Option<Cause>, Option<&str>),
     actor: Actor,
     kernel_key: &str,
-) -> Result<Intervention, sqlx::Error> {
+) -> Result<(Intervention, bool), sqlx::Error> {
+    let new = InterventionId::generate();
     let (unit, seconds) = act.grant();
     let stored: Intervention = sqlx::query_as(concat!(
         "INSERT INTO interventions
@@ -287,7 +269,7 @@ async fn insert_as(
         columns!()
     ))
     .bind(organization)
-    .bind(InterventionId::generate())
+    .bind(new)
     .bind(entry)
     .bind(attempt.as_str())
     .bind(act.kind())
@@ -302,7 +284,8 @@ async fn insert_as(
     .await?;
     let due_at = stored.asked_at + SETTLING_TIME;
     queue::insert(transaction, Kind::Interventions, due_at).await?;
-    Ok(stored)
+    let first = stored.id == new;
+    Ok((stored, first))
 }
 
 /// When the first of the unrecorded interventions of the organisation
@@ -368,24 +351,6 @@ async fn list_unrecorded(transaction: &mut PgConnection) -> Result<Vec<Intervent
     .await
 }
 
-/// Every intervention in `attempt`, of `entry`, recorded or not, locked until
-/// `transaction` ends, in the order they were asked for.
-async fn lock_by_attempt(
-    transaction: &mut PgConnection,
-    (entry, attempt): (EntryId, &AttemptId),
-) -> Result<Vec<Intervention>, sqlx::Error> {
-    sqlx::query_as(concat!(
-        "SELECT ",
-        columns!(),
-        " FROM interventions WHERE entry_id = $1 AND attempt_id = $2
-         ORDER BY asked_at, intervention_id FOR UPDATE"
-    ))
-    .bind(entry)
-    .bind(attempt.as_str())
-    .fetch_all(transaction)
-    .await
-}
-
 /// The last intervention of a [`Cause`] in `attempt` that the kernel has not
 /// answered for, of the organisation `transaction` acts for: the candidate
 /// takes the attempt once it has.
@@ -421,18 +386,20 @@ pub(crate) async fn update_recorded_at(
 }
 
 /// Deletes `intervention`, which the kernel did not carry out, unless it is
-/// recorded. One that would have ended the entry's rank makes the ranks of
-/// its examination due, so this comes after every other lock the transaction
-/// takes.
+/// recorded, or was asked for again since it was read. One that would have
+/// ended the entry's rank makes the ranks of its examination due, so this
+/// comes after every other lock the transaction takes.
 pub(crate) async fn delete(
     transaction: &mut PgConnection,
-    intervention: InterventionId,
+    intervention: &Intervention,
 ) -> Result<(), sqlx::Error> {
     let terminated: Option<EntryId> = sqlx::query_scalar(
-        "DELETE FROM interventions WHERE intervention_id = $1 AND recorded_at IS NULL
+        "DELETE FROM interventions
+         WHERE intervention_id = $1 AND asked_at = $2 AND recorded_at IS NULL
          RETURNING CASE WHEN kind = 'termination' THEN entry_id END",
     )
-    .bind(intervention)
+    .bind(intervention.id)
+    .bind(intervention.asked_at)
     .fetch_optional(&mut *transaction)
     .await?
     .flatten();
@@ -517,7 +484,7 @@ impl Intervention {
         let mut resumption = None;
         let mut transaction = tenant.begin().await?;
         if !made {
-            delete(&mut transaction, self.id).await?;
+            delete(&mut transaction, self).await?;
         } else if let Some(examination) =
             record(&mut transaction, tenant.organization, self).await?
             && self.cause == Some(Cause::ExaminationSuspended)
@@ -602,54 +569,25 @@ pub(crate) async fn trail(
     }
 }
 
-/// The intervention that each entry of `trail`, the activity trail of
-/// `attempt`, records, of those `asked`, given in the order they were asked
-/// for, by the entry's sequence number. The trail holds an entry of its act
-/// for each that is recorded; for how many more it holds, as many of the
-/// others were carried out, those asked for nearest to the entries in time.
-/// Their number is the trail's, so that none is lost where the clocks of the
-/// kernel and the assessment platform are apart.
+/// The intervention that each entry of an attempt's activity trail `trail`
+/// records, of those `asked`, by the entry's sequence number: the one of which
+/// the entry names the key. Another client of the kernel, and the close of the
+/// examination, act under other keys.
 pub(crate) fn carried_out<'a>(
-    attempt: &AttemptId,
     trail: &[TrailEntry],
     asked: &'a [Intervention],
 ) -> HashMap<u64, &'a Intervention> {
-    let mut entries: HashMap<Act, Vec<&TrailEntry>> = HashMap::new();
-    for entry in trail {
-        if let Some(act) = Act::of_trail(entry) {
-            entries.entry(act).or_default().push(entry);
-        }
-    }
-    let mut made = HashMap::new();
-    for (act, entries) in entries {
-        let mut asked: Vec<&Intervention> = asked
-            .iter()
-            .filter(|asked| asked.attempt == *attempt && asked.act == act)
-            .collect();
-        while asked.len() > entries.len()
-            && let Some(place) = not_carried_out(&asked, &entries)
-        {
-            asked.remove(place);
-        }
-        made.extend(entries.iter().map(|entry| entry.sequence).zip(asked));
-    }
-    made
-}
-
-/// The place in `asked` of the unrecorded intervention without which the
-/// others, each with the entry of its place in `entries`, are nearest in
-/// time, or `None` when each is recorded.
-fn not_carried_out(asked: &[&Intervention], entries: &[&TrailEntry]) -> Option<usize> {
-    let apart = |left_out: usize| -> time::Duration {
-        let others = asked[..left_out].iter().chain(&asked[left_out + 1..]);
-        others
-            .zip(entries)
-            .map(|(asked, entry)| (entry.occurred_at - asked.asked_at).abs())
-            .sum()
-    };
-    (0..asked.len())
-        .filter(|place| asked[*place].recorded_at.is_none())
-        .min_by_key(|place| apart(*place))
+    let asked: HashMap<&str, &Intervention> = asked
+        .iter()
+        .map(|asked| (asked.kernel_key.as_str(), asked))
+        .collect();
+    trail
+        .iter()
+        .filter_map(|entry| {
+            let made = asked.get(entry.idempotency_key.as_deref()?)?;
+            Some((entry.sequence, *made))
+        })
+        .collect()
 }
 
 /// Settles the interventions of `tenant` asked for [`SETTLING_TIME`] ago or
@@ -674,195 +612,45 @@ pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
     tenant
         .each(Kind::Interventions, awaited, named, carry_out)
         .await?;
-    let attempts: BTreeMap<AttemptId, EntryId> = lost
-        .into_iter()
-        .map(|asked| (asked.attempt, asked.entry))
-        .collect();
-    let named = |(attempt, _): &(AttemptId, EntryId)| attempt.to_string();
+    let mut attempts: BTreeMap<AttemptId, Vec<Intervention>> = BTreeMap::new();
+    for asked in lost {
+        attempts
+            .entry(asked.attempt.clone())
+            .or_default()
+            .push(asked);
+    }
+    let named = |(attempt, _): &(AttemptId, Vec<Intervention>)| attempt.to_string();
     tenant
         .each(Kind::Interventions, attempts, named, settle)
         .await
 }
 
-/// Settles the interventions in `attempt`, of `entry`, that someone asked for
-/// and that are not recorded: one the kernel carried out is recorded for who
-/// asked for it, and any other is deleted. While a request for one may be at
-/// work, or one of a [`Cause`] is awaited, they are left to the next run.
+/// Settles the interventions `asked` in `attempt`, whose requests are no longer
+/// at work: one the kernel carried out is recorded for who asked for it, and
+/// any other is deleted.
 async fn settle(
     tenant: &Tenant,
-    (attempt, entry): &(AttemptId, EntryId),
+    (attempt, asked): &(AttemptId, Vec<Intervention>),
 ) -> Result<(), TenantError> {
-    let read = async |transaction: &mut _| lock_by_attempt(transaction, (*entry, attempt)).await;
-    let (asked, now) = tenant
-        .read(async |transaction| {
-            let asked = read(&mut *transaction).await?;
-            Ok((asked, read_time(transaction).await?))
-        })
-        .await?;
-    let unrecorded = || asked.iter().filter(|asked| asked.recorded_at.is_none());
-    if unrecorded().any(|asked| asked.cause.is_some() || asked.asked_at + SETTLING_TIME > now) {
-        return Ok(());
-    }
-    let client = tenant.client().await?;
-    let trail = match trail(client, attempt).await {
+    let trail = match trail(tenant.client().await?, attempt).await {
         Ok(trail) => trail,
         // An erasure removed the attempt, and removes the entry with it.
         Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Vec::new(),
         Err(error) => return Err(error.into()),
     };
-    let mut made: Vec<InterventionId> = carried_out(attempt, &trail, &asked)
+    let made: Vec<InterventionId> = carried_out(&trail, asked)
         .into_values()
-        .filter(|asked| asked.act != Act::Terminate)
-        .map(|asked| asked.id)
+        .map(|made| made.id)
         .collect();
-    if trail
-        .iter()
-        .any(|entry| Act::of_trail(entry) == Some(Act::Terminate))
-    {
-        // By one of these, or by the close. The attempt is completed, so the
-        // kernel refuses each but the one whose request it carried out.
-        for asked in unrecorded().filter(|asked| asked.act == Act::Terminate) {
-            match asked.ask(client).await {
-                Ok(_) => made.push(asked.id),
-                Err(error) if leaves_nothing_to_do(&error) => {}
-                Err(error) => return Err(error.into()),
-            }
-        }
-    }
-    let mut transaction = tenant.begin().await?;
-    if read(&mut transaction).await? != asked {
-        return Ok(());
-    }
     let (made, not_made): (Vec<_>, Vec<_>) =
-        unrecorded().partition(|asked| made.contains(&asked.id));
+        asked.iter().partition(|asked| made.contains(&asked.id));
+    let mut transaction = tenant.begin().await?;
     for asked in made {
         record(&mut transaction, tenant.organization, asked).await?;
     }
     for asked in not_made {
-        delete(&mut transaction, asked.id).await?;
+        delete(&mut transaction, asked).await?;
     }
     transaction.commit().await?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use provatia_kernel_client::{CredentialId, SuspensionReason};
-
-    use super::*;
-    use crate::id::StaffMemberId;
-
-    fn attempt() -> AttemptId {
-        AttemptId::from("att_1".to_owned())
-    }
-
-    fn at(seconds: u64) -> OffsetDateTime {
-        OffsetDateTime::UNIX_EPOCH + std::time::Duration::from_secs(seconds)
-    }
-
-    /// The suspension `sequence` of the trail.
-    fn suspended(sequence: u64) -> TrailEntry {
-        TrailEntry {
-            sequence,
-            kind: TrailKind::Suspended,
-            actor: EventActor::Credential {
-                credential: CredentialId::from("crd_1".to_owned()),
-            },
-            occurred_at: at(sequence),
-            item: None,
-            unit: None,
-            seconds: None,
-            revision: None,
-            reason: None,
-        }
-    }
-
-    /// A suspension asked for at `asked`, and recorded or not, with its
-    /// actor.
-    fn suspension(asked: u64, recorded: bool) -> Intervention {
-        Intervention {
-            id: InterventionId::generate(),
-            entry: EntryId::generate(),
-            attempt: attempt(),
-            act: Act::Suspend,
-            cause: None,
-            actor: Actor::StaffMember(StaffMemberId::generate()),
-            stated_reason: None,
-            kernel_key: asked.to_string(),
-            asked_at: at(asked),
-            recorded_at: recorded.then(|| at(asked)),
-        }
-    }
-
-    /// The place in `asked` of the intervention that each entry of `trail`
-    /// records, by the entry's sequence number.
-    fn places(trail: &[TrailEntry], asked: &[Intervention]) -> Vec<(u64, usize)> {
-        let made = carried_out(&attempt(), trail, asked);
-        let place = |made: &Intervention| asked.iter().position(|asked| asked.id == made.id);
-        let mut places: Vec<_> = made
-            .into_iter()
-            .map(|(sequence, made)| (sequence, place(made).expect("one asked for")))
-            .collect();
-        places.sort_unstable();
-        places
-    }
-
-    #[test]
-    fn an_intervention_the_kernel_did_not_carry_out_takes_no_entry_of_another() {
-        let asked = [suspension(1, false), suspension(2, true)];
-
-        assert_eq!(places(&[suspended(1)], &asked), [(1, 1)]);
-    }
-
-    #[test]
-    fn an_intervention_carried_out_and_not_recorded_is_found_by_the_entry_too_many() {
-        let asked = [
-            suspension(1, false),
-            suspension(2, false),
-            suspension(3, true),
-        ];
-
-        assert_eq!(
-            places(&[suspended(1), suspended(5)], &asked),
-            [(1, 0), (5, 2)]
-        );
-    }
-
-    /// One of the two never reached the kernel.
-    #[test]
-    fn of_two_whose_answers_are_lost_the_nearer_in_time_was_carried_out() {
-        let asked = [suspension(1, false), suspension(20, false)];
-
-        assert_eq!(places(&[suspended(21)], &asked), [(21, 1)]);
-        assert_eq!(places(&[suspended(2)], &asked), [(2, 0)]);
-    }
-
-    /// The assessment platform's clock and the kernel's are hours apart.
-    #[test]
-    fn the_only_intervention_asked_for_is_found_whatever_its_time() {
-        let hour = 3_600;
-
-        assert_eq!(
-            places(&[suspended(hour)], &[suspension(1, false)]),
-            [(hour, 0)]
-        );
-        assert_eq!(
-            places(&[suspended(1)], &[suspension(hour, false)]),
-            [(1, 0)]
-        );
-    }
-
-    #[test]
-    fn a_break_takes_no_intervention() {
-        let taken = TrailEntry {
-            actor: EventActor::Candidate,
-            reason: Some(SuspensionReason::Break),
-            ..suspended(1)
-        };
-
-        assert_eq!(
-            places(&[taken, suspended(2)], &[suspension(2, true)]),
-            [(2, 0)]
-        );
-    }
 }

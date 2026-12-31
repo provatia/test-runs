@@ -3,16 +3,17 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::AttemptState;
+use provatia_kernel_client::{AttemptId, AttemptState, TrailKind};
 use provatia_kernel_testing::recording::{Held, RecordingProxy};
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use uuid::Uuid;
 
 use crate::instance::{Answer, SendChecked};
 use crate::support::{
-    MISCONDUCT, Published, invigilator_of, numbered_package, open_window, run_queue, sectioned,
-    taken_attempt, timed_package,
+    MISCONDUCT, Published, invigilator_of, numbered_package, open_window, refuse_the_overtaken,
+    run_queue, sectioned, taken_attempt, timed_package,
 };
 
 /// The examination `published` with each of its entries admitted.
@@ -312,6 +313,36 @@ async fn an_examination_stays_suspended_until_it_is_resumed_as_a_whole() {
     assert_eq!(counted().await["examination_suspended"], false);
     let started = published.start(&entry_token).await;
     assert_eq!(started.status(), StatusCode::OK, "{}", started.text());
+}
+
+/// platform/invigilation#Suspended before anybody started
+#[tokio::test]
+async fn an_examination_suspended_while_nobody_writes_is_in_the_audit_trail() {
+    let published = Published::with_entries(1).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+
+    for act in ["suspension", "suspension", "resumption"] {
+        let answered = published.act(act).await;
+        let answered: Value = answered.json_with(StatusCode::OK);
+        assert_eq!(answered["changed"], 0, "{answered}");
+    }
+
+    let trail = format!("/v1/audit-records?resource={}", published.examination);
+    let trail = published.instance.read(&trail, &administrator).await;
+    let recorded: Vec<_> = (trail["data"].as_array().expect("the records").iter())
+        .map(|record| (&record["action"], &record["actor"]))
+        .collect();
+    let (_, invigilator) = recorded
+        .iter()
+        .find(|(action, _)| *action == "examination.publish")
+        .expect("the invigilator published it");
+    let (suspended, resumed) = (json!("examination.suspend"), json!("examination.resume"));
+    assert_eq!(
+        recorded[recorded.len() - 2..],
+        [(&suspended, *invigilator), (&resumed, *invigilator)]
+    );
 }
 
 /// platform/assignments#Attempts of another room suspended
@@ -636,6 +667,64 @@ async fn attempts_the_kernel_does_not_suspend_are_named_with_the_reason() {
     assert_eq!(states.len(), 2);
 }
 
+/// platform/api-conventions#Answer lost once
+#[tokio::test]
+async fn a_suspension_whose_answer_is_lost_once_is_answered_and_recorded_once() {
+    let proxy = RecordingProxy::start().await;
+    let files = timed_package(1..=1, 3_000);
+    let published = each_admitted(Published::through(proxy.url().as_str(), &files, 1).await).await;
+    let path = format!("entries/{}/suspension", published.entry());
+
+    let held = proxy.hold_answer("/suspension");
+    let (suspended, ()) = tokio::join!(published.act(&path), async {
+        held.arrived().await;
+        held.lose();
+    });
+
+    let suspended = suspended.json_with(StatusCode::OK);
+    assert_eq!(suspended["id"], published.entry().to_string());
+    assert_eq!(
+        audited(&published, "attempt.suspend", "staff_member").await,
+        1
+    );
+    let attempt = suspended["attempt"].as_str().expect("an attempt");
+    let attempt = AttemptId::from(attempt.to_owned());
+    let trail = published.kernel.list_trail(&attempt, None).await;
+    let trail = trail.expect("the activity trail").data;
+    let suspensions = trail
+        .iter()
+        .filter(|entry| entry.kind == TrailKind::Suspended);
+    assert_eq!(suspensions.count(), 1);
+}
+
+/// A client gave up waiting for the first request, and repeated it.
+#[tokio::test]
+async fn a_suspension_is_recorded_though_the_request_it_repeats_is_refused() {
+    let proxy = RecordingProxy::start().await;
+    let files = timed_package(1..=1, 3_000);
+    let published = each_admitted(Published::through(proxy.url().as_str(), &files, 1).await).await;
+    let path = format!(
+        "/v1/examinations/{}/entries/{}/suspension",
+        published.examination,
+        published.entry()
+    );
+
+    refuse_the_overtaken(&proxy, "/suspension", async || {
+        published
+            .instance
+            .with_session(Method::POST, &path, &published.session)
+            .header("Idempotency-Key", "candidate-taken-ill")
+            .send_checked()
+            .await
+    })
+    .await;
+
+    assert_eq!(
+        audited(&published, "attempt.suspend", "staff_member").await,
+        1
+    );
+}
+
 /// Has the invigilator's request at `path` below the examination answered
 /// with a failure, since what `held` holds back is lost: the request to the
 /// kernel, or its answer.
@@ -808,6 +897,42 @@ async fn an_intervention_the_kernel_did_not_carry_out_is_dropped() {
         1
     );
     assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
+}
+
+/// The first was carried out, and the second, asked for nearest to the time
+/// that the kernel gives it, never reached the kernel.
+///
+/// platform/invigilation#Suspended by one of two whose answers are lost
+#[tokio::test]
+async fn of_two_who_ask_for_the_same_the_one_the_kernel_heard_is_recorded() {
+    let proxy = RecordingProxy::start().await;
+    let files = timed_package(1..=1, 3_000);
+    let published = Published::through(proxy.url().as_str(), &files, 1).await;
+    let mut published = each_admitted(published).await;
+    let path = format!("entries/{}/suspension", published.entry());
+    let answer = proxy.hold_answer("/suspension");
+    lose(&published, &path, &answer).await;
+    published.session = published
+        .staff_session("budi@example.org", &[Role::Invigilator])
+        .await;
+    let request = proxy.hold("/suspension");
+    lose(&published, &path, &request).await;
+    let pool = &published.instance.database.pool;
+    let asked: Vec<Uuid> =
+        sqlx::query_scalar("SELECT actor_id FROM interventions ORDER BY asked_at")
+            .fetch_all(pool)
+            .await
+            .expect("who asked");
+    assert_ne!(asked[0], asked[1]);
+
+    settle(&published).await;
+
+    let recorded: Vec<Uuid> =
+        sqlx::query_scalar("SELECT actor_id FROM audit_records WHERE action = 'attempt.suspend'")
+            .fetch_all(pool)
+            .await
+            .expect("who is recorded");
+    assert_eq!(recorded, asked[..1]);
 }
 
 /// The close terminates each attempt still open with the same credential, and
