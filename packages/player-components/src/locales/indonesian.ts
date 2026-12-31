@@ -56,6 +56,8 @@ export const INDONESIAN: Locale = {
         "Halaman berikutnya tidak termuat. Periksa jaringan Anda, lalu muat ulang halaman ini: jawaban Anda disimpan di perangkat ini.",
       unavailable:
         "Tes sedang sibuk sebentar. Jangan tutup halaman ini: jawaban Anda disimpan di perangkat ini, dan semuanya berlanjut sendiri sebentar lagi.",
+      unavailableTimeUp:
+        "Waktu habis, dan tes sedang sibuk. Hanya jawaban yang tersimpan sebelum itu yang dihitung. Jangan tutup halaman ini: prosesnya berlanjut sendiri.",
       tenantSuspended:
         "Layanan tes ini sedang dihentikan sementara, sedangkan batas waktu tetap berjalan. Jangan tutup halaman ini: jawaban Anda disimpan di perangkat ini, dan dikirim begitu layanannya kembali. Tanyakan kepada pemberi tes apa yang harus dilakukan.",
       online: "Jaringan sudah kembali, dan semuanya tersimpan.",

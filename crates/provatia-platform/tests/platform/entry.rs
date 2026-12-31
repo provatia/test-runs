@@ -10,10 +10,11 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
+use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::instance::waiting::told_of;
-use crate::instance::{Answer, Instance, SendChecked};
+use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
 use crate::support::{KERNEL, published_entries};
 
 /// The answer to entering `code`.
@@ -279,6 +280,35 @@ async fn a_code_entered_again_ends_the_entry_token_that_waited() {
     assert_eq!(later["ended"], "replaced");
     let followed: Value = follow(&instance, &second, "").await.json();
     assert_eq!(followed["state"], "waiting");
+}
+
+/// The statement that ends the token tells no request of it, as one that
+/// commits just before the request listens.
+///
+/// platform/admission#Code entered again while waiting
+#[tokio::test]
+async fn a_token_replaced_as_its_page_begins_to_wait_is_told_of_at_once() {
+    let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
+    let token = entry_token(&instance, &entries[0].1).await;
+    let mut replacing = (instance.database.pool.begin().await).expect("a transaction");
+    sqlx::query("LOCK TABLE entries IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *replacing)
+        .await
+        .expect("the entries held");
+
+    let followed = follow(&instance, &token, "?seen=waiting&wait=55");
+    let (told, ()) = tokio::join!(timeout(Duration::from_secs(30), followed), async {
+        // It has read the token, and waits for the entry.
+        wait_for_locks(&instance.database.pool, 1).await;
+        sqlx::query("UPDATE entry_tokens SET standing = 'replaced'")
+            .execute(&mut *replacing)
+            .await
+            .expect("the token replaced");
+        replacing.commit().await.expect("the entries are let go");
+    });
+
+    let told = told.expect("an answer before the wait ends");
+    assert_eq!(told.json::<Value>()["ended"], "replaced");
 }
 
 /// platform/admission#Before the opening

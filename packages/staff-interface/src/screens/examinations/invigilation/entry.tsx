@@ -24,6 +24,7 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import {
   minutesSince,
+  shownClock,
   shownMinutes,
   shownRemaining,
 } from "../../../time/shown.ts";
@@ -36,6 +37,7 @@ import { EntryRecordSection } from "./entry-record.tsx";
 import { TimeChoice } from "./give-time.tsx";
 import { IncidentForm } from "./incident-form.tsx";
 import {
+  cutOffSince,
   isOnBreak,
   minutesWithoutEngine,
   nameOf,
@@ -60,6 +62,7 @@ function Standing({
   const waited = since === undefined ? 0 : minutesSince(since);
   const taken = isOnBreak(entry) ? attempt?.break : undefined;
   const withoutEngine = minutesWithoutEngine(entry);
+  const unheardSince = cutOffSince(entry);
   const standing =
     state === "waiting"
       ? waited === 0
@@ -75,9 +78,11 @@ function Standing({
           ? attempt.suspension_reason === "safe_exam_browser_required"
             ? words.isPausedOutsideSafeExamBrowser
             : words.isPaused
-          : withoutEngine === undefined
-            ? words.standings[standingName(entry)]
-            : words.awaitsEngine(shownMinutes(withoutEngine, language));
+          : unheardSince !== undefined
+            ? words.isCutOff(shownClock(unheardSince, language))
+            : withoutEngine === undefined
+              ? words.standings[standingName(entry)]
+              : words.awaitsEngine(shownMinutes(withoutEngine, language));
   return (
     <>
       <p>
@@ -96,6 +101,7 @@ function Standing({
       {taken?.seconds_left === undefined ? null : (
         <p>{words.breaksLeft(shownRemaining(taken.seconds_left))}</p>
       )}
+      {unheardSince === undefined ? null : <p>{words.cutOffHelp}</p>}
       {withoutEngine === undefined ? null : <p>{words.engineFails}</p>}
       {state === "waiting" && attempt !== undefined ? (
         <p>{words.isMoving}</p>

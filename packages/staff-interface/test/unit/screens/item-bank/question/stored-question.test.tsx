@@ -48,6 +48,30 @@ test("a change sends the question whole with the version it was read in, and wha
     .toContain(COMMON.content.questionKinds.choice);
 });
 
+/** platform/staff-interface/questions#Topic taken off a question */
+test("a change that empties the topic files the question under none", async () => {
+  let filed: unknown;
+  contentPage(1, (path, body) => {
+    if (path === "/v1/questions/itm_2/versions") {
+      return Response.json(stored(2), { status: 201 });
+    }
+    if (path === "/v1/content/itm_2" && body !== undefined) {
+      filed = JSON.parse(body);
+      return {};
+    }
+    return path.startsWith("/v1/questions/itm_2")
+      ? stored(1)
+      : path === "/v1/content/itm_2"
+        ? { ...RED, topic: "Planets" }
+        : undefined;
+  });
+  const { host, labelled } = await open("/item-bank/itm_2/revision");
+  await expect.poll(() => host.querySelector("[role=textbox]")).not.toBeNull();
+  await userEvent.clear(labelled(COMMON.content.topic));
+  press(buttonOf(host, ENGLISH.saveChange));
+  await expect.poll(() => filed).toEqual({ topic: null });
+});
+
 test("the preview of a change names the question and the version it changes", async () => {
   let previewed: unknown;
   contentPage(1, (path, body) => {

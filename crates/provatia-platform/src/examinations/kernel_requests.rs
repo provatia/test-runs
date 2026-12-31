@@ -111,14 +111,18 @@ pub(crate) async fn load_due(
 }
 
 /// The requests for one of `asked` of the organisation `transaction` acts for
-/// that are to be settled now, in the order they were made.
+/// that are to be settled now, in the order they were made, those of the
+/// assessment platform first: the delivery takes the end that it moved after
+/// an outage before a change that may never have reached the kernel is settled
+/// by the end that the delivery has.
 pub(crate) async fn list_due(
     transaction: &mut PgConnection,
     asked: &[Asked],
 ) -> Result<Vec<KernelRequest>, sqlx::Error> {
     sqlx::query_as(
         "SELECT kernel_request_id, examination_id, asked, actor, actor_id FROM kernel_requests
-         WHERE asked = ANY($1) AND due_at <= clock_timestamp() ORDER BY kernel_request_id",
+         WHERE asked = ANY($1) AND due_at <= clock_timestamp()
+         ORDER BY actor <> 'assessment_platform', kernel_request_id",
     )
     .bind(asked)
     .fetch_all(transaction)
@@ -153,7 +157,20 @@ pub(crate) async fn delete(
     Ok(())
 }
 
-/// Settles every request of `examination`, as its close does.
+/// Settles the close asked for of `examination`, which is closed.
+pub(crate) async fn delete_closes(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM kernel_requests WHERE examination_id = $1 AND asked = $2")
+        .bind(examination)
+        .bind(Asked::Close)
+        .execute(transaction)
+        .await?;
+    Ok(())
+}
+
+/// Settles every request of `examination`, as its deletion does.
 pub(crate) async fn delete_by_examination(
     transaction: &mut PgConnection,
     examination: ExaminationId,

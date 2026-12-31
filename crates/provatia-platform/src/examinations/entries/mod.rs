@@ -30,11 +30,12 @@ pub(crate) use self::attempts::{
 pub(crate) use self::attempts::{
     ReadOutcomes, admitted_columns, awaits_given, awaits_scale, is_final, list_answered_attempts,
     list_attempts_of, list_attempts_of_each, list_completed_attempts, list_ended_by_close,
-    list_granting_breaks, list_kept_revisions, list_unfinalized_attempts, list_unfollowed_attempts,
-    load_last_end, load_open_attempt, update_chosen, update_completed_at, update_outcomes,
-    update_skipped, update_told,
+    list_granting_breaks, list_kept_revisions, list_silences, list_unfinalized_attempts,
+    list_unfollowed_attempts, load_last_end, load_open_attempt, update_chosen, update_completed_at,
+    update_outcomes, update_silences, update_skipped, update_told,
 };
 pub use self::attempts::{StartedAttempt, insert_attempt};
+pub(crate) use self::given_scores::remove_scores;
 pub use self::given_scores::{GivenScores, update_given_scores};
 pub(crate) use self::query::{
     EntryQuery, count_awaiting, count_by_parts, count_not_taken, count_without, list,
@@ -86,6 +87,9 @@ provatia_api::named_values! {
         Suspended = "suspended",
         /// It is admitted, and its candidate is on a break.
         OnBreak = "on_break",
+        /// It is admitted, and nothing was heard of its candidate, whose
+        /// attempt is in progress, for more than 90 seconds.
+        CutOff = "cut_off",
         /// It is admitted, and its candidate waits for a CAT engine that
         /// fails.
         AwaitingEngine = "awaiting_engine",

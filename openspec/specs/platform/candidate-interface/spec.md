@@ -199,6 +199,10 @@ Where the examination states a start code (`specs/platform/admission` "Start cod
 - **WHEN** a candidate types a code with one symbol wrong and presses Start
 - **THEN** the page says under the field that the code is wrong, keeps it in the field, selected, and shows no item
 
+#### Scenario: Code left empty
+- **WHEN** a candidate presses Start without a code in the field
+- **THEN** the page says the same under the field, and nothing of the network
+
 ### Requirement: Score board told to the candidate
 Where the examination's score board is on, the start page SHALL say, before Start, that the entry's number and its released scores appear on a public board, with the number and the board's address, and the end page and the result page SHALL show the number and a link to the board.
 

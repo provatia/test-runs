@@ -141,7 +141,7 @@ pub(crate) struct FollowsQuery {
             body = ContentObject,
             headers(("Location" = String, description = "The path of the content object"))
         ),
-        (status = 409, description = "The path holds another content object or an asset: `path_in_use`; or the content object has a later version than the one `follows` names: `stale_version`"),
+        (status = 409, description = "The path holds another content object or an asset, or lies in the directory of a placed item or section: `path_in_use`; or the content object has a later version than the one `follows` names: `stale_version`"),
         (status = 413, description = "The document is longer than 2 MiB: `body_too_large`"),
         (status = 415, description = "The body is not `application/xml`: `unsupported_media_type`"),
         (status = 422, description = "The root, the path, `follows`, or the document is invalid, the document is of another kind or declares another QTI identifier, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`"),

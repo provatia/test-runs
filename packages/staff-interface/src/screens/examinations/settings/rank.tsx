@@ -199,6 +199,10 @@ function RankFields({
       : offered.length === 0
         ? words.rankHasAll
         : undefined;
+  /** The score chosen and not added, which the rank would not have. */
+  const awaited = offered.some(({ identifier }) => identifier === adding)
+    ? adding
+    : "";
   const list = errorAt(refusal, rules, "/rank/outcomes");
   return (
     <fieldset ref={group} className="staff-group">
@@ -280,7 +284,7 @@ function RankFields({
           {full === undefined ? (
             <Select<string>
               label={words.rankOutcome}
-              value={adding}
+              value={awaited}
               options={[
                 { value: "", label: words.chooseOutcome },
                 ...offered.map(({ identifier }) => ({
@@ -293,13 +297,16 @@ function RankFields({
           ) : null}
           <AddButtons
             full={full}
+            awaited={
+              awaited === "" ? undefined : words.rankAwaits(nameOf(awaited))
+            }
             variant="secondary"
             buttons={[
               {
                 label: words.addToRank,
                 onPress: () => {
-                  if (adding !== "") {
-                    change([...chosen, adding]);
+                  if (awaited !== "") {
+                    change([...chosen, awaited]);
                     setAdding("");
                   }
                 },

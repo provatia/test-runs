@@ -92,6 +92,59 @@ async fn a_close_is_recorded_as_the_follower_applies_it_with_a_completion() {
     published.completed(1).await;
 }
 
+/// Another access code replaces the entry token as the start of its attempt is
+/// recorded.
+#[tokio::test]
+async fn a_start_is_recorded_as_its_entry_token_is_replaced() {
+    let proxy = RecordingProxy::start().await;
+    let published = planets(&proxy).await;
+    let entry_token = published.enter(published.entry()).await;
+    let admitted = published.admit(published.entry()).await;
+    assert_eq!(admitted.status(), StatusCode::OK, "{}", admitted.text());
+    let answer = proxy.hold_answer("/attempts");
+
+    let (started, ()) = tokio::join!(published.start(&entry_token), async {
+        answer.arrived().await;
+        let mut replacing = impatient(&published).await;
+        run(&mut replacing, "SELECT FROM entries FOR UPDATE").await;
+        answer.release();
+        wait_for_locks(&published.instance.database.pool, 1).await;
+        run(&mut replacing, "SELECT FROM entry_tokens FOR UPDATE").await;
+        replacing.commit().await.expect("the replacement commits");
+    });
+
+    assert_eq!(started.status(), StatusCode::OK, "{}", started.text());
+}
+
+/// A request that holds an entry makes the cohort scores due as the
+/// examination is closed, which refuses the entry.
+#[tokio::test]
+async fn an_examination_is_closed_as_an_entry_changes_its_cohort_scores() {
+    let published = Published::by_administrator((&content::files(), 1), &open_window()).await;
+    published.enter(published.entry()).await;
+    let pool = &published.instance.database.pool;
+    sqlx::query("UPDATE examinations SET cohort_scores = $1")
+        .bind(json!([standardised(500.0)]))
+        .execute(pool)
+        .await
+        .expect("the cohort scores");
+    let mut changing = impatient(&published).await;
+    run(&mut changing, "SELECT FROM entries FOR UPDATE").await;
+
+    let (closed, ()) = tokio::join!(published.close(), async {
+        wait_for_locks(pool, 1).await;
+        run(
+            &mut changing,
+            "INSERT INTO cohort_computations (organization_id, examination_id)
+             SELECT organization_id, examination_id FROM examinations",
+        )
+        .await;
+        changing.rollback().await.expect("the change is withdrawn");
+    });
+
+    assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
+}
+
 /// The candidate ends the attempt as a staff member moves the entry, which
 /// completes it.
 #[tokio::test]

@@ -140,9 +140,11 @@ type ToPlace = (Uuid, Option<i32>);
     tag = "content",
     summary = "Create a root",
     description = "Creates a root, in which documents and assets are then created at paths: an empty one, or one that \
-                   holds versions of items and sections stored in other roots, each at the path the response gives. A \
-                   reference to that path resolves to that version, whatever versions the item or the section gains, \
-                   and its own references resolve in the root that stored it. A request may send no body.",
+                   holds versions of items and sections stored in other roots, each at the path the response gives, \
+                   in a directory that takes nothing else. A reference to that path resolves to that version, whatever \
+                   versions the item or the section gains, and its own references resolve in the root that stored it. A \
+                   request may send no body. A root in which no document is stored is deleted 30 days after it and its \
+                   last asset were created.",
     params(
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request create nothing; see the API conventions"),
     ),
@@ -439,8 +441,9 @@ pub(super) async fn insert(
     Ok(())
 }
 
-/// Whether the root `root` of a query holds no version of a content object
-/// and was created, as every asset in it, before `$1`.
+/// Whether the root `root` of a query stores no version of a content object,
+/// whatever is placed in it, and was created, as every asset in it, before
+/// `$1`.
 const EMPTY: &str = "root.created_at < $1
     AND NOT EXISTS (SELECT FROM content_versions held
                     WHERE held.tenant_id = root.tenant_id AND held.root_id = root.root_id)
@@ -449,8 +452,7 @@ const EMPTY: &str = "root.created_at < $1
                       AND held.created_at >= $1)";
 
 /// The first roots after `after` in order of identifier, at most `most`,
-/// that hold no version of a content object and were created, as every asset
-/// in them, before `added_before`.
+/// that are [`EMPTY`] as of `added_before`.
 pub(crate) async fn list_empty(
     transaction: &mut Transaction,
     added_before: OffsetDateTime,
@@ -548,8 +550,14 @@ pub(super) async fn require_root(
     }
 }
 
-/// Refuses `location` when its path holds something other than the asset
-/// `repeated`, which an earlier request with the same idempotency key
+/// What keeps the path `$2` of the root `$1` from taking anything else: what
+/// it holds, or a placement in the directory it begins with, where a test
+/// finds what the placed version refers to, though the root holds none of it.
+const TAKEN: &str = "FROM root_paths WHERE root_id = $1
+    AND (path = $2 OR placed_directory = split_part($2, '/', 1))";
+
+/// Refuses `location` when its path is [`TAKEN`] by something other than the
+/// asset `repeated`, which an earlier request with the same idempotency key
 /// created, so that a request is refused before it stores anything outside
 /// the database.
 pub(super) async fn require_free(
@@ -558,7 +566,7 @@ pub(super) async fn require_free(
     repeated: Option<Uuid>,
 ) -> Result<(), ApiError> {
     let held: Option<Option<Uuid>> =
-        sqlx::query_scalar("SELECT asset_id FROM root_paths WHERE root_id = $1 AND path = $2")
+        sqlx::query_scalar(AssertSqlSafe(format!("SELECT asset_id {TAKEN} LIMIT 1")))
             .bind(location.root.uuid())
             .bind(&location.path)
             .fetch_optional(&mut **transaction)
@@ -642,7 +650,7 @@ pub(super) async fn insert_paths(
     Ok(())
 }
 
-/// Places `holder` at `location`, refusing a path that holds anything but
+/// Places `holder` at `location`, refusing a path [`TAKEN`] by anything but
 /// the content object `holder` names.
 pub(super) async fn insert_path(
     transaction: &mut Transaction,
@@ -654,14 +662,14 @@ pub(super) async fn insert_path(
     // A path found in use may be freed before what holds it is read, by the
     // deletion of a content object, and is then taken.
     loop {
-        let inserted = sqlx::query(
-            "INSERT INTO root_paths (tenant_id, root_id, path, content_id, unchanged_version, asset_id)
-             VALUES ($1, $2, $3, $4, $5, $6)
+        let inserted = sqlx::query(AssertSqlSafe(format!(
+            "INSERT INTO root_paths (root_id, path, tenant_id, content_id, unchanged_version, asset_id)
+             SELECT $1, $2, $3, $4, $5, $6 WHERE NOT EXISTS (SELECT {TAKEN})
              ON CONFLICT ON CONSTRAINT root_paths_path DO NOTHING",
-        )
-        .bind(tenant.uuid())
+        )))
         .bind(location.root.uuid())
         .bind(&location.path)
+        .bind(tenant.uuid())
         .bind(content)
         .bind(unchanged)
         .bind(asset)
@@ -671,10 +679,9 @@ pub(super) async fn insert_path(
         if inserted == 1 {
             return Ok(());
         }
-        let held: Option<Option<Uuid>> = sqlx::query_scalar(
-            "SELECT CASE WHEN placed_version IS NULL THEN content_id END
-             FROM root_paths WHERE root_id = $1 AND path = $2",
-        )
+        let held: Option<Option<Uuid>> = sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT CASE WHEN placed_version IS NULL THEN content_id END {TAKEN} LIMIT 1"
+        )))
         .bind(location.root.uuid())
         .bind(&location.path)
         .fetch_optional(&mut **transaction)
@@ -777,7 +784,8 @@ fn path_in_use(location: &Location) -> ApiError {
     ApiError::new(
         Code::PathInUse,
         format!(
-            "the path {} of the root {} already holds something else",
+            "the path {} of the root {} holds something else, or lies in the directory of an item or a section \
+             placed there",
             location.path, location.root
         ),
     )

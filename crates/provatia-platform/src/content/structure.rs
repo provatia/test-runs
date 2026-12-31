@@ -104,7 +104,8 @@ struct SectionStructure {
     questions: u32,
     /// How many of them a candidate is given whom no rule leads past one;
     /// absent where some may be given more than others, because a CAT engine
-    /// chooses them or a selection draws among members of different sizes.
+    /// chooses them or a selection draws among members of different sizes, also
+    /// one that draws as many as there are, which may draw one twice.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 0)]
     questions_given: Option<u32>,
@@ -135,7 +136,9 @@ impl Questions {
         }
     }
 
-    /// How many a candidate is given by a selection of `drawn` of `members`.
+    /// How many a candidate is given by a selection of `drawn` of `members`:
+    /// not known of members of different sizes, however many it draws, since
+    /// the kernel does not say whether it may draw one twice.
     fn drawn(members: &[Self], drawn: i32) -> Option<u32> {
         let (first, others) = members.split_first()?;
         let is_even = others.iter().all(|other| other.given == first.given);
@@ -321,6 +324,7 @@ mod tests {
     fn what_differs_from_candidate_to_candidate_is_not_told() {
         for sections in [
             &[(0, "S1", &["I1", "BLOCK"][..], Some(1))][..],
+            &[(0, "S1", &["I1", "BLOCK"], Some(2))],
             &[(0, "POOL", &["I1", "I2"], None)],
         ] {
             let told = counted(sections);

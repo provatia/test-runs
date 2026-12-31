@@ -114,8 +114,7 @@ pub(crate) struct TakenResponse {
     last_mark: Option<LastMarkView>,
     /// Whether a mark of the response stands as it is recorded, so that its
     /// marker cannot change it, as in an examination that releases its results
-    /// at completion or lets its candidates cancel theirs, and in one with
-    /// cohort scores once a result of it is released.
+    /// at completion or lets its candidates cancel theirs.
     stands_at_once: bool,
     /// Whether the candidate may read the comment of the marker's mark with
     /// their result, as the examination's `marker_comments_shown` stated when

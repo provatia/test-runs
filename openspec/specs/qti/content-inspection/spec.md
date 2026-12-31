@@ -25,7 +25,7 @@ The library SHALL give the rubric blocks that apply at an item reference of a te
 - **THEN** `r-test`, `r-part`, and `r-section` are given, in that order
 
 ### Requirement: Content the candidate view omits
-The `candidate` view SHALL omit correct responses, mappings, response processing, template processing, outcome declarations, template and context declarations, whose values can be a correct response, and feedback content, wherever the item holds them: as all that an interaction holds, and in an element of a vendor kept as written, whose catalogs it omits as well, since nothing says for which candidates their cards are.
+The `candidate` view SHALL omit correct responses, mappings, response processing, template processing, any rule of these that stands alone, outcome declarations, template and context declarations, whose values can be a correct response, and feedback content, wherever the item holds them: as all that an interaction holds, and in an element of a vendor kept as written, whose catalogs it omits as well, since nothing says for which candidates their cards are.
 
 #### Scenario: Candidate view of a choice item
 - **WHEN** the `candidate` view of a choice item is produced
@@ -40,8 +40,8 @@ The `candidate` view SHALL omit correct responses, mappings, response processing
 - **THEN** it holds neither that variable's declaration nor any context declaration
 
 #### Scenario: Correct response in a vendor's element outside the content
-- **WHEN** the `candidate` view is produced of an item in which a vendor's element of the companion materials holds a correct response, a rubric block of scorers, and a catalog
-- **THEN** it holds the vendor's element without any of them
+- **WHEN** the `candidate` view is produced of an item in which a vendor's element of the companion materials holds a correct response, a rule that sets one, a mapping, a rubric block of scorers, or a catalog
+- **THEN** it holds the vendor's element without it
 
 #### Scenario: Feedback in a catalog card
 - **WHEN** the `candidate` view is produced of an item whose catalog card holds inline feedback

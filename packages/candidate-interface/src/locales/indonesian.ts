@@ -176,8 +176,8 @@ export const INDONESIAN: Strings = {
     rank: (rank, ranked) => `Peringkat ${rank} dari ${ranked}`,
     rankSoFar: (rank, ranked) => `Peringkat ${rank} dari ${ranked} sejauh ini`,
     rankedBy: {
-      first: "Dari percobaan pertama tiap orang.",
-      last: "Dari percobaan terakhir tiap orang.",
+      first: "Dari kesempatan pertama tiap orang.",
+      last: "Dari kesempatan terakhir tiap orang.",
     },
     rankOpenUntil: (time) => `Bisa berubah sampai ujian ditutup, ${time}.`,
     rankToCome: "Peringkat Anda menyusul. Kode yang sama menampilkannya nanti.",
@@ -203,7 +203,7 @@ export const INDONESIAN: Strings = {
     reportFailed:
       "Laporan skor tidak bisa diunduh. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda.",
     reportElsewhere:
-      "Unduh laporan skor di peramban Anda sendiri, dengan kode yang sama.",
+      "Unduh laporan skor di browser Anda sendiri, dengan kode yang sama.",
   },
   review: {
     title: "Jawaban Anda",

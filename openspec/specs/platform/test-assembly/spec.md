@@ -325,7 +325,7 @@ Each score with a least score SHALL declare it as its `mastery-value`. Where `sc
 - **THEN** the candidate reads "Total 25 of 29 (25 to pass)", that they have not passed, "PU 16 of 16 (12 to pass)", and "PK 9 of 13 (10 to pass)"
 
 ### Requirement: Revising an assembled test
-The assessment platform SHALL return the assembly of a test it assembled, with the QTI identifier of each test part and section, generated ones included, and SHALL create a new version of that test from a revised assembly. It SHALL refuse to return or revise the assembly of a test that was imported or made from a template.
+The assessment platform SHALL return the assembly of a test it assembled, with the QTI identifier of each test part and section, generated ones included, and SHALL create a new version of that test from a revised assembly. It SHALL refuse to return or revise the assembly of a test that was imported or made from a template, and of one whose creation was cut off before it was recorded, until that request is repeated.
 
 #### Scenario: Adding an item
 - **WHEN** an author adds the item `q4` to the first section of the assembly of "Algebra 1" at version 1, whose candidates read the score of each section
@@ -338,6 +338,10 @@ The assessment platform SHALL return the assembly of a test it assembled, with t
 #### Scenario: Revision cut off before a colleague's
 - **WHEN** the assessment platform fails once the kernel has stored an author's revision of a test, a colleague revises the test, and the author's request is repeated with its idempotency key
 - **THEN** the repeat is answered with the test's next version, which holds what the author stated
+
+#### Scenario: Creation cut off before a revision
+- **WHEN** the assessment platform fails once the kernel has stored a test an author assembled, and the author revises that test, repeats its creation with the idempotency key, and revises it again
+- **THEN** the first revision is refused with 409 and the code `test_not_assembled`, stating that the creation is to be repeated, and the second creates version 2
 
 #### Scenario: Imported test
 - **WHEN** an author requests the assembly of a test that was imported in a package
@@ -371,11 +375,23 @@ An assembly SHALL be able to state the QTI identifier of the test, of each test 
 - **THEN** the assessment platform refuses with 422, naming `/parts/0/sections/0/qti_identifier`
 
 ### Requirement: Generated identifiers across versions
-An identifier that the assessment platform generates for a test part or a section SHALL be none that an earlier version of the test had, so that an examination that names a score by its identifier never names another's.
+An identifier that the assessment platform generates for a test part, a section, or the score of a topic SHALL be none that an earlier version of the test had, so that an examination that names a score by its identifier never names another's. The score of a topic, and that of the items without one, SHALL keep the identifier that an earlier version gave it, unless the assembly gives that identifier to a test part or a section.
 
 #### Scenario: Section replaced by another
 - **WHEN** a test has a section of the generated identifier `S1`, and an author revises it with another section, stated without an identifier, in its place
 - **THEN** the other section receives an identifier other than `S1`
+
+#### Scenario: Topics in another order
+- **WHEN** a test scores the topic `Ratios` as `T1` and `Percentages` as `T2`, and an author revises it with an item of `Algebra` and those of `Percentages` before those of `Ratios`
+- **THEN** the next version scores `Ratios` as `T1`, `Percentages` as `T2`, and `Algebra` as `T3`, and a draft examination that ranks by `T1` still ranks by `Ratios` once it offers that version
+
+#### Scenario: Topic that returns
+- **WHEN** a version of that test holds no item of `Ratios`, and the version after it holds one again
+- **THEN** that version scores `Ratios` as `T1`
+
+#### Scenario: Identifier of a topic given to a section
+- **WHEN** an author gives the identifier `T1` to the section of the next version of that test
+- **THEN** that version scores `Ratios` as an identifier that no version had
 
 ### Requirement: Refused tests
 When the kernel refuses the test of an assembly, the assessment platform SHALL create nothing and SHALL return the kernel's code and diagnostics.

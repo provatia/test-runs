@@ -20,7 +20,8 @@ use axum::extract::State;
 use provatia_api::{InvalidField, MergePatch, RequestError, json_pointer, member};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
-    ANY_TAG, Client, Delivery, DeliveryId, ProblemCode, UpdateDelivery, UpdateSafeExamBrowser,
+    ANY_TAG, Client, Delivery, DeliveryId, DeliveryState, ProblemCode, UpdateDelivery,
+    UpdateSafeExamBrowser,
 };
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
@@ -58,7 +59,7 @@ use crate::content::deletion;
 use crate::content::test_templates::made_tests;
 use crate::database::organization_transaction;
 use crate::id::{ExaminationId, KernelRequestId, OrganizationId, TestId};
-use crate::kernel::{Tenant, TenantError, unless_empty};
+use crate::kernel::{Tenant, TenantError, if_held, unless_empty};
 use crate::marking::settings::{self, SettingsChange, SettingsError};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
@@ -200,7 +201,8 @@ pub(crate) struct ExaminationChange {
     #[schema(schema_with = context_values_schema)]
     pub(crate) context_values: Option<Value>,
     /// The cohort scores it states, each of a test outcome of its own, in the
-    /// place of those it stated, until the first release.
+    /// place of those it stated, until the first release. The score from
+    /// elsewhere that an entry holds of a `target` they add is removed.
     #[schema(nullable = false)]
     pub(crate) cohort_scores: Option<Vec<CohortScore>>,
     /// How it ranks its entries, or `null` for no rank, until the first
@@ -405,7 +407,7 @@ impl ExaminationSettings {
     }
 }
 
-/// Gives the published examination `examination`, locked by `transaction`,
+/// Gives the examination `examination`, locked by `transaction`,
 /// what `given` holds, its end being the one the kernel gave its delivery
 /// for `request`, which is settled; returns the examination when that
 /// changed it.
@@ -439,23 +441,24 @@ pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
 /// been changed meanwhile so that it cannot end then, the delivery is given
 /// the examination's end again, as it is where the assessment platform asks
 /// after an outage and the examination ends later: of the end that the kernel
-/// moved and the one that the platform moved, the later stands.
+/// moved and the one that the platform moved, the later stands. A closed
+/// delivery takes no end, and may have cut candidates off at the one it had:
+/// the examination takes that one, and admits nobody after it, unless it opens
+/// later.
 async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantError> {
     let client = tenant.client().await?;
     loop {
         let mut transaction = tenant.begin().await?;
         let found = super::load(&mut transaction, request.examination).await?;
-        let published = found
-            .filter(|found| found.state == ExaminationState::Published)
-            .and_then(|found| found.delivery.clone().map(|delivery| (found, delivery)));
-        let Some((read, delivery)) = published else {
-            // The delivery of a closed examination has no attempt to end.
-            kernel_requests::delete(&mut transaction, request.id).await?;
-            transaction.commit().await?;
-            return Ok(());
-        };
         transaction.commit().await?;
-        let delivered = client.get_tagged_delivery(&delivery).await?;
+        let published = found.and_then(|found| found.delivery.clone().map(|own| (found, own)));
+        let Some((read, delivery)) = published else {
+            return drop_request(tenant, request).await;
+        };
+        let Some(delivered) = if_held(client.get_tagged_delivery(&delivery).await)? else {
+            return drop_request(tenant, request).await;
+        };
+        let is_open = delivered.value.state == DeliveryState::Open;
         let mut change = ExaminationChange {
             ends_at: Some(end(delivered.value.ends_at)),
             part_schedule: Some(scheduled(&delivered.value)),
@@ -465,10 +468,21 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
                 .map(|keys| keys.browser_exam_keys),
             ..ExaminationChange::default()
         };
-        let ends_at = read.settings.window.ends_at();
+        let window = &read.settings.window;
+        if !is_open {
+            change.closes_at = delivered
+                .value
+                .ends_at
+                .map(|end| end.min(window.closes_at()));
+        }
+        let ends_at = window.ends_at();
         let is_later = request.actor == Actor::AssessmentPlatform
             && (ends_at.zip(delivered.value.ends_at)).is_some_and(|(own, given)| own > given);
-        if is_later || read.settings.changed_by(&change).is_err() {
+        let is_refused = read.settings.changed_by(&change).is_err();
+        if is_refused && !is_open {
+            return drop_request(tenant, request).await;
+        }
+        if is_open && (is_later || is_refused) {
             let update = UpdateDelivery {
                 ends_at: Some(ends_at),
                 ..UpdateDelivery::default()
@@ -481,10 +495,7 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
         let mut transaction = tenant.begin().await?;
         let locked = super::lock(&mut transaction, request.examination).await?;
         let given = locked
-            .filter(|locked| {
-                locked.state == ExaminationState::Published
-                    && locked.end_changes == read.end_changes
-            })
+            .filter(|locked| locked.end_changes == read.end_changes)
             .and_then(|locked| locked.settings.changed_by(&change).ok());
         let Some(given) = given else {
             continue;
@@ -506,6 +517,14 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
         transaction.commit().await?;
         return Ok(());
     }
+}
+
+/// Settles `request`, of which nothing is left to record.
+async fn drop_request(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantError> {
+    let mut transaction = tenant.begin().await?;
+    kernel_requests::delete(&mut transaction, request.id).await?;
+    transaction.commit().await?;
+    Ok(())
 }
 
 /// The schedule of the test parts of `delivery`, as an examination holds
@@ -621,7 +640,12 @@ pub(crate) async fn update(
                 } else {
                     super::update(transaction, examination, &given).await?
                 };
+                let mut scores_removed = Vec::new();
                 if given.cohort_scores != locked.settings.cohort_scores {
+                    let targets =
+                        targets_added(&locked.settings.cohort_scores, &given.cohort_scores);
+                    scores_removed =
+                        entries::remove_scores(transaction, examination, &targets).await?;
                     cohort_scoring::restart(transaction, examination).await?;
                 }
                 if given.title != locked.settings.title
@@ -639,6 +663,9 @@ pub(crate) async fn update(
                         if let Some(given) = &asked.rooms {
                             records.extend(rooms::rename(transaction, examination, given).await?);
                         }
+                        let removed = scores_removed.iter();
+                        records
+                            .extend(removed.map(|entry| AuditRecord::new("outcome.remove", entry)));
                         let event = updated.event(EventType::ExaminationChanged);
                         let changed = Some(tagged(transaction, updated).await?);
                         Changed::of_each(changed, records, vec![event])
@@ -663,6 +690,16 @@ pub(crate) async fn update(
         restore(&state, organization, (examination, &asked), request).await?;
     }
     Err(refused)
+}
+
+/// The test outcomes that `given` target and `held` did not. The score of one
+/// comes from elsewhere no more, and what entries hold of it goes
+/// (`specs/platform/cohort-scoring` "Target that entries hold a score of").
+fn targets_added<'a>(held: &[CohortScore], given: &'a [CohortScore]) -> Vec<&'a str> {
+    (given.iter())
+        .map(|score| score.target.as_str())
+        .filter(|target| held.iter().all(|held| held.target.as_str() != *target))
+        .collect()
 }
 
 /// Refuses `actor`, of `organization`, unless they are bound to no room of
@@ -918,15 +955,13 @@ async fn change_delivery(
             end_changes: read.end_changes,
         }));
     };
-    if let Some(problem) = error.problem()
-        && problem.status.is_client_error()
-    {
-        // What the kernel changed before is given back.
-        if earlier.is_none() {
-            let mut transaction = organization_transaction(pool, organization).await?;
-            kernel_requests::delete(&mut transaction, request).await?;
-            transaction.commit().await?;
-        }
+    // What the kernel changed before is given back.
+    if earlier.is_none() && error.is_not_carried_out() {
+        let mut transaction = organization_transaction(pool, organization).await?;
+        kernel_requests::delete(&mut transaction, request).await?;
+        transaction.commit().await?;
+    }
+    if let Some(problem) = error.problem() {
         if problem.code == ProblemCode::DeliveryClosed {
             return Err(ApiError::new(
                 Code::ExaminationClosed,
@@ -1081,11 +1116,11 @@ async fn permitted(
                     Code::ExaminationPublished,
                     format!(
                         "the examination {} is published, so its test version, its attempt \
-                         limit, its marking settings, its admission, its device check, whether \
-                         its end waits for every answer, its breaks, its warning minutes, when \
-                         its results and solutions are released, whether its candidates may \
-                         cancel one, and whether it is taken in Safe Exam Browser do not \
-                         change, its schedule of test parts is not removed, and its score board \
+                         limit, its marking settings, its admission, its start code, its device \
+                         check, whether its end waits for every answer, its breaks, its warning \
+                         minutes, when its results and solutions are released, whether its \
+                         candidates may cancel one, and whether it is taken in Safe Exam Browser do \
+                         not change, its schedule of test parts is not removed, and its score board \
                          is not turned on",
                         examination.id
                     ),

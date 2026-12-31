@@ -735,6 +735,14 @@ async fn a_published_examination_keeps_its_test_version_its_attempt_limit_and_it
         let refused = patch(&instance, &session, &examination, &change).await;
         assert_eq!(refused.conflict(), "examination_published", "{change}");
     }
+    let start_code = json!({ "start_code_minutes": 15 });
+    let refused = patch(&instance, &session, &examination, &start_code).await;
+    assert_eq!(refused.conflict(), "examination_published");
+    assert!(
+        refused.text().contains("its start code"),
+        "{}",
+        refused.text()
+    );
     assert_eq!(read(&instance, &session, &examination).await, before);
     assert_eq!(changes_recorded(&instance).await, (0, 0));
     let path = format!("/v1/examinations/{examination}/entries/{entry}");

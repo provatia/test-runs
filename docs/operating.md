@@ -414,7 +414,7 @@ An attempt that waits then goes on, and a result that waits for the engine's sco
 
 Once the services serve again, each candidate goes on with the time they had, and an examination that was to end during the [outage](kernel.md#outages), or within 24 hours after it, ends later, by as long as it was open meanwhile. Two things are left to the staff:
 
-- An examination that ended meanwhile, and in which no attempt was open, is closed. Whoever could not enter it takes [another](staff-guide.md#enter-candidates-in-another-examination).
+- An examination that ended meanwhile, and in which no attempt was open, or while the kernel served and the platform alone was away, is closed. Whoever could not enter it takes [another](staff-guide.md#enter-candidates-in-another-examination).
 - An attempt whose time was up, or that was ended, before the services were lost stays completed.
 
 A server that is switched off at night is away too: an examination open from Monday to Friday 15:00 then ends on Saturday at 05:00, after a night of 14 hours. Leave the server on for as long as an examination is open, or have the staff set its hours back on the last morning.
@@ -596,7 +596,7 @@ Of every service:
 | Measure | Rises when | Alarm at, because | Do |
 |---|---|---|---|
 | `http.server.request.duration`, the count with a status of 500 or more | Candidates and clients are refused | Any in each of 5 minutes. The [budgets](../performance/README.md#checks) are met with none | Read the `code` and the errors in the log: `temporarily_unavailable` is the database, the object store, or a [limit](kernel.md#limits), `internal_error` a fault |
-| `provatia.db.client.connection.utilization` of an instance | Its requests hold every connection: the database is slow, or the instance has too much to do | Above 0.9 for 1 minute. At 1 a request waits for a connection, and is refused after 10 seconds | Look at the load of the database server. While it has room, [run another instance](#scaling) |
+| `provatia.db.client.connection.utilization` of an instance | Its requests hold every connection: the database is slow, or the instance has too much to do | Above 0.9 for 1 minute. At 1 requests wait for a connection, and those that the instance cannot serve [are refused](kernel.md#limits) | Look at the load of the database server. While it has room, [run another instance](#scaling) |
 | `provatia.kernel.requests` with the `outcome` `failed` | The kernel does not answer, and nobody can start | An increase in each of 2 minutes. The next try mends a single one | Look at the kernel's [health](#health) and the network to it |
 | The records of the level `error` in the [log](#logs-and-telemetry), by their `message` | Something fails that no measure here counts, such as the deletion of expired records | The same one on 2 days in a row. The [rarest work](kernel.md#background-work) is tried once a day, and what passes, as a restart of PostgreSQL, is over by then | End the cause that its `error` names |
 

@@ -89,6 +89,14 @@ function closingUnits({ item, timers }: Snapshot): readonly RemainingTime[] {
 }
 
 /**
+ * Whether the time of a unit is up by the page's clock. The kernel ends it by
+ * its own, and takes nothing later.
+ */
+function isTimeUp({ timers, untilDeliveryEnd }: Snapshot): boolean {
+  return untilDeliveryEnd === 0 || timers.some(({ seconds }) => seconds === 0);
+}
+
+/**
  * What the candidate has to know besides the question, each in a notice that
  * needs no dismissal, as the attempt controller's snapshots show it:
  *
@@ -305,9 +313,10 @@ export class ProvatiaNotices extends LocalizedElement {
 
   /**
    * Tells each time that came to the delivery's warning minutes since
-   * `before`, or appeared with less, for a minute, or until half of it has
-   * gone, so that it says at most twice what is left; and which parts' time
-   * was up at the last move, or closed the question on screen.
+   * `before`, or appeared with less, or rose, as by a grant, for a minute, or
+   * until half of it has gone, so that it says at most twice what is left; and
+   * which parts' time was up at the last move, or closed the question on
+   * screen.
    */
   #followTimes(before: Snapshot | undefined, snapshot: Snapshot): void {
     const placeOf = (of: Snapshot | undefined) =>
@@ -326,7 +335,11 @@ export class ProvatiaNotices extends LocalizedElement {
         const isOfPart = ({ identifier }: Limit) =>
           identifier === limit.identifier;
         const previous = earlier.find(isOfPart);
-        if (previous === undefined || !warned(previous.seconds)) {
+        if (
+          previous === undefined ||
+          !warned(previous.seconds) ||
+          limit.seconds - previous.seconds >= MINUTE_SECONDS / 2
+        ) {
           return [limit];
         }
         const told = this.#timesLeft.find(isOfPart);
@@ -437,11 +450,7 @@ export class ProvatiaNotices extends LocalizedElement {
         },
       ];
     }
-    // The kernel ends the unit by its own clock, and takes nothing later.
-    if (
-      snapshot.untilDeliveryEnd === 0 ||
-      snapshot.timers.some(({ seconds }) => seconds === 0)
-    ) {
+    if (isTimeUp(snapshot)) {
       return [
         { key: "connection", text: notices.offlineTimeUp, isError: true },
       ];
@@ -578,7 +587,15 @@ export class ProvatiaNotices extends LocalizedElement {
         : [{ key: "invalid", text: notices.invalid, isError: true }]),
       ...this.#connectionNotices(snapshot),
       ...(snapshot.isUnavailable && this.#connection !== "offline"
-        ? [{ key: "unavailable", text: notices.unavailable }]
+        ? [
+            isTimeUp(snapshot)
+              ? {
+                  key: "unavailable",
+                  text: notices.unavailableTimeUp,
+                  isError: true,
+                }
+              : { key: "unavailable", text: notices.unavailable },
+          ]
         : snapshot.isTenantSuspended
           ? [{ key: "tenant-suspended", text: notices.tenantSuspended }]
           : this.#late !== undefined &&

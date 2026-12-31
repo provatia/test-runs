@@ -3,9 +3,10 @@
 //! package, the assembly of a test, a version of a question, and an outcome
 //! given where a CAT engine left it out. Each is stored before the kernel is
 //! asked, and goes when the request records what came of it, or the kernel
-//! refuses it. One whose answer was lost enters the audit trail, as work of
-//! the kind [`Kind::UnconfirmedRecords`], so that the trail says who may have
-//! made a change, and when. The module owns the table `unconfirmed_records`.
+//! did not carry it out. One whose answer was lost enters the audit trail, as
+//! work of the kind [`Kind::UnconfirmedRecords`], so that the trail says who
+//! may have made a change, and when. The module owns the table
+//! `unconfirmed_records`.
 
 use provatia_kernel_client::RequestError;
 use sqlx::{PgConnection, PgPool};
@@ -40,7 +41,11 @@ pub(crate) async fn ask<T>(
     let first = insert(&mut transaction, organization, actor, kernel_key, record).await?;
     transaction.commit().await?;
     let answered = request.await;
-    if first && answered.as_ref().is_err_and(RequestError::is_refusal) {
+    if first
+        && answered
+            .as_ref()
+            .is_err_and(RequestError::is_not_carried_out)
+    {
         let mut transaction = organization_transaction(pool, organization).await?;
         delete(&mut transaction, kernel_key).await?;
         transaction.commit().await?;

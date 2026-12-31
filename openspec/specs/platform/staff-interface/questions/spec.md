@@ -557,15 +557,22 @@ The page of a version that is not the latest SHALL say so and lead to the latest
 - **THEN** the page leads to version 3 and offers the preview of version 1, and neither a change nor an examination of it
 
 ### Requirement: Deleting what is previewed
-While only a preview holds up the deletion of a question or a test, its page SHALL say that a preview is ending and SHALL ask for the deletion again by itself for 15 seconds, before it asks the author to delete it again. The page of a preview that a deletion ended SHALL say so, and SHALL offer no other start.
+While only a preview, or an examination already deleted, holds up the deletion of a question or a test, its page SHALL say that one of these is being removed first and SHALL ask for the deletion again by itself for 15 seconds, before it asks the author to delete it again. The page of a preview that a deletion ended SHALL say so, and SHALL offer no other start.
 
 #### Scenario: Question deleted while a colleague previews it
 - **WHEN** an author confirms the deletion of a question that a colleague previews, and the preview is gone 3 seconds later
-- **THEN** the page says that a preview is ending, the question is deleted without another press, and the colleague's page says that the preview has ended because the question is being deleted
+- **THEN** the page says that a preview or a deleted examination is being removed first, the question is deleted without another press, and the colleague's page says that the preview has ended because the question is being deleted
 
 #### Scenario: Preview that does not end
 - **WHEN** a preview still holds up a deletion after 15 seconds
 - **THEN** the page says that the question is not deleted yet, and asks for no more deletion by itself
+
+### Requirement: Topic of a question
+The editor of a question SHALL file the question, as it is saved, under the topic entered, and under none where the topic it had was emptied.
+
+#### Scenario: Topic taken off a question
+- **WHEN** an author changes a question filed under "Algebra", empties the topic, and saves the question
+- **THEN** the question is stored and filed under no topic
 
 ### Requirement: Another like a question
 The page of a question that can be changed SHALL offer to make another like it, which opens a new question with everything the first holds, its files, its topic, and its passage included, and says which question it starts from. What is saved SHALL be a question of its own, which a change of the first leaves as it is.

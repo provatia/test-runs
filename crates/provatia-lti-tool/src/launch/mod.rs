@@ -630,7 +630,7 @@ enum StartError {
 /// further attempt by one. The launch is kept in `starts` from before the
 /// first request to the kernel until the attempt is recorded, and the score
 /// of its result added where the followers may have passed it over; or until
-/// the kernel refuses an attempt.
+/// the kernel is known to have started none.
 async fn start(
     pool: PgPool,
     kernel: Arc<Client>,
@@ -652,7 +652,7 @@ async fn start(
             Some(admitted) => admitted,
             None => match admit().await {
                 // After any other failure the kernel may have started an attempt.
-                Err(error) if error.is_refusal() => {
+                Err(error) if error.is_not_carried_out() => {
                     let mut transaction = registration_transaction(&pool, registration_id).await?;
                     starts::end(&mut transaction, launching.start).await?;
                     transaction.commit().await?;

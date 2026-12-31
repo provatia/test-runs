@@ -6,9 +6,9 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::rescoring::{
-    branching, delivery, reader, rescore_accepted, rescored, result, revise_item_of,
+    branching, delivered_test, delivery, reader, rescore_accepted, rescored, result, revise_item_of,
 };
-use crate::results::labelled_choice;
+use crate::results::{labelled_choice, scorer, supply};
 use crate::support::documents::{
     ESSAY, ITEM_TYPE, TEST_TYPE, item, item_ref, package, templated_item, test,
 };
@@ -66,8 +66,12 @@ async fn end(attempt: &CandidateAttempt) {
 
 /// The identifier of the item of the reference `reference` of the test that the
 /// delivery of `attempt` delivers.
-async fn item_at(attempt: &CandidateAttempt, reader: &TenantClient, reference: &str) -> String {
-    let test = crate::rescoring::delivered_test(attempt, reader).await;
+pub(crate) async fn item_at(
+    attempt: &CandidateAttempt,
+    reader: &TenantClient,
+    reference: &str,
+) -> String {
+    let test = delivered_test(attempt, reader).await;
     let mut pins = test["items"].as_array().expect("its pins").iter();
     let pinned = pins.find(|pinned| pinned["reference"] == reference);
     let item = pinned.and_then(|pinned| pinned["item"].as_str());
@@ -83,7 +87,12 @@ async fn annul(attempt: &CandidateAttempt, item: &str) -> Checked {
 
 /// [`annul`], which the kernel accepts and carries out: the delivery has been
 /// rescored `count` times by then.
-async fn annulled(attempt: &CandidateAttempt, reader: &TenantClient, item: &str, count: usize) {
+pub(crate) async fn annulled(
+    attempt: &CandidateAttempt,
+    reader: &TenantClient,
+    item: &str,
+    count: usize,
+) {
     let accepted = annul(attempt, item).await;
     assert_eq!(accepted.status, StatusCode::ACCEPTED, "{}", accepted.text());
     rescored(reader, count).await;
@@ -93,6 +102,36 @@ async fn annulled(attempt: &CandidateAttempt, reader: &TenantClient, item: &str,
 async fn reach(attempt: &CandidateAttempt, reader: &TenantClient, item: &str) -> Checked {
     let path = format!("/v1/deliveries/{}/annulments/{item}", attempt.delivery);
     reader.get(&path).await
+}
+
+/// kernel/results#Item annulled that a test holds in two versions
+#[tokio::test]
+async fn an_annulled_item_gives_the_points_of_the_latest_version_the_test_pins() {
+    let first =
+        CandidateAttempt::start_of_package(&package_of(&[labelled_choice("faulty", 1)])).await;
+    let reader = reader(&first).await;
+    let worth_more = labelled_choice("faulty", 5);
+    let (item, _) = revise_item_of("I1", &first, &reader, "later.xml", &worth_more).await;
+    let client = &first.tenant.client;
+    let delivered = delivered_test(&first, &reader).await;
+    let root = delivered["root"].as_str().expect("the test has a root");
+    let members = item_ref("I1", "1.xml") + &item_ref("I2", "later.xml");
+    let both = client
+        .create_content(root, "both.xml", &test("both", &members), None)
+        .await
+        .created_id();
+    let delivery = client.deliver_test(&both).await;
+    let attempt = CandidateAttempt::start_through(first.tenant.clone(), &delivery, CANDIDATE).await;
+    end(&attempt).await;
+
+    let told = reach(&attempt, &reader, &item).await.json();
+    annulled(&attempt, &reader, &item, 1).await;
+
+    assert_eq!(told["maximum_score"], 5.0, "{told}");
+    let given = result(&reader, &attempt).await["unopened_items"].clone();
+    for place in ["I1", "I2"] {
+        assert_eq!(given[place]["SCORE"], float(5.0), "{given}");
+    }
 }
 
 /// `I2` is worth 5 points, and `I1` and `I3` one each.
@@ -301,6 +340,47 @@ async fn an_item_whose_answer_could_not_be_read_awaits_its_score_until_it_is_ann
     rescore_accepted(&attempt, &item, version).await;
     rescored(&reader, 3).await;
     assert_eq!(read().await, json!(["final", null, float(4.0), left_out]));
+}
+
+/// kernel/attempts#Score given beside an answer that could not be read
+#[tokio::test]
+async fn a_mark_settles_only_what_an_answer_that_could_not_be_read_does_not_score() {
+    let marked = |rule: &str| {
+        labelled_choice("faulty", 5)
+            .replace(
+                "<qti-item-body>",
+                r#"<qti-outcome-declaration identifier="ESSAY" cardinality="single" base-type="float" external-scored="human" normal-maximum="3"/><qti-item-body>"#,
+            )
+            .replace(r#"<qti-map-response identifier="RESPONSE"/>"#, rule)
+    };
+    let mark = r#"<qti-variable identifier="ESSAY"/>"#;
+    let both = format!(r#"<qti-sum><qti-map-response identifier="RESPONSE"/>{mark}</qti-sum>"#);
+    let first = CandidateAttempt::start_of_package(&package_of(&[marked(&both)])).await;
+    let of_the_mark = CandidateAttempt::start_of_package(&package_of(&[marked(mark)])).await;
+    let unsettled = json!([
+        "pending_external_scoring",
+        "response",
+        float(0.0),
+        ["SCORE"]
+    ]);
+    let settled = json!(["final", null, float(3.0), []]);
+    for (attempt, expected) in [(first, unsettled), (of_the_mark, settled)] {
+        answer(&attempt, &[Some("Mars")]).await;
+        terminated_with(&attempt, "session = '{}'").await;
+        let client = scorer(&attempt).await;
+        let result = supply(&client, &attempt, "ESSAY", float(3.0)).await.json();
+        let item = &result["items"][0];
+        assert_eq!(
+            json!([
+                result["status"],
+                item["stopped_processing"],
+                item["outcomes"]["SCORE"],
+                item["unsettled_outcomes"]
+            ]),
+            expected,
+            "{result}"
+        );
+    }
 }
 
 /// Terminates `attempt`, the only open one, once `spoilt`, an assignment to a

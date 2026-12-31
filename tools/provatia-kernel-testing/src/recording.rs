@@ -108,7 +108,7 @@ impl Held {
     /// Panics if `problem` lacks what the kernel's client reads.
     pub fn refuse(&self, problem: Value) {
         self.answer(Refusal {
-            problem,
+            problem: Some(problem),
             each: true,
         });
     }
@@ -121,7 +121,16 @@ impl Held {
     /// Panics if `problem` lacks what the kernel's client reads.
     pub fn refuse_once(&self, problem: Value) {
         self.answer(Refusal {
-            problem,
+            problem: Some(problem),
+            each: false,
+        });
+    }
+
+    /// Answers the request 502, without a problem document, as a proxy that
+    /// lost its connection to the kernel, and passes each one after it on.
+    pub fn lose(&self) {
+        self.answer(Refusal {
+            problem: None,
             each: false,
         });
     }
@@ -130,9 +139,10 @@ impl Held {
     fn answer(&self, refusal: Refusal) {
         // Without them, the client takes the answer for a failure of the
         // kernel, and the test shows what follows one in place of a refusal.
-        for member in ["code", "detail"] {
-            let problem = &refusal.problem;
-            assert!(problem[member].is_string(), "no `{member}`: {problem}");
+        if let Some(problem) = &refusal.problem {
+            for member in ["code", "detail"] {
+                assert!(problem[member].is_string(), "no `{member}`: {problem}");
+            }
         }
         *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = Some(refusal);
         self.release();
@@ -275,7 +285,7 @@ struct Proxy {
     stop: Arc<Mutex<Option<Stop>>>,
     hold: Arc<Mutex<Option<Hold>>>,
     /// The problem that answers each path and query the test has refused.
-    refused: Arc<Mutex<HashMap<Uri, Value>>>,
+    refused: Arc<Mutex<HashMap<Uri, Option<Value>>>>,
 }
 
 /// The request the proxy holds back.
@@ -292,17 +302,22 @@ struct Hold {
 /// The answer the test gave a request it held back in the kernel's place.
 #[derive(Debug)]
 struct Refusal {
-    /// A problem document, whose `status` is the answer's.
-    problem: Value,
+    /// A problem document, whose `status` is the answer's, or `None` for the
+    /// 502 of a proxy that gives none.
+    problem: Option<Value>,
     /// Whether the requests of the same path and query after it are
     /// answered so too, or passed on.
     each: bool,
 }
 
-/// The answer that `problem`, a problem document, makes. A 503 carries
-/// `Retry-After: 1`, the wait the kernel asks for after each 503 but one
-/// for a turn (`specs/services/api-conventions` "Wait after a 503").
-fn refusal(problem: &Value) -> Response {
+/// The answer that `problem`, a problem document, makes, or the 502 of a
+/// proxy that gives none. A 503 carries `Retry-After: 1`, the wait the kernel
+/// asks for after each 503 but one for a turn (`specs/services/api-conventions`
+/// "Wait after a 503").
+fn refusal(problem: Option<&Value>) -> Response {
+    let Some(problem) = problem else {
+        return StatusCode::BAD_GATEWAY.into_response();
+    };
     let status = problem["status"]
         .as_u64()
         .and_then(|status| u16::try_from(status).ok())
@@ -362,13 +377,13 @@ impl Proxy {
 /// test has refused with its problem.
 async fn forward(State(proxy): State<Proxy>, request: Request) -> Response {
     if !proxy.passes(request.uri().path()) {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return refusal(None);
     }
     if let Some(held) = proxy.held(request.method(), request.uri().path(), false)
         && let Some(Refusal { problem, each }) = held.refused().await
     {
         if !each {
-            return refusal(&problem);
+            return refusal(problem.as_ref());
         }
         proxy
             .refused
@@ -382,7 +397,7 @@ async fn forward(State(proxy): State<Proxy>, request: Request) -> Response {
         .unwrap_or_else(PoisonError::into_inner)
         .get(request.uri())
     {
-        return refusal(problem);
+        return refusal(problem.as_ref());
     }
     let (parts, body) = request.into_parts();
     let body = to_bytes(body, MAX_BODY_BYTES)
@@ -435,7 +450,7 @@ async fn forward(State(proxy): State<Proxy>, request: Request) -> Response {
         Some(held) => held
             .refused()
             .await
-            .map_or(answer, |given| refusal(&given.problem)),
+            .map_or(answer, |given| refusal(given.problem.as_ref())),
         None => answer,
     }
 }
@@ -464,16 +479,16 @@ mod tests {
 
     #[test]
     fn a_503_in_the_kernels_place_asks_for_a_wait_of_1_second() {
-        let refused = refusal(&json!({
+        let refused = refusal(Some(&json!({
             "type": "about:blank", "title": "Service Unavailable", "status": 503,
             "code": "temporarily_unavailable", "detail": "the database did not answer in time",
-        }));
+        })));
         assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(refused.headers()[RETRY_AFTER], "1");
-        let failed = refusal(&json!({
+        let failed = refusal(Some(&json!({
             "type": "about:blank", "title": "Internal Server Error", "status": 500,
             "code": "internal_error", "detail": "the kernel failed",
-        }));
+        })));
         assert_eq!(failed.headers().get(RETRY_AFTER), None);
     }
 

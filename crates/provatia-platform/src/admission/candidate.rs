@@ -316,6 +316,13 @@ pub(crate) async fn follow(
         let refused = (&entry, &examination);
         return Err(refuse_outside_safe_exam_browser(&state, organization, refused).await);
     }
+    // Another access code may have ended the token before its entry was
+    // listened to, which a request that waits would hear of no more.
+    let token = if seen == Some(entry.state) {
+        presented.token_or_end(&mut transaction).await?
+    } else {
+        token
+    };
     let mut read = super::read_of(&mut transaction, token, &entry, examination)
         .await?
         .ok_or_else(invalid)?;

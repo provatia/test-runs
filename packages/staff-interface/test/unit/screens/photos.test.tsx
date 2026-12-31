@@ -79,6 +79,7 @@ function needs(entry: ObservedEntry, isShowingPhotos = true): ReactNode {
       isShowingPhotos={isShowingPhotos}
       onServed={() => undefined}
       onAdmitAll={() => undefined}
+      onAdmitPaused={() => undefined}
     />
   );
 }

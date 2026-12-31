@@ -200,6 +200,7 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
       aria-labelledby=${this.isNamed ? nothing : "answer-label"}
       spellcheck=${this.checksSpelling() ? "true" : "false"}
       autocorrect=${this.checksSpelling() ? "on" : "off"}
+      writingsuggestions="false"
       autocapitalize="off"
       ?readonly=${this.readOnly}
       ${onRender((field) => {

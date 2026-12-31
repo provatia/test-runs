@@ -19,7 +19,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::api::problem::{ApiCredentialProblems, ApiError};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::attempts::interaction_states;
 use crate::attempts::reevaluation::{self, Refused};
 use crate::content::cache::ContentCache;
@@ -287,40 +287,17 @@ pub(crate) async fn list(
     let delivery = deliveries::load(&mut transaction, id)
         .await?
         .ok_or_else(|| deliveries::not_found(id))?;
+    let after = page.after().map(Place::of_cursor).transpose()?;
     let named = (credential.tenant, id);
     let current = load_current(&mut transaction, &cache, named, &delivery).await?;
-    let mut corrected = latest_test(&mut transaction, &cache, (id, &delivery), &current).await?;
-    let latest: Vec<Latest> = sqlx::query_as(concat!(
-        "WITH scoring AS (",
-        scoring_versions!(),
-        "), corrected AS (
-             SELECT latest.* FROM scoring
-             JOIN content_versions scored USING (content_id, version)
-             CROSS JOIN LATERAL (
-                 SELECT * FROM content_versions WHERE content_id = scored.content_id
-                 ORDER BY version DESC LIMIT 1) latest
-             WHERE latest.version > scored.version AND latest.document <> scored.document
-             UNION ALL
-             (SELECT * FROM content_versions WHERE $4 AND content_id = $2 ORDER BY version DESC LIMIT 1)
-         )
-         SELECT content_id AS content, version, title, root_id AS root, created_at FROM corrected
-         WHERE $5::uuid IS NULL OR (created_at, content_id) < (
-             SELECT created_at, content_id FROM content_versions WHERE content_id = $5
-             ORDER BY version DESC LIMIT 1)
-         ORDER BY created_at DESC, content_id DESC LIMIT $6"
-    ))
-    .bind(id.uuid())
-    .bind(delivery.test.uuid())
-    .bind(delivery.test_version)
-    .bind(corrected.is_some())
-    .bind(page.after())
-    .bind(page.rows_to_fetch())
-    .fetch_all(&mut *transaction)
-    .await?;
+    let scored = (id, &delivery);
+    let mut corrected = latest_test(&mut transaction, &cache, scored, &current).await?;
+    let place = (after, page.rows_to_fetch());
+    let latest = load_latest(&mut transaction, scored, corrected.is_some(), place).await?;
     let Page {
         data: latest,
         next_cursor,
-    } = page.page(latest, |row| row.content.as_u128());
+    } = page.page(latest, |row| Place::of(row).cursor().as_u128());
     let items = latest
         .iter()
         .filter(|row| row.content != delivery.test.uuid())
@@ -377,6 +354,44 @@ pub(crate) async fn list(
         })
         .collect();
     Ok(Json(Page { data, next_cursor }))
+}
+
+/// The latest versions of the items that score the delivery `id` otherwise,
+/// and `with_test` of its test, the latest first: the first `most` after the
+/// place `after`.
+async fn load_latest(
+    transaction: &mut Transaction,
+    (id, delivery): (DeliveryId, &Delivery),
+    with_test: bool,
+    (after, most): (Option<Place>, i64),
+) -> Result<Vec<Latest>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "WITH scoring AS (",
+        scoring_versions!(),
+        "), corrected AS (
+             SELECT latest.* FROM scoring
+             JOIN content_versions scored USING (content_id, version)
+             CROSS JOIN LATERAL (
+                 SELECT * FROM content_versions WHERE content_id = scored.content_id
+                 ORDER BY version DESC LIMIT 1) latest
+             WHERE latest.version > scored.version AND latest.document <> scored.document
+             UNION ALL
+             (SELECT * FROM content_versions WHERE $4 AND content_id = $2 ORDER BY version DESC LIMIT 1)
+         )
+         SELECT content_id AS content, version, title, root_id AS root, created_at
+         FROM corrected CROSS JOIN substring(uuid_send(content_id) FROM 9) AS half
+         WHERE $5::timestamptz IS NULL OR (created_at, half) < ($5, $6)
+         ORDER BY created_at DESC, half DESC LIMIT $7"
+    ))
+    .bind(id.uuid())
+    .bind(delivery.test.uuid())
+    .bind(delivery.test_version)
+    .bind(with_test)
+    .bind(after.map(|place| place.created_at))
+    .bind(after.map(|place| place.half.to_be_bytes()))
+    .bind(most)
+    .fetch_all(&mut **transaction)
+    .await
 }
 
 /// What scores the delivery `id` of `tenant`: the test version it delivers,
@@ -752,4 +767,43 @@ struct Latest {
     #[sqlx(try_from = "Uuid")]
     root: RootId,
     created_at: OffsetDateTime,
+}
+
+/// Where the latest version of a content object stands in the list: by when
+/// it was stored, and among those stored at once by the second half of the
+/// content object's identifier, which is random. The cursor of a page is the
+/// place itself, since the content object at its end may have a later version
+/// by the next page, and with it another place.
+#[derive(Clone, Copy)]
+struct Place {
+    created_at: OffsetDateTime,
+    half: u64,
+}
+
+impl Place {
+    fn of(latest: &Latest) -> Self {
+        Self {
+            created_at: latest.created_at,
+            half: latest.content.as_u64_pair().1,
+        }
+    }
+
+    /// The place as a cursor holds it: the microseconds of its time, which
+    /// are all that the database keeps, and the half.
+    fn cursor(self) -> Uuid {
+        let microseconds = self.created_at.unix_timestamp_nanos() / 1000;
+        Uuid::from_u64_pair(u64::try_from(microseconds).unwrap_or_default(), self.half)
+    }
+
+    /// The place that `cursor` holds.
+    fn of_cursor(cursor: Uuid) -> Result<Self, ApiError> {
+        let (microseconds, half) = cursor.as_u64_pair();
+        match OffsetDateTime::from_unix_timestamp_nanos(i128::from(microseconds) * 1000) {
+            Ok(created_at) => Ok(Self { created_at, half }),
+            Err(_) => Err(ApiError::invalid_request(vec![Invalid::field(
+                "cursor",
+                "is not a cursor this list returned",
+            )])),
+        }
+    }
 }

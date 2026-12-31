@@ -6,7 +6,7 @@ use axum::Router;
 use axum::response::Redirect;
 use provatia_kernel_client::{
     AttemptEnd, AttemptId, AttemptQuery, AttemptState, CandidateId, Client, Cursor, DeliveryQuery,
-    DeliveryState, EventPosition, EventQuery, EventType, EventWait, ItemId, ListOrder, ProblemCode,
+    DeliveryState, EventPosition, EventQuery, EventType, EventWait, ListOrder, ProblemCode,
     QtiValue, RequestError, ResultQuery, RoleView, SuppliedScore, SupplyScores, TestId, TestQuery,
 };
 use provatia_kernel_testing::answer;
@@ -18,16 +18,11 @@ use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 use tokio::time::timeout;
 
-use crate::support::{client, client_of, delivery, served_delivery};
+use crate::support::{client, client_of, delivery, item, served_delivery};
 
 /// The identifier of an attempt of [`delivery`].
 fn attempt() -> AttemptId {
     AttemptId::from("att_01m92qk88xekcvsskd1yrmwf1d".to_owned())
-}
-
-/// An item.
-fn item() -> ItemId {
-    ItemId::from("itm_01m92px12tetsrnqd61a3davm3".to_owned())
 }
 
 #[tokio::test]
@@ -446,6 +441,23 @@ async fn an_unexpected_answer_keeps_its_status_and_the_first_kibibyte_of_its_bod
     };
     assert_eq!(status, StatusCode::BAD_GATEWAY);
     assert_eq!(excerpt, format!("{}…", "x".repeat(1024)));
+}
+
+/// Whoever asks the same of one resource after another goes on after a
+/// failure of one request, and stops at any other.
+#[tokio::test]
+async fn a_refused_credential_is_no_failure_of_one_request() {
+    for (status, of_one) in [
+        (StatusCode::CONFLICT, true),
+        (StatusCode::INTERNAL_SERVER_ERROR, true),
+        (StatusCode::UNAUTHORIZED, false),
+        (StatusCode::SERVICE_UNAVAILABLE, false),
+    ] {
+        let kernel = StandIn::start(status, "text/plain", Vec::new()).await;
+        let answer = client_of(&kernel, "").get_delivery(&delivery()).await;
+        let error = answer.expect_err("a failure");
+        assert_eq!(error.is_of_one_request(), of_one, "{status}");
+    }
 }
 
 #[tokio::test]

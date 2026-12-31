@@ -131,7 +131,7 @@
             }
           },
           "409": {
-            "description": "The path holds a content object or another asset: `path_in_use`",
+            "description": "The path holds a content object or another asset, or lies in the directory of a placed item or section: `path_in_use`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3843,7 +3843,7 @@
           "candidate"
         ],
         "summary": "Review the completed attempt",
-        "description": "What the candidate may see of the completed attempt: whether its result awaits a score, the test feedback with access `atEnd` the test's outcomes make visible, and the items the review policy that holds for the attempt, as it is now, its own or else its delivery's, and each item's session control allow. Under `responses`, an item whose effective `allow-review` is true is shown with the candidate's responses; under `responses_and_solutions`, also its correct responses and outcomes where `show-solution` is true, and its feedback where `show-feedback` is true or the item is adaptive.",
+        "description": "What the candidate may see of the completed attempt: whether its result awaits a score, the test feedback with access `atEnd` the test's outcomes make visible, and the items the review policy that holds for the attempt, as it is now, its own or else its delivery's, and each item's session control allow. Under `responses`, an item whose effective `allow-review` is true is shown with the candidate's responses; under `responses_and_solutions`, also its correct responses and outcomes where `show-solution` is true, and its feedback where `show-feedback` is true or the item is adaptive. An annulled item has no correct responses, and no feedback that its answer made visible.",
         "operationId": "get_attempt_review",
         "parameters": [
           {
@@ -5706,7 +5706,7 @@
           "content"
         ],
         "summary": "Delete a content object",
-        "description": "Deletes the content object and every version of it, permanently, unless a delivery, a test version, or the latest version of another content object references one. Its paths and its QTI identifier are free again. The assets of its roots stay: a root that holds no version of any content object is deleted with them 30 days after it and its last asset were created.",
+        "description": "Deletes the content object and every version of it, permanently, unless a delivery, a test version, or the latest version of another content object references one. Its paths and its QTI identifier are free again. The assets of its roots stay: a root that stores no version of any content object, whatever is placed in it, is deleted with them 30 days after it and its last asset were created.",
         "operationId": "delete_content",
         "parameters": [
           {
@@ -6372,7 +6372,7 @@
             }
           },
           "409": {
-            "description": "The path holds another content object or an asset: `path_in_use`; or the content object has a later version than the one `follows` names: `stale_version`",
+            "description": "The path holds another content object or an asset, or lies in the directory of a placed item or section: `path_in_use`; or the content object has a later version than the one `follows` names: `stale_version`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9959,7 +9959,7 @@
           "content"
         ],
         "summary": "Create a root",
-        "description": "Creates a root, in which documents and assets are then created at paths: an empty one, or one that holds versions of items and sections stored in other roots, each at the path the response gives. A reference to that path resolves to that version, whatever versions the item or the section gains, and its own references resolve in the root that stored it. A request may send no body.",
+        "description": "Creates a root, in which documents and assets are then created at paths: an empty one, or one that holds versions of items and sections stored in other roots, each at the path the response gives, in a directory that takes nothing else. A reference to that path resolves to that version, whatever versions the item or the section gains, and its own references resolve in the root that stored it. A request may send no body. A root in which no document is stored is deleted 30 days after it and its last asset were created.",
         "operationId": "create_root",
         "parameters": [
           {
@@ -10419,6 +10419,24 @@
   },
   "components": {
     "schemas": {
+      "AcceptedRescoring": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Rescoring",
+            "description": "What it was asked for with."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "idempotency_key": {
+                "type": "string",
+                "description": "The `Idempotency-Key` of its request, if that had one."
+              }
+            }
+          }
+        ],
+        "description": "A rescoring that a delivery accepted."
+      },
       "AdaptiveSectionDescription": {
         "type": "object",
         "description": "A section whose items a CAT engine chooses.",
@@ -11061,6 +11079,11 @@
             "format": "int32",
             "description": "How many of its items hold a response the candidate gave: by a save, an\nupload, a play, or an end-attempt interaction. A default counts once\nthe candidate has saved it, and a response cleared counts no longer.",
             "minimum": 0
+          },
+          "last_heard_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Since when nothing has been heard of its candidate, while it is in\nprogress and that is more than 90 seconds: a page that is connected\nsends a request at least once in 55. It ends within 20 seconds of the\ncandidate's next request."
           },
           "position": {
             "type": "string",
@@ -12196,9 +12219,9 @@
           "accepted_rescorings": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Rescoring"
+              "$ref": "#/components/schemas/AcceptedRescoring"
             },
-            "description": "What each rescoring accepted for it was asked for with, in the order\nthey were accepted, those replaced again since included, so that a\nclient whose request was not answered finds whether the kernel\naccepted it."
+            "description": "What each rescoring accepted for it was asked for with, in the order\nthey were accepted, those replaced again since included, so that a\nclient whose request was not answered finds by its key whether the\nkernel accepted it."
           },
           "break_seconds": {
             "type": "integer",
@@ -14411,6 +14434,10 @@
           "portable_custom_interactions"
         ],
         "properties": {
+          "annulled": {
+            "type": "boolean",
+            "description": "Where the review policy shows solutions and the effective\n`show-solution` is true: whether the item is annulled, so that\neveryone given it has its points, whatever they answered."
+          },
           "catalog_cards": {
             "type": "array",
             "items": {
@@ -14420,11 +14447,11 @@
           },
           "correct": {
             "type": "boolean",
-            "description": "Where `correct_responses` is given: whether the answer is right, as the\nresult's answers say; absent for an item without a correct response,\nfor one annulled, and while its `SCORE` is awaited."
+            "description": "Where `correct_responses` is given: whether the answer is right, as the\nresult's answers say; absent for an item without a correct response,\nand while its `SCORE` is awaited."
           },
           "correct_responses": {
             "type": "object",
-            "description": "Where the review policy shows solutions and the effective\n`show-solution` is true: the correct response of each response\nvariable, in the JSON binding of QTI values, NULL where it has none.",
+            "description": "Where `annulled` is false: the correct response of each response\nvariable, in the JSON binding of QTI values, NULL where it has none.",
             "additionalProperties": {
               "$ref": "#/components/schemas/QtiValue"
             },
@@ -14452,7 +14479,7 @@
           },
           "outcomes": {
             "type": "object",
-            "description": "Where `correct_responses` is given: the item's outcomes, by outcome\nidentifier, in the JSON binding of QTI values, without those that\nrest on an external score still awaited. The correct responses and\nthe outcomes are those of the version that scored the item, which a\nrescoring may have put in the place of the version delivered.",
+            "description": "Where `annulled` is given: the item's outcomes, by outcome\nidentifier, in the JSON binding of QTI values, without those that\nrest on an external score still awaited. The correct responses and\nthe outcomes are those of the version that scored the item, which a\nrescoring may have put in the place of the version delivered.",
             "additionalProperties": {
               "$ref": "#/components/schemas/QtiValue"
             },
@@ -15310,6 +15337,10 @@
             "$ref": "#/components/schemas/EventActor",
             "description": "Who acted: the candidate, a client with the API credential named, or\nthe kernel, as when a time limit elapses."
           },
+          "idempotency_key": {
+            "type": "string",
+            "description": "The `Idempotency-Key` of the request that suspended, resumed, or\nterminated the attempt or granted it time, by which the client that\nsent it finds it carried out. Absent where the request had none, and\nfrom every entry that no client made."
+          },
           "item": {
             "type": "string",
             "description": "The key of the item the action concerns, as the item view gives it:\nthe item viewed, saved, or submitted, the item moved to, or the one\nat which a break began."
@@ -15318,10 +15349,15 @@
             "$ref": "#/components/schemas/TrailKind",
             "description": "What it records."
           },
+          "last_heard_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Since when nothing had been heard of the candidate until then, where\nthat was more than 90 seconds: of a reconnection, and of a suspension\nor a completion that came before one. It is their last request, or the\nstart or the last resumption of the attempt or the end of an outage,\nif that was later."
+          },
           "occurred_at": {
             "type": "string",
             "format": "date-time",
-            "description": "The kernel's time when it occurred. The end of a timed unit, of a break\nat its limit, or of the delivery, and the beginning and the end of an\noutage bear the moment they came, however late the kernel applied them."
+            "description": "The kernel's time when it occurred. The end of a timed unit, of a break\nat its limit, or of the delivery, the beginning and the end of an\noutage, and a reconnection bear the moment they came, however late the\nkernel applied them."
           },
           "reason": {
             "$ref": "#/components/schemas/SuspensionReason",
@@ -15352,7 +15388,7 @@
       },
       "TrailKind": {
         "type": "string",
-        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted, by the candidate or by their move to the\n  next item.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too. With the `reason` `outage`, the time of\n  the attempt, which stayed in progress, stood still from here on.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks. With the `reason`\n  `outage`, the time of the attempt ran again.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
+        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted, by the candidate or by their move to the\n  next item.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too. With the `reason` `outage`, the time of\n  the attempt, which stayed in progress, stood still from here on.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks. With the `reason`\n  `outage`, the time of the attempt ran again.\n- `reconnected`: The candidate of an attempt in progress was heard again, of whom\n  nothing had been since `last_heard_at`, more than 90 seconds\n  before.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
         "enum": [
           "item_viewed",
           "response_saved",
@@ -15360,6 +15396,7 @@
           "navigated",
           "suspended",
           "resumed",
+          "reconnected",
           "time_granted",
           "time_limit_elapsed",
           "adaptive_stage_received",

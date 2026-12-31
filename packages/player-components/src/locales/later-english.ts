@@ -71,6 +71,8 @@ export const ENGLISH_LATER = {
     /** Of an answer of the candidate that is the correct one. */
     right: "Your answer, correct",
     explanation: "Explanation",
+    /** In the place of what is right, once the question does not count. */
+    annulled: "This question was annulled: everyone has its points.",
     /** Stands above the questions while the score of one is awaited. */
     awaitingMarks:
       "Some answers are still to be marked, so this page may change.",

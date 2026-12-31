@@ -84,7 +84,7 @@ pub(crate) async fn read(
     let trail = interventions::trail(tenant.client().await?, attempt).await?;
     let list = async |transaction: &mut _| interventions::list(transaction, entry).await;
     let asked = tenant.read(list).await?;
-    let made = interventions::carried_out(attempt, &trail, &asked);
+    let made = interventions::carried_out(&trail, &asked);
     Ok(taken(&trail, |entry| {
         made.get(&entry.sequence)
             .map_or(Actor::AssessmentPlatform, |made| made.actor)
@@ -208,12 +208,14 @@ mod tests {
             sequence: minutes,
             kind,
             actor,
+            idempotency_key: None,
             occurred_at: at(minutes),
             item: None,
             unit: None,
             seconds: None,
             revision: None,
             reason: of_break.then_some(SuspensionReason::Break),
+            last_heard_at: None,
         }
     }
 

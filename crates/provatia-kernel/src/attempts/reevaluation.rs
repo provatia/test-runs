@@ -258,23 +258,23 @@ fn versions_in_place(
 }
 
 /// Why the version of `item` in `target` cannot score its sessions in
-/// `attempt`, for the first that holds no answer, as it could not be read, or
-/// refuses the version ([`provatia_qti_runtime::ItemSession::check_version`]);
-/// `None` when it can score each.
+/// `attempt`, for the first whose answer is lost or that refuses the version
+/// ([`provatia_qti_runtime::ItemSession::check_version`]); `None` when it can
+/// score each.
 fn refusal(
     attempt: &AttemptSession,
     item: ItemId,
     target: &CachedTest,
 ) -> Result<Option<LeftOutReason>, ApiError> {
-    for (index, planned) in &attempt.plan {
+    for planned in attempt.plan.values() {
         if planned.item != item {
             continue;
         }
-        if attempt.was_unreadable(*index) {
+        let (content, session) = attempt.item(&planned.key)?;
+        if session.responses_lost() {
             return Ok(Some(LeftOutReason::UnreadableAnswer));
         }
         let version = target.item_at(&planned.key.reference)?;
-        let (content, session) = attempt.item(&planned.key)?;
         let delivered = attempt
             .record
             .content

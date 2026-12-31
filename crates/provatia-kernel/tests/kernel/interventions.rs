@@ -534,6 +534,41 @@ async fn the_trail_records_each_intervention_with_the_credential_that_made_it() 
     );
 }
 
+/// kernel/attempts#Request found in the trail
+#[tokio::test]
+async fn the_trail_names_the_key_of_each_client_request_and_none_of_a_candidates() {
+    let attempt = timed().await;
+    let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    assert_eq!(saved.status, StatusCode::OK);
+    let client = &attempt.tenant.client;
+    let path = format!("/v1/attempts/{}/time", attempt.id);
+    let minute = json!({ "unit": "planets", "seconds": 60 });
+    for done in [
+        intervene(client, &attempt.id, "suspension", Some("k1")).await,
+        intervene(client, &attempt.id, "resumption", None).await,
+        client.post_json(&path, &minute, Some("k2")).await,
+        intervene(client, &attempt.id, "termination", Some("k3")).await,
+    ] {
+        assert_eq!(done.status, StatusCode::OK, "{}", done.text());
+    }
+
+    let keys: Vec<Value> = (attempt.trail(50).await.iter())
+        .map(|entry| json!([entry["kind"], entry["idempotency_key"]]))
+        .collect();
+    assert_eq!(
+        json!(keys),
+        json!([
+            ["item_viewed", null],
+            ["response_saved", null],
+            ["suspended", "k1"],
+            ["resumed", null],
+            ["time_granted", "k2"],
+            ["terminated", "k3"],
+            ["attempt_completed", null],
+        ])
+    );
+}
+
 /// kernel/attempts#Existing suspended attempt
 #[tokio::test]
 async fn a_start_for_a_candidate_with_a_suspended_attempt_returns_it_still_suspended() {

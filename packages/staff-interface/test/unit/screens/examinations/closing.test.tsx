@@ -75,16 +75,20 @@ test("the close says for how many it ends the examination, as they are while it 
   });
   let counts = {
     ...EMPTY_ROOM,
-    writing: 38,
+    writing: 36,
     on_break: 1,
+    cut_off: 1,
+    awaiting_engine: 1,
     suspended: 1,
+    waiting: 3,
+    waiting_to_go_on: 1,
     absent: 3,
   };
   const dialog = await askToClose(() => counts);
   const said = () => dialog.querySelector("[role=status]")?.textContent;
   await expect
     .poll(said)
-    .toBe(`${WORDS.closeEnds(40)} ${WORDS.closeKeepsOut(3)}`);
+    .toBe(`${WORDS.closeEnds(41)} ${WORDS.closeKeepsOut(5)}`);
   expect(dialog.textContent).toContain(WORDS.closeConsequences);
 
   counts = NOBODY;
@@ -149,7 +153,10 @@ function afterTheLastStart(
 
 /** platform/staff-interface/examinations#Practice test without a time limit */
 test("once nobody can start it, an examination that no time ends says who keeps it open, and is closed from there", async () => {
-  const { host, asked, filled } = afterTheLastStart({}, { writing: 2 });
+  const { host, asked, filled } = afterTheLastStart(
+    {},
+    { writing: 1, awaiting_engine: 1 },
+  );
   await expect.poll(filled).toEqual([[WORDS.close, null]]);
   expect(host.textContent).toContain(WORDS.startsNobody);
   expect(host.textContent).toContain(WORDS.stillTaking(2, true));
@@ -170,6 +177,7 @@ test.for([
   ["a time of their own", {}, { writing: 2, longest_remaining_seconds: 1_200 }],
   ["one end for everyone", { ends_at: "2099-01-11T11:00:00Z" }, { writing: 2 }],
   ["a time that is paused", {}, { suspended: 1 }],
+  ["to be admitted elsewhere", {}, { waiting: 1, waiting_to_go_on: 1 }],
 ] as const)(
   "once nobody can start it, an examination whose candidates have %s leads to its invigilation",
   async ([, held, counts]) => {
@@ -190,7 +198,7 @@ test.for([
 test("whoever may not close an examination that no time ends is led to its invigilation", async () => {
   const { host, filled } = afterTheLastStart(
     { covers_every_entry: false, rooms: [roomWith("Lab 1", 12)] },
-    { writing: 1 },
+    { cut_off: 1 },
     "Lab 1",
   );
   await expect

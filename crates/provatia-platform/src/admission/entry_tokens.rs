@@ -134,15 +134,23 @@ pub async fn load(
 }
 
 /// The entry token `secret`, or `None` when it is none or has expired, which
-/// holds the attempt its browser takes from then on if it is admitted.
+/// holds the attempt its browser takes from then on if it is admitted. Its
+/// entry is locked first, as by whatever ends its tokens.
 pub(crate) async fn load_holding(
     transaction: &mut PgConnection,
     secret: &str,
 ) -> Result<Option<EntryToken>, sqlx::Error> {
     sqlx::query_as(
-        "UPDATE entry_tokens SET holds_attempt = standing = 'admitted'
-         WHERE secret_digest = $1 AND expires_at > now()
-         RETURNING entry_id, standing",
+        "WITH entry AS (
+             SELECT entry_id FROM entries
+             WHERE entry_id = (SELECT entry_id FROM entry_tokens WHERE secret_digest = $1)
+             FOR NO KEY UPDATE
+         )
+         UPDATE entry_tokens AS token SET holds_attempt = token.standing = 'admitted'
+         FROM entry
+         WHERE token.entry_id = entry.entry_id
+           AND token.secret_digest = $1 AND token.expires_at > now()
+         RETURNING token.entry_id, token.standing",
     )
     .bind(secret_digest(secret))
     .fetch_optional(transaction)

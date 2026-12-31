@@ -165,6 +165,28 @@ test.for(SCREENS)(
   },
 );
 
+/** platform/staff-interface/invigilation#More time while everyone is paused */
+test("time for everyone is offered while everyone is paused", async () => {
+  const given: (readonly [string, unknown])[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      given.push([path, JSON.parse(body)]);
+      return { changed: 3, not_changed: [] };
+    }
+    return path === "/v1/examinations/exm_1"
+      ? { ...DRAFT, state: "published" }
+      : path.endsWith("/counts")
+        ? { ...EMPTY_ROOM, suspended: 3, timed_units: ["P1"] }
+        : { data: [] };
+  });
+  const { host } = showScreen(<Toasts>{SCREENS[1].screen}</Toasts>);
+  press(await shownButton(host, WORDS.wholeRoom));
+  press(await shownButton(host, WORDS.giveMinutes("5 minutes")));
+  await expect
+    .poll(() => given)
+    .toEqual([[SCREENS[1].path, { seconds: 300, unit: "P1" }]]);
+});
+
 /** platform/staff-interface/invigilation#Time asked for again after a lost answer */
 test("time for everyone whose answer was lost is asked for once more under its key, and said to have been given", async () => {
   const keys: (string | null)[] = [];

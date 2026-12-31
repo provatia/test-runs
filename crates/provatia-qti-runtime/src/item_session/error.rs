@@ -115,6 +115,10 @@ pub enum ItemInputError {
     /// one of the version and the session's content declares it.
     #[error("the version does not declare the response variable {0} as the item does")]
     DifferentResponse(Identifier),
+    /// The responses of the session that is re-evaluated are lost, so that
+    /// the version would score them as none given.
+    #[error("the responses to the item are lost, and only its annulment scores it")]
+    LostResponses,
     /// The version a session is re-evaluated against is adaptive, and the
     /// candidate made several attempts: its outcomes build on those of each
     /// attempt, whose responses the session keeps for the last one alone.

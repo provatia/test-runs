@@ -70,7 +70,8 @@ impl Database {
     /// Whether the pool hands out a connection, which it does once the server
     /// has answered on it.
     async fn answers(self: Arc<Self>) -> bool {
-        let Err(error) = Connection::take(&self.pool).await else {
+        let taken = timeout(READINESS_TIMEOUT, Connection::take(&self.pool)).await;
+        let Err(error) = taken.unwrap_or(Err(sqlx::Error::PoolTimedOut)) else {
             return true;
         };
         // Nobody waits for the reason, which may take as long again.

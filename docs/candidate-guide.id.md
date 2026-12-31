@@ -125,7 +125,7 @@ Hasil yang dibatalkan tetap batal, dengan satu pengecualian: bila skor kelak dih
 
 Masukkan kode yang sama lagi setelah hasil Anda dirilis. Sebelum itu: "Hasilnya belum dirilis. Masukkan kode yang sama lagi nanti." Bila hasil tidak ditampilkan di sini, pemberi kode memberitahukannya kepada Anda.
 
-**Hasil Anda** menampilkan skor Anda sebagai "… dari …", dan, bila ujiannya menampilkannya, "Peringkat … dari …": sebelum ujian ditutup ini peringkat sejauh ini, yang bisa baru muncul setelah setengah menit dan bisa berubah sampai ujian ditutup. Bila Anda boleh mengerjakannya beberapa kali, halaman menyebut percobaan pertama atau terakhir tiap orang yang menentukan peringkat, dan berapa kali lagi Anda bisa mengerjakannya. Bila sebagian jawaban masih menunggu penilai, atau ada skor yang menyusul, halaman menyebut bahwa hasil ini bisa berubah. Selama skor ujian dihitung ulang, halaman menyebutnya, dan kode yang sama menampilkan skor Anda nanti. Bila ujiannya menampilkannya, **Komentar penilai** menyebut alasan penilai memberi skor itu. Bila Anda masih punya kesempatan, halaman dengan **Mulai ujian** menampilkan hasil sebelumnya, beserta jawaban dan laporannya.
+**Hasil Anda** menampilkan skor Anda sebagai "… dari …", dan, bila ujiannya menampilkannya, "Peringkat … dari …": sebelum ujian ditutup ini peringkat sejauh ini, yang bisa baru muncul setelah setengah menit dan bisa berubah sampai ujian ditutup. Bila Anda boleh mengerjakannya beberapa kali, halaman menyebut kesempatan pertama atau terakhir tiap orang yang menentukan peringkat, dan berapa kali lagi Anda bisa mengerjakannya. Bila sebagian jawaban masih menunggu penilai, atau ada skor yang menyusul, halaman menyebut bahwa hasil ini bisa berubah. Selama skor ujian dihitung ulang, halaman menyebutnya, dan kode yang sama menampilkan skor Anda nanti. Bila ujiannya menampilkannya, **Komentar penilai** menyebut alasan penilai memberi skor itu. Bila Anda masih punya kesempatan, halaman dengan **Mulai ujian** menampilkan hasil sebelumnya, beserta jawaban dan laporannya.
 
 | Tulisannya | Artinya |
 |---|---|
@@ -135,13 +135,14 @@ Masukkan kode yang sama lagi setelah hasil Anda dirilis. Sebelum itu: "Hasilnya 
 | "Tidak ada skor" | Skor dari jawaban Anda tidak bisa dihitung. Tanyakan kelanjutannya kepada pemberi kode Anda |
 | "Lulus", dengan Ya atau Tidak | Apakah skor Anda cukup untuk lulus, secara keseluruhan dan di tiap bagian yang meminta skor sendiri |
 | "Anda masuk dalam batas peringkat", atau "di luar" | Apakah peringkat Anda termasuk yang diterima oleh aturan di sampingnya |
+| "Soal ini dianulir: semua peserta mendapat poinnya.", di atas jawaban Anda | Soal itu ternyata bermasalah. Anda mendapat seluruh poinnya, apa pun jawaban Anda, dan tidak ada jawaban yang ditampilkan sebagai jawaban benar |
 
 Selisih beberapa poin bisa jadi kebetulan.
 
 | Untuk | Tekan |
 |---|---|
 | Melihat tiap soal dengan jawaban Anda | **Lihat jawaban saya**, atau **Lihat jawaban dan pembahasan**, lalu **Kembali ke hasil** |
-| Mendapat laporan skor, PDF untuk dicetak atau dikirim | **Unduh laporan skor**. Di komputer ujian mungkin tertulis agar Anda mengunduhnya di peramban sendiri |
+| Mendapat laporan skor, PDF untuk dicetak atau dikirim | **Unduh laporan skor**. Di komputer ujian mungkin tertulis agar Anda mengunduhnya di browser sendiri |
 | Melihat papan skor | **Buka papan skor**. Papan ini menampilkan nomor ujian dan skor Anda, tidak pernah nama Anda |
 
 Bila ujiannya menerbitkan laporan skor, laporan Anda terbit setelah hasil Anda final. Ujian yang dihentikan tidak mendapat laporan skor.

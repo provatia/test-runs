@@ -210,6 +210,27 @@ export async function terminateAttempt(attempt: string): Promise<void> {
   await manage("POST", `/v1/attempts/${attempt}/termination`);
 }
 
+/**
+ * Annuls the item that `reference` names in the test that `attempt` is of, for
+ * every attempt of its delivery.
+ */
+export async function annulItem(
+  attempt: string,
+  reference: string,
+): Promise<void> {
+  const { delivery } = await manage("GET", `/v1/attempts/${attempt}`);
+  const path = `/v1/deliveries/${String(delivery)}`;
+  const { test } = await manage("GET", path);
+  const { items } = await manage("GET", `/v1/content/${String(test)}`);
+  const pinned = (items as { reference: string; item: string }[]).find(
+    (item) => item.reference === reference,
+  );
+  await manage("POST", `${path}/rescoring`, {
+    item: pinned?.item,
+    annulled: true,
+  });
+}
+
 /** The result of the completed attempt `attempt`. */
 export async function attemptResult(
   attempt: string,

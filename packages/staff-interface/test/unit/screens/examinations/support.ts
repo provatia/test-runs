@@ -83,8 +83,10 @@ export function titledTest(
 /** The counts of a room in which nobody is. */
 export const EMPTY_ROOM: ObservationCounts = {
   waiting: 0,
+  waiting_to_go_on: 0,
   suspended: 0,
   on_break: 0,
+  cut_off: 0,
   awaiting_engine: 0,
   writing: 0,
   not_started: 0,

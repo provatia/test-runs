@@ -77,10 +77,7 @@ pub fn capped<T>(entries: impl IntoIterator<Item = T>) -> (Vec<T>, usize) {
 pub fn note_omitted(detail: &mut String, count: usize) {
     if count > 0 {
         // Writing to a string does not fail.
-        let _ = write!(
-            detail,
-            "; {count} more problems were found and are not listed"
-        );
+        let _ = write!(detail, "; {count} more found and not listed");
     }
 }
 
@@ -177,11 +174,8 @@ mod tests {
     fn a_list_is_cut_at_100_and_the_rest_counted() {
         for (entries, listed, noted) in [
             (100, 100, "invalid"),
-            (
-                105,
-                100,
-                "invalid; 5 more problems were found and are not listed",
-            ),
+            (101, 100, "invalid; 1 more found and not listed"),
+            (105, 100, "invalid; 5 more found and not listed"),
         ] {
             let (kept, omitted) = capped(0..entries);
             let mut detail = "invalid".to_owned();

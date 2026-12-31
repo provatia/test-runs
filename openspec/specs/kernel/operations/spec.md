@@ -158,6 +158,13 @@ The loss of the object store SHALL take no instance out of service ("Health repo
 - **WHEN** the directory of the object store is unmounted, and a client creates a delivery of a test with one adaptive section
 - **THEN** the request is answered 503 with `temporarily_unavailable`, and no section is created on the CAT engine; once the directory is mounted again, the same request creates the delivery
 
+### Requirement: Listings and removals of a silent object store
+The kernel SHALL give up a listing or a removal that the object store does not answer within 10 seconds, that of a collection or of a tenant's deletion too, so that a silent store holds neither up.
+
+#### Scenario: Collection while the object store is silent
+- **WHEN** a collection lists the objects of a tenant or removes one, and the object store takes the request and does not answer it
+- **THEN** the kernel gives the request up after 10 seconds
+
 ### Requirement: Logs and telemetry contents
 Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a signed grant; an API credential's secret; a candidate session token; CAT engine credentials; a candidate identifier; a candidate's responses, comments, or files; a PNP document; or content bodies.
 

@@ -46,6 +46,17 @@ fn assembly(sections: &[Value], each: &str, without_topic_label: Option<&str>) -
     })
 }
 
+/// The identifier and the label of each score by topic of `test`, a test as
+/// its revision answers.
+fn topics_scored(test: &Value) -> Vec<(&str, &str)> {
+    let outcomes = test["outcomes"].as_array().expect("the outcomes");
+    outcomes
+        .iter()
+        .filter_map(|outcome| Some((outcome["identifier"].as_str()?, outcome["label"].as_str()?)))
+        .filter(|(identifier, _)| identifier.starts_with('T'))
+        .collect()
+}
+
 /// The label, the value, and the maximum of each outcome that a candidate
 /// who answers the items of `test` with `choices` reads once it is released.
 async fn read_after(
@@ -132,6 +143,73 @@ async fn a_candidate_reads_the_score_of_each_topic_the_items_had_when_the_test_w
             (json!("Percentages"), json!(2.0), json!(2.0)),
         ]
     );
+}
+
+/// platform/test-assembly#Topics in another order
+/// platform/test-assembly#Topic that returns
+/// platform/test-assembly#Identifier of a topic given to a section
+///
+/// So does the score of the items without a topic.
+#[tokio::test]
+async fn a_topic_keeps_the_identifier_of_its_score_in_every_later_version() {
+    let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let items = imported_items(&instance, &session, &scored_package(&[(1, "A"); 4])).await;
+    classify(
+        &instance,
+        &session,
+        &items,
+        &["Ratios", "Percentages", "Algebra"],
+    )
+    .await;
+    let [ratios, percentages, algebra, other] = &items[..] else {
+        panic!("four items: {items:?}");
+    };
+    let of = |items: &[&String]| {
+        let items: Vec<String> = items.iter().copied().cloned().collect();
+        assembly(&[section("Numbers", &items)], "topic", Some("Other"))
+    };
+    let test = assembled(&instance, &session, &of(&[ratios, percentages])).await;
+    let id = test["id"].as_str().expect("an identifier");
+    let mut members = open_window();
+    members["rank"] = json!({ "outcomes": ["T1"], "shown_to_candidates": false });
+    let examination = examination_of(&instance, &session, (&test, 1), &members).await;
+
+    let mut named = of(&[ratios]);
+    named["parts"][0]["sections"][0]["qti_identifier"] = json!("T1");
+    let revisions = [
+        of(&[algebra, percentages, other, ratios]),
+        of(&[other, percentages]),
+        of(&[ratios, other]),
+        named,
+    ];
+    let versions = format!("/v1/tests/{id}/versions");
+    let mut revised = Vec::new();
+    for revision in &revisions {
+        let revision = instance.post(versions.as_str(), &session, revision).await;
+        revised.push(revision.json_with(StatusCode::CREATED));
+    }
+    let path = format!("/v1/examinations/{examination}");
+    let offered = json!({ "test_version": 2 });
+    let offered = instance.patch(&path, &session, &offered).await;
+
+    let scored: Vec<_> = revised.iter().map(topics_scored).collect();
+    assert_eq!(
+        scored,
+        [
+            vec![
+                ("T3", "Algebra"),
+                ("T2", "Percentages"),
+                ("T1", "Ratios"),
+                ("T4", "Other"),
+            ],
+            vec![("T2", "Percentages"), ("T4", "Other")],
+            vec![("T1", "Ratios"), ("T4", "Other")],
+            vec![("T5", "Ratios")],
+        ]
+    );
+    assert_eq!(offered.status(), StatusCode::OK, "{}", offered.text());
+    let read = instance.read(&path, &session).await;
+    assert_eq!(read["rank"]["outcomes"], json!(["T1"]));
 }
 
 /// platform/test-assembly#Item without a topic

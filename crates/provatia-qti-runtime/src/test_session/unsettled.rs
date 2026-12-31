@@ -20,9 +20,12 @@ impl TestSession {
     /// order declared: each that awaits its own
     /// ([`TestSession::awaiting_external_test_scores`]), and each whose value
     /// the rules of outcome processing read from one, or set only where one
-    /// lets them. An item whose processing stopped awaits its scores, one
-    /// never attempted none, and where outcome processing itself stopped,
-    /// every outcome awaits a run that ends.
+    /// lets them. An item whose processing stopped awaits its scores, one never
+    /// attempted none, and where outcome processing itself stopped, every
+    /// outcome awaits a run that ends. So does what is read of an item whose
+    /// responses are lost
+    /// ([`ItemSession::responses_lost`](crate::ItemSession::responses_lost)),
+    /// a count of it included, until something scores it without them.
     #[must_use]
     pub fn unsettled_outcomes<'c>(&self, content: &'c TestContent) -> Vec<&'c Identifier> {
         let declared = content.test().outcome_declarations.iter();
@@ -49,7 +52,9 @@ impl TestSession {
                 .session
                 .as_ref()
                 .zip(self.place_at(content, position));
-            item.is_some_and(|(item, place)| !item.unsettled_outcomes(&place.item).is_empty())
+            item.is_some_and(|(item, place)| {
+                item.lacks_responses() || !item.unsettled_outcomes(&place.item).is_empty()
+            })
         });
         if self.outcome_processing_stopped || awaiting.is_empty() && !awaits_item {
             return;

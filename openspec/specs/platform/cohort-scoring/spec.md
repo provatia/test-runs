@@ -32,6 +32,13 @@ An examination created without `cohort_scores` SHALL hold those that the templat
 - **WHEN** a coordinator creates an examination of an imported test without `cohort_scores`
 - **THEN** the examination is returned with none
 
+### Requirement: Target that entries hold a score of
+A change that makes a test outcome the `target` of a cohort score SHALL remove the score from elsewhere that an entry of the examination holds of it (`specs/platform/entries` "Score from elsewhere"), with one `outcome.remove` in the audit trail for each such entry, so that nothing but the cohort score is written to the outcome.
+
+#### Scenario: Cohort score of an outcome given before
+- **WHEN** an entry holds 600 for `PK_STD`, its attempt is completed, and an administrator adds a cohort score written to `PK_STD`
+- **THEN** the entry holds no score, the audit trail holds one `outcome.remove` that names it, and once the examination is closed its result is final with the `PK_STD` computed
+
 ### Requirement: Sources of a cohort score
 A `standardised` cohort score SHALL name as `source` a test outcome of single cardinality and base type `integer` or `float`. An `irt_2pl` one SHALL name as `discrimination` and `difficulty` the identifiers of the two item outcome variables whose default values carry each item's parameters. Either MAY name as `items_of` a test part or section, which bounds the attempts it covers and the items an ability uses, the whole test otherwise.
 

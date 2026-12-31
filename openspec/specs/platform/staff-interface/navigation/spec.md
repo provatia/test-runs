@@ -77,6 +77,13 @@ The back button of the browser, and the link of a screen back to the list it was
 - **WHEN** an administrator seeks "Budi" in the candidates, opens one, and signs out, and a colleague signs in in the same tab and goes back
 - **THEN** the candidates are shown from their start, with nothing sought
 
+### Requirement: First page of what is sought
+What is sought in a list after something else SHALL be shown from its first page, also where it was sought before.
+
+#### Scenario: Same sought again
+- **WHEN** an administrator seeks "Bu" in the candidates, turns to the second page, empties the field, and seeks "Bu" again
+- **THEN** the first page of the candidates whose names begin with "Bu" is shown
+
 ### Requirement: Uses only the assessment platform's API
 The staff interface SHALL make every request to the endpoints of the assessment platform's published API description, and to the kernel only as the player does during a preview and when it shows a response to mark.
 

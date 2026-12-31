@@ -162,7 +162,7 @@ A save records responses to a presented item that is not closed. In a nonlinear 
 | Based on the current revision | The new revision and the responses, and, where the item is answered and has labelled choices, its `chosen_labels`, as the item view's `moves` give them |
 | Based on a revision that is no longer current | `stale_revision`, with `current_revision` |
 | Sent again, as after a lost acknowledgement: the same identifier, whichever revision it states | The current revision and responses, which a later save may have changed; the save is not applied again |
-| By which the responses of the attempt would take more than 4 MiB together, each value of a list counted as 150 bytes more | `invalid_response`, without `errors`; the responses recorded before are kept, and a shorter one is accepted |
+| By which the responses of the attempt would take more than 4 MiB together, each value of a list or a record counted as 150 bytes more | `invalid_response`, without `errors`; the responses recorded before are kept, and a shorter one is accepted |
 | Holding a response the item cannot accept | `invalid_response`, with an [entry](conventions.md#errors) in `errors` for each response refused, by a pointer such as `/responses/RESPONSE`, naming the constraint it goes past, such as `max_choices` for more choices than `max-choices`; the responses recorded before are kept |
 
 The planets test's item `I1` offers no choice `ChoiceZ`, so a save choosing it is refused, naming the response without a constraint:
@@ -420,9 +420,9 @@ Under `responses_and_solutions`, it shows each item with its solution:
 |---|---|---|
 | `none` | Never | |
 | `responses` | Where its effective `allow-review` is true, the default | Its `markup` without feedback, `stimuli`, `responses`, and `portable_custom_interactions` as the item view gives them, each with the state it last reported, so that the player constructs each interaction as the candidate left it, and the `catalog_cards` of the item and its stimuli |
-| `responses_and_solutions` | Where its effective `allow-review` is true | Also `correct_responses`, `correct`, which says whether the answer is right, and `outcomes`, without an outcome that rests on an external score still awaited, which `unsettled_outcomes` names, where its effective `show-solution` is true, and its `markup` with the feedback its final outcomes make visible where its effective `show-feedback` is true or the item is adaptive; both are false where not declared |
+| `responses_and_solutions` | Where its effective `allow-review` is true | Also `annulled`, `correct_responses`, `correct`, which says whether the answer is right, and `outcomes`, without an outcome that rests on an external score still awaited, which `unsettled_outcomes` names, where its effective `show-solution` is true, and its `markup` with the feedback its final outcomes make visible where its effective `show-feedback` is true or the item is adaptive; both are false where not declared |
 
-An adaptive item's feedback is that of its final outcomes, never that of an earlier attempt at it. A review of an attempt in progress is refused with `attempt_not_completed`.
+An item with `annulled` true counts for everyone given it with all its points ("Annulling an item" in `specs/kernel/results`); it has no `correct_responses`, and no feedback that an answer made visible, since what they name may be what it was annulled for. An adaptive item's feedback is that of its final outcomes, never that of an earlier attempt at it. A review of an attempt in progress is refused with `attempt_not_completed`.
 
 ## Following the attempt
 

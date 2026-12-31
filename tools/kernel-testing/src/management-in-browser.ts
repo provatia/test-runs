@@ -8,6 +8,7 @@ import { commands } from "vitest/browser";
 import type * as management from "./management.ts";
 
 export const {
+  annulItem,
   attemptResult,
   issueCandidateSessionToken,
   resumeAttempt,

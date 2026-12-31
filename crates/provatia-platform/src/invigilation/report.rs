@@ -124,19 +124,21 @@ struct MovedTo {
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct Occurrence {
     /// What: `start_code.released`, `entry.refused`, `attempt.suspended`, `attempt.resumed`,
-    /// `attempt.time_granted`, `attempt.terminated`, `break.taken`,
+    /// `attempt.time_granted`, `attempt.terminated`, `attempt.cut_off` for a
+    /// time in which nothing was heard of the candidate, `break.taken`,
     /// `incident.recorded`, `entry.withdrawn`, `entry.reinstated`,
     /// `entry.moved`, or `examination.closed` for a close that a request
     /// asked for: once for the examination, and once for each attempt that it
     /// ended.
     #[serde(rename = "type")]
     kind: &'static str,
-    /// When; for a break, when it started.
+    /// When; for a break, when it started, and for a time in which nothing
+    /// was heard of the candidate, since when.
     #[serde(with = "time::serde::rfc3339")]
     occurred_at: OffsetDateTime,
     /// Who: the identifier of a staff member or of a platform credential,
     /// `assessment_platform` for what it did by itself, or `candidate` for a
-    /// break.
+    /// break and for a time in which nothing was heard of them.
     actor: String,
     /// The entry it concerns, if one.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -154,7 +156,9 @@ struct Occurrence {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     seconds: Option<i32>,
-    /// When the break ended.
+    /// When the break ended, or until when nothing was heard of the
+    /// candidate: until their next request, or the suspension or the end of
+    /// the attempt that came first.
     #[serde(
         with = "time::serde::rfc3339::option",
         skip_serializing_if = "Option::is_none"
@@ -164,7 +168,9 @@ struct Occurrence {
     /// What ended the break: `candidate`; `kernel`, at the limit of breaks or
     /// at an end of the attempt; the identifier of the staff member or of the
     /// platform credential who resumed, suspended, or terminated the
-    /// attempt; or `assessment_platform`, as at the close.
+    /// attempt; or `assessment_platform`, as at the close. `candidate`, where
+    /// they were heard again, or absent, where a suspension or the end of the
+    /// attempt came first.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     ended_by: Option<String>,
@@ -457,7 +463,8 @@ async fn close(
 /// What happened to `entries`, those of `examination` or of its room `room`,
 /// in no order: the refusals, the interventions, but the completion of a
 /// moved entry's attempt, which its move stands for, the incidents, the
-/// breaks, the withdrawals and reinstatements, and the moves.
+/// breaks, the times in which nothing was heard of a candidate, the
+/// withdrawals and reinstatements, and the moves.
 async fn happenings(
     transaction: &mut PgConnection,
     (examination, room): (ExaminationId, Option<&str>),
@@ -514,6 +521,15 @@ async fn happenings(
             ended_at: Some(taken.ended_at),
             ended_by: Some(taken.ended_by.to_string()),
             ..blank("break.taken", taken.started_at, Actor::Candidate)
+        });
+    }
+    for (entry, attempt, silence) in entries::list_silences(transaction, entries).await? {
+        happenings.push(Occurrence {
+            entry: Some(entry),
+            attempt: Some(attempt),
+            ended_at: Some(silence.ended_at),
+            ended_by: (silence.heard_again).then(|| Actor::Candidate.to_string()),
+            ..blank("attempt.cut_off", silence.last_heard_at, Actor::Candidate)
         });
     }
     for withdrawal in withdrawals::list(transaction, entries).await? {
@@ -611,7 +627,7 @@ const NOT_FINISHED: &str = "The examination is not closed: `examination_not_clos
                    number, room, state, the times of its attempts, and the examination it was moved to, with its \
                    candidate's name and reference to a request that also has `candidates:read`; the refusals, \
                    suspensions, resumptions, grants of time, terminations, incidents, withdrawals, \
-                   reinstatements, moves, breaks, and ends of an attempt by a close that a request asked for, in the \
+                   reinstatements, moves, breaks, times in which nothing was heard of a candidate, and ends of an attempt by a close that a request asked for, in the \
                    order of time, each with its actor, and for the whole examination that close and the releases of \
                    its start code; the names of the staff members among these; and its staff's signatures, each \
                    with whether the report still holds what was signed. In an examination with rooms, an \

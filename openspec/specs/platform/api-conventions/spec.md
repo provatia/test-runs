@@ -132,7 +132,7 @@ The API SHALL have public endpoints, which accept no token and read a score boar
 - **THEN** the assessment platform returns them
 
 ### Requirement: Requests the kernel is too busy for
-Where the kernel answers with 503, as when it is overloaded, the assessment platform SHALL send a read, a request with an idempotency key, the start of an attempt, and the issue of a candidate session token that revokes the earlier ones again, after the answer's `Retry-After` and a random pause of at most 1 second, doubling to 8, while the repeat begins within 30 seconds of the first request, before it responds as "Kernel failures" states. It SHALL send no other request again.
+Where the kernel answers with 503, the assessment platform SHALL send a read, a deletion, a change of a delivery or an attempt's review policy, a request with an idempotency key, the start of an attempt, and the issue of a candidate session token that revokes the earlier ones again, after the answer's `Retry-After` and a random pause of at most 1 second, doubling to 8, while the repeat begins within 30 seconds of the first request, before "Kernel failures" applies. It SHALL repeat no other.
 
 #### Scenario: Kernel busy for a moment
 - **WHEN** the kernel answers a candidate's Start with 503 and `temporarily_unavailable`, and then is no longer busy
@@ -149,3 +149,14 @@ Where the kernel answers with 503, as when it is overloaded, the assessment plat
 #### Scenario: Request that changes something answered with 503
 - **WHEN** the kernel answers with 503 the issue of a candidate session token that keeps the earlier ones
 - **THEN** the assessment platform sends it once
+
+### Requirement: Kernel's answer lost on its way
+Where the connection breaks before the kernel's answer has come whole, or a proxy answers with 502 or 504 in its place, the assessment platform SHALL send a request that it would send again after a 503 ("Requests the kernel is too busy for") once more, after such a random pause and within the same 30 seconds. One for which no connection comes about SHALL NOT be sent again, or every screen would wait while the kernel is down, and SHALL count as not carried out.
+
+#### Scenario: Answer lost once
+- **WHEN** the kernel suspends an attempt for an invigilator, and a proxy that lost the connection to it answers with 502 in its place
+- **THEN** the invigilator's request is answered with the entry, and the audit trail and the kernel's activity trail each hold one suspension
+
+#### Scenario: Kernel that accepts no connection
+- **WHEN** an administrator rescores a closed examination that ranks its entries while the kernel accepts no connection
+- **THEN** the assessment platform responds with 503 and `kernel_unavailable`, and each entry keeps its rank

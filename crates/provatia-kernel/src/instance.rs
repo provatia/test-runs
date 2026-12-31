@@ -16,6 +16,7 @@ use crate::asset_urls::AssetUrls;
 use crate::attempts::background::bulk_jobs::BulkJobs;
 use crate::attempts::background::deadlines::Deadlines;
 use crate::attempts::background::engine_calls::CatEngineCalls;
+use crate::attempts::silences::{self, Heard};
 use crate::cat_engines::{CatEngines, CredentialKeys};
 use crate::configuration::Configuration;
 use crate::content::assets::UploadRoom;
@@ -29,9 +30,9 @@ use crate::storage::Storage;
 use crate::{collection, endpoints, expiry, metrics, outages};
 
 /// The connections an instance keeps for the work that one instance does for
-/// all, apart from those of the requests, which so never wait behind it, nor
-/// it behind them: one for each lease, and one for the work itself. Chosen,
-/// not measured.
+/// all, and for writing which candidates it heard, apart from those of the
+/// requests, which so never wait behind it, nor it behind them: one for each
+/// lease, and one for the work itself. Chosen, not measured.
 const LEASED_WORK_POOL_SIZE: u32 = 4;
 
 /// The parts of a kernel instance, of which a handler names in its arguments
@@ -55,11 +56,14 @@ pub struct Instance {
     documents: DocumentTurns,
     /// The room of the files and assets that arrive.
     uploads: UploadRoom,
+    /// The attempts whose candidates it heard.
+    heard: Heard,
     /// What goes on beside the requests until the instance's last copy is
     /// dropped: listening on the database for the changes that requests wait
-    /// for, noting that the instance serves it, and, while the instance holds
-    /// the lease on each, reading the counts of the gauges, collecting the
-    /// object store, and deleting what has expired.
+    /// for, noting that the instance serves it, writing which candidates it
+    /// heard, and, while the instance holds the lease on each, reading the
+    /// counts of the gauges, collecting the object store, and deleting what
+    /// has expired.
     _background: Arc<[Background]>,
     /// The workers that process the deadlines that have passed, the ends of
     /// deliveries, the bulk jobs, and the calls to CAT engines, which stop as
@@ -138,11 +142,13 @@ impl Instance {
             ),
         ];
         let apart = database.with_own_pool(LEASED_WORK_POOL_SIZE);
+        let heard = Heard::default();
         let mut background = vec![
             listening,
             noting,
             Background::start(collection::keep_collecting(apart.clone(), storage.clone())),
             Background::start(expiry::keep_expiring(apart.clone())),
+            Background::start(silences::keep_writing(apart.clone(), heard.clone())),
         ];
         if configuration.otlp_endpoint.is_some() {
             background.push(Background::start(metrics::keep_reading(apart)));
@@ -158,6 +164,7 @@ impl Instance {
             packages: PackageTurns::default(),
             documents: DocumentTurns::default(),
             uploads: UploadRoom::default(),
+            heard,
             workers: workers.into(),
             work: Arc::new(work),
         })
@@ -185,6 +192,7 @@ parts! {
     packages: PackageTurns,
     documents: DocumentTurns,
     uploads: UploadRoom,
+    heard: Heard,
 }
 
 impl Service for Instance {

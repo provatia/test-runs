@@ -44,7 +44,7 @@ No response to a candidate SHALL hold the title of an item that asks a question,
 - **THEN** no response to the candidate holds the label
 
 ### Requirement: Further item view members
-The item view SHALL also carry: the catalog cards of `specs/kernel/accommodations` "Supports reach the candidate"; for each portable custom interaction, what "Portable custom interactions" lists; whether a comment is allowed and the comment saved ("Candidate comments"); and the feedback visible now ("Feedback during an attempt").
+The item view SHALL also carry: the catalog cards of `specs/kernel/accommodations` "Supports reach the candidate"; for each portable custom interaction, what "Portable custom interactions" lists; whether a comment is allowed and the comment saved ("Candidate comments"); the feedback visible now ("Feedback during an attempt"); the numbers of "Number of a question"; and that an end waits for the answers ("End that waits for every answer").
 
 #### Scenario: Item with a comment and catalog cards
 - **WHEN** a candidate whose PNP document activates `sign-language` at initialisation retrieves an item with `sign-language` cards on which comments are allowed and a comment `Check units` was saved
@@ -1050,3 +1050,14 @@ When the time of an item of a linear test part runs out, the kernel SHALL move t
 #### Scenario: Last item of the test
 - **WHEN** the time of the last item of the test runs out
 - **THEN** the kernel completes the attempt, with the position change `time_limit_elapsed`
+
+### Requirement: Wait of a crowd after a 503
+While requests have waited for a connection to the database at every moment of the last 10 seconds, a 503 of a candidate endpoint SHALL ask for a wait of 30 to 60 seconds, a second more each time, since thousands who came again after a second would leave no time to serve anybody.
+
+#### Scenario: Instance asked for more than it serves
+- **WHEN** requests have waited for a connection at every moment of the last 10 seconds, a candidate and a client read an attempt, and neither gets a connection
+- **THEN** both are refused with 503, the candidate with a `Retry-After` from 30 to 60, and the client with `Retry-After: 1`
+
+#### Scenario: Refused one after another
+- **WHEN** 31 candidates are refused while the line stands, and one once nobody waits
+- **THEN** each of the 31 is asked to wait for another number of seconds from 30 to 60, and the last for 1

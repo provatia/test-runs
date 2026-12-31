@@ -106,6 +106,8 @@ export const INDONESIAN: typeof ENGLISH = {
     anotherDay: "Hari lain",
     anotherTime: "Jam lain",
     anotherLength: "Menit",
+    anotherLengthRule: (most) =>
+      `Isi bilangan bulat dari 1 sampai ${shown(most)}.`,
     lasting: (length) => `selama ${length}`,
     until: (time) => `sampai ${time}`,
     lastDay: "Sampai akhir tanggal",
@@ -311,6 +313,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "Peserta diperingkat menurut skor ini, yang tertinggi dahulu; tiap skor berikutnya membedakan yang sama pada skor sebelumnya.",
     rankOutcome: "Skor pemeringkat",
     addToRank: "Tambahkan ke peringkat",
+    rankAwaits: (score) => `“${score}” belum masuk peringkat.`,
     rankHasAll: "Semua skor tes sudah masuk peringkat.",
     removeRankOutcome: (outcome) => `Hapus ${outcome} dari peringkat`,
     rankOutcomeRemoved: (outcome) => `${outcome} tidak lagi memeringkat.`,
@@ -891,6 +894,7 @@ export const INDONESIAN: typeof ENGLISH = {
       completed: "Selesai",
       withdrawn: "Dikeluarkan",
     },
+    unstarted: "Belum mulai",
     movedTo: (title) => `Dipindahkan ke ${title}`,
     happenings: "Kejadian",
     actor: "Oleh",
@@ -912,7 +916,8 @@ export const INDONESIAN: typeof ENGLISH = {
           "attempt.suspended": `${who} dijeda.`,
           "attempt.resumed": `${who} melanjutkan.`,
           "attempt.time_granted": `${who} diberi ${what}.`,
-          "attempt.terminated": `Ujian ${who} dihentikan karena pelanggaran.`,
+          "attempt.terminated": `Ujian ${who} dihentikan karena pelanggaran: ${what}`,
+          "attempt.cut_off": `${who} tidak terhubung sampai ${what}.`,
           "incident.recorded": `${who}: ${what}`,
           "entry.moved": `${who} dipindahkan ke ${what}`,
           "entry.withdrawn": `${who} dikeluarkan${what === "" ? "." : `: ${what}`}`,
@@ -921,6 +926,8 @@ export const INDONESIAN: typeof ENGLISH = {
         }[kind] ?? kind
       );
     },
+    cutOffUntil: (time, isHeardAgain) =>
+      isHeardAgain ? `pukul ${time}` : `setidaknya pukul ${time}`,
     breakEnd: {
       byCandidate: (time) => `Ia kembali pukul ${time}.`,
       byItself: (time) => `Istirahat berakhir sendiri pukul ${time}.`,
@@ -1008,6 +1015,9 @@ export const INDONESIAN: typeof ENGLISH = {
     breaksLeft: (time) => `Sisa istirahat ${time}.`,
     endBreak: "Akhiri istirahat",
     isPaused: "dijeda",
+    isCutOff: (since) => `tidak terhubung sejak pukul ${since}`,
+    cutOffHelp:
+      "Provatia tidak menerima apa pun dari peserta yang tidak terhubung: halamannya tertutup, atau komputernya mati atau terputus dari jaringan. Datangi mereka. Waktunya terus berjalan. Mereka bisa melanjutkan di komputer mana pun dengan kode aksesnya.",
     awaitsEngine: (time) => `menunggu mesin CAT selama ${time}`,
     engineFails:
       "Mesin CAT, yang memilih soal berikutnya, tidak menjawab. Beri tahu pengelola instalasi ini. Waktu peserta ini berhenti, dan ujiannya berlanjut sendiri begitu mesin itu menjawab. Jika gagal selama 10 menit, subbagiannya berakhir lebih awal.",
@@ -1021,6 +1031,7 @@ export const INDONESIAN: typeof ENGLISH = {
       `${action} ${name}, ${reference}`,
     served: { admitted: "Diterima", refused: "Ditolak", resumed: "Lanjut" },
     admitEveryone: (count) => `Terima semua ${shown(count)} orang`,
+    admitPaused: (count) => `Terima ${shown(count)} orang yang dijeda`,
     admittedCount: (count) => `${shown(count)} orang diterima.`,
     isBehind:
       "Halaman ini tidak mendapat jawaban, jadi yang tampil di sini bisa sudah berubah. Halaman ini terus mencoba sendiri.",
@@ -1029,6 +1040,7 @@ export const INDONESIAN: typeof ENGLISH = {
       writing: (count) => `Mengerjakan ${shown(count)}`,
       paused: (count) => `Dijeda ${shown(count)}`,
       onBreak: (count) => `Istirahat ${shown(count)}`,
+      cutOff: (count) => `Tidak terhubung ${shown(count)}`,
       notStarted: (count) => `Belum mulai ${shown(count)}`,
       absent: (count) => `Belum datang ${shown(count)}`,
       refused: (count) => `Ditolak ${shown(count)}`,
@@ -1131,6 +1143,7 @@ export const INDONESIAN: typeof ENGLISH = {
       navigated: "Pindah soal",
       suspended: "Dijeda",
       resumed: "Lanjut",
+      reconnected: "Terhubung lagi",
       time_granted: "Mendapat tambahan waktu",
       time_limit_elapsed: "Waktunya habis",
       adaptive_stage_received: "Menerima soal berikutnya",

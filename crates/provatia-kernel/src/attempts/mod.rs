@@ -32,6 +32,7 @@ macro_rules! from_attempts_at_position {
 pub(crate) mod background;
 pub(crate) mod candidate;
 pub(crate) mod management;
+pub(crate) mod silences;
 
 mod accommodations;
 mod breaks;

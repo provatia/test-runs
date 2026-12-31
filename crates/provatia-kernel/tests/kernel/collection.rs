@@ -420,6 +420,28 @@ async fn a_root_that_holds_a_version_or_was_added_to_in_30_days_stays() {
     assert_eq!(roots_collected(&tenant).await, 2);
 }
 
+/// kernel/content-repository#Root of placed items alone
+#[tokio::test]
+async fn a_root_of_placed_items_alone_goes_and_the_root_that_stores_them_stays() {
+    let tenant = Tenant::new(&CONTENT_SCOPES).await;
+    let source = tenant.client.create_root().await;
+    let mars = create_item(&tenant, &source, "mars").await.created_id();
+    let request = json!({ "items": [{ "item": mars }] });
+    let created = tenant.client.post_json("/v1/roots", &request, None).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+    let placed = created.created_id();
+    for root in [&source, &placed] {
+        age(&tenant, root, "content_roots", 31).await;
+    }
+
+    assert_eq!(roots_collected(&tenant).await, 1);
+
+    let gone = create_item(&tenant, &placed, "venus").await;
+    assert_eq!(gone.json()["errors"][0]["field"], "root", "{}", gone.text());
+    let kept = tenant.client.get(&format!("/v1/content/{mars}")).await;
+    assert_eq!(kept.status, StatusCode::OK, "{}", kept.text());
+}
+
 /// Uploads the picture `bytes` as `mars.png` of `root`.
 async fn upload(tenant: &Tenant, root: &str, bytes: &[u8]) -> Checked {
     tenant

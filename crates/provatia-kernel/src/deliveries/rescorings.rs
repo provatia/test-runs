@@ -85,11 +85,13 @@ pub(crate) async fn lock_for_rescoring(
 /// locked, after those of the `items` it brings with it, which the numbers
 /// before its own count: the rescoring job `job` re-evaluates the `attempts`
 /// completed so far whose outcomes reflect an earlier rescoring, from the
-/// first.
+/// first. `request` is the idempotency key of the request that asked, if it
+/// had one.
 pub(crate) async fn record_rescoring(
     transaction: &mut Transaction,
     delivery: DeliveryId,
     (items, asked): (&[Replacement], Replacement),
+    request: Option<&str>,
     job: Uuid,
     attempts: i32,
 ) -> Result<(), sqlx::Error> {
@@ -98,9 +100,9 @@ pub(crate) async fn record_rescoring(
     let annulled = made().map(|made| matches!(made.replaced, Replaced::Annulled(_)));
     sqlx::query(
         "INSERT INTO delivery_replacements
-           (tenant_id, delivery_id, rescoring, content_id, version, annulled, with_test)
+           (tenant_id, delivery_id, rescoring, content_id, version, annulled, with_test, request)
          SELECT tenant_id, delivery_id, made.rescoring, coalesce(made.item_id, test_id),
-                made.version, made.annulled, made.rescoring < $6
+                made.version, made.annulled, made.rescoring < $6, $7
          FROM deliveries, unnest($2::int[], $3::uuid[], $4::int[], $5::bool[])
                 AS made (rescoring, item_id, version, annulled)
          WHERE delivery_id = $1",
@@ -111,6 +113,7 @@ pub(crate) async fn record_rescoring(
     .bind(made().map(|made| made.version).collect::<Vec<_>>())
     .bind(annulled.collect::<Vec<_>>())
     .bind(asked.rescoring)
+    .bind(request)
     .execute(&mut **transaction)
     .await?;
     sqlx::query(

@@ -489,7 +489,9 @@ GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 -- revision, and for a rescoring where processing_stopped: the kernel stopped
 -- the processing of an item, or of the test, at the bound on its work.
 -- sections_cut_short names the sections that a failure of their CAT engine
--- ended early, which the report of the examination lists.
+-- ended early, and silences the times in which nothing was heard of its
+-- candidate, as the kernel's event that it is completed gives them, both of
+-- which the report of the examination lists.
 -- scores_left says that a rescoring left a score as it was, that of an item it
 -- could not score again or one that a CAT engine computed, and skipped that the
 -- last rescoring could not use what the kernel stores of the attempt, which
@@ -519,6 +521,7 @@ CREATE TABLE entry_attempts (
     scores_left     boolean     NOT NULL DEFAULT false,
     skipped         boolean     NOT NULL DEFAULT false,
     sections_cut_short text[]   NOT NULL DEFAULT '{}',
+    silences        jsonb       CHECK (jsonb_typeof(silences) = 'array'),
     not_rescored    boolean     NOT NULL GENERATED ALWAYS AS (scores_left OR skipped) STORED,
     outcomes_digest bytea,
     told_digest     bytea,
@@ -541,7 +544,7 @@ CALL provatia_isolate('entry_attempts');
 GRANT SELECT, INSERT,
       UPDATE (completed_at, attempt_end, finalized_at, chosen, cancelled_values,
               result_revision, numeric_outcomes, awaiting_outcomes, processing_stopped, scores_left, skipped,
-              sections_cut_short, outcomes_digest, told_digest)
+              sections_cut_short, outcomes_digest, told_digest, silences)
     ON entry_attempts TO provatia_platform_organization;
 
 -- The ranks of an examination that states a rank (`specs/platform/ranks`

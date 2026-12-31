@@ -88,7 +88,7 @@ test("while a part is awaited, its title, the time of day it opens on the device
   expect(shown(await placed(snapshot()))).toBe(
     [
       "Bahasa Inggris",
-      "Opens at 9:25 AM",
+      "Opens at 09:25",
       "15:00 until it opens",
       "Its first question appears here by itself as it opens.",
     ].join("\n"),

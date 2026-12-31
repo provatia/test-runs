@@ -33,7 +33,7 @@ use crate::attempts::reevaluation::{self, Refused};
 use crate::attempts::session::{AttemptSession, Restore};
 use crate::attempts::status::{AwaitedTestPart, NamedTestPart, PositionChange};
 use crate::attempts::timers::Timers;
-use crate::attempts::{AttemptState, deadlines, not_found, stages};
+use crate::attempts::{AttemptState, deadlines, not_found, silences, stages};
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::content::test_content::Source;
@@ -424,6 +424,7 @@ async fn insert(
     .bind(now)
     .execute(&mut **transaction)
     .await?;
+    silences::begin(transaction, (tenant, id), now).await?;
     plan::store(transaction, tenant, id, plan.iter()).await?;
     if deadline.is_some() {
         deadlines::update(transaction, (tenant, id), now, deadline).await?;

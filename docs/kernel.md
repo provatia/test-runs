@@ -82,7 +82,7 @@ A request that fails after it wrote an object leaves one that no row names, and 
 
 ```mermaid
 flowchart LR
-  lease["Take the lease object_store_collection, 24 hours after the last collection ended"] --> roots["Delete each tenant's roots that hold no content and were added to more than 30 days ago"]
+  lease["Take the lease object_store_collection, 24 hours after the last collection ended"] --> roots["Delete each tenant's roots that store no content and were added to more than 30 days ago"]
   roots --> list["List its objects last written more than an hour ago"]
   list --> check["Look for the row that names each, 1,000 at a time"]
   check --> remove["Remove those that none names, and every upload left"]
@@ -113,7 +113,7 @@ The memory of an instance adds up from its bounds:
 | The process, serving the budgeted rates | 64 MiB |
 | Its [caches](#caches) | 144 MiB |
 | The tests and stimuli it reads for attempts, each until it is built | 128 MiB |
-| Candidates who wait for a change | 66 kB each while they arrive at once, and 55 kB while they wait, 16 KiB of it the HTTP library's two buffers: 630 MiB for 10,000 |
+| Candidates who wait for a change | 66 kB each, 16 KiB of it the HTTP library's two buffers: 630 MiB for 10,000 |
 | The files that candidates hand in, and assets sent alone, as they [arrive](#limits) | 256 MiB |
 | **An instance of an examination** | **1,222 MiB** |
 | Packages it receives, imports, and exports | 256 MiB |
@@ -141,7 +141,7 @@ These are bounds. The process of the release image took at most, in a container 
 | A package of 126 MiB, nearly all of it video | 729 MiB | 353 MiB |
 | The last three, another of 126 MiB, and 24 documents at the limits, at once | 907 MiB | 430 MiB |
 
-The process gives most of what it freed back to Linux. While all were at work, a candidate's state was read within 185 ms at most. Its waiting requests took less here than in the reference environment of [`performance/`](../performance/README.md), where the process held 545 MiB while 10,000 waited, and 655 MiB as they arrived: the bound above comes from there.
+The process gives most of what it freed back to Linux. While all were at work, a candidate's state was read within 185 ms at most. The bound of the 10,000 that wait is half as much again as they were measured to take: in the reference environment of [`performance/`](../performance/README.md) the process held at most 442 MiB from its start until they had arrived and waited ([baseline](../performance/baseline.md)).
 
 ## Growth
 
@@ -227,6 +227,7 @@ Every instance runs each worker, and the three kinds that run once for the insta
 | Erasures, deletions of deliveries, and rescorings | `bulk_jobs` | Once asked for |
 | Calls to CAT engines | `cat_engine_calls` | Once queued, 64 at once |
 | The note that the instance [serves](#outages) | `serving` | Every 5 seconds |
+| When it last [heard](#candidates-cut-off) each candidate | Its memory, and then `heard_attempts` | Every 20 seconds, 1,000 a transaction |
 | [Collection](#collection) of the object store | `leases` | Every day |
 | Deletion of expired idempotency keys, candidate session tokens, and [events](kernel-api/events.md#how-long-events-are-kept), 1,000 a transaction | `leases` | 30 minutes after the last deletion ended |
 | [Gauges](operating.md#logs-and-telemetry), by instances that export | `leases` | Every 5 seconds |
@@ -289,6 +290,12 @@ While no instance serves, candidates go on writing and nobody can give them time
 
 Of an outage tell the trail of each attempt that stood still, the event `outage.ended` of every tenant ([Events](kernel-api/events.md#event-types)), and the kernel's log, by a warning with when it began, when it ended, and how many attempts were in progress. A backup holds the last note before it, so the first after its restoration records the time between.
 
+### Candidates cut off
+
+A page that is connected sends a request at least once a minute, since its waiting request takes 55 seconds. One that a busy instance refuses it sends again after the 30 to 60 that `Retry-After` asks for and up to 30 of its own, so whoever is refused counts as heard until 30 seconds later. A candidate of whom nothing was heard for more than 90, though their attempt is in progress, is cut off: the page is closed, the computer dead, or the network gone. `GET /v1/attempts/{attempt}` and the list of a delivery's attempts give since when, in `last_heard_at`, for as long as it lasts. The attempt's activity trail keeps it once it is over: with the `reconnected` entry of the candidate heard again, or with the suspension or the completion that came first.
+
+It counts from the start or the last resumption where nothing was heard since, and from the end of an [outage](#outages) that met them connected. `heard_attempts` is unlogged: a database server that crashes, or a replica that takes its place, begins with it empty, and tells of no attempt until its candidate has sent another request.
+
 ### Bulk jobs
 
 What a request removes is gone from the API at once, and its rows and files are removed by a job:
@@ -350,7 +357,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 
 | Time | At most | Then |
 |---|---|---|
-| Waiting for a connection, or for a lock | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 1`; the request can be repeated |
+| Waiting for a connection, or for a lock | 10 seconds each; for the first connection of a request a quarter of a second, once others have waited for one at every moment of the last 10 seconds, so that an instance asked for more than it serves answers the rest soon | `temporarily_unavailable`, with `Retry-After: 1`, and for a candidate, once others have so waited, with 30 to 60, since thousands who came again after a second would leave no time to serve anybody; the request can be repeated |
 | Waiting for room for a package, a document, or an asset, or for its turn, and for room for a test or a stimulus to be read | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 10` |
 | Waiting for room for a candidate file | 25 seconds, within the 30 that the player waits beyond the time of its file | The same |
 | A statement | 30 seconds | The same |
@@ -360,7 +367,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Receiving a package or an asset | 10 minutes | `body_too_slow` |
 | Receiving a candidate file | 27 minutes, in which 20 MB arrive at 100 kbit/s | `body_too_slow` |
 | Sending an export | 10 minutes | The connection is closed before the length the response states |
-| A request to the object store | 10 seconds until a read, a removal, or the beginning of an upload is answered; 2 minutes to store an asset or 5 MiB of one, to copy one, or to read one whole; 10 minutes for 5 MiB of a candidate's file, and for an asset that a browser receives | `temporarily_unavailable`, with `Retry-After: 1`, and the cause in the log |
+| A request to the object store | 10 seconds until a read, a listing, a removal, or the beginning of an upload is answered; 2 minutes to store an asset or 5 MiB of one, to copy one, or to read one whole; 10 minutes for 5 MiB of a candidate's file, and for an asset that a browser receives | `temporarily_unavailable`, with `Retry-After: 1`, and the cause in the log |
 | A call to a CAT engine or its token endpoint | 10 seconds to look its host up, 10 seconds to connect, 30 seconds for the answer | [CAT engines](#cat-engines) |
 | An export of telemetry | 10 seconds | It is tried again |
 
@@ -379,7 +386,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | An item, with its stimuli at each reference to them | 8 MiB of text, all of which a candidate who opens it is sent |
 | A candidate file | 20 MB |
 | Candidate files and assets that an instance receives at once | 256 MiB, of each at most 5, however slowly it is sent: 51 whose length is more or unknown, or more that are shorter. A further one waits. Slow senders take none of it behind a proxy that [takes a body whole](installing.md#in-front-of-the-services) before it passes it on |
-| The responses of an attempt together, in JSON | 4 MiB, each value of a list counted as 150 bytes more; what ending it takes is under [Capacity](#capacity) |
+| The responses of an attempt together, in JSON | 4 MiB, each value of a list or a record counted as 150 bytes more; what ending it takes is under [Capacity](#capacity) |
 | A page of results | 8 MiB, or one result of more |
 | An asset | 100 MB; a stylesheet, 2 MiB, and 1,000 files that one sent alone names |
 | Items placed when a root is created, and sections | 1,000 of each |

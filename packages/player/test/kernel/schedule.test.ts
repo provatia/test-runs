@@ -44,6 +44,7 @@ test(
     expect(textOf(schedule, "h2")).toBe("Bahasa Inggris");
     const opensAt = new Intl.DateTimeFormat("en", {
       timeStyle: "short",
+      hourCycle: "h23",
       timeZone: "Asia/Jakarta",
     }).format(new Date(englishOpensAt));
     expect(textOf(schedule, "p")).toBe(`Opens at ${opensAt}`);

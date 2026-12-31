@@ -307,6 +307,10 @@ The player SHALL tell the candidate when the connection has been lost for 3 seco
 - **WHEN** the kernel gives 5 warning minutes and 5 minutes remain in the current time limit
 - **THEN** the candidate is told once, visibly and through assistive technology, without a prompt that must be dismissed
 
+#### Scenario: Time granted while a time is told
+- **WHEN** the kernel gives 5 warning minutes, and staff grant 2 minutes 10 seconds after the candidate was told that 2 minutes are left
+- **THEN** the candidate is told that 3 minutes 50 seconds are left, and no longer that 2 minutes are
+
 #### Scenario: Minute the delivery states
 - **WHEN** the kernel gives 1 warning minute, and 5 minutes and then 1 minute remain in the current time limit
 - **THEN** the candidate is told nothing at 5 minutes, and is told once at 1 minute that 1 minute is left
@@ -418,6 +422,13 @@ Where the kernel returns the correct responses of an item and each belongs to a 
 #### Scenario: Pairs reviewed
 - **WHEN** the kernel returns for review two items whose terms are paired, says of one that its answer is right, and of the other that it is not
 - **THEN** the player shows the first once, under "Your answer, correct", and the second twice, under "Your answer" and "Correct answer"
+
+### Requirement: Annulled question in review
+Of an item that the kernel says is annulled (`specs/kernel/review` "Annulled item in review"), the player SHALL say above the answer that the question was annulled and that everyone has its points, and nothing of right or wrong, nor why it was annulled or by whom.
+
+#### Scenario: Annulled question reviewed
+- **WHEN** the kernel returns for review a choice of two planets that is annulled, worth 1 point, of which the candidate chose Venus
+- **THEN** the player shows it once, with Venus chosen, "This question was annulled: everyone has its points." and "Score: 1" above it, and no words beneath a choice
 
 ### Requirement: Awaited scores in review
 Where the kernel returns scores for review and the attempt's result still awaits one (`specs/kernel/review` "Review while a score is awaited"), the player SHALL say above the questions that some answers are still to be marked and that what it shows may change, and SHALL say of each question whose score is awaited, in the place of the score, that it awaits a mark.
@@ -694,7 +705,11 @@ Once a time that the candidate sees run stands at zero while the connection is l
 - **THEN** the player says that the time is up and that the test may be going on without the page, and no longer to keep answering the question
 
 ### Requirement: Test busy for a moment
-While the kernel, or an intermediary in its place, takes no request for now, answering 429 or 503, the player SHALL tell the candidate, as a status and in place of saying that it takes longer than usual, that the test is busy for a moment, that their answers are kept, and that it goes on by itself.
+While the kernel, or an intermediary in its place, takes no request for now, answering 429 or 503, the player SHALL tell the candidate, as a status and in place of saying that it takes longer than usual, that the test is busy for a moment, that their answers are kept, and that it goes on by itself. Once a time that the candidate sees run stands at zero, it SHALL tell instead that the time is up and that only the answers saved before then count.
+
+#### Scenario: Time up while the kernel is busy
+- **WHEN** the time of the test runs out while the kernel answers each request with 503
+- **THEN** the player says that the time is up and that only the answers saved before then count, and no longer that the answers are kept
 
 #### Scenario: Proxy busy for a moment
 - **WHEN** the proxy in front of the kernel answers a candidate's save with 429 and no problem document

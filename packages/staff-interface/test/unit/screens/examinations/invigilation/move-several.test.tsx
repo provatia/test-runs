@@ -6,7 +6,7 @@ import { userEvent } from "vitest/browser";
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { MoveCandidatesScreen } from "../../../../../src/screens/examinations/invigilation/move-several.tsx";
-import { shownDay } from "../../../../../src/time/shown.ts";
+import { shownClock, shownDay } from "../../../../../src/time/shown.ts";
 import { Toasts } from "../../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -71,11 +71,12 @@ interface Asked {
 
 /**
  * Shows the move of those of "Lab 2" whose test is open, as the platform
- * answers it: `waiting` wait for admission, `leftOut` says what the test there
+ * answers it: nothing is heard of `cutOff`, `waiting` wait for admission, `leftOut` says what the test there
  * does not take, and `move` answers the request to move a candidate.
  */
 function showMoves({
   paused = [ANI, BUDI],
+  cutOff = [],
   waiting = [],
   leftOut = [],
   move = (name) => ({
@@ -87,6 +88,7 @@ function showMoves({
   }),
 }: {
   readonly paused?: readonly ObservedEntry[];
+  readonly cutOff?: readonly ObservedEntry[];
   readonly waiting?: readonly ObservedEntry[];
   readonly leftOut?: AddedEntries["left_out"];
   readonly move?: (name: string, sent: number) => unknown;
@@ -103,6 +105,7 @@ function showMoves({
   const asked: Asked[] = [];
   const standing: Readonly<Record<string, readonly ObservedEntry[]>> = {
     suspended: paused,
+    cut_off: cutOff,
     writing: [CITRA],
     waiting,
   };
@@ -154,15 +157,29 @@ const headingOf = (host: HTMLElement) => host.querySelector("h1")?.textContent;
 
 /** platform/staff-interface/examinations#Power cut in one room */
 test("those paused in a room are chosen, and moved to the make-up examination at once", async () => {
-  const { host, asked, paths } = showMoves();
+  const { attempt: open, ...dewi } = observed("Dewi", "in_progress", 1800);
+  const since = "2027-01-11T08:12:00Z";
+  const { host, asked, paths } = showMoves({
+    cutOff: [
+      { ...dewi, ...(open && { attempt: { ...open, last_heard_at: since } }) },
+    ],
+  });
   await expect
     .poll(() => headingOf(host))
     .toBe(WORDS.headingOfSeveral("Lab 2"));
-  expect(paths().filter((path) => path.includes("standing="))).toHaveLength(5);
-  expect(paths().filter((path) => path.includes("room=Lab+2"))).toHaveLength(5);
+  expect(paths().filter((path) => path.includes("standing="))).toHaveLength(6);
+  expect(paths().filter((path) => path.includes("room=Lab+2"))).toHaveLength(6);
   const boxes = [...host.querySelectorAll<HTMLInputElement>("[type=checkbox]")];
-  expect(boxes.map(({ checked }) => checked)).toEqual([true, true, false]);
+  expect(boxes.map(({ checked }) => checked)).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ]);
   const { hasLeft, writes } = EXAMINATIONS.invigilation;
+  expect(host.textContent).toContain(
+    `No connection since ${shownClock(since, "en")}. ${hasLeft("0:30:00")}`,
+  );
   expect(host.textContent).toContain(`Paused. ${hasLeft("0:40:00")}`);
   expect(host.textContent).toContain(`Paused. ${hasLeft("0:52:10")}`);
   expect(host.textContent).toContain(`${writes}. ${hasLeft("0:31:00")}`);

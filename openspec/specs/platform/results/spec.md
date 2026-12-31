@@ -43,7 +43,7 @@ The assessment platform SHALL return to a request with `results:read` the attemp
 - **THEN** both attempts are returned, each with its examination's title and its `SCORE`
 
 ### Requirement: Reading a result
-The assessment platform SHALL return to a request with `results:read` the result of one attempt with its status, its outcomes, when it was released and by whom, if it was, and each revision of it with its time and what made it: `completion`, `mark`, `correction`, `outcome_given`, `cohort_scores`, or `rescored`.
+The assessment platform SHALL return to a request with `results:read` the result of one attempt with its status, its outcomes, when it was released and by whom, if it was, and each revision of it with its time and what made it: `completion`, `mark`, `correction`, `outcome_given`, `cohort_scores`, `rescored`, or `last_report`, once a CAT engine has counted the last answers after the end of the attempt.
 
 #### Scenario: Revisions after a correction
 - **WHEN** an administrator reads the result of an attempt whose one essay was marked and then corrected
@@ -258,11 +258,15 @@ An export SHALL hold, between `withdrawn` and the outcomes, the column `sections
 - **THEN** the `sections_cut_short` column holds `S1 S2` in the row of the first, and is empty in the row of the other
 
 ### Requirement: Outcomes of an export named for people
-At a request with `labels=true`, an export SHALL name the column of an outcome by its `interpretation`, with its identifier after it where two outcomes have the same. An outcome that has none, or one a spreadsheet program would read as a formula, SHALL keep its identifier.
+At a request with `labels=true`, an export SHALL name the column of an outcome by its `interpretation`, with its identifier after it where another outcome's column, or one that an export has beside those of the outcomes, has the same name. An outcome that has none, or one a spreadsheet program would read as a formula, SHALL keep its identifier.
 
 #### Scenario: Export for people to read
 - **WHEN** an administrator exports with `labels=true` the results of an examination whose test declares `SCORE` without an `interpretation`, and `PASSED` with "Lulus" as its `interpretation`
 - **THEN** the last two columns are named `SCORE` and `Lulus`
+
+#### Scenario: Label that another column has as its name
+- **WHEN** a test declares `SCORE` without an `interpretation`, `TOTAL` with "SCORE", and `PLACE` with "rank" as theirs, and an administrator exports its results with `labels=true`
+- **THEN** their columns are named `SCORE`, `SCORE (TOTAL)`, and `rank (PLACE)`
 
 ### Requirement: Length of an outcome's label
 Wherever the assessment platform names an outcome by the `interpretation` its test declares, or a candidate's outcome by its identifier for want of one, on a page, in a score report, and in an export, the name SHALL have at most 200 characters, as the title of a section ("Assembly", `specs/platform/test-assembly`): a longer one SHALL be cut there and end in `…`.

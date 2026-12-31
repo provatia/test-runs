@@ -16,7 +16,7 @@ use crate::database::registration_transaction;
 use crate::id::RegistrationId;
 
 /// How long after it began a launch that has not ended was cut off: longer
-/// than any can run, whose requests each end within 30 seconds. Only the
+/// than any can run, whose requests each end within a minute. Only the
 /// clean-up waits for it; no score does.
 const LONGEST_LAUNCH: Duration = Duration::from_hours(1);
 
@@ -131,7 +131,7 @@ pub(crate) async fn update_deletions(
 }
 
 /// Ends one launch of `start`, whose attempt is recorded in the same
-/// transaction of `connection`, or to which the kernel refused one, and
+/// transaction of `connection`, or for which the kernel started none, and
 /// deletes the row with its last.
 ///
 /// # Errors

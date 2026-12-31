@@ -258,9 +258,9 @@ export const INDONESIAN: typeof ENGLISH = {
         : `Seluruh ${String(versions)} versinya hilang selamanya. Ekspor dulu bila mungkin masih Anda perlukan.`,
     isDeleted: (title) => `${title} sudah dihapus.`,
     deletedAfterPreview:
-      "Sedang dihapus. Pratinjaunya masih terbuka, jadi pratinjau itu diakhiri dulu.",
+      "Sedang dihapus. Pratinjau atau ujian terhapus yang memakainya dibersihkan dulu.",
     keptByPreview:
-      "Belum dihapus, karena pratinjaunya masih diakhiri. Hapus lagi sebentar lagi.",
+      "Belum dihapus, karena pratinjau atau ujian terhapus yang memakainya masih dibersihkan. Hapus lagi sebentar lagi.",
     usedByExaminations: "Ujian yang memakainya",
     usedByNoneNow: "Sudah tidak ada.",
     usedByTests: "Tes yang memakainya",

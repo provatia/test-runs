@@ -19,7 +19,7 @@ import {
   type ExaminationsStrings,
   examinationsStrings,
 } from "../../../locales/part-strings.ts";
-import { shownMinutes, shownTime } from "../../../time/shown.ts";
+import { shownClock, shownMinutes, shownTime } from "../../../time/shown.ts";
 import { MINUTE_SECONDS } from "../../../time/units.ts";
 
 /** A happening, with its place in the record, which tells it from its like. */
@@ -92,7 +92,7 @@ function Details({
   readonly happening: Happening;
   readonly unitName: (identifier: string) => string;
 }): ReactNode {
-  const { incidents, marking } = examinationsStrings.useStrings();
+  const { incidents, invigilation, marking } = examinationsStrings.useStrings();
   const language = useLanguage();
   const {
     incident,
@@ -100,6 +100,7 @@ function Details({
     moved,
     number: place,
     stated_reason: why,
+    last_heard_at: unheardSince,
     unit,
     seconds,
   } = happening;
@@ -120,6 +121,9 @@ function Details({
       {seconds === undefined
         ? null
         : `, ${shownMinutes(seconds / MINUTE_SECONDS, language)}`}
+      {unheardSince === undefined
+        ? null
+        : `, ${invigilation.isCutOff(shownClock(unheardSince, language))}`}
       {incident === undefined || incident.entry !== undefined
         ? null
         : `, ${severalOf(incident, incidents)}`}

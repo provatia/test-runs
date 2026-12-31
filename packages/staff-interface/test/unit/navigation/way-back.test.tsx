@@ -168,6 +168,25 @@ test.each([
   },
 );
 
+/** platform/staff-interface/navigation#Same sought again */
+test("what is sought again is shown from its first page, also after a way back", async () => {
+  const { host, link, field } = await openedFromSecondPage();
+  window.history.back();
+  await expect.poll(() => link("Budi 1")).toBeDefined();
+  const seek = async (text: string, found: string) => {
+    typeAtOnce(field() ?? new HTMLInputElement(), text);
+    await expect.poll(() => link(found)).toBeDefined();
+  };
+  await seek("", "Ani 0");
+  await seek("Bu", "Bu 0");
+  expect(host.textContent).not.toContain(ENGLISH.pages.number(2));
+
+  link("Bu 0")?.click();
+  await expect.poll(focused).toBe("A candidate");
+  window.history.back();
+  await expect.poll(focused).toBe("Bu 0");
+});
+
 test("any other way to the list shows it from its start", async () => {
   const { link, field, askedSince } = await openedFromSecondPage();
   navigate("/candidates");
