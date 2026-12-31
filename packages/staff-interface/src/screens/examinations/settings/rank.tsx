@@ -20,6 +20,7 @@ import {
 } from "../../../locales/part-strings.ts";
 import type { Offered } from "../offered.ts";
 import { type NamedOutcome, namedOutcomes } from "../outcomes.ts";
+import { line, Values } from "./fixed.tsx";
 import { type FieldsProps, Fixed, useLast } from "./group.tsx";
 import { type EnteredCut, NEW_CUT, type Settings } from "./settings.ts";
 
@@ -136,6 +137,9 @@ function CutFields({
           {eligible.length === 0 && cut.eligible === "" ? null : (
             <Select<string>
               label={words.cutEligible}
+              {...(cut.eligible === ""
+                ? { description: words.cutOfAnyResult }
+                : {})}
               value={cut.eligible}
               options={[
                 { value: "", label: words.anyResult },
@@ -338,8 +342,8 @@ function RankFields({
 }
 
 /**
- * The outcomes the entries are ranked by, in order; `fixedBy` gives why
- * they no longer change.
+ * The outcomes the entries are ranked by, in order, whether candidates see
+ * their rank, and its cut; `fixedBy` gives why they no longer change.
  */
 export function RankField({
   fixedBy,
@@ -347,7 +351,7 @@ export function RankField({
 }: OfferedRankProps & { readonly fixedBy: string | undefined }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const declared = useDeclared(fields.offered);
-  const { rankedBy } = fields.settings;
+  const { rankedBy, rankShown, rankCut: cut, reads } = fields.settings;
   return fixedBy === undefined ? (
     <RankFields {...fields} />
   ) : (
@@ -362,6 +366,22 @@ export function RankField({
               <li key={outcome}>{nameIn(declared, outcome)}</li>
             ))}
           </ol>
+          <Values
+            label={words.rank}
+            said={[
+              reads !== "nothing" &&
+                (rankShown ? words.rankShown : words.rankNotShown),
+              ...(cut === undefined
+                ? [words.noCut]
+                : [
+                    line(words.cutPlaces, cut.places),
+                    line(words.cutMultiple, cut.multiple),
+                    line(words.cutLabel, cut.label),
+                    cut.eligible !== "" &&
+                      line(words.cutEligible, nameIn(declared, cut.eligible)),
+                  ]),
+            ]}
+          />
         </>
       )}
     </Fixed>

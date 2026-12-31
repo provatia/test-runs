@@ -53,17 +53,32 @@ function counted(waiting: number, writing = 0, onBreak = 0): ObservationCounts {
   return { ...EMPTY_ROOM, waiting, writing, on_break: onBreak };
 }
 
-/** What the API answers to `path` of a room in which `waiting` wait. */
+/** An examination without rooms, as its screens read it. */
+const PLANETS = {
+  id: "exm_1",
+  title: "Planets",
+  state: "published",
+  rooms: [],
+};
+
+/** What the API answers of {@link PLANETS}, in which `waiting` wait. */
 function room(
   waiting: readonly ObservedEntry[],
   writing = 0,
 ): (path: string) => unknown {
   return (path) =>
-    path.includes("/observation/counts")
-      ? counted(waiting.length, writing)
-      : path.includes("standing=waiting")
-        ? { data: waiting }
-        : { data: [] };
+    path === "/v1/examinations/exm_1"
+      ? PLANETS
+      : path.includes("/observation/counts")
+        ? counted(waiting.length, writing)
+        : path.includes("standing=waiting")
+          ? { data: waiting }
+          : { data: [] };
+}
+
+/** The invigilation screen, to a staff member whose roles give `scopes`. */
+function screenTo(...scopes: readonly Scope[]): ReactNode {
+  return <Invigilation id="exm_1" me={staff(scopes)} arePhotosHeld={false} />;
 }
 
 /** An entry that waits, named `name`. */
@@ -142,20 +157,8 @@ test("the minutes of who waits go on, though nothing else of them changes", asyn
   const waiting = [
     { ...entry("Ani"), waiting_began_at: "2027-01-11T08:00:00Z" },
   ];
-  answerRequests((path) =>
-    path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
-      : path.startsWith("/v1/examinations/exm_1/incidents")
-        ? { data: [] }
-        : room(waiting)(path),
-  );
-  const { host } = showScreen(
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read"])}
-      arePhotosHeld={false}
-    />,
-  );
+  answerRequests(room(waiting));
+  const { host } = showScreen(screenTo("invigilation:read"));
   const words = EXAMINATIONS.invigilation;
   await expect.poll(() => host.textContent).toContain(words.justCame);
 
@@ -170,20 +173,8 @@ test("the minutes of who waits go on, though nothing else of them changes", asyn
  * asks for at its first reading.
  */
 async function firstReading(writing: number): Promise<readonly string[]> {
-  const requests = answerRequests((path) =>
-    path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
-      : path.startsWith("/v1/examinations/exm_1/incidents")
-        ? { data: [] }
-        : room([entry("Ani"), entry("Budi")], writing)(path),
-  );
-  const { host, show } = showScreen(
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read"])}
-      arePhotosHeld={false}
-    />,
-  );
+  const requests = answerRequests(room([entry("Ani"), entry("Budi")], writing));
+  const { host, show } = showScreen(screenTo("invigilation:read"));
   await expect
     .poll(() => host.textContent)
     .toContain(EXAMINATIONS.invigilation.writingCount(writing, writing + 2));
@@ -199,20 +190,10 @@ test("pausing everyone reaches the room and not those counted, and says how many
       sent.push([path, body]);
       return { changed: 3, not_changed: [] };
     }
-    return path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
-      : path.startsWith("/v1/examinations/exm_1/incidents")
-        ? { data: [] }
-        : room([], 2)(path);
+    return room([], 2)(path);
   });
   const { host } = showScreen(
-    <Toasts>
-      <Invigilation
-        id="exm_1"
-        me={staff(["invigilation:read", "invigilation:write"])}
-        arePhotosHeld={false}
-      />
-    </Toasts>,
+    <Toasts>{screenTo("invigilation:read", "invigilation:write")}</Toasts>,
   );
   const words = EXAMINATIONS.invigilation;
   (await shownButton(host, words.wholeRoom)).click();
@@ -240,9 +221,7 @@ test("while the whole examination is paused, the room says that nobody can start
     }
     return path === "/v1/examinations/exm_1"
       ? {
-          id: "exm_1",
-          title: "Planets",
-          state: "published",
+          ...PLANETS,
           covers_every_entry: covers,
           entries: 28,
           rooms: ["Lab 2", "Lab 3"].map((name) => ({ name, entries: 14 })),
@@ -335,9 +314,7 @@ test("what happened to a room is written down once from the whole room, and name
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
       ? {
-          id: "exm_1",
-          title: "Planets",
-          state: "published",
+          ...PLANETS,
           covers_every_entry: true,
           rooms,
         }
@@ -346,11 +323,7 @@ test("what happened to a room is written down once from the whole room, and name
         : room([], 2)(path),
   );
   const { host } = showScreen(
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read", "invigilation:write"])}
-      arePhotosHeld={false}
-    />,
+    screenTo("invigilation:read", "invigilation:write"),
   );
   const { incidents, invigilation } = EXAMINATIONS;
   await expect.poll(() => host.textContent).toContain(`Lab 2`);
@@ -378,24 +351,14 @@ test.each([false, true])(
   async (isWhole) => {
     answerRequests((path) =>
       path === "/v1/examinations/exm_1"
-        ? {
-            id: "exm_1",
-            title: "Planets",
-            state: "published",
-            covers_every_entry: true,
-            rooms: [],
-          }
+        ? { ...PLANETS, covers_every_entry: true }
         : path.endsWith("/counts")
           ? { ...counted(0, 0), suspended: 2, examination_suspended: isWhole }
           : { data: [] },
     );
     const { incidents, invigilation } = EXAMINATIONS;
     const { host } = showScreen(
-      <Invigilation
-        id="exm_1"
-        me={staff(["invigilation:read", "invigilation:write"])}
-        arePhotosHeld={false}
-      />,
+      screenTo("invigilation:read", "invigilation:write"),
     );
     await shownButton(
       host,
@@ -450,20 +413,12 @@ test("one who writes on as everyone is paused is named, and not by an identifier
             { entry: "ent_Ani", reason: "kernel_unavailable", detail: "" },
           ],
         }
-      : path === "/v1/examinations/exm_1"
-        ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
-        : path.startsWith("/v1/examinations/exm_1/entries")
-          ? { data: [entry("Ani")] }
-          : path.startsWith("/v1/examinations/exm_1/incidents")
-            ? { data: [] }
-            : room([], 2)(path),
+      : path.startsWith("/v1/examinations/exm_1/entries")
+        ? { data: [entry("Ani")] }
+        : room([], 2)(path),
   );
   const { host } = showScreen(
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read", "invigilation:write"])}
-      arePhotosHeld={false}
-    />,
+    screenTo("invigilation:read", "invigilation:write"),
   );
   const words = EXAMINATIONS.invigilation;
   (await shownButton(host, words.wholeRoom)).click();
@@ -534,9 +489,7 @@ test("whoever watches over one room reads its name and hours, and then where its
         : path.includes("/observation") || path.includes("/incidents")
           ? { data: [] }
           : {
-              id: "exm_1",
-              title: "Mars",
-              state: "published",
+              ...PLANETS,
               opens_at: at(8),
               closes_at: at(17),
               covers_every_entry: false,
@@ -593,13 +546,7 @@ test("whoever covers an examination without an entry reads that nobody takes it 
       ? { ...DRAFT, state: "published" }
       : room([])(path),
   );
-  const { host } = showScreen(
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read"])}
-      arePhotosHeld={false}
-    />,
-  );
+  const { host } = showScreen(screenTo("invigilation:read"));
   const words = EXAMINATIONS.invigilation;
   await expect
     .poll(() => host.querySelector("h1")?.textContent)
@@ -622,13 +569,7 @@ test.each([
           ? { ...EMPTY_ROOM, ...standing, withdrawn: 1 }
           : { data: [] },
     );
-    const { host } = showScreen(
-      <Invigilation
-        id="exm_1"
-        me={staff(["invigilation:read"])}
-        arePhotosHeld={false}
-      />,
-    );
+    const { host } = showScreen(screenTo("invigilation:read"));
     await expect.poll(() => host.textContent).toContain(said);
   },
 );
@@ -652,7 +593,7 @@ test.each([
     const words = EXAMINATIONS.invigilation;
     answerRequests((path) =>
       path === "/v1/examinations/exm_1"
-        ? { id: "exm_1", title: "Mars", state: "published", rooms: [] }
+        ? PLANETS
         : path.includes("/observation/counts")
           ? {
               ...counted(0, 28),
@@ -661,13 +602,7 @@ test.each([
             }
           : { data: [] },
     );
-    const { host } = showScreen(
-      <Invigilation
-        id="exm_1"
-        me={staff(["invigilation:read"])}
-        arePhotosHeld={false}
-      />,
-    );
+    const { host } = showScreen(screenTo("invigilation:read"));
     await expect
       .poll(() => host.querySelector("h1")?.textContent)
       .toBe(named === undefined ? words.allIsWell : words[named](1));
@@ -689,9 +624,7 @@ test("that an examination can be closed is said of the whole alone, once nobody 
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
       ? {
-          id: "exm_1",
-          title: "Mars",
-          state: "published",
+          ...PLANETS,
           closes_at: closes,
           covers_every_entry: true,
           entries: 3,
@@ -742,19 +675,11 @@ test("a connection lost while the room is watched is said once, over those read 
     vi.useRealTimers();
   });
   answerRequests((path) =>
-    path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
-      : path.endsWith("/observation")
-        ? { data: [entry("Ani")] }
-        : room([], 1)(path),
+    path.endsWith("/observation")
+      ? { data: [entry("Ani")] }
+      : room([], 1)(path),
   );
-  const { host } = showScreen(
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read"])}
-      arePhotosHeld={false}
-    />,
-  );
+  const { host } = showScreen(screenTo("invigilation:read"));
   await expect.poll(() => host.textContent).toContain("Ani");
   expect(host.querySelector("h1")?.textContent).toBe(
     EXAMINATIONS.invigilation.allIsWell,
@@ -787,18 +712,12 @@ test("a room whose reading gets no answer is headed as not up to date until one 
   let answers = Promise.resolve(undefined);
   answerRequests(async (path) => {
     await answers;
-    return path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
-      : room([], 1)(path);
+    return room([], 1)(path);
   });
   const { host } = showScreen(
     <>
       <ReadsOfScreen />
-      <Invigilation
-        id="exm_1"
-        me={staff(["invigilation:read"])}
-        arePhotosHeld={false}
-      />
+      {screenTo("invigilation:read")}
     </>,
   );
   const heading = () => host.querySelector("h1")?.textContent;
@@ -829,6 +748,58 @@ test("a room whose reading gets no answer is headed as not up to date until one 
   await expect.poll(heading).toBe(words.allIsWell);
   expect(host.textContent).not.toContain(words.isBehind);
 });
+
+/** platform/staff-interface/invigilation#Invigilation opened while the kernel is away */
+test.for([
+  ["the room", screenTo("invigilation:read")],
+  [
+    "a candidate",
+    <InvigilatedEntry
+      key="entry"
+      id="exm_1"
+      entry="ent_Ani"
+      me={staff(["invigilation:read"])}
+    />,
+  ],
+] as const)(
+  "the screen of %s, opened while the kernel is away, says after 8 seconds what holds of the candidates, and shows them by itself once it is back",
+  async ([, screen]) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const words = EXAMINATIONS.invigilation;
+    let isAway = true;
+    const away = refused(503, "kernel_unavailable");
+    away.headers.set("Retry-After", "1");
+    answerRequests((path) =>
+      isAway
+        ? away.clone()
+        : path.endsWith("/ent_Ani/observation")
+          ? entry("Ani")
+          : path.endsWith("/record")
+            ? { happenings: [] }
+            : room([], 1)(path),
+    );
+    const { host } = showScreen(screen);
+    await vi.advanceTimersByTimeAsync(7_000);
+    await drawn();
+    expect(host.textContent).not.toContain(words.isBehind);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await expect.poll(() => host.textContent).toContain(words.isBehind);
+
+    // Past the 30 seconds after which the reading is given up.
+    await vi.advanceTimersByTimeAsync(32_000);
+    await drawn();
+    expect(host.textContent).toContain(words.isBehind);
+    expect(host.textContent).not.toContain(ENGLISH.problems.kernel_unavailable);
+
+    isAway = false;
+    await vi.advanceTimersByTimeAsync(4_000);
+    await expect.poll(() => host.textContent).not.toContain(words.isBehind);
+    expect(host.querySelector("h1")).not.toBeNull();
+  },
+);
 
 /** An entry on a break since `minutes` ago, with 6 minutes of breaks left. */
 function onBreak(name: string, minutes: number): ObservedEntry {
@@ -887,7 +858,7 @@ test("those who come back to a paused attempt are admitted at one press, each by
     }
     expect(body).toBeUndefined();
     return path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      ? PLANETS
       : path.includes("/observation/counts")
         ? { ...counted(4, 0), suspended: 0 }
         : path.includes("standing=waiting")
@@ -895,13 +866,7 @@ test("those who come back to a paused attempt are admitted at one press, each by
           : { data: [] };
   });
   const { host } = showScreen(
-    <Toasts>
-      <Invigilation
-        id="exm_1"
-        me={staff(["admission:write", "invigilation:read"])}
-        arePhotosHeld={false}
-      />
-    </Toasts>,
+    <Toasts>{screenTo("admission:write", "invigilation:read")}</Toasts>,
   );
   const words = EXAMINATIONS.invigilation;
   const together = await shownButton(host, words.admitPaused(3));
@@ -936,7 +901,7 @@ test("everyone resumed while the paused are admitted is resumed once they are", 
       return name === "resumption" ? { changed: 4, not_changed: [] } : {};
     }
     return path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      ? PLANETS
       : path.includes("/observation/counts")
         ? { ...counted(3, 0), suspended: 4 }
         : path.includes("standing=waiting")
@@ -945,15 +910,7 @@ test("everyone resumed while the paused are admitted is resumed once they are", 
   });
   const { host } = showScreen(
     <Toasts>
-      <Invigilation
-        id="exm_1"
-        me={staff([
-          "admission:write",
-          "invigilation:read",
-          "invigilation:write",
-        ])}
-        arePhotosHeld={false}
-      />
+      {screenTo("admission:write", "invigilation:read", "invigilation:write")}
     </Toasts>,
   );
   const words = EXAMINATIONS.invigilation;
@@ -980,7 +937,7 @@ test("a break started while the room is shown is seen within 5 seconds, needs no
   let hasBegun = false;
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      ? PLANETS
       : path.includes("/observation/counts")
         ? counted(0, hasBegun ? 0 : 1, hasBegun ? 1 : 0)
         : path.endsWith("/observation") && hasBegun
@@ -988,11 +945,7 @@ test("a break started while the room is shown is seen within 5 seconds, needs no
           : { data: [] },
   );
   const { host } = showScreen(
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read", "invigilation:write"])}
-      arePhotosHeld={false}
-    />,
+    screenTo("invigilation:read", "invigilation:write"),
   );
   const words = EXAMINATIONS.invigilation;
   await expect.poll(() => host.textContent).toContain(words.writingCount(1, 1));
@@ -1021,7 +974,7 @@ test("those who wait for an engine that fails need the invigilator, are named wi
   });
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      ? PLANETS
       : path.includes("/observation/counts")
         ? { ...counted(0, 28), awaiting_engine: 2 }
         : path.includes("standing=awaiting_engine")
@@ -1029,11 +982,7 @@ test("those who wait for an engine that fails need the invigilator, are named wi
           : { data: [] },
   );
   const { host } = showScreen(
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read", "invigilation:write"])}
-      arePhotosHeld={false}
-    />,
+    screenTo("invigilation:read", "invigilation:write"),
   );
   const words = EXAMINATIONS.invigilation;
   await expect
@@ -1068,7 +1017,7 @@ test("those of whom nothing is heard need the invigilator, say since when, and a
   });
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      ? PLANETS
       : path.includes("/observation/counts")
         ? { ...counted(0, 28), cut_off: 2 }
         : path.includes("standing=cut_off")
@@ -1076,11 +1025,7 @@ test("those of whom nothing is heard need the invigilator, say since when, and a
           : { data: [] },
   );
   const { host } = showScreen(
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read", "invigilation:write"])}
-      arePhotosHeld={false}
-    />,
+    screenTo("invigilation:read", "invigilation:write"),
   );
   const words = EXAMINATIONS.invigilation;
   await expect
@@ -1146,13 +1091,7 @@ test.each([
       }
       const isHeld = isDone && !isSuspended;
       return path === "/v1/examinations/exm_1"
-        ? {
-            id: "exm_1",
-            title: "Planets",
-            state: "published",
-            covers_every_entry: true,
-            rooms: [],
-          }
+        ? { ...PLANETS, covers_every_entry: true }
         : path.endsWith("/counts")
           ? {
               ...counted(0, isHeld ? 0 : 2),
@@ -1194,7 +1133,7 @@ test.each([
   async ({ before, isOffered }) => {
     answerRequests((path) =>
       path === "/v1/examinations/exm_1"
-        ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+        ? PLANETS
         : path.endsWith("/counts")
           ? { ...counted(0, 2), ...before }
           : path.endsWith("/suspension")
@@ -1203,13 +1142,7 @@ test.each([
     );
     const words = EXAMINATIONS.invigilation;
     const { host } = showScreen(
-      <Toasts>
-        <Invigilation
-          id="exm_1"
-          me={staff(["invigilation:read", "invigilation:write"])}
-          arePhotosHeld={false}
-        />
-      </Toasts>,
+      <Toasts>{screenTo("invigilation:read", "invigilation:write")}</Toasts>,
     );
     (await shownButton(host, words.wholeRoom)).click();
     (
@@ -1233,7 +1166,7 @@ test.each([
   async ({ observed, isOffered }) => {
     answerRequests((path) =>
       path === "/v1/examinations/exm_1"
-        ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+        ? PLANETS
         : path.endsWith("/record")
           ? { happenings: [] }
           : path.endsWith("/suspension")
@@ -1260,7 +1193,7 @@ test.each([
 test("one person is not spoken of as everyone where the whole room is paused and resumed", async () => {
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      ? PLANETS
       : path.includes("/observation/counts")
         ? { ...counted(0, 1), suspended: 1 }
         : path.endsWith("/resumption")
@@ -1268,13 +1201,7 @@ test("one person is not spoken of as everyone where the whole room is paused and
           : { data: [] },
   );
   const { host } = showScreen(
-    <Toasts>
-      <Invigilation
-        id="exm_1"
-        me={staff(["invigilation:read", "invigilation:write"])}
-        arePhotosHeld={false}
-      />
-    </Toasts>,
+    <Toasts>{screenTo("invigilation:read", "invigilation:write")}</Toasts>,
   );
   (await shownButton(host, EXAMINATIONS.invigilation.wholeRoom)).click();
   expect(await shownButton(host, "Pause 1 person")).toBeDefined();
@@ -1296,7 +1223,7 @@ test("an entry on a break says how long and what is left, and the invigilator en
         ? { happenings: [] }
         : path.includes("/incidents")
           ? { data: [] }
-          : { id: "exm_1", title: "Planets", state: "published", rooms: [] };
+          : PLANETS;
   });
   const { host } = showScreen(
     <InvigilatedEntry
@@ -1334,9 +1261,7 @@ test("a candidate's page says when everyone stops beside what pauses them and gi
         : path.includes("/incidents")
           ? { data: [] }
           : {
-              id: "exm_1",
-              title: "Planets",
-              state: "published",
+              ...PLANETS,
               covers_every_entry: covers,
               rooms: [{ name: "Lab 2", entries: 20 }],
               ends_at: endsAt,
@@ -1394,18 +1319,10 @@ test("the room chosen is still chosen after a look at a candidate, and at anothe
   let rooms = [roomWith("Lab 2", 20), roomWith("Lab 3", 20)];
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms }
-      : path.startsWith("/v1/examinations/exm_1/incidents")
-        ? { data: [] }
-        : room([entry("Ani")])(path),
+      ? { ...PLANETS, rooms }
+      : room([entry("Ani")])(path),
   );
-  const invigilation = (
-    <Invigilation
-      id="exm_1"
-      me={staff(["invigilation:read"])}
-      arePhotosHeld={false}
-    />
-  );
+  const invigilation = screenTo("invigilation:read");
   const { host, show } = showScreen(invigilation);
   const chosen = () => host.querySelector("select")?.value;
   await expect.poll(chosen).toBe("");
@@ -1437,9 +1354,7 @@ function answerForTwoRooms(ofLab3?: () => unknown): void {
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
       ? {
-          id: "exm_1",
-          title: "Planets",
-          state: "published",
+          ...PLANETS,
           rooms: [
             { name: "Lab 2", entries: 20 },
             { name: "Lab 3", entries: 20 },
@@ -1454,12 +1369,10 @@ function answerForTwoRooms(ofLab3?: () => unknown): void {
 }
 
 /** The screen of an invigilator who may do what one may. */
-const INVIGILATION = (
-  <Invigilation
-    id="exm_1"
-    me={staff(["invigilation:read", "invigilation:write", "admission:write"])}
-    arePhotosHeld={false}
-  />
+const INVIGILATION = screenTo(
+  "invigilation:read",
+  "invigilation:write",
+  "admission:write",
 );
 
 /** platform/staff-interface/accessibility#Ten rooms */
@@ -1467,9 +1380,7 @@ test("the rooms to look at stand by their names, a number in one by its value", 
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
       ? {
-          id: "exm_1",
-          title: "Planets",
-          state: "published",
+          ...PLANETS,
           rooms: ["Lab 1", "Lab 10", "Lab 2"].map((name) => ({
             name,
             entries: 20,
@@ -1507,7 +1418,7 @@ test("nothing is done with the room before while the one chosen is awaited, and 
     { status: 503, headers: { "Content-Type": "application/problem+json" } },
   );
   await expect.poll(admission).toBeNull();
-  expect(host.textContent).toContain(ENGLISH.problems.temporarily_unavailable);
+  expect(host.textContent).toContain(EXAMINATIONS.invigilation.isBehind);
 
   choose(host, words.room, "");
   await expect.poll(admission).not.toBeNull();
@@ -1576,7 +1487,7 @@ test("Enter pressed twice at once on what acts on the whole room, or gives one c
       return { changed: 2, not_changed: [] };
     }
     return path === "/v1/examinations/exm_1"
-      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      ? PLANETS
       : path.endsWith("/observation")
         ? taking("Ani", "in_progress")
         : path.endsWith("/record")
@@ -1629,7 +1540,7 @@ test("the second press of two on Pause does not resume the candidate", async () 
       ? observed
       : path.endsWith("/record")
         ? { happenings: [] }
-        : { id: "exm_1", title: "Planets", state: "published", rooms: [] };
+        : PLANETS;
   });
   const { host } = showScreen(
     <InvigilatedEntry
@@ -1659,7 +1570,7 @@ test("the page of a paused candidate who waits at another computer fills one but
       ? { ...taking("Ani", "suspended"), state: "waiting" }
       : path.endsWith("/record")
         ? { happenings: [] }
-        : { id: "exm_1", title: "Planets", state: "published", rooms: [] },
+        : PLANETS,
   );
   const { host } = showScreen(
     <InvigilatedEntry

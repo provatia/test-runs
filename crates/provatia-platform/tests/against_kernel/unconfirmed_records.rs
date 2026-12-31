@@ -15,7 +15,7 @@ use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, SendChecked};
-use crate::support::{import_package, numbered_package, signed_in, within, work_due};
+use crate::support::{asked_earlier, import_package, numbered_package, signed_in, within};
 
 /// The actions that say that what was asked of the kernel may have been done.
 const UNCONFIRMED: [&str; 2] = ["content.import_unconfirmed", "content.assemble_unconfirmed"];
@@ -96,16 +96,13 @@ async fn what_was_asked_of_the_kernel_and_not_answered_is_recorded_as_it_was_ask
         (before.clone(), 3),
         "each request may be at work"
     );
-    // Records left 2 minutes ago, which no test may wait for.
-    sqlx::query("UPDATE unconfirmed_records SET recorded_at = recorded_at - interval '2 minutes'")
-        .execute(&instance.database.pool)
-        .await
-        .expect("the records of 2 minutes ago");
-    work_due(&instance, "unconfirmed_records").await;
-    within(Duration::from_secs(60), || async {
-        recorded(&instance, &session).await.1 == 0
-    })
-    .await;
+    for (minutes, left) in [(2, 1), (10, 0)] {
+        asked_earlier(&instance, minutes).await;
+        within(Duration::from_secs(60), || async {
+            recorded(&instance, &session).await.1 == left
+        })
+        .await;
+    }
 
     let organization: Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
         .fetch_one(&instance.database.pool)
@@ -127,7 +124,7 @@ async fn what_was_asked_of_the_kernel_and_not_answered_is_recorded_as_it_was_ask
     let recorded_at = record["recorded_at"].as_str().expect("a time");
     let recorded_at = OffsetDateTime::parse(recorded_at, &Rfc3339).expect("an RFC 3339 time");
     assert!(
-        recorded_at <= database_now(&instance.database.pool).await - time::Duration::minutes(2),
+        recorded_at <= database_now(&instance.database.pool).await - time::Duration::minutes(12),
         "the record has the time of the request"
     );
 }

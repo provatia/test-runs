@@ -178,8 +178,7 @@ pub struct Numberings(VersionCache<Numbering>);
 impl Numberings {
     /// The numbering of the version `version` of `test`, whose document is
     /// read with `client`, whose tenant is that of `organization`, and whose
-    /// description is of `descriptions`, unless it is kept. A document longer
-    /// than the client reads gives no numbers.
+    /// description is of `descriptions`, unless it is kept.
     pub(crate) async fn of_test(
         &self,
         client: &Client,
@@ -192,8 +191,6 @@ impl Numberings {
                 client.read_content_version(test, version),
                 descriptions.of_test(client, organization, (test, version)),
             )?;
-            let document = document.unwrap_or_default();
-            let document = String::from_utf8_lossy(&document);
             let questions = described.questions.as_ref();
             Ok(Numbering::of(
                 &document,
@@ -259,6 +256,13 @@ mod tests {
     fn numbers(rules: &str) -> [Option<u32>; 4] {
         let numbering = numbered(&test(rules));
         ["MOONS", "ESSAY", "DUST", "RINGS"].map(|key| numbering.get(key))
+    }
+
+    #[test]
+    fn a_numbering_takes_the_bytes_of_its_identifiers_at_least() {
+        let long = "M".repeat(1_000);
+        let numbering = numbered(&test("").replace("MOONS", &long));
+        assert!(numbering.bytes() > 1_000, "{} bytes", numbering.bytes());
     }
 
     #[test]

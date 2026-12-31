@@ -260,6 +260,7 @@ async fn a_review_says_whether_the_answer_is_right_where_it_shows_the_right_one(
 }
 
 /// kernel/review#Annulled question
+/// kernel/review#Wrong answer beside its greatest score
 #[tokio::test]
 async fn a_review_names_an_annulled_item_without_its_correct_response_or_feedback() {
     let planets = planets(false)
@@ -286,6 +287,10 @@ async fn a_review_names_an_annulled_item_without_its_correct_response_or_feedbac
     let review = attempt.review().await;
     let item = &items(&review)[0];
     assert_eq!(item["annulled"], false, "{item}");
+    assert_eq!(
+        (&item["outcomes"]["SCORE"], &item["maximum_score"]),
+        (&float(0.0), &json!(1.0))
+    );
     assert!(markup(item).contains(WRONG), "{item}");
     let reader = reader(&attempt).await;
     let item = item_at(&attempt, &reader, "I1").await;
@@ -295,14 +300,19 @@ async fn a_review_names_an_annulled_item_without_its_correct_response_or_feedbac
     let item = &items(&review)[0];
     assert_eq!(item["annulled"], true, "{item}");
     assert_eq!(
-        (&item["responses"], &item["outcomes"]["SCORE"]),
-        (&choice("ChoiceA"), &float(1.0))
+        (
+            &item["responses"],
+            &item["outcomes"]["SCORE"],
+            &item["maximum_score"]
+        ),
+        (&choice("ChoiceA"), &float(1.0), &json!(1.0))
     );
     assert_eq!(item.get("correct_responses"), None, "{item}");
     assert!(!markup(item).contains(WRONG), "{item}");
     attempt.set_review_policy("responses").await;
     let review = attempt.review().await;
-    assert_eq!(items(&review)[0].get("annulled"), None, "{review}");
+    let item = &items(&review)[0];
+    assert_eq!(item.get("annulled").or(item.get("maximum_score")), None);
 }
 
 /// kernel/review#Review of responses only

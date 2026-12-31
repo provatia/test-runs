@@ -46,7 +46,7 @@ pub use merge_patch::{MergePatch, ObjectPatch, merge_patch};
 pub use method::refuse_method;
 pub use named::UnknownNameError;
 pub use pagination::{Page, PageQuery, PageRequest};
-pub use precondition::{EntityTag, IfMatch, Tagged};
+pub use precondition::{EntityTag, IfMatch, Tagged, changed_members};
 pub use problem::{
     BearerError, MAX_ERRORS_LISTED, ProblemHeader, UNAVAILABLE_RETRY_AFTER, capped, note_omitted,
     problem_response,

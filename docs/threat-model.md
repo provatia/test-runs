@@ -48,6 +48,7 @@ A candidate changes their time or their outcomes from the device the attempt run
 | A candidate stops the clock by disconnecting | `specs/kernel/candidate-session` "Kernel-enforced time" |
 | A response the item does not accept reaches response processing | `specs/kernel/candidate-session` "Recording responses" |
 | A change from a stale browser tab overwrites a newer response | `specs/kernel/candidate-session` "Stale candidate writes are refused" |
+| A candidate writes on through a pause, while their time stands still | `specs/kernel/attempts` "Changes given before a suspension" |
 | An item is submitted again after its attempts are exhausted | `specs/kernel/candidate-session` "Submitting an item" |
 | A portable custom interaction's state fills the kernel's storage | `specs/kernel/candidate-session` "Interaction state size" |
 | Whoever knows the issuer of a learning platform registered with the LTI tool fills the tool's database with logins that name long storage frames, 6.9 GB for each learning platform | `specs/lti/messages` "Name of a storage frame" |
@@ -58,6 +59,8 @@ A candidate changes their time or their outcomes from the device the attempt run
 | A candidate session token taken from a device stays usable after the examination day | `specs/kernel/access` "Candidate session token lifetime" |
 | A candidate session token copied to a second browser continues the attempt beside the browser a client admitted | `specs/kernel/attempts` "Issuing candidate session tokens" |
 | A candidate saves responses so long that ending the attempt, or reading its result beside others, takes the memory of the kernel instance | `specs/kernel/candidate-session` "Length of an attempt's responses", `specs/kernel/results` "Retrieving and listing results" |
+
+The kernel cannot tell an answer that was on its way as a client suspended the attempt from one written after. So a candidate who has altered their page can change the answers, comments, and plays of the items open to them for 90 seconds of a pause, while their time stands still. They are given no item, submit none, and go to none meanwhile, and the activity trail tells each such change by its time, after that of the suspension.
 
 ## Breaks
 
@@ -322,6 +325,7 @@ A marker learns whose response they mark or what another marker gave it, or mark
 |---|---|
 | A taken response names its candidate, entry, attempt, or result | `specs/platform/marking` "What a marker is shown" |
 | Another answer to a marker, such as a refusal or the name of a file, names whose response it is | `specs/platform/marking` "What a marker is shown" |
+| The identifier of a response or of its file tells a marker who saw a candidate leave whose it is | `specs/platform/marking` "Nothing of when a candidate answered" |
 | A second marker is shown that the response has a mark, or its values | `specs/platform/marking` "What a marker is shown" |
 | An adjudicator learns who gave the two marks they decide between | `specs/platform/marking` "Adjudication" |
 | One marker gives both marks of a response, or adjudicates their own | `specs/platform/marking` "Adjudication" |
@@ -385,6 +389,8 @@ A score report discloses personal data to whoever holds its number: the candidat
 | An entry token downloads the document of another entry's report | `specs/platform/score-reports` "Report downloaded by its candidate" |
 | Whoever prints an examination's reports learns who was absent in a room that their assignments leave out | `specs/platform/score-reports` "Candidates without a report listed" |
 | A key whose private part leaked goes on signing statements that verify | `specs/platform/score-reports` "Report key revoked" |
+| A withdrawn report passes for one that is signed and no longer kept, once a letter of the number in its address is changed | `specs/platform/score-reports` "Statement that says nothing" |
+| The lookup page tells the server, or its log, what the statement of a report holds | `specs/platform/score-reports` "Statement kept in the browser" |
 | A report outlives the erasure of its candidate | `specs/platform/score-reports` "Reports erased with their results" |
 
 Not ruled out: whoever holds a number, from a report the candidate showed them or a photograph of it, reads the report as long as it is issued, and nothing tells the candidate who did. A lookup takes no token, so the assessment platform counts no failures: the 80 bits of a number bound guessing, and the proxy in front of the services bounds the lookups one address sends ([In front of the services](installing.md#in-front-of-the-services)). A QR code printed before a key's revocation verifies only on the lookup page from then on, which that page says. Whoever administers the PostgreSQL server and holds the key of `PROVATIA_PLATFORM_SECRET_KEY` can sign a statement in the organisation's name.
@@ -458,9 +464,9 @@ A candidate's highlights and notes stay in the browser profile's IndexedDB, in t
 
 The questions a candidate flagged, the supports they turned on and off, and the size and colours they chose stay in the profile's local storage, for the attempt alone, and leave it at the same moments as the highlights (`specs/player/shell` "Flagged questions"). A support turned on may tell of a disability, which is one more reason to clear a shared device where a page was closed before its attempt ended.
 
-What a page deletes can still be read in the files of the browser's profile, by whoever uses the same account of the computer. Measured once the browser was closed: a text deleted from IndexedDB stood there in plain writing in Chromium and in Firefox, and not in WebKit. No page can wipe these files. Clearing the site's data did in Chromium. So a shared computer needs a browser profile that is thrown away after each candidate, or its data cleared, also where every attempt on it ended.
+What a page deletes can still be read in the files of the browser's profile, by whoever uses the same account of the computer. Measured once the browser was closed: a text deleted from IndexedDB stood there in plain writing in Chromium and in Firefox, and not in WebKit. No page can wipe these files. Clearing the site's data did in Chromium. So a shared computer needs a browser profile that is thrown away after each candidate, or its data cleared, also where every attempt on it ended; the [staff guide](staff-guide.md#closing-and-the-report) asks for it once the examination is closed.
 
-For 10 minutes after an administrator signs in or confirms who they are, whoever takes their place at the screen adds colleagues, one or a file of them, and credentials, gives a colleague other roles or another email address, resets their sign-in, and activates who was deactivated, without being asked; `staff.create`, `staff.update`, `staff.reset`, `staff.activate`, and `platform_credential.issue` in the audit trail show it (`specs/platform/sign-in` "Confirming who one is"). Deactivating a colleague, removing the name of one who left, and revoking a credential ask for no confirmation, since each gives nobody a way in. A name removed so is lost, and `staff.remove_name` in the audit trail shows who removed it. Whoever reads a report that a former staff member signed learns from it whose identifier the audit trail names, until the examination is deleted ([What is kept](data-protection.md#what-is-kept)).
+For 10 minutes after an administrator signs in or confirms who they are, whoever takes their place at the screen adds colleagues, one or a file of them, and credentials, gives a colleague other roles or another email address, resets their sign-in, and activates who was deactivated, without being asked; `staff.create`, `staff.update`, which names the roles before and after, `staff.reset`, `staff.activate`, and `platform_credential.issue` in the audit trail show it (`specs/platform/sign-in` "Confirming who one is"). Deactivating a colleague, removing the name of one who left, and revoking a credential ask for no confirmation, since each gives nobody a way in. A name removed so is lost, and `staff.remove_name` in the audit trail shows who removed it. Whoever reads a report that a former staff member signed learns from it whose identifier the audit trail names, until the examination is deleted ([What is kept](data-protection.md#what-is-kept)).
 
 No file a candidate uploads is scanned for harmful code. The kernel takes the media type the candidate's browser declares and never reads whether the bytes are of it, so a document may hold a macro, or a file be of another kind than it says. A browser runs none of it, since the file is only ever downloaded; the risk is that of a marker or reviewer who saves the file and opens it, with a program of their own or, where the candidate named it as one, such as `essay.exe`, as a program itself. The button that saves a file names its extension. [Files of candidates](platform.md#files-of-candidates) says where an operator scans them.
 

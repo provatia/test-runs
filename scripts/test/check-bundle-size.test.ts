@@ -72,7 +72,7 @@ test("the player's first item and each part loaded later keep to their budgets",
     );
   expect(player(50_000, 5_000, 12_000)).toEqual([]);
   // The strings of the language that has the most count, and those alone.
-  expect(player(50_000, 9_000, 12_000)).toEqual([
+  expect(player(50_000, 9_500, 12_000)).toEqual([
     "the code of the player before the first item takes _ bytes compressed, and its budget is _",
   ]);
   // A part counts with what it imports that the first load lacks.

@@ -92,7 +92,7 @@ A break SHALL stop the time of every timed unit and move the close of a schedule
 - **THEN** the attempt is completed at 12:30:00 with the 12 responses, and the state read at 12:25:00 said that 300 seconds were left until the end
 
 ### Requirement: Break repeated or at once with another request
-A request for a break SHALL carry an identifier. One repeated with it, one sent during a break, a return that names an earlier break, and a return to an attempt in progress SHALL change nothing and answer with the attempt's state. A save sent at the moment of a break SHALL be recorded or refused as at any suspension (`specs/kernel/attempts` "Concurrent interventions").
+A request for a break SHALL carry an identifier. One repeated with it, one sent during a break, a return that names an earlier break, and a return to an attempt in progress SHALL change nothing and answer with the attempt's state. A save sent at the moment of a break SHALL be recorded, or refused with the code `attempt_suspended`.
 
 #### Scenario: Break asked for twice
 - **WHEN** a candidate's request for a break is sent again because its answer was lost

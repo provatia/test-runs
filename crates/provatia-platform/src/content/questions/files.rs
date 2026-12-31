@@ -236,7 +236,7 @@ pub(crate) struct RootQuery {
         (status = 413, description = "The body is longer than 95 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
         (status = 422, description = "The file is of no format taken or beyond its bounds, naming `/file`, the root is none of the organisation's, naming `/root`: `invalid_request`"),
         KernelProblems,
-        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or other files leave no room for this one: `temporarily_unavailable`; the request may be repeated"),
+        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database was unavailable, or other files leave no room for this one: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
 )]

@@ -82,6 +82,34 @@ fn scores(settings: MarkingSettings, marks: &[Mark]) -> Option<OutcomeValues> {
     }
 }
 
+/// Those of `marks`, the marks of a settled response that count, in the order
+/// they were given, that a score of it rests on under `settings`: the last
+/// alone, as a third is, but both of two for their mean, and for the higher
+/// each that gives an outcome its score.
+pub(super) fn marks_behind(
+    settings: MarkingSettings,
+    mut marks: Vec<Mark>,
+) -> impl Iterator<Item = Mark> {
+    match settings {
+        MarkingSettings::TwoMarkers { resolution, .. } if marks.len() == 2 => {
+            let scores = scores(settings, &marks).unwrap_or_default();
+            let points = |value: &QtiValue| value.number().map(settled);
+            marks.retain(|mark| {
+                let mut values = mark.values.iter();
+                resolution == Resolution::Mean
+                    || values.any(|(outcome, value)| {
+                        let score = scores.get(outcome);
+                        score.is_some_and(|score| points(score) == points(value))
+                    })
+            });
+        }
+        _ => {
+            marks.drain(..marks.len().saturating_sub(1));
+        }
+    }
+    marks.into_iter()
+}
+
 /// The score that two marks of one outcome give by `resolution` when they
 /// differ by no more than `tolerance`; `None` when they differ by more, and when
 /// the mean of two whole numbers is none.
@@ -143,7 +171,7 @@ impl Given {
         let mut corrections = corrections::list(transaction, &[response]).await?;
         corrections.retain(|correction| correction.refusal.is_none());
         Ok(Self {
-            marks: marks::list_counted(transaction, response).await?,
+            marks: marks::list_counted(transaction, &[response]).await?,
             corrections,
         })
     }
@@ -368,7 +396,7 @@ async fn supply(
     let identifier = response.id.to_string();
     let cause = format!("{identifier} {:?}", response.scores_due_at);
     let (attempt, by) = (&response.attempt, (identifier.as_str(), why));
-    match supply_scores(client, attempt, cause.as_bytes(), by, &missing).await {
+    match supply_scores(client, attempt, cause.as_bytes(), by, &missing, None).await {
         Err(RequestError::Problem(problem)) if problem.code == ProblemCode::InvalidRequest => {
             let faults: Vec<String> = problem.errors.into_iter().map(|one| one.detail).collect();
             let refusal = Refusal {
@@ -387,6 +415,8 @@ async fn supply(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::id::StaffMemberId;
+    use crate::records::StaffActor;
 
     /// A mark of `number` for an outcome of base type `float`.
     fn float(number: f64) -> QtiValue {
@@ -423,6 +453,30 @@ mod tests {
                 score.map(float),
                 "{resolution:?} of {marks:?}"
             );
+        }
+    }
+
+    #[test]
+    fn the_higher_of_two_marks_rests_on_both_where_they_differ_beyond_8_decimals() {
+        let settings = MarkingSettings::TwoMarkers {
+            tolerance: 1.0,
+            resolution: Resolution::Higher,
+        };
+        let mark = |score| Mark {
+            id: MarkId::generate(),
+            response: ResponseToMarkId::generate(),
+            marked_by: StaffActor::StaffMember(StaffMemberId::generate()),
+            values: OutcomeValues::from([("SCORE".to_owned(), float(score))]),
+            comment: None,
+            comment_shown: true,
+            marked_at: OffsetDateTime::UNIX_EPOCH,
+            replaced_at: None,
+            refusal: None,
+        };
+        // The first is 0.1 added a hundred times.
+        for (scores, behind) in [([9.999_999_999_999_98, 10.0], 2), ([9.999_999, 10.0], 1)] {
+            let marks = scores.map(mark).to_vec();
+            assert_eq!(marks_behind(settings, marks).count(), behind, "{scores:?}");
         }
     }
 

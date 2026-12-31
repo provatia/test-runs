@@ -101,6 +101,15 @@ fn add_another(question: &mut Question, things: &str) {
             };
             numbers.push("-1".parse().expect("a number"));
         }
+        ("ways to write accepted texts", Answers::Gaps(gaps)) => {
+            let Filled::Typed { gaps, .. } = &mut gaps.filled else {
+                panic!("typed: {gaps:?}")
+            };
+            let Some(Accepted::Text(texts)) = gaps.last_mut().map(|gap| &mut gap.accepted) else {
+                panic!("texts: {gaps:?}")
+            };
+            texts.push("another?".to_owned());
+        }
         ("choices of a gap", Answers::Gaps(gaps)) => {
             let Filled::FromList { gaps } = &mut gaps.filled else {
                 panic!("lists: {gaps:?}")
@@ -236,6 +245,21 @@ fn gaps_of_digits(digits: usize) -> Value {
     question
 }
 
+/// A question of gaps whose accepted texts have `ways` to write them together:
+/// 56 where one has a hyphen and an apostrophe, and 1 where it has neither, nor
+/// a letter or a digit at its end.
+fn gaps_of_ways(ways: usize) -> Value {
+    let marked = (0..ways / 56).map(|at| format!("a-b'c {at}"));
+    let plain = (0..ways % 56).map(|at| format!("Mars {at}?"));
+    let texts: Vec<_> = marked.chain(plain).collect();
+    let texts: Vec<_> = texts.chunks(20).collect();
+    let mut question = gaps(texts.len(), &json!({ "answer": "text" }), "typed");
+    for (at, texts) in texts.into_iter().enumerate() {
+        question["gaps"][at]["accepted"] = json!(texts);
+    }
+    question
+}
+
 /// A question of `count` gaps, each with a list of `choices`.
 fn listed(count: usize, choices: usize) -> Value {
     let gap = json!({ "choices": options(choices), "right": "O0" });
@@ -335,14 +359,21 @@ async fn as_many_answers_as_a_question_may_state_are_taken_and_one_more_is_refus
 }
 
 /// platform/questions#Every word of a transcript to mark
+/// platform/questions#More ways than an item lists
 #[tokio::test]
 async fn as_many_places_as_a_question_may_have_are_taken_and_one_more_is_refused() {
-    let gaps: [Bound; 6] = [
+    let gaps: [Bound; 7] = [
         (
             2_000,
             gaps_of_digits,
             &["/text"],
             Some("digits of accepted numbers"),
+        ),
+        (
+            10_000,
+            gaps_of_ways,
+            &["/text"],
+            Some("ways to write accepted texts"),
         ),
         (
             50,

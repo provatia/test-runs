@@ -12,6 +12,7 @@ use reqwest::header::{SET_COOKIE, WWW_AUTHENTICATE};
 use reqwest::{StatusCode, Url};
 use serde_json::{Value, json};
 
+use crate::examinations::draft;
 use crate::instance::{
     Answer, Instance, PASSWORD, PUBLIC_URL, clear_of_step_end, code_now, disclosed, wait_for_locks,
 };
@@ -171,6 +172,41 @@ async fn an_administrator_creates_lists_retrieves_and_changes_a_staff_member() {
     );
 }
 
+/// platform/audit#Administrator for an hour
+#[tokio::test]
+async fn the_trail_tells_a_staff_members_roles_before_and_after_and_nothing_else_of_them() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let created: Value = create(&instance, &session, "ani@example.org").await.json();
+    let ani = created["staff_member"]["id"].as_str().expect("an id");
+    let path = format!("/v1/staff-members/{ani}");
+    let before = instance.read(&path, &session).await["roles"].clone();
+    let raised = json!(["administrator", "invigilator"]);
+    let examination = draft(&instance, &session).await;
+    let assignments = json!([{ "examination": examination, "room": null }]);
+
+    for change in [
+        json!({ "roles": raised }),
+        json!({ "roles": before }),
+        json!({ "display_name": "Ani W.", "assignments": assignments }),
+    ] {
+        let changed = instance.patch(&path, &session, &change).await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    }
+
+    let trail = format!("/v1/audit-records?action=staff.update&resource={ani}");
+    let trail = instance.read(&trail, &session).await;
+    let trail = trail["data"].as_array().expect("records");
+    let changes: Vec<&Value> = trail.iter().map(|record| &record["changes"]).collect();
+    assert_eq!(
+        changes,
+        [
+            &json!([{ "field": "/roles", "before": before, "after": raised }]),
+            &json!([{ "field": "/roles", "before": raised, "after": before }]),
+            &json!([{ "field": "/assignments" }, { "field": "/display_name" }]),
+        ]
+    );
+}
+
 /// platform/staff#Search by email address and by name
 #[tokio::test]
 async fn staff_members_are_listed_by_the_start_of_their_name_or_address_a_page_at_a_time() {
@@ -292,6 +328,20 @@ async fn an_email_address_another_organization_has_in_another_case_is_refused() 
     assert_eq!(answer.status(), StatusCode::CONFLICT);
     assert_eq!(answer.json::<Value>()["code"], "email_address_in_use");
     assert_eq!(audit_trail(&instance).await, before);
+}
+
+/// platform/api-conventions#Email address with a soft hyphen
+#[tokio::test]
+async fn an_email_address_with_a_character_that_is_not_seen_is_the_one_it_looks_like() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+
+    let answer = create(&instance, &session, "rina@ex\u{AD}ample.org").await;
+
+    assert_eq!(answer.status(), StatusCode::CONFLICT, "{}", answer.text());
+    assert_eq!(answer.json::<Value>()["code"], "email_address_in_use");
+    let found = "/v1/staff-members?starts_with=rina@ex%C2%AD";
+    let found = instance.read(found, &session).await;
+    assert_eq!(found["data"][0]["email_address"], "rina@example.org");
 }
 
 /// platform/staff#Email address changed

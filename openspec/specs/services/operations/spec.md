@@ -116,6 +116,10 @@ One command SHALL install PostgreSQL, the kernel, the assessment platform, and t
 - **WHEN** an operator installs, and later upgrades, on a host that has Docker, and neither Rust, Node.js, nor pnpm
 - **THEN** both commands end well
 
+#### Scenario: Port that is taken
+- **WHEN** a web server listens at port 443 of one address of the host alone, and an operator gives the command
+- **THEN** the command refuses with status 2 before it builds anything, and names the address, and to root the program
+
 #### Scenario: Given twice
 - **WHEN** the operator gives it again
 - **THEN** the command refuses with status 2, and the file of the secrets and every container are as they were
@@ -164,6 +168,10 @@ An installation SHALL run without the LTI tool, and ask for none of its settings
 #### Scenario: Added while candidates answer
 - **WHEN** an operator adds it while 20 candidates answer
 - **THEN** `https://lti.<domain>/configuration` answers, and no request of a candidate to the kernel fails
+
+#### Scenario: Added while the certificate is renewed
+- **WHEN** an operator adds it at a moment when the installation asks for its certificate by itself
+- **THEN** the command waits its turn, and the certificate has the name of the LTI tool too
 
 ### Requirement: New organisation by one command
 One command SHALL ask for the name of an organisation and for the name and the email address of its first administrator, create a tenant for it alone, the API credential, the organisation, and the administrator, and print the administrator's link. It SHALL refuse a name that an organisation has. When a step is refused, it SHALL remove what it made, and say which step was refused and why.
@@ -228,6 +236,10 @@ One command SHALL write a backup beside the last one, and then upgrade an instal
 #### Scenario: Upgrade cut off
 - **WHEN** the command is killed once it has stopped the earlier kernel, or while it migrates the assessment platform, and is given again
 - **THEN** it upgrades every service, and no request of a candidate to the kernel has failed
+
+#### Scenario: Upgrade cut off, and given again in vain
+- **WHEN** the command is killed while it waits for the new assessment platform, or once it has stopped the earlier kernel, and is given again, and what it starts does not become ready
+- **THEN** what served last answers again: the platform of the earlier release, and the kernel that had taken the place of the earlier one
 
 #### Scenario: Upgrade before any backup
 - **WHEN** an operator gives the command, and no backup was written before
@@ -387,7 +399,7 @@ A service SHALL send a script or a stylesheet of the player or of an interface a
 - **THEN** the service answers 404, with no page in the script's place and no instruction to keep the answer
 
 ### Requirement: Bounded requests to another service
-Every request that the LTI tool and the assessment platform make, to the kernel or to a learning platform, SHALL fail when no connection is made within 10 seconds, or when its response is not read within 30 seconds of sending, beyond the wait a waiting read of the event log asks for.
+Every request that the LTI tool and the assessment platform make, to the kernel or to a learning platform, SHALL fail when no connection is made within 10 seconds, or when its response is not read within 30 seconds of sending, beyond the wait a waiting read of the event log asks for. The import of a package and the storing of a file SHALL have 10 minutes in place of the 30 seconds, as long as the kernel gives either to arrive.
 
 #### Scenario: Key set URL that never answers
 - **WHEN** a launch needs a key set whose URL accepts the connection and never answers
@@ -398,8 +410,16 @@ Every request that the LTI tool and the assessment platform make, to the kernel 
 - **THEN** the request to the score service fails 10 seconds after the LTI tool began to connect, and the score stays waiting
 
 #### Scenario: Kernel that never answers
-- **WHEN** an author imports a package while the kernel accepts the connection and never answers
+- **WHEN** an author lists the item bank while the kernel accepts the connection and never answers
 - **THEN** the assessment platform responds with 503 and `kernel_unavailable` 30 seconds after sending its request
+
+#### Scenario: Package that takes the kernel minutes
+- **WHEN** an author imports a package, or stores a file of a question, and the kernel answers 9 minutes after it was sent
+- **THEN** the request succeeds
+
+#### Scenario: Kernel that never answers an import
+- **WHEN** an author imports a package while the kernel accepts the connection and never answers
+- **THEN** the assessment platform responds with 503 and `kernel_unavailable` 10 minutes after sending its request
 
 ### Requirement: Redirects not followed
 The LTI tool and the assessment platform SHALL follow no redirect that the kernel or a learning platform answers a request with, and SHALL treat it as a failure, since the address an operator gave is the one trusted with a credential, a score, or candidates' data, and a browser's rule turns a redirected `POST` into a `GET`, whose answer says nothing of the request.

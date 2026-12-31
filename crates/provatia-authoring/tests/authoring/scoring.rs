@@ -232,6 +232,7 @@ fn a_typed_text_is_scored_by_its_letters() {
 /// platform/questions#Arabic mark of thousands
 /// platform/questions#Whole number beside one with decimals
 /// platform/questions#Zero beside a number with decimals
+/// platform/questions#Space after the sign
 #[test]
 fn a_typed_number_with_decimals_is_scored_by_its_value() {
     assert_scores(
@@ -311,6 +312,11 @@ fn a_typed_number_with_decimals_is_scored_by_its_value() {
             (text("−,00"), 2.0),
             (text("00."), 2.0),
             (text("–2,5"), 2.0),
+            (text("- 2,5"), 2.0),
+            (text(" −  2.50"), 2.0),
+            (text("- 0"), 2.0),
+            (text("+ 2,5"), 0.0),
+            (text("- - 2,5"), 0.0),
             (text("－０"), 2.0),
             (text("٠٫٠"), 2.0),
             (text("．"), 0.0),
@@ -472,6 +478,8 @@ fn gaps_of_a_list_or_typed_give_points_together_or_each() {
         let answers = Gaps { filled, points_for };
         question_of(THREE_GAPS, Some(points("2")), Answers::Gaps(answers))
     };
+    let document = typed(PointsFor::Each).document(&identifier("q1"));
+    assert_eq!(document.matches("data-takes=\"number\"").count(), 1);
     let whole = |number| VariableValue::Single(Single::Integer(number));
     let right = vec![
         ("g1", text("the mars")),
@@ -488,6 +496,31 @@ fn gaps_of_a_list_or_typed_give_points_together_or_each() {
     };
     assert_scores_of(&typed(PointsFor::Each), &expected(6.0, 4.0));
     assert_scores_of(&typed(PointsFor::All), &expected(2.0, 0.0));
+}
+
+/// platform/questions#Answer with a unit in a field for a number
+/// platform/questions#Imported number whose field does not say so
+#[test]
+fn the_field_of_a_number_that_is_compared_as_a_text_says_that_it_takes_a_number() {
+    let field = |accepted: Accepted| {
+        let document = typed(accepted, "0").document(&identifier("q1"));
+        let (_, field) = document
+            .split_once("<qti-text-entry-interaction")
+            .expect("a field");
+        field.split_once("/>").expect("its end").0.to_owned()
+    };
+    let bound = " response-identifier=\"RESPONSE\"";
+    let takes_number = format!("{bound} data-takes=\"number\"");
+    assert_eq!(field(numbers(&["2.5"])), takes_number);
+    assert_eq!(field(numbers(&["1500", "2.5"])), takes_number);
+    assert_eq!(field(numbers(&["1500", "2"])), bound);
+    assert_eq!(field(Accepted::Text(vec!["2.5".to_owned()])), bound);
+
+    let question = typed(numbers(&["2.5"]), "0");
+    let document = question.document(&identifier("q1"));
+    let unsaid = document.replace(" data-takes=\"number\"", "");
+    assert_ne!(unsaid, document);
+    assert_eq!(Question::read(&unsaid), Ok(question));
 }
 
 /// platform/questions#Letters missing from a word

@@ -166,6 +166,13 @@ While the room chosen on the invigilation screen is awaited, the screen SHALL le
 - **WHEN** an invigilator who has "Lab 2" shown chooses "Lab 3", and the answer takes 2 seconds and is a refusal
 - **THEN** meanwhile nobody of "Lab 2" can be admitted, and the whole room cannot be paused, and then nobody of "Lab 2" is shown, and every room can be chosen again
 
+### Requirement: Invigilation in an outage
+While the invigilation screen, or that of one candidate, has had no answer for 8 seconds, or a server fails, it SHALL say that it keeps trying by itself, that candidates go on with their pages open, and where it is told afterwards whether their time stood still. It SHALL NOT say that the time stands still, which it cannot know: without the kernel it does, and not where only the platform or the staff's network is away.
+
+#### Scenario: Invigilation opened while the kernel is away
+- **WHEN** an invigilator opens the invigilation of an examination, or a candidate of it, while the platform refuses each reading since the kernel does not answer
+- **THEN** the screen says so after 8 seconds and until the kernel is back, and then shows who is writing with nothing pressed
+
 ### Requirement: Invigilator without an assignment
 The invigilation screen SHALL say to a staff member whose assignments cover no entry of an examination with entries that no candidate there is theirs, and who assigns them to a room, and not that all is well. To one whose assignments cover the whole of an examination without an entry it SHALL say that nobody takes it yet.
 
@@ -242,6 +249,17 @@ The record of an entry and the report of its examination SHALL say in minutes ho
 #### Scenario: Time of seven minutes and a half
 - **WHEN** an invigilator has given a candidate 7.5 minutes more, and staff read the record of the entry and the report of the examination
 - **THEN** each says 7.5 minutes, and neither 8
+
+### Requirement: Scores from elsewhere in the record
+The record of an entry SHALL show each score from elsewhere that the candidate was given, with its outcome, the reason, and who gave it, or that they have none, and the examination from which it was taken along, if from one.
+
+#### Scenario: Objection to a score from elsewhere
+- **WHEN** a candidate was given 350.25 for `SKD`, then that they have no such score with "Mistyped", and staff read the record of the entry
+- **THEN** it names both, with who gave them, the second with its reason
+
+#### Scenario: Score that came from another examination
+- **WHEN** a candidate who was given 398 for `SKD` in the examination "TKA, day 1" is moved to a make-up examination, and staff read the record of the entry there
+- **THEN** it says that the 398 was taken along from "TKA, day 1"
 
 ### Requirement: Time given once though the answer is lost
 More time for everyone that is asked for again since its answer was lost SHALL be given once, and the invigilation screen SHALL say that it was given already.

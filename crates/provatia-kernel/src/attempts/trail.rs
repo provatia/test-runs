@@ -246,3 +246,21 @@ pub(super) async fn holds(
     .fetch_one(&mut **transaction)
     .await
 }
+
+/// When a client suspended `attempt`, which is suspended, where a client did
+/// and not its candidate, for a break, or the kernel. It reads the trail back
+/// to that entry, after which a suspended attempt has few.
+pub(super) async fn suspended_by_client(
+    transaction: &mut Transaction,
+    attempt: AttemptId,
+) -> Result<Option<OffsetDateTime>, sqlx::Error> {
+    let suspended: Option<Option<OffsetDateTime>> = sqlx::query_scalar(
+        "SELECT CASE WHEN actor = 'credential' THEN occurred_at END FROM attempt_trail
+         WHERE attempt_id = $1 AND kind = 'suspended'
+         ORDER BY sequence DESC LIMIT 1",
+    )
+    .bind(attempt)
+    .fetch_optional(&mut **transaction)
+    .await?;
+    Ok(suspended.flatten())
+}

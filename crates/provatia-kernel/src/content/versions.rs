@@ -30,7 +30,7 @@ use crate::tenancy::scope::Scope;
 /// number.
 #[derive(Debug, Deserialize)]
 pub(crate) struct VersionPath {
-    content: String,
+    pub(super) content: String,
     version: String,
 }
 
@@ -612,9 +612,13 @@ pub(super) async fn list_by_paths(
          FROM unnest($1::uuid[], $2::text[]) AS named (root_id, path)
          JOIN root_paths p USING (root_id, path)
          JOIN content_objects o ON o.tenant_id = p.tenant_id AND o.content_id = p.content_id
+         -- Found once for each path: the row-level security has a comparison
+         -- with the expression itself find it for each version of the object.
+         CROSS JOIN LATERAL (SELECT ",
+        held_version!(),
+        " AS version OFFSET 0) held
          JOIN content_versions v ON v.tenant_id = p.tenant_id AND v.content_id = p.content_id
-              AND v.version = ",
-        held_version!()
+              AND v.version = held.version"
     ))
     .bind(&roots)
     .bind(&paths)

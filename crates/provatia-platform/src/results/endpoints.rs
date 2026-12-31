@@ -37,7 +37,7 @@ use crate::kernel::REQUESTS_AT_ONCE;
 use crate::records::Actor;
 use crate::score_reports::{self, endpoints::ListedReport};
 use crate::state::ApiState;
-use crate::text::deserialize_composed;
+use crate::text::deserialize_name;
 
 /// An outcome of a test or an item, with the range it declares.
 #[derive(Debug, Serialize, ToSchema)]
@@ -118,8 +118,8 @@ pub(crate) struct ResultsOfEntry {
     pub(crate) name: String,
     /// The candidate's reference.
     pub(crate) reference: String,
-    /// The entry's number, drawn at random when its examination is
-    /// published, by which a page that names no candidate shows it.
+    /// The entry's number, by which a page that names no candidate shows it,
+    /// drawn at random with its first access code.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     pub(crate) entry_number: Option<i32>,
@@ -266,7 +266,7 @@ pub(crate) async fn published_or_closed(
 pub(crate) struct ResultsFilter {
     /// Only those of the entries whose candidate's name or reference starts
     /// with this text, compared without regard to case.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     starts_with: Option<String>,
     /// With `true`, only those of the entries with a result, not cancelled,
@@ -304,8 +304,8 @@ impl ResultsFilter {
     description = "Each entry that has made an attempt, a page at a time, with each attempt: its number, its times, \
                    its status, and the test's outcomes with their declared maxima, as the kernel holds them now; \
                    whether and when the entry's results were released; whether it is withdrawn; its score reports; \
-                   and, in an examination that ranks, the entry's rank, the number ranked, and its place as to the \
-                   cut once the completed attempt that decides them, its last or, where solutions are shown \
+                   and, in an examination that ranks, the entry's rank, the number ranked, whether the rank is final, \
+                   and then its place as to the cut, once the completed attempt that decides them, its last or, where solutions are shown \
                    `at_completion`, its first, has a final result, unless a request terminated it. The ranks hold a \
                    change within 30 seconds.",
     params(("examination" = ExaminationId, Path, description = "The examination"), ResultsFilter, PageQuery),
@@ -409,7 +409,7 @@ pub(crate) async fn with_attempts(
         .filter_map(|entry| {
             Some(AdmittedEntry {
                 record: records.remove(&entry.candidate_record)?,
-                admitted: admitted.remove(&entry.id)?,
+                admitted: admitted.remove(&entry.id).unwrap_or_default(),
                 entry,
             })
         })

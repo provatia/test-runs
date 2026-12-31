@@ -558,11 +558,11 @@ body,
 }
 
 /*
- * What a division of candidates comes to, in view of who types the number of
- * any of many rooms, where there is room, and above the areas of a phone.
+ * What a form of several rooms comes to, in view of who fills in any of many
+ * rooms, where there is room, and above the areas of a phone.
  */
 @media (height >= 24rem) {
-  .staff-division-foot {
+  .staff-rooms-foot {
     position: sticky;
     inset-block-end: var(--staff-bar, 0%);
   }

@@ -574,7 +574,9 @@ async fn the_course_of_an_examination_sends_the_same_for_one_entry_as_for_a_hund
             (
                 "publication",
                 vec![
+                    "GET /v1/content/tst",
                     "GET /v1/content/tst/versions/1/description",
+                    "GET /v1/deliveries/dlv/corrected-content",
                     "POST /v1/deliveries",
                 ],
             ),
@@ -1169,10 +1171,13 @@ async fn an_exchange_asks_for_each_question_of_the_test_and_of_the_exchange_once
         let (read_again, again) = counted.cost_of(instance.read(&path, session)).await;
         assert_eq!(read_first, read_again);
         let test_and_document = ["GET /v1/content/tst", "GET /v1/content/tst/versions/1"];
-        assert_eq!(again.requests, test_and_document);
+        let superseded = "GET /v1/content/tst/versions/1/superseded-content";
+        let [object, document] = test_and_document;
+        assert_eq!(again.requests, [object, document, superseded]);
         let mut each = vec!["GET /v1/content/itm/versions/1/description"; 2 * count];
         each.extend(test_and_document);
         each.push("GET /v1/content/tst/versions/1/description");
+        each.push(superseded);
         assert_eq!(first.requests, each);
 
         let new = of("item").skip(count).enumerate();
@@ -1660,8 +1665,8 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("export", 12, 1),
             ("preview", 14, 2),
             ("end of a preview", 17, 4),
-            ("examination", 19, 0),
-            ("entry record", 18, 1),
+            ("examination", 20, 0),
+            ("entry record", 20, 1),
             ("annulment", 8, 1),
             ("close", 37, 4),
         ],
