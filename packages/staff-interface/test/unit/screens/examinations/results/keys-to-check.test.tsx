@@ -8,7 +8,10 @@ import { answerRequests, buttonOf, showScreen } from "../../../../support.tsx";
 
 const WORDS = ENGLISH.results;
 
-/** A question with a wrong key, as whoever reads no content is told of it. */
+/**
+ * A question with a wrong key, as whoever reads no content is told of it
+ * before the close.
+ */
 const UNREAD: ReleaseCounts["keys_to_check"][number] = {
   number: 2,
   opened: 812,
@@ -167,12 +170,23 @@ test("a right option nobody chose is said so, in either language", async () => {
 });
 
 /** platform/staff-interface/results#Staff who read no question */
-test("staff who read no content see the number and the share alone", async () => {
-  const host = await resultsWith([UNREAD], ["results:read"]);
-  expect(rowsOf(host)).toEqual([
-    ["Question 2", "Perhaps the key is wrong ", "4% right"],
-  ]);
-  expect(host.querySelector("ul a")).toBeNull();
+test("staff who read no content see what the platform tells them of a question, which leads nowhere", async () => {
+  for (const [told, row] of [
+    [UNREAD, ["Question 2", "Perhaps the key is wrong ", "4% right"]],
+    [
+      WRONG_KEY,
+      [
+        "Question 2: Public policy cycle",
+        "Perhaps the key is wrong 31 chose the right answer, B. 640 chose C.",
+        "4% right",
+      ],
+    ],
+  ] as const) {
+    const host = await resultsWith([told], ["results:read"], {}, 1);
+    expect(rowsOf(host)).toEqual([row]);
+    expect(host.querySelector("ul a")).toBeNull();
+    expect(host.textContent).not.toContain(WORDS.keysToCheck.untold);
+  }
 });
 
 /** platform/staff-interface/results#Key in doubt of a shuffled test */

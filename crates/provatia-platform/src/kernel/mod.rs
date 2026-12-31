@@ -13,6 +13,7 @@ pub(crate) mod open_attempts;
 mod version_cache;
 
 use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
 
 use futures_util::FutureExt;
 use provatia_api::fingerprint;
@@ -28,6 +29,7 @@ use sqlx::PgConnection;
 use thiserror::Error;
 use tokio::sync::OnceCell;
 
+use self::descriptions::Descriptions;
 use crate::database::{Database, organization_transaction};
 use crate::id::OrganizationId;
 use crate::metrics;
@@ -68,13 +70,14 @@ impl<I: From<String>> From<HeldIdentifier> for Option<I> {
 }
 
 /// The kernel the assessment platform is a client of, with the keys that open
-/// the API credentials it presents. Copies share the HTTP client and its
-/// connections.
+/// the API credentials it presents, and the descriptions of content it has
+/// given. Copies share these, the HTTP client, and its connections.
 #[derive(Debug, Clone)]
 pub struct Kernel {
     url: KernelUrl,
     http: HttpClient,
     keys: SealingKeys,
+    pub(crate) descriptions: Arc<Descriptions>,
 }
 
 impl Kernel {
@@ -88,6 +91,7 @@ impl Kernel {
             // busy for" and "Kernel's answer lost on its way".
             http: HttpClient::new().repeating(),
             keys,
+            descriptions: Arc::default(),
         }
     }
 
@@ -145,6 +149,11 @@ impl Tenant {
     /// The keys the organisation's secrets are sealed under.
     pub(crate) const fn keys(&self) -> &SealingKeys {
         &self.kernel.keys
+    }
+
+    /// The descriptions of content that the instance keeps.
+    pub(crate) fn descriptions(&self) -> &Descriptions {
+        &self.kernel.descriptions
     }
 
     /// A transaction that acts for the organisation.
@@ -296,20 +305,24 @@ pub(crate) fn if_held<T>(answered: Result<T, RequestError>) -> Result<Option<T>,
 /// `by`, who may say `why`, and returns the result that they leave; `None`
 /// where `scores` are none, and of an attempt that the kernel has erased. The
 /// key of each request is drawn from what it says and from `cause`, what the
-/// scores follow from, such as the revision they were computed from: a request
-/// sent twice, as after a lost answer, adds one revision.
+/// scores follow from: a request sent twice, as after a lost answer, adds one
+/// revision. Scores computed from the result are taken on the revision of the
+/// entity tag `read` alone, so that one that arrives late replaces none
+/// computed since.
 ///
 /// # Errors
 ///
-/// Returns the kernel's refusal, or the failure of a request to it.
+/// Returns the kernel's refusal, `precondition_failed` where the result has
+/// another revision than `read`, or the failure of a request to it.
 pub(crate) async fn supply_scores(
     client: &Client,
     attempt: &AttemptId,
     cause: &[u8],
     (by, why): (&str, Option<&str>),
     scores: &[SuppliedScore],
+    read: Option<&str>,
 ) -> Result<Option<AttemptResult<Vec<ScoredItem>>>, RequestError> {
-    let mut result = None;
+    let mut result: Option<AttemptResult<_>> = None;
     for scores in scores.chunks(SCORES_A_REQUEST) {
         let supplied = SupplyScores {
             scorer: by.to_owned(),
@@ -319,11 +332,14 @@ pub(crate) async fn supply_scores(
         let written = serde_json::to_vec(&supplied).expect("scores are written as JSON");
         let parts = [attempt.as_str().as_bytes(), cause, &written];
         let key = base16ct::lower::encode_string(&fingerprint("supply scores", &parts));
-        result = if_held(
-            client
-                .supply_external_scores(attempt, &supplied, &key)
-                .await,
-        )?;
+        let on = match (read, &result) {
+            (Some(_), Some(revised)) => Some(revised.etag.clone()),
+            (read, _) => read.map(str::to_owned),
+        };
+        result = if_held(match on {
+            Some(tag) => (client.supply_external_scores_on(attempt, &supplied, &key, &tag)).await,
+            None => (client.supply_external_scores(attempt, &supplied, &key)).await,
+        })?;
         if result.is_none() {
             break;
         }

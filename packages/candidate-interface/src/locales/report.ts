@@ -13,6 +13,8 @@ const ENGLISH = {
   entryNumber: "Entry number",
   completed: "Completed on",
   issued: "Issued on",
+  replaces: (number: string, day: string) =>
+    `Replaces report ${number}, withdrawn on ${day}.`,
   scores: "Scores",
   lookUp: {
     title: "Check a score report",
@@ -24,6 +26,9 @@ const ENGLISH = {
     isIssued: "This report is issued, and shows the following.",
     withdrawn: (time: string) =>
       `This report was withdrawn on ${time}. It shows nothing more.`,
+    /** After the line above, where one of the same result is issued. */
+    isReplaced:
+      "A newer report of the same result has taken its place. Ask whoever gave you this one for its number.",
     /** After the revocation of a report key. */
     signedAgain: (time: string) =>
       `It was signed again on ${time}. A QR code printed before then no longer verifies without a connection: only this page verifies it.`,
@@ -43,6 +48,8 @@ export const REPORT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
     entryNumber: "Nomor ujian",
     completed: "Selesai pada",
     issued: "Diterbitkan pada",
+    replaces: (number, day) =>
+      `Menggantikan laporan ${number}, yang ditarik pada ${day}.`,
     scores: "Skor",
     lookUp: {
       title: "Periksa laporan skor",
@@ -54,6 +61,8 @@ export const REPORT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
       isIssued: "Laporan ini berlaku, dan memuat yang berikut.",
       withdrawn: (time) =>
         `Laporan ini ditarik pada ${time}. Tidak ada isi lain yang ditampilkan.`,
+      isReplaced:
+        "Laporan yang lebih baru atas hasil yang sama telah menggantikannya. Mintalah nomornya kepada orang yang memberi Anda laporan ini.",
       signedAgain: (time) =>
         `Laporan ini ditandatangani ulang pada ${time}. Kode QR yang dicetak sebelumnya tidak lagi dapat diverifikasi tanpa koneksi: hanya halaman ini yang memverifikasinya.`,
       unknown:

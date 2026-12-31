@@ -133,7 +133,7 @@ Masukkan kode yang sama lagi setelah hasil Anda dirilis. Sebelum itu: "Hasilnya 
 |---|---|
 | Skor "… dari …", atau "… pada skala … sampai …" | Skor Anda, dan yang paling tinggi; atau juga yang paling rendah, bila itu bukan 0 |
 | "(batas lulus …)" di belakang skor | Skor terendah yang lulus. Untuk lulus, Anda harus mencapainya di setiap skor yang punya batas |
-| Skor tanpa keduanya, misalnya "Skor standar 612,4" | Seberapa jauh Anda di atas atau di bawah peserta lain di ujian ini: di tryout, 500 adalah titik tengahnya. Skor ini bergantung pada siapa saja yang ikut, jadi tidak bisa dibandingkan dengan ujian lain |
+| "di antara 25 peserta" setelah skor, misalnya "612,4 di antara 25 peserta" | Seberapa jauh Anda di atas atau di bawah para peserta itu: di tryout, 500 adalah titik tengahnya. Skor ini bergantung pada siapa saja yang ikut, jadi tidak bisa dibandingkan dengan ujian lain, dan di antara sedikit peserta tidak banyak berarti: satu jawaban benar lagi bisa mengubahnya jauh |
 | "Tidak ada skor" | Skor dari jawaban Anda tidak bisa dihitung. Tanyakan kelanjutannya kepada pemberi kode Anda |
 | "Lulus", dengan Ya atau Tidak | Apakah skor Anda cukup untuk lulus, secara keseluruhan dan di tiap bagian yang meminta skor sendiri |
 | "Anda masuk dalam batas peringkat", atau "di luar" | Apakah peringkat Anda termasuk yang diterima oleh aturan di sampingnya |
@@ -147,7 +147,9 @@ Selisih beberapa poin bisa jadi kebetulan.
 | Mendapat laporan skor, PDF untuk dicetak atau dikirim | **Unduh laporan skor**. Di komputer ujian mungkin tertulis agar Anda mengunduhnya di browser sendiri |
 | Melihat papan skor | **Buka papan skor**. Papan ini menampilkan nomor ujian dan skor Anda, tidak pernah nama Anda |
 
-Bila ujiannya menerbitkan laporan skor, laporan Anda terbit setelah hasil Anda final. Ujian yang dihentikan tidak mendapat laporan skor.
+"Hasil ini dikoreksi pada …" berarti ada skor yang berubah setelah Anda pertama kali bisa membacanya. Tanyakan alasannya kepada pemberi kode Anda.
+
+Bila ujiannya menerbitkan laporan skor, laporan Anda terbit setelah hasil Anda final. Setelah koreksi, unduhlah lagi: laporan sebelumnya tidak berlaku lagi. Ujian yang dihentikan tidak mendapat laporan skor.
 
 ## Memeriksa laporan skor
 
@@ -156,7 +158,7 @@ Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 1. Pindai kode QR laporan itu, atau buka alamat yang tercetak di sampingnya sebagai "Halaman laporan". Atau buka halaman **Periksa laporan skor** milik organisasi penerbitnya, lalu ketik **Nomor laporan**: 16 huruf dan angka. Tekan **Periksa**.
 2. "Laporan ini berlaku, dan memuat yang berikut." Cocokkan nama dan skornya dengan kertasnya.
 
-"Laporan ini ditarik pada …" berarti laporan itu tidak berlaku lagi, dan "Tidak ada laporan dengan nomor ini." berarti nomornya salah.
+"Laporan ini ditarik pada …" berarti laporan itu tidak berlaku lagi. Bila halamannya menyebutkan bahwa laporan yang lebih baru telah menggantikannya, mintalah nomornya. "Tidak ada laporan dengan nomor ini." berarti nomornya salah.
 
 ## Bila ada masalah
 
@@ -175,7 +177,7 @@ Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 | "Sudah lebih dari 12 jam sejak kode Anda dimasukkan di sini. Masukkan lagi untuk melanjutkan." | Masukkan kodenya lagi. Ujian yang Anda tinggalkan berlanjut dari tempat terakhir, dan waktunya terus berjalan |
 | **Anda tidak diterima masuk** | Tanya pemberi kode. **Masukkan kode lagi** mencoba sekali lagi |
 | **Anda tidak lagi menunggu di sini** | Kode Anda sudah diganti, atau dimasukkan di tempat lain. Bila Anda punya kode baru, tekan **Masukkan kode lagi**. Bila bukan Anda yang memasukkannya, beri tahu pemberi kode |
-| **… sedang memakai halaman ini** | Anda membuka kode di tab yang sedang dipakai peserta lain. Bila nama itu nama Anda, tekan **Lanjutkan sebagai …**. Bila bukan, tutup tabnya, lalu buka lagi kode Anda |
+| **… sedang memakai halaman ini** | Anda membuka kode di tab yang sedang dipakai dengan kode lain. Bila nama itu nama Anda, tekan **Lanjutkan sebagai …**. Bila bukan, tutup tabnya, lalu buka lagi kode Anda |
 | **Ujian Anda berlanjut di tempat lain** | Kode Anda sudah diganti, atau dimasukkan di tempat lain. Bila Anda punya kode baru, tekan **Masukkan kode lagi**. Bila bukan Anda yang memasukkannya, segera beri tahu pemberi kode |
 | "Token belum dirilis. Tunggu sampai pengawas mengumumkannya." | Tunggu pengumumannya |
 | "Token ini bukan yang diumumkan. Periksa lagi, atau tanya pengawas." | Ketik tokennya lagi: mungkin sudah berganti |
