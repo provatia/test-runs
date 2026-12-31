@@ -312,6 +312,7 @@ fn assert_signed(published: &Published, statement: &str, looked_up: &Value, keys
         assert_eq!(stated[member], looked_up[member], "{member}");
     }
     assert_eq!(stated["examination"], published.examination.as_str());
+    assert_eq!(keys["organization_name"], looked_up["organization_name"]);
 
     let (header, rest) = statement.split_once('.').expect("a header");
     let (_, signature) = rest.split_once('.').expect("a payload");
@@ -450,6 +451,8 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
 
     let statement = statement_of(&published.instance.database.pool, &number).await;
     assert_signed(&published, &statement, &looked_up, &keys);
+    let organization = published.organization().await.to_string();
+    assert_eq!(payload(&statement)["organization"], organization);
 
     assert_key_sealed(&published).await;
 
@@ -469,6 +472,7 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
 /// platform/score-reports#Report replaced after a correction
 /// platform/score-reports#Withdrawn report
 /// platform/results#Report replaced after a correction
+/// platform/results-release#Mark that comes after the release
 #[tokio::test]
 async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected() {
     let mut members = with_reports();
@@ -482,10 +486,13 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
         published.responses().await == 1
     })
     .await;
-    let result: Value = published
-        .as_candidate(Method::GET, "/v1/entry/results", &entry_token)
-        .await
-        .json();
+    let read = async || -> Value {
+        published
+            .as_candidate(Method::GET, "/v1/entry/results", &entry_token)
+            .await
+            .json()
+    };
+    let result = read().await;
     assert_eq!(result["results"][0]["status"], "awaiting_marking");
     assert_eq!(result["results"][0]["report_absence"], "pending");
     assert!(result["results"][0].get("report_number").is_none());
@@ -500,6 +507,11 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     let kept = listed(&published, &administrator).await;
     assert_eq!(kept[0].1.as_array().map(Vec::len), Some(1));
     assert_eq!(kept[0].1[0]["number"], first.as_str());
+    let result = read().await;
+    assert_eq!(result["results"][0]["status"], "final");
+    assert_eq!(result["results"][0].get("corrected_at"), None, "{result}");
+    let (_, only) = look_up(&published, &first).await;
+    assert_eq!(only.get("replaces"), None);
     let results = published
         .instance
         .read(
@@ -544,13 +556,22 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     let (_, withdrawn) = look_up(&published, &first).await;
     assert_eq!(
         withdrawn,
-        json!({ "number": first, "state": "withdrawn", "withdrawn_at": reports[0]["withdrawn_at"] })
+        json!({
+            "number": first, "state": "withdrawn", "withdrawn_at": reports[0]["withdrawn_at"],
+            "replaced": true,
+        })
     );
     let (_, replaced) = look_up(&published, &second).await;
     assert_eq!(
         replaced["outcomes"][0]["value"],
         json!({ "base": { "float": 3.0 } })
     );
+    assert_eq!(
+        replaced["replaces"],
+        json!({ "number": first, "withdrawn_at": reports[0]["withdrawn_at"] })
+    );
+    let result = read().await;
+    assert!(result["results"][0]["corrected_at"].is_string(), "{result}");
 }
 
 /// platform/score-reports#Name corrected after the report
@@ -973,6 +994,7 @@ async fn moved(published: &Published, position: usize, to: &str, reason: &str) -
 
 /// platform/score-reports#Entry moved after its report
 /// platform/score-reports#Reports of a withdrawn entry
+/// platform/score-reports#First report withdrawn without another
 #[tokio::test]
 async fn a_report_is_withdrawn_once_its_entry_is_moved() {
     let published = Published::by_administrator((&content::files(), 2), &with_reports()).await;
@@ -999,6 +1021,7 @@ async fn a_report_is_withdrawn_once_its_entry_is_moved() {
     assert_eq!(reports.len(), 1);
     let (_, looked_up) = look_up(&published, &number).await;
     assert_eq!(looked_up["state"], "withdrawn");
+    assert_eq!(looked_up["replaced"], false);
 }
 
 /// platform/score-reports#Candidate taken ill

@@ -19,7 +19,7 @@ use crate::release_at_completion::{answer, read_results, started};
 use crate::rescoring::rescore;
 use crate::result_of_attempt::score;
 use crate::support::{
-    Published, adaptive_package, end, import_package, the_attempt, within, work_due,
+    Published, adaptive_package, asked_earlier, end, import_package, the_attempt, within,
 };
 
 /// The adaptive package of `engine`, which reports no outcome, with the
@@ -534,11 +534,7 @@ async fn an_outcome_the_kernel_took_whose_commit_was_lost_is_in_the_audit_trail(
     .execute(&database.pool)
     .await
     .expect("the cohort scores");
-    sqlx::query("UPDATE unconfirmed_records SET recorded_at = recorded_at - interval '2 minutes'")
-        .execute(&database.pool)
-        .await
-        .expect("the record of 2 minutes ago");
-    work_due(&published.instance, "unconfirmed_records").await;
+    asked_earlier(&published.instance, 2).await;
 
     within(Duration::from_secs(60), || async {
         recorded(&published, "outcome.supply_unconfirmed").await

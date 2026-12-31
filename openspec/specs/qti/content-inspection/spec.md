@@ -333,20 +333,47 @@ Rules show what an answer gives where each sets the score, or adds to it, a numb
 - **WHEN** the only branch of a condition asks whether a response is not NULL
 - **THEN** the library reports no range
 
+### Requirement: Scores in part
+The library SHALL say of an item whose `SCORE` declares a normal maximum whether one answer can give it a number between 0 and that maximum: one that a standard template, a mapping, a lookup table, or a rule gives the score or adds to it, or any that a person or another machine gives. It SHALL not say so where a rule sets the score anew after another scored, since the document does not show what remains.
+
+#### Scenario: Options worth a part of the points
+- **WHEN** a mapping gives the options `A`, `B`, and `C` 2, 4, and 0 points, and `SCORE` declares the normal maximum 4
+- **THEN** the library says that the item scores in part, and says so no more where `A` gives 0
+
+#### Scenario: Right answer worth less than the greatest score
+- **WHEN** an item names `match_correct`, which gives 1 point, and its `SCORE` declares the normal maximum 4
+- **THEN** the library says that the item scores in part, and does not where the maximum is 1
+
+#### Scenario: Points for each gap
+- **WHEN** rules add 1 point for each of two gaps filled right, and `SCORE` declares the normal maximum 2
+- **THEN** the library says that the item scores in part
+
+#### Scenario: Points for all or nothing
+- **WHEN** a last rule sets the score of that item to 0 unless it is 2
+- **THEN** the library does not say that it scores in part
+
+#### Scenario: Points that a person gives
+- **WHEN** a person gives the `SCORE` of an item, whose normal maximum is 1, and in another item an outcome `MARK`, of which a rule makes a `SCORE` of 1 from 3 points on
+- **THEN** the library says of the first alone that it scores in part
+
 ### Requirement: Wrong answers that cost points
-For an item whose `SCORE` response processing gives, the library SHALL report that a wrong answer takes points away where one of its ranges ("Scores of one answer") begins below 0; that one may, where it has no range and its rules, mappings, or outcomes hold what can give a number below 0; and with either whether the item shows that no answer takes none.
+For an item whose `SCORE` response processing gives, the library SHALL report that a wrong answer takes points away where one of its ranges ("Scores of one answer") begins below 0, unless no whole response gives less than 0, and where a whole answer may give less than no answer does; and that one may, where it has no range and its rules, mappings, or outcomes hold what can leave `SCORE` below 0.
 
 #### Scenario: Wrong answer that costs, and none that does not
 - **WHEN** an item names `map_response`, and its mapping gives the right option 4 points and any other value -1
 - **THEN** the library reports that a wrong answer takes points away, and none takes none
 
-#### Scenario: No answer that costs as a wrong one does
-- **WHEN** the rules of an item give 4 points where the response matches the correct one, and -1 otherwise, without a branch for a response that is NULL
-- **THEN** the library reports that a wrong answer takes points away, and not that none takes none
-
-#### Scenario: No answer asked for after the right one
-- **WHEN** the rules of an item give 4 points where the response matches the correct one, and else -1 where it is not NULL
+#### Scenario: Points for leaving a question open
+- **WHEN** the rules of an item give the right answer 6 points, no answer 1.5, and any other 0
 - **THEN** the library reports that a wrong answer takes points away, and none takes none
+
+#### Scenario: Wrong options that take only what right ones gave
+- **WHEN** several options of an item may be chosen, of which its mapping gives the right ones 1 point and any other -1, with a `lower-bound` of 0
+- **THEN** the library reports nothing that a wrong answer takes away
+
+#### Scenario: Points taken for a value that no option has
+- **WHEN** a mapping gives each option that may be chosen, several at once, 0 or more points, and has a `default-value` of -1
+- **THEN** the library reports nothing that a wrong answer takes away
 
 #### Scenario: Rules that do not show what they take away
 - **WHEN** the rules of an item subtract 1 from 0 for any response
@@ -360,8 +387,39 @@ For an item whose `SCORE` response processing gives, the library SHALL report th
 - **WHEN** a person gives `SCORE`, which declares a normal minimum of -2
 - **THEN** the library reports nothing that a wrong answer takes away
 
+### Requirement: Questions left unanswered that cost points
+Of such an item, the library SHALL report that no answer takes points away where the `SCORE` it gives an attempt that answers nothing is below 0, also where a wrong answer takes none; and, where a wrong answer takes some, or the item holds what can leave `SCORE` below 0, that none takes none, or that the item does not show it.
+
+#### Scenario: No answer that costs as a wrong one does
+- **WHEN** the rules of an item give 4 points where the response matches the correct one, and -1 otherwise, without a branch for a response that is NULL
+- **THEN** the library reports that a wrong answer takes points away, and that no answer does too
+
+#### Scenario: No answer asked for after the right one
+- **WHEN** the rules of an item give 4 points where the response matches the correct one, and else -1 where it is not NULL
+- **THEN** the library reports that a wrong answer takes points away, and none takes none
+
+#### Scenario: No answer that alone costs
+- **WHEN** the rules of an item give -1 where the response is NULL, 4 where it matches the correct one, and 0 otherwise
+- **THEN** the library reports that no answer takes points away, and that a wrong one takes none
+
+#### Scenario: No answer whose number is computed
+- **WHEN** the rules of an item subtract 1 from `SCORE` where the response is NULL, and give any other answer 0 or more
+- **THEN** the library reports that no answer takes points away, and that a wrong one takes none
+
+#### Scenario: No answer whose rules do not show their number
+- **WHEN** the rules of an item multiply 1 by -1 where the response is NULL, and give any other answer 0 or more
+- **THEN** the library reports that the item does not show what no answer takes, and that a wrong one takes none
+
+#### Scenario: Mapping of no answer
+- **WHEN** a mapping has an `upper-bound` of -1
+- **THEN** the library reports that no answer takes nothing where the item names `map_response`, whose rules give 0 for it, and that it takes points where the item's own rules set `SCORE` to `qti-map-response` for any response
+
+#### Scenario: Answer that is there from the start
+- **WHEN** a wrong answer to an item takes points away, and its response has a default value
+- **THEN** the library reports that the item does not show what no answer takes
+
 ### Requirement: Sections in which wrong answers cost points
-The description of a test SHALL say of each section that holds such an item itself ("Wrong answers that cost points"), or one whose document is not given, that a wrong answer takes points away where each of these shows it, and otherwise that one may; and whether each shows that no answer takes none.
+The description of a test SHALL say of each section that holds such an item itself, or one whose document is not given, that a wrong answer takes points away where each of these shows it, and otherwise that one may; and that no answer takes some where one shows it, and none where each shows that.
 
 #### Scenario: Section in which a wrong answer costs points
 - **WHEN** a test has a section that holds an item without such a cost, and within it a section that holds an item with one
@@ -370,6 +428,25 @@ The description of a test SHALL say of each section that holds such an item itse
 #### Scenario: Section that also holds rules that do not show their cost
 - **WHEN** a section holds an item that shows that a wrong answer takes points away, and one whose rules do not show whether one does
 - **THEN** its description says that a wrong answer may take points away
+
+### Requirement: Tests that take points for wrong answers themselves
+Of a test whose outcome processing counts wrong answers by `qti-number-incorrect`, subtracts what the answers change, holds a number below 0, or reads an outcome beside `SCORE` that an item may leave below 0, or whose item references have a weight below 0, the description SHALL say that a wrong answer may take points away. Where it counts wrong answers and does one of the others, it SHALL say that no answer takes some: a question opened and left unanswered is counted with them.
+
+#### Scenario: Quarter of a point for each wrong answer
+- **WHEN** the outcome processing of a test gives the sum of the scores less a quarter of `qti-number-incorrect`
+- **THEN** its description says that a wrong answer may take points away, and that no answer takes some
+
+#### Scenario: Points of a test taken by its own rules
+- **WHEN** outcome processing subtracts the sum of the item outcome `WRONG` from that of `SCORE`, or adds -0.25 where an item has no point
+- **THEN** its description says that a wrong answer may take points away, and not what no answer takes
+
+#### Scenario: Points taken in another outcome
+- **WHEN** the rules of an item give a wrong answer 0 in `SCORE` and -1 in `PENALTY`, and outcome processing adds up both of every item
+- **THEN** the description of the test says that a wrong answer may take points away
+
+#### Scenario: Number taken whatever the answers
+- **WHEN** outcome processing gives the sum of the scores less 10
+- **THEN** its description says nothing of points taken by the test itself
 
 ### Requirement: Structure of a test
 The description of a test SHALL give its own time limits, and its test parts in order, each with its identifier, its title where it has one, its navigation and submission modes, and its time limits, and the sections of each part in order, nested as they are, each with its identifier, title, whether it is visible, time limits, the identifiers of the item references it holds, and the number its selection presents.

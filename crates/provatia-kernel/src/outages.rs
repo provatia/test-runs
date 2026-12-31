@@ -44,8 +44,9 @@ async fn note(database: &Database) -> Result<(), sqlx::Error> {
     transaction.commit().await?;
     let told = json!(outage);
     log::warning(
-        "no instance served, and the time of attempts in progress stood still; the end of a delivery a day or more \
-         after that stays, for staff to move",
+        "no instance served, or the database's clock was set forward; the time of attempts in progress stood still, \
+         and the ends of their deliveries within the next day moved by as much: after a clock set forward, staff set \
+         these back, and after an outage, they move the later ones",
         [
             ("began_at", told["began_at"].clone()),
             ("ended_at", told["ended_at"].clone()),

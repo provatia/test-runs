@@ -342,6 +342,27 @@ test("a box or a bullet beside the letter of each option is of none, and one tha
   ).toEqual(["What is x?\n\u21d4 x(30 \u2013 x) = 200 | A 10, B 25 | ?"]);
 });
 
+/** platform/staff-interface/questions#Options that are signs */
+test("a comma or a semicolon behind the letter that begins a line is its option, and in a series of letters none is", () => {
+  expect(
+    read(
+      "1. Tanda apa?",
+      "A. ,",
+      "B. ;",
+      "C. :",
+      "Kunci: B",
+      "2. Compare",
+      "(a), (b),",
+      "and (c).",
+      "A. Vitamin A, vitamin C.,",
+      "B. Iron",
+    ),
+  ).toEqual([
+    "Tanda apa? | A ,, B ;, C : | B",
+    "Compare\n(a), (b),\nand (c). | A Vitamin A, vitamin C.,, B Iron | ?",
+  ]);
+});
+
 describe("options that could be set out in many ways", () => {
   // As the texts of `pasted-questions.test.ts`.
   const many = 200_000;

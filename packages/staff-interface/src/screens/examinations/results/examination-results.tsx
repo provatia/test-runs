@@ -1,15 +1,17 @@
 /**
  * The results of an examination: how many are final and what holds the
  * others, their release once the examination is closed, before it the
- * questions whose keys are to be checked, each result with its score, and, seldom used, the release of some alone, the
- * export, and the rescoring with a corrected item, with the progress of the one
- * that runs, how much the last one changed, and the results it left a score of.
+ * questions whose keys are to be checked, each result with its score, and,
+ * seldom used, the release of some alone, the export, and the rescoring with
+ * what was corrected, with the progress of the one that runs, how much the last
+ * one changed, and the results it left a score of.
  */
 import {
   type ExaminationInFull,
   type ReleaseCounts,
   type ResultsOfEntry,
   type Scope,
+  type Test,
 } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 
@@ -30,6 +32,8 @@ import {
 import { useKept } from "../../../navigation/kept.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { offeredPath, readsOffered } from "../offered.ts";
+import { namedOutcomes } from "../outcomes.ts";
 import { StandardisedNote } from "../standardised-note.tsx";
 import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
 import { countDoubted, KeysToCheck } from "./keys-to-check.tsx";
@@ -38,32 +42,32 @@ import { ReportsDownload } from "./reports-download.tsx";
 import {
   CohortScoresAwaited,
   useScoresAtWork,
-  useUntilEnded,
+  useWorkOnScores,
 } from "./scores-at-work.tsx";
 import { resultsWorkbook, takesAnswers } from "./workbook.ts";
 
 /**
- * What is at work on the results of `examination`: on its scores, or the count
- * of its right answers, when `onEnded` is called once it has ended. Once the
- * scores stand, it says how much the last rescoring changed, which leads to
- * the changes.
+ * What is at work on the results of `examination`, on its scores or the count
+ * of its right answers, with `onChanged` called as it begins and as it ends.
+ * Once the scores stand, it says how much the last rescoring changed, which
+ * leads to the changes.
  */
 function Progress({
   examination,
-  onEnded,
+  onChanged,
 }: {
   readonly examination: Loaded<ExaminationInFull>;
-  readonly onEnded: () => void;
+  readonly onChanged: () => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().results;
   const { value } = examination;
   const last = value?.last_rescoring;
   const isCounting = value?.counting_right_answers === true;
   const said = useScoresAtWork(value);
-  useUntilEnded(
+  useWorkOnScores(
     said === undefined ? (isCounting ? "answers" : undefined) : "scores",
     examination,
-    onEnded,
+    onChanged,
   );
   return (
     <p role="status">
@@ -147,13 +151,25 @@ export function ExaminationResults({
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const strings = useStrings();
-  const { examinations: shared, results: words } =
-    examinationsStrings.useStrings();
+  const areaStrings = examinationsStrings.useStrings();
+  const { examinations: shared, results: words } = areaStrings;
   const list = listEntryStrings.useStrings();
   const language = useLanguage();
   const path = `/v1/examinations/${id}`;
   const examination = useLoaded<ExaminationInFull>(path);
   const counts = useLoaded<ReleaseCounts>(`${path}/release`);
+  // It says what the scores are called in a download.
+  const {
+    test,
+    test_version: offered,
+    scored_test_version: scoredBy,
+  } = examination.value ?? {};
+  const read = useLoaded<Test>(
+    readsOffered(scopes) && test !== undefined && offered !== undefined
+      ? offeredPath(test, scoredBy ?? offered)
+      : undefined,
+    { isAside: true },
+  );
   const [sought, setSought] = useKept("sought", "");
   const [isNarrowed, setIsNarrowed] = useKept("narrowed", false);
   const notRescored = counts.value?.not_rescored ?? 0;
@@ -239,6 +255,8 @@ export function ExaminationResults({
     cohort_scores: cohortScores,
   } = examination.value;
   const counted = counts.value;
+  const outcomes =
+    read.value === undefined ? [] : namedOutcomes(read.value, strings.scores);
   const {
     not_final: notFinal,
     released,
@@ -246,8 +264,9 @@ export function ExaminationResults({
     keys_to_check: keysToCheck,
     corrected_content: corrected,
   } = counted;
-  // Whoever reads no content is not told of each.
-  const inDoubt = scopes.includes("content:read")
+  const readsContent = scopes.includes("content:read");
+  // Whoever reads no content is not told of each before the close.
+  const inDoubt = readsContent
     ? countDoubted(keysToCheck)
     : (examination.value.keys_in_doubt ?? 0);
   const releases = scopes.includes("results:release") && state === "closed";
@@ -295,16 +314,19 @@ export function ExaminationResults({
             <FileButton
               label={words.export}
               variant="text"
-              path={`${path}/results/export?labels=true`}
+              path={`${path}/results/export?labels=true&without_attempt=true`}
               beside={`${path}/results/answers`}
               made={(exported, answered) => {
                 setLacksAnswers(!takesAnswers(answered));
                 return resultsWorkbook(
                   exported,
                   answered,
-                  counted,
-                  words,
-                  list,
+                  { state, outcomes, counts: counted },
+                  {
+                    examinations: areaStrings,
+                    list,
+                    scores: strings.scores,
+                  },
                   language,
                 );
               }}
@@ -368,7 +390,7 @@ export function ExaminationResults({
           />
         </div>
       ) : null}
-      <Progress examination={examination} onEnded={reload} />
+      <Progress examination={examination} onChanged={reload} />
       <CohortScoresAwaited examination={examination.value} />
       {notRescored === 0 ? null : (
         <div className="staff-section">
@@ -382,6 +404,7 @@ export function ExaminationResults({
         examination={examination.value}
         counts={counted}
         inDoubt={inDoubt}
+        readsContent={readsContent}
         confirms={rescores}
         onConfirmed={reloadCounts}
       />

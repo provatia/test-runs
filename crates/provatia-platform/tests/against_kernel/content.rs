@@ -418,7 +418,7 @@ async fn an_essay_items_description_lists_its_score_as_scored_by_a_person() {
         imported.text()
     );
     let items = instance
-        .read("/v1/content?kind=item&title=essay", &session)
+        .read("/v1/content?kind=item&title=es%C2%ADsay", &session)
         .await;
     let essay = items["data"][0]["id"].as_str().expect("the essay");
 

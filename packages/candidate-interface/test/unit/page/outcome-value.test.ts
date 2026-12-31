@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import type { Language } from "../../../src/locales/locale.ts";
 import { SCORE_STRINGS } from "../../../src/locales/score.ts";
 import {
+  measureAmong,
   measureOf,
   outcomeLabel,
   shownValue,
@@ -29,6 +30,17 @@ test("a value is one of its maximum, or on a scale that does not begin at 0", ()
     "pada skala 31 sampai 68",
   );
   expect(measureOf({}, "en")).toBe("");
+});
+
+/** platform/cohort-scoring#Score among two */
+test("a standardised score says how many candidates it compares", () => {
+  expect(measureAmong({ maximum: 1000, compared_with: 2 }, "en")).toBe(
+    "of 1,000 among 2 candidates",
+  );
+  expect(measureAmong({ compared_with: 1 }, "en")).toBe("among 1 candidate");
+  expect(measureAmong({ compared_with: 1200 }, "id")).toBe(
+    "di antara 1.200 peserta",
+  );
 });
 
 /** platform/test-assembly#Section below its least score */

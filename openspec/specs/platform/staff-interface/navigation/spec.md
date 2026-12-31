@@ -11,7 +11,7 @@ The staff interface SHALL have four areas, examinations, the item bank, candidat
 
 #### Scenario: Marker signed in
 - **WHEN** a staff member holding only the marker role signs in
-- **THEN** the interface shows the examinations that have responses to mark, and no link to candidates, results, the item bank, or settings
+- **THEN** the interface shows the examinations that have responses to mark or marks of theirs to change, and no link to candidates, results, the item bank, or settings
 
 #### Scenario: Only the results
 - **WHEN** a staff member holding only the results role signs in, and opens a closed examination with 2 final results, one of a marked essay

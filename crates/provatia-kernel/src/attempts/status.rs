@@ -75,6 +75,14 @@ pub(crate) struct AttemptStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 0)]
     seconds_until_delivery_end: Option<f64>,
+    /// Whether that end comes before the time limits of the test and its test
+    /// parts can have ended the attempt, were it to run on without a stop: once
+    /// the test's has elapsed, or that of the current test part and of every
+    /// one after it. True where neither the test nor each of those parts has a
+    /// limit that ends it. Absent where `seconds_until_delivery_end` is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    delivery_end_comes_first: Option<bool>,
     /// The breaks the candidate may take, where the attempt's PNP document
     /// grants them any, while the attempt is open.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -86,16 +94,15 @@ impl AttemptStatus {
     /// The status of the attempt `attempt` at version `version`, in the
     /// state `state`, awaiting a stage of an adaptive section when
     /// `awaiting_stage` holds, at the item of `position`, which
-    /// `position_change` last changed, with the time each active timed unit
-    /// has left and the delivery's warning minutes, the scheduled test part
-    /// it awaits and those that closed before it started, and, while it is
-    /// open, the time until `ends_at`, its delivery's end, and its `breaks`,
-    /// at `now`.
+    /// `position_change` last changed, with its `timers` and the delivery's
+    /// warning minutes, the scheduled test part it awaits and those that
+    /// closed before it started, and, while it is open, the time until
+    /// `ends_at`, its delivery's end, and its `breaks`, at `now`.
     pub(super) fn new(
         attempt: AttemptId,
         (state, version, awaiting_stage): (AttemptState, i32, bool),
         (position, position_change): (Option<&ItemKey>, PositionChange),
-        (remaining_times, time_warning_minutes): (Vec<RemainingTime>, i32),
+        (timers, time_warning_minutes): (&Timers, i32),
         (awaiting_test_part, test_parts_closed_before_start): (
             Option<AwaitedTestPart>,
             Vec<NamedTestPart>,
@@ -103,6 +110,7 @@ impl AttemptStatus {
         (ends_at, breaks): (Option<OffsetDateTime>, &Breaks),
         now: OffsetDateTime,
     ) -> Self {
+        let ends_at = ends_at.filter(|_| state != AttemptState::Completed);
         Self {
             attempt,
             state,
@@ -115,11 +123,10 @@ impl AttemptStatus {
             test_parts_closed_before_start,
             position: position.map(ItemKey::to_string),
             position_change,
-            remaining_times,
+            remaining_times: timers.shown_at(now),
             time_warning_minutes,
-            seconds_until_delivery_end: ends_at
-                .filter(|_| state != AttemptState::Completed)
-                .map(|ends_at| timers::seconds_until(ends_at, now)),
+            seconds_until_delivery_end: ends_at.map(|ends_at| timers::seconds_until(ends_at, now)),
+            delivery_end_comes_first: ends_at.map(|ends_at| timers.outlast(ends_at, now)),
             breaks: breaks
                 .told(now)
                 .filter(|_| state != AttemptState::Completed),
@@ -260,12 +267,12 @@ pub(super) async fn load_status(
     .await?
     .ok_or_else(|| not_found(id))?;
     let position = record.item_key.as_deref().map(stored_key).transpose()?;
-    let remaining_times = Timers::from_stored(record.timers)?.shown_at(record.now);
+    let timers = Timers::from_stored(record.timers)?;
     Ok(AttemptStatus::new(
         id,
         (record.state, record.version, record.awaiting_stage),
         (position.as_ref(), record.position_change),
-        (remaining_times, record.time_warning_minutes),
+        (&timers, record.time_warning_minutes),
         (
             record.awaiting_test_part.map(|awaited| awaited.0),
             record.test_parts_closed_before_start.0,

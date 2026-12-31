@@ -32,7 +32,7 @@ const WRITTEN = [
   CUT_LABEL,
   REPORT.organization_name,
   ...AWAITING_INTERVIEW.outcomes.map(({ label = "" }) => label),
-  ...(COMMENTED.marker_comments ?? []).map(({ comment }) => comment),
+  ...(COMMENTED.marker_comments ?? []).flatMap(({ comments }) => comments),
 ];
 
 /**

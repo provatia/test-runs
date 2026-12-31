@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
+import type { AttemptAccess } from "@provatia/platform-client";
 import { endTest } from "@provatia/player-testing/end-test";
 import { storedSaves } from "@provatia/player-testing/indexed-db";
 
@@ -23,6 +24,68 @@ import {
 /** The item `page` shows in the player. */
 function itemOf(page: Page) {
   return page.locator("provatia-item [part=body]");
+}
+
+/**
+ * A window that holds the entry token of `page`, as the browser gives it to a
+ * duplicate of the tab, and has opened nothing yet.
+ */
+async function duplicateOf(page: Page, context: BrowserContext): Promise<Page> {
+  const token = await page.evaluate(
+    (key) => sessionStorage.getItem(key),
+    ENTRY_TOKEN_KEY,
+  );
+  const duplicate = await context.newPage();
+  await duplicate.addInitScript(
+    ([key, kept]) => {
+      sessionStorage.setItem(key, kept);
+    },
+    [ENTRY_TOKEN_KEY, token ?? ""] as const,
+  );
+  return duplicate;
+}
+
+/** The path that takes an open attempt again. */
+const TAKING = "/candidate-session-tokens";
+
+/**
+ * How long `shown` waits each time from now on before it takes the attempt
+ * again, from the moment the kernel refuses a request of its, in milliseconds.
+ */
+function pausesOf(shown: Page): number[] {
+  const pauses: number[] = [];
+  let refusedAt: number | undefined;
+  shown.on("request", (request) => {
+    if (request.url().endsWith(TAKING) && refusedAt !== undefined) {
+      pauses.push(Date.now() - refusedAt);
+    }
+  });
+  shown.on("response", (response) => {
+    if (response.url().endsWith(TAKING)) {
+      refusedAt = undefined;
+    } else if (response.status() === 401) {
+      refusedAt ??= Date.now();
+    }
+  });
+  return pauses;
+}
+
+/**
+ * How often each of `windows` takes the attempt again from now on, and how many
+ * milliseconds ago the last did.
+ */
+function takingsOf(windows: readonly Page[]) {
+  const takings = windows.map(() => 0);
+  let lastAt = Date.now();
+  for (const [index, shown] of windows.entries()) {
+    shown.on("request", (request) => {
+      if (request.url().endsWith(TAKING)) {
+        takings[index] = (takings[index] ?? 0) + 1;
+        lastAt = Date.now();
+      }
+    });
+  }
+  return { takings, quietFor: () => Date.now() - lastAt };
 }
 
 /** platform/candidate-interface#Page reloaded */
@@ -74,17 +137,7 @@ test("an answer refused in a tab whose duplicate took the attempt is saved there
 }) => {
   const examination = await publishedExamination("nothing");
   await startAttempt(page, examination);
-  const token = await page.evaluate(
-    (key) => sessionStorage.getItem(key),
-    ENTRY_TOKEN_KEY,
-  );
-  const duplicate = await context.newPage();
-  await duplicate.addInitScript(
-    ([key, kept]) => {
-      sessionStorage.setItem(key, kept);
-    },
-    [ENTRY_TOKEN_KEY, token ?? ""] as const,
-  );
+  const duplicate = await duplicateOf(page, context);
 
   for (const answer of ["One", "Two"]) {
     await duplicate.goto(PAGES);
@@ -105,6 +158,116 @@ test("an answer refused in a tab whose duplicate took the attempt is saved there
 
   await duplicate.goto(PAGES);
   await expect(duplicate.getByRole("radio", { name: "Two" })).toBeChecked();
+});
+
+/** platform/candidate-interface#Answer beside a duplicate that is shown */
+test("an answer beside a duplicate that has the attempt is saved, while the duplicate goes on waiting", async ({
+  page,
+  context,
+}) => {
+  const examination = await publishedExamination("nothing");
+  await startAttempt(page, examination);
+  const duplicate = await duplicateOf(page, context);
+  const refused: string[] = [];
+  duplicate.on("response", (response) => {
+    if (response.status() === 401) {
+      refused.push(new URL(response.url()).pathname);
+    }
+  });
+  const waiting = duplicate.waitForRequest((request) =>
+    request.url().includes("/state?"),
+  );
+  await duplicate.goto(PAGES);
+  await waiting;
+
+  await page.getByRole("radio", { name: "One" }).click();
+
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(refused).toEqual([]);
+});
+
+/** platform/candidate-interface#Three windows of an attempt, all shown */
+test("three windows of an attempt take it from each other a few times, and not for ever", async ({
+  page,
+  context,
+}) => {
+  const examination = await publishedExamination("nothing");
+  await startAttempt(page, examination);
+  const windows = [page];
+  for (let opened = 1; opened < 3; opened += 1) {
+    const duplicate = await duplicateOf(page, context);
+    await duplicate.goto(PAGES);
+    await expect(itemOf(duplicate)).toBeVisible();
+    windows.push(duplicate);
+  }
+  const { takings, quietFor } = takingsOf(windows);
+
+  await windows[2]?.locator('[part="next"]').click();
+
+  // Longer than the third pause.
+  await expect.poll(quietFor).toBeGreaterThan(3000);
+  expect(Math.max(...takings)).toBeLessThanOrEqual(3);
+});
+
+/** platform/candidate-interface#Attempt lost beside a duplicate while the candidate works */
+test("the window the candidate works in takes the attempt again without a pause, however often its duplicate takes it", async ({
+  page,
+  context,
+}) => {
+  const examination = await publishedExamination("nothing");
+  await startAttempt(page, examination);
+  const duplicate = await duplicateOf(page, context);
+  await duplicate.goto(PAGES);
+  await expect(itemOf(duplicate)).toBeVisible();
+  const pauses = pausesOf(page);
+
+  await expect(async () => {
+    // Back from the second question, and Next from the first.
+    await page.locator('[part="previous"], [part="next"]').first().click();
+    expect(pauses.length).toBeGreaterThanOrEqual(3);
+  }).toPass({ intervals: [1000] });
+
+  // The third loss in a row would bring a pause of a second at least.
+  expect(Math.max(...pauses)).toBeLessThan(1000);
+});
+
+/** platform/candidate-interface#Answer held beside a duplicate that is shown */
+test("two windows that both send an answer they hold pause before they take the attempt from each other, and it is saved in the end", async ({
+  page,
+  context,
+}) => {
+  const examination = await publishedExamination("nothing");
+  await startAttempt(page, examination);
+  let token: string | undefined;
+  await context.route(`**${TAKING}`, async (route) => {
+    const response = await route.fetch();
+    const access = (await response.json()) as AttemptAccess;
+    token = access.candidate_session_token;
+    await route.fulfill({ response });
+  });
+  // The kernel refuses a token that was replaced, and is not reached with the
+  // one in force.
+  const saves = "**/responses";
+  await context.route(saves, async (route) => {
+    const sent = await route.request().headerValue("authorization");
+    await (token === undefined || sent === `Bearer ${token}`
+      ? route.abort()
+      : route.continue());
+  });
+  await page.getByRole("radio", { name: "One" }).click();
+  const duplicate = await duplicateOf(page, context);
+  await duplicate.goto(PAGES);
+  await expect(duplicate.getByRole("radio", { name: "One" })).toBeChecked();
+  const windows = [pausesOf(page), pausesOf(duplicate)];
+
+  // The first loss brings no pause, and the next half a second at least.
+  for (const pauses of windows) {
+    await expect
+      .poll(() => Math.max(0, ...pauses), { timeout: 20_000 })
+      .toBeGreaterThan(400);
+  }
+  await context.unroute(saves);
+  await expect.poll(() => page.evaluate(storedSaves, {})).toEqual([]);
 });
 
 /** platform/candidate-interface#Attempt that the kernel refuses to open */

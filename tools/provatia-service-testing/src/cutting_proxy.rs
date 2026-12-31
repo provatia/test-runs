@@ -10,7 +10,7 @@ use crate::proxy::Proxy;
 /// A TCP proxy that forwards both ways and, once told to, loses the
 /// connection of a transaction at one of the writes the transaction makes.
 /// The transactions are those whose opening statement holds a text the test
-/// gives, so that no other work of the client is cut.
+/// gives, but for those it spares, so that no other work of the client is cut.
 ///
 /// It is dropped before the database it leads to, as [`crate::LocalServer`]
 /// is.
@@ -34,17 +34,21 @@ pub enum Cut {
 
 impl CuttingProxy {
     /// A proxy to the server of the database at `url`, which cuts the
-    /// transactions whose opening holds `opening`, and the URL of the
-    /// database through it, by which sqlx sends the text of each statement
-    /// each time.
+    /// transactions whose opening holds `opening`, but for one whose first
+    /// write holds `spared`, and the URL of the database through it, by which
+    /// sqlx sends the text of each statement each time.
     ///
     /// # Panics
     ///
     /// Panics when `url` names no host, or no local port is free.
-    pub async fn before(url: &str, opening: &'static str) -> (Self, String) {
+    pub async fn before(
+        url: &str,
+        opening: &'static str,
+        spared: Option<&'static str>,
+    ) -> (Self, String) {
         let cut = Arc::new(Mutex::new(None));
         let made = Arc::clone(&cut);
-        let accept = move |listener, target| accept(listener, target, opening, made);
+        let accept = move |listener, target| accept(listener, target, (opening, spared), made);
         let (proxy, through) = Proxy::before(url, accept).await;
         let through = format!("{through}?statement-cache-capacity=0");
         (Self { _proxy: proxy, cut }, through)
@@ -71,14 +75,14 @@ fn locked(cut: &Mutex<Option<Cut>>) -> MutexGuard<'_, Option<Cut>> {
 async fn accept(
     listener: TcpListener,
     target: (String, u16),
-    opening: &'static str,
+    transactions: (&'static str, Option<&'static str>),
     cut: Arc<Mutex<Option<Cut>>>,
 ) {
     while let Ok((client, _)) = listener.accept().await {
         let server = TcpStream::connect(&target)
             .await
             .expect("the proxy reaches its target");
-        tokio::spawn(forward(client, server, opening, Arc::clone(&cut)));
+        tokio::spawn(forward(client, server, transactions, Arc::clone(&cut)));
     }
 }
 
@@ -87,7 +91,7 @@ async fn accept(
 async fn forward(
     mut client: TcpStream,
     mut server: TcpStream,
-    opening: &str,
+    (opening, spared): (&str, Option<&str>),
     cut: Arc<Mutex<Option<Cut>>>,
 ) {
     let (mut sent, mut answered) = ([0; 8192], [0; 8192]);
@@ -98,6 +102,7 @@ async fn forward(
                 let Ok(read @ 1..) = read else { return };
                 let message = &sent[..read];
                 within |= holds(message, opening);
+                within &= !spared.is_some_and(|spared| holds(message, spared));
                 // PostgreSQL's simple query message begins with `Q`.
                 let query = message.starts_with(b"Q");
                 let commits = query && holds(message, "COMMIT");

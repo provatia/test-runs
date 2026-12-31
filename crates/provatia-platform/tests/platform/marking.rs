@@ -5,7 +5,7 @@
 use provatia_kernel_client::{AttemptId, QtiValue};
 use provatia_platform::access::Role;
 use provatia_platform::examinations::entries;
-use provatia_platform::id::{EntryId, MarkId, ResponseToMarkId, StaffMemberId};
+use provatia_platform::id::{EntryId, ExaminationId, MarkId, ResponseToMarkId, StaffMemberId};
 use provatia_platform::marking::marks::{self, Mark};
 use provatia_platform::marking::outcome_values::OutcomeValues;
 use provatia_platform::marking::{self, NewResponse, TakenFor, settlements};
@@ -269,6 +269,92 @@ async fn a_marker_is_counted_the_responses_that_they_have_not_marked() {
     assert_eq!(progress(&citra).await, counts([0, 3, 1, 0, 0]));
 }
 
+/// platform/marking#Last response marked
+/// platform/marking#Examination with responses left
+#[tokio::test]
+async fn an_examination_is_among_those_marked_from_the_last_response_left_to_its_release() {
+    let (instance, organization, older, entered) = published_entries(KERNEL, 2).await;
+    let ani = instance
+        .staff_session(organization, "ani@example.org", &[Role::Marker])
+        .await;
+    let budi = instance
+        .staff_session(organization, "budi@example.org", &[Role::Marker])
+        .await;
+    let marker = staff_member_id(&instance, "ani@example.org").await;
+    let newer = ExaminationId::generate();
+    let responses = essays(&instance, entered[0].0, 3, &[]).await;
+    // A second examination, with the second entry and the last response.
+    let set = async |statement: &'static str| {
+        sqlx::query(statement)
+            .bind(newer)
+            .bind(entered[1].0)
+            .bind(responses[2])
+            .execute(&instance.database.pool)
+            .await
+            .unwrap_or_else(|error| panic!("{statement}: {error}"));
+    };
+    set("WITH copied AS (
+             INSERT INTO examinations
+             SELECT (jsonb_populate_record(examination, jsonb_build_object(
+                 'examination_id', $1::uuid, 'delivery_id', 'dlv_newer'))).*
+             FROM examinations AS examination)
+         UPDATE entries
+         SET state = 'completed',
+             examination_id = CASE entry_id WHEN $2 THEN $1 ELSE examination_id END
+         WHERE $3::uuid IS NOT NULL")
+    .await;
+    set("UPDATE responses SET examination_id = $1, entry_id = $2 WHERE response_id = $3").await;
+    let listed = async |session, list: &str| {
+        let read = instance.read(&format!("/v1/{list}"), session).await;
+        let listed = read["data"].as_array().expect("the list").iter();
+        let ids: Vec<String> = listed
+            .map(|examination| {
+                examination["id"]
+                    .as_str()
+                    .expect("an identifier")
+                    .to_owned()
+            })
+            .collect();
+        (ids, read["next_cursor"].as_str().map(str::to_owned))
+    };
+    let both = async |session| {
+        let to_mark = listed(session, "examinations-to-mark").await.0;
+        (to_mark, listed(session, "examinations-marked").await.0)
+    };
+    let (older, newer) = (older.to_string(), newer.to_string());
+
+    give_marks(&instance, &marker, &responses[..1]).await;
+    set("UPDATE responses SET state = 'settled'
+         WHERE response_id IN (SELECT response_id FROM marks)
+           AND ($1::uuid, $2::uuid, $3::uuid) IS NOT NULL")
+    .await;
+    let with_responses_left = (both(&ani).await, both(&budi).await);
+    give_marks(&instance, &marker, &responses[1..]).await;
+    set("UPDATE responses SET state = 'settled' WHERE ($1::uuid, $2::uuid, $3::uuid) IS NOT NULL")
+        .await;
+    let once_marked = (both(&ani).await, both(&budi).await);
+    let (first, cursor) = listed(&ani, "examinations-marked?limit=1").await;
+    let next = cursor.expect("another page");
+    let (second, end) = listed(&ani, &format!("examinations-marked?limit=1&cursor={next}")).await;
+    // A release needs the results of a kernel, which this suite runs without.
+    set(
+        "UPDATE entries SET released_at = now(), released_by = 'assessment_platform'
+         WHERE entry_id <> $2 AND ($1::uuid, $3::uuid) IS NOT NULL",
+    )
+    .await;
+    let once_released = both(&ani).await;
+
+    let left = (vec![older.clone(), newer.clone()], Vec::new());
+    assert_eq!(with_responses_left, (left.clone(), left));
+    let nothing_left = (Vec::new(), vec![newer.clone(), older.clone()]);
+    assert_eq!(once_marked, (nothing_left, (Vec::new(), Vec::new())));
+    assert_eq!(
+        (first, second, end),
+        (vec![newer.clone()], vec![older], None)
+    );
+    assert_eq!(once_released, (Vec::new(), vec![newer]));
+}
+
 /// Has the marks of `marker` give `points` each.
 async fn worth(instance: &Instance, marker: &str, points: f64) {
     // A mark is given once a kernel, which this suite runs without, gives the item.
@@ -371,6 +457,41 @@ async fn the_markers_of_an_item_are_compared_by_their_means_and_what_they_return
             ],
         }] })
     );
+}
+
+/// platform/examinations#Examination whose responses are all marked
+#[tokio::test]
+async fn an_examination_says_that_it_is_marked_to_who_compares_its_markers() {
+    let (instance, organization, examination, entered) = published_entries(KERNEL, 1).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let coordinator = instance
+        .staff_session(organization, "eka@example.org", &[Role::Coordinator])
+        .await;
+    let marker = staff_member_id(&instance, "dewi@example.org").await;
+    let responses = essays(&instance, entered[0].0, 2, &["settled"; 2]).await;
+    let path = format!("/v1/examinations/{examination}");
+    let told = async || {
+        let read = instance.read(&path, &administrator).await;
+        [&read["responses_to_mark"], &read["marked"]].map(Clone::clone)
+    };
+
+    let before = told().await;
+    give_marks(&instance, &marker, &responses).await;
+    let after = told().await;
+    let of_coordinator = instance.read(&path, &coordinator).await;
+    let listed = instance.read("/v1/examinations", &administrator).await;
+    sqlx::query("UPDATE marks SET replaced_at = now()")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the marks let go");
+
+    assert_eq!(before, [json!(0), json!(false)]);
+    assert_eq!(after, [json!(0), json!(true)]);
+    assert_eq!(told().await, before);
+    assert_eq!(of_coordinator.get("marked"), None);
+    assert_eq!(listed["data"][0].get("marked"), None);
 }
 
 /// platform/marking#Marks that decided between two
