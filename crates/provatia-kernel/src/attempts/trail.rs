@@ -47,7 +47,8 @@ provatia_api::named_values! {
         /// A CAT engine's stage of the adaptive section `unit` arrived.
         AdaptiveStageReceived = "adaptive_stage_received",
         /// A call to the CAT engine of the adaptive section `unit` failed, or
-        /// brought a stage the section cannot take, and is to be sent again.
+        /// brought a stage the section cannot take. The kernel sends it again,
+        /// or, once it has failed for 10 minutes, ends the section.
         CatEngineFailure = "cat_engine_failure",
         /// A client terminated the attempt.
         Terminated = "terminated",

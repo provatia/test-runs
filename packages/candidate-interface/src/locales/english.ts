@@ -155,6 +155,7 @@ export const ENGLISH = {
     timeElapsed: "Your time is up.",
     terminated: "Your examination was ended for you.",
     over: "The examination is over.",
+    moved: "You were moved to another examination.",
     /** The heading `end` where every answer is saved. */
     allSaved: (end: string) => `${end} All your answers are saved.`,
     /** Said when an answer may not have arrived before the end. */

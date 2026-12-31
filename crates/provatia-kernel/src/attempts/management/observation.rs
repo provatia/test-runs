@@ -130,8 +130,8 @@ pub(crate) struct AttemptSummary {
     cat_engine_failed_at: Option<OffsetDateTime>,
     /// Since when nothing has been heard of its candidate, while it is in
     /// progress and that is more than 90 seconds: a page that is connected
-    /// sends a request at least once in 55. It ends within 20 seconds of the
-    /// candidate's next request.
+    /// sends a request at least once a minute. It ends within 20 seconds of
+    /// the candidate's next request.
     #[serde(
         with = "time::serde::rfc3339::option",
         skip_serializing_if = "Option::is_none"

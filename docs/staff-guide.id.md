@@ -837,7 +837,7 @@ Beberapa soal hasil impor tetap memakai skor lama, begitu juga [yang dihitung me
 |---|---|---|
 | Memberi petunjuk di antara percobaan | Peserta yang mencoba lebih dari sekali, karena hanya jawaban terakhir yang disimpan | Tidak memberi petunjuk di antara percobaan, dan menilai semua peserta dari jawaban terakhirnya |
 | Menampilkan angka yang berbeda bagi tiap peserta | Peserta yang akan melihat angka lain dengan versi itu | Menampilkan angka yang sama, dan hanya memperbaiki penskorannya |
-| Punya jawaban yang tidak dapat dibaca saat ujian berakhir | Peserta itu, yang belum punya skor untuk soal tersebut | Tidak ada. Tekan **Perbaiki …**, lalu **Semua dapat poinnya** |
+| Punya jawaban yang tidak dapat dibaca saat ujian berakhir | Peserta itu, yang belum punya skor untuk soal tersebut | Tidak ada. Tekan **Perbaiki …**, lalu **Semua dapat poinnya**. Ini tidak bisa untuk soal impor yang menjumlahkan poin dari penilai dengan poin dari pilihan jawaban, atau yang poinnya diberikan oleh tesnya sendiri: hasilnya tetap tanpa skor, dan pesertanya perlu mengikuti ujian lain |
 
 #### Bila skornya dari mesin CAT
 

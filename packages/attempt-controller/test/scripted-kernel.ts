@@ -747,6 +747,22 @@ export class ScriptedKernel {
     this.terminate();
   }
 
+  /**
+   * Puts the attempt back as it was at its start, as from a backup, with its
+   * version moved on beyond any it told of: the waiting requests open report
+   * that.
+   */
+  goBack(): void {
+    for (const kept of this.#items.values()) {
+      kept.revision = 0;
+      for (const response of Object.keys(kept.responses) as ResponseId[]) {
+        kept.responses[response] = { base: null };
+      }
+    }
+    this.#version += 1_000_000;
+    this.move(FIRST_ITEM, "started");
+  }
+
   /** The responses the stand-in recorded for the first item. */
   get recorded(): Record<ResponseId, QtiValue> {
     return { ...this.#kept(FIRST_ITEM).responses };

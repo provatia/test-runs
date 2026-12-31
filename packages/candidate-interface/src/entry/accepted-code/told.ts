@@ -9,6 +9,7 @@ import { ATTEMPT_STRINGS } from "../../locales/attempt.ts";
 import type { Language } from "../../locales/locale.ts";
 import { SCORE_STRINGS } from "../../locales/score.ts";
 import { rangeOf } from "../../page/outcome-value.ts";
+import { platformNow } from "../platform-clock.ts";
 import { type EndView, entryOf, type ViewOf } from "../views.ts";
 import { shownHour, shownSoon } from "./turn.ts";
 
@@ -39,9 +40,9 @@ export function shownTime(
   return `${time} ${timeZoneName(language)}`;
 }
 
-/** Whether `instant` lies ahead, by the clock of the device. */
+/** Whether `instant` lies ahead, by the clock of the assessment platform. */
 function isAhead(instant: string): boolean {
-  return Date.parse(instant) > Date.now();
+  return Date.parse(instant) > platformNow();
 }
 
 /** The least values of `outcomes`, such as "Score 60 of 100 and Mathematics 6 of 10". */
@@ -165,7 +166,6 @@ export function whatFollows(
   const words = ATTEMPT_STRINGS[language];
   const read = entry?.candidates_read;
   const known = entryOf(entry);
-  const isClosed = known?.examination_state === "closed";
   const closes = closing(known, language);
   const withSolutions = read === "score_responses_and_solutions";
   const made =
@@ -174,11 +174,13 @@ export function whatFollows(
       : known.attempts +
         (known.state === "completed" || known.attempt_open ? 0 : 1);
   const left =
-    known === undefined || isClosed || end === "terminated" || end === "over"
+    known === undefined ||
+    known.admission_closed ||
+    end === "terminated" ||
+    end === "over" ||
+    !isAhead(known.closes_at)
       ? 0
-      : isAhead(known.closes_at)
-        ? known.attempt_limit - made
-        : 0;
+      : known.attempt_limit - made;
   return [
     ...(chosen === "cancelled"
       ? []

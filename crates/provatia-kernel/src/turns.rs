@@ -1,9 +1,9 @@
 //! The turns by which an instance works on one package at a time, and on one
-//! document sent alone, and the room it has for the bodies of those that wait,
-//! for the files and assets that arrive, for the files it sends CAT engines,
-//! and for the tests it reads, so that each takes a stated memory however many
-//! requests carry or need it. A request that waits too long for either is
-//! refused, since its client may have left it waiting.
+//! document sent alone or described, and the room it has for the bodies of
+//! those that wait, for the files and assets that arrive, for the files it
+//! sends CAT engines, and for the tests it reads, so that each takes a stated
+//! memory however many requests carry or need it. A request that waits too long
+//! for either is refused, since its client may have left it waiting.
 
 use std::sync::Arc;
 use std::time::Duration;

@@ -124,10 +124,7 @@ class ProvatiaCandidate extends LitElement {
   /** The page shown. */
   declare view: View;
 
-  /**
-   * The locale of the interface strings, chosen anew with each entry, from
-   * when the first has loaded; nothing is shown before.
-   */
+  /** The locale of the page shown. Until the first has loaded, none is. */
   #locale!: Locale<FirstStrings>;
 
   /** The language of the page last asked for. */
@@ -438,7 +435,6 @@ class ProvatiaCandidate extends LitElement {
       .join(" ");
   }
 
-  /** The title of the page shown. */
   #title(): string {
     const { strings } = this.#locale;
     const { view } = this;
@@ -448,7 +444,6 @@ class ProvatiaCandidate extends LitElement {
       : strings[view.page === "reading" ? "entry" : view.page].title;
   }
 
-  /** The page shown. */
   #page() {
     const { strings } = this.#locale;
     const { view } = this;

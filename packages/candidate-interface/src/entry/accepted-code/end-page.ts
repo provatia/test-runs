@@ -24,6 +24,7 @@ import {
   shownTime,
   whatFollows,
 } from "./told.ts";
+import { toldMove } from "./turn.ts";
 
 /** The styles of the choice, whose confirmation floats over the page. */
 export const END_STYLES = [
@@ -130,7 +131,7 @@ function endContent(
   lost: readonly string[],
 ): TemplateResult {
   const { language, strings } = locale;
-  const { end, allSaved, choice, chosen } = view;
+  const { end, allSaved, choice, chosen, movedTo } = view;
   const words = strings.end;
   const heading =
     end === undefined
@@ -176,9 +177,11 @@ function endContent(
       ${
         isAwaited
           ? html`<p class="beside late">${strings.reading}</p>`
-          : choice === undefined
-            ? whatFollows(view, language).map(paragraph)
-            : nothing
+          : movedTo !== undefined
+            ? html`<p>${toldMove(movedTo.title, movedTo.opens_at, locale)}</p>`
+            : choice === undefined
+              ? whatFollows(view, language).map(paragraph)
+              : nothing
       }
     </div>
     ${mayChoose ? choiceOf(strings.choice, until, actions.onChoose) : nothing}

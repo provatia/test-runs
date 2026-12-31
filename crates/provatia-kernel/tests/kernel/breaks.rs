@@ -491,6 +491,11 @@ async fn a_break_ends_at_its_limit_while_nobody_asks_and_no_further_one_starts()
         "{passed} s of the test passed, not those since the limit"
     );
     assert!(resumed["version"].as_i64() > on_break["version"].as_i64());
+    assert_eq!(
+        (&on_break["position_change"], &resumed["position_change"]),
+        (&json!("started"), &json!("started")),
+        "the end of a break changes no position"
+    );
     // The return the candidate sends as the limit is reached changes nothing.
     assert_eq!(
         accepted(&attempt.return_from("break-1").await)["version"],

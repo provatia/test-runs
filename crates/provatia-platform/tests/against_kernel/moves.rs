@@ -83,8 +83,6 @@ async fn record_of(published: &Published, examination: &str, entry: &str) -> Vec
 /// platform/entries#Moving an entry to another examination
 /// platform/invigilation#Entry moved to a make-up examination
 /// platform/entries#Entry moved to a make-up examination
-/// platform/entries#Entry moved twice
-/// platform/admission#Code of a moved entry
 #[tokio::test]
 async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_completed_with_no_termination()
  {
@@ -103,12 +101,12 @@ async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_complete
     .await;
 
     assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
-    let told: Value = published
+    let ended: Value = published
         .as_candidate(Method::GET, "/v1/entry", &token)
         .await
         .json();
-    assert_eq!(told["ended"], "completed");
-    assert_eq!(told["attempt_end"], "delivery_ended");
+    assert_eq!(ended["ended"], "completed");
+    assert_eq!(ended["attempt_end"], "delivery_ended");
     let moved: Value = moved.json();
     assert_eq!(moved["withdrawn"]["state"], "withdrawn");
     assert_eq!(moved["added"]["attempt_count"], 0);
@@ -140,11 +138,22 @@ async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_complete
             "{happenings:?}"
         );
     }
-    let (_, code) = published
-        .codes
-        .iter()
-        .find(|(listed, _)| listed.to_string() == entry)
-        .expect("the code");
+}
+
+/// platform/entries#Entry moved twice
+/// platform/admission#Code of a moved entry
+/// platform/admission#Moved during the attempt
+#[tokio::test]
+async fn a_moved_candidate_is_told_where_they_go_on_and_is_moved_no_second_time() {
+    let published = Published::with_entries(1).await;
+    let (entry, code) = &published.codes[0];
+    let token = published.started(*entry).await;
+    let make_up = make_up(&published).await;
+    let entry = entry.to_string();
+    let session = &published.session;
+    let moved = move_entry(&published, session, (&entry, &make_up), "Ill").await;
+    let moved = moved.json_with(StatusCode::OK);
+    let added = moved["added"]["id"].as_str().expect("the entry added");
     let administrator = published
         .staff_session("wati@example.org", &[Role::Administrator])
         .await;
@@ -166,13 +175,19 @@ async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_complete
             .await;
         assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
     }
-    let entered = published.instance.enter(&code).await;
+    let entered = published.instance.enter(code).await;
     assert_eq!(entered.status(), StatusCode::CONFLICT, "{}", entered.text());
     let refused: Value = entered.json();
     assert_eq!(refused["code"], "entry_moved");
     assert_eq!(refused["examination_title"], "TKA susulan");
     assert_eq!(refused["opens_at"], opens_at);
     assert!(!entered.text().contains(code.as_str()));
+    let there = json!({ "title": "TKA susulan", "opens_at": opens_at });
+    let told: Value = published
+        .as_candidate(Method::GET, "/v1/entry", &token)
+        .await
+        .json();
+    assert_eq!(told["moved_to"], there);
     let reinstated = published
         .act(&format!("entries/{entry}/reinstatement"))
         .await;

@@ -24,6 +24,8 @@ import {
   type RequestOptions,
 } from "@provatia/platform-client";
 
+import { fetchWithTime } from "./platform-clock.ts";
+
 /** The longest wait the assessment platform holds a request. */
 const WAIT_SECONDS = 55;
 
@@ -38,10 +40,10 @@ async function ofCandidate(options: RequestOptions): Promise<RequestOptions> {
     timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
     ...options,
     headers: await safeExamBrowserHeaders(),
+    fetch: fetchWithTime,
   };
 }
 
-/** The answer of the assessment platform to `method` on `path`. */
 async function request<Value>(
   method: "GET" | "POST",
   path: string,

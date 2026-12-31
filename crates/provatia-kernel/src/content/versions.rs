@@ -131,7 +131,7 @@ pub(super) struct LocatedVersion {
     /// The memory that the document takes once read, in bytes.
     #[sqlx(try_from = "i64")]
     pub(super) memory: u64,
-    /// The document as submitted.
+    /// The document as stored.
     pub(super) document: String,
 }
 
@@ -208,7 +208,8 @@ pub(super) struct NewVersion<'d> {
     pub(super) item: Option<ItemSummary>,
     /// Who, other than processing, scores an outcome the document declares.
     pub(super) scorers: Vec<&'static str>,
-    /// The document as submitted.
+    /// The document as submitted, but for the rules of a template of its
+    /// package, which stand in the place of the reference to it.
     pub(super) document: &'d str,
     /// What the document takes.
     pub(super) measure: Measure,

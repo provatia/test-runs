@@ -501,6 +501,10 @@ While the attempt is open, the attempt controller SHALL keep a waiting request f
 - **WHEN** a client suspends the attempt
 - **THEN** the attempt controller exposes the attempt as suspended without any action by the candidate
 
+#### Scenario: Attempt put back while its page is open
+- **WHEN** a candidate has answered the second question, and the kernel goes back to a backup made at the first, the version of the attempt moved on
+- **THEN** the attempt controller exposes the first question, and after the next move the second, without the answer
+
 #### Scenario: End of a suspension that is lost on its way
 - **WHEN** a client suspends the attempt and resumes it, and the waiting request sent in between gets no answer
 - **THEN** the attempt controller exposes the attempt as in progress at most 32 seconds after the client resumed it

@@ -53,7 +53,8 @@ impl TestSession {
                 .as_ref()
                 .zip(self.place_at(content, position));
             item.is_some_and(|(item, place)| {
-                item.lacks_responses() || !item.unsettled_outcomes(&place.item).is_empty()
+                item.lacks_responses(&place.item)
+                    || !item.unsettled_outcomes(&place.item).is_empty()
             })
         });
         if self.outcome_processing_stopped || awaiting.is_empty() && !awaits_item {

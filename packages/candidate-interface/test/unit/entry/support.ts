@@ -45,6 +45,12 @@ export const EXPIRED = { ...ASKING, refusal: { reason: "expired" } } as const;
 /** What an entry token reads that another browser's replaced. */
 export const REPLACED: EndedEntryToken = { ...REFUSED, ended: "replaced" };
 
+/** Where an entry was moved to, as its entry token says once it has ended. */
+export const MOVED_TO = {
+  title: "TKA susulan",
+  opens_at: "2027-04-02T00:30:00Z",
+} as const;
+
 /** The entry page while an access code is checked. */
 export const CHECKING = { ...ASKING, isEntering: true };
 

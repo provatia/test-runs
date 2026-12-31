@@ -216,7 +216,7 @@ Attempts are counted in the delivery, through whichever link they were launched.
 | 401 | The browser does not hold the state, no login waits for it, or the ID token is not valid. The page says no more; the log says why |
 | 403 | The learning platform is not registered, the learner is anonymous, or a learner opens the picker |
 | 404 | The link is bound to no delivery, names a choice of the picker that the tool does not hold, or leads to a delivery that the kernel does not hold; or a learner chose more than 10 minutes after the launch |
-| 409 | The launch would start an attempt in a delivery that is closed |
+| 409 | The launch would start an attempt in a delivery that is closed, or of a test whose every part is one that candidates choose, which no launch does |
 | 500 | The tool failed otherwise. The log says why |
 | 502 | The learning platform's key set, or the kernel, cannot be reached, or the kernel stays overloaded for 30 s, and launching again may succeed; or the kernel refuses the registration's API credential, or its tenant is suspended, and the page says to tell the administrator |
 | 503 | 100,000 logins of the learning platform wait, or the tool's database does not answer. Launching again may succeed |

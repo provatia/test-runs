@@ -237,8 +237,8 @@ impl Client {
         self.send(request.query(&[("version", version)])).await
     }
 
-    /// Version `version` of `content`, its document byte for byte as it was
-    /// submitted, to pass on. Needs the scope `content:read`.
+    /// Version `version` of `content`, its document as the kernel stores it, to
+    /// pass on. Needs the scope `content:read`.
     pub async fn get_content_version<I: ContentIdentifier>(
         &self,
         content: &I,
@@ -250,8 +250,8 @@ impl Client {
     }
 
     /// The document of version `version` of `content`, or `None` when it is
-    /// longer than the 2 MiB the kernel takes of one alone, as one that came
-    /// in a package may be. Needs the scope `content:read`.
+    /// longer than 2 MiB, the longest the kernel takes. Needs the scope
+    /// `content:read`.
     pub async fn read_content_version<I: ContentIdentifier>(
         &self,
         content: &I,
@@ -291,8 +291,8 @@ impl Client {
     }
 
     /// The content package of `content`: a test version, with what it
-    /// pins, or a set of item versions, with the stimuli they refer to, each
-    /// document byte for byte as stored. Needs the scope `content:read`.
+    /// pins, or a set of item versions, with the stimuli they refer to.
+    /// Needs the scope `content:read`.
     pub async fn export_package(&self, content: &ExportContent) -> Result<Download, RequestError> {
         let request = self.http.downloads.post(self.url(&["exports"]));
         self.download(request.json(content)).await

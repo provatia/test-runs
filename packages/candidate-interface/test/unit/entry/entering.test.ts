@@ -1,10 +1,11 @@
 /** An access code entered, and the entry token the tab keeps for it. */
 import type { Entered } from "@provatia/platform-client";
 import { timeZoneName } from "@provatia/player-components/time-zone";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 
 import { shownSoon, shownWait } from "../../../src/entry/accepted-code/turn.ts";
 import { enter } from "../../../src/entry/api.ts";
+import { platformNow } from "../../../src/entry/platform-clock.ts";
 import { ENGLISH } from "../../../src/locales/first/english.ts";
 import { INDONESIAN } from "../../../src/locales/first/indonesian.ts";
 import {
@@ -21,6 +22,8 @@ import {
   useFlowTimers,
   WAITING,
 } from "./support.ts";
+
+vi.mock("../../../src/entry/platform-clock.ts", { spy: true });
 
 useFlowTimers();
 
@@ -220,6 +223,29 @@ test("a page shown again before the opening time it told asks for it anew, and k
   vi.setSystemTime("2027-01-11T09:00:00Z");
   await showAgain();
   expect(endpoints.enter).toHaveBeenCalledTimes(3);
+});
+
+/** platform/candidate-interface#Device whose clock is wrong */
+test("a page on a device whose clock is past the opening time asks for it anew until it has come by the platform's", async () => {
+  vi.setSystemTime("2027-01-11T10:30:00Z");
+  const now = vi.mocked(platformNow);
+  onTestFinished(() => {
+    now.mockReset();
+  });
+  now.mockReturnValue(Date.parse("2027-01-11T07:30:00Z"));
+  const { flow, endpoints, schedule } = tab();
+  endpoints.enter.mockResolvedValue(
+    refused(409, "examination_not_open", { opens_at: "2027-01-11T08:00:00Z" }),
+  );
+  await flow.enter("7K3M-9QX2-T4HW");
+  await settle();
+  schedule.mock.lastCall?.[1]();
+  await settle();
+  expect(endpoints.enter).toHaveBeenCalledTimes(2);
+  now.mockReturnValue(Date.parse("2027-01-11T08:00:00Z"));
+  schedule.mock.lastCall?.[1]();
+  await settle();
+  expect(endpoints.enter).toHaveBeenCalledTimes(2);
 });
 
 /** platform/candidate-interface#Entry that is not answered */

@@ -353,8 +353,8 @@ async fn open_attempt(
 /// Stores the attempt `id` of `delivery`, which must be open, as
 /// `credential`'s `request` asks: its record holding the test-level part of
 /// a new test session, whose context `request` gives with the test's QTI
-/// identifier and whose maximum time limits `additional_time`, that of the
-/// request's PNP document, adjusts; and its plan holding each item's
+/// identifier and whose maximum times `granted`, what its PNP document grants,
+/// and its `additional_seconds` extend; and its plan holding each item's
 /// instance part.
 async fn insert(
     transaction: &mut Transaction,

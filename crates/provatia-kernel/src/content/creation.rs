@@ -44,9 +44,10 @@ use crate::turns::Turns;
 /// its body is read.
 const MAX_HELD_DOCUMENT_BYTES: usize = 8 * MAX_DOCUMENT_BYTES;
 
-/// The turns of the documents and stylesheets sent alone that an instance
-/// reads, of which it holds what it reads of one at a time, and at most
-/// [`MAX_HELD_DOCUMENT_BYTES`] of the documents that wait.
+/// The turns of the documents that are sent alone or described, and of the
+/// stylesheets sent alone, that an instance reads, of which it holds what it
+/// reads of one at a time, and at most [`MAX_HELD_DOCUMENT_BYTES`] of the
+/// documents that wait.
 #[derive(Debug, Clone)]
 pub(crate) struct DocumentTurns(pub(super) Turns);
 

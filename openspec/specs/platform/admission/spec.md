@@ -489,8 +489,12 @@ The assessment platform SHALL refuse the access code of a withdrawn entry that w
 - **THEN** the assessment platform refuses with `entry_withdrawn`, and gives neither the result, the reason, nor who withdrew the entry
 
 ### Requirement: Code of a moved entry
-The assessment platform SHALL refuse the access code of an entry moved to another examination, while its reinstatement would be refused for that (`specs/platform/entries` "Reinstating an entry"), with the code `entry_moved`, the title of the examination its candidate is now entered in, the `opens_at` of the entry there, and not its access code, changing nothing.
+The assessment platform SHALL refuse the access code of an entry moved to another examination, while its reinstatement would be refused for that (`specs/platform/entries` "Reinstating an entry"), with the code `entry_moved`, the title of the examination its candidate is now entered in, the `opens_at` of the entry there, and not its access code, changing nothing. An entry token that ended SHALL read that title and `opens_at` too, as long as the code is so refused.
 
 #### Scenario: Code of a moved entry
 - **WHEN** a candidate enters the access code of an entry moved to the make-up examination "TKA susulan", which opens at 2027-04-02T00:30:00Z
 - **THEN** the assessment platform refuses with `entry_moved`, "TKA susulan", and 2027-04-02T00:30:00Z, and no access code
+
+#### Scenario: Moved during the attempt
+- **WHEN** an entry whose attempt is open is moved to that examination, and the page of the attempt asks for the entry
+- **THEN** the answer says that the entry token ended as the attempt was completed, and gives "TKA susulan" and 2027-04-02T00:30:00Z

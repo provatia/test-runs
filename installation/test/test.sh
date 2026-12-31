@@ -38,8 +38,9 @@ export PROVATIA_POSTGRES_PORT PROVATIA_KERNEL_PORT PROVATIA_LTI_PORT PROVATIA_PL
   PROVATIA_HTTP_PORT
 # The settings of the installation as its proxy publishes it, and of the same
 # one on the host's network, for browsers and a learning platform that do not
-# know the proxy's certificate. Each step uses the one before it.
-proxied=$work/proxied
+# know the proxy's certificate. Each step uses the one before it. An operator
+# may name a directory with spaces.
+proxied="$work/behind the proxy"
 shared=$work/shared
 export PROVATIA_INSTALLATION_DIRECTORY=$proxied
 kernel=http://127.0.0.1:$PROVATIA_KERNEL_PORT
@@ -565,7 +566,8 @@ kill_tree() {
 
 # While candidates start their examination, one command backs the
 # installation up. Another restores it once everything it held is deleted, its
-# certificate too, and not before, and each candidate goes on. With a copy of
+# certificate too, and not before, and each candidate goes on, one of them on a
+# page that was open all the time. With a copy of
 # the certificate, it asks no authority for another, and it finds the
 # services, though no name leads to this machine. Until the operator has
 # confirmed, no service is there but PostgreSQL, no closed examination and no
@@ -591,14 +593,14 @@ restore_backup() {
   bounded "$COMMAND_TIMEOUT_SECONDS" installation stop lti-tool </dev/null
   ask_database postgres "DROP DATABASE provatia_lti" >/dev/null
   ask_database postgres "DROP ROLE provatia_lti_registration, provatia_lti_directory, provatia_lti" >/dev/null
+  pnpm --silent --filter "@provatia/attempt-controller..." build >/dev/null
   node installation/test/examination-candidates.ts "$platform" start <"$work/access-codes" >"$work/started" &
   candidates_pid=$!
   wait_for 60 test -s "$work/started"
   bounded "$BLOCK_TIMEOUT_SECONDS" operate backup "$work/backups" </dev/null
   kill -TERM "$candidates_pid"
-  wait "$candidates_pid" || fail "a candidate did not start while the installation was backed up"
-  candidates_pid=
-  tail -n 1 "$work/started"
+  wait_for 60 grep --quiet "the page has gone on" "$work/started"
+  tail -n 2 "$work/started"
   backup=$(echo "$work/backups"/*)
   [ -n "$(find "$backup" -prune -perm 700)" ] || fail "others than who backs up can open the backup"
   refuses "This installation holds the organisations Example School" restore "$backup" </dev/null
@@ -646,6 +648,9 @@ restore_backup() {
   wait "$restoring" || fail "the backup was not restored: $(<"$work/restoration")"
   cat "$work/restoration"
   share_network
+  wait_for 60 grep --quiet "the page has followed the attempt back" "$work/started"
+  wait "$candidates_pid"
+  candidates_pid=
   wait_for 60 probe --fail "${platform}health/ready"
   bounded "$COMMAND_TIMEOUT_SECONDS" node installation/test/examination-candidates.ts "$platform" finish \
     <"$work/access-codes"
@@ -897,8 +902,8 @@ find_faults() {
   ask_database provatia "SET session_replication_role = replica; INSERT INTO attempt_deadlines
     VALUES ('$nobody', '$nobody', now() - interval '4 minutes', now() + interval '1 hour')" >/dev/null
   ask_database provatia_lti "SET session_replication_role = replica; INSERT INTO pending_scores
-    (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at, claimed_until)
-    VALUES (0, '', '', '', '$nobody', now() - interval '2 hours', now() + interval '1 hour')" >/dev/null
+    (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at, queued_at, claimed_until)
+    VALUES (0, '', '', '', '$nobody', now(), now() - interval '2 hours', now() + interval '1 hour')" >/dev/null
   bounded "$COMMAND_TIMEOUT_SECONDS" installation stop platform </dev/null
   PATH=$work/unwell:$PATH fails "exams.$domain does not answer" check
   for fault in "no backup from the last 26 hours" "The nightly backup" "/srv is full to 91%" "No time server" \

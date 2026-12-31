@@ -87,12 +87,12 @@ pub(crate) struct EngineAccess {
 ///
 /// # Errors
 ///
-/// Refuses an engine reference that is not a URL
-/// (`content_not_deliverable`); an engine or token endpoint whose address is
-/// refused (`cat_engine_refused`); a section an engine did not create or
-/// report (`cat_engine_failed`); one whose item pool on its engine differs
-/// (`item_pool_mismatch`); and one whose files the object store does not
-/// give, or find no room in the instance (`temporarily_unavailable`).
+/// Refuses an engine reference that is not a URL, and metadata that is no JSON
+/// object (`content_not_deliverable`); an engine or token endpoint whose
+/// address is refused (`cat_engine_refused`); a section an engine did not
+/// create or report (`cat_engine_failed`); one whose item pool on its engine
+/// differs (`item_pool_mismatch`); and one whose files the object store does
+/// not give, or find no room in the instance (`temporarily_unavailable`).
 pub(crate) async fn create<'a>(
     engines: &CatEngines,
     (storage, creation): (&Storage, Creation<'_>),

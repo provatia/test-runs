@@ -5,11 +5,12 @@
 //!
 //! The counts, which span every tenant, are read by the instance that holds
 //! the lease on them, every [`GAUGES_READ_INTERVAL`], so that each is reported
-//! once for the installation, through functions that return counts and
+//! once for the installation, through functions that return counts, lags, and
 //! identifiers alone. They are read through connections apart from the pool of
 //! requests, so that a pool that requests exhaust leaves them readable. Each
-//! gauge is observable: an export carries the values last read, and no series
-//! of counts that were not read, of a tenant no longer lagging, or of an
+//! gauge is observable: an export carries the values last read, a lag of 0 for
+//! a tenant whose clients have read all, and no series of counts that were not
+//! read, of a tenant that is suspended or whose log nobody reads, or of an
 //! instance that no longer holds the lease.
 
 use std::sync::{Arc, Mutex, PoisonError};

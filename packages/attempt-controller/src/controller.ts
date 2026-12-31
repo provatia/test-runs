@@ -99,6 +99,8 @@ const OVERTAKEN: ReadonlySet<ProblemCode | undefined> = new Set([
 
 /** What the kernel has told of an item. */
 interface Recorded {
+  /** The version of the attempt as it last told of the item. */
+  readonly version: number;
   /** The latest revision known of its session. */
   readonly revision: number;
   /** The responses it had recorded, as it last told them. */
@@ -1123,7 +1125,9 @@ export class AttemptController {
               throw error;
             }
             this.#recorded.set(item, {
-              responses: this.#recorded.get(item)?.responses ?? {},
+              version: this.#version,
+              responses: {},
+              ...this.#recorded.get(item),
               revision: error.problem.current_revision,
               isOutdated: true,
             });
@@ -1146,9 +1150,9 @@ export class AttemptController {
    * the candidate has given here and that are not saved yet.
    */
   #learn(saved: SavedResponses): void {
-    const { item, revision, responses } = saved;
+    const { item, version, revision, responses } = saved;
     const before = this.#recorded.get(item)?.responses ?? {};
-    this.#recorded.set(item, { revision, responses });
+    this.#recorded.set(item, { version, revision, responses });
     const changed = (Object.keys(responses) as ResponseId[]).filter(
       (response) =>
         !isSame(before[response], responses[response]) &&
@@ -1395,20 +1399,25 @@ export class AttemptController {
    * Shows `view` as the item on screen, the responses not yet saved over
    * those the kernel recorded, unless it is out of date: the attempt has gone
    * on since to another item, or to none, as on a break, or the kernel has
-   * saved a response that the view lacks.
+   * saved a response that the view lacks. At a later version of the attempt a
+   * lower revision is no older: the kernel went back to a backup.
    */
   #present(view: ItemView): void {
     const { item } = view;
     const { item: shown, status, breaks } = this.#snapshot;
+    const told = this.#recorded.get(item);
     if (
       view.version < (shown?.version ?? 0) ||
-      view.revision < this.#revisionOf(item) ||
+      (told !== undefined &&
+        view.version <= told.version &&
+        view.revision < told.revision) ||
       (view.version < this.#version &&
         (status?.position === undefined || breaks?.state === "running"))
     ) {
       return;
     }
     this.#recorded.set(item, {
+      version: view.version,
       revision: view.revision,
       responses: view.responses,
     });

@@ -142,7 +142,7 @@ A few points more or less may be chance.
 | To | Press |
 |---|---|
 | See each question with your answer | **See my answers**, or **See the answers and explanations**, then **Back to the result** |
-| Get your score report, a PDF to print or to send | **Download the score report**. On the exam computer it may say to do so in your own browser |
+| Get your score report, a PDF to print or to send | **Download the score report**. On the examination computer it may say to do so in your own browser |
 | See the score board | **Open the score board**. It shows your entry number and scores, never your name |
 
 Where the examination issues score reports, yours is issued once your result is final. An examination ended for you has none.
@@ -184,4 +184,4 @@ For anyone shown a score report, such as a school or an employer.
 | **This examination is no longer open** | If you took it, your answers are saved. If not, speak to whoever gave you the code |
 | **Your examination was ended for you.** | Ask whoever gave you the code why |
 | "If this page does not open, load it again. …" | Load it again. If it says so once more, update your browser, or use another device |
-| A page did not load, or "Try again in a moment. If this lasts, check your network." | Wait a moment, then press **Try again**. If it goes on, check the network. Every answer already saved is kept |
+| A page did not load, or "Try again in a moment. If this lasts, check your network." | Wait a moment: a page of your examination goes on by itself once it can. If it does not, press **Try again**, and check the network. Every answer already saved is kept |

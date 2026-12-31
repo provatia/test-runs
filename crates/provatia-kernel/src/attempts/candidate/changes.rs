@@ -239,7 +239,7 @@ pub(super) fn responses_too_long() -> ApiError {
     )
 }
 
-/// The current revision of the item at `index`, if `revision` is it.
+/// Refuses `revision` unless it is the current one of the item at `index`.
 fn require_revision<P: Following>(
     attempt: &AttemptSession<P>,
     key: &ItemKey,

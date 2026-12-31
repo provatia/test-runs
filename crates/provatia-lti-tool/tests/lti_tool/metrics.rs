@@ -113,7 +113,7 @@ async fn launches_publications_requests_and_waiting_scores_are_exported() {
          INSERT INTO pending_scores
              (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at)
          SELECT registration_id, 'deployment-1', 'https://platform.example/lineitems/7/lineitem',
-                subject, attempt_id, now()
+                subject, attempt_id, now() - interval '2 days'
          FROM launched",
     )
     .execute(&tool.database.pool)
@@ -151,5 +151,6 @@ async fn launches_publications_requests_and_waiting_scores_are_exported() {
     until(async || exported(&collector, publications, outcome, "retried")).await;
     let requests = "http.server.request.duration";
     until(async || exported(&collector, requests, "http.route", "/launch")).await;
-    until(async || aged(&collector, |age| age > 0.0)).await;
+    // It waits since now, though its result is older.
+    until(async || aged(&collector, |age| age > 0.0 && age < 3600.0)).await;
 }
