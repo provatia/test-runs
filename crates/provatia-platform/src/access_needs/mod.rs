@@ -21,11 +21,13 @@ pub(crate) use requests::{UpdateAccessNeeds, changed, offered, read_change};
 
 provatia_api::named_values! {
     /// A support the player gives in an attempt of the platform, by the name
-    /// of its element in a PNP document.
+    /// of its element in a PNP document, or, of the two that `spoken` is, the
+    /// second by the name of its reading type.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub(crate) enum Need(
         "a support the player gives",
-        "A support the player gives a candidate, by the name of its element in a PNP document."
+        "A support the player gives a candidate, by the name of its element in a PNP document, and \
+         `screen-reader`, another reading type of `spoken`, by the name of that."
     ) {
         /// Text of another size.
         TextAppearance = "text-appearance",
@@ -37,6 +39,9 @@ provatia_api::named_values! {
         InvertDisplayPolarity = "invert-display-polarity",
         /// Reading aloud by the browser's speech.
         Spoken = "spoken",
+        /// The candidate's own screen reader, for which recordings that would
+        /// start by themselves wait until the candidate plays them.
+        ScreenReader = "screen-reader",
         /// A band over the line being read.
         LineReader = "line-reader",
         /// One column at every width.
@@ -61,14 +66,15 @@ provatia_api::named_values! {
 }
 
 impl Need {
-    /// Its name in a PNP document.
+    /// The name of its element in a PNP document, which holds one of the needs
+    /// that share a name.
     const fn support_name(self) -> SupportName {
         match self {
             Self::TextAppearance => SupportName::TextAppearance,
             Self::Magnification => SupportName::Magnification,
             Self::HighContrast => SupportName::Simple(SimpleSupport::HighContrast),
             Self::InvertDisplayPolarity => SupportName::InvertDisplayPolarity,
-            Self::Spoken => SupportName::Spoken,
+            Self::Spoken | Self::ScreenReader => SupportName::Spoken,
             Self::LineReader => SupportName::LineReader,
             Self::LayoutSingleColumn => SupportName::Simple(SimpleSupport::LayoutSingleColumn),
             Self::AnswerMasking => SupportName::Simple(SimpleSupport::AnswerMasking),
@@ -109,7 +115,7 @@ pub(crate) struct SupportNeed {
 
 impl SupportNeed {
     /// `support` without a setting.
-    const fn of(support: Need) -> Self {
+    pub(crate) const fn of(support: Need) -> Self {
         Self {
             support,
             font_size: None,
@@ -222,6 +228,18 @@ mod tests {
         }
     }
 
+    /// Every need with the setting it takes, `spoken` being that of the two
+    /// needs which share its element: the first eight on, the others offered.
+    fn all(spoken: Need) -> (Vec<SupportNeed>, Vec<SupportNeed>) {
+        let mut active: Vec<SupportNeed> = Need::ALL
+            .into_iter()
+            .filter(|need| need.support_name() != SupportName::Spoken || *need == spoken)
+            .map(with_setting)
+            .collect();
+        let offered = active.split_off(8);
+        (active, offered)
+    }
+
     #[test]
     fn every_need_is_read_as_it_was_written() {
         for time in [
@@ -230,18 +248,48 @@ mod tests {
             Some(MoreTime::Minutes { minutes: 15 }),
             Some(MoreTime::Unlimited),
         ] {
-            let all: Vec<SupportNeed> = Need::ALL.into_iter().map(with_setting).collect();
-            let (active, offered) = all.split_at(8);
+            let (active, offered) = all(Need::Spoken);
             let needs = AccessNeeds {
                 more_time: time,
                 breaks: true,
                 interface_languages: vec!["id".parse().expect("a language")],
-                active: active.to_vec(),
-                offered: offered.to_vec(),
+                active,
+                offered,
             };
             let written = needs.written_into(None).expect("a document");
             assert_eq!(read(&written), (needs, OtherNeeds::default()), "{written}");
         }
+    }
+
+    /// `platform/candidates#Screen reader in the place of reading aloud`
+    #[test]
+    fn a_screen_reader_and_reading_aloud_take_each_others_place() {
+        let given = |need: Need| {
+            let (active, offered) = all(need);
+            AccessNeeds {
+                active,
+                offered,
+                ..AccessNeeds::default()
+            }
+        };
+        let mut held = pnp("<spoken><reading-type/><speech-rate>120</speech-rate>\
+             <link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>\
+             <activate-at-initialization-set><spoken/></activate-at-initialization-set>");
+        assert_eq!(
+            read(&held).0.active,
+            [SupportNeed::of(Need::ScreenReader)],
+            "the default of the reading type"
+        );
+        for need in [Need::Spoken, Need::ScreenReader, Need::Spoken] {
+            held = given(need).written_into(Some(&held)).expect("a document");
+            assert_eq!(read(&held).0, given(need), "{held}");
+            assert_eq!(held.matches("<spoken>").count(), 1, "{held}");
+        }
+        // Named without its element, it has the default too.
+        let named = pnp("<activate-as-option-set><spoken/></activate-as-option-set>");
+        let (needs, others) = read(&named);
+        assert_eq!(needs.offered, [SupportNeed::of(Need::ScreenReader)]);
+        assert_eq!(others, OtherNeeds::default());
     }
 
     /// The sizes of the QTI 3 Best Practices and Implementation Guide, and
@@ -307,8 +355,8 @@ mod tests {
             more_time: Some(MoreTime::Unlimited),
             breaks: true,
             interface_languages: vec!["en".parse().expect("a language")],
-            active: Need::ALL.into_iter().map(with_setting).collect(),
-            offered: Vec::new(),
+            active: all(Need::ScreenReader).0,
+            offered: all(Need::ScreenReader).1,
         }
         .written_into(None);
         assert_eq!(AccessNeeds::default().written_into(every.as_deref()), None);
@@ -368,8 +416,7 @@ mod tests {
     fn a_support_the_player_does_nothing_with_is_no_need() {
         let (needs, others) = read(&pnp(
             "<magnification/><braille><delivery-mode>refreshable</delivery-mode></braille><keyword-emphasis/>\
-             <spoken><reading-type>screen-reader</reading-type><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>\
-             <activate-at-initialization-set><magnification/><spoken/><calculator-on-screen/></activate-at-initialization-set>",
+             <activate-at-initialization-set><magnification/><calculator-on-screen/></activate-at-initialization-set>",
         ));
         assert_eq!(needs, AccessNeeds::default());
         assert_eq!(
@@ -378,7 +425,6 @@ mod tests {
                 "magnification",
                 "braille",
                 "keyword-emphasis",
-                "spoken",
                 "calculator-on-screen"
             ]
         );

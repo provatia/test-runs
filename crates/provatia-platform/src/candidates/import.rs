@@ -4,16 +4,16 @@
 //! names separated by `;`: it creates and changes the records, and the groups
 //! they name, in one transaction (`specs/platform/candidates` "Import is
 //! atomic and bounded"), and gives a record another name only where the
-//! request asks for it.
+//! request asks for it, all on what a preview found, where it names that.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 
-use axum::Json;
 use axum::body::Body;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
+use provatia_api::{EntityTag, IfMatch, Tagged};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgConnection;
@@ -97,7 +97,7 @@ pub(crate) fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
             }
             imports::names(&groups)
                 .filter(|_| within == Ok(true))
-                .map(str::parse::<GroupName>)
+                .map(|name| name.parse::<GroupName>())
                 .collect::<Result<BTreeSet<_>, _>>()
                 .map_err(|error| fault(GROUPS, format!("names a group that {error}")))
         });
@@ -144,9 +144,7 @@ impl NamedGroups {
             return Err((MAX_MEMBERSHIPS, "memberships"));
         }
         for name in names() {
-            if !self.names.contains(name) {
-                self.names.insert(name.to_owned());
-            }
+            self.names.insert(name);
             if self.names.len() > MAX_GROUPS {
                 self.passed = true;
                 return Err((MAX_GROUPS, "groups"));
@@ -210,11 +208,18 @@ pub(crate) struct ImportedCandidateRecords {
                    column `groups` leaves each record in its groups. A row that names somebody else than the \
                    record of its reference is invalid, unless `replace_names` asks for the row's name. A row that \
                    is invalid leaves every record as it was. A repeat of the request finds each record as its row \
-                   gives it, and changes nothing.",
-    params(ImportQuery),
+                   gives it, and changes nothing. A file that was looked at with `preview` is taken as it was looked \
+                   at with the `ETag` of that answer as `If-Match`: it is refused whole where the record of a row was \
+                   created since, or has another name or, in a file with the column `groups`, other groups.",
+    params(
+        ImportQuery,
+        ("If-Match" = Option<String>, Header, nullable = false, description = "The `ETag` of the answer to the file with `preview`; without it, the file is taken whatever changed since"),
+    ),
     request_body(content = String, content_type = "text/csv", description = "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups` or `reference,name`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together"),
     responses(
-        (status = 200, description = "What the import did with the rows, or would do", body = ImportedCandidateRecords),
+        (status = 200, description = "What the import did with the rows, or would do", body = ImportedCandidateRecords, headers(
+            ("ETag" = String, description = "The entity tag of what the file found of the records of its rows, on which it is taken"),
+        )),
         (status = 400, description = "The query cannot be decoded, or the file cannot be received whole or is not UTF-8: `malformed_request`"),
         (status = 403, description = RECORD_NOT_ASSIGNED),
         (status = 413, description = "The file is longer than 2 MiB: `body_too_large`"),
@@ -227,10 +232,12 @@ pub(crate) async fn import(
     State(database): State<Database>,
     authenticated: Authenticated,
     query: Result<Query<ImportQuery>, QueryRejection>,
+    if_match: IfMatch,
     headers: HeaderMap,
     body: Body,
-) -> Result<Json<ImportedCandidateRecords>, ApiError> {
+) -> Result<Tagged<ImportedCandidateRecords>, ApiError> {
     let query = query?.0;
+    let if_match = if_match.given();
     let [is_preview, replaces_names] = imports::flags([
         ("preview", query.preview.as_deref()),
         ("replace_names", query.replace_names.as_deref()),
@@ -241,7 +248,15 @@ pub(crate) async fn import(
     let rows = imports::receive(&headers, body, read).await?;
     let access = Access::Scope(Scope::CandidatesWrite);
     let apply = async |transaction: &mut PgConnection| {
-        apply(transaction, (organization, actor), &rows, replaces_names).await
+        let read = if_match.as_ref();
+        apply(
+            transaction,
+            (organization, actor),
+            &rows,
+            replaces_names,
+            read,
+        )
+        .await
     };
     change_from_list(&database, organization, actor, access, is_preview, apply).await
 }
@@ -251,13 +266,15 @@ pub(crate) async fn import(
 /// these say any, and the names of the rows where `replaces_names`, creating
 /// those it does not hold; refuses each row that names somebody else
 /// otherwise, and `actor` a record it changes that their assignments do not
-/// cover.
+/// cover. Rows that would change something are taken on what `read` names, if
+/// it is given.
 async fn apply(
     transaction: &mut PgConnection,
     (organization, actor): (OrganizationId, Actor),
     rows: &[ImportRow],
     replaces_names: bool,
-) -> Result<Changed<Json<ImportedCandidateRecords>>, ApiError> {
+    read: Option<&IfMatch>,
+) -> Result<Changed<Tagged<ImportedCandidateRecords>>, ApiError> {
     let (groups, created_groups) = named_groups(transaction, organization, rows).await?;
     let references: Vec<&str> = rows.iter().map(|row| row.reference.as_str()).collect();
     let mut records = HashMap::new();
@@ -266,7 +283,14 @@ async fn apply(
         names.insert(record.id, record.name);
         records.insert(record.reference, record.id);
     }
-    let held: Vec<CandidateRecordId> = records.values().copied().collect();
+    let held = records.len();
+    let grouped: Vec<CandidateRecordId> = rows
+        .iter()
+        .filter(|row| row.groups.is_some())
+        .filter_map(|row| records.get(row.reference.as_str()).copied())
+        .collect();
+    let memberships = groups::list_memberships(transaction, &grouped).await?;
+    let tag = entity_tag(rows, &records, &names, &groups, &memberships);
     let other_names: Vec<(usize, &ImportRow, CandidateRecordId)> = (1..)
         .zip(rows)
         .filter_map(|(number, row)| {
@@ -279,6 +303,7 @@ async fn apply(
     // Before a fault or the answer tells of a name.
     require_records(transaction, actor, &records_renamed).await?;
     if !replaces_names && !other_names.is_empty() {
+        read.map_or(Ok(()), |read| read.check(&tag))?;
         let faults = other_names.iter().map(|(number, _, _)| RowFault {
             row: *number,
             column: Some(NAME),
@@ -310,23 +335,8 @@ async fn apply(
     super::update_names(transaction, &replacements).await?;
     let score_reports = score_reports::queue_records(transaction, &records_renamed).await?;
 
-    let grouped: Vec<CandidateRecordId> = rows
-        .iter()
-        .filter(|row| row.groups.is_some())
-        .map(|row| records[row.reference.as_str()])
-        .collect();
-    let wanted: HashSet<Member> = rows
-        .iter()
-        .flat_map(|row| {
-            let record = records[row.reference.as_str()];
-            row.groups.iter().flatten().map(move |name| (record, name))
-        })
-        .map(|(record, name)| Member {
-            group: groups[name.as_str()],
-            record,
-        })
-        .collect();
-    let (joined, left) = change_members(transaction, organization, &grouped, &wanted).await?;
+    let wanted = memberships_given(rows, &records, &groups);
+    let (joined, left) = change_members(transaction, organization, memberships, &wanted).await?;
     let regrouped: HashSet<CandidateRecordId> = (joined.iter().chain(&left))
         .map(|member| member.record)
         .filter(|record| names.contains_key(record))
@@ -335,11 +345,13 @@ async fn apply(
     require_records(transaction, actor, &regrouped).await?;
     let changed: HashSet<CandidateRecordId> =
         records_renamed.iter().chain(&regrouped).copied().collect();
+    let is_held = created.is_empty() && changed.is_empty();
+    read.map_or(Ok(()), |read| read.check_put(&tag, is_held))?;
     let imported = ImportedCandidateRecords {
         created: created.len(),
         changed: changed.len(),
         regrouped: regrouped.len(),
-        unchanged: held.len() - changed.len(),
+        unchanged: held - changed.len(),
         renamed: other_names
             .iter()
             .map(|(_, row, record)| RenamedCandidate {
@@ -359,22 +371,67 @@ async fn apply(
     let events = events_of(EventType::CandidateCreated, &created)
         .chain(events_of(EventType::CandidateChanged, &records_renamed))
         .collect();
-    Ok(Changed::of_each(Json(imported), trail, events))
+    let imported = Tagged::new(tag, imported);
+    Ok(Changed::of_each(imported, trail, events))
 }
 
-/// Makes `wanted` the memberships of the organisation `organization`, which
-/// `transaction` acts for, in which its candidate records `grouped` stand;
-/// returns those added and those ended.
+/// The tag of what each of `rows` finds: nothing where `records` has not its
+/// reference, else the record's name of `names`, and each group it stands in
+/// by `memberships`, with the name by which the file gives the group in
+/// `groups`, so that one renamed since is another.
+fn entity_tag(
+    rows: &[ImportRow],
+    records: &HashMap<String, CandidateRecordId>,
+    names: &HashMap<CandidateRecordId, String>,
+    groups: &HashMap<String, GroupId>,
+    memberships: &[Member],
+) -> EntityTag {
+    let given: HashMap<GroupId, &String> =
+        groups.iter().map(|(name, group)| (*group, name)).collect();
+    let mut held: HashMap<CandidateRecordId, BTreeMap<GroupId, Option<&String>>> = HashMap::new();
+    for Member { group, record } in memberships {
+        let name = given.get(group).copied();
+        held.entry(*record).or_default().insert(*group, name);
+    }
+    let found: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            let record = records.get(row.reference.as_str())?;
+            Some((&names[record], held.get(record)))
+        })
+        .collect();
+    EntityTag::of_value(&found)
+}
+
+/// The memberships that `rows` give their candidate records, of `records`, in
+/// `groups`.
+fn memberships_given(
+    rows: &[ImportRow],
+    records: &HashMap<String, CandidateRecordId>,
+    groups: &HashMap<String, GroupId>,
+) -> HashSet<Member> {
+    rows.iter()
+        .flat_map(|row| {
+            let record = records[row.reference.as_str()];
+            row.groups.iter().flatten().map(move |name| (record, name))
+        })
+        .map(|(record, name)| Member {
+            group: groups[name.as_str()],
+            record,
+        })
+        .collect()
+}
+
+/// Makes `wanted` of `current`, memberships of the organisation
+/// `organization`, which `transaction` acts for; returns those added and those
+/// ended.
 async fn change_members(
     transaction: &mut PgConnection,
     organization: OrganizationId,
-    grouped: &[CandidateRecordId],
+    current: Vec<Member>,
     wanted: &HashSet<Member>,
 ) -> Result<(Vec<Member>, Vec<Member>), sqlx::Error> {
-    let current: HashSet<Member> = groups::list_memberships(transaction, grouped)
-        .await?
-        .into_iter()
-        .collect();
+    let current: HashSet<Member> = current.into_iter().collect();
     let missing: Vec<Member> = wanted.difference(&current).copied().collect();
     let surplus: Vec<Member> = current.difference(wanted).copied().collect();
     let joined = groups::insert_members(transaction, organization, &missing).await?;
