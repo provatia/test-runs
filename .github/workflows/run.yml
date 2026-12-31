@@ -1,0 +1,88 @@
+# Runs the command of .github/run/command on each of its shards. The snapshot
+# before this one is the state it runs in, so that no check meets these files.
+name: Run
+
+on:
+  push:
+    branches: ["run/**"]
+
+# The token reads what an earlier run kept, such as programs compiled there:
+# `gh run download <run> --repo provatia/test-runs --name kept-1`.
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  run:
+    name: ${{ matrix.shard }} of 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1]
+    env:
+      SHARD: ${{ matrix.shard }}
+      SHARDS: 1
+      RUST: "true"
+      NPM: "true"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Take the state to test
+        run: |
+          cp -R .github/run "$RUNNER_TEMP/run"
+          git checkout --quiet --detach HEAD^
+          mkdir "$RUNNER_TEMP/kept"
+          echo "KEPT=$RUNNER_TEMP/kept" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/run/environment.sh" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.RUST == 'true'
+        with:
+          path: |
+            target
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            conformance/sources
+          key: rust-none
+          restore-keys: rust-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.RUST == 'true'
+        with:
+          path: crates/provatia-platform/fonts/fetched
+          key: report-fonts-${{ hashFiles('crates/provatia-platform/fonts/fetch-fonts.sh', 'crates/provatia-platform/fonts/fonts.sha256') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.NPM == 'true'
+        with:
+          path: ~/.cache/ms-playwright
+          key: browsers-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: browsers-
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: env.NPM == 'true'
+      - name: Prepare
+        run: $RUNNER_TEMP/run/prepare.sh
+      - name: Run the command
+        # In the shell's place, so that a run that is cancelled still tells it.
+        run: exec "$RUNNER_TEMP/run/command.sh"
+      - name: Keep what the failed tests left
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-${{ matrix.shard }}
+          retention-days: 3
+          if-no-files-found: ignore
+          path: |
+            packages/*/test-results/
+            tools/*/test-results/
+            /tmp/provatia-service-logs-*/
+      - name: Keep what the command put into $KEPT
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kept-${{ matrix.shard }}
+          retention-days: 3
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/kept/
