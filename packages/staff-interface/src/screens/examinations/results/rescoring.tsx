@@ -1,7 +1,8 @@
 /**
  * Rescoring an examination with what was corrected since: a question, or the
  * scoring of its test, each by one button, or with the reason why it cannot
- * be used.
+ * be used. A question annulled in another examination is annulled here too on
+ * its page.
  */
 import type {
   CorrectedContent,
@@ -45,7 +46,7 @@ function CorrectedNote({
   const language = useLanguage();
   const list = new Intl.ListFormat(language);
   const { scoring, items = 0, differences, corrected_by: name } = content;
-  const { marks_out_of_range: marks = 0 } = content;
+  const { marks_out_of_range: marks = 0, annulled_in: annulled } = content;
   const kind =
     scoring === undefined
       ? words.correctedQuestion
@@ -63,6 +64,9 @@ function CorrectedNote({
           ...(name === undefined ? [] : [name]),
         ].join(" \u00b7 ")}
       </p>
+      {annulled === undefined ? null : (
+        <p>{words.annulledIn(annulled.title, annulled.reason)}</p>
+      )}
       {items === 0 ? null : <p>{words.correctedWithIt(items)}</p>}
       {marks === 0 ? null : <p>{words.marksOutOfRange(marks)}</p>}
       {differences.length === 0 ? null : (
@@ -155,7 +159,10 @@ export function Rescoring({
         <Listing
           label={words.correctedSince}
           pages={corrected}
-          rowKey={(content) => content.id}
+          // A question may be both corrected and annulled in another.
+          rowKey={({ id: key, annulled_in: annulled }) =>
+            annulled === undefined ? key : `annulled ${key}`
+          }
           emptyText={words.noCorrection}
         >
           {(content) => (
@@ -172,7 +179,16 @@ export function Rescoring({
                 )
               }
               actions={
-                content.differences.length === 0 ? (
+                content.annulled_in !== undefined ? (
+                  readsContent ? (
+                    <ActionLink
+                      to={`/item-bank/${content.id}`}
+                      label={words.openQuestionOf(content.title)}
+                    >
+                      {words.openQuestion}
+                    </ActionLink>
+                  ) : undefined
+                ) : content.differences.length === 0 ? (
                   <Button
                     label={words.rescoreWith(content.title)}
                     onPress={() => rescore(content)}

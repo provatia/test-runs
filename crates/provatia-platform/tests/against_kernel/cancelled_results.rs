@@ -337,7 +337,12 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
             "released": 0,
             "results": 2,
             "not_rescored": 0,
-            "least_right": [],
+            "keys_to_check": [],
+            // By then the answers may be counted or not.
+            "keys_unchecked": counts["keys_unchecked"],
+            "keys_counted": counts["keys_counted"],
+            "wrong_options_lead": false,
+            "corrected_content": [],
         })
     );
     let every: Vec<_> = published.codes.iter().map(|(entry, _)| *entry).collect();

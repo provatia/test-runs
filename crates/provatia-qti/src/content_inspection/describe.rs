@@ -6,6 +6,7 @@ use std::fmt::{self, Display, Formatter};
 use std::hash::Hash;
 use std::slice::Iter;
 
+use super::answer_scores::Penalty;
 use crate::content::interaction::InteractionKind;
 use crate::content::{BodyPart, Walk};
 use crate::expression::{BinaryOperator, Expression, UnaryOperator, VariadicOperator};
@@ -24,8 +25,9 @@ use crate::variables::{
 #[derive(Debug, Clone, PartialEq)]
 pub enum DocumentKind {
     /// A `qti-assessment-item`, described by [`AssessmentItem::describe`],
-    /// with how many questions it stands for ([`AssessmentItem::questions`]).
-    Item(usize),
+    /// with how many questions it stands for ([`AssessmentItem::questions`]),
+    /// and what a wrong answer to it costs ([`AssessmentItem::penalty`]).
+    Item(usize, Option<Penalty>),
     /// A `qti-assessment-stimulus`, described by
     /// [`AssessmentStimulus::describe`]: it declares no outcome and its
     /// body admits no interaction.
@@ -119,6 +121,8 @@ pub struct SectionStructure {
     pub identifier: Identifier,
     /// Its title.
     pub title: String,
+    /// Whether candidates are to see that it is there.
+    pub visible: bool,
     /// Its own time limits.
     pub time_limits: TimeLimitsDescription,
     /// The identifiers of the item references it holds itself, in document
@@ -127,6 +131,9 @@ pub struct SectionStructure {
     /// How many of its members its `qti-selection` presents, when it has
     /// one.
     pub presented: Option<i32>,
+    /// That a wrong answer to an item it holds itself takes points away, or
+    /// may, and spares blanks where each such item does.
+    pub penalty: Option<Penalty>,
 }
 
 /// What a document declares and uses.
@@ -316,7 +323,7 @@ impl AssessmentItem {
         let mut context_variables = Listed::default();
         context_variables.add(self.context_declarations.iter().map(variable));
         Description {
-            kind: DocumentKind::Item(self.questions()),
+            kind: DocumentKind::Item(self.questions(), self.penalty()),
             identifier: self.identifier.clone(),
             title: self.title.clone(),
             outcomes: outcomes(&self.outcome_declarations),
@@ -607,6 +614,7 @@ fn structure_of(section: &AssessmentSection, depth: usize) -> SectionStructure {
         depth,
         identifier: section.identifier.clone(),
         title: section.title.clone(),
+        visible: *section.visible.value(),
         time_limits: TimeLimitsDescription::of(section.controls.time_limits.as_ref()),
         item_references: section
             .members
@@ -623,6 +631,7 @@ fn structure_of(section: &AssessmentSection, depth: usize) -> SectionStructure {
             } => Some(*selection.select.value()),
             SectionAssembly::Rules { .. } | SectionAssembly::Adaptive(_) => None,
         },
+        penalty: None,
     }
 }
 
@@ -668,13 +677,15 @@ where
     {
         let mut structure = Vec::new();
         let members = self.enter(section, 0, &mut structure);
-        let mut open = vec![(document, control.within(&section.controls), members)];
+        let mut open = vec![(document, control.within(&section.controls), 0, members)];
         loop {
             let depth = open.len();
-            let Some((document, control, members)) = open.last_mut() else {
+            // The place of the section among those of `structure`.
+            let Some((document, control, place, members)) = open.last_mut() else {
                 break;
             };
-            let (document, control) = (*document, *control);
+            let (document, control, place) = (*document, *control, *place);
+            let next = structure.len();
             match members.next() {
                 None => {
                     open.pop();
@@ -682,17 +693,20 @@ where
                 Some(SectionMember::ItemRef(item_ref)) => {
                     let control = control.within(&item_ref.controls);
                     self.shows_solutions |= control.allow_review && control.show_solution;
-                    self.item_ref(document, item_ref);
+                    let penalty = self.item_ref(document, item_ref);
+                    let section = &mut structure[place];
+                    section.penalty = Penalty::of_either(section.penalty, penalty);
                 }
                 Some(SectionMember::Section(section)) => {
                     let members = self.enter(section, depth, &mut structure);
-                    open.push((document, control.within(&section.controls), members));
+                    open.push((document, control.within(&section.controls), next, members));
                 }
                 Some(SectionMember::SectionRef(section_ref)) => {
                     let named = self.section_ref(document, &section_ref.href);
                     if let Some((name, section)) = named {
                         let members = self.enter(section, depth, &mut structure);
-                        open.push((Some(name), control.within(&section.controls), members));
+                        let control = control.within(&section.controls);
+                        open.push((Some(name), control, next, members));
                     }
                 }
             }
@@ -722,19 +736,25 @@ where
 
     /// Adds the interactions, the context variables, and the sounds of the
     /// item that `item_ref` of `document` names, unless a reference to it was
-    /// met, and its questions where it does not stand for one.
-    fn item_ref(&mut self, document: Option<&'s str>, item_ref: &AssessmentItemRef) {
+    /// met, and its questions where it does not stand for one. Returns what a
+    /// wrong answer to it costs.
+    fn item_ref(
+        &mut self,
+        document: Option<&'s str>,
+        item_ref: &AssessmentItemRef,
+    ) -> Option<Penalty> {
         let href = item_ref.href.as_str();
         let item = (self.items)(document, href);
-        if let Some(DocumentKind::Item(questions)) = item.map(|item| &item.kind)
-            && *questions != 1
-        {
-            self.described
-                .questions
-                .insert(item_ref.identifier.clone(), *questions);
+        let mut penalty = Some(Penalty::UNREAD);
+        if let Some(DocumentKind::Item(questions, costs)) = item.map(|item| &item.kind) {
+            penalty = *costs;
+            if *questions != 1 {
+                let questions_of = &mut self.described.questions;
+                questions_of.insert(item_ref.identifier.clone(), *questions);
+            }
         }
         if !self.met_items.insert((document, href.to_owned())) {
-            return;
+            return penalty;
         }
         match item {
             Some(item) => {
@@ -745,6 +765,7 @@ where
             }
             None => self.described.unresolved_items.push(href.to_owned()),
         }
+        penalty
     }
 
     /// The section document that the reference `href` of `document` names,

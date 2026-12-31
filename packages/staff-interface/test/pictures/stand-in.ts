@@ -304,6 +304,8 @@ export const DRAFT: ExaminationInFull = {
       same_test: false,
       items: 2,
       titles: ["Pendulum", "Free fall"],
+      annulled: 1,
+      annulled_titles: ["Pendulum"],
     },
   ],
 };
@@ -1065,20 +1067,30 @@ export const RELEASE: ReleaseCounts = {
   released: 0,
   results: 5,
   not_rescored: 0,
-  least_right: [],
+  keys_to_check: [],
+  keys_unchecked: [],
+  keys_counted: true,
+  wrong_options_lead: false,
+  corrected_content: [
+    { id: ITEM.id, kind: "item", title: ITEM.title, annulled: true },
+  ],
 };
 
 /** The same, where most candidates chose another option than the key names. */
 export const KEYS_TO_CHECK: ReleaseCounts = {
   ...RELEASE,
   results: 40,
-  least_right: [
+  keys_unchecked: [{ reason: "scored_elsewhere", questions: 1 }],
+  keys_to_check: [
     {
       number: 2,
       opened: 40,
       right: 2,
+      key_doubted: true,
+      corrected: false,
       question: {
         item: ITEM.id,
+        version: 1,
         title: ITEM.title,
         key: { label: "B", chosen: 2 },
         most_chosen_wrong: { label: "C", chosen: 30 },
@@ -1088,7 +1100,9 @@ export const KEYS_TO_CHECK: ReleaseCounts = {
       number: 14,
       opened: 38,
       right: 12,
-      question: { item: identifier("itm", 1), title: "Free fall" },
+      key_doubted: false,
+      corrected: false,
+      question: { item: identifier("itm", 1), version: 1, title: "Free fall" },
     },
   ],
 };
@@ -1395,6 +1409,21 @@ export const RESULT_READ = `GET /v1/attempts/${ATTEMPT}/result`;
 
 /** What was corrected since the closed examination, the latest first. */
 export const CORRECTED: readonly CorrectedContent[] = [
+  {
+    id: ITEM.id,
+    kind: "item",
+    title: ITEM.title,
+    version: 1,
+    corrected_at: "2027-01-09T07:40:00Z",
+    corrected_by: ADMINISTRATOR.display_name,
+    leaves_engine_score: false,
+    differences: [],
+    annulled_in: {
+      examination: OPEN.id,
+      title: OPEN.title,
+      reason: "B and C are both right.",
+    },
+  },
   {
     id: TEST.id,
     kind: "test",

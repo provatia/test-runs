@@ -15,6 +15,7 @@ use crate::attempts::session::{AttemptSession, Restore};
 use crate::attempts::{reevaluation, result};
 use crate::content::cache::ContentCache;
 use crate::database::{Database, Transaction, tenant_transaction};
+use crate::deliveries::ends;
 use crate::deliveries::rescorings::{self, RunningRescoring};
 use crate::events::EventActor;
 use crate::id::{AttemptId, TenantId};
@@ -118,5 +119,12 @@ async fn rescore_completed(
     let visited =
         (attempt.record.scored_rescoring == rescoring.latest).then_some(attempt.record.id);
     rescorings::count_rescored(transaction, attempt.record.delivery, visited).await?;
+    // The re-evaluation may have withdrawn the last report that the sections of
+    // a closed delivery waited for. Their lock is taken after the update of the
+    // delivery's row, which waits for a completion that shares the row's lock
+    // and may itself wait for that of the sections.
+    if attempt.record.content.has_adaptive_sections() {
+        ends::end_sections_if_finished(transaction, tenant, attempt.record.delivery).await?;
+    }
     Ok(())
 }

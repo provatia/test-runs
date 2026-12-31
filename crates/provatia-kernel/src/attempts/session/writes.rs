@@ -39,19 +39,19 @@ impl AttemptSession {
         }
         for report in self.session.last_reports(content) {
             if !self.stages.owed.contains(&report.section) {
-                let holds_unread = report.reported.iter().any(|item| {
-                    let session = self.session.item_session(content, item);
-                    session.is_some_and(|session| session.responses_lost())
-                });
+                let holds_unread = stages::holds_unread(&self.session, content, &report);
                 let results = || item_results(&report);
                 stages::report(transaction, ids, (&report, holds_unread), results).await?;
             }
         }
         let mut finished = stages.finished.clone();
         finished.retain(|section| !self.stages.finished.contains(section));
-        if !finished.is_empty() {
+        // A session whose test-level part was lost does not know which sections
+        // it entered.
+        let sections = (!self.unreadable.test).then_some(&*finished);
+        if sections.is_none_or(|sections| !sections.is_empty()) {
             let (tenant, attempt, _) = ids;
-            stages::end_sessions(transaction, tenant, &[attempt], Some(&finished)).await?;
+            stages::end_sessions(transaction, tenant, &[attempt], sections).await?;
         }
         self.stages = stages;
         Ok(())

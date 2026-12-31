@@ -444,9 +444,12 @@ fn bounds(part: BodyPart<'_>) -> Option<Bounds<'_>> {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use crate::AssessmentItem;
+    use crate::diagnostics::Position;
+    use crate::element::read::Reporter;
     use crate::test_support::diagnostics;
+    use crate::validate::item;
     use crate::validate::tests::{RESPONSE, body_diagnostics, item_document};
+    use crate::{AssessmentItem, xml};
 
     /// The test of interpretation INT-018 of the conformance suite.
     #[test]
@@ -732,29 +735,47 @@ mod tests {
         );
     }
 
-    /// Of as many choices as a document may hold, and of choices whose match
-    /// groups name all of them: to compare each choice with each takes
-    /// minutes.
+    /// Of choices that go with any other, of choices whose match groups name
+    /// one, and of a few whose match groups name all: to compare each choice
+    /// with each, or to look for each name through a whole group, takes dozens
+    /// of times as long. The document is read before the clock starts, and a
+    /// busy machine only lengthens a run, so the shortest of three counts.
     #[test]
     fn the_pairs_of_a_large_interaction_are_counted_in_time_that_grows_with_its_size() {
-        let every_name = (0..1_000).map(|index| format!("C{index} "));
-        let grouped = format!("match-group=\"{}\"", every_name.collect::<String>());
-        for (count, group) in [(33_000, ""), (1_000, &grouped)] {
+        const COUNT: u32 = 14_000;
+        let name = |index| format!("C{index} ");
+        let every_name: String = (0..COUNT).map(name).collect();
+        let any = |_| String::new();
+        let one = |index| format!("match-group=\"C{}\"", index ^ 1);
+        let all = |index| match index {
+            0..4 => format!("match-group=\"{every_name}\""),
+            _ => String::new(),
+        };
+        let groups: [(&str, &dyn Fn(u32) -> String); 3] =
+            [("any", &any), ("one", &one), ("all", &all)];
+        for (named, group) in groups {
             let choice = |index| {
+                let group = group(index);
                 format!(
                     "<qti-simple-associable-choice identifier=\"C{index}\" match-max=\"1\" {group}/>"
                 )
             };
-            let choices: String = (0..count).map(choice).collect();
+            let choices: String = (0..COUNT).map(choice).collect();
             let body = format!(
                 "<qti-associate-interaction response-identifier=\"PAIRS\">{choices}</qti-associate-interaction>"
             );
             let declaration = "  <qti-response-declaration identifier=\"PAIRS\" cardinality=\"multiple\" base-type=\"pair\"/>";
             let document = item_document(declaration, &body, "");
-            let began = Instant::now();
-            AssessmentItem::read(&document).expect("an answer of one pair meets it");
-            let taken = began.elapsed();
-            assert!(taken < Duration::from_secs(20), "{count}: {taken:?}");
+            let read = AssessmentItem::read(&document).expect("an answer of one pair meets it");
+            let root = xml::parse(&document).expect("the document is well-formed");
+            let runs = [(); 3].map(|()| {
+                let mut reporter = Reporter::recording(&root);
+                let began = Instant::now();
+                item(&mut reporter, &read, Position::new(1, 1));
+                began.elapsed()
+            });
+            let is_quick = runs.iter().any(|taken| *taken < Duration::from_secs(2));
+            assert!(is_quick, "{named}: {runs:?}");
         }
     }
 

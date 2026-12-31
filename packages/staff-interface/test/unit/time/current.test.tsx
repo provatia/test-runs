@@ -6,7 +6,8 @@ import { App } from "../../../src/app.tsx";
 import { ENGLISH as EXAMINATIONS } from "../../../src/locales/examinations/english.ts";
 import { Invigilation } from "../../../src/screens/examinations/invigilation/screen.tsx";
 import { Examinations } from "../../../src/screens/examinations/list.tsx";
-import { shownEnd } from "../../../src/time/shown.ts";
+import { currentTime, takeTime } from "../../../src/time/current.ts";
+import { minutesSince, shownEnd } from "../../../src/time/shown.ts";
 import {
   EMPTY_ROOM,
   listed,
@@ -121,4 +122,11 @@ test("a new examination opened by its address is proposed for the next weekday b
   await expect
     .poll(() => host.textContent)
     .toContain(EXAMINATIONS.examinations.startsUntil("Mon 18 Jan, 11:00"));
+});
+
+test("a wait is counted by the platform's time, of which the second it states has passed", () => {
+  onDeviceAhead(72, () => null);
+  takeTime(PRESENT.toUTCString());
+  expect(currentTime()).toBe(PRESENT.getTime() + 1000);
+  expect(minutesSince(MARS.opens_at)).toBe(5);
 });

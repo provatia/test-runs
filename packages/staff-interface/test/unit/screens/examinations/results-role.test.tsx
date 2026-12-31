@@ -71,7 +71,10 @@ async function shown(
           released: 0,
           results: 30,
           not_rescored: 0,
-          least_right: [],
+          keys_to_check: [],
+          keys_unchecked: [],
+          keys_counted: true,
+          wrong_options_lead: false,
         }
       : path.endsWith("/results") || path.startsWith("/v1/examinations?")
         ? { data: path.includes("awaiting=true") ? [examination] : [] }

@@ -3,15 +3,19 @@
 //! from the response processing and the mappings, without scoring a response.
 
 use std::collections::{BTreeSet, HashMap};
-use std::slice;
+use std::{iter, slice};
 
 use super::unmatched_keys::{Offer, can_be_given};
-use crate::expression::{Expression, UnaryOperator, Variable, VariableReference};
+use crate::expression::{
+    BinaryOperator, Expression, UnaryOperator, Variable, VariableReference, VariadicOperator,
+};
 use crate::item::AssessmentItem;
 use crate::processing::{Condition, ResponseRule, StandardTemplate, TemplateRule, each_rule};
 use crate::simple_types::{Identifier, Lexical};
 use crate::variable_value::Single;
-use crate::variables::{Cardinality, ExternalScored, ResponseDeclaration};
+use crate::variables::{
+    BaseType, Cardinality, ExternalScored, MappingAttributes, ResponseDeclaration,
+};
 
 /// The outcome variable that holds the score of an item.
 pub(super) const SCORE: &str = "SCORE";
@@ -30,7 +34,234 @@ pub struct AnswerScores {
     pub maximum: f64,
 }
 
+/// That a wrong answer to an item takes points away, or may.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Penalty {
+    /// Whether the item shows that one does, and of several, whether each does.
+    /// Otherwise its rules hold what can take points away, and do not show when
+    /// they do.
+    pub is_shown: bool,
+    /// Whether the item shows that no answer takes none away.
+    pub spares_blanks: bool,
+}
+
+impl Penalty {
+    /// That of an item whose document is not given.
+    pub(super) const UNREAD: Self = Self {
+        is_shown: false,
+        spares_blanks: false,
+    };
+
+    /// Of two items, that of either: shown, and sparing blanks, where each that
+    /// has one shows it.
+    pub(super) fn of_either(one: Option<Self>, other: Option<Self>) -> Option<Self> {
+        match (one, other) {
+            (Some(one), Some(other)) => Some(Self {
+                is_shown: one.is_shown && other.is_shown,
+                spares_blanks: one.spares_blanks && other.spares_blanks,
+            }),
+            (one, other) => one.or(other),
+        }
+    }
+}
+
 impl AssessmentItem {
+    /// That a wrong answer to the item takes points away, where one of its
+    /// [`Self::answer_scores`] begins below 0, or may, where it has none and
+    /// response processing holds what can give less than 0. `None` where it
+    /// takes none, and where a person or another program gives the `SCORE`:
+    /// they see what is wrong.
+    #[must_use]
+    pub fn penalty(&self) -> Option<Penalty> {
+        let score = self.outcome_declaration(&Identifier::from_static(SCORE));
+        if score.is_some_and(|score| score.external_scored.is_some()) {
+            return None;
+        }
+        let read = self.scores_by_response();
+        let is_shown = (read.iter().flatten()).any(|scores| scores.minimum < 0.0);
+        let may_take_points = is_shown || read.is_none() && self.may_give_less_than_nothing();
+        may_take_points.then(|| Penalty {
+            is_shown,
+            spares_blanks: self.blank_score().is_some_and(|score| score >= 0.0),
+        })
+    }
+
+    /// Whether response processing may give a number below 0: unless each
+    /// outcome that is one begins at 0 or above, and is set to nothing that may
+    /// be below.
+    fn may_give_less_than_nothing(&self) -> bool {
+        let Some(processing) = &self.response_processing else {
+            return false;
+        };
+        if processing.used_template().is_some() {
+            let areas = (processing.standard_template())
+                .filter(|template| *template == StandardTemplate::MapResponsePoint)
+                .and_then(|_| self.response_declaration(&Identifier::from_static("RESPONSE")));
+            return !areas.is_some_and(maps_areas_to_no_less);
+        }
+        let numbers: BTreeSet<&Identifier> = (self.outcome_declarations.iter())
+            .filter(|of| matches!(of.base_type, Some(BaseType::Float | BaseType::Integer)))
+            .map(|of| &of.identifier)
+            .collect();
+        let mut may = (numbers.iter())
+            .any(|of| (self.number_at_start(of.as_str())).is_none_or(|number| number < 0.0));
+        each_rule(&processing.rules, &mut |rule| {
+            may |= match rule {
+                ResponseRule::SetOutcomeValue(set) => {
+                    numbers.contains(&set.identifier) && !self.is_never_below(&set.expression)
+                }
+                ResponseRule::LookupOutcomeValue(set) => numbers.contains(&set.identifier),
+                _ => false,
+            };
+        });
+        may
+    }
+
+    /// Whether the number that `value` is cannot be below 0, where no outcome
+    /// that it reads is.
+    fn is_never_below(&self, value: &Expression) -> bool {
+        match value {
+            Expression::BaseValue(_) => stated(value).is_some_and(|number| number >= 0.0),
+            Expression::Variable(of) => self.outcome_declaration(&of.identifier).is_some(),
+            Expression::MapResponse(of) => (self.response_declaration(&of.identifier))
+                .and_then(|response| response.mapping.as_ref())
+                .is_some_and(|mapping| {
+                    let entries = mapping.entries.iter().map(|entry| &entry.mapped_value);
+                    maps_to_no_less(&mapping.attributes, entries)
+                }),
+            Expression::MapResponsePoint(of) => {
+                (self.response_declaration(&of.identifier)).is_some_and(maps_areas_to_no_less)
+            }
+            Expression::Sum(_)
+            | Expression::Variadic(
+                VariadicOperator::Max | VariadicOperator::Min | VariadicOperator::Product,
+                _,
+            )
+            | Expression::Binary(BinaryOperator::Divide, ..)
+            | Expression::Unary(
+                UnaryOperator::IntegerToFloat | UnaryOperator::Round | UnaryOperator::Truncate,
+                _,
+            ) => (value.operands().iter()).all(|operand| self.is_never_below(operand)),
+            _ => false,
+        }
+    }
+
+    /// The `SCORE` of an attempt that answers nothing, if the item shows it;
+    /// not where a response begins with a value of its own.
+    fn blank_score(&self) -> Option<f64> {
+        let mut responses = self.response_declarations.iter();
+        if responses.any(|response| response.default_value.is_some()) {
+            return None;
+        }
+        let processing = self.response_processing.as_ref()?;
+        match processing.standard_template() {
+            Some(StandardTemplate::MatchBasic) => self.number_at_start(SCORE),
+            Some(_) => Some(0.0),
+            None => {
+                let mut score = self.number_at_start(SCORE)?;
+                for rule in processing.rules.iter().filter(|rule| may_score(rule)) {
+                    let rules = match rule {
+                        ResponseRule::ResponseCondition(of) => self.rules_for_blank(of)?,
+                        rule => slice::from_ref(rule),
+                    };
+                    score = self.scored_by(rules, score)?;
+                }
+                Some(score)
+            }
+        }
+    }
+
+    /// The score of an attempt that answers nothing after `rules`, which each
+    /// set it to a number or add one to it, from `score`.
+    fn scored_by(&self, rules: &[ResponseRule], mut score: f64) -> Option<f64> {
+        for rule in rules.iter().filter(|rule| may_score(rule)) {
+            let ResponseRule::SetOutcomeValue(set) = rule else {
+                return None;
+            };
+            let (before, value) = match &set.expression {
+                Expression::Sum(terms) => match &terms[..] {
+                    [Expression::Variable(so_far), value]
+                        if so_far.identifier.as_str() == SCORE =>
+                    {
+                        (score, value)
+                    }
+                    _ => return None,
+                },
+                value => (0.0, value),
+            };
+            score = before + self.number_for_blank(value)?;
+        }
+        Some(score)
+    }
+
+    /// The rules of `condition` for an attempt that answers nothing, if it
+    /// shows them: those of the first branch that asks whether a response is
+    /// NULL, or those of the last, where no test before is true.
+    fn rules_for_blank<'i>(
+        &self,
+        condition: &'i Condition<ResponseRule>,
+    ) -> Option<&'i [ResponseRule]> {
+        for branch in iter::once(&condition.if_branch).chain(&condition.else_if_branches) {
+            match asks_for_null(&branch.expression) {
+                Some((of, is_for_blank)) if self.is_response(of) => {
+                    if is_for_blank {
+                        return Some(&branch.rules);
+                    }
+                }
+                None if self.is_untrue_of_blank(&branch.expression) => {}
+                _ => return None,
+            }
+        }
+        Some(condition.else_branch.as_deref().unwrap_or_default())
+    }
+
+    /// Whether `test` is not true where every response is NULL: a comparison
+    /// with one of them is NULL, and points that a mapping has to reach are
+    /// not reached.
+    fn is_untrue_of_blank(&self, test: &Expression) -> bool {
+        match test {
+            Expression::Variadic(VariadicOperator::And, tests) => {
+                tests.iter().any(|test| self.is_untrue_of_blank(test))
+            }
+            Expression::Variadic(VariadicOperator::Or, tests) => {
+                tests.iter().all(|test| self.is_untrue_of_blank(test))
+            }
+            Expression::Binary(BinaryOperator::Gte, operands, _) => {
+                let [points, least] = &**operands;
+                let given = self.number_for_blank(points).zip(stated(least));
+                given.is_some_and(|(given, least)| given < least)
+            }
+            Expression::Binary(..)
+            | Expression::Equal(_)
+            | Expression::EqualRounded(_)
+            | Expression::PatternMatch(_)
+            | Expression::StringMatch(_)
+            | Expression::Substring(_) => {
+                let mut operands = test.operands().iter();
+                operands.any(|operand| self.is_response(operand))
+            }
+            _ => false,
+        }
+    }
+
+    /// The number that `value` is where every response is NULL, which a mapping
+    /// maps as an empty container (interpretation INT-031).
+    fn number_for_blank(&self, value: &Expression) -> Option<f64> {
+        let Expression::MapResponse(of) = value else {
+            return stated(value);
+        };
+        let declaration = self.response_declaration(&of.identifier)?;
+        let bounds = &declaration.mapping.as_ref()?.attributes;
+        let least = bounds.lower_bound.as_ref().map_or(0.0, number).max(0.0);
+        let most = bounds.upper_bound.as_ref().map(number);
+        Some(least.min(most.unwrap_or(least)))
+    }
+
+    fn is_response(&self, expression: &Expression) -> bool {
+        matches!(expression, Expression::Variable(variable)
+            if self.response_declaration(&variable.identifier).is_some())
+    }
+
     /// What one answer to the item gives its outcome variable `SCORE`: one
     /// range, or several, each once, where its responses are scored
     /// otherwise, without those that give nothing beside others. What no
@@ -40,8 +271,9 @@ impl AssessmentItem {
     /// They are read of the standard response processing templates, of the
     /// declared range of a score from outside, and of rules that each set the
     /// score, or add to it, a number or a mapping: under one test at most,
-    /// beside a branch for no answer. Any other rule, and two for one choice,
-    /// do not show what every answer gives, and none are returned.
+    /// beside a branch for no answer or, after the test, for any. Any other
+    /// rule, and two for one choice, do not show what every answer gives, and
+    /// none are returned.
     ///
     /// ```
     /// use provatia_qti::AssessmentItem;
@@ -114,23 +346,19 @@ impl AssessmentItem {
     /// The number that the outcome variable `outcome` holds before response
     /// processing: 0 where it declares none, and not known where template
     /// processing sets one.
-    pub(super) fn number_at_start(&self, outcome: &'static str) -> Option<f64> {
-        let outcome = Identifier::from_static(outcome);
+    pub(super) fn number_at_start(&self, outcome: &str) -> Option<f64> {
         let mut is_set = false;
         if let Some(processing) = &self.template_processing {
             each_rule(&processing.rules, &mut |rule| {
-                is_set |=
-                    matches!(rule, TemplateRule::SetDefaultValue(set) if set.identifier == outcome);
+                is_set |= matches!(rule, TemplateRule::SetDefaultValue(set) if set.identifier.as_str() == outcome);
             });
         }
-        let declaration = self.outcome_declaration(&outcome).filter(|_| !is_set)?;
+        let mut declared = self.outcome_declarations.iter().filter(|_| !is_set);
+        let declaration = declared.find(|of| of.identifier.as_str() == outcome)?;
         let Some(default) = &declaration.default_value else {
             return Some(0.0);
         };
-        match default.values.first()?.value.value() {
-            Single::Float(number) => Some(number + 0.0),
-            _ => None,
-        }
+        numeric(default.values.first()?.value.value())
     }
 }
 
@@ -238,17 +466,34 @@ impl<'i> Reading<'i> {
     }
 
     /// What the branch for the answers that pass a test and the one for the
-    /// others give, or the latter alone after one for no answer.
+    /// others give, beside one for no answer, or the one for the others alone
+    /// after that.
     fn condition(
         &self,
         condition: &'i Condition<ResponseRule>,
         responses: &mut Responses<'i>,
     ) -> Option<Given> {
         let first = &condition.if_branch;
-        let (blank, test) = match (&first.expression, &condition.else_if_branches[..]) {
-            (Expression::Unary(UnaryOperator::IsNull, of), []) => (Some(of), None),
-            (Expression::Unary(UnaryOperator::IsNull, of), [test]) => (Some(of), Some(test)),
-            (_, []) => (None, Some(first)),
+        let mut others = condition.else_branch.as_deref().unwrap_or_default();
+        let (blank, test) = match &condition.else_if_branches[..] {
+            [] => match asks_for_null(&first.expression) {
+                Some((of, true)) => (Some(of), None),
+                _ => (None, Some(first)),
+            },
+            [second] => {
+                let asked = [first, second].map(|branch| asks_for_null(&branch.expression));
+                match asked {
+                    [Some((of, true)), None] => (Some(of), Some(second)),
+                    [None, Some((of, is_for_blank))] => {
+                        if !is_for_blank {
+                            // What follows is for no answer alone.
+                            others = &second.rules;
+                        }
+                        (Some(of), Some(first))
+                    }
+                    _ => return None,
+                }
+            }
             _ => return None,
         };
         if let Some(response) = blank {
@@ -258,7 +503,6 @@ impl<'i> Reading<'i> {
             self.compared(&test.expression, responses)?;
         }
         let compared = responses.len();
-        let others = condition.else_branch.as_deref().unwrap_or_default();
         let mut given = self.branch(others, responses)?;
         if let Some(test) = test {
             let passed = self.branch(&test.rules, responses)?;
@@ -308,12 +552,7 @@ impl<'i> Reading<'i> {
             value => (value, false),
         };
         let scores = match value {
-            Expression::BaseValue(value) => match value.value() {
-                Single::Float(number) => AnswerScores::only(number + 0.0),
-                #[expect(clippy::cast_precision_loss, reason = "a score is far below 2^52")]
-                Single::Integer(number) => AnswerScores::only(*number as f64),
-                _ => return None,
-            },
+            value @ Expression::BaseValue(_) => AnswerScores::only(stated(value)?),
             Expression::MapResponse(of) => {
                 responses.insert(&of.identifier);
                 self.mapped(&of.identifier)?
@@ -326,6 +565,54 @@ impl<'i> Reading<'i> {
     fn mapped(&self, response: &Identifier) -> Option<AnswerScores> {
         let declaration = self.item.response_declaration(response)?;
         AnswerScores::mapped(declaration, self.offers.get(response))
+    }
+}
+
+/// What `test` asks for alone, whether it is NULL, and whether it is true
+/// where it is.
+fn asks_for_null(test: &Expression) -> Option<(&Expression, bool)> {
+    match test {
+        Expression::Unary(UnaryOperator::IsNull, of) => Some((of, true)),
+        Expression::Unary(UnaryOperator::Not, test) => match &**test {
+            Expression::Unary(UnaryOperator::IsNull, of) => Some((of, false)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Whether the points of the area mapping of `response` cannot be below 0.
+fn maps_areas_to_no_less(response: &ResponseDeclaration) -> bool {
+    response.area_mapping.as_ref().is_some_and(|mapping| {
+        let entries = mapping.entries.iter().map(|entry| &entry.mapped_value);
+        maps_to_no_less(&mapping.attributes, entries)
+    })
+}
+
+/// Whether none of `mapped`, nor the default of `attributes`, is below 0.
+fn maps_to_no_less<'m>(
+    attributes: &'m MappingAttributes,
+    mapped: impl Iterator<Item = &'m Lexical<f64>>,
+) -> bool {
+    mapped
+        .chain(&attributes.default_value)
+        .all(|given| number(given) >= 0.0)
+}
+
+/// The number that `value` states.
+fn stated(value: &Expression) -> Option<f64> {
+    let Expression::BaseValue(value) = value else {
+        return None;
+    };
+    numeric(value.value())
+}
+
+fn numeric(value: &Single) -> Option<f64> {
+    match value {
+        Single::Float(number) => Some(number + 0.0),
+        #[expect(clippy::cast_precision_loss, reason = "a score is far below 2^52")]
+        Single::Integer(number) => Some(*number as f64),
+        _ => None,
     }
 }
 

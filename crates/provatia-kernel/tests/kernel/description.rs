@@ -81,6 +81,7 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
                         "depth": 0,
                         "identifier": "S1",
                         "title": "Planets",
+                        "visible": true,
                         "time_limits": {},
                         "item_references": ["I1", "I2", "I3"]
                     }]
@@ -115,10 +116,16 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
     let client = &tenant.client;
     let root = client.create_root().await;
-    let q1 = item("q1", "Red planet", None).replace(
-        r#"time-dependent="false""#,
-        r#"time-dependent="false" data-questions="10""#,
-    );
+    let q1 = item("q1", "Red planet", None)
+        .replace(
+            r#"time-dependent="false""#,
+            r#"time-dependent="false" data-questions="10""#,
+        )
+        .replace(
+            "</qti-correct-response>",
+            r#"</qti-correct-response><qti-mapping default-value="-1"><qti-map-entry map-key="ChoiceB" mapped-value="4"/></qti-mapping>"#,
+        )
+        .replace("match_correct", "map_response");
     let page = q1.replace("\"10\"", "\"0\"").replace("q1", "page");
     for (path, item) in [("items/q1.xml", &q1), ("items/page.xml", &page)] {
         let created = client.create_content(&root, path, item, None).await;
@@ -164,7 +171,11 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
             &part["title"],
             (&part["chosen_by"], &part["presented_unchosen"]),
             &section["time_limits"],
-            &section["presented"]
+            (
+                &section["presented"],
+                &section["visible"],
+                &section["penalty"]
+            )
         ),
         (
             &json!({ "minimum_seconds": 60.0, "maximum_seconds": 5400.0 }),
@@ -172,7 +183,11 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
             &json!("Astronomy"),
             (&json!("SUBJECTS"), &json!(true)),
             &json!({ "minimum_seconds": 20.0, "maximum_seconds": 600.0 }),
-            &json!(1)
+            (
+                &json!(1),
+                &json!(true),
+                &json!({ "shown": true, "spares_blanks": true })
+            )
         ),
         "{description}"
     );

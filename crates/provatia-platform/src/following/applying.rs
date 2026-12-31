@@ -294,6 +294,8 @@ async fn complete(
         .map(|one| (one.entry.examination, one.entry.id))
         .collect();
     standing_scale::make_due_of(transaction, &scored).await?;
+    let ended: Vec<ExaminationId> = scored.iter().map(|(examination, _)| *examination).collect();
+    right_answers::make_due_within_a_day(transaction, &ended).await?;
     let is_current = |one: &Completion| {
         one.entry.attempt.as_ref() == Some(&one.attempt) && open.contains(&one.attempt)
     };

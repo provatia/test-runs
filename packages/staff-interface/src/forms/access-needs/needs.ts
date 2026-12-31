@@ -16,14 +16,13 @@ import { sentenceCase } from "../../language/sentence-case.ts";
 import type { Language } from "../../locales/locale.ts";
 import type { AccessNeedsStrings } from "../../locales/part-strings.ts";
 
-/** The supports schools give most often, which a form shows first. */
+/** The supports a form shows first; the others stand one step away. */
 export const FIRST_SUPPORTS: readonly Need[] = [
   "text-appearance",
   "high-contrast",
   "spoken",
 ];
 
-/** The other supports. */
 export const MORE_SUPPORTS: readonly Need[] = [
   "magnification",
   "invert-display-polarity",
@@ -39,24 +38,20 @@ export const MORE_SUPPORTS: readonly Need[] = [
   "sign-language",
 ];
 
-/** A support, as entered. */
 export interface EnteredSupport {
   readonly isActive: boolean;
   /** Its size, zoom, or language, empty for a support that takes none. */
   readonly setting: string;
 }
 
-/** The supports entered. */
 export type EnteredSupports = Readonly<Partial<Record<Need, EnteredSupport>>>;
 
 /** The shares of more time a form gives by name, by what they multiply by. */
 const SHARES = { quarter: 1.25, half: 1.5, double: 2 } as const;
 
-/** What a form says of the time. */
 export type EnteredTime =
   "none" | keyof typeof SHARES | "share" | "minutes" | "unlimited";
 
-/** What a candidate needs, as entered. */
 export interface EnteredNeeds {
   readonly time: EnteredTime;
   /** The per cent of more time of `share`. */
