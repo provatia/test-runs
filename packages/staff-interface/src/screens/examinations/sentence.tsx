@@ -49,6 +49,7 @@ import {
 } from "../../time/wall-clock.ts";
 import { holding } from "./filtered.ts";
 import { READS, type Settings } from "./settings/settings.ts";
+import { WayToGroups } from "./way-to-groups.tsx";
 
 /** The hours most examinations start at. */
 const HOURS = [7, 8, 9, 10, 11, 13, 14, 15, 16];
@@ -333,6 +334,7 @@ function EveryGroup({
             ? words.noGroup
             : words.noSuchGroup}
       </p>
+      {isRead && groups.length === 0 ? <WayToGroups /> : null}
       {!isRead || found.length === 0 ? null : children(found)}
     </>
   );

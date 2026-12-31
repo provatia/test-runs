@@ -44,6 +44,29 @@ export function ownRoom(
 }
 
 /**
+ * Those of `rooms`, the rooms of `examination`, in which `me` may enter
+ * somebody who goes on there, or `undefined` where an administrator has to
+ * assign them first (`specs/platform/assignments` "Room given within the
+ * assignments").
+ */
+export function roomsWithin<Room extends { readonly name: string }>(
+  me: Reach,
+  examination: Pick<ExaminationInFull, "covers_every_entry" | "id">,
+  rooms: readonly Room[],
+): readonly Room[] | undefined {
+  const own = assignedTo(me, examination).map(({ room }) => room);
+  if (
+    me.roles.includes("administrator") ||
+    own.includes(null) ||
+    (rooms.length === 0 && examination.covers_every_entry)
+  ) {
+    return rooms;
+  }
+  const within = rooms.filter(({ name }) => own.includes(name));
+  return within.length === 0 ? undefined : within;
+}
+
+/**
  * Whether `me` may change `examination` itself: its settings, its
  * publication, its close, and its deletion.
  */
