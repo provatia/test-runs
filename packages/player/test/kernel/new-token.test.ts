@@ -16,6 +16,7 @@ import { userEvent } from "vitest/browser";
 import type { ProvatiaPlayer } from "../../src/index.ts";
 import {
   candidateClient,
+  commentField,
   failuresOf,
   interceptRequests,
   noticesOf,
@@ -48,14 +49,6 @@ function refuseTokenAt(path: string): () => void {
   return () => {
     isRefused = false;
   };
-}
-
-/** The field of the comment that `element` shows, once shown. */
-async function commentField(
-  element: ProvatiaPlayer,
-): Promise<HTMLTextAreaElement> {
-  const comment = await whenShown(element, "provatia-comment");
-  return (await whenShown(comment, '[part="field"]')) as HTMLTextAreaElement;
 }
 
 /** player/shell#Comment typed as the candidate session token is refused */

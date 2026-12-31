@@ -235,15 +235,16 @@ Once a result of an examination is released, the scale of its last computation S
 - **THEN** both are computed over the two of them, and hold 600 and 400
 
 ### Requirement: Cohort scores of many attempts
-A computation of cohort scores that takes longer than the 60 seconds of "When cohort scores are computed", as over the 50,000 attempts of a national examination, SHALL go on until every score is written, for 30 minutes at most, and an instance that stops half-way SHALL leave it to another within 2 minutes. One such computation SHALL hold up no other work but the cohort scores of the other examinations of its organisation.
+A computation of cohort scores that takes longer than the 60 seconds of "When cohort scores are computed", as over the 50,000 attempts of a national examination, SHALL go on until every score is written, for 30 minutes at most, unless the database refuses what it writes: it then SHALL begin again. An instance that stops half-way SHALL leave it to another within 2 minutes. One such computation SHALL hold up no other work but the cohort scores of the other examinations of its organisation.
 
 #### Scenario: Computation that takes minutes
 - **WHEN** the cohort scores of an examination take 10 minutes to compute
 - **THEN** one computation writes them all, and none begins again meanwhile
 
 #### Scenario: Database that does not answer during a computation
-- **WHEN** the cohort scores of an examination take 10 minutes to compute, and meanwhile the database refuses connections for 10 seconds at a time
+- **WHEN** the cohort scores of an examination take 10 minutes to compute, and the database refuses connections for 10 seconds at a time while the results are read
 - **THEN** the computation goes on, and writes them all
+- **AND** where the database refuses them while the scores are written, a computation begins again with the first result, and every score is written once
 
 #### Scenario: Mark during a computation that takes minutes
 - **WHEN** an examiner of the same organisation marks a response of another examination 2 minutes after such a computation began, and the instance stops before it has given the kernel the score

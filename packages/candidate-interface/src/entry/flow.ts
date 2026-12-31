@@ -192,8 +192,23 @@ export function askAnew(
 }
 
 /**
+ * The longest that a page waits before it asks again for files that did not
+ * load. Chosen, not measured.
+ */
+const LONGEST_FILE_WAIT_MILLISECONDS = 30_000;
+
+/**
+ * Calls `ask` after a wait before files that did not load are asked for again.
+ * The waits are spread, since every page of a room may ask.
+ */
+export function askLater(way: Way, ask: () => void): void {
+  way.options.schedule(Math.random() * LONGEST_FILE_WAIT_MILLISECONDS, ask);
+}
+
+/**
  * Takes `step` once the steps that follow an accepted access code have
- * loaded, or says, where they do not, that the page could not be loaded.
+ * loaded. Where they do not, it says that the page could not be loaded, and
+ * asks for them again, since the time of an open attempt runs meanwhile.
  */
 async function goOn(
   way: Way,
@@ -206,6 +221,11 @@ async function goOn(
   }
   if (steps === undefined) {
     show(way, { page: "unanswered" });
+    askLater(way, () => {
+      if (!signal.aborted) {
+        void goOn(way, signal, step);
+      }
+    });
   } else {
     await step(steps);
   }

@@ -1242,6 +1242,10 @@ Where nothing louder than an empty room has come from the microphone for the fir
 - **WHEN** the browser holds the measuring of sound back until the candidate presses something, or a page held up misses a second of it
 - **THEN** the interaction says nothing of a silence it has not measured for 5 seconds, and gives what it recorded as the response
 
+#### Scenario: Sound output that is slow to open
+- **WHEN** the browser measures nothing for more than the first second of a recording, or for most of a shorter one, as while it opens the sound output, and no sound after that
+- **THEN** the interaction gives the recording as the response
+
 ### Requirement: Break during a recording
 Where a recording interaction is recording, the control for a break SHALL first say that the recording ends and is kept as the answer, and SHALL start the break once the candidate confirms and the recording is saved. A break during the preparation SHALL have the candidate meet the preparation again from its start, as "Recording cut short" states of a suspension.
 

@@ -146,7 +146,7 @@ An administrator SHALL be able to deactivate a staff member, which ends their st
 - **THEN** the marker's next request is refused with 401 and each of the 40 marks still names the marker
 
 ### Requirement: Last administrator
-The assessment platform SHALL refuse a request that would leave an organisation without an active administrator who has enrolled in two-step verification: the link of one who has not may be lost or expire, and nobody there could then give them another.
+The assessment platform SHALL refuse a request that would leave an organisation without an active administrator who has enrolled in two-step verification, but the reset of a sign-in: the link of one who has not enrolled may be lost or expire, and nobody there could then give them another. After a reset, the way back is its link ("Resetting a sign-in", scenario "Administrator with another telephone") and, where that is lost, "Recovery by command".
 
 #### Scenario: Removing the last administrator's role
 - **WHEN** the only active administrator of an organisation removes the administrator role from themselves

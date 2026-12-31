@@ -3,6 +3,7 @@ import type { Entered } from "@provatia/platform-client";
 import { timeZoneName } from "@provatia/player-components/time-zone";
 import { expect, onTestFinished, test, vi } from "vitest";
 
+import { askTime } from "../../../src/entry/accepted-code/ask-time.ts";
 import { shownSoon, shownWait } from "../../../src/entry/accepted-code/turn.ts";
 import { enter } from "../../../src/entry/api.ts";
 import { platformNow } from "../../../src/entry/platform-clock.ts";
@@ -24,6 +25,9 @@ import {
 } from "./support.ts";
 
 vi.mock("../../../src/entry/platform-clock.ts", { spy: true });
+vi.mock("../../../src/entry/accepted-code/ask-time.ts", () => ({
+  askTime: vi.fn(() => Promise.resolve(true)),
+}));
 
 useFlowTimers();
 
@@ -51,7 +55,8 @@ test("a tab with an entry token shows the page of its entry", async () => {
   ]);
 });
 
-test("an accepted code whose next steps do not load says that the page could not be loaded, and keeps the entry token", async () => {
+/** platform/candidate-interface#Files missing for a while */
+test("an accepted code whose next steps do not load says that the page could not be loaded, keeps the entry token, and goes on once they load", async () => {
   const { flow, endpoints, loadEntered, views, token } = tab();
   loadEntered.mockResolvedValue(undefined);
   endpoints.enter.mockResolvedValueOnce(entered(WAITING));
@@ -59,6 +64,21 @@ test("an accepted code whose next steps do not load says that the page could not
   expect(views).toEqual([CHECKING, { page: "unanswered" }]);
   expect(token()).toBe("ent_secret");
   expect(endpoints.follow).not.toHaveBeenCalled();
+
+  loadEntered.mockReset();
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(views.at(-1)).toMatchObject({ page: "waiting" });
+});
+
+test("a page whose next steps do not load does not go on once another access code is entered", async () => {
+  const { flow, endpoints, loadEntered, views } = tab("ent_secret");
+  loadEntered.mockResolvedValue(undefined);
+  endpoints.follow.mockResolvedValueOnce(ok(WAITING));
+  await flow.start();
+  expect(views).toEqual([{ page: "unanswered" }]);
+  await flow.enter("7K3M");
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(endpoints.follow).toHaveBeenCalledTimes(1);
 });
 
 test("the entry page a refused candidate goes back to is in no candidate's language", async () => {
@@ -243,6 +263,29 @@ test("a page on a device whose clock is past the opening time asks for it anew u
   await settle();
   expect(endpoints.enter).toHaveBeenCalledTimes(2);
   now.mockReturnValue(Date.parse("2027-01-11T08:00:00Z"));
+  schedule.mock.lastCall?.[1]();
+  await settle();
+  expect(endpoints.enter).toHaveBeenCalledTimes(2);
+});
+
+/** platform/candidate-interface#Clock set right before a turn */
+test("a page whose clock was set past the opening time asks the platform for its time, and then for the opening time anew", async () => {
+  const now = vi.mocked(platformNow);
+  onTestFinished(() => {
+    now.mockReset();
+  });
+  now.mockReturnValue(Date.parse("2027-01-11T06:25:00Z"));
+  const { flow, endpoints, schedule } = tab();
+  endpoints.enter.mockResolvedValue(
+    refused(409, "examination_not_open", { opens_at: "2027-01-11T08:00:00Z" }),
+  );
+  await flow.enter("7K3M-9QX2-T4HW");
+  await settle();
+  now.mockReturnValue(Date.parse("2027-01-11T09:25:00Z"));
+  vi.mocked(askTime).mockImplementationOnce(() => {
+    now.mockReturnValue(Date.parse("2027-01-11T06:25:00Z"));
+    return Promise.resolve(true);
+  });
   schedule.mock.lastCall?.[1]();
   await settle();
   expect(endpoints.enter).toHaveBeenCalledTimes(2);

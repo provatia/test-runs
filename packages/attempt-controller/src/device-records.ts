@@ -8,11 +8,12 @@ export type RunRequest = <T>(
  * The requests to the store `store` of the IndexedDB database `name`, whose
  * records an `id` names, and an index reaches by their `attempt`. A request
  * resolves once its transaction has committed, by which a write is on the
- * device's storage: without the durability `strict`, a browser says so once the
- * operating system has it in memory (Indexed Database API 3.0,
- * `IDBTransactionDurability`). The first opens the database, and so does the next one after it could not be
- * opened, or was closed: for a page that opens it at a later version, or by the
- * browser, as when its storage fails or is cleared.
+ * device's storage: without the durability `strict`, a browser may say so once
+ * the operating system has it in memory (Indexed Database API 3.0,
+ * `IDBTransactionDurability`). The first opens the database, and so does the
+ * next one after it could not be opened, or was closed: for a page that opens
+ * it at a later version, or by the browser, as when its storage fails or is
+ * cleared.
  */
 export function deviceRecords(name: string, store: string): RunRequest {
   let database: Promise<IDBDatabase> | undefined;
