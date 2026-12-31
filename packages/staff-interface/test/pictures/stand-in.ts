@@ -1306,6 +1306,7 @@ const CODES: readonly DisclosedAccessCode[] = ENTRIES.map(
     name,
     reference,
     room,
+    groups: GROUPS.slice(index % 2, (index % 2) + 1).map((group) => group.name),
     access_code: `7K3M9QX2T4H${String(index)}`,
     entry_url: `https://platform.example/candidate/#7K3M9QX2T4H${String(index)}`,
     has_photo: false,

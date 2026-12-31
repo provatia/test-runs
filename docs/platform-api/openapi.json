@@ -6219,7 +6219,7 @@
           "examinations"
         ],
         "summary": "Disclose the access codes of an examination",
-        "description": "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's number and the link that enters with the code by itself, and to a request with `candidates:read` with its candidate's name and reference, and to one with `admission:write` with whether the candidate's record holds a photo, a page at a time in the order of the entries' identifiers, limited to the candidate of a reference, when given, which needs `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an administrator receives the codes of the entries their assignments cover alone. Each disclosure is recorded in the audit trail.",
+        "description": "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's number and the link that enters with the code by itself, and to a request with `candidates:read` with its candidate's name, reference, and groups, and to one with `admission:write` with whether the candidate's record holds a photo, a page at a time in the order of the entries' identifiers, limited to the candidate of a reference, when given, which needs `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an administrator receives the codes of the entries their assignments cover alone. Each disclosure is recorded in the audit trail.",
         "operationId": "disclose_access_codes",
         "parameters": [
           {
@@ -14412,7 +14412,7 @@
           "results"
         ],
         "summary": "Export the results of an examination",
-        "description": "The results of a published or closed examination as comma-separated values: a first line that names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, `released_at`, `withdrawn`, `sections_cut_short` in one whose test has an adaptive section, `terminated` and `rank` in an examination that ranks, `within_cut` in one whose rank states a cut, and each outcome the test declares, and a row for each attempt, in the order of the candidates' references. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed. The names of the groups the candidate is in stand with `;` between two. The sections a CAT engine's failure cut short are named by their QTI identifiers, with a space between two. An outcome that is a single value is written as it is, and any other in the JSON binding of QTI values, as is a string that a spreadsheet program would read as a formula or that starts with `{`; one without a value is empty. The export is recorded in the audit trail. It is sent as it is written, a part of up to 100 entries at a time: a failure of the kernel after the first part, or a rescoring or a computation of the cohort scores that began or ended since, ends the answer before its last chunk.",
+        "description": "The results of a published or closed examination as comma-separated values: a first line that names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, `released_at`, `withdrawn`, `sections_cut_short` in one whose test has an adaptive section, `terminated` and `rank` in an examination that ranks, `within_cut` in one whose rank states a cut, and each outcome the test declares, and a row for each attempt, and on request for each candidate who made none, in the order of the candidates' references. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed. The names of the groups the candidate is in stand with `;` between two. The sections a CAT engine's failure cut short are named by their QTI identifiers, with a space between two. An outcome that is a single value is written as it is, and any other in the JSON binding of QTI values, as is a string that a spreadsheet program would read as a formula or that starts with `{`; one without a value is empty. The export is recorded in the audit trail. It is sent as it is written, a part of up to 100 entries at a time: a failure of the kernel after the first part, or a rescoring or a computation of the cohort scores that began or ended since, ends the answer before its last chunk.",
         "operationId": "export_results",
         "parameters": [
           {
@@ -14428,6 +14428,15 @@
             "name": "labels",
             "in": "query",
             "description": "With `true`, the column of an outcome is named by what the test says\nit means, its `interpretation`, for people to read, with the\nidentifier after it in parentheses where another column has the same. An\noutcome without one, or with one that a spreadsheet program would read\nas a formula, keeps its identifier.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "without_attempt",
+            "in": "query",
+            "description": "With `true`, each entry that is not withdrawn and whose candidate made\nno attempt before the export began has a row too, with its state as\n`status`, such as `absent` or `refused`, and nothing of an attempt.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -14504,7 +14513,7 @@
             }
           },
           "422": {
-            "description": "`labels` is neither `true` nor `false`: `invalid_request`",
+            "description": "`labels` or `without_attempt` is neither `true` nor `false`: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30213,6 +30222,13 @@
           "entry_url": {
             "type": "string",
             "description": "The link that enters with the code by itself, whose fragment, the\ncode, reaches no server; a printed slip holds it as a QR code."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the groups the candidate is in, in order, for a request\nwith `candidates:read`."
           },
           "has_photo": {
             "type": "boolean",

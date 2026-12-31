@@ -33,10 +33,11 @@ const ENGLISH = {
     first: "Your rank counts the first attempt you complete.",
     last: "Your rank counts the last attempt you complete.",
   },
+  /** `closes` is when the examination is due to close, which staff may do before. */
   readLater: (withSolutions: boolean, closes: string | undefined) =>
-    `${withSolutions ? "Your result and the solutions are" : "Your result is"} here once released${closes === undefined ? "" : `, ${closes} at the earliest`}. Enter the same code.`,
+    `${withSolutions ? "Your result and the solutions are" : "Your result is"} here once released${closes === undefined ? "" : `, after the examination has closed, which is due on ${closes}`}. Enter the same code.`,
   solutionsLater: (closes: string) =>
-    `The solutions are here once the examination has closed, ${closes}. Enter the same code.`,
+    `The solutions are here once the examination has closed, which is due on ${closes}. Enter the same code.`,
   toldLater:
     "Your result is not shown here: whoever gave you the code will tell you.",
   attemptsLeft: (count: number, until: string) =>
@@ -68,9 +69,9 @@ export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
       last: "Peringkat Anda memakai kesempatan terakhir yang Anda selesaikan.",
     },
     readLater: (withSolutions, closes) =>
-      `${withSolutions ? "Hasil dan pembahasannya" : "Hasil Anda"} ada di sini setelah dirilis${closes === undefined ? "" : `, paling cepat ${closes}`}. Masukkan kode yang sama.`,
+      `${withSolutions ? "Hasil dan pembahasannya" : "Hasil Anda"} ada di sini setelah dirilis${closes === undefined ? "" : `, sesudah ujian ditutup. Penutupannya dijadwalkan ${closes}`}. Masukkan kode yang sama.`,
     solutionsLater: (closes) =>
-      `Pembahasan ada di sini setelah ujian ditutup, ${closes}. Masukkan kode yang sama.`,
+      `Pembahasan ada di sini setelah ujian ditutup. Penutupannya dijadwalkan ${closes}. Masukkan kode yang sama.`,
     toldLater:
       "Hasil Anda tidak ditampilkan di sini: pemberi kode Anda akan memberitahukannya.",
     attemptsLeft: (count, until) =>

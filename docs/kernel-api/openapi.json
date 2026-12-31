@@ -10981,6 +10981,10 @@
             "$ref": "#/components/schemas/CandidateBreaks",
             "description": "The breaks the candidate may take, where the attempt's PNP document\ngrants them any, while the attempt is open."
           },
+          "delivery_end_comes_first": {
+            "type": "boolean",
+            "description": "Whether that end comes before the time limits of the test and its test\nparts can have ended the attempt, were it to run on without a stop: once\nthe test's has elapsed, or that of the current test part and of every\none after it. True where neither the test nor each of those parts has a\nlimit that ends it. Absent where `seconds_until_delivery_end` is."
+          },
           "position": {
             "type": "string",
             "description": "The key of the item the candidate is at, as the item view gives it,\nwhile the attempt is open and awaits neither a stage nor the opening\nof a test part."

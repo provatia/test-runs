@@ -11,6 +11,7 @@ import {
   type ReleaseCounts,
   type ResultsOfEntry,
   type Scope,
+  type Test,
 } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 
@@ -31,6 +32,8 @@ import {
 import { useKept } from "../../../navigation/kept.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { offeredPath, readsOffered } from "../offered.ts";
+import { namedOutcomes } from "../outcomes.ts";
 import { StandardisedNote } from "../standardised-note.tsx";
 import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
 import { countDoubted, KeysToCheck } from "./keys-to-check.tsx";
@@ -148,13 +151,25 @@ export function ExaminationResults({
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const strings = useStrings();
-  const { examinations: shared, results: words } =
-    examinationsStrings.useStrings();
+  const areaStrings = examinationsStrings.useStrings();
+  const { examinations: shared, results: words } = areaStrings;
   const list = listEntryStrings.useStrings();
   const language = useLanguage();
   const path = `/v1/examinations/${id}`;
   const examination = useLoaded<ExaminationInFull>(path);
   const counts = useLoaded<ReleaseCounts>(`${path}/release`);
+  // It says what the scores are called in a download.
+  const {
+    test,
+    test_version: offered,
+    scored_test_version: scoredBy,
+  } = examination.value ?? {};
+  const read = useLoaded<Test>(
+    readsOffered(scopes) && test !== undefined && offered !== undefined
+      ? offeredPath(test, scoredBy ?? offered)
+      : undefined,
+    { isAside: true },
+  );
   const [sought, setSought] = useKept("sought", "");
   const [isNarrowed, setIsNarrowed] = useKept("narrowed", false);
   const notRescored = counts.value?.not_rescored ?? 0;
@@ -240,6 +255,8 @@ export function ExaminationResults({
     cohort_scores: cohortScores,
   } = examination.value;
   const counted = counts.value;
+  const outcomes =
+    read.value === undefined ? [] : namedOutcomes(read.value, strings.scores);
   const {
     not_final: notFinal,
     released,
@@ -297,16 +314,19 @@ export function ExaminationResults({
             <FileButton
               label={words.export}
               variant="text"
-              path={`${path}/results/export?labels=true`}
+              path={`${path}/results/export?labels=true&without_attempt=true`}
               beside={`${path}/results/answers`}
               made={(exported, answered) => {
                 setLacksAnswers(!takesAnswers(answered));
                 return resultsWorkbook(
                   exported,
                   answered,
-                  counted,
-                  words,
-                  list,
+                  { state, outcomes, counts: counted },
+                  {
+                    examinations: areaStrings,
+                    list,
+                    scores: strings.scores,
+                  },
                   language,
                 );
               }}

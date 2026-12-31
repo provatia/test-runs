@@ -21,6 +21,7 @@ import { localTimeZone } from "@provatia/player-components/time-zone";
 import {
   answerRequests,
   buttonOf,
+  cellsOf,
   heldAnswer,
   press,
   refused,
@@ -1812,6 +1813,62 @@ test("the results of each examination are saved under its title", async () => {
   expect(saved.map(({ name }) => name)).toEqual(
     subjects.map((title) => `results ${title}.xlsx`),
   );
+});
+
+test("a download holds those without an attempt, and heads the scores by what the test says", async () => {
+  const saved = savedFiles();
+  const test = {
+    outcomes: [
+      { identifier: "SCORE", cardinality: "single", base_type: "float" },
+      { identifier: "P1", cardinality: "single", base_type: "float" },
+      { identifier: "S1", cardinality: "single", base_type: "float" },
+      { identifier: "S2", cardinality: "single", base_type: "float" },
+    ],
+    parts: [
+      {
+        identifier: "P1",
+        title: "Reading, Writing",
+        sections: [
+          { identifier: "S1", title: "Reading" },
+          { identifier: "S2", title: "Writing" },
+        ],
+      },
+    ],
+  };
+  const asked = answerRequests((path) =>
+    path.includes("/results/export")
+      ? new Response("reference,status,SCORE,P1,S1,S2\n0041,absent,,,,\n")
+      : path.endsWith("/results/answers")
+        ? new Response("reference,name\n")
+        : path.endsWith("/results")
+          ? { data: [CORRECTED] }
+          : path.endsWith("/release")
+            ? RELEASED
+            : path.startsWith("/v1/tests/")
+              ? test
+              : {
+                  ...CLOSED,
+                  test: "tst_1",
+                  test_version: 3,
+                  scored_test_version: 4,
+                },
+  );
+  const scopes = ["results:read", "examinations:read", "content:read"] as const;
+  const { host } = showScreen(
+    <ExaminationResults id="exm_1" scopes={scopes} />,
+  );
+  await expect.poll(asked).toContain("/v1/tests/tst_1?version=4");
+  (await shownButton(host, ENGLISH.more)).click();
+  (await shownButton(host, WORDS.export)).click();
+  await expect.poll(() => saved).toHaveLength(1);
+
+  expect(asked()).toContain(
+    "/v1/examinations/exm_1/results/export?labels=true&without_attempt=true",
+  );
+  expect(await cellsOf(saved[0])).toEqual([
+    ["Number", WORDS.exportHeadings.status, "Total", "Reading", "Writing"],
+    ["0041", "Absent"],
+  ]);
 });
 
 /** platform/staff-interface/results#More answers than a workbook takes */

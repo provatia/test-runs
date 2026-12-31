@@ -40,7 +40,7 @@ pub(crate) use self::given_scores::remove_scores;
 pub use self::given_scores::{GivenScores, update_given_scores};
 pub(crate) use self::query::{
     EntryQuery, count_awaiting, count_by_parts, count_not_taken, count_without, list,
-    list_attempted_by_reference, list_used, unreleased,
+    list_exported, list_used, unreleased,
 };
 pub(crate) use self::storage::{
     EntrySettings, count_by_room, count_in_room, delete, end_unanswered_start, list_access_codes,

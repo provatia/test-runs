@@ -105,6 +105,21 @@ The player SHALL show a suspended state, accepting no input, while the kernel re
 - **WHEN** a candidate has 600 seconds for a section, and its CAT engine answers nothing for a minute
 - **THEN** the player shows the 600 seconds throughout, says that the time stands still, and after the minute that the candidate leaves the page open and tells whoever gave them the test
 
+### Requirement: Delivery's end that is shown
+The player SHALL show and tell the time until the delivery's end only in the last 24 hours before it, and only where the kernel says that it comes first (`specs/kernel/candidate-session` "Delivery's end that comes first"), but for "Time that a pause does not stop".
+
+#### Scenario: Delivery's end after the time of every test part
+- **WHEN** 600 seconds remain in the test part "Reading", the first of two that allow 30 minutes each, and the delivery ends in 10 hours
+- **THEN** the player shows 10:00 beside "Reading", and no time of the whole test
+
+#### Scenario: Delivery's end before the last test part can end
+- **WHEN** 600 seconds remain in that test part, and the delivery ends in 20 minutes
+- **THEN** the player shows 10:00 beside "Reading", and 20:00 for the whole test
+
+#### Scenario: Test without a time limit days before the delivery's end
+- **WHEN** a candidate takes a test without a time limit 3 days before the delivery's end, and again 5 hours before it
+- **THEN** the player shows no time at first, and later 5:00:00
+
 ### Requirement: Time that a pause does not stop
 While the attempt is suspended and its delivery ends in less than 24 hours, the player SHALL say beside the pause, visibly and to assistive technology, in what time the test closes for everyone, counting the minute under way as the clock does: in whole hours above an hour and by 5 minutes above 10, both rounded down, and then by the minute.
 
@@ -135,7 +150,7 @@ The player SHALL offer, on every item of an attempt whose candidate the kernel g
 - **THEN** no control and no text of the player names a break
 
 ### Requirement: Screen of a break
-During a break the player SHALL show that the attempt is on a break and its time stands still, the time of breaks left where it is limited, the time until the delivery's end where it states one, and a control that returns, and SHALL hold nothing of the question, the candidate's answers, highlights, or notes in the page, nor offer a tool.
+During a break the player SHALL show that the attempt is on a break and its time stands still, the time of breaks left where it is limited, the time until the delivery's end where "Delivery's end that is shown" has it shown, and a control that returns, and SHALL hold nothing of the question, the candidate's answers, highlights, or notes in the page, nor offer a tool.
 
 #### Scenario: Question during a break
 - **WHEN** a candidate takes a break on an item titled "Olympus Mons" with an answer typed
@@ -390,6 +405,10 @@ Where a time left that the player shows becomes longer or shorter than by passin
 #### Scenario: End moved earlier
 - **WHEN** two hours are left until the delivery's end, and staff move it to 39 minutes and 30 seconds from now
 - **THEN** the candidate is told, visibly and through assistive technology, that they have less time now, and that 39 minutes are left
+
+#### Scenario: End moved past the time of the last test part
+- **WHEN** 20 minutes are left in the last test part, "Reading", and 5 until the delivery's end, and staff move the end 3 hours later
+- **THEN** the candidate is told that they have more time now, and that 20 minutes are left for "Reading"
 
 #### Scenario: Time granted within the warning minutes
 - **WHEN** a candidate was told that 2 minutes are left, and staff grant them 2 more 10 seconds later

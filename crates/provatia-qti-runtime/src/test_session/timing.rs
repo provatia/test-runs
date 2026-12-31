@@ -151,6 +151,58 @@ impl TestSession {
         self.maximum_of(content, holder)
     }
 
+    /// The latest moment by which the time limits of the test and of its test
+    /// parts have ended the session, were its time to run on from `at` without
+    /// a stop: when the maximum time of the test elapses, or once those of the
+    /// part the candidate is in and of every part after it have, each entered
+    /// as the one before it ends or, where it is scheduled, as it opens. `None`
+    /// where a part and the test have no maximum time, or one that allows late
+    /// submission.
+    ///
+    /// ```
+    /// # use provatia_qti_runtime::TestSession;
+    /// # let (content, start, i1, i2, mars) =
+    /// #     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/doc/scored_planets.rs"));
+    /// let session = TestSession::new(&content, start, 7);
+    /// assert_eq!(session.latest_end(&content, start), None, "nothing limits it");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn latest_end(&self, content: &TestContent, at: Timestamp) -> Option<Timestamp> {
+        let ending = |unit: &Unit| {
+            self.limits(content, unit)
+                .filter(|limits| !limits.late_submission)?
+                .maximum
+        };
+        let test = ending(&Unit::Test)
+            .map(|maximum| at.after(maximum.saturating_sub(self.spent(&Unit::Test, at))));
+        let awaited = self.opening.as_ref().map(|(_, part)| part);
+        let next = awaited.unwrap_or(&self.test_part);
+        let mut parts = content
+            .test()
+            .test_parts
+            .iter()
+            .map(|part| &part.identifier)
+            .skip_while(|part| *part != next);
+        let parts = parts.try_fold(at, |entered, part| {
+            let unit = Unit::Group(part.clone());
+            let (declared, open) = if awaited.is_none() && *part == self.test_part {
+                let spent = self.spent(&unit, at);
+                (
+                    ending(&unit).map(|maximum| maximum.saturating_sub(spent)),
+                    self.closes_in
+                        .map(|left| left.saturating_sub(self.since_clock(at))),
+                )
+            } else {
+                (ending(&unit), self.open_time(content, part))
+            };
+            let window = self.schedule.get(part);
+            let entered = window.map_or(entered, |window| entered.max(window.opens));
+            Some(entered.after(declared.into_iter().chain(open).min()?))
+        });
+        test.into_iter().chain(parts).min()
+    }
+
     /// The maximum time of the test part, section, or item reference
     /// `holder`, or of the test where it is `None`: the least of the one it
     /// declares and the time it stays open as a scheduled test part.

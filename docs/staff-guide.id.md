@@ -574,9 +574,10 @@ Peserta yang memakai perangkat sendiri memerlukan Chrome atau Edge 135, Firefox 
 
 | Untuk | Lakukan |
 |---|---|
-| Membagikan kartu login | Tekan **Cetak kartu**. Setiap kartu memuat nama dan nomor peserta, ujian dan waktunya, ruang, kode, alamat, dan kode QR yang memasukkan kodenya sendiri; serta fotonya, bila foto disimpan. Bila ada foto atau kode QR yang gagal dimuat, halaman itu menyebut berapa kartu yang kekurangan sebelum mencetak: **Coba lagi**, atau **Tetap cetak** |
+| Membagikan kartu login | Tekan **Cetak kartu**. Setiap kartu memuat nama dan nomor peserta, ujian dan waktunya, ruang, grupnya, kode, alamat, dan kode QR yang memasukkan kodenya sendiri; serta fotonya, bila foto disimpan. Bila ada foto atau kode QR yang gagal dimuat, halaman itu menyebut berapa kartu yang kekurangan sebelum mencetak: **Coba lagi**, atau **Tetap cetak** |
 | Mengirim tautan kepada satu peserta, yang memasukkan kodenya sendiri | Tekan **Salin tautan** di barisnya |
-| Menyimpannya dalam buku kerja Excel, masing-masing dengan tautannya | Tekan **Unduh** |
+| Menyimpannya dalam buku kerja Excel, masing-masing dengan grup peserta dan tautannya | Tekan **Unduh** |
+| Membagikan kode satu kelas | Pilih kelasnya di **Grup**. Halaman itu lalu hanya menampilkan, mencetak, dan mengunduh kode grup itu |
 | Memberi peserta kode baru, misalnya karena kodenya dilihat orang lain | Tekan **Ganti** di barisnya, lalu pastikan. Kode lama tidak berlaku lagi |
 
 ## Pengawasan
@@ -741,7 +742,7 @@ Kunci yang diragukan tetap disebut setelah hasil dirilis, sampai Anda menghitung
 
 | Lembar | Satu baris untuk setiap |
 |---|---|
-| **Hasil** | Percobaan: pesertanya, ruang dan grupnya, kapan mulai dan selesai menurut jam Anda, dengan zona waktunya di judul kolom, dan setiap skor tes |
+| **Hasil** | Percobaan: pesertanya, ruang dan grupnya, kapan mulai dan selesai menurut jam Anda, dengan zona waktunya di judul kolom, dan setiap skor tes. Peserta yang tidak mengerjakan juga punya baris, dengan status **Tidak hadir** atau **Ditolak** dan tanpa skor |
 | **Soal** | Soal: berapa yang membukanya, berapa yang benar, apa yang dijawab, dan [apa yang mungkin salah dengannya](#menilai-soal) |
 | **Jawaban** | Soal yang didapat seorang peserta: jawabannya, kuncinya, dan poinnya, sebelum dibobot oleh tes |
 

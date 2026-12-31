@@ -66,7 +66,7 @@ An access code SHALL be 12 characters of the 32-symbol alphabet of digits and ca
 - **THEN** the assessment platform reads it as that entry's access code
 
 ### Requirement: Disclosing access codes
-The assessment platform SHALL return the access codes of a published examination, each with its entry's number and the link that enters with it (`specs/platform/candidate-interface` "Access code in the address"), a page at a time, to a request with `entries:write` and to no other, with the candidate's name and reference where it also has `candidates:read`. Every other answer that discloses a code SHALL hold its link too.
+The assessment platform SHALL return the access codes of a published examination, each with its entry's number and the link that enters with it (`specs/platform/candidate-interface` "Access code in the address"), a page at a time, to a request with `entries:write` and to no other, with the candidate's name, reference, and the names of their groups where it also has `candidates:read`. Every other answer that discloses a code SHALL hold its link too.
 
 #### Scenario: List for the examination room
 - **WHEN** an invigilator reads the access codes of an examination with 30 entries
@@ -74,7 +74,11 @@ The assessment platform SHALL return the access codes of a published examination
 
 #### Scenario: List without candidate records
 - **WHEN** a platform credential with `entries:write` and without `candidates:read` reads the access codes of that examination
-- **THEN** there are 30, each with an entry number, an access code, and its link, and no name or reference
+- **THEN** there are 30, each with an entry number, an access code, and its link, and no name, reference, or groups
+
+#### Scenario: Codes of the classes of a school
+- **WHEN** an invigilator reads the access codes of an examination whose candidates are Budi, in the groups "XI IPA 2" and "Olimpiade", and Citra, in none
+- **THEN** the code of Budi holds "Olimpiade" and "XI IPA 2", and that of Citra an empty list of groups
 
 #### Scenario: Link of a new code
 - **WHEN** an invigilator adds a candidate record to a published examination, and then replaces the access code of the entry

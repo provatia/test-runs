@@ -13,6 +13,7 @@ import {
   type ActiveSupports,
   CheckAnswersEvent,
   defaultRegistry,
+  deliveryEndAhead,
   EndTestEvent,
   FlagItemEvent,
   initialSupports,
@@ -1794,7 +1795,7 @@ export class ProvatiaPlayer extends LitElement {
           <slot name="timers">
             <provatia-timers
               .timers=${snapshot?.timers ?? []}
-              .deliveryEnd=${snapshot?.untilDeliveryEnd}
+              .deliveryEnd=${snapshot && deliveryEndAhead(snapshot)}
               .place=${title ?? numbers}
               .warningMinutes=${snapshot?.timeWarningMinutes}
               .locale=${locale}

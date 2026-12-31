@@ -409,7 +409,7 @@ pub(crate) async fn with_attempts(
         .filter_map(|entry| {
             Some(AdmittedEntry {
                 record: records.remove(&entry.candidate_record)?,
-                admitted: admitted.remove(&entry.id)?,
+                admitted: admitted.remove(&entry.id).unwrap_or_default(),
                 entry,
             })
         })
