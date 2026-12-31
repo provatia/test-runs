@@ -144,10 +144,12 @@ pub(crate) async fn change(
     } else {
         let ([begun, place], _) =
             places::read_latest(&client, stimulus, version, Passage::read).await?;
-        let written = Written::Passage(&passage);
         let asked = (&state, &client, organization, &once);
-        files::bring_along(asked, (&begun, &place), written).await?;
-        let written = (written, Target::NextVersion(stimulus, place));
+        let written = Written::Passage(&passage);
+        let renamed = files::bring_along(asked, (&begun, &place), written).await?;
+        let passage = passage.with_files(&renamed).map_err(files::not_renamed)?;
+        let target = Target::NextVersion(stimulus, place);
+        let written = (Written::Passage(&passage), target);
         let (version, place) =
             storing::store((&state, &client), &authenticated, &once, written).await?;
         StoredPassage::new((version, place, passage))

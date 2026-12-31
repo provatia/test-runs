@@ -3,10 +3,10 @@
 //! the kernel and a question or a passage of the same root then shows
 //! (`specs/platform/questions` "Files of a question").
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use axum::Json;
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, header};
@@ -14,8 +14,9 @@ use axum::response::{IntoResponse, Response};
 
 use provatia_api::{
     InvalidField, MAX_BODY_READ_TIME, RequestError, fingerprint, from_path, held_length,
-    read_limited,
+    next_chunk, read_limited,
 };
+use provatia_authoring::questions::Obstacle;
 use provatia_kernel_client::{Client, Download, ProblemCode};
 use provatia_qti::{visit_asset_references, xml};
 use provatia_qti_package::{PackagePath, resolve_href};
@@ -306,13 +307,7 @@ pub(crate) async fn store(
         }
     };
     let key = kernel_key("question file");
-    // Derived from the key, so that a repeat names the path the first did.
-    let name = fingerprint("path of a question file", &[key.as_bytes()]);
-    let path = format!(
-        "file-{}.{}",
-        base16ct::lower::encode_string(&name[..16]),
-        format.extension()
-    );
+    let path = own_name(&key, format.extension());
     client
         .create_asset(&root, &path, format.media_type(), file, &key)
         .await
@@ -379,9 +374,11 @@ pub(crate) async fn get(
     Ok((headers, Body::new(file.body)).into_response())
 }
 
-/// Stores in the root of `latest` each file of `written`, a change begun at the
-/// place `begun`, that this root lacks and the root of `begun` holds, such as a
-/// picture added before an import stored a later version in a root of its own.
+/// Stores in the root of `latest` each file that `written`, a change begun at
+/// the place `begun`, names and the root of `begun` holds, such as a picture
+/// added before an import stored a later version in a root of its own: at its
+/// path, or beside the document where another file is there. Returns the names
+/// of the latter, each by the one that `written` has for the file.
 ///
 /// # Errors
 ///
@@ -391,41 +388,83 @@ pub(super) async fn bring_along(
     (state, client, organization, once): (&ApiState, &Client, OrganizationId, &Once),
     (begun, latest): (&Place, &Place),
     written: Written<'_>,
-) -> Result<(), ApiError> {
+) -> Result<BTreeMap<String, String>, ApiError> {
+    let mut renamed = BTreeMap::new();
     if begun.root == latest.root {
-        return Ok(());
+        return Ok(renamed);
     }
-    for (from, to) in files_named(&written.document(&latest.identifier), [begun, latest]) {
-        let to = to.as_str();
-        if file_at(client, &latest.root, to).await?.is_some() {
-            continue;
-        }
-        let _held = room_for(state, MAX_VIDEO_BYTES).await?;
+    let document = written.document(&latest.identifier);
+    for (href, [from, to]) in files_named(&document, [begun, latest]) {
         let Some(file) = file_at(client, &begun.root, from.as_str()).await? else {
             continue;
         };
         let body = Body::new(file.body);
+        let _held = room_for(state, held_length(&body, MAX_VIDEO_BYTES)).await?;
         let bytes = read_limited(body, MAX_VIDEO_BYTES, MAX_BODY_READ_TIME).await?;
-        let key = once.kernel_key(organization, &format!("question file brought to {to}"));
-        let stored = client
-            .create_asset(&latest.root, to, &file.media_type, bytes, &key)
-            .await;
-        if let Err(error) = stored
-            && !error.is_refused_with(&ProblemCode::PathInUse)
-        {
-            return Err(kernel::failure(&error));
+        let bytes = (file.media_type.as_str(), &bytes);
+        let key_at = |path: &str| {
+            let purpose = format!("question file brought to {}/{path}", latest.root);
+            once.kernel_key(organization, &purpose)
+        };
+        let key = key_at(to.as_str());
+        if is_held(client, (&latest.root, to.as_str()), bytes, &key).await? {
+            continue;
         }
+        let extension = to.as_str().rsplit_once('.');
+        let name = own_name(&key, extension.map_or("bin", |(_, extension)| extension));
+        // No other request makes the name, so that nothing else is there.
+        let path = format!("{}{name}", latest.directory());
+        is_held(client, (&latest.root, &path), bytes, &key_at(&path)).await?;
+        let fragment = href.find('#').map_or("", |start| &href[start..]);
+        renamed.insert(href.clone(), format!("{name}{fragment}"));
     }
-    Ok(())
+    Ok(renamed)
 }
 
-/// The path of each file that `document` names, resolved from each of `places`.
-fn files_named(document: &str, places: [&Place; 2]) -> BTreeSet<(PackagePath, PackagePath)> {
-    let mut named = BTreeSet::new();
+/// Whether `path` of `root` holds `bytes`, of the media type beside them,
+/// which are stored there under `key` where it holds nothing.
+async fn is_held(
+    client: &Client,
+    (root, path): (&provatia_kernel_client::RootId, &str),
+    (media_type, bytes): (&str, &Bytes),
+    key: &str,
+) -> Result<bool, ApiError> {
+    if let Some(held) = file_at(client, root, path).await? {
+        let mut held = Body::new(held.body);
+        let mut left = &bytes[..];
+        while let Some(chunk) = next_chunk(&mut held).await {
+            let Some(rest) = left.strip_prefix(&chunk?[..]) else {
+                return Ok(false);
+            };
+            left = rest;
+        }
+        return Ok(left.is_empty());
+    }
+    let stored = client.create_asset(root, path, media_type, bytes.clone(), key);
+    match stored.await {
+        Ok(()) => Ok(true),
+        Err(error) if error.is_refused_with(&ProblemCode::PathInUse) => Ok(false),
+        Err(error) => Err(kernel::failure(&error)),
+    }
+}
+
+/// The name of the file stored under `key`, which it is derived from, so that a
+/// repeat names the path the first did.
+fn own_name(key: &str, extension: &str) -> String {
+    let name = fingerprint("path of a question file", &[key.as_bytes()]);
+    let name = base16ct::lower::encode_string(&name[..16]);
+    format!("file-{name}.{extension}")
+}
+
+/// Each file that `document` names, as it does, with its path resolved from
+/// each of `places`.
+fn files_named(document: &str, places: [&Place; 2]) -> BTreeMap<String, [PackagePath; 2]> {
+    let mut named = BTreeMap::new();
     if let Ok(document) = xml::parse(document) {
         visit_asset_references(&document, &mut |_, href| {
-            let [from, to] = places.map(|place| resolve_href(&place.path, href));
-            named.extend(from.zip(to));
+            if let [Some(from), Some(to)] = places.map(|place| resolve_href(&place.path, href)) {
+                named.insert(href.to_owned(), [from, to]);
+            }
         });
     }
     named
@@ -463,6 +502,17 @@ fn answer(stored: &str) -> Result<(StatusCode, Json<QuestionFile>), ApiError> {
 /// The refusal of `field`, which `detail` says is wrong.
 fn refused(field: &str, detail: &str) -> ApiError {
     RequestError::Invalid(vec![InvalidField::new(field, detail)]).into()
+}
+
+/// The failure to name the files of a change as [`bring_along`] stored them,
+/// for `obstacles`, though it was read before.
+#[expect(clippy::needless_pass_by_value, reason = "`map_err` passes it so")]
+pub(super) fn not_renamed(obstacles: Vec<Obstacle>) -> ApiError {
+    let named: Vec<String> = obstacles.iter().map(ToString::to_string).collect();
+    ApiError::internal(
+        "a change cannot be read once its files are renamed",
+        [("obstacles", json!(named))],
+    )
 }
 
 /// The failure of the work on a file.

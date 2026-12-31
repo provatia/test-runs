@@ -194,10 +194,12 @@ pub(crate) async fn change(
         let ([begun, place], latest) =
             places::read_latest(&client, item, version, Question::read).await?;
         question.common.passage = latest.common.passage;
-        let written = Written::Question(&question);
         let asked = (&state, &client, organization, &once);
-        files::bring_along(asked, (&begun, &place), written).await?;
-        let written = (written, Target::NextVersion(item, place));
+        let written = Written::Question(&question);
+        let renamed = files::bring_along(asked, (&begun, &place), written).await?;
+        question = question.with_files(&renamed).map_err(files::not_renamed)?;
+        let target = Target::NextVersion(item, place);
+        let written = (Written::Question(&question), target);
         let (version, place) =
             storing::store((&state, &client), &authenticated, &once, written).await?;
         stored(&client, (version, place, question)).await?

@@ -244,7 +244,7 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 | A page of what a rescoring changed | Constant | 1 for the test version's description, as above |
 | A question or a passage read | Constant | 1 for its document, 1 for its version, and, of a question about a passage, 1 for the passage |
 | A question or a passage created | Constant | 1 for its root where it brings none, 1 for its document, 1 for the module where it is spoken, and 1 for the passage it is about |
-| A question or a passage changed | Constant | 2 to read what it replaces, 1 for its document, and 1 for the module where it is spoken |
+| A question or a passage changed | Constant | 2 to read the latest version, 2 more to read the one it changes where that is another, 1 for its document, and 1 for the module where it is spoken; and where an import stored the latest in another root, 2 for each file that its texts name, to compare those of both roots, and at most 2 more to store it |
 | A file of a question stored, or read | Constant | 1, and 1 more for a root where it is the first |
 | A question set created or changed | Constant | 1 for the root of its items, 1 for each version of an item whose description is not kept, and 1 for its document |
 | The questions of a test, read to exchange them | Constant | 1 for the test, 1 for its document, 1 for each 100 questions, passages, and question sets that it holds in an earlier version than there is, and, the first time an instance reads them, 1 for the test's description and 1 for that of each item version |

@@ -2,11 +2,13 @@
 //! in the names QTI gives them, and what of one document another lacks.
 
 use std::cmp::Ordering;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
 use std::iter;
 
-use provatia_qti::{DocumentError, StandardTemplate, as_seen, case_folded, parse_boolean, xml};
+use provatia_qti::{
+    AssetHref, DocumentError, StandardTemplate, as_seen, case_folded, parse_boolean, xml,
+};
 use thiserror::Error;
 
 use super::direction::is_right_to_left;
@@ -371,6 +373,17 @@ const SIGNATURE: [&str; 4] = [
     "xmlns:xsi",
     "xsi:schemaLocation",
 ];
+
+/// What names a file in the place of a reference: the name that `renamed` has
+/// for it, or itself.
+pub(super) fn renamed(
+    renamed: &BTreeMap<String, String>,
+) -> impl FnMut(AssetHref<'_>) -> String + '_ {
+    |file| {
+        let name = renamed.get(file.href).map_or(file.href, String::as_str);
+        name.to_owned()
+    }
+}
 
 /// The document of the root `element` as `read` gives it back, or as it is
 /// where `read` finds it not valid.

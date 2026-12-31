@@ -434,6 +434,90 @@ async fn a_change_begun_before_an_import_is_stored_where_candidates_are_shown_it
     assert!(read.contains("686.98 days"), "{read}");
 }
 
+/// [`about_passage`], where the question and the passage each show the picture
+/// `image1.png`, of `drawn`, and the question a logo besides.
+fn with_picture(drawn: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut files = about_passage("687 days");
+    let pictures = r#"<file href="items/image1.png"/><file href="items/logo.png"/>"#;
+    for (path, file) in &mut files {
+        let text = String::from_utf8(file.clone()).expect("each file is UTF-8");
+        let (before, more) = match path.as_str() {
+            "items/planet.xml" => (
+                "</qti-prompt>",
+                r#"<img src="image1.png" alt="Map"/><img src="logo.png" alt=""/>"#,
+            ),
+            "items/passage.xml" => ("</p>", r#"<img src="image1.png" alt="Map"/>"#),
+            _ => ("</resource>", pictures),
+        };
+        *file = text
+            .replace(before, &format!("{more}{before}"))
+            .into_bytes();
+    }
+    files.push(("items/image1.png".to_owned(), drawn.to_vec()));
+    files.push(("items/logo.png".to_owned(), MARS.to_vec()));
+    files
+}
+
+/// platform/questions#Another picture imported under the same name
+#[tokio::test]
+async fn a_change_shows_its_own_picture_where_an_import_put_another_in_its_place() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let moon = [MARS, b"moon"].concat();
+    let item = imported_item(&instance, &session, &with_picture(MARS)).await;
+    assert_eq!(
+        imported_item(&instance, &session, &with_picture(&moon)).await,
+        item
+    );
+    let listed = instance.read("/v1/content?kind=stimulus", &session).await;
+    let passage = listed["data"][0]["id"].as_str().expect("an identifier");
+    // The name and the bytes of each picture of what `of` names in `held`.
+    let pictures = async |held: &Value, of: &str| {
+        let root = held["root"].as_str().expect("a root");
+        let text = held[of]["text"].as_str().expect("a text");
+        let names = text.split("src=\"").skip(1);
+        let mut shown = Vec::new();
+        for name in names.filter_map(|rest| rest.split('"').next()) {
+            let path = format!("/v1/question-files/{root}/items/{name}");
+            let file = instance.get(&path, &session).await;
+            assert_eq!(file.status(), StatusCode::OK, "{path}");
+            shown.push((name.to_owned(), file.body().to_vec()));
+        }
+        shown
+    };
+
+    let begun = version(&instance, &session, &item, 1).await;
+    let mut question = begun["question"].clone();
+    question["title"] = json!("Mars, on a map");
+    let changed = change(&instance, &session, (&item, 1), &question, "question").await;
+    let changed: Value = changed.json_with(StatusCode::CREATED);
+    let path = format!("/v1/passages/{passage}");
+    let mut other = instance.read(&format!("{path}?version=1"), &session).await["passage"].take();
+    other["title"] = json!("The year of Mars");
+    other["version"] = json!(1);
+    let versions = format!("{path}/versions");
+    let answer = instance.post(&versions, &session, &other).await;
+    let answer: Value = answer.json_with(StatusCode::CREATED);
+
+    let read = [
+        version(&instance, &session, &item, 2).await,
+        version(&instance, &session, &item, 3).await,
+    ];
+    assert_eq!(read[1]["question"], changed["question"]);
+    let [imported, stored] = [
+        pictures(&read[0], "question").await,
+        pictures(&read[1], "question").await,
+    ];
+    let logo = ("logo.png".to_owned(), MARS.to_vec());
+    assert_eq!(imported, [("image1.png".to_owned(), moon), logo.clone()]);
+    assert_eq!((&stored[0].1[..], &stored[1]), (MARS, &logo));
+    let read = instance.read(&path, &session).await;
+    assert_eq!(
+        (&read["version"], &read["passage"]),
+        (&json!(3), &answer["passage"])
+    );
+    assert_eq!(pictures(&read, "passage").await[0].1, MARS);
+}
+
 /// platform/questions#Slider item
 /// platform/questions#Style sheet of an imported item
 /// platform/questions#Weights of an item

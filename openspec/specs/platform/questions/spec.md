@@ -516,7 +516,7 @@ A question and a passage SHALL state their language, and its text SHALL be shown
 - **THEN** the question and its options run from right to left, marked as Arabic
 
 ### Requirement: Changing a question
-A request with `content:write` SHALL store a changed question as a new version of its item, and SHALL state the version it changes. Where the item has a later version, the assessment platform SHALL store the new one after it, at its place and about its passage, with the files that its texts name, and answer with its number. A test, an examination, and an attempt SHALL keep the version they hold.
+A request with `content:write` SHALL store a changed question as a new version of its item, and SHALL state the version it changes. Where the item has a later version, the assessment platform SHALL store the new one after it, at its place and about its passage, with the files that its texts name, and answer with its number. A file that the import put another in the place of SHALL go with the change under a name of its own, which its texts then hold. A test, an examination, and an attempt SHALL keep the version they hold.
 
 #### Scenario: Question of a published examination corrected
 - **WHEN** an author stores version 2 of a question whose version 1 a published examination presents
@@ -529,6 +529,10 @@ A request with `content:write` SHALL store a changed question as a new version o
 #### Scenario: Question changed while a later one was imported
 - **WHEN** an author reads a question at version 1, a colleague imports a package in which its passage is another, and the author stores a change of version 1 with a picture added
 - **THEN** the question has a version 3, which a candidate is shown with that picture beside the passage imported
+
+#### Scenario: Another picture imported under the same name
+- **WHEN** an author reads a question whose picture `image1.png` is a map of Mars, a colleague imports a package in which the question has an `image1.png` of the Moon, and the author stores a change of the title of version 1
+- **THEN** version 3 shows the map of Mars, version 2 the Moon still, and the answer names the picture as version 3 does
 
 ### Requirement: Identifiers across versions
 An option, a statement, or an accepted answer that stays in a change of a question SHALL keep its identifier, and what the staff interface adds SHALL have one that nothing of any version of the question has had.
