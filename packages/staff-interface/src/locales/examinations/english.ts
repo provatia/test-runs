@@ -527,6 +527,8 @@ export const ENGLISH = {
         `${counted(count, "person", "people")} ${count === 1 ? "was" : "were"} withdrawn and ${count === 1 ? "stays" : "stay"} so.`,
       newRooms: (count: number, rooms: string) =>
         `${counted(count, "new room")}: ${rooms}.`,
+      alikeRooms: (rooms: string) =>
+        `These differ in capitals or spaces alone, and each is a room of its own: ${rooms}.`,
       usualRoom: (room: string) =>
         `Whoever has no room in the list goes to ${room}.`,
       nothing: "Nothing",
