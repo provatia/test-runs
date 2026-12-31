@@ -195,11 +195,11 @@ function ended(entry: typeof ENTRY & object) {
  * platform/candidate-interface#Attempt ended by the candidate
  * platform/candidate-interface#Result told by the institution
  */
-test("after the end a candidate reads from when, at the earliest, the result is there", () => {
+test("after the end a candidate reads that the result comes after the close, and when that is due", () => {
   const words = ATTEMPT_STRINGS.id;
   const closes = `Sabtu, 16 Januari 2027 pukul 17.00 ${ZONA}`;
   expect(whatFollows(ended(ENTRY), "id")).toEqual([
-    words.readLater(false, closes),
+    `Hasil Anda ada di sini setelah dirilis, sesudah ujian ditutup. Penutupannya dijadwalkan ${closes}. Masukkan kode yang sama.`,
     words.mayClose,
   ]);
   const read = "score_responses_and_solutions" as const;
@@ -228,7 +228,7 @@ test("beside a result released at once stands when the solutions are, until they
   const view = { ...ended(entry), result: "awaited" } as const;
   const closes = `Saturday, January 16, 2027 at 17:00 ${ZONE}`;
   expect(whatFollows(view, "en")).toEqual([
-    ATTEMPT_STRINGS.en.solutionsLater(closes),
+    `The solutions are here once the examination has closed, which is due on ${closes}. Enter the same code.`,
   ]);
   const atOnce = { ...entry, solutions_shown: "at_completion" } as const;
   expect(whatFollows({ ...view, entry: atOnce }, "en")).toEqual([]);

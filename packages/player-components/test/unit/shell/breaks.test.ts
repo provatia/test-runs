@@ -184,6 +184,7 @@ async function placeScreen(
     breaks: { state: "running", secondsLeft: 540 },
     timers: [],
     untilDeliveryEnd: undefined,
+    deliveryEndComesFirst: false,
     isConnected: true,
     ...snapshot,
   };
@@ -203,7 +204,10 @@ function shown(screen: ProvatiaBreak): string[] {
 }
 
 test("on a break, the screen says that the time stands still, with the time left of the breaks and until the delivery's end", async () => {
-  const screen = await placeScreen({ untilDeliveryEnd: 3600 });
+  const screen = await placeScreen({
+    untilDeliveryEnd: 3600,
+    deliveryEndComesFirst: true,
+  });
   expect(shown(screen)).toEqual([
     "You are on a break. Your time stands still.",
     "09:00 of break time left",
@@ -220,17 +224,20 @@ test("on a break, the screen says that the time stands still, with the time left
   ]);
 });
 
-test("a break without a limit in a delivery without an end shows no time", async () => {
-  expect(
-    shown(
-      await placeScreen({
-        breaks: { state: "running", secondsLeft: undefined },
-      }),
-    ),
-  ).toEqual([
-    "You are on a break. Your time stands still.",
-    "Go on with the test",
-  ]);
+test("a break without a limit shows no time in a delivery without an end, or with one that nobody comes to", async () => {
+  for (const untilDeliveryEnd of [undefined, 3600]) {
+    expect(
+      shown(
+        await placeScreen({
+          breaks: { state: "running", secondsLeft: undefined },
+          untilDeliveryEnd,
+        }),
+      ),
+    ).toEqual([
+      "You are on a break. Your time stands still.",
+      "Go on with the test",
+    ]);
+  }
 });
 
 test("the last minute is told in the status region from 60 seconds, once, and no time is", async () => {
@@ -243,6 +250,7 @@ test("the last minute is told in the status region from 60 seconds, once, and no
   screen.snapshot = {
     timers: [],
     untilDeliveryEnd: undefined,
+    deliveryEndComesFirst: false,
     isConnected: true,
     breaks: { state: "running", secondsLeft: 60 },
   };
@@ -275,6 +283,7 @@ test("a break that has ended is told in the heading, which is in the status regi
       { unit: "test", identifier: "T", seconds: 725, running: true },
     ],
     untilDeliveryEnd: 3600,
+    deliveryEndComesFirst: false,
     isConnected: true,
   };
   await screen.updateComplete;
