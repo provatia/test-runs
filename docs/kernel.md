@@ -67,7 +67,7 @@ flowchart LR
 
 ## Object store
 
-The object store holds what is too large for a row. An object is written before the transaction that names it, in a directory as far as the disk, at a key no other write uses, and never changes:
+The object store holds what is too large for a row. An object is written before the transaction that names it, and in a store that is a directory it is on the disk by then, so that a loss of power takes none that a row names. Its key is one that no other write uses, and it never changes:
 
 | Object | Key |
 |---|---|
@@ -273,7 +273,7 @@ flowchart LR
 
 ### Deadlines
 
-A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes; until then, a list of deliveries shows the delivery closed, one of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would take about 9 ms more for each, close to a second a page after an examination, while the worker completed 3,001 in 3.8 seconds ([baseline](../performance/baseline.md)). A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
+A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes: some 25 to 30 attempts of 100 questions a second on an instance ([Capacity](#capacity)), so that two instances take about a minute for 3,000 whose time ends at once. Until then, a list of deliveries shows the delivery closed, one of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would keep its reader waiting 3 to 4 seconds for a page of 100. A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
 
 ### Outages
 

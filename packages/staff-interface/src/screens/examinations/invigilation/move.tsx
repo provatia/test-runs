@@ -35,6 +35,7 @@ import {
 import { NewCodes } from "../new-codes.tsx";
 import { describedBy, useOthers } from "../others.ts";
 import { hoursOf, roomChoices } from "../rooms/rooms.ts";
+import { StandardisedNote } from "../standardised-note.tsx";
 import { nameOf } from "./observation.ts";
 
 /** The lines the reason starts with. */
@@ -130,6 +131,7 @@ export function MoveForm({
           }}
           {...errorAt(moving.refusal, words.rules, "/examination")}
         />
+        <StandardisedNote scores={first.value?.cohort_scores} isLeft />
         {rooms.length < 2 ? null : (
           <Select
             label={words.room}

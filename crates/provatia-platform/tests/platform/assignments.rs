@@ -1629,7 +1629,13 @@ async fn a_room_spelled_with_a_combining_accent_is_the_same_room() {
         .await;
     assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
 
-    for query in ["", "?room=Sal%C3%B3n%201", "?room=Salo%CC%81n%201"] {
+    // The last with a soft hyphen and a no-break space.
+    for query in [
+        "",
+        "?room=Sal%C3%B3n%201",
+        "?room=Salo%CC%81n%201",
+        "?room=Sal%C2%AD%C3%B3n%C2%A01",
+    ] {
         for list in ["entries", "observation"] {
             let path = format!("/v1/examinations/{}/{list}{query}", rooms.examination);
             let listed = rooms.send(&rooms.sari, Method::GET, &path).await;

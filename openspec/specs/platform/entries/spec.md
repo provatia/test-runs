@@ -55,7 +55,7 @@ A published examination SHALL have at most 999,999 entries, as many as there are
 - **THEN** the first request is refused with 422 and `too_many_entries` and adds none, and the second gives the 2 entries the 2 numbers left
 
 ### Requirement: Access codes
-An access code SHALL be 12 characters of the 32-symbol alphabet of digits and capital letters without `I`, `L`, `O`, and `U`, chosen at random and unique among the entries of the installation. The assessment platform SHALL read a code a candidate types without regard to case, spaces, or hyphens, taking `I` and `L` as `1` and `O` as `0`.
+An access code SHALL be 12 characters of the 32-symbol alphabet of digits and capital letters without `I`, `L`, `O`, and `U`, chosen at random and unique among the entries of the installation. The assessment platform SHALL read a code a candidate types without regard to case, spaces, hyphens, or characters that show nothing, taking `I` and `L` as `1` and `O` as `0`.
 
 #### Scenario: Code typed in lower case with hyphens
 - **WHEN** the entry's access code is `7K3M9QX2T4HW` and the candidate types `7k3m-9qx2-t4hw`
@@ -536,7 +536,7 @@ A move SHALL name the attempt that the entry had when it was read, or none, and 
 - **THEN** the assessment platform refuses with 422, naming `/attempt` and `/attempt_open`
 
 ### Requirement: Move refused
-A move SHALL be refused, changing nothing, where the withdrawal would be for a cause other than an open attempt, with 409 and the code `entry_moved` where its reinstatement would be, with 409 and the code `examination_closed` where the other examination is closed, and with 409 and the code `entry_exists` where the candidate record has an entry in it.
+A move SHALL be refused, changing nothing, where the withdrawal would be for a cause other than an open attempt, with 409 and the code `entry_moved` where its reinstatement would be, with 409 and the code `examination_closed` where either examination is closed, and with 409 and the code `entry_exists` where the candidate record has an entry in it.
 
 #### Scenario: Entry waiting to be moved
 - **WHEN** an invigilator moves an entry that waits for admission with no attempt

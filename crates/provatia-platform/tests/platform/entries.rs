@@ -203,6 +203,41 @@ async fn a_list_that_changes_nothing_writes_no_entry() {
     assert_eq!(writes().await, 0);
 }
 
+/// platform/api-conventions#Number copied from a web page
+#[tokio::test]
+async fn a_number_with_a_character_that_is_not_seen_is_that_of_the_candidate_it_looks_like() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let examination = draft(&instance, &session).await;
+    let import = format!("/v1/examinations/{examination}/entries/import");
+    let taken = async |reference: &str| {
+        let list = json!({ "candidates": [{ "reference": reference, "name": "Budi Santoso" }] });
+        let taken = instance.post(&import, &session, &list).await;
+        let taken = taken.json_with(StatusCode::OK);
+        ["entered", "registered", "unchanged"].map(|count| taken[count].as_i64())
+    };
+
+    assert_eq!(taken("8002").await, [Some(1), Some(1), Some(0)]);
+    for copied in ["80\u{200B}02", "\u{202A}8\u{200D}002\u{202C}"] {
+        assert_eq!(
+            taken(copied).await,
+            [Some(0), Some(0), Some(1)],
+            "{copied:?}"
+        );
+    }
+
+    // U+200B in its middle, and U+200E.
+    for copied in ["80%E2%80%8B02", "80%E2%80%8E02"] {
+        for path in [
+            format!("/v1/candidate-records?reference={copied}"),
+            format!("/v1/candidate-records?starts_with={copied}"),
+            format!("/v1/examinations/{examination}/entries?reference={copied}"),
+        ] {
+            let found = instance.read(&path, &session).await;
+            assert_eq!(found["data"][0]["reference"], "8002", "{path}: {found}");
+        }
+    }
+}
+
 /// Each list has looked for the candidate record before either creates it.
 ///
 /// platform/entries#New candidate in two lists at once

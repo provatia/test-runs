@@ -26,6 +26,9 @@ pub(super) struct Words {
     pub(super) entry_number: &'static str,
     pub(super) completed: &'static str,
     pub(super) issued: &'static str,
+    /// The `{number}` of the report it took the place of, and the `{day}` that
+    /// one was withdrawn.
+    pub(super) replaces: &'static str,
     /// The heading of the outcomes.
     pub(super) scores: &'static str,
     /// The labels of an outcome to which the test gives none: of the score,
@@ -33,10 +36,13 @@ pub(super) struct Words {
     pub(super) score: &'static str,
     pub(super) passed: &'static str,
     /// What follows a value: its `{maximum}`, or both ends of a scale that
-    /// does not begin at 0, and then the `{least}` value that passes.
+    /// does not begin at 0, then the `{least}` value that passes, and then
+    /// the one or the `{candidates}` that a standardised score compares.
     pub(super) of_maximum: &'static str,
     pub(super) on_scale: &'static str,
     pub(super) to_pass: &'static str,
+    pub(super) among_one: &'static str,
+    pub(super) among: &'static str,
     /// A value that is true or false.
     pub(super) yes: &'static str,
     pub(super) no: &'static str,
@@ -84,12 +90,15 @@ const ENGLISH: Words = Words {
     entry_number: "Entry number",
     completed: "Completed on",
     issued: "Issued on",
+    replaces: "Replaces report {number}, withdrawn on {day}.",
     scores: "Scores",
     score: "Score",
     passed: "Passed",
     of_maximum: " of {maximum}",
     on_scale: " on a scale from {minimum} to {maximum}",
     to_pass: " ({least} to pass)",
+    among_one: " among 1 candidate",
+    among: " among {candidates} candidates",
     yes: "Yes",
     no: "No",
     qr_code: "QR code of this report",
@@ -138,12 +147,15 @@ const INDONESIAN: Words = Words {
     entry_number: "Nomor ujian",
     completed: "Selesai pada",
     issued: "Diterbitkan pada",
+    replaces: "Menggantikan laporan {number}, yang ditarik pada {day}.",
     scores: "Skor",
     score: "Skor",
     passed: "Lulus",
     of_maximum: " dari {maximum}",
     on_scale: " pada skala {minimum} sampai {maximum}",
     to_pass: " (batas lulus {least})",
+    among_one: " di antara 1 peserta",
+    among: " di antara {candidates} peserta",
     yes: "Ya",
     no: "Tidak",
     qr_code: "Kode QR laporan ini",
@@ -235,6 +247,8 @@ mod tests {
             ] {
                 assert!(page.contains(&format!("\"{said}\",")), "{said}");
             }
+            let replaces = words.replaces.replace('{', "${");
+            assert!(page.contains(&format!("`{replaces}`,")), "{replaces}");
         }
     }
 

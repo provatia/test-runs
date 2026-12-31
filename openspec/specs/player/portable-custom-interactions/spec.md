@@ -119,6 +119,10 @@ While the status of a portable custom interaction is `closed`, the player SHALL 
 - **WHEN** a candidate has typed "1" into an interaction without a `setRenderingProperties`, a client suspends the attempt, they type "2" on, and the attempt resumes
 - **THEN** the interaction holds "1" throughout, a screen reader is told "Your answer: 1" during the pause, and Tab leads into the interaction again after it
 
+#### Scenario: Pause right after the last key
+- **WHEN** a client suspends the attempt a tenth of a second after a candidate has typed "1" into an interaction, their first answer to it
+- **THEN** the answer is reported at once, and a screen reader is told "Your answer: 1", and at no time that there is no answer
+
 #### Scenario: Closed interaction wider than a phone
 - **WHEN** a candidate returns on a phone to a question that takes no more answers, whose interaction is wider than the screen
 - **THEN** the interaction scrolls across to its end, and takes no key and no press

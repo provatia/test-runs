@@ -1,9 +1,9 @@
-//! Publications the kernel refuses, those of a test with adaptive
-//! sections, and the removal of a delivery no examination names.
+//! Publications refused for the test they offer, those of a test with
+//! adaptive sections, and the removal of a delivery no examination names.
 
 use std::collections::BTreeSet;
 
-use provatia_kernel_client::DeliveryQuery;
+use provatia_kernel_client::{DeliveryQuery, TestId};
 use provatia_kernel_testing::IssuedCredential;
 use provatia_platform::access::Role;
 use provatia_platform::configuration;
@@ -14,11 +14,13 @@ use reqwest::header::{COOKIE, ORIGIN};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::cohort_scores::{PU_STD, cohort_package, standardised};
+use crate::context::invalid_fields;
 use crate::instance::{Answer, Instance, PUBLIC_URL, SECRET_KEY, SendChecked, Served};
 use crate::support::{
     EXECUTABLE, OTHER_KEY, Published, Unserved, access_codes, adaptive_package, every_row,
-    examination_with_entries, from_now, kernel, numbered_package, open_window, organization_of,
-    publish, signed_in_to, with_document,
+    examination_members, examination_with_entries, from_now, kernel, numbered_package, open_window,
+    organization_of, publish, signed_in_to, with_document,
 };
 
 /// A draft examination of one entry, of the test of a package, and who
@@ -201,6 +203,41 @@ async fn a_test_with_a_vendor_defined_interaction_is_refused_naming_its_item() {
     assert_eq!(draft.unsettled().await, 0);
 }
 
+/// platform/examinations#Version never stored
+/// platform/examinations#Version deleted after the draft was made
+#[tokio::test]
+async fn a_test_version_that_the_item_bank_lacks_is_refused_by_its_name() {
+    let draft = Draft::of(&cohort_package(PU_STD)).await;
+    let test = draft.read().await["test"].clone();
+    let never_stored = json!({ "id": test, "version": 7 });
+    let mut members = examination_members(&never_stored, &open_window());
+    members["cohort_scores"] = json!([standardised(500.0)]);
+
+    let created = draft
+        .instance
+        .post("/v1/examinations", &draft.session, &members)
+        .await;
+
+    assert_eq!(invalid_fields(&created), ["/test_version"]);
+    let listed = draft
+        .instance
+        .read("/v1/examinations", &draft.session)
+        .await;
+    assert_eq!(listed["data"].as_array().map(Vec::len), Some(1), "{listed}");
+
+    let test = TestId::from(test.as_str().expect("the test").to_owned());
+    kernel(&draft.credential)
+        .delete_content(&test)
+        .await
+        .expect("the kernel deletes the test");
+
+    let refused = publish(&draft.instance, &draft.session, &draft.examination).await;
+
+    assert_eq!(invalid_fields(&refused), ["/test_version"]);
+    assert_eq!(draft.read().await["state"], "draft");
+    assert_eq!(draft.unsettled().await, 0);
+}
+
 /// platform/examinations#Outcome of text
 #[tokio::test]
 async fn a_test_with_an_outcome_no_mark_can_score_is_refused_naming_its_item() {
@@ -270,8 +307,9 @@ async fn an_adaptive_test_is_published_with_its_engines_credentials_kept_nowhere
     let rows = every_row(&draft.instance).await;
     assert!(!rows.contains(&secret));
     assert!(!rows.contains(&base16ct::lower::encode_string(secret.as_bytes())));
+    let is_of_publication = |record: &Value| record.to_string().contains("/publication");
+    served.logged(is_of_publication).await;
     let log = served.log();
-    assert!(log.iter().any(|line| line.contains("/publication")));
     assert!(!log.iter().any(|line| line.contains(CLIENT_SECRET)));
 }
 
