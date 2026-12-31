@@ -13,7 +13,10 @@ pub(super) enum Phase {
     Awaiting { section: Identifier },
     /// The session is suspended, awaiting a stage of this adaptive section
     /// when it was suspended while it awaited one.
-    Suspended { awaiting: Option<Identifier> },
+    Suspended {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        awaiting: Option<Identifier>,
+    },
     /// The test has ended.
     Closed,
 }

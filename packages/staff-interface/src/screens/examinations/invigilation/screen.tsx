@@ -30,6 +30,7 @@ import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { currentTime } from "../../../time/current.ts";
 import { shownEnd, shownRemaining, shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
@@ -314,7 +315,7 @@ function Room({
   const isRoomOver =
     isOpen &&
     inView !== undefined &&
-    Date.parse(hours.closes_at) <= Date.now() &&
+    Date.parse(hours.closes_at) <= currentTime() &&
     needing + pausable + paused + notStarted === 0;
   /** Who needs the invigilator, or else how the room stands, if it is known. */
   const heading = (): ReactNode => {

@@ -108,6 +108,7 @@ test("the time of a break and the time until a part opens go on in a page that t
     status: {
       awaiting_test_part: {
         identifier: "english",
+        number: 2,
         title: "Bahasa Inggris",
         opens_at: "2026-12-19T02:25:00Z",
       },

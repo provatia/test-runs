@@ -6,7 +6,7 @@
  * staff session that ends while a screen is open leaves the screen as it is,
  * behind the sign-in screen, for the staff member to return to.
  */
-import { type Me, request } from "@provatia/platform-client";
+import { type Answer, type Me, request } from "@provatia/platform-client";
 import {
   Activity,
   type ReactNode,
@@ -15,7 +15,7 @@ import {
   useState,
 } from "react";
 
-import { endSession, onSessionEnded, sendFor } from "./api/api.ts";
+import { endSession, fetchAgain, onSessionEnded, sendFor } from "./api/api.ts";
 import { Fetching } from "./api/reads.tsx";
 import { type Refusal, RefusalNotice } from "./api/refusal.tsx";
 import { isHolder } from "./api/staff-session.ts";
@@ -24,6 +24,7 @@ import { Drafts, keepDraftsOf } from "./forms/draft-store.tsx";
 import { loadLocale, shownLanguage } from "./language/language.ts";
 import type { Language, Locale } from "./locales/locale.ts";
 import { LocaleContext } from "./locales/localization.tsx";
+import { accountStrings } from "./locales/part-strings.ts";
 import { UNAVAILABLE } from "./locales/unavailable.ts";
 import { keepScreensOf } from "./navigation/kept.ts";
 import { NotShown, part, Parts } from "./navigation/parts.tsx";
@@ -36,9 +37,13 @@ import { listenTo } from "./window-events.ts";
 /** The paths of the screen of a sign-in link: an invitation's and a reset's. */
 const SIGN_IN_LINK_PATHS: readonly string[] = ["/invitation", "/reset"];
 
-const SignInLink = part(
-  async () => (await import("./screens/sign-in-link.tsx")).SignInLink,
-);
+const SignInLink = part(async (language) => {
+  const [{ SignInLink: Loaded }] = await Promise.all([
+    import("./screens/sign-in-link.tsx"),
+    accountStrings.load(language),
+  ]);
+  return Loaded;
+});
 
 /** What the staff interface knows of the browser's staff session. */
 interface Session {
@@ -49,6 +54,11 @@ interface Session {
    * said whose they are; its refusal to say it, but for want of a session.
    */
   readonly instead?: "reading" | "signIn" | Refusal;
+}
+
+/** Asks whose staff session the browser holds. */
+function readMe(): Promise<Answer<Me>> {
+  return request("GET", "/v1/me", { fetch: fetchAgain });
 }
 
 /**
@@ -104,7 +114,7 @@ export function App(): ReactNode {
   }, [isSignInLink, language]);
 
   const readSession = useCallback(async () => {
-    const answer = await request<Me>("GET", "/v1/me");
+    const answer = await readMe();
     if (answer.ok) {
       keepDraftsOf(answer.value.id);
       sendFor(answer.value.id);
@@ -154,7 +164,7 @@ export function App(): ReactNode {
     }
     return listenTo(["focus"], () => {
       // request never rejects.
-      void request<Me>("GET", "/v1/me").then((answer) => {
+      void readMe().then((answer) => {
         if (answer.ok && answer.value.id === me.id) {
           setSession({ me: answer.value });
         }

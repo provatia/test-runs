@@ -7,6 +7,7 @@ import type { ListedExamination } from "@provatia/platform-client";
 import { useEvery } from "../../api/lists.ts";
 import type { Refusal } from "../../api/refusal.tsx";
 import type { ExaminationsStrings } from "../../locales/part-strings.ts";
+import { currentTime } from "../../time/current.ts";
 
 /**
  * Those that are still open or to come, without the examination `id`, which
@@ -27,7 +28,7 @@ export function useOthers(
   return {
     others: [...drafts.entries, ...published.entries]
       .filter(
-        (each) => each.id !== id && Date.parse(each.closes_at) > Date.now(),
+        (each) => each.id !== id && Date.parse(each.closes_at) > currentTime(),
       )
       .toSorted(
         (one, other) =>

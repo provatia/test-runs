@@ -95,8 +95,7 @@ function LanguageField({
 
 /** The form that changes the staff member's password. */
 function PasswordForm(): ReactNode {
-  const strings = useStrings();
-  const words = accountStrings.useStrings().account;
+  const { account: words, signInLink } = accountStrings.useStrings();
   const say = useToast();
   const changing = useOperation();
   const [current, setCurrent] = useState("");
@@ -133,7 +132,7 @@ function PasswordForm(): ReactNode {
         />
         <TextField
           label={words.newPassword}
-          description={strings.signInLink.passwordDescription}
+          description={signInLink.passwordDescription}
           type="password"
           name="password"
           autoComplete="new-password"

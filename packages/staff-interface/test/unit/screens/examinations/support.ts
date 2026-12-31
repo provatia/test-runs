@@ -76,6 +76,7 @@ export function titledTest(
     candidate_needs: { parts: [], scores: [] },
     device_check: "none",
     shows_solutions: false,
+    draws_items: false,
     ...of,
   };
 }

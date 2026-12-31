@@ -34,6 +34,7 @@ It follows the standards of its area:
 | Area | Standards |
 |---|---|
 | Content and integration | QTI 3.0.1, AccessForAll PNP 3.0, and CAT 1.0, as [Conformance](conformance/README.md) reads them, and LTI 1.3, as the [LTI tool](docs/lti-tool.md#standards) takes it |
+| Assessment | The Standards for Educational and Psychological Testing (AERA, APA, NCME, 2014), and the ITC guidelines on technology-based assessment 1.1, quality control 1.2, and test security 1.0, in what they ask of software that gives, scores, and reports a test. Equating and the search for alike answers are left to clients of the API, and validity, norms, and pass marks to the organisation |
 | HTTP APIs | RFC 9110, problem details of RFC 9457, and the [conventions](docs/platform-api/conventions.md) that `pnpm check-api-conventions` holds |
 | Rust and TypeScript | The Rust API Guidelines, and the lints and the strict compiler settings of the repository. No crate is published, so C-DEREF, C-EXAMPLE, C-METADATA, C-NO-OUT, C-QUESTION-MARK, and C-STRUCT-PRIVATE are not asked of them |
 | Security | The [threat model](docs/threat-model.md), and OWASP ASVS 5.0.0 level 2 but for its [departures](docs/threat-model.md#departures-from-asvs) |

@@ -65,8 +65,8 @@ pub(in crate::validate) struct ItemVariables<'m> {
     /// Whether the item is time-dependent, and so may read `duration`.
     time_dependent: bool,
     /// The response variables bound to an interaction whose image anchors
-    /// the percentages of their areas: a graphic interaction, or a position
-    /// object interaction of a stage.
+    /// the percentages of their areas: a select point interaction, or a
+    /// position object interaction of a stage.
     anchored: HashSet<&'m str>,
 }
 

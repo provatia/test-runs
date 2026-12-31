@@ -614,6 +614,12 @@ Of several numbers in a list, the school's own is read before the national one, 
 
 *Alternative: the first number in the file, and every number as its format shows it.* Two lists of one class whose columns stand otherwise would register everyone twice, and rounded scores would be entered as such.
 
+#### The staff interface goes by the `Date` of the answers it reads
+
+The clock of a computer in a lab may be hours off, and by it a room would be over before anybody has come. An origin server with a clock states the time with each answer (RFC 9110, section 6.6.1), and [Installing](../../../../docs/installing.md#clocks) asks for the instances and PostgreSQL to keep one time.
+
+*Alternative: a field with PostgreSQL's time in each answer that states times.* Every screen would have to hand it on to what compares, for a difference that a time server keeps below a second.
+
 #### The same behaviour, not the same look
 
 A journey sheet states what a candidate can do, and never how a screen looks. Where the owner's behaviour would shut out whoever uses a keyboard or a screen reader, take time or an answer from a candidate, tell whether an answer is right, or publish a name, `programmes/demands.json` states an exception with its reason.

@@ -15,7 +15,7 @@ export const INDONESIAN: typeof ENGLISH = {
   atMostMatches: (count) =>
     `Jodoh dan pengecoh bersama paling banyak ${String(count)}.`,
   likeness: (title) =>
-    `Isinya disalin dari ${title}. Mengubah yang satu tidak mengubah yang lain.`,
+    `Isinya disalin dari “${title}”. Mengubah yang satu tidak mengubah yang lain.`,
   kind: "Jenis soal",
   moreKinds: "Jenis lainnya",
   moreKindsDescription: "Pilih satu. Yang sudah Anda tulis tetap ada.",

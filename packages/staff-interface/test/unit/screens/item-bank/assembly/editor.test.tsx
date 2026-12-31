@@ -699,6 +699,22 @@ test("an author is told that a draw of unequal questions gives unequal papers, u
   await expect.poll(sent).toMatchObject({ score_scale: "out_of_100" });
 });
 
+/** platform/staff-interface/tests#Easy and hard questions in one draw */
+test("a draw of a test with a pass mark is said to decide who passes, and its setting how to keep it from that", async () => {
+  const essays = draftOf(2, { title: "Essays", select: "1" });
+  const { worth, drawnApart } = ENGLISH.unequalPapers;
+  const { selectDescription } = ITEM_BANK.assembly;
+  for (const [passScore, isSaid] of [
+    ["3", true],
+    ["", false],
+  ] as const) {
+    const { host } = showEditor({ ...essays, passScore }, [], 1, [5, 1]);
+    await expect.poll(() => host.textContent).toContain(worth(1, 5));
+    expect(host.textContent.includes(drawnApart)).toBe(isSaid);
+    expect(host.textContent).toContain(selectDescription);
+  }
+});
+
 /** platform/staff-interface/tests#Earlier version of a question among others */
 test("nothing is said of the worth of papers while a question is taken in a version whose points are not known", async () => {
   const drawn = draftOf(2, { title: "Essays", select: "1" });

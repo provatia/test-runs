@@ -74,11 +74,12 @@ pub fn resolve_href(base: &str, href: &str) -> Option<PackagePath> {
 }
 
 /// The package path a name denotes, with `.` segments and empty segments
-/// removed, or `None` for a name that is absolute or climbs above the root
-/// with `..`, by which a file extracted from the package would lie outside
-/// it ("Unsafe archives are rejected", `qti/content-packages`), or that holds
-/// a `:`, a `\`, an ASCII control character, U+FFFE, or U+FFFF, or is longer
-/// than 1,024 bytes ("Entry names a file system may refuse").
+/// removed, or `None` for a name of the root, for one that is absolute or
+/// climbs above the root with `..`, by which a file extracted from the package
+/// would lie outside it ("Unsafe archives are rejected",
+/// `qti/content-packages`), and for one that holds a `:`, a `\`, an ASCII
+/// control character, U+FFFE, or U+FFFF, or is longer than 1,024 bytes ("Entry
+/// names a file system may refuse").
 #[must_use]
 pub fn package_path(name: &str) -> Option<PackagePath> {
     path_of(entry_path(name)?)
@@ -108,8 +109,9 @@ impl Base {
     /// that reference itself when its last segment is empty, `.`, or `..`,
     /// as RFC 3986, section 5.2, resolves a reference against a base, by
     /// which an empty `xml:base` names this base. `None` when the `xml:base`
-    /// is an absolute URL or an absolute path, leaves the package, or names a
-    /// directory whose path is too long, so that nothing resolves against it.
+    /// is an absolute URL or an absolute path, leaves the package, holds what
+    /// no path of a package does, or names a directory whose path is too long,
+    /// so that nothing resolves against it.
     pub(crate) fn with_xml_base(&self, xml_base: &str) -> Option<Self> {
         if xml_base.is_empty() {
             return Some(self.clone());
@@ -125,8 +127,9 @@ impl Base {
     }
 
     /// The package path `href` resolves to against this base, or `None`
-    /// when it is an absolute URL or an absolute path, leaves the package, or
-    /// resolves to a path that is too long.
+    /// when it is an absolute URL or an absolute path, leaves the package,
+    /// names its root, holds what no path of a package does, or resolves to a
+    /// path that is too long.
     pub(crate) fn resolve(&self, href: &str) -> Option<PackagePath> {
         path_of(joined(
             &self.0,

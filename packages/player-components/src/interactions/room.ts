@@ -53,7 +53,8 @@ export class Room implements ReactiveController {
   }
 
   hostUpdated(): void {
-    // Before the browser paints. An update never rejects, so nothing is lost.
+    // Before the browser paints. An update rejects only where rendering throws,
+    // which the browser then reports.
     void this.#host.updateComplete.then(() => this.#look());
   }
 

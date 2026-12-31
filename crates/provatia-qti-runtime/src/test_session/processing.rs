@@ -97,8 +97,8 @@ impl TestSession {
         }
     }
 
-    /// Leaves the test's outcomes as a run of the outcome processing of
-    /// `content` that stopped does.
+    /// Leaves the test's outcomes as the first run of the outcome processing
+    /// of `content` does when it stops: as they were before it.
     pub(super) fn stop_outcome_processing(&mut self, content: &TestContent) {
         self.reset_outcomes(content);
         self.outcome_processing_stopped = true;

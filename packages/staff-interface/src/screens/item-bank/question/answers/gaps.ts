@@ -24,7 +24,7 @@ import {
 } from "./asked.ts";
 import { bankFaults, bankMember, bankOf, isInBank, withText } from "./bank.ts";
 import { drawnIdentifier } from "./identifiers.ts";
-import { acceptedFaults, acceptedMembers, acceptedOnce } from "./typed.ts";
+import { acceptedAs, acceptedFaults, acceptedMembers } from "./typed.ts";
 
 /** The characters for which a gap shows dashes, at most. */
 const MAX_DASHES = 20;
@@ -291,11 +291,12 @@ export function gapsOf(question: Stated<"gaps">): Partial<Asked> {
       }
       break;
     case "typed":
-      for (const { id, answer, accepted, width } of question.gaps) {
+      for (const { id, answer, accepted: stored, width } of question.gaps) {
+        const accepted = acceptedAs(answer, stored);
         const [first = ""] = accepted;
         gaps = add(gaps, id, markupOf(first), {
           answer,
-          accepted: acceptedOnce(accepted),
+          accepted,
           ...(gaps.hasDashes && width !== undefined
             ? { dashes: { count: width, for: first } }
             : { width }),

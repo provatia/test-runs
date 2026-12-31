@@ -261,7 +261,6 @@ pub(crate) struct AdaptiveSlot {
     pub(crate) position: usize,
 }
 
-/// A `qti-selection`.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Selection {
     pub(crate) count: usize,

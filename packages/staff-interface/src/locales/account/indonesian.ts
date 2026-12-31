@@ -1,4 +1,4 @@
-/** The strings in Indonesian of the screen of one's own account. */
+/** The strings in Indonesian of one's own account and of a sign-in link. */
 import { shown } from "../indonesian.ts";
 import type { ENGLISH } from "./english.ts";
 
@@ -40,5 +40,34 @@ export const INDONESIAN: typeof ENGLISH = {
     endOthers: "Keluarkan semua yang lain",
     endOthersTitle: "Keluarkan semua yang lain?",
     ended: (count) => `Sudah keluar di ${shown(count)} browser lain.`,
+  },
+  signInLink: {
+    title: "Siapkan akun Anda",
+    linkMissing: "Buka tautan yang Anda terima untuk menyiapkan akun.",
+    linkNotValid:
+      "Tautan ini sudah dipakai atau sudah lewat waktunya. Minta yang baru kepada administrator.",
+    passwordHeading: "Pilih kata sandi",
+    password: "Kata sandi",
+    passwordDescription: "15 sampai 128 karakter, bebas.",
+    passwordLength: "Isi kata sandi dengan 15 sampai 128 karakter.",
+    continue: "Lanjut",
+    signsInTo: (organization, address, roles) =>
+      `${organization}, di ${address}. Peran Anda: ${roles.join(", ")}`,
+    verificationHeading: "Tambahkan aplikasi autentikator",
+    verificationInstructions:
+      "Pindai ini dengan aplikasi autentikator di ponsel, misalnya Google Authenticator, atau ketik kuncinya di sana. Lalu isi 6 angka yang muncul.",
+    eachSignIn:
+      "Setiap kali masuk, Anda mengetik 6 angka dari aplikasi itu. Bila belum punya, pasang dulu, misalnya Google Authenticator.",
+    openApp: "Buka aplikasinya",
+    copyKey: "Salin kuncinya",
+    keyCopied: "Kuncinya sudah disalin.",
+    keyNotCopied:
+      "Browser tidak mengizinkan kuncinya disalin. Kuncinya ada di “Pindai dengan ponsel lain”.",
+    scanWithAnother: "Pindai dengan ponsel lain",
+    qrCode: "Kode QR kunci Anda",
+    key: "Kunci",
+    keyShownOnce: "Kunci ini hanya ditampilkan di sini.",
+    codeNotAccepted:
+      "Kode ini tidak diterima. Isi kode yang tampil sekarang di aplikasi.",
   },
 };

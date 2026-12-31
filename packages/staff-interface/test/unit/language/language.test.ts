@@ -43,6 +43,34 @@ test("in Indonesian, a score is skor and a mark is nilai", () => {
   expect(strays).toEqual([]);
 });
 
+/** platform/staff-interface/questions#Question that ends with a question mark */
+test("a question stands in quotation marks in what is said of it, in either language", () => {
+  const title = "Berapa setengah dari lima?";
+  expect(ALL_INDONESIAN.itemBank.deleteTitle(title)).toBe(
+    "Hapus “Berapa setengah dari lima?”?",
+  );
+  for (const words of [ALL_ENGLISH, ALL_INDONESIAN]) {
+    const { assembly, content, exchange, itemBank, question, used } = words;
+    for (const said of [
+      itemBank.isDeleted(title),
+      itemBank.previewTitle(title),
+      content.chooseItem(title),
+      used.annulOf(title),
+      exchange.exchangeTitle(title),
+      exchange.otherPoints(title, 1, 2),
+      exchange.takesPlace("Mars", title),
+      assembly.added(title),
+      assembly.movedToSection(title, 1, "Planets"),
+      question.likeness(title),
+      words.results.changed.by.item(title, 2, "09:00"),
+      words.results.changed.annulled(title, "B and C", "09:00"),
+      words.newTest.template.refused(title),
+    ]) {
+      expect(said).toContain(`“${title}”`);
+    }
+  }
+});
+
 test("a setting that says of something that it stays, or is the last, says so in both languages", () => {
   const strays = pairs(SETTINGS, SETTINGS_IN_INDONESIAN).filter(
     ([english, indonesian]) =>

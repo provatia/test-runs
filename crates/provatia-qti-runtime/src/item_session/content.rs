@@ -124,7 +124,8 @@ impl ItemContent {
         // Every field is named, so that one a later model adds is weighed
         // here.
         let AssessmentItem {
-            // Metadata and presentation, which no input reads.
+            // Metadata and presentation, of which an input reads the
+            // identifier alone, to know the item.
             identifier: _,
             title: _,
             label: _,
@@ -604,7 +605,6 @@ pub(crate) struct Declared<'c> {
     pub(crate) kind: Kind,
     pub(crate) cardinality: Cardinality,
     pub(crate) base_type: Option<BaseType>,
-    /// Its declared default value, if any.
     pub(crate) default: Option<&'c DefaultValue>,
 }
 

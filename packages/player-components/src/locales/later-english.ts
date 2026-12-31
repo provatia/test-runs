@@ -52,6 +52,14 @@ export const ENGLISH_LATER = {
     left: (checks: number) => `Tries left: ${String(checks)}`,
     /** Before the only try, or the last. */
     last: "You can check it once. After that, your answer can no longer be changed.",
+    /**
+     * While the answer that stands is checked, and the control waits for
+     * another, with as many `checks` left as there may be.
+     */
+    again: (checks: number | undefined) =>
+      `Change your answer to check it again.${checks === undefined ? "" : ` Tries left: ${String(checks)}`}`,
+    lastAgain:
+      "Change your answer to check it once more. After that, it can no longer be changed.",
     final: "Your answer can no longer be changed.",
     checked: "Your answer is checked.",
     /** Where the candidate changed it while it was checked. */

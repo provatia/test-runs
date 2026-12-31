@@ -114,7 +114,6 @@ impl Reporter {
         }
     }
 
-    /// Records each of `diagnostics`.
     pub(crate) fn add_all(&mut self, diagnostics: impl Iterator<Item = Diagnostic>) {
         diagnostics.for_each(|diagnostic| self.add(diagnostic));
     }

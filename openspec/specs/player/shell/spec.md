@@ -28,6 +28,10 @@ The player SHALL show the time left as the attempt controller exposes it: that o
 - **WHEN** the kernel reports 600 seconds remaining in the section `S1`, titled "Warm-up"
 - **THEN** the player shows 10:00 beside "Warm-up"
 
+#### Scenario: Timer of a test part without a title
+- **WHEN** the kernel reports 600 seconds remaining in the second test part, which declares no title, and 1,200 in the test
+- **THEN** the player shows 10:00 beside "Part 2", and tells of its end by that name
+
 #### Scenario: Times hidden
 - **WHEN** the candidate hides the time, the kernel gives 5 warning minutes, and 5 minutes then remain in a time limit
 - **THEN** the time is not shown until then, and shown and highlighted from then on, until the candidate hides it again
@@ -230,11 +234,11 @@ In a test part that submits each item, the player SHALL give the candidate, bene
 - **THEN** no such control is shown
 
 ### Requirement: Checks left
-Where the item view limits the checks, the player SHALL say beside the control how many are left, and before the last that the answer is final after it. Once the item is closed, it SHALL say that the answer is final.
+Where the item view limits the checks, the player SHALL say beside the control how many are left, and before the last that the answer is final after it. While the answer that stands is checked and may be changed, it SHALL say that another answer is what the control waits for. Once the item is closed, it SHALL say that the answer is final.
 
 #### Scenario: Answer checked
 - **WHEN** a candidate answers a question that may be tried twice, and whose explanation comes after each try, activates the control, and reads the explanation that then stands in the question
-- **THEN** the control says that one check is left, and the answer can be changed
+- **THEN** the control says to change the answer to check it once more, and that it can no longer be changed after that, and the answer can be changed
 
 #### Scenario: Last check
 - **WHEN** the candidate changes the answer and activates the control again
@@ -307,10 +311,6 @@ The player SHALL tell the candidate when the connection has been lost for 3 seco
 - **WHEN** the kernel gives 5 warning minutes and 5 minutes remain in the current time limit
 - **THEN** the candidate is told once, visibly and through assistive technology, without a prompt that must be dismissed
 
-#### Scenario: Time granted while a time is told
-- **WHEN** the kernel gives 5 warning minutes, and staff grant 2 minutes 10 seconds after the candidate was told that 2 minutes are left
-- **THEN** the candidate is told that 3 minutes 50 seconds are left, and no longer that 2 minutes are
-
 #### Scenario: Minute the delivery states
 - **WHEN** the kernel gives 1 warning minute, and 5 minutes and then 1 minute remain in the current time limit
 - **THEN** the candidate is told nothing at 5 minutes, and is told once at 1 minute that 1 minute is left
@@ -331,6 +331,10 @@ The player SHALL tell the candidate when the connection has been lost for 3 seco
 - **WHEN** the connection returns, and the kernel refuses an answer given without it
 - **THEN** the player tells which answer was not saved, and does not say that every answer is saved
 
+#### Scenario: Comment on its way as the connection is back
+- **WHEN** a candidate writes a comment without a connection, and the connection returns
+- **THEN** the player says that everything is saved once the kernel has the comment too, and does not say it where the kernel refuses the comment
+
 #### Scenario: Connection back at once
 - **WHEN** one request fails for lack of a connection and the next, a second later, succeeds
 - **THEN** the player tells nothing of the connection
@@ -346,6 +350,17 @@ The player SHALL tell the candidate when the connection has been lost for 3 seco
 #### Scenario: End moved later after the notice
 - **WHEN** the candidate was told at 5 minutes until the delivery's end, the end is then moved 15 minutes later, and 5 minutes again come to remain
 - **THEN** the candidate is told a second time
+
+### Requirement: Time that others change
+Where a time left that the player shows becomes longer or shorter than by passing, as when staff grant time or move the delivery's end, by 30 seconds or more, the player SHALL tell the candidate once whether they have more time or less and how much is left, in a notice as those of "Notices" are, and SHALL say no longer what was left before.
+
+#### Scenario: End moved earlier
+- **WHEN** two hours are left until the delivery's end, and staff move it to 39 minutes and 30 seconds from now
+- **THEN** the candidate is told, visibly and through assistive technology, that they have less time now, and that 39 minutes are left
+
+#### Scenario: Time granted within the warning minutes
+- **WHEN** a candidate was told that 2 minutes are left, and staff grant them 2 more 10 seconds later
+- **THEN** the candidate is told that they have more time now, and that 3 minutes and 50 seconds are left, and no longer that 2 minutes are
 
 ### Requirement: Where notices stand
 A notice SHALL stand where the candidate goes on. It SHALL cover no control of the page before the end, and no control of a question that has the focus (WCAG 2.2 success criterion 2.4.11). A question scrolled away from the focus SHALL stay where the candidate reads it.
@@ -388,6 +403,14 @@ When the kernel reports that comments are allowed on the current item, the playe
 #### Scenario: Comment typed as the attempt ends
 - **WHEN** a client ends the attempt while a candidate types a comment
 - **THEN** the player tells the candidate that what they last wrote in the comment on that question was not saved, and does not say that every answer is saved
+
+#### Scenario: Comment typed as the candidate session token is refused
+- **WHEN** the kernel refuses the candidate session token as a candidate writes a comment, and the page gives the player a new one, or places another player with it
+- **THEN** the player saves the comment, and its field shows it
+
+#### Scenario: Comment written in another window since
+- **WHEN** the kernel refuses the candidate session token as a candidate writes a comment, they write another on the same question in another window, and the page gives the player a new token
+- **THEN** the kernel keeps the other, the field shows it, and a notice says until the candidate saves a comment there again that what they last wrote was not saved, as the comment was also changed on another device or in another window
 
 ### Requirement: Review mode
 For a completed attempt, the player SHALL show, read-only, the end-of-test feedback and the responses, correct responses, scores, and feedback the kernel returns for review. Where the attempt ended while the player showed it, or no items are returned, the player SHALL say how it ended, and that every answer is saved once the kernel has recorded every one, or that the last one is still on its way.
@@ -726,6 +749,21 @@ While the kernel refuses every request because the operator has suspended the te
 - **WHEN** the operator suspends the tenant while a candidate answers a question, and reinstates it later
 - **THEN** the player tells that the service is suspended, that the answers are kept, and whom to ask, and tells nothing of it once the answer is saved
 
+### Requirement: Answer that the device did not take
+From when the device refuses an answer that the kernel lacks, or has not taken it for a second, until it has it, the player SHALL NOT say that the answers are kept. Without a connection, while the test is busy or its service suspended, and while the attempt is suspended, it SHALL say in place of it that this device could not keep the last answer, and to leave the page open until it is saved.
+
+#### Scenario: Test busy while the storage of the device is full
+- **WHEN** a candidate answers on a device whose storage is full, and the kernel answers the save with 503
+- **THEN** the player says that the test is busy for a moment, that this device could not keep the last answer, and to leave the page open, and not that the answers are kept
+
+#### Scenario: Attempt suspended while the storage of the device is full
+- **WHEN** the attempt is suspended before the kernel has saved an answer that the device did not take
+- **THEN** the player says that the test is paused and that this device could not keep the last answer
+
+#### Scenario: Answer that the device is slow to take
+- **WHEN** a candidate without a connection gives a second answer, and the storage of the device does not answer
+- **THEN** the player shows that the answer is being saved, not that it is on the device, and says from 1 second on that this device could not keep it, and to leave the page open
+
 ### Requirement: Answered count in view
 In a test part navigated in nonlinear mode, the player SHALL show beside the number of the question on screen how many questions of the list are answered and how many are not, on every question and at every width down to 320 CSS pixels, without the list being opened. An item that holds no interaction (`specs/kernel/candidate-session` "Items that ask for no answer") SHALL be counted neither way, and the list SHALL show it with neither state.
 
@@ -797,6 +835,10 @@ The player SHALL let the candidate highlight a passage in an item or a shared st
 #### Scenario: Highlight by the keyboard
 - **WHEN** a candidate, with the keyboard alone, highlights "two moons" in the paragraph "Mars has two moons" of an item
 - **THEN** "two moons" is shown highlighted, and a screen reader reads it as highlighted
+
+#### Scenario: Highlight whose code does not load at first
+- **WHEN** a candidate highlights "Which" while the network drops the code that holds highlights, and does so again once it does not
+- **THEN** the player says "Highlighted: Which" only as the second one is shown
 
 #### Scenario: Highlight in a language that only a school knows
 - **WHEN** a candidate, with the keyboard alone, highlights a word of an item whose language is `x-school`

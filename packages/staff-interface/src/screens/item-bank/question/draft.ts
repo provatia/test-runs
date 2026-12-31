@@ -4,6 +4,7 @@
  */
 import type { Question, StoredQuestion } from "@provatia/platform-client";
 
+import { writtenDecimal } from "../../../language/entered-number.ts";
 import { isTooLong } from "../topic.tsx";
 import { aidFaults, aidMembers, type Aids, aidsOf, NO_AIDS } from "./aids.ts";
 import {
@@ -181,7 +182,10 @@ function writtenOf(
     ...asked,
     language,
     sounds: soundsOf(text, question.sounds ?? []),
-    points: question.points?.toString() ?? empty.points,
+    points:
+      question.points === undefined
+        ? empty.points
+        : writtenDecimal(question.points),
     look: lookRead(answers.kind, question.look),
     instructions: question.instructions ?? "",
     explanation: question.explanation ?? "",

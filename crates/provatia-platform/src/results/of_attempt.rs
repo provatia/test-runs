@@ -18,10 +18,12 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::answers::name_choices;
 use super::candidate::{CandidateOutcome, outcomes_read};
+use super::choices;
 use super::endpoints::{TestOutcome, identifiers, outcomes};
 use super::outcomes::{EngineOutcome, entity_tag};
-use super::ranks::{self, Placed};
+use super::ranks::{self, Computed, Placed};
 use super::rescorings::NotRescored;
 use super::revisions::{self, Revision};
 use super::standing::{item_counts, settle_items};
@@ -115,7 +117,10 @@ pub(super) struct ItemOfResult {
     #[schema(required = false, nullable = false)]
     pub(super) title: Option<String>,
     /// The labels of the choices chosen, as the candidate saw them, of an
-    /// item opened whose only interaction is a choice with labels.
+    /// item opened whose only interaction is a choice with labels. In the
+    /// result of one attempt, the options of an item without labels that asks
+    /// for one response stand as `GET
+    /// /v1/examinations/{examination}/results/answers` names them.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(super) chosen_labels: Option<Vec<String>>,
@@ -237,6 +242,9 @@ pub(crate) struct ResultOfOneAttempt {
     name: String,
     /// The candidate's reference.
     reference: String,
+    /// Each completed attempt of the entry, this one too, in the order they
+    /// started.
+    attempts: Vec<NumberedAttempt>,
     /// When the attempt completed: at the request that ended it, or, where
     /// its time or the end of its examination did, at that moment, however
     /// late the kernel came to it.
@@ -262,6 +270,9 @@ pub(crate) struct ResultOfOneAttempt {
     withdrawals: Vec<Withdrawal>,
     /// Where the result stands.
     status: Standing,
+    /// Whether the candidate may still cancel it, until they keep it or the
+    /// examination closes.
+    cancellable: bool,
     /// The outcomes that the candidate reads once the result is released, in
     /// an examination whose candidates read theirs, as
     /// `GET /v1/entry/results` gives them: without a value while one rests on
@@ -291,6 +302,35 @@ pub(crate) struct ResultOfOneAttempt {
     /// Each item the attempt was given, opened or not, in the order of the
     /// numbers the candidate saw.
     items: Vec<ItemOfResult>,
+}
+
+/// A completed attempt among those of its entry.
+#[derive(Debug, Serialize, ToSchema)]
+struct NumberedAttempt {
+    /// The attempt.
+    #[schema(value_type = AttemptId)]
+    attempt: provatia_kernel_client::AttemptId,
+    /// Its number, those not completed counted too.
+    #[schema(minimum = 1)]
+    number: usize,
+    /// Whether the entry is ranked by it.
+    ranked: bool,
+}
+
+impl NumberedAttempt {
+    /// Those of `admitted`, the attempts of an entry that is ranked as
+    /// `computed` has it.
+    fn list(admitted: &[AdmittedAttempt], computed: Option<&Computed>) -> Vec<Self> {
+        (1..)
+            .zip(admitted)
+            .filter(|(_, admitted)| admitted.completed)
+            .map(|(number, AdmittedAttempt { id, .. })| Self {
+                attempt: id.clone(),
+                number,
+                ranked: computed.is_some_and(|computed| computed.placed.attempt == *id),
+            })
+            .collect()
+    }
 }
 
 impl ResultOfOneAttempt {
@@ -373,10 +413,13 @@ pub(crate) async fn get(
     let record = candidates::load(&mut transaction, entry.candidate_record)
         .await?
         .ok_or_else(unknown)?;
-    let rank = ranks::list(&mut transaction, [(entry.id, admitted.as_slice())])
+    let computed = ranks::list(&mut transaction, [(entry.id, admitted.as_slice())])
         .await?
-        .remove(&entry.id)
-        .filter(|computed| computed.placed.attempt == attempt);
+        .remove(&entry.id);
+    let attempts = NumberedAttempt::list(&admitted, computed.as_ref());
+    let cancellable =
+        held_attempt.chosen.is_none() && choices::is_open(&examination, &held_attempt);
+    let rank = computed.filter(|computed| computed.placed.attempt == attempt);
     let releaser = entries::load_releaser(&mut transaction, entry.id).await?;
     let mut reports = if examination.settings.score_reports {
         score_reports::endpoints::load_of_entry(&mut transaction, entry.id).await?
@@ -424,12 +467,14 @@ pub(crate) async fn get(
         entry: entry.id,
         name: record.name,
         reference: record.reference,
+        attempts,
         completed_at: result.completed_at,
         released_at: entry.released_at,
         released_by: releaser.map(|releaser| releaser.to_string()),
         withdrawn: entry.state == EntryState::Withdrawn,
         withdrawals,
         status,
+        cancellable,
         candidate_outcomes: outcomes_read(&description, &result.test_outcomes, awaited),
         rank,
         report_number: reports.remove(&attempt),
@@ -440,6 +485,7 @@ pub(crate) async fn get(
         items: items(answers, result, (&marked, marks), with_answers),
     };
     label_marked(&state, (&client, organization), &marked, &mut view.items).await?;
+    name_choices(&client, &mut view.items).await?;
     Ok(Tagged::new(tag, view))
 }
 

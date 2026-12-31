@@ -12,7 +12,8 @@ use crate::extension::ExtensionElement;
 use crate::simple_types::ExtensionAttribute;
 use crate::xml::{QTI, XML, XSI};
 
-/// The location of the QTI 3.0.1 schema, written on every root element.
+/// The location of the QTI 3.0.1 schema, written on the root of a QTI
+/// document.
 const SCHEMA_LOCATION: &str = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd";
 
 /// What the writer's own namespace prefixes start with.
@@ -430,7 +431,6 @@ impl Writer {
     }
 }
 
-/// Writes each item of a sequence.
 pub(crate) fn each<T: WriteXml>(writer: &mut Writer, items: &[T]) {
     for item in items {
         item.write(writer);

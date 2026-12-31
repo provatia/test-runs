@@ -327,7 +327,7 @@ test("a code typed anew while a sign-in is refused stays typed", async () => {
 });
 
 test("a code typed anew while a sign-in link refuses one stays typed", async () => {
-  const words = ENGLISH.signInLink;
+  const words = ACCOUNT.signInLink;
   const refused = heldAnswer();
   answerRequests((path) =>
     path.endsWith("/confirmation")

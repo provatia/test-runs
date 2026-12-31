@@ -362,8 +362,8 @@ impl<'m> Bounds<'m> {
     }
 }
 
-/// The bounds of the interaction `part` that a Schematron assertion
-/// compares.
+/// The bounds of the interaction `part` that a Schematron assertion or the
+/// information model compares.
 fn bounds(part: BodyPart<'_>) -> Option<Bounds<'_>> {
     Some(match part {
         BodyPart::AssociateInteraction(interaction) => Bounds::associations(

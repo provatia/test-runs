@@ -137,6 +137,46 @@ fn a_saved_session_has_the_form_of_version_1() {
     assert_eq!(session.save_test()["state"]["phase"], "closed");
 }
 
+/// The file nobody named, and the suspension that awaits no stage.
+#[test]
+fn a_member_that_holds_nothing_is_not_written() {
+    let item = support::item("upload/accepted-types");
+    let mut answered = ItemSession::new(&item, 3);
+    answered.begin(&item, at(0)).expect("the attempt begins");
+    let essay = VariableValue::Single(Single::File(File {
+        reference: "uploads/essay".to_owned(),
+        media_type: "application/pdf".parse().expect("the media type is one"),
+        name: None,
+    }));
+    answered
+        .respond(&item, [(Identifier::from_static("ESSAY"), essay)].into())
+        .expect("the file is recorded");
+    let saved = answered.save();
+    assert_eq!(
+        saved["state"]["responses"]["ESSAY"],
+        json!({ "single": { "file": {
+            "reference": "uploads/essay",
+            "mediaType": "application/pdf",
+        } } })
+    );
+    assert_eq!(
+        ItemSession::restore(&item, &saved).expect("the session restores"),
+        answered
+    );
+
+    let content = individual();
+    let mut suspended = TestSession::new(&content, at(0), 3);
+    suspended
+        .suspend(&content, at(1_000))
+        .expect("the session is suspended");
+    let saved = suspended.save();
+    assert_eq!(saved.test["state"]["phase"], json!({ "suspended": {} }));
+    assert_eq!(
+        TestSession::restore(&content, &saved, Restored::All).expect("the session restores"),
+        suspended
+    );
+}
+
 /// A database keeps a session as text, which another process reads.
 #[test]
 fn a_saved_score_reads_back_from_text_as_the_float_it_was() {

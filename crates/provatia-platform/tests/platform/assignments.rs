@@ -2255,6 +2255,7 @@ const REACHES: [(Reach, &[(&str, &str)]); 6] = [
     (
         Reach::Lacking,
         &[
+            ("GET", "/markers/comparison"),
             ("GET", "/results"),
             ("GET", "/results/answers"),
             ("GET", "/results/export"),

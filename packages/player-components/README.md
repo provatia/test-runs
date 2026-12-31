@@ -53,6 +53,7 @@ document.body.append(item);
 | `@provatia/player-components/locales` | `ENGLISH` and `INDONESIAN`, and `ENGLISH_LATER` and `INDONESIAN_LATER`, the words of what `loadLaterComponents` loads |
 | `@provatia/player-components/languages` | `selectLanguage`, which chooses a language without loading a locale |
 | `@provatia/player-components/direction` | `directionOf`, the direction in which a language is written |
+| `@provatia/player-components/word-count` | `wordsIn`, which counts the words of an essay as a candidate reads their number while they write |
 | `@provatia/player-components/load-locale` | `loadLocale` and `shippedLanguage`, for a page that shows a component of the package's before it loads the rest |
 | `@provatia/player-components/time-zone` | `timeZoneName`, what people call a time zone, and `localTimeZone`, for a page that shows a time of day |
 | `@provatia/player-components/frame-script-hashes` | `FRAME_SCRIPT_HASHES`, for a host's content security policy |

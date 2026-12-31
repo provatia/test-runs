@@ -3,15 +3,20 @@ import {
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
-import { PLANETS, TIMING } from "@provatia/kernel-testing/test-packages";
+import {
+  OPERATIONS,
+  PLANETS,
+  TIMING,
+} from "@provatia/kernel-testing/test-packages";
 import { loadLaterComponents, ProvatiaItem } from "@provatia/player-components";
 import { ENGLISH } from "@provatia/player-components/locales";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import "../../src/index.ts";
 import {
   interceptRequests,
+  moveTo,
   noticesOf,
   openPlayer,
   placePlayer,
@@ -84,4 +89,71 @@ test("when the attempt controller's requests get no answer and later get one, th
   expect(status()).toBe(ENGLISH.strings.save.saved);
   expect(asked.map(({ mock }) => mock.calls.length)).toEqual([1, 1, 1]);
   expect(findThroughShadowRoots(element, "dialog[open]")).toBeUndefined();
+});
+
+/** player/shell#Comment on its way as the connection is back */
+test("the player tells that everything is saved once the kernel has the comment written without a connection", async () => {
+  let isOffline = false;
+  const arriving = Promise.withResolvers<undefined>();
+  interceptRequests(
+    ({ method }) => method === "POST",
+    async (send, { url }) => {
+      if (isOffline) {
+        throw new TypeError("Failed to fetch");
+      }
+      if (url.endsWith("/comment")) {
+        await arriving.promise;
+      }
+      return send();
+    },
+  );
+  const { candidateSessionToken } = await startAttemptOf(OPERATIONS);
+  await moveTo(candidateSessionToken, "I2");
+  const element = placePlayer(candidateSessionToken);
+  const choice = await whenShown(element, "[data-choice-identifier]");
+  isOffline = true;
+  await userEvent.click(choice);
+  const comment = await whenShown(element, "provatia-comment");
+  await userEvent.fill(await whenShown(comment, '[part="field"]'), "Too dark");
+  (await whenShown(comment, '[part="save"]')).click();
+  await expect
+    .poll(() => noticesOf(element))
+    .toEqual([ENGLISH.strings.notices.offline]);
+  isOffline = false;
+  await expect
+    .poll(() => textOf(element, '[part="status"]'))
+    .toBe(ENGLISH.strings.save.saved);
+  await expect.poll(() => noticesOf(element)).toEqual([]);
+  arriving.resolve(undefined);
+  await expect
+    .poll(() => noticesOf(element))
+    .toEqual([ENGLISH.strings.notices.online]);
+});
+
+/** player/shell#Answer that the device is slow to take */
+test("an answer given without a connection is not said to be on the device while the device has not answered", async () => {
+  interceptRequests(
+    ({ method }) => method === "POST",
+    () => Promise.reject(new TypeError("Failed to fetch")),
+  );
+  const element = await openPlayer(PLANETS);
+  const status = () => textOf(element, '[part="status"]');
+  await userEvent.click(
+    await whenShown(element, '[data-choice-identifier="ChoiceB"]'),
+  );
+  await expect
+    .poll(() => noticesOf(element))
+    .toEqual([ENGLISH.strings.notices.offline]);
+  expect(status()).toBe(ENGLISH.strings.save.kept);
+  // Safari has left requests of IndexedDB without an answer.
+  const answering = vi
+    .spyOn(IDBTransaction.prototype, "oncomplete", "set")
+    .mockImplementation(() => undefined);
+  onTestFinished(() => answering.mockRestore());
+  await userEvent.click(
+    await whenShown(element, '[data-choice-identifier="ChoiceC"]'),
+  );
+  await expect.poll(status).toBe(ENGLISH.strings.save.saving);
+  await expect.poll(status).toBe(ENGLISH.strings.save.unsaved);
+  expect(noticesOf(element)).toEqual([ENGLISH.strings.notices.offlineUnstored]);
 });

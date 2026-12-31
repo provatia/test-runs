@@ -9,6 +9,7 @@ import type { FieldRules, Refusal } from "../../api/refusal.tsx";
 import {
   enteredDecimal,
   enteredNumber,
+  writtenDecimal,
 } from "../../language/entered-number.ts";
 import { languageName } from "../../language/languages.ts";
 import { sentenceCase } from "../../language/sentence-case.ts";
@@ -70,7 +71,7 @@ export interface EnteredNeeds {
 
 /** The setting of a support, which its form shows in a field. */
 function settingOf({ font_size, zoom, language }: SupportNeed): string {
-  return String(font_size ?? zoom ?? language ?? "");
+  return writtenDecimal(font_size ?? zoom ?? language);
 }
 
 /** The supports `needs` as a form holds them, on from the start or not. */
@@ -96,8 +97,8 @@ function inDecimal(number: number): number {
 }
 
 /** The per cent of more time that multiplying by `multiplier` gives. */
-function percentOf(multiplier: number): string {
-  return String(inDecimal((multiplier - 1) * 100));
+function percentOf(multiplier: number): number {
+  return inDecimal((multiplier - 1) * 100);
 }
 
 /** The needs `needs` as a form holds them. */
@@ -116,7 +117,9 @@ export function enteredNeeds({
           ? (shareOf(more_time.multiplier) ?? "share")
           : more_time.kind,
     percent:
-      more_time?.kind === "multiplier" ? percentOf(more_time.multiplier) : "",
+      more_time?.kind === "multiplier"
+        ? writtenDecimal(percentOf(more_time.multiplier))
+        : "",
     minutes: more_time?.kind === "minutes" ? String(more_time.minutes) : "",
     breaks,
     interfaceLanguages: interface_languages.join(" "),
@@ -275,9 +278,7 @@ export function saidNeeds(
         : time.kind === "minutes"
           ? phrases.minutes(time.minutes)
           : share === undefined
-            ? phrases.share(
-                Number(percentOf(time.multiplier)).toLocaleString(shown),
-              )
+            ? phrases.share(percentOf(time.multiplier).toLocaleString(shown))
             : phrases[share],
     needs.breaks ? phrases.breaks : undefined,
     needs.active.length === 0

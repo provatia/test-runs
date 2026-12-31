@@ -170,6 +170,8 @@ export class DocumentCards {
         this.#render(content, base),
       );
       if (!this.#isShown() || context === undefined) {
+        // Asked for again where the content comes back, as a stimulus may.
+        this.#presented = undefined;
         return [];
       }
       return this.#roots.flatMap(([root, document]) =>

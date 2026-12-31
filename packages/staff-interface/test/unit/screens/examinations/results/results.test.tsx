@@ -72,8 +72,10 @@ const RESULT = {
   test_version: 2,
   name: CORRECTED.name,
   reference: CORRECTED.reference,
+  attempts: [{ attempt: "att_1", number: 1, ranked: false }],
   withdrawn: false,
   withdrawals: [],
+  cancellable: false,
   candidate_outcomes: [],
   engine_outcomes: [],
   items: [],
@@ -780,6 +782,69 @@ function resultShown(
   ).host;
 }
 
+/** platform/staff-interface/results#Result of an attempt that does not count */
+test("a result says which attempt it is of, and leads to the one that the rank goes by", async () => {
+  const other = { attempt: "att_2", number: 2, ranked: true };
+  const of = (attempts: readonly object[]) =>
+    resultShown({ attempts }, ["results:read"]);
+
+  const first = of([...RESULT.attempts, other]);
+  await expect
+    .poll(() => first.textContent)
+    .toContain(`${RESULT.reference}, ${WORDS.attemptNumber(1)}`);
+  expect(first.textContent).toContain(
+    `${WORDS.otherAttempts} ${WORDS.attemptNumber(2)} (${WORDS.isRankedBy})`,
+  );
+  expect(
+    first.querySelector('a[href="/examinations/exm_1/results/att_2"]'),
+  ).not.toBeNull();
+
+  const only = of(RESULT.attempts);
+  await expect.poll(() => only.textContent).toContain(RESULT.reference);
+  expect(only.textContent).not.toContain(WORDS.attemptNumber(1));
+  expect(only.textContent).not.toContain(WORDS.otherAttempts);
+});
+
+/** platform/staff-interface/results#Result whose candidate has not chosen */
+test("a result that its candidate can still cancel says so", async () => {
+  const shown = (cancellable: boolean) =>
+    resultShown({ cancellable, released_at: undefined }, ["results:read"]);
+
+  const open = shown(true);
+  await expect
+    .poll(() => open.textContent)
+    .toContain(`${WORDS.notReleased} ${WORDS.cancellable}`);
+
+  const kept = shown(false);
+  await expect.poll(() => kept.textContent).toContain(WORDS.notReleased);
+  expect(kept.textContent).not.toContain(WORDS.cancellable);
+});
+
+/** platform/staff-interface/results#Results that can still be cancelled */
+test.each([
+  ["published", WORDS.finalCount(1)],
+  ["closed", WORDS.readyCount(1)],
+])(
+  "the results of an examination that is %s and lets candidates cancel theirs count them as what they are",
+  async (state, said) => {
+    answerRequests((path) =>
+      path.endsWith("/results")
+        ? { data: [CORRECTED] }
+        : path.endsWith("/release")
+          ? { ...RELEASED, releasable_entries: ["ent_1"], released: 0 }
+          : { ...CLOSED, state, candidates_may_cancel: true },
+    );
+    const { host } = showScreen(
+      <ExaminationResults id="exm_1" scopes={["results:read"]} />,
+    );
+
+    await expect.poll(() => host.textContent).toContain(said);
+    for (const other of [WORDS.finalCount(1), WORDS.readyCount(1)]) {
+      expect(host.textContent.includes(other)).toBe(other === said);
+    }
+  },
+);
+
 /** What each row of the questions of `host` says after its name. */
 const answersSaid = (host: HTMLElement) =>
   [...host.querySelectorAll(".staff-setting")].map((row) =>
@@ -832,6 +897,10 @@ test("a result says of each question the answer, the right one, and the points, 
       responses: { RESPONSE: { list: null } },
       correct_responses: { RESPONSE: { list: { pair: [["A", "B"]] } } },
     }),
+    question(8, {
+      chosen_labels: ["It doubles"],
+      correct_labels: ["Halves", "It stays"],
+    }),
   ];
   const host = resultShown({ items }, ["results:read", "results:release"]);
 
@@ -845,9 +914,10 @@ test("a result says of each question the answer, the right one, and the points, 
       "Question 5 Right. 5 of 5",
       "Question 6 Never opened. 0 of 5",
       "Question 7 Not answered. 0 of 5",
+      "Question 8 Answered “It doubles”. Halves and “It stays” are right. 0 of 5",
     ]);
   expect(host.textContent).toContain(
-    "2 of 7 right. 1 was never opened, worth 5 points.",
+    "2 of 8 right. 1 was never opened, worth 5 points.",
   );
   expect(host.textContent).not.toContain(WORDS.answersAfterClose);
 

@@ -29,6 +29,23 @@ function isAccepted(type: string, accepted: readonly string[]): boolean {
 }
 
 /**
+ * `file` with the type among `accepted` that is called after the extension of
+ * its name, as `application/x-ipynb+json` is, where the browser knows none for
+ * it, as for ".ipynb" on macOS; otherwise as it is.
+ */
+function typed(file: File, accepted: readonly string[]): File {
+  const extension = /\.([\w-]+)$/.exec(file.name)?.[1]?.toLowerCase();
+  const type =
+    file.type === "" && extension !== undefined
+      ? accepted.find(
+          (named) =>
+            /\/(?:x-)?([^+]+)/.exec(named.toLowerCase())?.[1] === extension,
+        )
+      : undefined;
+  return type === undefined ? file : new File([file], file.name, { type });
+}
+
+/**
  * Why a file chosen is refused: its media type, its size, or a failure to
  * read it.
  */
@@ -79,7 +96,7 @@ class ProvatiaUploadInteraction extends InteractionElement {
 
   /** Why the last file chosen was refused, if it was. */
   #refusal: Refusal | undefined;
-  /** How many files the candidate has chosen, the last numbering its read. */
+  /** Counts the answers given, by which a file read too late is told. */
   #choices = 0;
   /** Whether a file is being read. */
   #isReading = false;
@@ -121,14 +138,15 @@ class ProvatiaUploadInteraction extends InteractionElement {
 
   /**
    * Records the file chosen in `input`, unless it is refused, once its
-   * bytes are read, if no file was chosen meanwhile.
+   * bytes are read, if nothing else was answered meanwhile.
    */
   async #choose(input: HTMLInputElement): Promise<void> {
-    const [file] = input.files ?? [];
+    const [chosen] = input.files ?? [];
     input.value = "";
-    if (file === undefined) {
+    if (chosen === undefined) {
       return;
     }
+    const file = typed(chosen, this.#accepted);
     this.#refusal = !isAccepted(file.type, this.#accepted)
       ? "type"
       : file.size > MAX_FILE_BYTES

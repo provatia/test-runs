@@ -50,6 +50,13 @@ Where the staff interface shows an answer in its item, it SHALL set each rubric 
 - **WHEN** a marker takes a response of an essay whose rubric block, for scorers alone, follows the answer
 - **THEN** the rubric stands on a surface of its own under "Guide for markers", the name of the field that it is written in, and one that candidates read too stands as they read it
 
+### Requirement: Length of an essay
+Where the staff interface shows an answer to an essay whose author stated how many words are asked for, it SHALL say beneath the answer how many words it has, counted as the candidate saw them counted, and how many were asked for.
+
+#### Scenario: Essay that is too short
+- **WHEN** a marker takes an answer of 11 words to an essay for which 100 to 250 are asked
+- **THEN** beneath the answer stands "11 words, 100 to 250 asked for"
+
 ### Requirement: Drawn answers
 Where the staff interface shows an answer in its item, it SHALL show a drawing as the candidate drew it. Where the drawing does not load, the question SHALL say so and offer to try again (`specs/player/rendering` "Drawing that does not come"): on an empty canvas a marker would mark an answer never given.
 
@@ -105,6 +112,21 @@ To an administrator, the settings of an examination, in each state, and its mark
 - **WHEN** an administrator opens the markers of an examination whose only chosen marker is deactivated
 - **THEN** the page says that nobody chosen can mark and that the responses wait for an administrator
 
+### Requirement: Markers beside each other
+The page of an examination's marking SHALL show an administrator alone, for each question that `specs/platform/marking` "Markers beside each other" compares, the mean of all marks, and for each marker their name and what that comparison returns of them, kept up to date while the page is open. Where one marker marks each response, it SHALL say that a difference may be chance.
+
+#### Scenario: One marker stricter than the other
+- **WHEN** an administrator opens the marking of an examination in which one marker marks each essay, and Ani gave 24 essays 7 on average, Budi 24 others 5 and left 6 to another marker, Citra marked 3, and Dedi left 30 and marked none
+- **THEN** below the questions stand "Mean of all marks: 6" with why a difference may be chance, "24 marks, mean 7." beside Ani, "24 marks, mean 5. 6 left to another marker." beside Budi, "3 marks, too few for a mean." beside Citra, and "30 left to another marker." beside Dedi
+
+#### Scenario: Mark that decided between two
+- **WHEN** an examination has two markers for each essay, and Budi has decided once between the marks of two others and given no other
+- **THEN** "Decided between two others' marks once." stands beside Budi, and nothing of chance
+
+#### Scenario: Answers left before one is marked
+- **WHEN** Ani and Budi have each left an essay to another marker, and nobody has marked one
+- **THEN** "1 left to another marker." stands beside each, and nothing of a mean or of chance
+
 ### Requirement: Unscanned files are said to be so
 Where a staff member can save files a candidate gave, the staff interface SHALL say once before them that the files are not checked for viruses, and that the protection of the staff member's computer has to do it.
 
@@ -117,11 +139,15 @@ Where a staff member can save files a candidate gave, the staff interface SHALL 
 - **THEN** nothing is said of viruses
 
 ### Requirement: Results counted by what is left to do
-The results of an examination SHALL say how many are to release, how many are not final, and how many are released, and, while it is open and staff release its results, that they can be released once it is closed.
+The results of an examination SHALL say how many are to release, how many are not final, and how many are released, and, while it is open and staff release its results, that they can be released once it is closed. While candidates may cancel theirs, it SHALL say so in the place of how many are to release.
 
 #### Scenario: Results released as each candidate ends
 - **WHEN** an administrator opens the results of an open examination that releases each result as its candidate ends, 3 of which are released
 - **THEN** the screen says that 3 are released, and nothing of a release once the examination is closed
+
+#### Scenario: Results that can still be cancelled
+- **WHEN** an administrator opens the results of an examination whose candidates may cancel theirs, one of which is final, before the close and after it
+- **THEN** the screen says first that 1 is final and that candidates who have not chosen may still cancel theirs, and then that 1 is to release
 
 ### Requirement: Holding results back
 While results are to release, the staff interface SHALL say beside each whether an incident is recorded of its candidate, and SHALL say of how many before it releases them. It SHALL let a staff member release only some, SHALL begin that choice with every result to release, and SHALL let them take all out of it at once. Where a release of those chosen is cut off, the choice SHALL stay, so that the next press releases the rest of them and nobody else.
@@ -210,6 +236,17 @@ The result of an attempt SHALL list each question under the number the candidate
 #### Scenario: Parent who asks about a score
 - **WHEN** an administrator opens the result of a candidate whose essay, the third question, was marked 4 of 5
 - **THEN** "Question 3" stands with the essay's question, the candidate's text, and the score 4 of 5, without the item's key
+
+### Requirement: Attempt that a result is of
+Where the candidate made more than one attempt, the page of a result SHALL say which it is of, SHALL lead to each other completed one, and SHALL name the one that the rank goes by. It SHALL say of a result that the candidate can still cancel that they can, and of a cancelled one that it is never released.
+
+#### Scenario: Result of an attempt that does not count
+- **WHEN** an administrator opens the result of the first of two attempts, in an examination that ranks by the last
+- **THEN** the page says "attempt 1" beside the candidate's number, and leads to attempt 2, by which the rank goes
+
+#### Scenario: Result whose candidate has not chosen
+- **WHEN** an administrator opens the result of a candidate who may cancel it and has not chosen, before the close
+- **THEN** the page says that it is not released, and that the candidate may still cancel it until the examination closes
 
 ### Requirement: Digits of an answer
 A number that was answered or is right, and one that traces a score, SHALL be shown in a result with each of its decimals, and a whole number with each of its digits.

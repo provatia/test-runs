@@ -38,6 +38,8 @@ const RESULT = {
   examination_title: "Astronomy",
   name: "Budi Santoso",
   reference: "2027-0042",
+  attempts: [{ attempt: "att_1", number: 1, ranked: false }],
+  cancellable: false,
   completed_at: "2027-02-01T09:00:00Z",
   withdrawn: false,
   withdrawals: [],

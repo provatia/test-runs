@@ -16,6 +16,7 @@ import {
   requestFile as sendForFile,
 } from "@provatia/platform-client";
 
+import { takeTime } from "../time/current.ts";
 import { listenTo } from "../window-events.ts";
 
 /** The event dispatched on the window as the staff session has ended. */
@@ -52,10 +53,14 @@ function pause(
 }
 
 /** Fetches as `fetch` does, and again as long as a 503 says when. */
-async function fetchAgain(path: string, init: RequestInit): Promise<Response> {
+export async function fetchAgain(
+  path: string,
+  init: RequestInit,
+): Promise<Response> {
   const end = Date.now() + LONGEST_REPEATED_MILLISECONDS;
   for (;;) {
     const response = await fetch(path, init);
+    takeTime(response.headers.get("date"));
     // No number where the refusal does not say, or a proxy names a date.
     const seconds = response.headers.get("retry-after") ?? "";
     const wait = Number.parseInt(seconds, 10) * 1000;

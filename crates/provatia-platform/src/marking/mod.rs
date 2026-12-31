@@ -7,6 +7,7 @@
 //! their names, and `markers` that of who marks an examination, whose row holds
 //! its marking settings.
 
+pub(crate) mod comparison;
 pub(crate) mod corrected_ranges;
 pub mod corrections;
 pub(crate) mod markers;
@@ -19,6 +20,7 @@ pub(crate) mod taking;
 
 use std::collections::{HashMap, HashSet};
 use std::num::TryFromIntError;
+use std::slice;
 use std::time::Duration;
 
 use provatia_api::PageRequest;
@@ -402,6 +404,12 @@ impl Rescorable {
             && (may_be_let_go && awaits(item, &self.outcomes)
                 || self.refused_version.is_some_and(by_another))
     }
+
+    /// Whether the kernel holds no score of the response in `item`, its own.
+    pub(crate) fn is_let_go_in(&self, item: &ScoredItem) -> bool {
+        let mut outcomes = self.outcomes.iter();
+        outcomes.all(|outcome| awaits(item, slice::from_ref(outcome)))
+    }
 }
 
 /// Whether `item` awaits a score of one of `outcomes`, those that its response
@@ -665,45 +673,51 @@ pub async fn update_state(
     Ok(())
 }
 
-/// Has the kernel hold no scores of `response`, since a rescoring let them go.
+/// Has the kernel hold no scores of `responses`, since a rescoring let them go.
 async fn update_let_go(
     transaction: &mut PgConnection,
-    response: ResponseToMarkId,
+    responses: &[ResponseToMarkId],
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE responses SET scored = false WHERE response_id = $1")
-        .bind(response)
+    sqlx::query("UPDATE responses SET scored = false WHERE response_id = ANY($1)")
+        .bind(responses)
         .execute(transaction)
         .await?;
     Ok(())
 }
 
 /// Has the queue send the kernel again what each response among `items`, each
-/// an item of an attempt, by its key, was given last, once a rescoring may
-/// have changed whether it counts: the kernel then takes it, or says why not
-/// ([`settlements`]).
+/// an item of an attempt, by its key, and whether its scores were let go, was
+/// given last, once a rescoring may have changed whether it counts: the kernel
+/// then takes it, or says why not ([`settlements`]).
 pub(crate) async fn update_rescored(
     transaction: &mut PgConnection,
-    items: &[(&AttemptId, &str)],
+    items: &[(&AttemptId, &str, bool)],
 ) -> Result<(), sqlx::Error> {
     if items.is_empty() {
         return Ok(());
     }
-    let (attempts, keys): (Vec<&str>, Vec<&str>) = items
-        .iter()
-        .map(|(attempt, key)| (attempt.as_str(), *key))
-        .unzip();
+    let attempts: Vec<&str> = items.iter().map(|item| item.0.as_str()).collect();
+    let keys: Vec<&str> = items.iter().map(|item| item.1).collect();
+    let let_go: Vec<bool> = items.iter().map(|item| item.2).collect();
     // Locked in a statement of its own: one that waited for a refusal to be
-    // stored would still read the marks as they were before it.
-    let responses: Vec<ResponseToMarkId> = sqlx::query_scalar(
-        "SELECT response_id FROM responses
-         JOIN unnest($1::text[], $2::text[]) AS item (attempt_id, item_key)
+    // stored would still read the marks as they were before it. Of a result
+    // that is final since `items` were read, the kernel holds every score.
+    let locked: Vec<(ResponseToMarkId, bool)> = sqlx::query_as(
+        "SELECT response_id, let_go AND finalized_at IS NULL FROM responses
+         JOIN unnest($1::text[], $2::text[], $3::bool[]) AS item (attempt_id, item_key, let_go)
               USING (attempt_id, item_key)
+         JOIN entry_attempts USING (organization_id, entry_id, attempt_id)
          ORDER BY response_id FOR UPDATE OF responses",
     )
     .bind(&attempts)
     .bind(&keys)
+    .bind(&let_go)
     .fetch_all(&mut *transaction)
     .await?;
+    let let_go = locked.iter().filter(|(_, let_go)| *let_go);
+    let let_go: Vec<ResponseToMarkId> = let_go.map(|(response, _)| *response).collect();
+    update_let_go(&mut *transaction, &let_go).await?;
+    let responses: Vec<ResponseToMarkId> = locked.iter().map(|(response, _)| *response).collect();
     let rescored = sqlx::query(
         "WITH marks_again AS (
              UPDATE marks SET refusal = NULL, refused_version = NULL

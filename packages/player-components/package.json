@@ -61,6 +61,10 @@
     "./volume-control": {
       "types": "./dist/content/volume-control.d.ts",
       "default": "./dist/content/volume-control.js"
+    },
+    "./word-count": {
+      "types": "./dist/interactions/word-count.d.ts",
+      "default": "./dist/interactions/word-count.js"
     }
   },
   "files": [

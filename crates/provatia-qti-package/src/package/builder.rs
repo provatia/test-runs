@@ -142,13 +142,14 @@ impl PackageBuilder {
     /// declare, such as a stylesheet, stays with both. Building
     /// rejects a file of `files` it does not declare. Its
     /// type, its `href`, its metadata, and its files with their
-    /// metadata are written as given, and its identifier unless a resource
-    /// written before it has that identifier. A dependency or a variant
-    /// names a resource by the identifier it was added with: it is written
-    /// with the identifier that resource is written with, and left out when
-    /// no resource, or more than one, was added with it. A variant keeps its
-    /// own identifier unless a resource or a variant written before it has
-    /// it. Building adds the dependencies it finds, as for every resource.
+    /// metadata are written as given, and its identifier unless the manifest
+    /// or a resource written before it has that identifier. A dependency or
+    /// a variant names a resource by the identifier it was added with: it is
+    /// written with the identifier that resource is written with, and left
+    /// out when no resource, or more than one, was added with it. A variant
+    /// keeps its own identifier unless the manifest, a resource, or a variant
+    /// written before it has it. Building adds the dependencies it finds, as
+    /// for every resource.
     pub fn resource(
         &mut self,
         resource: Resource,
@@ -445,8 +446,8 @@ impl Package {
 #[derive(Debug)]
 struct Added {
     resource_type: ResourceType,
-    /// The identifier it was declared with, which building keeps unless a
-    /// resource written before it has it.
+    /// The identifier it was declared with, which building keeps unless the
+    /// manifest or a resource written before it has it.
     identifier: Option<ResourceIdentifier>,
     href: Option<PackagePath>,
     metadata: Option<ResourceMetadata>,

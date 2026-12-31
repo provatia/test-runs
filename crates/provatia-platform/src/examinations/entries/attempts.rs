@@ -96,16 +96,14 @@ macro_rules! awaits_scale {
     };
 }
 
-/// The condition that the result of an attempt named `$attempt`, a row of
-/// `entry_attempts`, is final: the kernel said so, and since then no response
-/// of it is reopened ([`reopened`](crate::marking::reopened)), nor its entry
-/// given a score that the kernel has yet to take, nor due another cohort score.
-macro_rules! is_final {
+/// The condition that what the kernel holds of the result of an attempt named
+/// `$attempt`, a row of `entry_attempts`, counts: no response of it is reopened
+/// ([`reopened`](crate::marking::reopened)), nor its entry given a score that
+/// the kernel has yet to take, nor due another cohort score.
+macro_rules! counts {
     ($attempt:literal) => {
         concat!(
-            "(",
-            $attempt,
-            ".finalized_at IS NOT NULL AND NOT EXISTS (
+            "(NOT EXISTS (
                  SELECT FROM responses AS response WHERE response.attempt_id = ",
             $attempt,
             ".attempt_id AND ",
@@ -118,7 +116,21 @@ macro_rules! is_final {
         )
     };
 }
-pub(crate) use {awaits_given, awaits_scale, is_final};
+
+/// The condition that the result of an attempt named `$attempt`, a row of
+/// `entry_attempts`, is final: the kernel said so, and what it holds counts.
+macro_rules! is_final {
+    ($attempt:literal) => {
+        concat!(
+            "(",
+            $attempt,
+            ".finalized_at IS NOT NULL AND ",
+            crate::examinations::entries::counts!($attempt),
+            ")"
+        )
+    };
+}
+pub(crate) use {awaits_given, awaits_scale, counts, is_final};
 
 /// An attempt an entry was admitted to.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
@@ -518,8 +530,9 @@ pub(crate) struct ReadOutcomes {
     revision: u32,
     /// Whether the result is final.
     is_final: bool,
-    /// The numeric value of each test outcome, by identifier, which a rank
-    /// compares (`specs/platform/ranks` "Rank").
+    /// The numeric value of each test outcome that rests on no score still
+    /// awaited, by identifier, which a rank compares (`specs/platform/ranks`
+    /// "Rank").
     numeric: HashMap<String, f64>,
     /// A digest of every outcome of the test and of its items.
     digest: Vec<u8>,
@@ -550,6 +563,10 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
             .collect();
         let outcomes = (&result.test_outcomes, items, &result.unopened_items);
         let outcomes = serde_json::to_vec(&outcomes).expect("outcomes are written as JSON");
+        let mut numeric = ranks::numeric_outcomes(&result.test_outcomes);
+        for unsettled in &result.unsettled_outcomes {
+            numeric.remove(unsettled.as_str());
+        }
         let is_final = result.status == ResultStatus::Final;
         let of_items = result.items.iter().map(|item| &item.awaiting_scores);
         let mut awaited = of_items.chain([&result.awaiting_scores]);
@@ -557,7 +574,7 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
             attempt: result.attempt.clone(),
             revision: result.revision,
             is_final,
-            numeric: ranks::numeric_outcomes(&result.test_outcomes),
+            numeric,
             digest: fingerprint("outcomes of a result", &[&outcomes]),
             awaiting: names(&result.awaiting_scores),
             processing_stopped: result.outcome_processing_stopped

@@ -94,6 +94,8 @@ When the network fails, keep answering. Your answers are kept on this device and
 
 When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over."
 
+When you are given more time, or the time when everyone stops is moved, the page says "You have more time now." or "You have less time now.", and how much is left.
+
 If your computer fails, go to another one and enter your code there. Your invigilator lets you in again, and you go on where you stopped, with every saved answer.
 
 ## End

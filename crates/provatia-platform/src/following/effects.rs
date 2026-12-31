@@ -114,8 +114,8 @@ pub(super) struct Revision {
     /// What is kept of its result, unless the kernel holds it no more.
     pub(super) read: Option<ReadOutcomes>,
     /// The keys of the items of its result of which a rescoring may have
-    /// changed which marks count.
-    pub(super) rescored: Vec<String>,
+    /// changed which marks count, each with whether it let their scores go.
+    pub(super) rescored: Vec<(String, bool)>,
 }
 
 /// The end of a rescoring.
@@ -564,11 +564,12 @@ async fn revision(
     let is_rescoring =
         (result.as_ref()).is_some_and(|result| result.reason == RevisionReason::Rescored);
     let rescored = (result.into_iter().flat_map(|result| result.items))
-        .filter(|item| {
+        .filter_map(|item| {
             let mut responses = responses.into_iter().flatten();
-            responses.any(|response| response.is_rescored_in(item, is_rescoring))
+            let response = responses.find(|one| one.is_rescored_in(&item, is_rescoring))?;
+            let is_let_go = response.is_let_go_in(&item);
+            Some((item.key, is_let_go))
         })
-        .map(|item| item.key)
         .collect();
     Ok(Effect::Revision(Revision {
         entry,
