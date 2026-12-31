@@ -198,6 +198,9 @@ async function exchange<T>(
   try {
     const answered = await send(new URL(path, baseUrl), {
       method,
+      // Chromium holds a request back while another for its address is open, so a
+      // duplicated tab's would wait for the first tab's, and its token be replaced.
+      cache: "no-store",
       headers: {
         Authorization: `Bearer ${candidateSessionToken}`,
         ...(await safeExamBrowserHeaders()),

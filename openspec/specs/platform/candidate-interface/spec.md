@@ -393,6 +393,10 @@ The candidate interface SHALL keep its entry token for the browser tab only, so 
 - **WHEN** a candidate opens the duplicate of their attempt's tab twice within a minute, closes it each time, and changes an answer in the first tab after each
 - **THEN** the first tab takes the attempt again both times and saves both answers, which the device then holds no more
 
+#### Scenario: Answer beside a duplicate that is shown
+- **WHEN** a candidate has the tab of their attempt and its duplicate in two windows, both shown, and changes an answer in the first, from which the duplicate has just taken the attempt
+- **THEN** the first window takes the attempt again and saves the answer, while the duplicate goes on waiting for a change
+
 #### Scenario: Attempt begun in a duplicate of the tab
 - **WHEN** a candidate duplicates the tab of the start page, and presses Start in one of the two
 - **THEN** the attempt goes on undisturbed there, and the other still offers Start

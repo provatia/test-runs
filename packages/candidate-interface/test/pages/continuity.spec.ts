@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 import { storedSaves } from "@provatia/player-testing/indexed-db";
 
@@ -23,6 +23,25 @@ import {
 /** The item `page` shows in the player. */
 function itemOf(page: Page) {
   return page.locator("provatia-item [part=body]");
+}
+
+/**
+ * A window that holds the entry token of `page`, as the browser gives it to a
+ * duplicate of the tab, and has opened nothing yet.
+ */
+async function duplicateOf(page: Page, context: BrowserContext): Promise<Page> {
+  const token = await page.evaluate(
+    (key) => sessionStorage.getItem(key),
+    ENTRY_TOKEN_KEY,
+  );
+  const duplicate = await context.newPage();
+  await duplicate.addInitScript(
+    ([key, kept]) => {
+      sessionStorage.setItem(key, kept);
+    },
+    [ENTRY_TOKEN_KEY, token ?? ""] as const,
+  );
+  return duplicate;
 }
 
 /** platform/candidate-interface#Page reloaded */
@@ -74,17 +93,7 @@ test("an answer refused in a tab whose duplicate took the attempt is saved there
 }) => {
   const examination = await publishedExamination("nothing");
   await startAttempt(page, examination);
-  const token = await page.evaluate(
-    (key) => sessionStorage.getItem(key),
-    ENTRY_TOKEN_KEY,
-  );
-  const duplicate = await context.newPage();
-  await duplicate.addInitScript(
-    ([key, kept]) => {
-      sessionStorage.setItem(key, kept);
-    },
-    [ENTRY_TOKEN_KEY, token ?? ""] as const,
-  );
+  const duplicate = await duplicateOf(page, context);
 
   for (const answer of ["One", "Two"]) {
     await duplicate.goto(PAGES);
@@ -105,6 +114,32 @@ test("an answer refused in a tab whose duplicate took the attempt is saved there
 
   await duplicate.goto(PAGES);
   await expect(duplicate.getByRole("radio", { name: "Two" })).toBeChecked();
+});
+
+/** platform/candidate-interface#Answer beside a duplicate that is shown */
+test("an answer beside a duplicate that has the attempt is saved, while the duplicate goes on waiting", async ({
+  page,
+  context,
+}) => {
+  const examination = await publishedExamination("nothing");
+  await startAttempt(page, examination);
+  const duplicate = await duplicateOf(page, context);
+  const refused: string[] = [];
+  duplicate.on("response", (response) => {
+    if (response.status() === 401) {
+      refused.push(new URL(response.url()).pathname);
+    }
+  });
+  const waiting = duplicate.waitForRequest((request) =>
+    request.url().includes("/state?"),
+  );
+  await duplicate.goto(PAGES);
+  await waiting;
+
+  await page.getByRole("radio", { name: "One" }).click();
+
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(refused).toEqual([]);
 });
 
 /** platform/candidate-interface#Attempt that the kernel refuses to open */
