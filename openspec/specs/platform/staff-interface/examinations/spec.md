@@ -37,7 +37,7 @@ Under "Now", the list of examinations SHALL show those open whose candidates ent
 - **THEN** the examination in a room stands first and leads to its invigilation, and the practice test stands after it and leads to its results
 
 ### Requirement: Keys in doubt of an examination
-Where nobody waits in an open examination that admits automatically, or neither a mark nor a release is awaited of a closed one, and keys of it are in doubt (`specs/platform/results-release` "Key in doubt"), the list of examinations and its own screen SHALL say how many, and SHALL lead to its results, where they are checked. In the list, an open one SHALL stand among those that need someone.
+Where keys of an examination are in doubt (`specs/platform/results-release` "Key in doubt"), and nobody waits in it while it is open, or neither a mark nor a release is awaited of it once closed, the list of examinations and its own screen SHALL say how many. They SHALL lead to its results, where the keys are checked, or, of an open one whose invigilator admits, to its invigilation. In the list, an open one that admits automatically SHALL stand among those that need someone.
 
 #### Scenario: Key in doubt in a practice test
 - **WHEN** a staff member opens the list while two practice tests that admit automatically are open, and 2 keys of the second are in doubt
@@ -74,11 +74,15 @@ Until its close, the page of an examination SHALL say when everyone stops, where
 - **THEN** it says that it is open until 11:00, and that everyone stops at 12:00, finished or not
 
 ### Requirement: Only what an examination has
-The page of an examination SHALL lead to its marking while a response awaits a mark, and to its cohort scores where it states one, and SHALL name neither otherwise.
+The page of an examination SHALL lead to its marking while a response awaits a mark, with how many do, and an administrator, who sees the markers beside each other there, also once a response was marked and none awaits a mark. It SHALL lead to its cohort scores where it states one. It SHALL name neither otherwise.
 
 #### Scenario: Examination of multiple choice alone
 - **WHEN** an administrator opens a published examination whose questions are all scored by the platform and which states no cohort score, and later one with 4 responses to mark that states one
 - **THEN** the page of the first names neither, and that of the second leads to its marking, with the number 4, and to its cohort scores
+
+#### Scenario: Markers compared before the release
+- **WHEN** an administrator opens a closed examination whose every essay two markers have marked, and so does a staff member with the marker and the results role
+- **THEN** the page leads the administrator to its marking, without a number, and the other not
 
 ### Requirement: When a closed examination was open
 The list of examinations and the page of a closed one SHALL say from when to when it was open: until its close, where that came before the time stated. Of one that was closed before it opened they SHALL say that it never opened.
@@ -117,8 +121,8 @@ From the page of a closed examination, the staff interface SHALL let whoever may
 An examination whose last cohort score computation was refused SHALL stand under "Now" for a staff member whose roles let them read its results, SHALL say why in words, and SHALL lead to its cohort scores.
 
 #### Scenario: Cohort scores refused
-- **WHEN** an administrator opens the staff interface while a closed examination's last cohort score computation was refused with `score_out_of_range`
-- **THEN** the examination stands under "Now", says that its cohort scores could not be computed because one lies beyond the maximum its outcome declares, and leads to its cohort scores
+- **WHEN** an administrator opens the staff interface while a closed examination's last cohort score computation was refused with `source_missing`
+- **THEN** the examination stands under "Now", says that its cohort scores could not be computed because one attempt has no value of the outcome standardised or waits for a score it rests on, and leads to its cohort scores
 
 #### Scenario: Refused cohort scores that another must mend
 - **WHEN** a staff member holding only the results role opens the examinations, that one, and its cohort scores
@@ -244,8 +248,19 @@ Once a result is released, the screen of an examination's cohort scores SHALL sa
 - **THEN** the screen asks, with the 312 and what may change, and nothing is computed until the administrator confirms
 
 #### Scenario: Changed result whose score is refused
-- **WHEN** an administrator opens the results of an examination, of which one changed after the release and has a cohort score beyond the maximum its outcome declares, and from there its cohort scores
-- **THEN** both say that one changed result waits for its cohort scores, why, and that the others stand, and the second leads to that result
+- **WHEN** an administrator opens the results of an examination, of which one was reinstated after the release without the interview that its cohort score counts, and from there its cohort scores
+- **THEN** both say that one changed result waits for its cohort scores, since it has no value of the outcome standardised or waits for a score it rests on, and that the others stand, and the second leads to that result
+
+### Requirement: New scale refused for a result
+Where the assessment platform refuses to compute the cohort scores again, or to rescore, for a result that lacks a score (`specs/platform/cohort-scoring` "New scale while a counted result lacks a score"), the screen that asked SHALL say that the score is to be given, or the candidate withdrawn, first, and SHALL lead to that result by the name of its candidate.
+
+#### Scenario: New scale while an interview is taken back
+- **WHEN** an administrator has the cohort scores computed again of an examination in which the released result of Rina Halim lacks the interview
+- **THEN** the screen says that the score is to be given, or the candidate withdrawn, first, and leads to the result of Rina Halim
+
+#### Scenario: Rescored while an interview is taken back
+- **WHEN** an administrator rescores that examination with a corrected question, or gives everyone the points of one
+- **THEN** the page, or the dialog, says the same, and leads to the same result
 
 ### Requirement: Cohort scores read, and taken from a file
 The screen of an examination's cohort scores SHALL show where each is written, how and from what it is computed, and its scale. Until the first release it SHALL take a JSON file that lists them from a staff member who may state them, and SHALL show its scores, with those that they change, add, and leave out, before anything is saved. Of a file that is refused it SHALL say what whoever wrote it has to mend.
@@ -265,6 +280,20 @@ The screen of an examination's cohort scores SHALL show where each is written, h
 #### Scenario: File of something else
 - **WHEN** the administrator chooses a file that lists no scores
 - **THEN** the field says what file it takes, and the scores stated stay shown
+
+### Requirement: Scores written as a bound
+Beside the last computation the screen of an examination's cohort scores SHALL say how many candidates have a score that lay beyond the lowest or the highest that the test allows, and that it is written as that, where any has (`specs/platform/cohort-scoring` "Score beyond the bounds of its outcome").
+
+#### Scenario: Scores beyond what the test allows
+- **WHEN** an administrator opens the cohort scores of an examination in which the scores of 3 candidates are written as the maximum of 800
+- **THEN** the screen says that those of 3 candidates lay beyond the lowest or the highest that the test allows, and are written as that
+
+### Requirement: Standardised scores of a few candidates
+Beside the last computation the screen of an examination's cohort scores SHALL say how many candidates its standardised scores compare (`specs/platform/cohort-scoring` "How many candidates a standardised score compares"), and, where one compares fewer than 30, that it says little.
+
+#### Scenario: Standardised scores of a few
+- **WHEN** an administrator opens the cohort scores of a closed examination that 25 candidates took
+- **THEN** the screen says that the standardised scores compare 25 candidates, and that among fewer than 30 they say little
 
 ### Requirement: What goes with the test of an examination
 Where another test is chosen for a draft, or for an examination made like one, that holds cohort scores or `context_values`, the staff interface SHALL say beside the test, before anything is saved, how many cohort scores the examination loses, that it takes those of the template of the test chosen, if there are any, and that the values go. It SHALL say so no more once the first test is chosen again.
@@ -862,7 +891,7 @@ The invigilation screen SHALL lead to the report of a room once everyone in it h
 - **THEN** the paper begins with that day and with the time zone of the times on it, and names no last one to finish
 
 ### Requirement: Rooms offered where one is asked for
-Where it asks for the room of a candidate, of those who are added, or of an assignment, the staff interface SHALL offer the rooms the examination has, each with its hours once one has hours of its own, beside none, which for an assignment is every room, and another that is typed, and is refused without its name. While the examination has no room, it SHALL ask for the name alone. Of a list that is to be entered, it SHALL name the rooms the examination does not have yet, where it has others.
+Where it asks for the room of a candidate, of those who are added, or of an assignment, the staff interface SHALL offer the rooms the examination has, each with its hours once one has hours of its own, beside none, which for an assignment is every room, and another that is typed, and is refused without its name. While the examination has no room, it SHALL ask for the name alone.
 
 #### Scenario: Room of an assignment
 - **WHEN** an administrator chooses an examination with the rooms "Lab 2" and "Lab 3" for a staff member, chooses another room, and assigns it without typing one
@@ -876,9 +905,16 @@ Where it asks for the room of a candidate, of those who are added, or of an assi
 - **WHEN** an invigilator chooses another room for a group, types no name, and chooses the group
 - **THEN** nobody is entered, and the screen asks for the name beside its field
 
+### Requirement: Rooms that a list brings
+Of a list that is to be entered in an examination, the staff interface SHALL name the rooms that the examination does not have yet, where it has others, and those that differ from another in capitals, spaces, or joiners alone.
+
 #### Scenario: Room spelt otherwise in a list
 - **WHEN** an administrator chooses a list in which Budi has the room "Lab2", of an examination with the room "Lab 2"
 - **THEN** the screen of what the list would do says "1 new room: Lab2.", and the list is entered as it stands once that is asked for
+
+#### Scenario: Rooms alike in a first list
+- **WHEN** an administrator chooses a list in which Ani has the room "Lab 06, hari 1" and Budi "lab 06, hari 1", of an examination without a room
+- **THEN** the screen of what the list would do names both, and says that they differ in capitals or spaces alone and that each is a room of its own
 
 ### Requirement: Withdrawal offered
 The page of a candidate of a published examination SHALL offer a staff member whose roles give `entries:write` to withdraw them wherever the assessment platform accepts it (`specs/platform/entries` "Withdrawing an entry"): unless they wait or their attempt is open.
@@ -904,6 +940,13 @@ The screen that moves a candidate SHALL say whether they have the test open, hav
 #### Scenario: One whose test is open
 - **WHEN** an invigilator opens the move of a candidate who is writing, and the move of one who has not begun
 - **THEN** the first screen says that the candidate cannot go on with the test, here or in the other examination, and only the second how the move is taken back
+
+### Requirement: Scores of those moved compare no more
+Where candidates are moved out of an examination that has a standardised cohort score, the page of the move SHALL say that such a score compares them there with the candidates of the other examination alone, and that a room of the first with later hours keeps their scores comparable.
+
+#### Scenario: Taken ill in a tryout of UTBK
+- **WHEN** an invigilator opens the move of a candidate of an examination whose cohort scores are standardised
+- **THEN** the page says both before the invigilator presses the button, and says neither for an examination without such a score
 
 ### Requirement: Several candidates moved at once
 From the invigilation of a room, or of every room, a staff member whose roles give `entries:write` SHALL be able to move those whose attempt is open to another examination at once, as when the ministry held the TKA of 27 October 2026 again after a fault (circular 22/2026). The page SHALL tick those paused, say where each stands and what time is left, say that each attempt ends with its saved answers and is not taken up again, and name on its button how many go where, and when.

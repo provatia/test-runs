@@ -500,6 +500,53 @@ async fn a_body_over_a_mebibyte_is_not_read() {
     );
 }
 
+/// The kernel stores no document longer than 2 MiB, and none that is not UTF-8.
+#[tokio::test]
+async fn a_document_as_long_as_any_that_the_kernel_stores_is_read() {
+    let read = async |body: Vec<u8>| {
+        let kernel = StandIn::start(StatusCode::OK, "application/xml", body).await;
+        let client = client_of(&kernel, "");
+        client.read_content_version(&item(), 1).await
+    };
+    let longest = 2 * 1024 * 1024;
+
+    let document = read(vec![b' '; longest]).await.expect("the document");
+    assert_eq!(document.len(), longest);
+    let longer = read(vec![b' '; longest + 1]).await.map(drop);
+    assert!(
+        matches!(longer, Err(RequestError::OversizedBody { .. })),
+        "{longer:?}"
+    );
+    let of_other_bytes = read(vec![0xff]).await;
+    assert!(
+        matches!(of_other_bytes, Err(RequestError::MalformedBody { .. })),
+        "{of_other_bytes:?}"
+    );
+}
+
+/// The kernel places up to 1,000 items and 1,000 sections in a root, each at
+/// a path of up to 1,024 bytes.
+#[tokio::test]
+async fn a_root_of_as_much_as_the_kernel_places_is_read() {
+    let path = "a".repeat(1024);
+    let placed = |kind: &str, id: &str| {
+        let entry = json!({ kind: id, "version": 1, "path": path });
+        vec![entry; 1000]
+    };
+    let root = json!({
+        "id": "rot_01m92px12tetsrnqd61a3davm3",
+        "created_at": "2026-12-05T09:00:00Z",
+        "items": placed("item", "itm_01m92px12tetsrnqd61a3davm3"),
+        "sections": placed("section", "sec_01m92px12tetsrnqd61a3davm3"),
+    });
+    let kernel = StandIn::start(StatusCode::CREATED, "application/json", root.to_string()).await;
+
+    let root = client_of(&kernel, "").create_root(&[], &[], "root-1").await;
+
+    let root = root.expect("the root");
+    assert_eq!((root.items.len(), root.sections.len()), (1000, 1000));
+}
+
 /// A client of a kernel that answers every request with the head of an
 /// answer whose body it declares to be of `length` bytes, and sends none.
 async fn declaring(length: usize) -> Client {

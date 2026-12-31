@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ENGLISH } from "../../../../src/locales/english.ts";
+import { ENGLISH as LISTS } from "../../../../src/locales/list-entry/english.ts";
 import { ENGLISH as SETTINGS } from "../../../../src/locales/settings/english.ts";
 import { IdentityAsking } from "../../../../src/screens/identity/asking.tsx";
 import { ImportStaffMembers } from "../../../../src/screens/settings/staff-members/import.tsx";
@@ -51,6 +52,17 @@ test("roles are taken by their names, and a list whose people have all set up th
     "name,email_address,roles,examination,room\r\nBudi Santoso,budi@example.org,marker;author,,\r\n",
   );
   expect(requests()).toEqual(["/v1/staff-members/import"]);
+});
+
+test("the error of a formula is refused as the name of a staff member", async () => {
+  const { host } = showScreen(<ImportStaffMembers />);
+  const list = "Name,Email address,Roles\n#VALUE!,budi@example.org,Marker\n";
+  giveList(host, list, "staff.csv");
+  const cells = () =>
+    [...host.querySelectorAll("tbody tr > *")].map((cell) => cell.textContent);
+  await expect
+    .poll(cells)
+    .toEqual(["2", LISTS.headings.name, "#VALUE!", LISTS.formulaError]);
 });
 
 /** platform/staff-interface/settings#Links given before */

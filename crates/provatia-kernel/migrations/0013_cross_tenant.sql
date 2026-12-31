@@ -165,8 +165,8 @@ CREATE POLICY metrics ON tenants FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON api_credentials FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON cat_engine_calls FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON deliveries FOR SELECT TO provatia_metrics USING (true);
-GRANT SELECT ON attempts, attempt_deadlines, events, event_reads, cat_engine_calls, deliveries
-    TO provatia_metrics;
+GRANT SELECT ON attempts, open_attempts, attempt_deadlines, events, event_reads, cat_engine_calls,
+    deliveries TO provatia_metrics;
 GRANT SELECT (tenant_id, state) ON tenants TO provatia_metrics;
 GRANT SELECT (tenant_id, credential_id, expires_at, revoked_at) ON api_credentials TO provatia_metrics;
 
@@ -230,9 +230,8 @@ CREATE FUNCTION provatia_deliveries_ending(ends_from timestamptz, ends_before ti
             ON delivery.tenant_id = tenant.tenant_id AND delivery.removal_job IS NULL
             AND delivery.ends_at >= ends_from AND delivery.ends_at < ends_before
             AND EXISTS (
-                SELECT FROM public.attempts AS attempt
-                WHERE attempt.tenant_id = delivery.tenant_id AND attempt.delivery_id = delivery.delivery_id
-                    AND attempt.state <> 'completed' AND attempt.removal_job IS NULL)
+                SELECT FROM public.open_attempts AS attempt
+                WHERE attempt.tenant_id = delivery.tenant_id AND attempt.delivery_id = delivery.delivery_id)
         WHERE tenant.state <> 'deleting'
         GROUP BY tenant.tenant_id
     $$;
