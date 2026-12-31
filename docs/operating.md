@@ -36,7 +36,7 @@ All but the last two refuse a database that does not fit the release, naming the
 | The database | Do |
 |---|---|
 | Lacks a migration | Run the service's `migrate` |
-| Holds a migration of a later release that does not declare the kernel compatible | Install that release |
+| Holds a migration of a later release that does not declare this one compatible | Install that release |
 | Holds a migration as it stood before an edit | Restore the migration, or, in development, create the database anew |
 
 ### Of the kernel
@@ -130,7 +130,7 @@ Two endpoints of each service take no credential:
 | Endpoint | Answers | An orchestrator |
 |---|---|---|
 | `GET /health/live` | 200 while the process runs | Restarts an instance that does not answer |
-| `GET /health/ready` | 200 once what the service needs answers, and 503 when it has not within 10 seconds, and from a termination signal on. The log holds `a dependency is not reachable` for each that does not answer, with its name in `dependency` and the reason in `error`: of a database what its server says, or `pool timed out` when it does give a connection, and the instance's own are all in use | Sends requests only to an instance that answers 200 |
+| `GET /health/ready` | 200 once everything the service needs answers, and 503 when one of these does not within 10 seconds, and from a termination signal on. The log holds `a dependency is not reachable` for each that does not answer, with its name in `dependency` and the reason in `error`: of a database what its server says, or `pool timed out` when it does give a connection, and the instance's own are all in use | Sends requests only to an instance that answers 200 |
 
 | Service | Needs |
 |---|---|
@@ -371,7 +371,7 @@ Each step waits until the one before has reached every instance of the service:
 | 4. Start each instance anew, those of the assessment platform after 24 hours | The new key | Unset | Read the new alone |
 
 - A service that may stop for the change begins with step 2.
-- `replace-key` seals again 100 secrets a transaction, passes over a row that a request holds, and comes back to it. A running `pg_dump` holds up that of the kernel. It has ended once it prints `left under the second key: 0`. Interrupted, it is run again and goes on.
+- `replace-key` seals again up to 100 secrets a transaction, passes over a row that a request holds, and comes back to it. A running `pg_dump` holds up that of the kernel. It has ended once it prints `left under the second key: 0`. Interrupted, it is run again and goes on.
 - Until it has ended, the service refuses to start with the new key alone.
 - When it prints `no key opens what is left`, a stored secret is damaged: replace it as one of a [lost key](#losing-a-key).
 - The 24 hours are those in which a publication repeated with its `Idempotency-Key` is recognised by a digest under the old key.

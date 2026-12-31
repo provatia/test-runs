@@ -27,7 +27,7 @@ use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 
-use self::allowance::{CandidatePart, TestOfEntry};
+use self::allowance::{CandidatePart, CandidatePenalty, TestOfEntry};
 use self::entry_tokens::{EntryToken, EntryTokenEnd, Standing};
 use crate::candidates;
 use crate::database::directory_transaction;
@@ -435,11 +435,19 @@ pub(crate) struct Followed {
     #[schema(required = false, nullable = false, minimum = 0)]
     pub(crate) questions: Option<u32>,
     /// The scores that candidates read, each without a value, each of which
-    /// has to reach its `pass_score` to pass; none where candidates read no
-    /// result, or the kernel does not describe the test within 1 second.
+    /// has to reach its `pass_score` to pass, by the version of the test that
+    /// gives the results; none where candidates read no result, or the kernel
+    /// does not describe the test within 1 second.
     pub(crate) to_pass: Vec<CandidateOutcome>,
-    /// What the time, the test parts, the questions, and the scores to pass
-    /// are told from.
+    /// Where a wrong answer can take points away, by the version of the test
+    /// that gives the results; absent where the documents of the questions show
+    /// that none does, or the kernel does not describe the test within 1
+    /// second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) penalty: Option<CandidatePenalty>,
+    /// What the time, the test parts, the questions, the scores to pass, and
+    /// the penalty are told from.
     #[serde(skip)]
     #[schema(ignore)]
     test_of_entry: TestOfEntry,
@@ -656,6 +664,7 @@ pub(crate) async fn followed_of(
         maximum_seconds: None,
         questions: None,
         to_pass: Vec::new(),
+        penalty: None,
         test_of_entry: TestOfEntry::of(entry, &examination, document.as_ref()),
         examination_title: examination.settings.title.into(),
     }))

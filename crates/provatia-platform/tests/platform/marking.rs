@@ -376,11 +376,14 @@ async fn the_markers_of_an_item_are_compared_by_their_means_and_what_they_return
 /// platform/marking#Marks that decided between two
 #[tokio::test]
 async fn a_mark_that_decided_between_two_is_counted_apart_and_in_no_mean() {
-    let (instance, administrator, path, markers, responses) = essays_to_compare(21).await;
+    let (instance, administrator, path, markers, responses) = essays_to_compare(41).await;
     let [first, second, third, _] = &markers;
-    give_marks(&instance, first, &responses).await;
-    give_marks(&instance, second, &responses).await;
+    give_marks(&instance, first, &responses[..21]).await;
+    give_marks(&instance, second, &responses[..21]).await;
     worth(&instance, second, 1.0).await;
+    // Those of who decides lie apart from the mark that decides.
+    give_marks(&instance, third, &responses[21..]).await;
+    worth(&instance, third, 1.0).await;
     sqlx::query("UPDATE marks SET adjudicated = true WHERE response_id = $1")
         .bind(responses[0].uuid())
         .execute(&instance.database.pool)
@@ -391,14 +394,14 @@ async fn a_mark_that_decided_between_two_is_counted_apart_and_in_no_mean() {
     let read = instance.read(&path, &administrator).await;
 
     let item = &read["items"][0];
-    assert_eq!(item["means"], json!({ "SCORE": 2.5 }));
+    assert_eq!(item["means"], json!({ "SCORE": 125.0 / 62.0 }));
     let of = |marker: &str, marks: u32, decided: u32, means: Value| json!({ "marker": marker, "marks": marks, "decided": decided, "returned": 0, "means": means });
     assert_eq!(
         item["markers"],
         json!([
             of(first, 21, 0, json!({ "SCORE": 4.0 })),
             of(second, 21, 0, json!({ "SCORE": 1.0 })),
-            of(third, 0, 1, json!({})),
+            of(third, 20, 1, json!({ "SCORE": 1.0 })),
         ])
     );
 }

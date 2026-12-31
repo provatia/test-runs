@@ -123,7 +123,6 @@ function PercentField({
   );
 }
 
-/** The properties of a picture with places on it. */
 interface PicturePlacesProps {
   readonly picture: DraftPicture;
   /** Each `id` that no place added has. */

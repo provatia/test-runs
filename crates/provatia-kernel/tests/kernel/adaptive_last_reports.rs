@@ -596,6 +596,17 @@ fn unprocessed_package(engine: &TestCatEngine) -> Vec<(String, Vec<u8>)> {
     files
 }
 
+/// Makes the answer that the attempt of `database` holds furthest on one that
+/// the kernel cannot read.
+async fn spoil_last_answer(database: &PgPool) {
+    let spoilt = "UPDATE item_sessions SET session = '{}'
+                  WHERE plan_index = (SELECT max(plan_index) FROM item_sessions WHERE revision > 0)";
+    sqlx::query(spoilt)
+        .execute(database)
+        .await
+        .expect("what is stored is spoilt");
+}
+
 /// The engine would count that nothing was answered, and the result be final.
 ///
 /// kernel/adaptive-delivery#Last answer that could not be read
@@ -606,12 +617,7 @@ async fn an_engine_is_told_nothing_of_an_answer_that_could_not_be_read() {
     let tenant = adaptive_tenant().await;
     let attempt = adaptive_attempt_of_package(tenant, &[&engine], &files, None).await;
     answer_up_to_q2(&attempt).await;
-    let spoilt = "UPDATE item_sessions SET session = '{}'
-                  WHERE plan_index = (SELECT max(plan_index) FROM item_sessions WHERE revision > 0)";
-    sqlx::query(spoilt)
-        .execute(&attempt.tenant.database())
-        .await
-        .expect("what is stored is spoilt");
+    spoil_last_answer(&attempt.tenant.database()).await;
 
     Ended::ByClient.end(&attempt).await;
 
@@ -627,4 +633,39 @@ async fn an_engine_is_told_nothing_of_an_answer_that_could_not_be_read() {
             &float(0.4)
         )
     );
+}
+
+/// The report was written as the candidate moved on, when the kernel could read
+/// the answer.
+///
+/// kernel/adaptive-delivery#Rescoring beside a last answer that could not be read
+#[tokio::test]
+async fn a_rescoring_withdraws_a_last_report_of_an_answer_that_could_not_be_read() {
+    let engine = TestCatEngine::start().await;
+    refuse_results(&engine, StatusCode::SERVICE_UNAVAILABLE);
+    let tenant = adaptive_tenant().await;
+    let (attempt, _) = awaiting_second_stage_of(tenant, &engine, timed_section(&engine)).await;
+    let database = attempt.tenant.database();
+    spoil_last_answer(&database).await;
+    Ended::WithDelivery.end(&attempt).await;
+    let completed = result_at(&attempt, 1).await;
+    assert_eq!(completed["awaiting_scores"], json!(["THETA"]));
+    assert_eq!(queued(&database, "submit_results").await, 1);
+
+    let reader = reader(&attempt).await;
+    let retitled = item("Q1", "Red planet", None);
+    let (item, version) = revise_item_of("Q1", &attempt, &reader, "items/Q1.xml", &retitled).await;
+    rescore_accepted(&attempt, &item, version).await;
+    let rescored = result_at(&attempt, 2).await;
+    assert_eq!(rescored["awaiting_scores"], json!(["THETA"]));
+    assert_eq!(queued(&database, "submit_results").await, 0);
+    // The two are sent at once.
+    for operation in [Operation::EndSession, Operation::EndSection] {
+        let ended = engine.received_until(operation, 1).await;
+        assert_eq!(ended.len(), 1, "{ended:?}");
+    }
+    for report in engine.received_for(Operation::SubmitResults) {
+        let told = &report.body["assessmentResult"]["itemResult"][0]["sessionStatus"];
+        assert_eq!(told, "final", "the answer was given");
+    }
 }

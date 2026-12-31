@@ -151,7 +151,10 @@ test("releasing the last results of an examination gives the focus to the headin
             released: 2 - ready.length,
             results: 2,
             not_rescored: 0,
-            least_right: [],
+            keys_to_check: [],
+            keys_unchecked: [],
+            keys_counted: true,
+            wrong_options_lead: false,
           }
         : { id: "exm_1", title: "Mars", state: "closed", replacements: [] };
   });

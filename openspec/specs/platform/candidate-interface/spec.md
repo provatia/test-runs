@@ -207,6 +207,13 @@ What the pages of the candidate interface tell by the present time SHALL go by t
 - **WHEN** a computer whose clock was a day ahead as an attempt began is set right during it, and the candidate ends the attempt at 08:00
 - **THEN** the page says that the attempt ended at 08:00, without a date
 
+### Requirement: What a wrong answer costs is said before it
+Where an entry reads that a wrong answer can take points away (`specs/platform/admission` "What a wrong answer costs"), the start page, and the waiting page of a new attempt, SHALL say so, in which places where the entry names some, and that a question left unanswered takes none where the entry reads that.
+
+#### Scenario: Wrong answers that cost points in one part
+- **WHEN** a candidate is admitted to a test in whose part "Verbal" a wrong answer takes a point and no answer takes none
+- **THEN** the start page says that wrong answers can take points away in "Verbal", and that a question left unanswered takes none
+
 ### Requirement: Details that are not the candidate's
 The start page SHALL say that a candidate whose details these are not presses nothing and tells the invigilator, or, where entries are admitted automatically, whoever gave them the access code.
 

@@ -4,6 +4,7 @@
 //! the kernel refuses.
 
 use std::collections::HashMap;
+use std::iter;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -274,6 +275,46 @@ async fn the_events_of_a_delivery_the_kernel_no_longer_holds_keep_no_later_one_b
     followed.complete(3).await;
 
     assert_eq!(followed.state_of("examinations").await, "closed");
+}
+
+/// Two attempts end one after the other, results being released as each does.
+///
+/// platform/results-release#Wrong key of a tryout that stays open
+#[tokio::test]
+async fn an_attempt_that_ends_has_the_answers_counted_a_day_later_unless_they_are_to_be() {
+    let events = &[
+        ("attempt.completed", ATTEMPT),
+        ("attempt.completed", ATTEMPT),
+    ];
+    let followed = Followed::new(Router::new(), events).await;
+    let pool = &followed.instance.database.pool;
+    let due = async || -> Option<(OffsetDateTime, bool)> {
+        sqlx::query_as(
+            "SELECT due_at, due_at BETWEEN now() + interval '23 hours' AND now() + interval '1 day'
+             FROM right_answers",
+        )
+        .fetch_optional(pool)
+        .await
+        .expect("the count")
+    };
+    sqlx::query("UPDATE examinations SET results_released = 'at_completion'")
+        .execute(pool)
+        .await
+        .expect("its results are released at completion");
+
+    followed.complete(1).await;
+    let first = due().await.expect("a count is due");
+    assert!(first.1, "{first:?}");
+
+    sqlx::query(
+        "UPDATE entry_attempts SET completed_at = NULL, attempt_end = NULL, finalized_at = NULL",
+    )
+    .execute(pool)
+    .await
+    .expect("another attempt is open");
+    followed.happened.store(2, Ordering::Relaxed);
+    applied(&followed.instance, "2").await;
+    assert_eq!(due().await.expect("it is still due").0, first.0);
 }
 
 /// platform/examinations#Delivery deleted by another client
@@ -690,12 +731,36 @@ async fn a_page_that_cannot_be_read_is_asked_for_again_and_holds_back_no_other_o
         .expect("the stand-in serves");
 }
 
+/// The trail of an attempt in which nothing was heard of the candidate for 2
+/// minutes, and then 100 times for 9, and those as the platform keeps them.
+fn silences() -> (Vec<Value>, Vec<Value>) {
+    let silence = |day: &str, from: String, to: String| {
+        [from, to].map(|time| format!("2026-07-{day}T{time}:00Z"))
+    };
+    let long = (0..100).map(|place| {
+        let at = |minute| format!("{:02}:{}{minute}", place / 6, place % 6);
+        silence("18", at(0), at(9))
+    });
+    let short = silence("17", "09:12".to_owned(), "09:14".to_owned());
+    let told = long.clone().map(|[last_heard_at, ended_at]| {
+        json!({ "last_heard_at": last_heard_at, "ended_at": ended_at, "heard_again": true })
+    });
+    let held = iter::once(short)
+        .chain(long)
+        .map(|[last_heard_at, occurred_at]| {
+            json!({ "sequence": 2, "kind": "reconnected", "actor": { "kind": "candidate" },
+                "occurred_at": occurred_at, "last_heard_at": last_heard_at })
+        });
+    (held.collect(), told.collect())
+}
+
 /// The events of 51 attempts are deleted, two of each, of which a transaction
 /// applies 100, and the kernel fails for the last attempt until the others are
-/// completed. Nothing was heard of each candidate for 9 minutes, which its trail
-/// tells.
+/// completed. Nothing was heard of each candidate for 9 minutes 100 times, and
+/// for 2 minutes before, which its trail tells.
 ///
 /// platform/operations#Kernel events deleted before they are read
+/// platform/invigilation#Silences beyond the longest
 #[tokio::test]
 async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
     const LAST: &str = "att_01m92pkxv0e2gsdxbq5m1vj051";
@@ -720,12 +785,8 @@ async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
         StatusCode::NO_CONTENT.into_response()
     };
     let none = async || Json(json!({ "data": [], "next_cursor": null }));
-    let trail = async || {
-        let again = json!({ "sequence": 2, "kind": "reconnected", "actor": { "kind": "candidate" },
-                            "occurred_at": "2026-07-18T09:21:00Z",
-                            "last_heard_at": "2026-07-18T09:12:00Z" });
-        Json(json!({ "data": [again], "next_cursor": null }))
-    };
+    let (held, longest) = silences();
+    let trail = async move || Json(json!({ "data": held, "next_cursor": null }));
     let app = Router::new()
         .route("/v1/events", get(log))
         .route("/v1/attempts/{attempt}/trail", get(trail))
@@ -788,9 +849,7 @@ async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
         .fetch_all(pool)
         .await
         .expect("the silences");
-    let silence = json!({ "last_heard_at": "2026-07-18T09:12:00Z",
-                          "ended_at": "2026-07-18T09:21:00Z", "heard_again": true });
-    assert_eq!(told, [json!([silence])]);
+    assert_eq!(told, [json!(longest)]);
     // The event that it is complete may be among those deleted.
     let to_ask_again: i64 =
         sqlx::query_scalar("SELECT count(*) FROM erasures WHERE asked_at IS NULL")

@@ -204,7 +204,10 @@ test("the row of a withdrawn candidate says so, and gives them no rank", async (
             released: 0,
             results: 0,
             not_rescored: 0,
-            least_right: [],
+            keys_to_check: [],
+            keys_unchecked: [],
+            keys_counted: true,
+            wrong_options_lead: false,
           }
         : {
             id: "exm_1",

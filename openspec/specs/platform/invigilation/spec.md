@@ -362,11 +362,15 @@ The record of an entry and the report of an examination SHALL list each break wi
 - **THEN** its report lists both with those times, the first ended by the candidate and the second by the limit
 
 ### Requirement: Cut off in the record and the report
-The record of an entry SHALL give, with their return or with the suspension or the completion that came first, since when nothing had been heard of a candidate who was cut off. The report of an examination SHALL list each such time with its beginning and its end. It SHALL be no incident.
+The record of an entry SHALL give, with their return or with the suspension or the completion that came first, since when nothing had been heard of a candidate who was cut off. The report of an examination SHALL list these times, the 100 longest of an attempt, each with its beginning and its end. None SHALL be an incident.
 
 #### Scenario: Cut off in the record and the report
 - **WHEN** nothing is heard of a candidate from 09:12 to 09:21, and the examination is closed later
 - **THEN** the record of the entry gives their return at 09:21 with nothing heard since 09:12, the report lists the time from 09:12 to 09:21, and the examination has no incident
+
+#### Scenario: Silences beyond the longest
+- **WHEN** nothing was heard of a candidate for 9 minutes 100 times, and once before for 2 minutes, and the kernel deleted the event of their completion before it was read
+- **THEN** the report lists the 100 times of 9 minutes
 
 ### Requirement: Breaks kept from readers of results
 No result, export of results, rank, score board, or score report of the assessment platform SHALL say that a candidate was granted or took a break.

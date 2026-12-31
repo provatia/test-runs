@@ -35,6 +35,14 @@ impl OneAnswer {
         self.options.iter().any(|option| option.points.is_some())
     }
 
+    /// Whether each of its options gives points, so that none is wrong.
+    #[must_use]
+    pub fn every_option_scores(&self) -> bool {
+        self.options
+            .iter()
+            .all(|option| option.points.is_some_and(|points| points > Points::ZERO))
+    }
+
     /// The answers to `ask` as a part of an item.
     pub(super) fn write(&self, ask: &Ask<'_>) -> Written {
         let interaction = Element::new("qti-choice-interaction")
