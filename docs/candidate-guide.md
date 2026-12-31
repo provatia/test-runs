@@ -92,7 +92,7 @@ In some examinations you cannot go back. The first question says so: "Once you g
 
 When the network fails, keep answering. Your answers are kept on this device and sent when the network is back. Leave the page open.
 
-When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over."
+When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over." The time at which the test closes for everyone does not wait. Where it has one, the page says so: "The test closes for everyone in 12 minutes." Ask your invigilator if the pause goes on.
 
 When you are given more time, or the time when everyone stops is moved, the page says "You have more time now." or "You have less time now.", and how much is left.
 

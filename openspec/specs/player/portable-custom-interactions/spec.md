@@ -112,6 +112,13 @@ After constructing a portable custom interaction, the player SHALL call its `set
 - **WHEN** the candidate reviews a completed attempt whose items include one holding a portable custom interaction
 - **THEN** the player constructs the interaction with the state it last reported and the `status` `review`, and with `solution` where it shows the correct responses, and saves no response the interaction reports
 
+### Requirement: Closed interaction
+While the status of a portable custom interaction is `closed`, the player SHALL keep the candidate's input out of its frame, also that of a candidate who types in it as it closes, whatever the interaction does with the status. Since that hides the frame from assistive technology, it SHALL tell it there what the candidate answered, or that they gave no answer.
+
+#### Scenario: Pause while an answer is typed
+- **WHEN** a candidate has typed "1" into an interaction without a `setRenderingProperties`, a client suspends the attempt, they type "2" on, and the attempt resumes
+- **THEN** the interaction holds "1" throughout, a screen reader is told "Your answer: 1" during the pause, and Tab leads into the interaction again after it
+
 ### Requirement: Unreadable answer
 Where an interaction gives an answer that cannot be read, as its `getResponse` throws or returns no QTI value, or one over 1 MiB, the player SHALL keep the answer recorded before, SHALL tell the candidate at that interaction that the answer is not saved, and SHALL report it to the host. Where that happens as the candidate leaves the item, the player SHALL stay at it the first time, so that they read it, and SHALL go on when they ask again.
 

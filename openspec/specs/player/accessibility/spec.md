@@ -55,6 +55,10 @@ Whenever the player shows another question, or the same one again after a page o
 - **WHEN** a screen reader user presses Next, and the next question is the first of the attempt that asks for a file
 - **THEN** the focus moves to the question once its words and the control that chooses a file are there, and the screen reader says its number and then these
 
+#### Scenario: Question chosen from the list over a slow network
+- **WHEN** a candidate chooses question 3 from the list of questions by Enter, and the kernel answers 5 seconds later
+- **THEN** the focus is on the control that opens the list meanwhile, and on question 3 once it shows
+
 #### Scenario: Candidate faster than the code of a question
 - **WHEN** a candidate presses Next, and goes to the list of questions before the words of the next question are there
 - **THEN** the focus stays on the control that opens the list
@@ -217,6 +221,13 @@ The player SHALL expose to assistive technology the alternative text, ARIA attri
 #### Scenario: Alternative text and labels from content
 - **WHEN** an item's image carries the alternative text "Mars" and one of its choices carries `aria-label="Red planet"`
 - **THEN** the accessibility tree names the image "Mars" and the choice "Red planet"
+
+### Requirement: Letter before a choice
+Where a class of the QTI 3 shared vocabulary puts a letter or a number before the choices of a choice interaction, the player SHALL begin the name of each choice's control with it, also where content gives that name. Read-aloud SHALL say it before the choice, and before a choice in an order interaction, where it is the choice's place.
+
+#### Scenario: Option named with its letter
+- **WHEN** an interaction of the class `qti-labels-upper-alpha` shows the choices "Mars" and "Venus"
+- **THEN** a screen reader names their controls "A. Mars" and "B. Venus", and read-aloud speaks both so
 
 ### Requirement: PNP support sets
 The player SHALL turn on, when the attempt loads, the supports that `specs/qti/content-inspection` "Supports of a PNP document" reads as active from the start, SHALL offer as options the candidate turns on and off those it reads as offered, and SHALL neither turn on nor offer one it reads as prohibited.

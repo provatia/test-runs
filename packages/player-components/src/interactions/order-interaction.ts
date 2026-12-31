@@ -5,6 +5,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { copyAria, copySupportAttributes } from "../content/html-subset.js";
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { applyChoicesContainerWidth } from "../content/shared-css.js";
+import { labelOf } from "./choice-labels.js";
 import { isFull, mostOrdered } from "./choice-selection.js";
 import { DRAG_STYLES } from "./drag-styles.js";
 import { type DragPoint, followDrag, startsDrag } from "./dragging.js";
@@ -13,7 +14,6 @@ import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
-import { LABEL_STYLES } from "./label-styles.js";
 import { onRender } from "./on-render.js";
 import { Room } from "./room.js";
 import { slottedContent } from "./slotted.js";
@@ -65,7 +65,6 @@ interface DropPlace {
 class ProvatiaOrderInteraction extends InteractionElement {
   static override styles = [
     INTERACTION_STYLES,
-    LABEL_STYLES,
     ICON,
     DRAG_STYLES,
     css`
@@ -120,7 +119,6 @@ class ProvatiaOrderInteraction extends InteractionElement {
          choice is dropped. */
       ol {
         min-height: var(--provatia-semantic-size-target);
-        counter-reset: choice-label;
       }
       ul {
         margin-block-start: var(--provatia-semantic-space-gap-medium);
@@ -161,6 +159,9 @@ class ProvatiaOrderInteraction extends InteractionElement {
       }
       .handle {
         inline-size: var(--provatia-semantic-size-target);
+      }
+      .choice-label {
+        text-orientation: upright;
       }
       /* The buttons go below a content that has too little room beside them. */
       .content {
@@ -425,6 +426,9 @@ class ProvatiaOrderInteraction extends InteractionElement {
     const content = `content-${String(choice)}`;
     const element = this.#elements[choice];
     const name = element && this.nameOf?.(element);
+    // The choices still to be ordered have no place.
+    const label =
+      list === "answer" ? labelOf(this.interaction, index + 1) : undefined;
     const isTarget =
       this.#target !== undefined &&
       this.#target.list === list &&
@@ -473,7 +477,7 @@ class ProvatiaOrderInteraction extends InteractionElement {
       >
         ${GRIP_ICON}
       </span>
-      ${list === "answer" ? html`<span class="choice-label" aria-hidden="true"></span>` : nothing}
+      ${label && html`<span class="choice-label">${label}</span>`}
       <span id=${name ? nothing : content} class="content">
         <slot name=${`choice-${String(choice)}`}></slot>
       </span>

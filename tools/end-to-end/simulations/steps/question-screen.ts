@@ -111,7 +111,7 @@ export async function screenReaderRun(
       page.getByRole("button", { name: /^Time left: / }),
     ).toBeVisible();
     await expect(
-      page.getByRole("radio", { name: /^Jawaban [A-E]$/ }),
+      page.getByRole("radio", { name: /^([A-E])\. Jawaban \1$/ }),
     ).toHaveCount(count);
   });
 }

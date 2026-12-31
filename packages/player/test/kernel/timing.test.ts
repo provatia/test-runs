@@ -4,7 +4,11 @@ import {
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
-import { SAMPLE, TIMING } from "@provatia/kernel-testing/test-packages";
+import {
+  PLANETS,
+  SAMPLE,
+  TIMING,
+} from "@provatia/kernel-testing/test-packages";
 import {
   LIMIT_TEST_MILLISECONDS,
   LIMIT_WAIT_MILLISECONDS,
@@ -15,7 +19,9 @@ import { commands } from "vitest/browser";
 
 import "../../src/index.ts";
 import {
+  interceptRequests,
   noticesOf,
+  openPlayer,
   placePlayer,
   recordRequests,
   textOf,
@@ -154,6 +160,34 @@ test(
       .toBe(true);
   },
 );
+
+/** player/shell#Press as a move is answered late */
+test("a press as the next question comes a second after Next chooses nothing there, and a later one does", async () => {
+  interceptRequests(
+    ({ url }) => url.endsWith("/moves"),
+    async (send) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return send();
+    },
+  );
+  const element = await openPlayer(PLANETS);
+  (await whenShown(element, '[part="next"]')).click();
+  await expect
+    .poll(() => textOf(element, '[slot="prompt"]'), { interval: 20 })
+    .toBe("Which planet is the largest?");
+  const option = (await whenShown(
+    element,
+    "input[data-choice-identifier]",
+  )) as HTMLInputElement;
+  option.click();
+  expect(option.checked).toBe(false);
+  await expect
+    .poll(() => {
+      option.click();
+      return option.checked;
+    })
+    .toBe(true);
+});
 
 /** player/shell#Next asked for as the time of a question ends */
 test(

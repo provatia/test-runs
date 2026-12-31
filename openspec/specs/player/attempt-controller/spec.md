@@ -88,6 +88,13 @@ The attempt controller SHALL store a response durably on the device, in the devi
 - **WHEN** a candidate answers the item on screen while offline, the attempt controller reports the response as held, and the device loses its power
 - **THEN** the response is still on the device once it has power again
 
+### Requirement: Response given as the page is left
+The attempt controller SHALL hold on the device a response given as its page is left, though the page ends before the device's store has answered (`specs/player/rendering` "What is typed is given before it can be lost").
+
+#### Scenario: Page that ends before its store answers
+- **WHEN** a response is given and the page is gone before the store has taken it
+- **THEN** the attempt, opened there again, sends the response
+
 ### Requirement: Store that fails
 A store that fails, or does not answer within 5 seconds, SHALL NOT stop the sending of responses: the attempt controller exposes the failure and sends from memory. It SHALL NOT wait for a store that did not answer in time again until that store answers.
 

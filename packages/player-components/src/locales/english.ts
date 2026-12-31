@@ -135,6 +135,9 @@ export const ENGLISH_STRINGS = {
       "Paused. Your answers are kept, and you can go on here as soon as the pause is over.",
     suspendedUnstored:
       "Paused, and this device could not keep your last answer. Leave this page open until it is saved, once the pause is over.",
+    /** Beside a pause, which does not stop that time. */
+    closes: (time: string) => `The test closes for everyone in ${time}.`,
+    resumed: "The pause is over. The time of the test is running again.",
   },
   item: {
     /** Names the region of the question, which its number begins. */
@@ -319,6 +322,8 @@ export const ENGLISH_STRINGS = {
      * of an item have names of their own.
      */
     frame: (place: number) => `Answer ${String(place)}`,
+    /** Told once the frame is closed, which hides it from a screen reader. */
+    answer: (text: string) => `Your answer: ${text}`,
     /** Shown where the interaction gives no message of its own. */
     invalid: "This answer is not valid.",
     unanswered:
