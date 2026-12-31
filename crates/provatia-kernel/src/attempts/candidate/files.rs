@@ -25,7 +25,7 @@ use super::changes::{Change, ItemPath, SavedResponses, applies, record};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid};
 use crate::attempts::AttemptState;
 use crate::attempts::files::{self, NewFile};
-use crate::attempts::rejections::{Input, input_rejected, suspended};
+use crate::attempts::rejections::suspended;
 use crate::attempts::session::{AttemptSession, begin_reading};
 use crate::attempts::trail::TrailKind;
 use crate::content::assets::{self, UploadRoom, declared_media_type};
@@ -137,7 +137,7 @@ struct Upload {
     responses(
         (status = 200, description = "The upload is recorded, or was recorded before", body = SavedResponses),
         (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
-        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is completed, or suspended but not by a client without a reason within the last 90 seconds, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
         (status = 413, description = "The body is longer than 20 MB: `body_too_large`; or has not arrived within 27 minutes: `body_too_slow`"),
         (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`"),
         (status = 422, description = "A query parameter is invalid, or the interaction bound to the response does not accept the file's media type: `invalid_request`, `invalid_response`"),
@@ -247,22 +247,18 @@ async fn receive(
 ) -> Result<SavedResponses, ApiError> {
     let (media_type, mime_type) = declared_type(headers)?;
     provatia_api::require_length(body, MAX_FILE_BYTES)?;
-    let file = FileId::generate();
+    // A marker reads it, and is not to learn when the candidate answered.
+    let file = FileId::random();
     let value = VariableValue::Single(Single::File(File {
         reference: file.to_string(),
         media_type: mime_type,
         name: upload.name.clone(),
     }));
     let respond = |attempt: &mut AttemptSession<HeldKeys>, item: &ItemKey, at: OffsetDateTime| {
-        attempt
-            .session
-            .respond(
-                &attempt.record.content,
-                timestamp(at),
-                item,
-                BTreeMap::from([(upload.response.clone(), value.clone())]),
-            )
-            .map_err(|rejection| input_rejected(Input::Save(item), &rejection))
+        attempt.change_item(item, |session, content| {
+            let response = BTreeMap::from([(upload.response.clone(), value.clone())]);
+            session.respond(content, timestamp(at), item, response)
+        })
     };
     let mut change = Change {
         save: &upload.save,
