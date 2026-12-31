@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use provatia_kernel_client::{Rescoring, ScoringVersion};
 use provatia_kernel_testing::send_as_candidate;
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
@@ -180,6 +181,32 @@ async fn a_candidate_passes_who_reaches_the_least_score_of_each_section() {
     }
 }
 
+/// platform/results-release#Told nothing of a score that nobody reads
+#[tokio::test]
+async fn candidates_who_read_nothing_are_not_told_what_a_score_asks_for() {
+    let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let items = imported_items(&instance, &session, &package("A")).await;
+    let test = assembled(&instance, &session, &tryout(&items)).await;
+    let mut members = open_window();
+    members["candidates_read"] = json!("nothing");
+    let examination = examination_of(&instance, &session, (&test, 1), &members).await;
+    let answer = publish(&instance, &session, &examination).await;
+    let published =
+        Published::conducted((instance, session, credential), examination, &answer).await;
+    let entry_token = published.enter(published.codes[0].0).await;
+
+    // The kernel describes the test, of 4 questions, within its second, or a
+    // later one.
+    within(Duration::from_secs(10), async || {
+        let told: Value = published
+            .as_candidate(Method::GET, "/v1/entry", &entry_token)
+            .await
+            .json();
+        (&told["questions"], &told["to_pass"]) == (&json!(4), &json!([]))
+    })
+    .await;
+}
+
 /// platform/test-assembly#Least score of the test and of its sections
 /// platform/test-assembly#What the candidate reads
 /// platform/test-assembly#Section below its least score
@@ -271,7 +298,7 @@ async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
         .post(
             &format!("/v1/examinations/{}/rescoring", published.examination),
             &administrator,
-            &json!({ "item": items[3], "version": 2 }),
+            &json!({ "item": items[3], "version": 2, "reason": "Wrong key" }),
         )
         .await;
     assert_eq!(
@@ -296,6 +323,7 @@ async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
 /// and whoever enters after that is told 28.
 ///
 /// platform/results-release#Pass mark corrected before another candidate enters
+/// platform/results#Pass mark moved
 #[tokio::test]
 async fn a_corrected_least_score_decides_anew_who_has_passed() {
     let (instance, session, credential) = signed_in(&[Role::Administrator]).await;
@@ -347,9 +375,32 @@ async fn a_corrected_least_score_decides_anew_who_has_passed() {
         assert_eq!(&corrected[member], value, "{member}");
     }
 
-    rescore(&published, session, &json!({ "test_version": 2 })).await;
+    let why = "The least score was to be 28";
+    let asked = json!({ "test_version": 2, "reason": why });
+    rescore(&published, session, &asked).await;
 
     assert_eq!(read().await, [json!(25.0), json!(false)]);
+    let path = format!("/v1/attempts/{attempt}/result");
+    let result = instance.read(&path, session).await;
+    let rescoring = &result["revisions"][1]["rescorings"][0];
+    let version = &rescoring["versions"][0];
+    let administrator = instance.read("/v1/me", session).await;
+    assert_eq!(
+        json!([
+            [rescoring["asked_by"], rescoring["reason"]],
+            [version["id"], version["kind"]],
+            [version["replaced_version"], version["version"]],
+            rescoring["pass_marks"],
+        ]),
+        json!([
+            [administrator["id"], why],
+            [id, "test"],
+            [1, 2],
+            [{ "identifier": "SCORE", "label": "Total", "before": 25.0, "after": 28.0 }],
+        ]),
+        "{result}"
+    );
+    assert!(rescoring["asked_at"].is_string(), "{rescoring}");
     let after = least(&told(second).await);
     let corrected = |least: &Value| {
         if *least == 25.0 {
@@ -359,6 +410,309 @@ async fn a_corrected_least_score_decides_anew_who_has_passed() {
         }
     };
     assert_eq!(after, before.iter().map(corrected).collect::<Vec<_>>());
+}
+
+/// Which rescorings a result took in, by the reason of each: the versions that
+/// it put in place, and the pass marks that it moved.
+fn named(result: &Value) -> Value {
+    let revisions = result["revisions"].as_array().expect("the revisions");
+    let named = revisions
+        .iter()
+        .flat_map(|revision| revision["rescorings"].as_array().expect("the rescorings"))
+        .map(|rescoring| {
+            let versions = rescoring["versions"].as_array().expect("the versions");
+            let versions: Vec<Value> = versions
+                .iter()
+                .map(|of| json!([of["id"], of["replaced_version"], of["version"]]))
+                .collect();
+            let moved = rescoring["pass_marks"].as_array().expect("the pass marks");
+            let moved: Vec<Value> = moved
+                .iter()
+                .map(|mark| json!([mark["identifier"], mark["before"], mark["after"]]))
+                .collect();
+            json!([rescoring["reason"], versions, moved])
+        });
+    named.collect()
+}
+
+/// A published try-out that candidates took, with every answer right.
+struct Taken {
+    published: Published,
+    /// The items of its test, in order.
+    items: Vec<String>,
+    /// The test, as its assembly was answered.
+    test: Value,
+    attempts: Vec<String>,
+}
+
+impl Taken {
+    /// One that `candidates` took.
+    async fn by(candidates: usize) -> Self {
+        let (instance, session, credential) = signed_in(&[Role::Administrator]).await;
+        let items = imported_items(&instance, &session, &package("A")).await;
+        let test = assembled(&instance, &session, &tryout(&items)).await;
+        let of = (&test, candidates);
+        let examination = examination_of(&instance, &session, of, &open_window()).await;
+        let answer = publish(&instance, &session, &examination).await;
+        let published =
+            Published::conducted((instance, session, credential), examination, &answer).await;
+        let taken = published.codes.iter().map(async |(entry, _)| {
+            let entry_token = published.enter(*entry).await;
+            assert_eq!(published.admit(*entry).await.status(), StatusCode::OK);
+            let (token, attempt) = taken_attempt(&published, &entry_token).await;
+            take(&token, &attempt, &["A"; 4], Some(1)).await;
+            attempt
+        });
+        let attempts = futures_util::future::join_all(taken).await;
+        let completed = i64::try_from(candidates).expect("a number of candidates");
+        published.completed(completed).await;
+        Self {
+            published,
+            items,
+            test,
+            attempts,
+        }
+    }
+
+    /// The identifier of its test.
+    fn id(&self) -> &str {
+        self.test["id"].as_str().expect("an identifier")
+    }
+
+    /// Stores another version of its test, which `least` points pass, with the
+    /// latest version of each item.
+    async fn store_passed_from(&self, least: u32) {
+        let mut revised = self.test["assembly"].clone();
+        revised["pass_score"] = json!(least);
+        let path = format!("/v1/tests/{}/versions", self.id());
+        let Published {
+            instance, session, ..
+        } = &self.published;
+        let stored = instance.post(&path, session, &revised).await;
+        stored.json_with(StatusCode::CREATED);
+    }
+
+    /// Stores another version of its last item, whose right answer is `B`.
+    async fn correct_the_last_item(&self) {
+        let Published {
+            instance, session, ..
+        } = &self.published;
+        let corrected = import_package(instance, session, &package("B")).await;
+        assert_eq!(corrected.status(), StatusCode::CREATED);
+    }
+
+    /// The rescorings that the result of `attempt` took in, as [`named`] gives
+    /// them.
+    async fn named(&self, attempt: &str) -> Value {
+        let path = format!("/v1/attempts/{attempt}/result");
+        let result = self.published.instance.read(&path, &self.published.session);
+        named(&result.await)
+    }
+}
+
+/// The kernel scores one attempt after the other, so that the second version
+/// reaches most of these together with the first, and the others after it.
+///
+/// platform/results#Two versions of the test at once
+#[tokio::test]
+async fn each_of_two_versions_of_a_test_is_named_with_what_it_changed_however_fast_they_follow() {
+    let taken = Taken::by(12).await;
+    taken.store_passed_from(28).await;
+    taken.correct_the_last_item().await;
+    taken.store_passed_from(28).await;
+    let published = &taken.published;
+    let (instance, session) = (&published.instance, &published.session);
+    let colleague = published
+        .staff_session("budi@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/examinations/{}", published.examination);
+    for (administrator, version, why) in [(session, 2, "28 to pass"), (&colleague, 3, "B is right")]
+    {
+        let asked = json!({ "test_version": version, "reason": why });
+        let rescoring = format!("{path}/rescoring");
+        let accepted = instance.post(&rescoring, administrator, &asked).await;
+        assert_eq!(
+            accepted.status(),
+            StatusCode::ACCEPTED,
+            "{}",
+            accepted.text()
+        );
+    }
+    within(Duration::from_secs(30), async || {
+        let examination = instance.read(&path, session).await;
+        examination.get("rescoring").is_none()
+    })
+    .await;
+
+    let (id, item) = (taken.id(), &taken.items[3]);
+    for attempt in &taken.attempts {
+        assert_eq!(
+            taken.named(attempt).await,
+            json!([
+                ["28 to pass", [[id, 1, 2]], [["SCORE", 25.0, 28.0]]],
+                ["B is right", [[id, 2, 3], [item, 1, 2]], []],
+            ])
+        );
+    }
+}
+
+/// platform/results#Question put back and brought again by the test
+#[tokio::test]
+async fn a_question_that_the_test_brings_again_is_laid_to_who_asked_for_the_test() {
+    let taken = Taken::by(1).await;
+    taken.correct_the_last_item().await;
+    taken.store_passed_from(28).await;
+    let (id, item) = (taken.id(), &taken.items[3]);
+
+    for asked in [
+        json!({ "item": item, "version": 2, "reason": "B is right" }),
+        json!({ "item": item, "version": 1, "reason": "A after all" }),
+        json!({ "test_version": 2, "reason": "28 to pass" }),
+    ] {
+        rescore(&taken.published, &taken.published.session, &asked).await;
+    }
+
+    assert_eq!(
+        taken.named(&taken.attempts[0]).await,
+        json!([
+            ["B is right", [[item, 1, 2]], []],
+            ["A after all", [[item, 2, 1]], []],
+            [
+                "28 to pass",
+                [[id, 1, 2], [item, 1, 2]],
+                [["SCORE", 25.0, 28.0]]
+            ],
+        ])
+    );
+}
+
+/// platform/results#Test corrected by another client in between
+#[tokio::test]
+async fn a_version_of_the_test_that_another_client_put_in_place_is_laid_to_nobody() {
+    let taken = Taken::by(1).await;
+    for least in [26, 27, 28] {
+        taken.store_passed_from(least).await;
+    }
+    let published = &taken.published;
+    let asked = |version: u32, why: &str| json!({ "test_version": version, "reason": why });
+
+    rescore(published, &published.session, &asked(2, "26 to pass")).await;
+    let elsewhere = Rescoring::ScoringVersion(ScoringVersion { test_version: 3 });
+    let accepted = published
+        .kernel
+        .rescore_delivery(&published.delivery, &elsewhere, "elsewhere")
+        .await;
+    accepted.expect("another client rescores the delivery");
+    within(Duration::from_secs(30), async || {
+        let delivery = published.kernel.get_delivery(&published.delivery).await;
+        delivery.expect("the delivery").rescoring.is_none()
+    })
+    .await;
+    rescore(published, &published.session, &asked(4, "28 to pass")).await;
+
+    let id = taken.id();
+    assert_eq!(
+        taken.named(&taken.attempts[0]).await,
+        json!([
+            ["26 to pass", [[id, 1, 2]], [["SCORE", 25.0, 26.0]]],
+            [null, [[id, 2, 3]], [["SCORE", 26.0, 27.0]]],
+            ["28 to pass", [[id, 3, 4]], [["SCORE", 27.0, 28.0]]],
+        ])
+    );
+}
+
+/// The result that the candidate with every point reads once released, and what
+/// they read after the examination was rescored with the assembly that
+/// `corrected` makes of `assembly`.
+async fn read_before_and_after(
+    assembly: impl Fn(&[String]) -> Value,
+    corrected: impl Fn(&mut Value),
+) -> [Value; 2] {
+    let (instance, session, credential) = signed_in(&[Role::Administrator]).await;
+    let items = imported_items(&instance, &session, &package("A")).await;
+    let test = assembled(&instance, &session, &assembly(&items)).await;
+    let examination = examination_of(&instance, &session, (&test, 1), &open_window()).await;
+    let answer = publish(&instance, &session, &examination).await;
+    let published =
+        Published::conducted((instance, session, credential), examination, &answer).await;
+    let (instance, session) = (&published.instance, &published.session);
+    let entry_token = published.enter(published.entry()).await;
+    let admitted = published.admit(published.entry()).await;
+    assert_eq!(admitted.status(), StatusCode::OK);
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    take(&token, &attempt, &["A"; 4], Some(1)).await;
+    published.completed(1).await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    let released = published.release(session, None).await;
+    assert_eq!(released.status(), StatusCode::OK);
+    let read = async || {
+        let results = published.as_candidate(Method::GET, "/v1/entry/results", &entry_token);
+        results.await.json::<Value>()["results"][0].clone()
+    };
+    let before = read().await;
+
+    let mut revised = test["assembly"].clone();
+    corrected(&mut revised);
+    let id = test["id"].as_str().expect("an identifier");
+    instance
+        .post(&format!("/v1/tests/{id}/versions"), session, &revised)
+        .await
+        .json_with(StatusCode::CREATED);
+    let asked = json!({ "test_version": 2, "reason": "The decree says 28" });
+    rescore(&published, session, &asked).await;
+    [before, read().await]
+}
+
+/// The value of the outcome `identifier` of `result`, as a candidate reads it,
+/// and the least that passes, NULL for what they do not read.
+fn told(result: &Value, identifier: &str) -> Value {
+    let mut outcomes = result["outcomes"].as_array().expect("outcomes").iter();
+    let read = outcomes.find(|outcome| outcome["identifier"] == identifier);
+    read.map_or(Value::Null, |outcome| {
+        json!([outcome["value"]["base"], outcome["pass_score"]])
+    })
+}
+
+/// platform/results-release#Pass mark moved after the release
+#[tokio::test]
+async fn a_pass_mark_moved_after_the_release_corrects_the_result_of_who_passes_as_before() {
+    let [before, after] =
+        read_before_and_after(tryout, |test| test["pass_score"] = json!(28)).await;
+
+    assert_eq!(told(&before, "SCORE"), json!([{ "float": 29.0 }, 25.0]));
+    assert_eq!(told(&after, "SCORE"), json!([{ "float": 29.0 }, 28.0]));
+    assert_eq!(told(&after, "PASS"), told(&before, "PASS"));
+    assert_eq!(before.get("corrected_at"), None, "{before}");
+    assert!(after["corrected_at"].is_string(), "{after}");
+}
+
+/// platform/results-release#Score that nobody awaited
+#[tokio::test]
+async fn a_pass_mark_introduced_after_the_release_corrects_the_result() {
+    let without = |items: &[String]| {
+        json!({
+            "title": "Tryout",
+            "navigation_mode": "nonlinear",
+            "scores_shown": { "total_label": "Total" },
+            "parts": [
+                { "title": "PU", "sections": [{ "title": "PU", "items": [
+                    { "item": items[0] }, { "item": items[1] }] }] },
+                { "title": "PK", "sections": [{ "title": "PK", "items": [
+                    { "item": items[2] }, { "item": items[3] }] }] },
+            ],
+        })
+    };
+    let introduced = |test: &mut Value| {
+        test["pass_score"] = json!(28);
+        test["pass_label"] = json!("Passed");
+    };
+
+    let [before, after] = read_before_and_after(without, introduced).await;
+
+    assert_eq!(told(&before, "PASS"), Value::Null);
+    assert_eq!(told(&after, "PASS"), json!([{ "boolean": true }, null]));
+    assert_eq!(before.get("corrected_at"), None, "{before}");
+    assert!(after["corrected_at"].is_string(), "{after}");
 }
 
 /// platform/test-assembly#Least score above the maximum

@@ -63,9 +63,10 @@ fn test_part(sheet: &FormatSheet, part: &Part) -> Result<Element> {
         "nonlinear"
     };
     let chosen = part.chosen.as_ref().map(|_| {
-        // A precondition skips its part only where it is false, and whether
-        // the part is among those chosen is NULL where the candidate chose
-        // nothing.
+        // Whether the part is among those chosen is NULL where the candidate
+        // chose nothing, and the guide has an engine skip a part whose
+        // precondition "evaluates to false", so that one may present the part
+        // where it is NULL.
         let any = element("qti-not", [is_null(CHOSEN)]);
         element("qti-and", [any, is_chosen(&part.identifier)])
     });

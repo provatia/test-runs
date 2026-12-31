@@ -1,5 +1,6 @@
 /** How a result came about: who made it what it is, and what each changed. */
 import type {
+  CohortScale,
   MarksOfResponse,
   ResultOfOneAttempt,
   Scope,
@@ -64,11 +65,18 @@ function resultWith(
 async function historyOf(
   revisions: ResultOfOneAttempt["revisions"],
   items: ResultOfOneAttempt["items"] = [],
+  scales: readonly CohortScale[] = [],
 ): Promise<readonly (string | undefined)[]> {
   answerRequests((path) =>
     path.startsWith("/v1/attempts/")
       ? resultWith(revisions, items)
-      : { id: "exm_1", title: "Tryout SKB", state: "closed", data: [] },
+      : {
+          id: "exm_1",
+          title: "Tryout SKB",
+          state: "closed",
+          cohort_scoring: { computing: false, scales },
+          data: [],
+        },
   );
   const { host } = showScreen(
     <AttemptResult examination="exm_1" id="att_1" scopes={RESULTS} />,
@@ -87,6 +95,7 @@ const COMPLETION = {
   given: [],
   changed: [],
   annulled: [],
+  rescorings: [],
 } as const;
 
 /**
@@ -107,6 +116,7 @@ test("a score from elsewhere stands in the history as it was given and as it was
       given: [{ ...skd, after: float(350) }],
       changed: [{ ...final, after: float(28.4545) }],
       annulled: [],
+      rescorings: [],
     },
     {
       number: 3,
@@ -117,6 +127,7 @@ test("a score from elsewhere stands in the history as it was given and as it was
       given: [{ ...skd, before: float(350), after: float(450) }],
       changed: [{ ...final, before: float(28.4545), after: float(35.7273) }],
       annulled: [],
+      rescorings: [],
     },
   ]);
 
@@ -126,40 +137,182 @@ test("a score from elsewhere stands in the history as it was given and as it was
   expect(rows[0]).toContain("Typed wrong: the announcement says 450");
   expect(rows[1]).toContain(WORDS.wasReleased);
   expect(rows[2]).toContain("SKD score came in: 350");
-  expect(rows[2]).toContain(WORDS.enteredBy);
+  expect(rows[2]).toContain(`Entered by: ${COMMON.actors.colleague}`);
   expect(rows[2]).toContain("Final score: 28.455");
   expect(rows[3]).toContain(WORDS.revisions.completion);
   expect(rows[3]).toContain("With the test SKB Analis Kebijakan, version 2");
 });
 
-/** platform/staff-interface/results#Scores over all candidates computed again */
+/**
+ * platform/staff-interface/results#Scores over all candidates computed again
+ * platform/staff-interface/results#New scale without the withdrawn candidates
+ * platform/staff-interface/results#New scale after a rescoring that changed no points
+ */
 test("cohort scores computed again stand in the history with what they were", async () => {
   const cohort = { identifier: "PU_STD", label: "Penalaran Umum" };
 
-  const rows = await historyOf([
-    COMPLETION,
-    {
-      number: 2,
-      kind: "cohort_scores",
-      revised_at: "2027-01-17T02:05:00Z",
-      given: [{ ...cohort, after: float(541.29) }],
-      changed: [],
-      annulled: [],
-    },
-    {
-      number: 3,
-      kind: "cohort_scores",
-      revised_at: "2027-01-19T02:05:00Z",
-      given: [{ ...cohort, before: float(541.29), after: float(548.02) }],
-      changed: [],
-      annulled: [],
-    },
-  ]);
+  const rows = await historyOf(
+    [
+      COMPLETION,
+      {
+        number: 2,
+        kind: "cohort_scores",
+        revised_at: "2027-01-17T02:05:00Z",
+        given: [{ ...cohort, after: float(541.29) }],
+        changed: [],
+        annulled: [],
+        rescorings: [],
+      },
+      {
+        number: 3,
+        kind: "cohort_scores",
+        revised_at: "2027-01-19T02:05:00Z",
+        given: [{ ...cohort, before: float(541.29), after: float(548.02) }],
+        changed: [],
+        annulled: [],
+        rescorings: [],
+      },
+    ],
+    [],
+    [
+      {
+        computed_at: "2027-01-17T02:05:01Z",
+        compared: [
+          {
+            target: "PU_STD",
+            candidates: 61,
+            source_mean: 6.45,
+            source_standard_deviation: 2.58,
+          },
+        ],
+      },
+      {
+        computed_at: "2027-01-19T02:05:01Z",
+        asked_by: "stf_citra",
+        reason: "Two candidates were withdrawn",
+        compared: [
+          {
+            target: "PU_STD",
+            candidates: 59,
+            source_mean: 6.39,
+            source_standard_deviation: 2.6,
+          },
+        ],
+      },
+    ],
+  );
 
-  expect(rows).toHaveLength(4);
-  expect(rows[2]).toContain(WORDS.revisions.cohort_scores);
-  expect(rows[0]).toContain(WORDS.revisions.cohort_scores);
-  expect(rows[0]).toContain("Penalaran Umum changed from 541.29 to 548.02");
+  expect(rows).toHaveLength(5);
+  expect(rows[3]).toContain(WORDS.revisions.cohort_scores);
+  expect(rows[1]).toContain(WORDS.revisions.cohort_scores);
+  expect(rows[1]).toContain("Penalaran Umum changed from 541.29 to 548.02");
+  for (const said of [
+    WORDS.cohort.newScale,
+    WORDS.cohort.countsSince,
+    COMMON.actors.colleague,
+    "Two candidates were withdrawn",
+    "PU_STD: from the mean 6.45 and the standard deviation 2.58 over 61 candidates to the mean 6.39 and the standard deviation 2.6 over 59 candidates",
+  ]) {
+    expect(rows[0]).toContain(said);
+  }
+});
+
+/** What put version 2 of the question `item` in place of version 1. */
+function rescoringOf(item: string, asked_at: string, reason: string) {
+  const version = { id: item, kind: "item", title: item } as const;
+  return {
+    asked_by: "stf_citra",
+    asked_at,
+    reason,
+    versions: [{ ...version, version: 2, replaced_version: 1 }],
+    pass_marks: [],
+  };
+}
+
+/** A revision that `made` made at once, by which the total fell by 1. */
+function fallenBy(
+  made: Partial<ResultOfOneAttempt["revisions"][number]>,
+): ResultOfOneAttempt["revisions"] {
+  const total = { identifier: "SCORE", before: float(4), after: float(3) };
+  const revised_at = "2027-01-19T02:05:09Z";
+  const rescored = { kind: "rescored", number: 2, revised_at } as const;
+  return [
+    COMPLETION,
+    { ...COMPLETION, ...rescored, changed: [total], ...made },
+  ];
+}
+
+/** The text of each cause in the row `row` of the history, and of the rest. */
+function told(row: Element | undefined) {
+  const causes = [...(row?.querySelectorAll("li") ?? [])];
+  const rest = [...(row?.querySelectorAll("p") ?? [])];
+  return {
+    causes: causes.map((cause) => cause.textContent),
+    rest: rest
+      .filter((said) => said.closest("li") === row)
+      .map((said) => said.textContent),
+  };
+}
+
+/** The first row of the history as it is drawn. */
+const firstRow = () =>
+  document.querySelector(`[aria-label="${WORDS.history}"] > li`) ?? undefined;
+
+/** platform/staff-interface/results#Two keys corrected at once */
+test("two rescorings that reached a result at once stand under one entry, with what became of the total once, under neither", async () => {
+  const rows = await historyOf(
+    fallenBy({
+      rescorings: [
+        rescoringOf("itm_1", "2027-01-19T02:05:00Z", "B is right"),
+        rescoringOf("itm_2", "2027-01-19T02:05:06Z", "C is right"),
+      ],
+    }),
+  );
+
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toContain(WORDS.atOnce);
+  const { causes, rest } = told(firstRow());
+  expect(causes).toHaveLength(2);
+  const expected = [
+    ["C is right", "itm_2"],
+    ["B is right", "itm_1"],
+  ];
+  for (const [place, said] of expected.entries()) {
+    for (const part of [
+      WORDS.revisions.rescored,
+      COMMON.actors.colleague,
+      ...said,
+    ]) {
+      expect(causes[place]).toContain(part);
+    }
+    expect(causes[place]).not.toContain("Total");
+  }
+  expect(rest).toEqual([WORDS.changed.together, "Total: from 4 to 3"]);
+});
+
+/** platform/staff-interface/results#Annulment and a corrected key at once */
+test("an annulment beside a rescoring is not said to have taken a point", async () => {
+  await historyOf(
+    fallenBy({
+      annulled: [
+        {
+          item: "itm_4",
+          annulled_by: "stf_citra",
+          annulled_at: "2027-01-19T02:05:00Z",
+          reason: "None is right",
+        },
+      ],
+      rescorings: [rescoringOf("itm_2", "2027-01-19T02:05:00Z", "C is right")],
+    }),
+  );
+
+  const { causes, rest } = told(firstRow());
+  expect(causes).toHaveLength(2);
+  expect(causes[0]).toContain("itm_4: everyone got its points");
+  expect(causes[0]).toContain("None is right");
+  expect(causes[1]).toContain("C is right");
+  expect(causes.join(" ")).not.toContain("Total");
+  expect(rest).toEqual([WORDS.changed.together, "Total: from 4 to 3"]);
 });
 
 /** platform/staff-interface/results#Question annulled and then corrected */
@@ -213,6 +366,100 @@ test("an annulled question stands in the history with who, why, and what it made
   expect(rows[1]).toContain("Score: from 70 to 75");
   expect(rows[2]).toContain(WORDS.wasReleased);
   expect(rows[3]).toContain(WORDS.revisions.completion);
+});
+
+/** platform/staff-interface/results#Pass mark and a key corrected after the release */
+test("a rescoring stands in the history with who had it done and why, which version took the place of which, and the pass mark it moved", async () => {
+  const score = { identifier: "SCORE" };
+  const pass = { identifier: "PASS" };
+  const passed = (value: boolean) => ({ base: { boolean: value } });
+  const rescored = { ...COMPLETION, kind: "rescored" } as const;
+  const rows = await historyOf(
+    [
+      COMPLETION,
+      {
+        ...rescored,
+        number: 2,
+        revised_at: "2027-01-19T02:05:07Z",
+        changed: [{ ...score, before: float(70), after: float(75) }],
+        rescorings: [
+          {
+            asked_by: "stf_citra",
+            asked_at: "2027-01-19T02:05:00Z",
+            reason: "C is right, and not A",
+            versions: [
+              {
+                id: "itm_5",
+                kind: "item",
+                title: "Planets",
+                version: 2,
+                replaced_version: 1,
+              },
+            ],
+            pass_marks: [],
+          },
+        ],
+      },
+      {
+        ...rescored,
+        number: 3,
+        revised_at: "2027-01-20T02:05:07Z",
+        changed: [{ ...pass, before: passed(true), after: passed(false) }],
+        rescorings: [
+          {
+            asked_by: "stf_citra",
+            asked_at: "2027-01-20T02:05:00Z",
+            reason: "The decree says 81",
+            versions: [
+              {
+                id: "tst_1",
+                kind: "test",
+                title: "SKB",
+                version: 4,
+                replaced_version: 2,
+              },
+            ],
+            pass_marks: [{ ...score, before: 75, after: 81 }],
+          },
+        ],
+      },
+    ],
+    [
+      {
+        key: "I5",
+        number: 5,
+        item: "itm_5",
+        version: 2,
+        opened: true,
+        annulled: false,
+        outcomes: {},
+        duration: 40,
+      },
+    ],
+  );
+
+  expect(rows).toHaveLength(4);
+  const [mark, key] = rows;
+  for (const said of [
+    WORDS.revisions.rescored,
+    COMMON.actors.colleague,
+    "The decree says 81",
+    "The scoring of the test: version 4 in place of version 2",
+    "Pass mark of Total: from 75 to 81",
+    "Passed: from Yes to No",
+  ]) {
+    expect(mark).toContain(said);
+  }
+  for (const said of [
+    WORDS.revisions.rescored,
+    COMMON.actors.colleague,
+    "C is right, and not A",
+    "Question 5 “Planets”: version 2 in place of version 1",
+    "Total: from 70 to 75",
+  ]) {
+    expect(key).toContain(said);
+  }
+  expect(key).not.toContain("Pass mark");
 });
 
 /** A mark and a correction say more than the revisions they made. */

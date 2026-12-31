@@ -136,17 +136,20 @@ function summary(refusal: Refusal, strings: Strings): string {
   }
   if (refusal.problem === undefined) {
     // The proxy in front of the platform answers without a problem, and so is
-    // a path refused that is not sent.
+    // a path refused that is not sent. A file that did not arrive whole has the
+    // status of its success.
     const { status } = refusal;
     return status === 0
       ? strings.unavailable
-      : status === 404
-        ? strings.problems.not_found
-        : status === 429
-          ? strings.tooManyRequests
-          : status >= 500
-            ? strings.problems.temporarily_unavailable
-            : strings.refused;
+      : status < 400
+        ? strings.fileCutShort
+        : status === 404
+          ? strings.problems.not_found
+          : status === 429
+            ? strings.tooManyRequests
+            : status >= 500
+              ? strings.problems.temporarily_unavailable
+              : strings.refused;
   }
   const { problems } = strings;
   const { code } = refusal.problem;

@@ -112,13 +112,15 @@ fn longer_times(
         let Some(room) = room.as_deref().filter(|room| covered.covers(Some(room))) else {
             continue;
         };
-        let Some(usual) = times.maximum(&terms.usual()) else {
+        let Some(usual) = times.known_maximum(&terms.usual()) else {
             continue;
         };
-        let lasts = (times.maximum(terms))
-            .zip(longest_breaks(settings, terms))
-            .map(|(time, breaks)| time.saturating_add(breaks));
-        if lasts.is_none_or(|lasts| lasts > usual) {
+        let with_breaks = |time: Option<Duration>| {
+            time.zip(longest_breaks(settings, terms))
+                .map(|(time, breaks)| time.saturating_add(breaks))
+        };
+        if with_breaks(times.known_maximum(terms)).is_none_or(|lasts| lasts > usual) {
+            let lasts = with_breaks(times.maximum(terms));
             (of_rooms.entry(room))
                 .and_modify(|held| *held = held.zip(lasts).map(|(held, lasts)| held.max(lasts)))
                 .or_insert(lasts);
@@ -230,6 +232,27 @@ mod tests {
     use crate::examinations::window::Window;
     use crate::id::TestId;
 
+    /// The times of a test of the parts `parts`.
+    fn times(parts: &Value) -> TestTimes {
+        let described = answer(
+            "ContentDescription",
+            json!({ "structure": { "parts": parts } }),
+        );
+        TestTimes::of(&serde_json::from_value(described).expect("a description"))
+    }
+
+    /// An examination that closes admission at 09:00.
+    fn settings() -> ExaminationSettings {
+        let window = Window::new(
+            datetime!(2047-01-11 08:00 UTC),
+            datetime!(2047-01-11 09:00 UTC),
+            None,
+        )
+        .expect("a window");
+        let test = (TestId::from(Uuid::from_u128(2)), 1);
+        ExaminationSettings::new("Subjects".parse().expect("a title"), test, window)
+    }
+
     /// platform/attempt-settings#More time for the shorter subject
     #[test]
     fn a_room_is_told_where_somebody_takes_longer_than_their_own_choice_gives() {
@@ -240,19 +263,8 @@ mod tests {
                 "chosen_by": "SUBJECTS",
             })
         };
-        let described = answer(
-            "ContentDescription",
-            json!({ "structure": { "parts": [part("math", 3_600), part("art", 1_800)] } }),
-        );
-        let times = TestTimes::of(&serde_json::from_value(described).expect("a description"));
-        let window = Window::new(
-            datetime!(2047-01-11 08:00 UTC),
-            datetime!(2047-01-11 09:00 UTC),
-            None,
-        )
-        .expect("a window");
-        let test = (TestId::from(Uuid::from_u128(2)), 1);
-        let settings = ExaminationSettings::new("Subjects".parse().expect("a title"), test, window);
+        let times = times(&json!([part("math", 3_600), part("art", 1_800)]));
+        let settings = settings();
         let group = |room: &str, subject: &str, seconds: u32| {
             let values = json!({ "SUBJECTS": { "list": { "identifier": [subject] } } });
             let Value::Object(values) = values else {
@@ -291,5 +303,33 @@ mod tests {
             told(&Coverage::Every),
             [lasting("Lab 1", 2_700), lasting("Lab 2", 4_500)]
         );
+    }
+
+    /// platform/attempt-settings#More time in a room beside a part without a limit
+    #[test]
+    fn a_room_is_told_without_a_time_where_somebody_has_more_beside_a_part_without_a_limit() {
+        let limited = json!({ "identifier": "P", "time_limits": { "maximum_seconds": 3_600 } });
+        let instructions = json!({ "identifier": "I" });
+        let group = |room: &str, added: &[(&str, u32)]| EntryGroup {
+            room: Some(room.to_owned()),
+            entries: 1,
+            terms: TimeTerms::new(
+                ContextValues::default(),
+                (added.iter())
+                    .map(|&(unit, seconds)| (unit.to_owned(), seconds))
+                    .collect(),
+                None,
+            ),
+        };
+        let groups = [group("Lab 1", &[("P", 1_800)]), group("Lab 2", &[])];
+        let told =
+            |parts: &Value| longer_times(&settings(), &times(parts), &groups, &Coverage::Every);
+
+        let without_a_time = LongerTime {
+            room: "Lab 1".to_owned(),
+            maximum_seconds: None,
+        };
+        assert_eq!(told(&json!([&instructions, limited])), [without_a_time]);
+        assert_eq!(told(&json!([instructions])), [], "nothing limits anybody");
     }
 }

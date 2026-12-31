@@ -9,7 +9,8 @@ import {
   INLINE_INTERACTION_STYLES,
   placeMessages,
 } from "./inline-interaction.js";
-import { INTERACTION_STYLES } from "./interaction-element.js";
+import { INTERACTION_STYLES, type Words } from "./interaction-element.js";
+import { isNumberField, refusalOfNumber } from "./number-field.js";
 import { onRender } from "./on-render.js";
 import { charactersIn, TextInteraction } from "./text-interaction.js";
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
@@ -111,6 +112,16 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
    */
   protected override recordedText(typed: string): string {
     return typed.trim().replaceAll(/[ \t\u00A0\u202F]+/g, " ");
+  }
+
+  protected override takesDecimal(text: Element, baseType?: string): boolean {
+    return super.takesDecimal(text, baseType) || isNumberField(text, baseType);
+  }
+
+  protected override refusalOf(typed: readonly string[]): Words | undefined {
+    return isNumberField(this.interaction, this.declaration?.baseType)
+      ? typed.map(refusalOfNumber).find(Boolean)
+      : super.refusalOf(typed);
   }
 
   protected override describedField(): Element | null {

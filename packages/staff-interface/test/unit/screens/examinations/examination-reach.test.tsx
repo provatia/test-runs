@@ -125,7 +125,74 @@ test.for([
   },
 );
 
-/** platform/staff-interface/examinations#Examination of multiple choice alone */
+/**
+ * platform/staff-interface/examinations#Annulled question seen from one room
+ * platform/staff-interface/examinations#Draw seen from one room
+ */
+test.each([
+  ["whoever may change it", true],
+  ["someone assigned to one room", false],
+])(
+  "a draft tells %s what to do before its publication: %s",
+  async (_, isTold) => {
+    const said = async (has: Partial<ExaminationInFull>) => {
+      const asked = answerRequests((path) =>
+        path.startsWith("/v1/tests/")
+          ? { outcomes: [], parts: [], draws_items: true }
+          : {
+              ...IN_ROOMS,
+              state: "draft",
+              covers_every_entry: isTold,
+              ends_at: "2027-01-11T11:00:00Z",
+              rank: {
+                by: [{ outcome: "SCORE", descending: true }],
+                shown_to_candidates: false,
+              },
+              ...has,
+            },
+      );
+      const { host, show } = showScreen(
+        <ExaminationScreen
+          id="exm_1"
+          me={assignedTo(isTold ? null : "Lab 2")}
+        />,
+      );
+      await expect
+        .poll(() => asked().some((path) => path.startsWith("/v1/tests/")))
+        .toBe(true);
+      await drawn();
+      const text = host.textContent;
+      show(null);
+      return text;
+    };
+
+    const checked = await said({
+      shared_items: [
+        {
+          examination: "exm_0",
+          title: "Session A",
+          opens_at: "2027-01-11T09:00:00Z",
+          same_test: true,
+          items: 20,
+          annulled: 1,
+        },
+      ],
+      cut_short: { entries: 0 },
+    });
+    expect(checked).toContain(WORDS.annulledThere(1));
+    expect(checked.includes(WORDS.annulledConsequences)).toBe(isTold);
+    expect(checked.includes(ENGLISH.unequalPapers.drawnApart)).toBe(isTold);
+
+    const unchecked = await said({});
+    expect(unchecked.includes(WORDS.sharedUnchecked)).toBe(isTold);
+    expect(unchecked.includes(WORDS.cutShortUnchecked)).toBe(isTold);
+  },
+);
+
+/**
+ * platform/staff-interface/examinations#Examination of multiple choice alone
+ * platform/staff-interface/examinations#Markers compared before the release
+ */
 test("an examination leads to its marking and its cohort scores where it has any", async () => {
   const me: Reach = {
     assignments: [],
@@ -139,13 +206,13 @@ test("an examination leads to its marking and its cohort scores where it has any
       "results:read",
     ],
   };
-  const rowsOf = async (has: Partial<ExaminationInFull>) => {
+  const rowsOf = async (has: Partial<ExaminationInFull>, reader = me) => {
     answerRequests((path) =>
       path === "/v1/examinations/exm_1"
         ? { ...IN_ROOMS, rooms: [], state: "published", ...has }
         : { data: [] },
     );
-    const { host } = showScreen(<ExaminationScreen id="exm_1" me={me} />);
+    const { host } = showScreen(<ExaminationScreen id="exm_1" me={reader} />);
     await expect.poll(() => host.querySelector("li")).not.toBeNull();
     return [...host.querySelectorAll("li")].map(
       ({ textContent }) => textContent,
@@ -153,7 +220,11 @@ test("an examination leads to its marking and its cohort scores where it has any
   };
   const marking = `${EXAMINATIONS.marking.title}4`;
 
-  const without = await rowsOf({ responses_to_mark: 0, cohort_scores: [] });
+  const without = await rowsOf({
+    responses_to_mark: 0,
+    marked: false,
+    cohort_scores: [],
+  });
   expect(without).toEqual([
     EXAMINATIONS.rooms.title,
     WORDS.accessCodes,
@@ -181,6 +252,17 @@ test("an examination leads to its marking and its cohort scores where it has any
     WORDS.cohortScores,
     WORDS.settings,
   ]);
+
+  const marked = {
+    state: "closed",
+    responses_to_mark: 0,
+    marked: true,
+  } as const;
+  expect(await rowsOf(marked)).toContain(EXAMINATIONS.marking.title);
+  const marker: Reach = { ...me, roles: ["marker", "results"] };
+  expect(await rowsOf(marked, marker)).not.toContain(
+    EXAMINATIONS.marking.title,
+  );
 });
 
 /** platform/staff-interface/navigation#Examination of one's own with its first room */

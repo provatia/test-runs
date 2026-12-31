@@ -3,7 +3,6 @@
  * menu, and sounds are left out: it shows names in few languages, and the
  * buttons here have the names of the locale.
  */
-import { useStableCallback } from "../../../../stable-callback.ts";
 import "./formula-editor.css";
 // The fonts it draws with, of which the browser fetches those a formula needs.
 import "mathlive/fonts.css";
@@ -21,6 +20,7 @@ import {
   type FormulaEditorStrings,
   formulaEditorStrings,
 } from "../../../../locales/part-strings.ts";
+import { useStableCallback } from "../../../../stable-callback.ts";
 import { Toolbar } from "../text/toolbar.tsx";
 import { hasUnreadFormula } from "../words.ts";
 import { mathmlOf } from "./convert.ts";

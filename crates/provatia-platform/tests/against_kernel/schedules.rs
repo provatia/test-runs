@@ -250,8 +250,14 @@ async fn an_examination_suspended_in_a_scheduled_part_closes_it_later_by_the_sus
     let after = observed(&published, "math").await;
     let since = resuming.elapsed().as_secs_f64();
 
-    assert_eq!(suspended, json!({ "changed": 2, "not_changed": [] }));
-    assert_eq!(resumed, json!({ "changed": 2, "not_changed": [] }));
+    assert_eq!(
+        suspended,
+        json!({ "changed": 2, "on_break": 0, "not_changed": [] })
+    );
+    assert_eq!(
+        resumed,
+        json!({ "changed": 2, "on_break": 0, "not_changed": [] })
+    );
     for (before, after) in before.iter().zip(&after) {
         let lost = before - after;
         assert!(
@@ -280,7 +286,7 @@ async fn time_granted_in_a_scheduled_part_closes_it_later_by_the_time() {
 
     assert_eq!(
         granted.json::<Value>(),
-        json!({ "changed": 2, "not_changed": [] })
+        json!({ "changed": 2, "on_break": 0, "not_changed": [] })
     );
     for left in observed(&published, "math").await {
         assert!((840.0..=900.0).contains(&left), "{left}");

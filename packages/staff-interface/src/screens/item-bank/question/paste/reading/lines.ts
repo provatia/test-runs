@@ -1,5 +1,5 @@
 /** The lines of a text, and what the first words of each say it is. */
-import { ANSWER, behindOptions, EXPLAINED, EXPLANATION } from "./answers.ts";
+import { answerIn, behindOptions, EXPLAINED, EXPLANATION } from "./answers.ts";
 import { headsAnswers, KEY, keyedOf, keyOf, type Keys } from "./keys.ts";
 import { LOST_TABLE } from "./marks.ts";
 import {
@@ -11,6 +11,8 @@ import {
   unboxed,
   widthOf,
 } from "./options.ts";
+import type { PartsOf } from "./parts.ts";
+import { withoutPlaces } from "./places.ts";
 import { judgedPattern, type StatementTable } from "./statement-table.ts";
 import { tablesIn } from "./table-rows.ts";
 
@@ -34,6 +36,8 @@ export interface Line {
   readonly rest: string;
   /** What it states as the answer, if it is the line of one. */
   readonly answer?: string | undefined;
+  /** Whether it states the answer of a question beneath it, which is not read. */
+  readonly isAbove?: boolean;
   /** The options whose lines it holds, if it holds those. */
   readonly options?: Options | undefined;
   /** The table of statements whose rows it holds, if it holds those. */
@@ -71,7 +75,6 @@ export function lineOf(
   const before = NUMBERED.exec(words) ?? TITLED.exec(words);
   const number = before === null ? undefined : Number(before[1]);
   const lettered = LETTERED.exec(words);
-  const answered = ANSWER.exec(words);
   return {
     words,
     keyed: keyedOf(words, pattern),
@@ -80,7 +83,7 @@ export function lineOf(
     counted: number === undefined ? undefined : countedTo(number, words),
     letter: lettered?.[1]?.toUpperCase(),
     rest: words.slice((before ?? lettered)?.[0].length ?? 0),
-    answer: answered === null ? undefined : words.slice(answered[0].length),
+    answer: answerIn(words),
   };
 }
 
@@ -94,13 +97,13 @@ const OWNED =
 /** How often a line stands in a text at least that is the foot of its pages. */
 const PAGES = 3;
 
-/** How often each of `lines` stands there. */
-function countsOf(lines: readonly string[]): ReadonlyMap<string, number> {
+/** How often a line stands among `lines`. */
+function countIn(lines: readonly string[]): (line: string) => number {
   const counts = new Map<string, number>();
-  for (const line of lines) {
+  for (const line of lines.map(withoutPlaces)) {
     counts.set(line, (counts.get(line) ?? 0) + 1);
   }
-  return counts;
+  return (line) => counts.get(withoutPlaces(line)) ?? 0;
 }
 
 /**
@@ -108,10 +111,10 @@ function countsOf(lines: readonly string[]): ReadonlyMap<string, number> {
  * the questions.
  */
 function withoutFeet(lines: readonly string[]): readonly string[] {
-  const counts = countsOf(lines);
+  const count = countIn(lines);
   return lines.filter((line) => {
-    const isRepeated = (counts.get(line) ?? 0) >= PAGES;
-    return !PAGE.test(line.trim()) && !(isRepeated && OWNED.test(line.trim()));
+    const words = withoutPlaces(line).trim();
+    return !PAGE.test(words) && !(count(line) >= PAGES && OWNED.test(words));
   });
 }
 
@@ -173,19 +176,23 @@ function kindOf(line: Line, before: string, count: number): Row["kind"] {
     keyed !== undefined ||
     table !== undefined ||
     headsAnswers(words) ||
-    (!LETTER_LAST.test(before) && (count >= PAGES || NUMBER_ALONE.test(words)))
+    (!LETTER_LAST.test(before) &&
+      (count >= PAGES || NUMBER_ALONE.test(withoutPlaces(words))))
   ) {
     return "other";
   }
   return number === undefined ? "text" : "counted";
 }
 
-/** `lines`, those of options that stand together as one. */
-function withOptions(lines: readonly Line[]): readonly Line[] {
-  const counts = countsOf(lines.map(({ words }) => words));
+/**
+ * `lines`, those of options that stand together as one, with the marked words
+ * `parts` of their sentences.
+ */
+function withOptions(lines: readonly Line[], parts: PartsOf): readonly Line[] {
+  const count = countIn(lines.map(({ words }) => words));
   const rows = lines.map((line, index) => {
     const { words: before = "" } = lines[index - 1] ?? {};
-    return { ...line, kind: kindOf(line, before, counts.get(line.words) ?? 0) };
+    return { ...line, kind: kindOf(line, before, count(line.words)) };
   });
   const width = widthOf(rows);
   const found: Line[] = [];
@@ -195,12 +202,12 @@ function withOptions(lines: readonly Line[]): readonly Line[] {
       continue;
     }
     const isClosed = /^(?:closing|other)$/.test(rows[index]?.kind ?? "");
-    const options = isClosed ? undefined : optionsAt(rows, index, width);
+    const options = isClosed ? undefined : optionsAt(rows, index, width, parts);
     if (options === undefined) {
       found.push(line);
       continue;
     }
-    const before = line.words.slice(0, options.at).trim();
+    const before = options.sentence ?? line.words.slice(0, options.at).trim();
     // Behind a number alone, nothing is asked: letters there are of a list.
     if (/^\(?\d{1,3}[.)]?$/.test(before)) {
       found.push(...lines.slice(index, options.end));
@@ -219,10 +226,11 @@ function withOptions(lines: readonly Line[]): readonly Line[] {
 }
 
 /**
- * The lines of `text`: the rows of a table of statements are one, and so are
- * the lines of options that stand together.
+ * The lines of `text`, whose sentences have the marked words `parts`: the rows
+ * of a table of statements are one, and so are the lines of options that stand
+ * together.
  */
-export function linesOf(text: string): readonly Line[] {
+export function linesOf(text: string, parts: PartsOf): readonly Line[] {
   const written = withoutFeet(text.split("\n"));
   const rows = written.map((line) =>
     line.split("\t").map((cell) => cell.trim()),
@@ -260,5 +268,5 @@ export function linesOf(text: string): readonly Line[] {
       followsBlank = words === "";
     }
   }
-  return withOptions(lines);
+  return withOptions(lines, parts);
 }

@@ -381,7 +381,7 @@ async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Eff
     if let Some(attempt) = completed_attempt(event) {
         return completion(asking, named, (event, attempt)).await;
     }
-    Ok(revision(asking, named, event).await?)
+    revision(asking, named, event).await
 }
 
 /// The effect of `event`, which completes `attempt`.
@@ -461,7 +461,7 @@ async fn ask_of_completed(
     if let Some((delivery, delivered)) = at_completion
         && completion.awaiting.is_empty()
         && let Some(with_abilities) =
-            cohort_scoring::write_abilities(client, delivered, delivery, (attempt, entry.id))
+            cohort_scoring::write_abilities(asking.tenant, delivered, delivery, (attempt, entry.id))
                 .await?
     {
         result = with_abilities;
@@ -534,7 +534,7 @@ async fn revision(
     asking: &Asking<'_>,
     named: &Named,
     event: &Event,
-) -> Result<Effect, RequestError> {
+) -> Result<Effect, TenantError> {
     // The resource of `result.finalized` and `result.revised` is the result,
     // and its state names the attempt.
     let Some((entry, attempt)) = event
@@ -591,7 +591,7 @@ async fn revised_abilities(
     named: &Named,
     entry: &Entry,
     result: &AttemptResult<Vec<ScoredItem>>,
-) -> Result<Option<AttemptResult<Vec<ScoredItem>>>, RequestError> {
+) -> Result<Option<AttemptResult<Vec<ScoredItem>>>, TenantError> {
     let Some(delivered) = named.examinations.get(&result.delivery) else {
         return Ok(None);
     };
@@ -602,7 +602,7 @@ async fn revised_abilities(
         return Ok(None);
     }
     cohort_scoring::write_abilities(
-        asking.client,
+        asking.tenant,
         delivered,
         &result.delivery,
         (&result.attempt, entry.id),

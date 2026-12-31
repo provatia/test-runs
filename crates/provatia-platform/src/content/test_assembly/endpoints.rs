@@ -40,6 +40,7 @@ use crate::database::organization_transaction;
 use crate::decimals::of_hundredths;
 use crate::id::{OrganizationId, SectionId, TestId};
 use crate::state::ApiState;
+use crate::text::deserialize_name;
 
 /// The characters the title of a test, a test part, or a section holds at
 /// most.
@@ -81,6 +82,7 @@ pub(crate) struct Test {
 pub(crate) struct TestFilter {
     /// Only tests whose latest version's title contains this text, compared
     /// without regard to case.
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     title: Option<String>,
 }

@@ -148,8 +148,8 @@ async fn the_log_tells_of_a_result_that_is_marked_as_a_rescoring_ends() {
     let response = taken(&published, &ani).await;
     sqlx::query(
         "INSERT INTO rescorings (organization_id, rescoring_id, examination_id, content_id, version,
-                                 actor, actor_id, kernel_key, asked_at)
-         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'staff_member',
+                                 reason, actor, actor_id, kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'Wrong key', 'staff_member',
                 gen_random_uuid(), 'rescoring', now()
          FROM examinations",
     )
@@ -439,7 +439,7 @@ async fn put_back(published: &Published, dewi: &str) {
     let examination = published.instance.read(&path, dewi).await;
     let essay = &examination["replacements"][0];
     assert_eq!(essay["version"], 2, "{examination}");
-    let first = json!({ "item": essay["item"], "version": 1 });
+    let first = json!({ "item": essay["item"], "version": 1, "reason": "Wrong range" });
     rescore(published, dewi, &first).await;
 }
 

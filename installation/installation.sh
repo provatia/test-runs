@@ -82,6 +82,7 @@ read_settings() {
   PROVATIA_CERTIFICATE_OWNER=$(stat -c %u:%g "$PROVATIA_CERTIFICATE_DIRECTORY")
   # shellcheck disable=SC2034 # The next function exports it.
   PROVATIA_AUTHORITIES=$(authorities) || true
+  PROVATIA_CONTAINER_FILES=$directory/containers
 }
 
 # Compose finds the settings in its environment. No other program that this
@@ -181,7 +182,7 @@ obtain_first_certificate() {
 # Refuses a machine that lacks what this script gives its work to.
 check_tools() {
   local tool
-  for tool in docker curl openssl flock; do
+  for tool in docker curl openssl flock ss; do
     command -v "$tool" >/dev/null || refuse "$(id -un) has no $tool to run. Nothing was changed."
   done
   authorities >/dev/null ||
@@ -190,12 +191,16 @@ check_tools() {
     refuse "Docker with Compose does not answer. Nothing was changed."
 }
 
-# Refuses a machine at whose public ports something else listens.
+# Refuses a machine where something else listens at a public port, if only at
+# one address: the proxy takes the port at every address of IPv4. Root alone is
+# told of another's program which it is.
 check_ports() {
-  local port
+  local port at program
   for port in "${PROVATIA_HTTPS_PORT:-443}" "${PROVATIA_HTTP_PORT:-80}"; do
-    ! (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null ||
-      refuse "Something else listens at port $port. Nothing was changed."
+    # The address and, as `users:(("nginx",pid=7,fd=6))`, who listens there.
+    read -r at program < <(ss --no-header --listening --tcp --numeric --processes "sport = :$port" |
+      awk '$4 !~ /^\[/ { split($6, held, "\""); print $4, held[2]; exit }') || continue
+    refuse "${program:-Something else} listens at $at. Nothing was changed."
   done
 }
 
@@ -251,7 +256,17 @@ remove_volumes() {
 }
 
 remove_installation() {
-  remove_volumes && rm "$settings"
+  remove_volumes && rm "$settings" && rm -rf "$PROVATIA_CONTAINER_FILES"
+}
+
+# Copies what PostgreSQL and the proxy read to where their containers find it.
+# A container that names the checkout is replaced from a checkout at another
+# path, and does not start again once the one it names is deleted. The proxy
+# holds its directory, and is given each file of it anew.
+copy_files() {
+  (umask 022 && mkdir -p "$PROVATIA_CONTAINER_FILES" &&
+    cp --recursive --remove-destination "$root/installation/create-databases.sh" "$root/installation/proxy" \
+      "$PROVATIA_CONTAINER_FILES/")
 }
 
 install_provatia() {
@@ -281,6 +296,7 @@ COMPOSE_PROFILES=$( (($# == 2)) || echo certificate)
 END
   undo=remove_installation
   read_settings
+  copy_files
   if has certificate; then
     obtain_first_certificate kernel exams ||
       fail "No certificate was issued that can serve, for the reason above. Nothing is left of the installation."
@@ -463,6 +479,7 @@ restore() {
     check_ports
   fi
 
+  copy_files
   undo=remove_volumes
   remove_volumes
   # One that was copied here serves where the names lead to another machine.
@@ -487,21 +504,56 @@ restore() {
 }
 
 # What an upgrade goes back to: the containers of the kernel that run, and for
-# each service the image of its container and the name that the build of the
-# next gives away. A container that an upgrade stopped, and was cut off,
-# counts too: the next one goes on from it.
+# each service the image that served last and the name that the build of the
+# next gives away.
 kernels=
 kernel_image=
 others=(platform)
 other_images=
+# Where the proxy finds these two, and what the name of a container begins with
+# in which their new release is tried out.
+declare -A address=([platform]=platform:8082 [lti-tool]=lti-tool:8081)
+tried=${COMPOSE_PROJECT_NAME:-provatia-installation}-tried-
+# Prints both of the containers that `ps` lists with the arguments, of the one
+# made first: an upgrade that was cut off may have left the next beside it.
 image_of() {
-  local container
-  container=$(installation ps --all --quiet "$1" | head -n 1)
-  [ -n "$container" ] || refuse "The service $1 has no container. Nothing was changed."
-  docker inspect --format '{{.Image}} {{.Config.Image}}' "$container"
+  local containers
+  containers=$(installation ps --quiet "$@")
+  [ -n "$containers" ] || refuse "The service ${*: -1} has no container. Nothing was changed."
+  xargs docker inspect --format '{{.Created}} {{.Image}} {{.Config.Image}}' <<<"$containers" | sort |
+    sed -n '1s/^[^ ]* //p'
+}
+# The same of the platform or the LTI tool.
+# Where nothing answers there, and an upgrade that was cut off has left an
+# image by its second name, that one served last.
+image_at() {
+  local image name
+  image=$(image_of --all "$1") || exit
+  name=${image#* }
+  if ! is_ready "${address[$1]}" 2>/dev/null && docker image inspect "$name:earlier" >/dev/null 2>&1; then
+    image="$name:earlier $name"
+  fi
+  echo "$image"
 }
 name_again() {
   xargs -n 2 docker tag <<<"$1"
+}
+
+# Gives those images a second name until the upgrade is through, or has gone
+# back: Docker deletes one whose only name a build gives away, while its
+# container still runs.
+keep_images() {
+  local image name
+  while read -r image name; do
+    docker tag "$image" "$name:earlier" || return 1
+  done <<<"$kernel_image"$'\n'"$other_images"
+}
+# Takes the second name from the images given as `image_of` prints them.
+forget_images() {
+  local name
+  while read -r _ name; do
+    docker image rm "$name:earlier" >/dev/null || true
+  done <<<"$1"
 }
 
 # Removes the kernel's containers but those that ran as the upgrade began: a
@@ -514,9 +566,12 @@ remove_other_kernels() {
   done
 }
 
+# An image known by its second name alone keeps it, for the next upgrade: what
+# an earlier one had put in its place is still there.
 keep_earlier() {
   remove_other_kernels && name_again "$kernel_image"$'\n'"$other_images" &&
-    echo "The earlier release serves, as before." >&2
+    forget_images "$(grep --invert-match ':earlier ' <<<"$kernel_image"$'\n'"$other_images")" &&
+    echo "What served before the command still serves." >&2
 }
 
 # Has the proxy find the containers that have taken the place of others, once
@@ -525,10 +580,36 @@ find_services() {
   wait_for 30 installation exec --no-TTY proxy nginx -s reload </dev/null 2>/dev/null
 }
 
-# The databases stay migrated, which the earlier release serves too.
+# The databases stay migrated, which the earlier release serves too. A service
+# whose earlier container still serves is left alone. Any other is started with
+# the settings and the Compose files of now, as the new one was, and may fail
+# for the same reason.
 start_earlier() {
-  name_again "$other_images" && installation up --detach --no-deps "${others[@]}" && find_services &&
-    echo "The kernel is of the new release. Beside it the earlier one serves: $(printf '%s\n' "${others[@]}" | listed)." >&2
+  local service gone=() failing=()
+  remove_tried
+  name_again "$other_images" || return
+  for service in "${others[@]}"; do
+    serves_still "$service" || gone+=("$service")
+  done
+  if ((${#gone[@]} > 0)); then
+    installation up --detach --no-deps "${gone[@]}" && find_services || return
+  fi
+  forget_images "$kernel_image"$'\n'"$other_images"
+  for service in "${gone[@]}"; do
+    becomes_ready_or_says "$service" "$(installation ps --all --quiet "$service")" || failing+=("$service")
+  done
+  if ((${#failing[@]} > 0)); then
+    echo "The kernel is of the new release. Of the earlier one this does not become ready either, for the reason in its log above: $(printf '%s\n' "${failing[@]}" | listed). It was started with $settings and with installation/compose.yaml of this checkout: mend what the log names, and give the command again." >&2
+    return 1
+  fi
+  echo "The kernel is of the new release. Beside it the earlier one serves: $(printf '%s\n' "${others[@]}" | listed)." >&2
+}
+# Whether a service runs of the image that served last, and is ready.
+serves_still() {
+  local container
+  container=$(installation ps --quiet "$1")
+  [ -n "$container" ] && is_ready "${address[$1]}" &&
+    grep --quiet "^$(docker inspect --format '{{.Image}}' "$container") " <<<"$other_images"
 }
 
 # Whether a service of the installation is ready, asked at its container: the
@@ -538,13 +619,40 @@ is_ready() {
 }
 
 # Whether the container of the second argument becomes ready at the address of
-# the third within the seconds of the first. One that has ended five times
-# will not, and the earlier release is waited for.
+# the third within the seconds of the first. One that has ended five times, or
+# that Docker does not start again, will not.
 becomes_ready() {
   wait_for "$1" is_ready_or_ends "$2" "$3" 2>/dev/null && is_ready "$3"
 }
 is_ready_or_ends() {
-  is_ready "$2" || (($(docker inspect --format '{{.RestartCount}}' "$1") >= 5))
+  is_ready "$2" || [[ $(docker inspect --format '{{.State.Status}} {{.RestartCount}}' "$1") =~ ^exited|\ ([5-9]|..+)$ ]]
+}
+
+# Whether the container of the second argument, of the platform or the LTI
+# tool, becomes ready. The end of its log is printed where it does not.
+becomes_ready_or_says() {
+  becomes_ready 60 "$2" "${2:0:12}:${address[$1]#*:}" || {
+    docker logs --tail 20 "$2" >&2
+    return 1
+  }
+}
+
+# Removes the containers in which an upgrade that was cut off tried out a
+# release.
+remove_tried() {
+  docker rm --force "$tried"{platform,lti-tool} >/dev/null 2>&1 || true
+}
+
+# Whether the new release of the platform or the LTI tool becomes ready, with
+# the settings and the Compose files of now, in a container that the proxy does
+# not know of. The earlier one serves meanwhile, so that whatever keeps the new
+# one from it takes nothing away.
+try_out() {
+  local container status=0
+  container=$(installation run --detach --no-deps --name "$tried$1" "$1" </dev/null) || return
+  becomes_ready_or_says "$1" "$container" || status=1
+  docker stop "$container" >/dev/null && docker rm "$container" >/dev/null || return
+  return "$status"
 }
 
 upgrade_kernel() {
@@ -558,25 +666,43 @@ upgrade_kernel() {
     docker logs --tail 20 "$new" >&2
     fail "The new kernel did not become ready, for the reason in its log above. It is removed."
   }
+  # The proxy asks every 3 seconds for the kernels' addresses. The earlier one
+  # serves on for 10, these 5 and as many after it is told to stop, so that a
+  # question or two may be lost.
+  sleep 5
   undo=
   xargs docker stop <<<"$kernels" >/dev/null
   xargs docker rm <<<"$kernels" >/dev/null
   echo "The kernel: the new release started beside the old one, then the old one stopped. No attempt was interrupted."
 }
 
+# PostgreSQL and the proxy, which a release may change, are replaced last and by
+# themselves: Compose stops all that it replaces before it starts any of it, and
+# a platform may take 30 s to stop.
 upgrade_others() {
-  local began
+  local service began before
   undo=start_earlier
   migrate "${others[@]}" || fail "A database was not migrated."
+  for service in "${others[@]}"; do
+    try_out "$service" || fail "The new $service did not become ready, for the reason in its log above."
+  done
   began=$SECONDS
-  installation up --detach
+  installation up --detach --no-deps "${others[@]}"
   find_services || fail "The proxy does not run."
-  becomes_ready 60 "$(installation ps --all --quiet platform)" platform:8082 ||
-    fail "The new platform did not become ready."
-  ! has lti-tool || becomes_ready 60 "$(installation ps --all --quiet lti-tool)" lti-tool:8081 ||
-    fail "The new LTI tool did not become ready."
+  for service in "${others[@]}"; do
+    becomes_ready_or_says "$service" "$(installation ps --all --quiet "$service")" ||
+      fail "The new $service did not become ready, for the reason in its log above."
+  done
   undo=
   echo "The platform: away for at most $((SECONDS - began)) s. Attempts went on meanwhile."
+
+  copy_files
+  before=$(installation ps --quiet postgres proxy | sort)
+  began=$SECONDS
+  { installation up --detach && find_services; } ||
+    fail "PostgreSQL or the proxy did not start, for the reason above, and nothing is answered until both run. End its cause, and give: installation/installation.sh compose up --detach"
+  [ "$(installation ps --quiet postgres proxy | sort)" = "$before" ] ||
+    echo "PostgreSQL or the proxy was replaced too: answers waited for at most $((SECONDS - began)) s."
 }
 
 upgrade() {
@@ -584,18 +710,25 @@ upgrade() {
   lock
   into=$(cat "$directory/backups" 2>/dev/null) && [ -d "$into" ] ||
     refuse "An upgrade writes a backup beside the last one, and there is none. Nothing was changed. First: installation/installation.sh backup <directory>"
-  ! has lti-tool || others+=(lti-tool)
   kernels=$(installation ps --quiet kernel)
   [ -n "$kernels" ] || refuse "The kernel does not run. Nothing was changed."
   kernel_image=$(image_of kernel)
-  other_images=$(for service in "${others[@]}"; do image_of "$service" || exit; done)
+  other_images=$(image_at platform)
+  if has lti-tool; then
+    others+=(lti-tool)
+    other_images+=$'\n'$(image_at lti-tool)
+  fi
 
-  write_backup "$into" || fail "No backup was written, and nothing was changed. The earlier release serves, as before."
+  write_backup "$into" || fail "No backup was written, and nothing was changed."
   echo "Backup written to $backup."
+  remove_tried
+  keep_images ||
+    fail "Docker holds no image any more of what serves, to which a failed upgrade goes back. Nothing was changed. First, in the checkout of the release that serves: installation/installation.sh compose up --detach --build"
   undo=keep_earlier
   build || fail "The new release was not built."
   upgrade_kernel
   upgrade_others
+  forget_images "$kernel_image"$'\n'"$other_images"
   answers_here "$url" || fail "The new release is started, but $url does not answer on this machine."
   echo "$url answers with the new release."
 }

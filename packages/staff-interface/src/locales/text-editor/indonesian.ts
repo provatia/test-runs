@@ -6,6 +6,7 @@ export const INDONESIAN: typeof ENGLISH = {
   styles: {
     strong: "Tebal",
     em: "Miring",
+    underline: "Garis bawah",
     sup: "Superskrip",
     sub: "Subskrip",
   },
@@ -47,5 +48,8 @@ export const INDONESIAN: typeof ENGLISH = {
     media:
       "Suara atau videonya tidak ikut ditempel. Sisipkan di sini dari berkasnya.",
     kept: "Bagian yang dibiarkan apa adanya di sana dimasukkan sebagai kata-katanya.",
+    strike: "Coretannya tidak ikut ditempel.",
+    color:
+      "Warna atau stabilonya tidak ikut ditempel. Tandai kata-katanya dengan cara lain, misalnya garis bawah.",
   },
 };

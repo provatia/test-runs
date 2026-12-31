@@ -18,6 +18,7 @@ import type { Answers } from "../../answer-points.ts";
 import { isPoints, pointsOf, twinOf } from "../answers/asked.ts";
 import { TextShown } from "../shown.tsx";
 import { Descriptions } from "../text/pictures.tsx";
+import { wordsOf } from "./marked.ts";
 import {
   askedOf,
   bestOf,
@@ -40,11 +41,15 @@ interface SavedQuestion {
   readonly version: number;
   /** The content it was saved with, as a {@link Found} has it. */
   readonly content: string;
+  /** The topic it was filed under, empty for none. */
+  readonly topic: string;
 }
 
 /** What is entered of the questions, each known by its words. */
 export interface Entered {
   readonly language: string;
+  /** The topic all of them are filed under, empty for none. */
+  readonly topic: string;
   /** The root of their pictures, once one is stored. */
   readonly root?: string;
   readonly pictures: PastedPictures;
@@ -90,7 +95,7 @@ export interface Found {
   readonly points: string | undefined;
   /** All that is saved of it, by which a change since is known. */
   readonly content: string;
-  /** The item it is saved as, if it is, as it stands here. */
+  /** The item it is saved as, if it is, as it stands here and in its topic. */
   readonly item: string | undefined;
 }
 
@@ -183,6 +188,7 @@ export function foundOf(
   entered: Entered,
 ): readonly Found[] {
   const { pictures, rights, ownPoints, saved } = entered;
+  const topic = entered.topic.trim();
   const asked = new Map<string, Copies>();
   for (const block of blocks) {
     if (block.kind === "question") {
@@ -238,7 +244,10 @@ export function foundOf(
       isUndescribed: name === "" || shown.some((each) => each?.alt === null),
       points,
       content,
-      item: known?.content === content ? known.item : undefined,
+      item:
+        known?.content === content && known.topic === topic
+          ? known.item
+          : undefined,
     };
   });
   const numbers = all.flatMap(({ block: { number = [] } }) => number);
@@ -373,7 +382,7 @@ function RightNote({
     ? words.areRight(list.format(right), right.length)
     : words.rightOfStatements(
         rights.length,
-        rights.map((column) => column?.text).join(", "),
+        rights.map((column) => wordsOf(column?.text ?? "")).join(", "),
       );
 }
 
@@ -528,12 +537,12 @@ function FoundFields({
         block.question.judged?.statements[index]?.right !== undefined ? null : (
           <RadioGroup
             key={statement.id}
-            label={`${String(index + 1)}. ${statement.text}`}
+            label={`${String(index + 1)}. ${wordsOf(statement.text)}`}
             language={language}
             isRow
             options={judged.columns.map(({ id, text }) => ({
               value: id,
-              label: text,
+              label: wordsOf(text),
               language,
             }))}
             value={statement.right}
@@ -551,7 +560,10 @@ function FoundFields({
             { value: "", label: words.choose },
             ...options.map(({ id, text }) => ({
               value: id,
-              label: `${id}. ${text}`,
+              label:
+                block.question.labels === "none"
+                  ? text
+                  : `${id}. ${wordsOf(text)}`,
               language,
             })),
           ]}

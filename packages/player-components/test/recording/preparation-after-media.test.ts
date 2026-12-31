@@ -199,6 +199,31 @@ test("the preparation starts once media that does not load has stood still for 2
   item.remove();
 });
 
+/** player/rendering#Question that waits for a screen reader */
+test.for([
+  [20, ENGLISH_RECORDING.playFirst, PREPARING],
+  [0, ENGLISH_RECORDING.playFirstUnprepared, ENGLISH_RECORDING.recording(40)],
+] as const)(
+  "with a screen reader and %i seconds to prepare, nothing begins until the candidate has played the media, however long that takes",
+  async ([preparation, words, next]) => {
+    hurryClock();
+    const { item, component, audio, plays } = await placeAfterMedia(
+      'max-plays="1"',
+      { names: ["spoken"], preparation },
+    );
+    const heard = await waitToSay(component, words);
+    // 30 seconds of the clock that the interaction reads.
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    expect([said(component), audio.paused]).toEqual([words, true]);
+    await play(audio, 1);
+    await waitToSay(component, next, heard);
+    expect(plays.ended).toBe(1);
+    // Nothing is said over the recording.
+    expect(heard.slice(heard.indexOf(words))).toEqual([words, next]);
+    item.remove();
+  },
+);
+
 /** player/rendering#Question that does not play */
 test("the preparation starts once media that is paused has stood still", async () => {
   hurryClock();

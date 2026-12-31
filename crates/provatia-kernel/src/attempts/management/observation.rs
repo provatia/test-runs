@@ -120,6 +120,9 @@ pub(crate) struct AttemptSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     r#break: Option<CurrentBreak>,
+    /// Whether a client suspended it while its candidate was on a break, which
+    /// a resumption with `keeps_break` gives back.
+    break_held: bool,
     /// When the CAT engine it awaits a stage from first failed, while it
     /// fails.
     #[serde(
@@ -336,6 +339,7 @@ impl AttemptRow {
                 items_responded: self.items_responded,
                 suspension_reason: self.suspension_reason,
                 r#break: self.breaks.observed(self.now),
+                break_held: self.breaks.is_held(),
                 cat_engine_failed_at: self.cat_engine_failed_at,
                 last_heard_at: self.last_heard_at,
                 created_at: self.created_at,

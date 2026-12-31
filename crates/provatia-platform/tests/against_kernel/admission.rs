@@ -734,7 +734,7 @@ async fn a_start_the_kernel_is_too_busy_for_once_is_sent_again_and_starts_one_at
         held.arrived().await;
         held.refuse_once(json!({
             "type": "about:blank", "title": "Service Unavailable", "status": 503,
-            "code": "temporarily_unavailable", "detail": "the database did not answer in time",
+            "code": "temporarily_unavailable", "detail": "the database was unavailable",
         }));
     });
 

@@ -14,9 +14,12 @@ case ,$COMPOSE_PROFILES, in
 *,lti-tool,*) names=$names,lti.$PROVATIA_DOMAIN ;;
 esac
 
-# The proxy reads the two files under these names, whoever wrote them.
+# The proxy reads the two files under these names, whoever wrote them. Certbot
+# refuses to run twice at once, so each waits its turn, or with the option
+# --nonblock gives up.
 obtain() {
-  certbot certonly --standalone --http-01-port 8080 --cert-name provatia --domains "$names" \
+  flock "$@" /var/lib/letsencrypt/turn \
+    certbot certonly --standalone --http-01-port 8080 --cert-name provatia --domains "$names" \
     --renew-with-new-domains --keep-until-expiring --non-interactive --agree-tos \
     --register-unsafely-without-email &&
     ln -sf live/provatia/fullchain.pem live/provatia/privkey.pem .
@@ -34,7 +37,7 @@ fi
 # A proxy that asked for this container's address while it was away asks again
 # after 3 seconds, and answers the authority with 502 until then.
 sleep 5
-obtain || echo "The certificate was not renewed. The next attempt is in 12 hours."
+obtain --nonblock || echo "The certificate was not renewed. The next attempt is in 12 hours."
 sleep 43200
 # Read anew, since an upgrade may have changed it.
 exec "$0"

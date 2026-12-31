@@ -20,6 +20,7 @@ use crate::api::idempotency::Once;
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::id::{OrganizationId, TestId};
+use crate::kernel::SETTLING_TIME;
 use crate::records::event_type::EventType;
 use crate::records::{AuditRecord, Event, unconfirmed};
 use crate::state::ApiState;
@@ -153,6 +154,7 @@ pub(super) async fn store<I: Copy + Display + FromStr>(
         authenticated.staff_actor(),
         &key,
         &AuditRecord::new(not_known, &about),
+        SETTLING_TIME,
         asked,
     )
     .await?

@@ -54,6 +54,7 @@ export function snapshotAt(
     isTenantSuspended: false,
     timers: [],
     untilDeliveryEnd: undefined,
+    deliveryEndComesFirst: changed.untilDeliveryEnd !== undefined,
     untilOpening: undefined,
     breaks: undefined,
     timeWarningMinutes: 5,

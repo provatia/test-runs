@@ -57,9 +57,10 @@ pub(crate) struct Choice {
 
 /// Opens the picker for `launch`, a deep linking request of the learning
 /// platform of `registration_id` with `settings`: keeps the request, and
-/// sends the browser to the picker. A learner is refused, since the picker
-/// shows every open delivery and test of the tenant and creates deliveries,
-/// and a learning platform that accepts no resource link is told so.
+/// sends the browser to the picker. A learner, in the context or of the
+/// institution alone, is refused, since the picker shows every open delivery
+/// and test of the tenant and creates deliveries, and a learning platform that
+/// accepts no resource link is told so.
 pub(crate) async fn begin(
     state: &ToolState,
     pages: Pages<'_>,
@@ -67,7 +68,7 @@ pub(crate) async fn begin(
     launch: &Launch,
     settings: &DeepLinkingSettings,
 ) -> Response {
-    if launch.is_learner() {
+    if launch.is_learner() || launch.is_only_institution_learner() {
         return pages.refusal(Step::Choice, StatusCode::FORBIDDEN, Text::LearnerLinks);
     }
     if !settings.accepts_resource_links() {

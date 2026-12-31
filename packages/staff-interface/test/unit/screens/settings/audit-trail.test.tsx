@@ -23,3 +23,64 @@ test.each(["2027-02-32", "2027-02-30", "2027-13-01"])(
     ).toEqual(["", "", "", "", "", ""]);
   },
 );
+
+test("a record names the fields it changed beneath who changed them", async () => {
+  answerRequests((path) =>
+    path.startsWith("/v1/audit-records")
+      ? {
+          data: [
+            {
+              id: "adr_1",
+              recorded_at: "2027-01-11T03:00:00Z",
+              actor: "operator",
+              action: "examination.update",
+              resource: "exm_1",
+              changes: [
+                { field: "/title" },
+                { field: "/attempt_limit", before: 1, after: 2 },
+              ],
+            },
+          ],
+        }
+      : { data: [] },
+  );
+  const { host } = showScreen(<AuditTrail />);
+
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(".provatia-row-note p")].map(
+        ({ textContent }) => textContent,
+      ),
+    )
+    .toEqual(["Title", "How often each may take it: 2, instead of 1"]);
+});
+
+/** platform/staff-interface/settings#Hours of forty rooms changed at once */
+test("a change of more fields than a few folds the rest", async () => {
+  answerRequests((path) =>
+    path.startsWith("/v1/audit-records")
+      ? {
+          data: [
+            {
+              id: "adr_1",
+              recorded_at: "2027-01-11T03:00:00Z",
+              actor: "operator",
+              action: "examination.update",
+              resource: "exm_1",
+              changes: Array.from({ length: 40 }, (_, room) => ({
+                field: `/rooms/${String(room)}/closes_at`,
+                after: "2027-01-11T03:30:00Z",
+              })),
+            },
+          ],
+        }
+      : { data: [] },
+  );
+  const { host } = showScreen(<AuditTrail />);
+
+  const folded = () => host.querySelector(".provatia-row-note details");
+  await expect.poll(folded).not.toBeNull();
+  expect(host.querySelectorAll(".provatia-row-note > p")).toHaveLength(5);
+  expect(folded()?.querySelector("summary")?.textContent).toBe("And 35 more");
+  expect(folded()?.querySelectorAll("p")).toHaveLength(35);
+});

@@ -52,7 +52,10 @@ pub(crate) fn count(
         let is_cut = own != usual && own.is_none_or(|own| own > end);
         if is_cut || (terms.breaks && settings.break_minutes.is_none()) {
             entries += group.entries;
-            finishes_at = finishes_at.zip(own).map(|(latest, own)| latest.max(own));
+            let is_limited = !settings.part_schedule.is_empty() || times.maximum(terms).is_some();
+            finishes_at = finishes_at
+                .zip(own.filter(|_| is_limited))
+                .map(|(latest, own)| latest.max(own));
         }
     }
     CutShort {
@@ -62,7 +65,8 @@ pub(crate) fn count(
 }
 
 /// When an attempt with `terms` of an entry of `group` finishes at the latest,
-/// with every break; `None` where nothing limits it.
+/// with every break, as far as its time is known ([`TestTimes::known_maximum`]);
+/// `None` where nothing limits it.
 fn latest_finish(
     settings: &ExaminationSettings,
     times: &TestTimes,
@@ -71,7 +75,7 @@ fn latest_finish(
 ) -> Option<OffsetDateTime> {
     let finish = if settings.part_schedule.is_empty() {
         let window = settings.window_in(group.room.as_deref());
-        later(window.closes_at(), times.maximum(terms)?)
+        later(window.closes_at(), times.known_maximum(terms)?)
     } else {
         times.last_close(&settings.part_schedule, terms)?
     };
@@ -118,6 +122,19 @@ mod tests {
         let described = answer(
             "ContentDescription",
             json!({ "structure": { "parts": [{ "identifier": "P", "time_limits": limits }] } }),
+        );
+        TestTimes::of(&serde_json::from_value(described).expect("a description"))
+    }
+
+    /// The times of a test of instructions without a limit, and of a part of
+    /// `seconds`.
+    fn after_instructions(seconds: f64) -> TestTimes {
+        let described = answer(
+            "ContentDescription",
+            json!({ "structure": { "parts": [
+                { "identifier": "I" },
+                { "identifier": "P", "time_limits": { "maximum_seconds": seconds } },
+            ] } }),
         );
         TestTimes::of(&serde_json::from_value(described).expect("a description"))
     }
@@ -174,6 +191,33 @@ mod tests {
                 },
                 "{break_minutes:?} {seconds:?} {supports:?}"
             );
+        }
+    }
+
+    /// platform/attempt-settings#Additional time beside a part without a limit
+    /// platform/attempt-settings#Unlimited time beside a part without a limit
+    #[test]
+    fn beside_a_part_without_a_limit_the_time_of_the_others_counts_and_no_time_would_surely_do() {
+        for (seconds, break_minutes, support, entries_cut) in [
+            // Until 11:01:30 at least, and until 11:00.
+            (4_860.0, Some(15), HALF_MORE, 2),
+            (4_800.0, Some(15), HALF_MORE, 0),
+            (6_360.0, Some(15), BREAKS, 2),
+            (6_300.0, Some(15), BREAKS, 0),
+            (7_260.0, Some(15), "", 0),
+            (60.0, None, BREAKS, 2),
+            (60.0, Some(15), UNLIMITED, 2),
+        ] {
+            let cut = count(
+                &settings(break_minutes),
+                &after_instructions(seconds),
+                &entries(&[support]),
+            );
+            let expected = CutShort {
+                entries: entries_cut,
+                finishes_at: None,
+            };
+            assert_eq!(cut, expected, "{seconds} {break_minutes:?} {support}");
         }
     }
 
