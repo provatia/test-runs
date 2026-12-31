@@ -16,7 +16,7 @@ import { COMMENT_STRINGS } from "../../locales/comments.ts";
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
 import {
   isNull,
-  measureOf,
+  measureAmong,
   outcomeLabel,
   shownValue,
 } from "../../page/outcome-value.ts";
@@ -154,7 +154,7 @@ function outcomeValue(
   if (isNull(value)) {
     return html`<span class="of">${strings.noScore}</span>`;
   }
-  const measure = measureOf(outcome, language);
+  const measure = measureAmong(outcome, language);
   return html`${shownValue(value, language)}${
     measure === "" ? nothing : html` <span class="of">${measure}</span>`
   }`;
@@ -252,8 +252,8 @@ function commentOf(
 }
 
 /**
- * A result: its outcomes, what it awaits until it is final, and that a failure
- * ended a part of it early.
+ * A result: its outcomes, when they were corrected after the release, what it
+ * awaits until it is final, and that a failure ended a part of it early.
  */
 export function resultOf(
   result: CandidateResult,
@@ -261,6 +261,13 @@ export function resultOf(
   strings: Strings["result"],
 ): TemplateResult {
   return html`${outcomesOf(result, language, strings)}
+  ${
+    result.corrected_at === undefined
+      ? nothing
+      : html`<p class="provatia-notice">
+          ${strings.corrected(shownTime(result.corrected_at, language))}
+        </p>`
+  }
   ${
     result.status === "final"
       ? nothing
