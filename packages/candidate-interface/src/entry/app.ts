@@ -31,7 +31,14 @@ import { nameDocument } from "../page/title.ts";
 import { UNSEEN } from "../page/unseen.ts";
 import type { EnteredPages } from "./accepted-code/drawing.ts";
 import * as endpoints from "./api.ts";
-import { enter, ENTRY_TOKEN_KEY, retry, start, wayOf } from "./flow.ts";
+import {
+  askLater,
+  enter,
+  ENTRY_TOKEN_KEY,
+  retry,
+  start,
+  wayOf,
+} from "./flow.ts";
 import { entryPage, messagePage } from "./pages.ts";
 import type { EnteredView, View } from "./views.ts";
 
@@ -148,14 +155,8 @@ class ProvatiaCandidate extends LitElement {
   /** Counts the pages asked for, so that a later one is not replaced. */
   #shown = 0;
 
-  /** The pages of a candidate whose code is accepted, once asked for. */
-  #enteredPages: Promise<EnteredPages> | undefined;
-
-  /** Those pages, once loaded. */
+  /** The pages of a candidate whose code is accepted, once loaded. */
   #loadedPages: EnteredPages | undefined;
-
-  /** The locale of every page in each language, once asked for. */
-  readonly #enteredLocales = new Map<Language, Promise<Locale>>();
 
   /** Those pages and their locale, as last shown. */
   #entered: Entered | undefined;
@@ -234,19 +235,8 @@ class ProvatiaCandidate extends LitElement {
         field?.select();
       }
     } else if (
-      view.page === "start" &&
-      before?.page === "start" &&
-      before.isStarting &&
-      (view.refusal === "startCodeWrong" ||
-        view.refusal === "startCodeNotReleased")
-    ) {
-      // A start code refused is selected, to be typed again.
-      const field =
-        this.renderRoot.querySelector<HTMLInputElement>("#start-code");
-      field?.focus();
-      field?.select();
-    } else if (
       before !== undefined &&
+      !this.#entered?.pages.focusRefusedCode(before, view) &&
       (before.page !== view.page ||
         (before.page === "end" &&
           before.choice !== undefined &&
@@ -290,6 +280,7 @@ class ProvatiaCandidate extends LitElement {
   /**
    * Shows `view` in `language`, which the candidate chose where `isChosen`,
    * once its locale has loaded, unless another page was asked for meanwhile.
+   * Where what it needs does not load, it says so and asks for it again.
    */
   async #show(view: View, language: Language, isChosen = false): Promise<void> {
     const shown = ++this.#shown;
@@ -304,6 +295,11 @@ class ProvatiaCandidate extends LitElement {
       );
       if (entered === undefined) {
         view = { page: "unanswered" };
+        askLater(this.#way, () => {
+          if (shown === this.#shown) {
+            void this.#show(asked, language);
+          }
+        });
       }
     }
     let locale = entered?.locale ?? this.#locales.get(language);
@@ -367,21 +363,17 @@ class ProvatiaCandidate extends LitElement {
   }
 
   /**
-   * Loads the pages of a candidate whose code is accepted, once, and their
-   * locale in `language`; rejects where they do not load.
+   * Loads the pages of a candidate whose code is accepted, and their locale in
+   * `language`; rejects where they do not load. The browser keeps a module that
+   * has loaded, and asks for one that has not again.
    */
   async #loadEntered(language: Language): Promise<Entered> {
-    this.#enteredPages ??= import("./accepted-code/drawing.ts").then(
-      ({ EnteredPages }) =>
-        (this.#loadedPages = new EnteredPages(this, this.#way)),
-    );
-    let locale = this.#enteredLocales.get(language);
-    if (locale === undefined) {
-      locale = LOCALES[language]();
-      this.#enteredLocales.set(language, locale);
-    }
-    const [pages, loaded] = await Promise.all([this.#enteredPages, locale]);
-    return { pages, locale: loaded };
+    const [{ EnteredPages }, locale] = await Promise.all([
+      import("./accepted-code/drawing.ts"),
+      LOCALES[language](),
+    ]);
+    this.#loadedPages ??= new EnteredPages(this, this.#way);
+    return { pages: this.#loadedPages, locale };
   }
 
   /**

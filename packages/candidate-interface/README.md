@@ -91,7 +91,7 @@ The first load holds the entry page, and the one that says that a page could not
 | The device check, with the player's control of the volume and its strings | The waiting or start page of an examination that states one is shown |
 | The player | The candidate waits, or an attempt or a review opens |
 
-Where one does not load, Try again loads the page again, since the files a page names are gone once a later release is served. A review that does not load leaves the results shown, with a notice, as does a score report that is not downloaded.
+Where one does not load, the page says so, and asks for it again within 30 seconds. Try again loads the page again, since the files a page names are gone once a later release is served. A review that does not load leaves the results shown, with a notice, as does a score report that is not downloaded.
 
 The kernel names to the player how an attempt ended, and does not tell a termination by an invigilator from one by the close of the examination: the page of a terminated attempt says which it was once the entry does. A page that slept as the attempt ended has it from the entry alone (`attempt_end`).
 

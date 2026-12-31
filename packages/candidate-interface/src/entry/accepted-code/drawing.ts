@@ -18,7 +18,7 @@ import {
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
 import { ENTRY_TOKEN_KEY, retry, show, type Way } from "../flow.ts";
 import { messagePage } from "../pages.ts";
-import { type EnteredView, entryOf } from "../views.ts";
+import { type EnteredView, entryOf, type View } from "../views.ts";
 import { BEFORE_START_STYLES, startPage, waitingPage } from "./before-start.ts";
 import { END_STYLES, endPage } from "./end-page.ts";
 import * as steps from "./flow.ts";
@@ -179,6 +179,26 @@ export class EnteredPages {
   /** Has the recordings of the tab's next candidate start at the whole volume. */
   forgetVolume(): void {
     forgetVolume();
+  }
+
+  /**
+   * Has the focus on a start code just refused, selected, to be typed again,
+   * where `view` says so after `before`, and answers whether it does.
+   */
+  focusRefusedCode(before: View, view: View): boolean {
+    const isRefused =
+      view.page === "start" &&
+      before.page === "start" &&
+      before.isStarting &&
+      (view.refusal === "startCodeWrong" ||
+        view.refusal === "startCodeNotReleased");
+    if (isRefused) {
+      const field =
+        this.#page.renderRoot.querySelector<HTMLInputElement>("#start-code");
+      field?.focus();
+      field?.select();
+    }
+    return isRefused;
   }
 
   title(view: EnteredView, { strings }: Locale): string {

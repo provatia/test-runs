@@ -988,7 +988,7 @@ Asked to restore a session as ended, the library SHALL put another in the place 
 - **THEN** the session restored as ended scores both items, and says that outcome processing stopped until the outcomes are processed again
 
 ### Requirement: Item whose responses are lost
-The library SHALL run no response processing that scores a response of an item whose session does not restore, and SHALL reject a version of it that is not annulled: either would score that nothing was answered. Where the item takes a response, each test outcome read from its responses or its built-in variables, or from a count that may hold it, SHALL rest on an awaited score until the item is annulled or, where it scores no response and declares external scores, has each of them.
+The library SHALL run no response processing that scores a response of an item whose session does not restore, and SHALL reject a version of it that is not annulled: either would score it as unanswered. Where the item takes a response, each test outcome read from its responses, built-in variables, outcomes only a CAT engine may set, or a count that may hold it SHALL rest on an awaited score until the item is annulled or, where it scores no response and declares external scores, has each of them.
 
 #### Scenario: Counts of an item whose responses are lost
 - **WHEN** a candidate has answered right both items of a test that sums their scores and has an outcome for each `qti-number-*` count, the session restored as ended lacks that of the first, and that item is then annulled
@@ -1005,6 +1005,10 @@ The library SHALL run no response processing that scores a response of an item w
 #### Scenario: Lost answer that the test scores itself
 - **WHEN** a test of two choices without response processing gives a point for each `RESPONSE` that is right, both are answered right, the session restored as ended lacks the first, and that item is then annulled by a version worth 5 points
 - **THEN** no processing of the item is named as stopped, the test's sum rests on an awaited score before the annulment, and it does not after it
+
+#### Scenario: Lost outcome of a CAT engine
+- **WHEN** a CAT engine gives each of the two items of its section 3 `POINTS`, which they do not declare, the test sums the `POINTS` of its items, and the session restored as ended lacks that of the first
+- **THEN** the sum is 3 and rests on an awaited score, with response processing in the items or without, and does not where the session lacks that of an item of another section
 
 #### Scenario: Lost answer that nothing scores
 - **WHEN** no outcome of that test reads a `RESPONSE`

@@ -45,6 +45,90 @@ function scriptsAsked(page: Page): string[] {
   return asked;
 }
 
+/** Has the scripts whose path `isAway` tells answered with status 502. */
+async function withoutScripts(
+  page: Page,
+  isAway: (path: string) => boolean,
+): Promise<void> {
+  await page.route("**/assets/*.js", (route, request) =>
+    isAway(new URL(request.url()).pathname)
+      ? route.fulfill({ status: 502 })
+      : route.fallback(),
+  );
+}
+
+/** platform/candidate-interface#Files missing for a while */
+test("a page whose later files do not load says so, and goes on by itself once they do", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const asked = scriptsAsked(page);
+  await answerWith(page, {
+    "POST /v1/entry": entered(WAITING),
+    "GET /v1/entry": WAITING,
+  });
+  await page.goto(PAGES);
+  await expectPage(page, ENGLISH.entry.title);
+  const first = new Set(asked);
+  let isAway = true;
+  await withoutScripts(page, (path) => isAway && !first.has(path));
+  await page.goto(WITH_CODE);
+  await expectPage(page, ENGLISH.unanswered.title);
+  const missed = asked.length;
+  await page.clock.runFor(30_000);
+  await expect.poll(() => asked.length).toBeGreaterThan(missed);
+  await expectPage(page, ENGLISH.unanswered.title);
+
+  isAway = false;
+  await page.clock.runFor(30_000);
+  await expectPage(page, ENGLISH.waiting.heading(WAITING.name));
+});
+
+/** platform/candidate-interface#Files missing for a while */
+test("a page whose device check does not load goes on by itself once it does", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await answerWith(page, admitted({ device_check: "sound" }));
+  let isAway = true;
+  await withoutScripts(
+    page,
+    (path) => isAway && path.includes("/device-check-"),
+  );
+  await page.goto(WITH_CODE);
+  await expectPage(page, ENGLISH.unanswered.title);
+  isAway = false;
+  await page.clock.runFor(30_000);
+  await expectPage(page, ENGLISH.start.heading(ADMITTED.name));
+  await expect(page.locator("provatia-device-check")).toHaveCount(1);
+});
+
+/**
+ * The time of the attempt runs while its page is missing.
+ *
+ * platform/candidate-interface#Files missing for a while
+ */
+test("an open attempt whose language's file does not load opens by itself once it does", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await answerWith(page, {
+    ...OPEN_ATTEMPT,
+    "POST /v1/entry": entered({
+      ...ADMITTED,
+      attempt_open: true,
+      interface_languages: ["id"],
+    }),
+  });
+  let isAway = true;
+  await withoutScripts(page, (path) => isAway && path.includes("/indonesian-"));
+  await page.goto(WITH_CODE);
+  await expectPage(page, ENGLISH.unanswered.title);
+  isAway = false;
+  await page.clock.runFor(30_000);
+  await expect(page.locator("provatia-player")).toHaveCount(1);
+});
+
 /** platform/candidate-interface#Entry page without the player */
 test("the entry page downloads no code of the player, which loads while the candidate waits", async ({
   page,

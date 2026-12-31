@@ -236,11 +236,12 @@ export class AttemptController {
   #isSuspended = false;
   /**
    * The version as of which the item at the candidate's position has yet to be
-   * shown, if it has, and the retrieval of it under way.
+   * shown, if it has.
    */
   #due: number | undefined;
   /** Aborted, and replaced, as a newer state raises what is due. */
   #raising = new AbortController();
+  /** The retrieval of the item that is due, while it is under way. */
   #retrieval: Promise<void> | undefined;
   /** The timer of the next retrieval of the item on screen. */
   #renewal: ReturnType<typeof setTimeout> | undefined;
@@ -425,8 +426,9 @@ export class AttemptController {
    * Counts a play of the media interaction bound to `response` of `item`,
    * sent again until the kernel answers. The snapshot shows it counted at
    * once, and the count before it again if the kernel refuses the play, as one
-   * beyond `max-plays`, for which the result rejects. Rejects too where
-   * {@link AttemptController.respond} throws.
+   * beyond `max-plays`, for which the result rejects. Rejects too, with an
+   * {@link ItemNotOnScreenError}, for an item that is not on screen, though it
+   * was shown before.
    */
   async play(item: ItemKey, response: ResponseId): Promise<void> {
     this.#requireOnScreen(item);
@@ -461,7 +463,7 @@ export class AttemptController {
    * before. The snapshot shows it once the kernel acknowledges it. One on an
    * item shown before, or given during a break or a suspension, is sent as
    * {@link AttemptController.respond} sends a response. Rejects with the
-   * kernel's refusal, and where `respond` throws.
+   * refusal of the kernel or of an intermediary, and where `respond` throws.
    */
   async comment(item: ItemKey, comment: string): Promise<void> {
     this.#requireShown(item);
