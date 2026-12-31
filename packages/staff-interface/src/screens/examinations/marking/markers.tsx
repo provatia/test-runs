@@ -32,6 +32,7 @@ import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { currentTime } from "../../../time/current.ts";
 import { useToast } from "../../../toast.tsx";
 
 /** The path of the choice of the markers of `examination`, in the API. */
@@ -54,7 +55,7 @@ function marks({
   return (
     scopes.includes("marks:write") &&
     revoked === null &&
-    (expires === null || Date.parse(expires) > Date.now())
+    (expires === null || Date.parse(expires) > currentTime())
   );
 }
 

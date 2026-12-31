@@ -33,6 +33,21 @@ beforeAll(async () => {
   await commands.standIn();
 });
 
+/** player/rendering#Recording without a length */
+test.each([0, -5, Number.NaN])(
+  "an interaction whose data-response-seconds is %d says that the page cannot record, and asks for no microphone",
+  async (response) => {
+    const asked = vi.spyOn(navigator.mediaDevices, "getUserMedia");
+    onTestFinished(() => {
+      asked.mockRestore();
+    });
+    const { component, reported } = await placeRecording({ response });
+    await waitToSay(component, ENGLISH_RECORDING.impossible);
+    expect(asked).not.toHaveBeenCalled();
+    expect(reported).toEqual([]);
+  },
+);
+
 /**
  * player/rendering#Preparation and response
  * player/rendering#Recording followed by a screen reader

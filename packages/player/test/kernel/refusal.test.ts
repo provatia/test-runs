@@ -27,8 +27,9 @@ test("when the kernel refuses a held response because time had elapsed, the play
   await userEvent.click(
     await whenShown(element, '[data-choice-identifier="ChoiceA"]'),
   );
-  // The section's time stands at zero for a moment only, until the next section
-  // opens, whose question shows the time of the test alone.
+  // The section's time stands at zero until the kernel, which looks once a
+  // second, opens the next section, whose question shows the time of the test
+  // alone: for too short a moment, at times, for a poll to see it.
   await expect
     .poll(() => textOf(element, '[part="limit"]'))
     .toMatch(/^(Warm-up 00:00|0\d:\d\d)$/);

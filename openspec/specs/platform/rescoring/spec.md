@@ -174,7 +174,7 @@ Once a rescoring that a request asked for has ended, an examination SHALL name i
 - **THEN** the examination names the first once the cohort scores are computed
 
 ### Requirement: What a rescoring changed
-A request with `results:read` SHALL list each result whose score, or by which the rank of its entry, was another at the end than when the rescoring was asked for, with both, and whether it is cancelled: first those that got or lost a score or a rank, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a final result holds for `SCORE` and the outcomes its candidates read. An entry's rows SHALL go when it is withdrawn or its candidate erased.
+A request with `results:read` SHALL list each result whose score, or by which the rank of its entry, was another at the end than when the rescoring was asked for, with both, and whether it is cancelled: first those that got or lost a score or a rank, then from the greatest rise in rank to the greatest fall. The scores are the numbers and truth values a result holds for `SCORE` and the outcomes its candidates read. An entry's rows SHALL go when it is withdrawn or its candidate erased.
 
 #### Scenario: Scores and ranks before and after
 - **WHEN** an examination ranks Ana with 4 points, and Budi, Citra, and Dedi with 3 each, and an administrator rescores it with a corrected answer key that gives Budi a point and takes one from Dedi
@@ -195,6 +195,21 @@ A request with `results:read` SHALL list each result whose score, or by which th
 #### Scenario: Candidates gone since
 - **WHEN** Budi's candidate record is erased, and Citra's entry is withdrawn
 - **THEN** the list holds Dedi alone, and no row of the assessment platform tells what the scores or the ranks of the other two were
+
+### Requirement: Score that a rescoring lets go
+Where a result awaits a score or a run of processing that ends, before a rescoring or after it, the list of "What a rescoring changed" SHALL give each score that does not rest on it as it stands then, and no value of the others. Of a result that awaited a mark before, it SHALL compare the scores that it held then, and no rank.
+
+#### Scenario: Mark outside the range of the new version
+- **WHEN** a result holds 5 for an essay and, for the candidate to read, `SCORE` and the points of the question on moons, and the examination is rescored with a version of the essay worth 4 at most
+- **THEN** the list gives `SCORE` before and no value after, and the points of the question on moons both before and after
+
+#### Scenario: Result that awaits its mark
+- **WHEN** a result holds 0 for the question on moons and its essay awaits a mark, and the examination is rescored with a version that gives everyone the point of the question on moons
+- **THEN** the list gives the points of that question as 0 and then 1, and no `SCORE`
+
+#### Scenario: Processing of another question stopped
+- **WHEN** Dedi's `SCORE` is 1, and the examination is rescored twice with a version of a question outside `SCORE` whose response processing stops
+- **THEN** the first list gives Dedi's `SCORE` as 1 before and after, and a rank before alone, and the second list does not hold them
 
 ### Requirement: What was corrected since an examination
 A request with `results:write` SHALL list what was corrected since a published or closed examination, as the kernel lists the corrected content of its delivery (`specs/kernel/results` "Corrected content of a delivery"), each with the name of the staff member who stored it. Where a credential or the operator stored it, or the staff member is removed, it SHALL name nobody.

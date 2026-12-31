@@ -167,7 +167,7 @@ The screen that assembles a test SHALL ask whether the score of the test is out 
 - **THEN** the test is saved without one, so that a candidate whose pages are in Indonesian reads "Lulus"
 
 ### Requirement: Papers of unequal worth in the assembly
-The screen that assembles a test with a score in points SHALL say from how many to how many points the papers of its candidates are worth, where they differ, and which sections make the difference, as soon as it knows the points of every question, and SHALL offer there to score the test out of 100.
+The screen that assembles a test with a score in points SHALL say from how many to how many points the papers of its candidates are worth, where they differ, and which sections make the difference, as soon as it knows the points of every question, and SHALL offer there to score the test out of 100. Where a draw is set, and beside those points where the test has a pass mark, it SHALL say to draw easy and hard questions from sections of their own.
 
 #### Scenario: Essays of unequal points
 - **WHEN** an author who has chosen the score in points gives each candidate 2 of the 4 questions of a section, of 1, 2, 3, and 5 points, beside five of 3 points
@@ -176,6 +176,10 @@ The screen that assembles a test with a score in points SHALL say from how many 
 #### Scenario: Earlier version of a question among others
 - **WHEN** an author takes the first version of a question whose second gives other points, in a section that gives each candidate 1 of 2 questions
 - **THEN** the screen says nothing of what the papers are worth, since it knows the points of the second version alone
+
+#### Scenario: Easy and hard questions in one draw
+- **WHEN** an author gives a pass mark to a test whose papers are worth 18 to 23 points
+- **THEN** the screen says beside those points that the draw can decide who passes, as the setting of each draw says without them
 
 #### Scenario: Earlier version of a question set beside a draw
 - **WHEN** an author takes a question set in its first version, whose second gives other points, beside a section that gives each candidate 1 of 2 questions, of 1 and 5 points

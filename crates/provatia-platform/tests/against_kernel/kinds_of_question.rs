@@ -76,6 +76,7 @@ async fn a_question_of_each_kind_stored_unchanged_is_the_same_document() {
 
 /// platform/questions#Explanation after the test
 /// platform/results#Answers to the gaps of a text
+/// platform/results#Options without letters
 #[tokio::test]
 async fn questions_score_their_points_are_explained_in_the_review_and_exported_with_the_answers() {
     let signed_in = signed_in(&[Role::Author, Role::Administrator]).await;
@@ -133,6 +134,32 @@ async fn questions_score_their_points_are_explained_in_the_review_and_exported_w
             ["are; 2"; 2],
         ]
     );
+
+    let path = format!("/v1/attempts/{attempt}/result");
+    let result = published.instance.read(&path, &published.session).await;
+    let items = result["items"].as_array().expect("the items");
+    let chosen: Vec<&Value> = items.iter().map(|item| &item["chosen_labels"]).collect();
+    assert_eq!(
+        json!(chosen),
+        json!([
+            ["Mars"],
+            ["Mars", "The red planet"],
+            ["1 True", "2 False"],
+            ["1 Jakarta", "2 Tokyo", "2 Kyoto"],
+            null,
+            null,
+            null,
+            ["1 is", "2 has"],
+            null,
+            ["are"],
+            ["North", "South"],
+            ["North Ice", "West B"],
+            null,
+        ])
+    );
+    for item in items {
+        assert_eq!(item["chosen_labels"], item["correct_labels"], "{item}");
+    }
 }
 
 /// platform/questions#Guide for markers

@@ -1,3 +1,4 @@
+import { AttemptCompletedEvent, type AttemptId } from "@provatia/player";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -71,6 +72,32 @@ test.for([
       ITEM_BANK.itemBank.previewAgain,
       ...(declaresContext ? [ITEM_BANK.itemBank.previewOptions] : []),
     ]);
+  },
+);
+
+/** platform/staff-interface/questions#Test that says at its end who has passed */
+test.for([
+  ["test", "tst_1", ` ${ITEM_BANK.itemBank.previewTestEnd}`],
+  ["question", "itm_1", ""],
+] as const)(
+  "the end of the preview of a %s says of a test alone when candidates read what it says there",
+  async ([, id, more]) => {
+    answerRequests((path) =>
+      path === "/v1/previews"
+        ? { id: "prv_1", kernel_url: window.location.origin }
+        : path.endsWith("/description")
+          ? { title: "Mars" }
+          : { candidate_needs: { scores: [], parts: [] } },
+    );
+    const { host } = showScreen(<PreviewScreen id={id} version={1} />);
+    const player = () => host.querySelector("provatia-player");
+    await expect.poll(player).not.toBeNull();
+    player()?.dispatchEvent(
+      new AttemptCompletedEvent("att_1" as AttemptId, "ended", true),
+    );
+    await expect
+      .poll(() => host.querySelector("[role=status]")?.textContent)
+      .toBe(`${ITEM_BANK.itemBank.previewCompleted}${more}`);
   },
 );
 

@@ -72,7 +72,6 @@ impl ManifestMetadata {
         })
     }
 
-    /// Writes the metadata where `writer` is.
     pub(super) fn write(&self, writer: &mut Writer) {
         writer.elements("metadata", WrittenAttributes::new(), |writer| {
             writer.text_element("schema", WrittenAttributes::new(), self.schema.token());
@@ -144,7 +143,6 @@ impl ResourceMetadata {
         })
     }
 
-    /// Writes the metadata where `writer` is.
     pub(super) fn write(&self, writer: &mut Writer) {
         writer.elements("metadata", WrittenAttributes::new(), |writer| {
             if let Some(qti) = &self.qti {
@@ -190,7 +188,6 @@ impl FileMetadata {
         admitted.then_some(Self { elements })
     }
 
-    /// Writes the metadata where `writer` is.
     pub(super) fn write(&self, writer: &mut Writer) {
         writer.elements("metadata", WrittenAttributes::new(), |writer| {
             for element in &self.elements {

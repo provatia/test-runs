@@ -723,6 +723,40 @@ export const ENGLISH = {
       count === 1
         ? "The only one is marked."
         : `All ${shown(count)} are marked.`,
+    compared: {
+      title: (question: string) => `Marks by marker: ${question}`,
+      meanOfAll: (mean: string) => `Mean of all marks: ${mean}`,
+      ofOthers:
+        "Each marker had different answers, so a difference between them may be chance.",
+      /** What a marker gave, without a mean where that is of too few marks. */
+      given: (
+        {
+          marks,
+          decided,
+          returned,
+        }: {
+          readonly marks: number;
+          readonly decided: number;
+          readonly returned: number;
+        },
+        mean: string | undefined,
+      ) =>
+        [
+          ...(marks === 0
+            ? []
+            : [
+                `${counted(marks, "mark")}, ${mean === undefined ? "too few for a mean" : `mean ${mean}`}.`,
+              ]),
+          ...(decided === 0
+            ? []
+            : [
+                `Decided between two others' marks ${decided === 1 ? "once" : `${shown(decided)} times`}.`,
+              ]),
+          ...(returned === 0
+            ? []
+            : [`${shown(returned)} left to another marker.`]),
+        ].join(" "),
+    },
     lastMark: (mark: string, question?: string) =>
       `Your last mark was ${mark}${question === undefined ? "" : `, for ${question}`}.`,
     markBefore: (mark: string, question?: string) =>
@@ -1259,6 +1293,9 @@ export const ENGLISH = {
     noResults: "Nobody has written anything yet.",
     downloadReport: "Download the score report",
     readyCount: (count: number) => `${counted(count, "result")} to release.`,
+    /** Of an examination whose candidates may cancel theirs until its close. */
+    finalCount: (count: number) =>
+      `${counted(count, "result")} ${count === 1 ? "is" : "are"} final. Candidates who have not chosen may still cancel theirs, until the examination closes.`,
     notFinalCount: (count: number) =>
       `${shown(count)} not final: still writing, or waiting for a mark or a score.`,
     releasedCount: (count: number) => `${shown(count)} released.`,
@@ -1379,6 +1416,11 @@ export const ENGLISH = {
     releasedAt: (time: string) => `Released: ${time}.`,
     notReleased: "Not released.",
     neverReleased: "It is not released, and the candidate does not read it.",
+    cancellable:
+      "The candidate may still cancel it, until the examination closes.",
+    otherAttempts: "Other attempts:",
+    /** Said of the attempt whose result gives the entry its rank. */
+    isRankedBy: "the rank goes by it",
     candidateReads: "What the candidate reads",
     scores: "Scores",
     otherScores: "Scores the candidate does not read",
@@ -1425,7 +1467,12 @@ export const ENGLISH = {
       `${count === 1 ? "1 was" : `${shown(count)} were`} never opened${points === 0 ? "" : `, worth ${counted(points, "point")}`}.`,
     answersAfterClose:
       "The questions and their answers can be read once the examination is closed.",
-    answered: (isRight: boolean, given?: string, right?: string) =>
+    answered: (
+      isRight: boolean,
+      given?: string,
+      right?: string,
+      areSeveral = false,
+    ) =>
       given === undefined || right === undefined
         ? isRight
           ? "Right."
@@ -1434,7 +1481,7 @@ export const ENGLISH = {
             : "Not right."
         : isRight
           ? `Answered ${given}, right.`
-          : `${given === "" ? "Not answered" : `Answered ${given}`}. ${right} is right.`,
+          : `${given === "" ? "Not answered" : `Answered ${given}`}. ${right} ${areSeveral ? "are" : "is"} right.`,
     neverOpened: "Never opened.",
     annulled: "Annulled: everyone got its points.",
     annulledQuestion: (question: string) =>
@@ -1602,12 +1649,12 @@ export const ENGLISH = {
           : `${counted(scores, "score")}${ranks === undefined ? "" : ` and ${counted(ranks, "rank")}`} changed`,
       by: {
         item: (title: string, version: number, time: string, name?: string) =>
-          `The question ${title} was rescored with version ${String(version)}${name === undefined ? "" : ` by ${name}`}, ${time}.`,
+          `The question “${title}” was rescored with version ${String(version)}${name === undefined ? "" : ` by ${name}`}, ${time}.`,
         test: (title: string, version: number, time: string, name?: string) =>
-          `The test ${title} was rescored with the scoring of version ${String(version)}${name === undefined ? "" : ` by ${name}`}, ${time}.`,
+          `The test “${title}” was rescored with the scoring of version ${String(version)}${name === undefined ? "" : ` by ${name}`}, ${time}.`,
       },
       annulled: (title: string, reason: string, time: string, name?: string) =>
-        `Everyone who got the question ${title} was given its points${name === undefined ? "" : ` by ${name}`}, ${time}: “${reason}”.`,
+        `Everyone who got the question “${title}” was given its points${name === undefined ? "" : ` by ${name}`}, ${time}: “${reason}”.`,
       together:
         "They ran at the same time, so this is what they changed together.",
       seen: "Whoever has their result sees the new score.",
@@ -1650,7 +1697,7 @@ export const ENGLISH = {
     },
     rescoreAgain: (question: string) => `Correct ${question}`,
     replacements: "Rescored with",
-    rescoreWith: (title: string) => `Rescore with ${title}`,
+    rescoreWith: (title: string) => `Rescore with “${title}”`,
     rescoreConsequences:
       "The answers of everyone who has started are scored by what you choose, and released results change too. Candidates who have not started get the corrected version. Marks stay, but an answer whose mark it does not allow is marked again.",
     leavesEngineScore:

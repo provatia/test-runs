@@ -162,22 +162,34 @@ export function stepOf(pixels: number): number {
   return Math.max(1, Math.round(pixels * STEP_PART));
 }
 
-/** `shape` on a picture of `to`, where it was on one of `from`. */
+/** Whether `corners` do not all lie in one line, which the API refuses. */
+function encloses(corners: readonly (readonly number[])[]): boolean {
+  const [[left = 0, top = 0] = []] = corners;
+  const ways = corners.map(([x = 0, y = 0]) => [x - left, y - top] as const);
+  return ways.some(([x, y]) =>
+    ways.some(([along, down]) => x * down !== y * along),
+  );
+}
+
+/**
+ * `shape` on a picture of `to`, where it was on one of `from`. An outline that
+ * would be a line there is the rectangle it filled.
+ */
 export function rescaled(shape: Shape, from: Size, to: Size): Shape {
   const across = to.width / from.width;
   const down = to.height / from.height;
   if (shape.shape === "outline") {
-    return {
-      ...shape,
-      corners: shape.corners.map(([x = 0, y = 0]) => [
-        Math.round(x * across),
-        Math.round(y * down),
-      ]),
-    };
+    const corners = shape.corners.map(([x = 0, y = 0]) => [
+      Math.round(x * across),
+      Math.round(y * down),
+    ]);
+    if (encloses(corners)) {
+      return { ...shape, corners };
+    }
   }
   const { left, top, width, height } = boxOf(shape);
   return shapeIn(
-    shape.shape,
+    shape.shape === "circle" ? "circle" : "rectangle",
     {
       left: left * across,
       top: top * down,

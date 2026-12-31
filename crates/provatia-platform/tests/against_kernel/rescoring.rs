@@ -20,10 +20,11 @@ use crate::release_at_completion::{self, answer};
 use crate::score_board::{self, board_once, started, with_board};
 use crate::score_reports::{all_checked, issued, listed, look_up};
 use crate::support::{
-    LateFollower, Published, Unserved, answer_deleted, end, essay_worth, hold_next_page,
-    import_package, marked_by_one, open_window, package_of, refuse_the_overtaken, respond,
-    taken_attempt, the_attempt, within,
+    LateFollower, Published, Unserved, answer_deleted, end, essay_package, essay_worth,
+    essays_written, hold_next_page, import_package, marked_by_one, open_window, package_of,
+    refuse_the_overtaken, respond, taken_attempt, the_attempt, with_test, within,
 };
+use crate::two_markers::take_and_mark;
 
 /// The planets package's item, whose right answer is `ChoiceB`.
 const RED_PLANET: &str = "items/item-1.xml";
@@ -749,6 +750,94 @@ async fn a_score_left_since_the_version_shows_another_number_is_named_with_the_r
     );
 }
 
+/// The points of the question on moons, as outcome processing reads them.
+const MOONS_OF_ITEM: &str = r#"<qti-variable identifier="MOONS.SCORE"/>"#;
+
+/// The package of `files`, whose test gives its candidates `points`, an
+/// expression, as those of the question on moons.
+fn with_moons(files: &[(String, Vec<u8>)], points: &str) -> Vec<(String, Vec<u8>)> {
+    let score = r#"<qti-outcome-declaration identifier="SCORE""#;
+    let processing = "<qti-outcome-processing>";
+    let declared = r#"<qti-outcome-declaration identifier="MOONS_SCORE" view="candidate" cardinality="single" base-type="float"/>"#;
+    let set = format!(
+        r#"<qti-set-outcome-value identifier="MOONS_SCORE">{points}</qti-set-outcome-value>"#
+    );
+    with_test(files, |test| {
+        test.replacen(score, &format!("{declared}{score}"), 1)
+            .replacen(processing, &format!("{processing}{set}"), 1)
+    })
+}
+
+/// platform/rescoring#Result that awaits its mark
+#[tokio::test]
+async fn a_score_that_changed_beside_an_unmarked_essay_is_listed() {
+    let package = with_moons(&essay_package(), MOONS_OF_ITEM);
+    let published = essays_written(1, &package, &json!({ "markers": 1 })).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+
+    let given = r#"<qti-base-value base-type="float">1</qti-base-value>"#;
+    let given = with_moons(&essay_package(), given);
+    rescore_with(&published, &administrator, &given, "examination-mars").await;
+
+    let path = format!(
+        "/v1/examinations/{}/rescoring/changes",
+        published.examination
+    );
+    let changes = published.instance.read(&path, &administrator).await;
+    let points = |points: f64| json!({ "base": { "float": points } });
+    assert_eq!(
+        changes["data"][0]["scores"],
+        json!([{
+            "identifier": "MOONS_SCORE",
+            "label": "MOONS_SCORE",
+            "before": points(0.0),
+            "after": points(1.0),
+        }]),
+        "{changes}"
+    );
+}
+
+/// platform/rescoring#Mark outside the range of the new version
+#[tokio::test]
+async fn a_score_that_rests_on_no_mark_let_go_is_not_said_to_be_gone() {
+    let marking = json!({ "markers": 1 });
+    let package = with_moons(&essay_package(), MOONS_OF_ITEM);
+    let published = essays_written(1, &package, &marking).await;
+    let marker = published
+        .staff_session("ani@example.org", &[Role::Marker])
+        .await;
+    take_and_mark(&published, &marker, &json!(5)).await;
+    published.final_results(1).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+
+    let narrower = with_moons(&essay_worth(4), MOONS_OF_ITEM);
+    rescore_with(&published, &administrator, &narrower, "examination-mars").await;
+
+    let path = format!(
+        "/v1/examinations/{}/rescoring/changes",
+        published.examination
+    );
+    let changes = published.instance.read(&path, &administrator).await;
+    let points = |points: f64| json!({ "base": { "float": points } });
+    assert_eq!(
+        changes["data"][0]["scores"],
+        json!([
+            { "identifier": "SCORE", "before": points(5.0) },
+            {
+                "identifier": "MOONS_SCORE",
+                "label": "MOONS_SCORE",
+                "before": points(0.0),
+                "after": points(0.0),
+            },
+        ]),
+        "{changes}"
+    );
+}
+
 /// platform/rescoring#Final result that awaits its score again
 #[tokio::test]
 async fn a_result_whose_rescoring_stops_has_no_rank_and_no_release_until_a_later_one_scores_it() {
@@ -1102,6 +1191,12 @@ async fn a_result_cancelled_on_a_score_that_is_corrected_after_the_close_is_kept
 
     let (stands, score, token) = offered().await;
     assert_eq!((stands, score), (json!("reopened"), json!(1.0)));
+    let path = format!("/v1/attempts/{attempt}/result");
+    let read = published
+        .instance
+        .read(&path, &rescored.administrator)
+        .await;
+    assert_eq!(read["cancellable"], false, "{read}");
     let (status, again) = choose(published, &token, &attempt, "cancelled").await;
     assert_eq!(status, StatusCode::OK, "{again}");
     assert_eq!(offered().await.0, "cancelled");

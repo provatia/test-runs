@@ -35,9 +35,8 @@ pub struct ItemSetup {
 }
 
 /// The context of a session: the fields of the built-in `QTI_CONTEXT`
-/// record, each absent from the record when not supplied, and values of the
-/// context variables the item declares (QTI 3.0.1 information model,
-/// section 2.2.2.1).
+/// record, each absent from the record when not supplied, and values of
+/// context variables (QTI 3.0.1 information model, section 2.2.2.1).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Context {
     /// The field `testIdentifier`: the test the item is delivered in.
@@ -46,8 +45,9 @@ pub struct Context {
     pub candidate_identifier: Option<String>,
     /// The field `environmentIdentifier`: where the item is delivered.
     pub environment_identifier: Option<String>,
-    /// Values by context variable the item declares; a declared variable
-    /// without one takes its default.
+    /// Values by context variable that the item declares, or of a test
+    /// session the test or an item of it; a declared variable without one
+    /// takes its default.
     pub variables: BTreeMap<Identifier, VariableValue>,
 }
 

@@ -211,9 +211,7 @@ for (const subject of SUBJECTS) {
         name: ITEM_BANK.used.of(ITEM_BANK.used.rescore, ""),
       })
       .press("Enter");
-    await page
-      .getByRole("button", { name: EXAMINATIONS.results.rescoreWith("") })
-      .press("Enter");
+    await page.getByRole("button", { name: /^Rescore with “/ }).press("Enter");
     await expect(async () => {
       await expectResult(
         candidate,

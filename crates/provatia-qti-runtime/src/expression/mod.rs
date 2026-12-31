@@ -50,7 +50,6 @@ use crate::random::Random;
 /// An expression the runtime evaluates.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Expression {
-    /// `qti-base-value`.
     BaseValue(Single),
     /// `qti-variable`: the value of a variable of the session.
     Variable(Identifier),
@@ -71,17 +70,12 @@ pub(crate) enum Expression {
     MapResponsePoint(Identifier, Arc<AreaMapping>),
     /// `qti-math-constant`, as a float.
     MathConstant(f64),
-    /// `qti-null`.
     Null,
-    /// `qti-is-null`.
     IsNull(Box<Expression>),
-    /// `qti-match`.
     Match(Box<[Expression; 2]>),
-    /// `qti-not`.
     Not(Box<Expression>),
     /// `qti-and` or `qti-or`.
     Connective(Connective, Vec<Expression>),
-    /// `qti-any-n`.
     AnyN {
         min: Parameter<i64>,
         max: Parameter<i64>,
@@ -90,9 +84,7 @@ pub(crate) enum Expression {
     /// `qti-gt`, `qti-gte`, `qti-lt`, `qti-lte`, `qti-duration-gte`, or
     /// `qti-duration-lt`.
     Comparison(Comparison, Box<[Expression; 2]>),
-    /// `qti-equal`.
     Equal(Tolerance<Parameter<f64>>, Box<[Expression; 2]>),
-    /// `qti-equal-rounded`.
     EqualRounded(RoundingMode, Parameter<i64>, Box<[Expression; 2]>),
     /// `qti-sum`, `qti-product`, `qti-min`, or `qti-max`.
     Aggregate(Aggregate, Vec<Expression>),
@@ -103,7 +95,6 @@ pub(crate) enum Expression {
     Arithmetic(Arithmetic, Box<[Expression; 2]>),
     /// `qti-integer-to-float`, `qti-round`, or `qti-truncate`.
     Conversion(Conversion, Box<Expression>),
-    /// `qti-round-to`.
     RoundTo(RoundingMode, Parameter<i64>, Box<Expression>),
     /// `qti-math-operator`.
     Math(MathFunction, Vec<Expression>),
@@ -114,15 +105,10 @@ pub(crate) enum Expression {
     Container(ContainerOperation),
     /// `qti-string-match`, or `qti-substring` with its operands exchanged.
     StringMatch(StringComparison, Box<[Expression; 2]>),
-    /// `qti-inside`.
     Inside(Area, Box<Expression>),
-    /// `qti-random-integer`.
     RandomInteger(RandomInteger),
-    /// `qti-random-float`.
     RandomFloat(RandomFloat),
-    /// `qti-random`.
     Random(Box<Expression>),
-    /// `qti-pattern-match`.
     PatternMatch(PatternSource, Box<Expression>),
 }
 
@@ -353,12 +339,10 @@ pub(crate) trait Variables {
     }
 }
 
-/// The single boolean `value`.
 fn boolean(value: bool) -> VariableValue {
     VariableValue::Single(Single::Boolean(value))
 }
 
-/// The single integer `value`.
 fn integer(value: i64) -> VariableValue {
     VariableValue::Single(Single::Integer(value))
 }

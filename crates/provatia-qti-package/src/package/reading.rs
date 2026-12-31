@@ -203,12 +203,11 @@ struct Reading<'p> {
     /// first reference that names none.
     in_lower_case: OnceCell<BTreeMap<String, &'p PackagePath>>,
     manifest: &'p Manifest,
-    /// The memory that the documents take.
     memory: Memory,
     /// The limit on the bytes of a package.
     package_bytes: u64,
-    /// The bytes of the package's files, with what reading them has expanded
-    /// again so far.
+    /// The bytes of the package's files, and again those of the section
+    /// documents that each test read so far includes.
     expanded: u64,
     resolution_files: ResolutionFiles<'p>,
     /// The resource of each document read so far.
@@ -490,8 +489,8 @@ impl<'p> Reading<'p> {
     /// resolved among the documents `declared`. Each is read with the
     /// section documents of `sections` its section references include and
     /// the items of `items` its item references name, each resolved against
-    /// the document that holds the reference. A section document is read
-    /// again in each test that includes it, and counts again.
+    /// the document that holds the reference. A section document counts
+    /// again for each test that includes it, which is checked against it.
     fn tests(
         &mut self,
         declared: &Declared<'_>,
@@ -662,9 +661,9 @@ impl<'p> Reading<'p> {
         Some((path, root))
     }
 
-    /// Counts `bytes` that reading the document at `path` expands again
-    /// against the limit on a package, rejecting the document when they pass
-    /// it. Returns whether they are within it.
+    /// Counts `bytes`, those of the section documents that the test at `path`
+    /// includes, again against the limit on a package, rejecting the test
+    /// when they pass it. Returns whether they are within it.
     fn count_again(&mut self, path: &PackagePath, bytes: u64) -> bool {
         self.expanded = self.expanded.saturating_add(bytes);
         let limit_bytes = self.package_bytes;

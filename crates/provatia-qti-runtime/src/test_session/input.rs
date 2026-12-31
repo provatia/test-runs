@@ -61,8 +61,8 @@ impl TestSession {
     /// the session's, in a part that submits its items simultaneously, for
     /// an item the session does not present or, in a part navigated in
     /// linear mode, that is not current, when the item session rejects it,
-    /// as it does while the item is suspended, and unless every item session
-    /// was restored, since outcome processing reads them all.
+    /// as it does while the item is suspended, and unless the items
+    /// [`TestSession::items_needed_to_submit`] gives were restored.
     pub fn submit(
         &mut self,
         content: &TestContent,
@@ -124,9 +124,8 @@ impl TestSession {
     /// individual submission, the item left is submitted and its session
     /// closes, and the test's outcome processing runs before the move's
     /// branch rules and pre-conditions are evaluated (QTI 3 Best Practices
-    /// and Implementation Guide, section 4.5.3). A move needs the items left
-    /// and reached restored, and every item where it submits the item left
-    /// or can end the test part or the test.
+    /// and Implementation Guide, section 4.5.3). A move needs the items
+    /// [`TestSession::items_needed`] gives restored.
     ///
     /// # Errors
     ///
@@ -213,7 +212,7 @@ impl TestSession {
                 session.clock = None;
                 return Ok(());
             }
-            if session.opening.is_some() && session.phase != Phase::Closed {
+            if session.opening.is_some() && session.phase == Phase::Interacting {
                 // No item session is interacting, and the session's time
                 // stands still already.
                 session.phase = Phase::Suspended { awaiting: None };

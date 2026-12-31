@@ -17,6 +17,7 @@ pub use constraint::Violation;
 pub(crate) use constraint::{Constraint, constraints};
 pub(crate) use end_attempt::EndAttempt;
 pub(crate) use media::Media;
+pub use portable::RECORDING_INTERACTION;
 pub(crate) use text::{read_typed, string_binding, typed_strings};
 
 use std::collections::BTreeMap;
@@ -48,24 +49,21 @@ pub(crate) enum Interaction {
     Pairing(Pairing),
     /// A position object or select point interaction.
     Points(Points),
-    /// A slider interaction.
     Slider(Slider),
-    /// A drawing or upload interaction.
+    /// A drawing, recording, or upload interaction.
     File(FileUpload),
-    /// A media interaction.
     Media(Media),
-    /// An end-attempt interaction.
     EndAttempt(EndAttempt),
-    /// A portable custom interaction: any value of the cardinality and base
-    /// type of its variable.
+    /// A portable custom interaction but a recording one: any value of the
+    /// cardinality and base type of its variable.
     Portable,
 }
 
 impl Interaction {
     /// The response to record of `value`, a response of the cardinality and
     /// base type of the variable the interaction is bound to, once checked
-    /// as one the interaction can produce: `value` itself, or, for a record
-    /// of a text interaction, the record it derives from the `stringValue`.
+    /// as one the interaction can produce: `value` itself, or what a text
+    /// interaction records of it ([`Text::validate`]).
     pub(crate) fn validate(&self, value: VariableValue) -> Result<VariableValue, InvalidResponse> {
         match self {
             Interaction::Choices(choices) => choices.validate(&value)?,

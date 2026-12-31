@@ -12021,6 +12021,139 @@
         ]
       }
     },
+    "/v1/examinations/{examination}/markers/comparison": {
+      "get": {
+        "tags": [
+          "marking"
+        ],
+        "summary": "Compare the markers of an examination",
+        "description": "Each item of the examination that more than one marker has marked or returned a response to, with how many marks each of them gave, their mean from 20 marks on, how many decided between two others, and how many responses they returned and have not marked since, and the mean of all marks but the deciding ones. A mark that its marker changed, and one that a rescoring let go, are left out.",
+        "operationId": "compare_markers",
+        "parameters": [
+          {
+            "name": "examination",
+            "in": "path",
+            "description": "The examination",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExaminationId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The markers of each item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkersCompared"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path cannot be decoded: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The staff session or the platform credential lacks `marks:read`: `missing_scope`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staff_session": [
+              "marks:read"
+            ]
+          },
+          {
+            "platform_credential": [
+              "marks:read"
+            ]
+          }
+        ]
+      }
+    },
     "/v1/examinations/{examination}/marking-progress": {
       "get": {
         "tags": [
@@ -31634,6 +31767,50 @@
           }
         }
       },
+      "ItemCompared": {
+        "type": "object",
+        "description": "The marks of an item.",
+        "required": [
+          "item",
+          "title",
+          "means",
+          "markers"
+        ],
+        "properties": {
+          "item": {
+            "type": "string",
+            "description": "The item's key in the examination's test."
+          },
+          "markers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarksOfMarker"
+            },
+            "description": "Each marker of the item, in order of identifier."
+          },
+          "means": {
+            "type": "object",
+            "description": "The mean of every mark but those that decided between two others, for\neach outcome, by identifier.",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of its first question, as `GET\n/v1/examinations/{examination}/marking-progress` gives it.",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "The item's title."
+          }
+        }
+      },
       "ItemId": {
         "type": "string",
         "description": "The identifier of an item of the item bank.",
@@ -31661,7 +31838,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The labels of the choices chosen, as the candidate saw them, of an\nitem opened whose only interaction is a choice with labels."
+            "description": "The labels of the choices chosen, as the candidate saw them, of an\nitem opened whose only interaction is a choice with labels. In the\nresult of one attempt, the options of an item without labels that asks\nfor one response stand as `GET\n/v1/examinations/{examination}/results/answers` names them."
           },
           "comment": {
             "type": "string",
@@ -32494,6 +32671,30 @@
           }
         }
       },
+      "MarkersCompared": {
+        "type": "object",
+        "description": "The marks of an examination, by item and by marker.",
+        "required": [
+          "markers_of_each",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCompared"
+            },
+            "description": "Each item that more than one marker has marked or returned a response\nto, in order of number, or of key."
+          },
+          "markers_of_each": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many markers mark each response. Where one does, the marks of two\nmarkers are of different responses, so that chance is in the\ndifference of their means.",
+            "maximum": 2,
+            "minimum": 1
+          }
+        }
+      },
       "MarkersOfExamination": {
         "type": "object",
         "description": "Who marks an examination.",
@@ -32558,6 +32759,52 @@
             "type": "number",
             "format": "double",
             "description": "With 2 markers, the difference of their marks at most that\n`resolution` resolves, 0 or more; marks further apart await\nadjudication.",
+            "minimum": 0
+          }
+        }
+      },
+      "MarksOfMarker": {
+        "type": "object",
+        "description": "The marks of an item that one marker gave.",
+        "required": [
+          "marker",
+          "marks",
+          "decided",
+          "returned",
+          "means"
+        ],
+        "properties": {
+          "decided": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many of their marks that count decided between two others, which\nonly responses are given whose marks lie too far apart.",
+            "minimum": 0
+          },
+          "marker": {
+            "type": "string",
+            "description": "The staff member or the platform credential."
+          },
+          "marks": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many of their marks count, without those `decided` counts.",
+            "minimum": 0
+          },
+          "means": {
+            "type": "object",
+            "description": "The mean of the marks that `marks` counts, for each outcome, by\nidentifier; empty where they are fewer than 20.",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "returned": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many responses to the item they returned and have not marked\nsince, one returned twice counted once.",
             "minimum": 0
           }
         }
@@ -33150,6 +33397,30 @@
           "float",
           "integer"
         ]
+      },
+      "NumberedAttempt": {
+        "type": "object",
+        "description": "A completed attempt among those of its entry.",
+        "required": [
+          "attempt",
+          "number",
+          "ranked"
+        ],
+        "properties": {
+          "attempt": {
+            "$ref": "#/components/schemas/AttemptId",
+            "description": "The attempt."
+          },
+          "number": {
+            "type": "integer",
+            "description": "Its number, those not completed counted too.",
+            "minimum": 1
+          },
+          "ranked": {
+            "type": "boolean",
+            "description": "Whether the entry is ranked by it."
+          }
+        }
       },
       "ObservationCounts": {
         "type": "object",
@@ -36505,10 +36776,12 @@
           "entry",
           "name",
           "reference",
+          "attempts",
           "completed_at",
           "withdrawn",
           "withdrawals",
           "status",
+          "cancellable",
           "candidate_outcomes",
           "outcomes",
           "engine_outcomes",
@@ -36520,6 +36793,17 @@
           "attempt": {
             "$ref": "#/components/schemas/AttemptId",
             "description": "The attempt."
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NumberedAttempt"
+            },
+            "description": "Each completed attempt of the entry, this one too, in the order they\nstarted."
+          },
+          "cancellable": {
+            "type": "boolean",
+            "description": "Whether the candidate may still cancel it, until they keep it or the\nexamination closes."
           },
           "candidate_outcomes": {
             "type": "array",
@@ -38389,7 +38673,8 @@
           "timed_units",
           "candidate_needs",
           "device_check",
-          "shows_solutions"
+          "shows_solutions",
+          "draws_items"
         ],
         "properties": {
           "candidate_needs": {
@@ -38399,6 +38684,10 @@
           "device_check": {
             "$ref": "#/components/schemas/DeviceCheck",
             "description": "The device check that fits the test, which an examination of it\nstates as any other: `sound_and_microphone` where a question of it\nrecords a spoken answer, `sound` where it plays a sound and records\nnone, and `none` otherwise. What a portable custom interaction plays\ndoes not count, since its document does not say."
+          },
+          "draws_items": {
+            "type": "boolean",
+            "description": "Whether a section of it presents some of its members alone, so that\nchance chooses which items a candidate is given."
           },
           "maximum_seconds": {
             "type": "integer",

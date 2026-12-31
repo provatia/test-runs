@@ -769,9 +769,9 @@ impl TestSession {
         }
     }
 
-    /// The adaptive section, not ended, of the current test part that
-    /// stands at `position`, entering it when its pre-conditions hold and
-    /// ending it when they do not; `None` when there is none to await.
+    /// The adaptive section, not ended, of `test_part` that stands at
+    /// `position`, entering it when its pre-conditions hold and ending it
+    /// when they do not; `None` when there is none to await.
     pub(super) fn adaptive_at(
         &mut self,
         content: &TestContent,

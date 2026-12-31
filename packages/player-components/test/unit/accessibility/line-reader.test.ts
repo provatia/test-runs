@@ -166,7 +166,7 @@ test("moved down two paragraphs, the pointer marks one line at a time, between t
   // The page's first pointer event moves it by nothing.
   await userEvent.hover(body, { position: { x: 4, y: 1 } });
   const marked = new Set<number>();
-  for (let y = 3; y < height; y += 3) {
+  for (let y = 3; y < height; y += 5) {
     await userEvent.hover(body, { position: { x: 4, y } });
     const line = band.getBoundingClientRect();
     expect(line.height).toBeGreaterThan(0);

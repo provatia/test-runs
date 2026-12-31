@@ -129,6 +129,17 @@ async fn exported(published: &Published, session: &str) -> Vec<[String; 2]> {
     statuses
 }
 
+/// Whether the result of each of `attempts` can still be cancelled, as
+/// `session` reads it.
+async fn cancellable(published: &Published, session: &str, attempts: [&str; 3]) -> [bool; 3] {
+    let mut each = [false; 3];
+    for (cancellable, attempt) in each.iter_mut().zip(attempts) {
+        let path = format!("/v1/attempts/{attempt}/result");
+        *cancellable = published.instance.read(&path, session).await["cancellable"] == true;
+    }
+    each
+}
+
 /// Releases what the close of `published` kept, as the queue's worker does
 /// within 15 seconds, which no test may wait for.
 pub(crate) async fn release_at_close(published: &Published) {
@@ -247,6 +258,7 @@ async fn a_result_is_kept_or_cancelled_once_after_its_outcomes_are_read() {
 /// platform/results-release#Named entry whose result was cancelled
 /// platform/results-release#Cancelled result left out of the release
 /// platform/results#Export with a rank
+/// platform/results#Result that can still be cancelled
 /// platform/admission#Attempt limit reached
 #[tokio::test]
 async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_those_kept() {
@@ -257,16 +269,17 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
     let (_, unchosen) = ended(&published, 0).await;
     let (cancelling, cancelled) = ended(&published, 1).await;
     let (keeping, kept) = ended(&published, 2).await;
-    assert_eq!(
-        choose(&published, &cancelling, &cancelled, "cancelled")
-            .await
-            .0,
-        StatusCode::OK
-    );
-    assert_eq!(
-        choose(&published, &keeping, &kept, "kept").await.0,
-        StatusCode::OK
-    );
+    for (session, attempt, choice) in [
+        (&cancelling, &cancelled, "cancelled"),
+        (&keeping, &kept, "kept"),
+    ] {
+        let (status, _) = choose(&published, session, attempt, choice).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    let attempts = [&unchosen, &cancelled, &kept].map(String::as_str);
+    let before = cancellable(&published, &administrator, attempts).await;
+    assert_eq!(before, [true, false, false]);
 
     let (entry, elsewhere) = published.entered(published.codes[0].0).await;
     assert_eq!(
@@ -283,6 +296,8 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
     assert_eq!(refused.json::<Value>()["code"], "attempt_limit_reached");
 
     assert_eq!(published.close().await.status(), StatusCode::OK);
+    let after = cancellable(&published, &administrator, attempts).await;
+    assert_eq!(after, [false; 3]);
     let (status, refused) = choose(&published, &elsewhere, &unchosen, "cancelled").await;
     assert_eq!(
         (status, &refused["code"]),

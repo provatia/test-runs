@@ -92,10 +92,10 @@ impl ItemSession {
     /// # Errors
     ///
     /// Rejects any version but an annulled one where the responses are lost
-    /// ([`ItemSession::responses_lost`]), an adaptive version once the
-    /// candidate made several attempts, counted or not, each of which it would
-    /// evaluate from the outcomes of the one before, and a version that shows
-    /// the candidate other values nonetheless.
+    /// ([`ItemSession::responses_lost`]); an adaptive version, but an annulled
+    /// one, once the candidate made several attempts, counted or not, each of
+    /// which it would evaluate from the outcomes of the one before; and a
+    /// version that shows the candidate other values nonetheless.
     pub fn check_version(
         &self,
         delivered: &ItemContent,

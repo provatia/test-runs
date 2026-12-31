@@ -19,14 +19,26 @@ import { StoreWait } from "./store-wait.js";
  */
 const LATE_MILLISECONDS = 10_000;
 
+/**
+ * How long the device's store may take to write an answer before the answer
+ * counts as one that it did not take, until it answers. Chosen: a write takes 1
+ * to 2 ms, and nobody closes the page over what it says of the answers in less.
+ */
+const WRITING_MILLISECONDS = 1000;
+
 /** A version of an answer that is not settled, and what has become of it. */
 export interface Version {
   save: HeldSave;
   /** Whether an earlier page held it, which may have sent it. */
   readonly isFromEarlierPage?: boolean;
+  /**
+   * The versions that stood beside it in the queue it was taken over from, one
+   * of which another page of the device may have sent since.
+   */
+  readonly beside?: readonly HeldSave[];
   /** Its writing to the device, which it is sent after. */
   writing?: Promise<unknown>;
-  /** Whether the device's store did not take it. */
+  /** Whether the device's store did not take it, or has not in time. */
   isUnstored?: boolean;
   /** Whether it is no longer sent while the attempt is open. */
   isUnsent?: boolean;
@@ -206,13 +218,15 @@ export class SaveQueue {
   }
 
   /**
-   * The saves of the answer of `save` that the pages of the device hold, but
-   * for those given after it.
+   * The saves of the answer of `save` that the pages of the device hold, or
+   * held as the queue before this one closed, but for those given after it.
    */
   async heldUntil({ item, response, order }: HeldSave): Promise<HeldSave[]> {
     const listed = await this.#wait.answer(this.#store.list(this.#attempt));
-    const own = this.answers.flatMap(({ versions }) => versions);
-    return [...own.map(({ save }) => save), ...(listed?.saves ?? [])].filter(
+    const own = this.answers
+      .flatMap(({ versions }) => versions)
+      .flatMap(({ save, beside = [] }) => [...beside, save]);
+    return [...own, ...(listed?.saves ?? [])].filter(
       (held) =>
         held.item === item && held.response === response && held.order <= order,
     );
@@ -248,17 +262,28 @@ export class SaveQueue {
     const version: Version = { save };
     const answer = this.#add(version, "accepted");
     if (isKept) {
-      const writing = this.#isDone(this.#store.put(save));
-      version.writing = writing;
-      void writing.then((isStored) => {
-        version.isUnstored = !isStored;
-        if (isStored) {
-          this.#mark(answer, save, "held");
-        }
-        this.#onChange();
-      });
+      this.#write(answer, version);
     }
     return answer;
+  }
+
+  /**
+   * Takes up the versions of `previous`, the queue of a controller of the
+   * attempt closed since, that its store has not taken: no other holds them.
+   */
+  takeOver(previous: SaveQueue): void {
+    for (const { versions } of previous.answers) {
+      const beside = versions.flatMap((version) => [
+        ...(version.beside ?? []),
+        version.save,
+      ]);
+      for (const { save, writing, isUnstored } of versions) {
+        if (writing !== undefined && isUnstored !== false) {
+          const version: Version = { save, isFromEarlierPage: true, beside };
+          this.#write(this.#add(version, "accepted"), version);
+        }
+      }
+    }
   }
 
   /**
@@ -395,6 +420,24 @@ export class SaveQueue {
         isOver(save) ? undefined : following(save),
       ),
     );
+  }
+
+  /** Writes `version` of `answer` to the store; it is held once that succeeds. */
+  #write(answer: Answer, version: Version): void {
+    const writing = this.#isDone(this.#store.put(version.save));
+    version.writing = writing;
+    const slow = setTimeout(() => {
+      version.isUnstored = true;
+      this.#onChange();
+    }, WRITING_MILLISECONDS);
+    void writing.then((isStored) => {
+      clearTimeout(slow);
+      version.isUnstored = !isStored;
+      if (isStored) {
+        this.#mark(answer, version.save, "held");
+      }
+      this.#onChange();
+    });
   }
 
   #answerTo(item: ItemKey, response: ResponseId): Answer | undefined {

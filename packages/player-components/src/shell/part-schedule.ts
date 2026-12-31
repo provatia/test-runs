@@ -59,6 +59,7 @@ export interface PartScheduleSnapshot extends Pick<
  *   status: {
  *     awaiting_test_part: {
  *       identifier: "english",
+ *       number: 2,
  *       title: "Bahasa Inggris",
  *       opens_at: "2026-12-19T02:25:00Z",
  *     },
@@ -201,7 +202,10 @@ export class ProvatiaPartSchedule extends WordedElement<"partSchedule"> {
               <bdi
                 >${words.closedBeforeStart(
                   new Intl.ListFormat(language).format(
-                    closed.map((part) => part.title ?? part.identifier),
+                    closed.map(
+                      ({ title, number }) =>
+                        title ?? strings.timers.part(number),
+                    ),
                   ),
                   closed.length,
                 )}</bdi

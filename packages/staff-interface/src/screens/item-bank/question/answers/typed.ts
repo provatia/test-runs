@@ -1,4 +1,5 @@
 /** The answers accepted of what candidates type. */
+import { writtenDecimal } from "../../../../language/entered-number.ts";
 import {
   type Asked,
   costOf,
@@ -122,13 +123,22 @@ function scoredWith(text: string): readonly string[] {
 }
 
 /** `accepted` without each that is scored with one before it. */
-export function acceptedOnce(accepted: readonly string[]): readonly string[] {
+function acceptedOnce(accepted: readonly string[]): readonly string[] {
   return accepted.filter(
     (text, index) =>
       !accepted
         .slice(0, index)
         .some((before) => scoredWith(before).includes(scoredAs(text))),
   );
+}
+
+/** What a draft holds of the stored right answers `accepted`, an `answer`. */
+export function acceptedAs(
+  answer: Asked["answer"],
+  accepted: readonly string[],
+): readonly string[] {
+  const once = acceptedOnce(accepted);
+  return answer === "number" ? once.map(writtenDecimal) : once;
 }
 
 /** The members of what is accepted by `asked`, which is whole. */
@@ -158,7 +168,7 @@ export function typedOf({
 }: Stated<"typed">): Partial<Asked> {
   return {
     answer,
-    accepted: acceptedOnce(accepted),
-    wrongCosts: costs?.toString() ?? "",
+    accepted: acceptedAs(answer, accepted),
+    wrongCosts: writtenDecimal(costs),
   };
 }

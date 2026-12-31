@@ -16,10 +16,11 @@ pub struct ImageFile {
     /// `image/vnd.microsoft.icon`, or `image/svg+xml`.
     pub media_type: &'static str,
     /// The size of the image it holds as a browser lays it out, or `None`
-    /// where its format leaves that to the browser: an AVIF image, whose
-    /// transformations a browser applies; an icon, of which a browser
-    /// chooses one of the images it holds; and an SVG image whose root
-    /// gives no width and height in pixels.
+    /// where the header that gives it was not read, or where its format
+    /// leaves that to the browser: an AVIF image, whose transformations a
+    /// browser applies; an icon, of which a browser chooses one of the images
+    /// it holds; and an SVG image whose root gives no width and height in
+    /// pixels.
     pub size: Option<ImageSize>,
 }
 

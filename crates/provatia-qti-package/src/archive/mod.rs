@@ -32,8 +32,8 @@ const WRITTEN_CHUNK_BYTES: usize = 64 * 1024;
 pub struct Limits {
     /// The maximum size of one file, uncompressed, in bytes.
     pub file_bytes: u64,
-    /// The maximum size of all files together, uncompressed, in bytes, and
-    /// of what reading the package's documents expands again
+    /// The maximum size of all files together, uncompressed, in bytes, each
+    /// section document counted again for each test that includes it
     /// ([`Package::read`](crate::Package::read)).
     pub package_bytes: u64,
     /// The maximum number of entries in the archive: files, directories,

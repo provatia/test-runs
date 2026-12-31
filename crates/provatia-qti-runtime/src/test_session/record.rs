@@ -37,9 +37,10 @@ pub struct SavedItem {
     /// The identifier of the item's reference.
     pub reference: Identifier,
     /// The item's instance: its number where a section selects with
-    /// replacement, the seed of its session, and the values the template
-    /// defaults of its reference had when the test session was created. No
-    /// input changes it, so that a caller stores it once.
+    /// replacement, the seed of its session, and the values of the template
+    /// defaults of its reference where the test session was created at the
+    /// item, whose session holds those of an item reached later. No input
+    /// changes it, so that a caller stores it once.
     pub instance: Json,
     /// The item's session, or `None` while it has never been needed: its
     /// initial session is then derived from the instance's seed.

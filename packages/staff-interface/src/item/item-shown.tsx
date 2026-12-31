@@ -8,11 +8,13 @@ import {
   Registry,
   RetrieveFileEvent,
 } from "@provatia/player-components";
+import { wordsIn } from "@provatia/player-components/word-count";
 import { NOTICE } from "@provatia/tokens/parts/notice";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { requestFile } from "../api/api.ts";
 import { useElementLocale } from "../language/element-locale.ts";
+import type { Strings } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
 
 /** An item with an answer, as the API gives it. */
@@ -60,11 +62,17 @@ export function filesOf(
 }
 
 /**
- * The item renderer's registry, but that a rubric block the candidate did not
- * read stands apart as `name`, a word of `language`: beside an answer it would
- * read as part of it.
+ * The item renderer's registry with what a marker alone reads, in the words of
+ * `strings` and of `language`: a rubric block that the candidate did not read
+ * stands apart under its name, since beside an answer it would read as part of
+ * it, and beneath an essay of `responses` stands how many words it has, where
+ * some number is asked for.
  */
-function namingGuides(name: string, language: string): Registry {
+function registryOf(
+  responses: Answered["responses"],
+  strings: Strings,
+  language: string,
+): Registry {
   const shownOf = defaultRegistry.get("qti-rubric-block");
   const registry = new Registry(defaultRegistry);
   registry.define("qti-rubric-block", (element, context) => {
@@ -86,13 +94,39 @@ function namingGuides(name: string, language: string): Registry {
     const heading = document.createElement("strong");
     heading.id = "name";
     heading.lang = language;
-    heading.textContent = name;
+    heading.textContent = strings.guideForMarkers;
     const text = document.createElement("div");
     text.append(heading, document.createElement("slot"));
     surface.append(text);
     root.append(surface);
     guide.append(shown);
     return guide;
+  });
+  const essayOf = defaultRegistry.get("qti-extended-text-interaction");
+  registry.define("qti-extended-text-interaction", (element, context) => {
+    const shown = essayOf?.(element, context);
+    const least = element.getAttribute("data-least-words") ?? undefined;
+    const greatest = element.getAttribute("data-greatest-words") ?? undefined;
+    const { base } = (responses[
+      element.getAttribute("response-identifier") ?? ""
+    ] ?? {}) as { readonly base?: { readonly string?: string } | null };
+    if (
+      shown === undefined ||
+      base?.string === undefined ||
+      (least ?? greatest) === undefined
+    ) {
+      return shown;
+    }
+    const count = document.createElement("p");
+    count.lang = language;
+    count.textContent = strings.wordsAsked(
+      wordsIn(base.string),
+      least,
+      greatest,
+    );
+    const counted = document.createDocumentFragment();
+    counted.append(shown, count);
+    return counted;
   });
   return registry;
 }
@@ -123,7 +157,7 @@ export function ItemShown({
 }): ReactNode {
   const host = useRef<HTMLDivElement>(null);
   const locale = useElementLocale();
-  const { guideForMarkers: guide } = useStrings();
+  const strings = useStrings();
   // The page is drawn no sooner than the item is in it.
   useLayoutEffect(() => {
     const leaving = new AbortController();
@@ -133,7 +167,7 @@ export function ItemShown({
         event.bytes = fileAt(`${files}/${event.file}`, leaving.signal);
       });
     }
-    item.registry = namingGuides(guide, locale.language);
+    item.registry = registryOf(answered.responses, strings, locale.language);
     item.base = answered.kernel_url;
     item.locale = locale;
     item.markup = answered.markup;
@@ -148,6 +182,6 @@ export function ItemShown({
       item.remove();
       leaving.abort();
     };
-  }, [answered, files, locale, guide, isSolution]);
+  }, [answered, files, locale, strings, isSolution]);
   return <div ref={host} className="staff-response" />;
 }

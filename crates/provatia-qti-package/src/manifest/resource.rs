@@ -263,7 +263,6 @@ impl Variant {
         })
     }
 
-    /// Writes the variant where `writer` is.
     fn write(&self, writer: &mut Writer) {
         let attributes = WrittenAttributes::new()
             .binding(Some(EXTENSION_PREFIX), EXTENSION_NAMESPACE)

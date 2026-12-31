@@ -24,9 +24,9 @@ impl Extent {
     /// of whose variables `bounded` says holds at most one value and no
     /// text. `None` for an expression that draws from the random source, and
     /// for one whose work depends on more than its extent: one that repeats
-    /// its operands, matches a pattern, searches a container, maps a
-    /// response, tests an area, or reads a container or text, whose length
-    /// nothing bounds.
+    /// its operands, matches a pattern, looks for the values of a container
+    /// in another, maps a response, tests an area, or reads a container or
+    /// text, whose length nothing bounds.
     pub(crate) fn of(
         expression: &Expression,
         items: u64,

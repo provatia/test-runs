@@ -1006,6 +1006,97 @@ async fn a_package_whose_item_shows_a_document_as_an_asset_is_refused() {
     assert_eq!(problem["errors"], json!(named));
 }
 
+/// The item `items/item.xml` whose recording interaction has the attribute
+/// `response_seconds`, or none.
+fn recorded_item(response_seconds: &str) -> String {
+    item_of(
+        "item",
+        r#"<qti-response-declaration identifier="SPOKEN" cardinality="single" base-type="file"/>"#,
+        &format!(
+            r#"<qti-portable-custom-interaction response-identifier="SPOKEN" module="recording"
+                 custom-interaction-type-identifier="urn:provatia:interaction:recording"
+                 data-preparation-seconds="15" {response_seconds}>
+                 <qti-interaction-modules>
+                   <qti-interaction-module id="recording" primary-path="modules/recording"/>
+                 </qti-interaction-modules>
+                 <qti-interaction-markup/>
+               </qti-portable-custom-interaction>"#
+        ),
+    )
+}
+
+/// kernel/content-repository#Recording without a length
+#[tokio::test]
+async fn a_recording_that_states_no_length_is_refused_by_the_name_of_its_attribute() {
+    const MODULE: &str = "define([], function () { return {}; });";
+    let assert_refused = |refused: &Value, stated: &str| {
+        let errors = refused["errors"]
+            .as_array()
+            .expect("the problem lists errors");
+        assert_eq!(errors.len(), 1, "{stated}: {refused}");
+        assert_eq!(errors[0]["file"], "items/item.xml", "{stated}");
+        assert!(errors[0]["line"].is_u64(), "{stated}: {refused}");
+        assert_eq!(
+            errors[0]["detail"],
+            "the recording interaction bound to SPOKEN records nothing, as its \
+             data-response-seconds is no number above 0",
+            "{stated}"
+        );
+    };
+    let tenant = content_tenant().await;
+    for stated in [
+        "",
+        r#"data-response-second="45""#,
+        r#"data-response-seconds="0""#,
+        r#"data-response-seconds="-5""#,
+        r#"data-response-seconds="thirty""#,
+    ] {
+        let files = package(&[
+            (
+                TEST_TYPE,
+                "test.xml".to_owned(),
+                test("planets", &item_ref("I1", "items/item.xml")),
+            ),
+            (
+                ITEM_TYPE,
+                "items/item.xml".to_owned(),
+                recorded_item(stated),
+            ),
+            (
+                "webcontent",
+                "modules/recording.js".to_owned(),
+                MODULE.to_owned(),
+            ),
+        ]);
+        assert_refused(&refused_import(&tenant, &files).await, stated);
+    }
+
+    // A document sent alone is refused as one of a package is.
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let uploaded = client
+        .upload(
+            &root,
+            "modules/recording.js",
+            "text/javascript",
+            MODULE.as_bytes(),
+            None,
+        )
+        .await;
+    assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    let sent = async |stated: &str| {
+        let document = recorded_item(stated);
+        client
+            .create_content(&root, "items/item.xml", &document, None)
+            .await
+    };
+    let refused = sent("").await;
+    assert_eq!(refused.code(), "invalid_content", "{}", refused.text());
+    assert_refused(&refused.json(), "sent alone");
+    let created = sent(r#"data-response-seconds="45""#).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+}
+
 /// kernel/content-repository#Image whose size no file gives
 /// The test of interpretation INT-035 of the conformance suite.
 /// The test of interpretation INT-091 of the conformance suite.

@@ -668,6 +668,26 @@ export const INDONESIAN: typeof ENGLISH = {
     awaitingOthers: (count) => `${shown(count)} menunggu penilai lain.`,
     marked: (count) => `${shown(count)} sudah dinilai.`,
     allMarked: (count) => `Semua ${shown(count)} sudah dinilai.`,
+    compared: {
+      title: (question) => `Nilai tiap penilai: ${question}`,
+      meanOfAll: (mean) => `Rata-rata semua nilai: ${mean}`,
+      ofOthers:
+        "Jawaban yang dinilai tiap penilai berbeda, jadi selisih di antara mereka bisa saja kebetulan.",
+      given: ({ marks, decided, returned }, mean) =>
+        [
+          ...(marks === 0
+            ? []
+            : [
+                `${shown(marks)} nilai, ${mean === undefined ? "terlalu sedikit untuk rata-rata" : `rata-rata ${mean}`}.`,
+              ]),
+          ...(decided === 0
+            ? []
+            : [`${shown(decided)} kali memutuskan di antara dua nilai lain.`]),
+          ...(returned === 0
+            ? []
+            : [`${shown(returned)} diserahkan ke penilai lain.`]),
+        ].join(" "),
+    },
     lastMark: (mark, question) =>
       `Terakhir Anda memberi ${mark}${question === undefined ? "" : ` untuk ${question}`}.`,
     markBefore: (mark, question) =>
@@ -1166,6 +1186,8 @@ export const INDONESIAN: typeof ENGLISH = {
     noResults: "Belum ada yang mengerjakan.",
     downloadReport: "Unduh laporan skor",
     readyCount: (count) => `${shown(count)} hasil siap dirilis.`,
+    finalCount: (count) =>
+      `${shown(count)} hasil sudah final. Peserta yang belum memilih masih bisa membatalkan hasilnya sampai ujian ditutup.`,
     notFinalCount: (count) =>
       `${shown(count)} belum final: masih dikerjakan, atau menunggu nilai atau skor.`,
     releasedCount: (count) => `${shown(count)} sudah dirilis.`,
@@ -1281,6 +1303,9 @@ export const INDONESIAN: typeof ENGLISH = {
     releasedAt: (time) => `Dirilis: ${time}.`,
     notReleased: "Belum dirilis.",
     neverReleased: "Hasil ini tidak dirilis, dan peserta tidak membacanya.",
+    cancellable: "Peserta masih bisa membatalkannya sampai ujian ditutup.",
+    otherAttempts: "Percobaan lain:",
+    isRankedBy: "peringkatnya dihitung dari sini",
     candidateReads: "Yang dibaca peserta",
     scores: "Skor",
     otherScores: "Skor yang tidak dibaca peserta",
@@ -1490,12 +1515,12 @@ export const INDONESIAN: typeof ENGLISH = {
           : `${shown(scores)} skor${ranks === undefined ? "" : ` dan ${shown(ranks)} peringkat`} berubah`,
       by: {
         item: (title, version, time, name) =>
-          `Soal ${title} dihitung ulang dengan versi ${String(version)}${name === undefined ? "" : ` oleh ${name}`}, ${time}.`,
+          `Soal “${title}” dihitung ulang dengan versi ${String(version)}${name === undefined ? "" : ` oleh ${name}`}, ${time}.`,
         test: (title, version, time, name) =>
-          `Tes ${title} dihitung ulang dengan penskoran versi ${String(version)}${name === undefined ? "" : ` oleh ${name}`}, ${time}.`,
+          `Tes “${title}” dihitung ulang dengan penskoran versi ${String(version)}${name === undefined ? "" : ` oleh ${name}`}, ${time}.`,
       },
       annulled: (title, reason, time, name) =>
-        `Semua yang mendapat soal ${title} diberi poinnya${name === undefined ? "" : ` oleh ${name}`}, ${time}: “${reason}”.`,
+        `Semua yang mendapat soal “${title}” diberi poinnya${name === undefined ? "" : ` oleh ${name}`}, ${time}: “${reason}”.`,
       together:
         "Semuanya berjalan bersamaan, jadi ini perubahan dari semuanya.",
       seen: "Peserta yang hasilnya sudah dirilis melihat skor barunya.",
@@ -1538,7 +1563,7 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     rescoreAgain: (question) => `Perbaiki ${question}`,
     replacements: "Dihitung ulang dengan",
-    rescoreWith: (title) => `Hitung ulang dengan ${title}`,
+    rescoreWith: (title) => `Hitung ulang dengan “${title}”`,
     rescoreConsequences:
       "Skor semua yang sudah mulai dihitung dengan yang Anda pilih, dan hasil yang sudah dirilis ikut berubah. Peserta yang belum mulai mendapat versi yang sudah diperbaiki. Nilai dari penilai tetap, tetapi jawaban yang nilainya tidak diizinkan versi itu dinilai lagi.",
     leavesEngineScore:

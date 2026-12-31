@@ -13,6 +13,7 @@ import {
 } from "../../../locales/part-strings.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { currentTime } from "../../../time/current.ts";
 import { shownEnd, shownMoment } from "../../../time/shown.ts";
 
 /** Whether `credential` is valid, and until or since when. */
@@ -28,7 +29,7 @@ export function credentialState(
   if (expires === null) {
     return strings.platformCredentials.valid;
   }
-  return Date.parse(expires) <= Date.now()
+  return Date.parse(expires) <= currentTime()
     ? strings.platformCredentials.expired(shownMoment(expires, language))
     : strings.platformCredentials.validUntil(shownEnd(expires, language));
 }

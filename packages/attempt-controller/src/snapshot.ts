@@ -212,8 +212,9 @@ export interface Snapshot {
    */
   readonly isHolding: boolean;
   /**
-   * Whether the device's store did not take one of those responses, which
-   * is then lost if the page closes before the kernel saves it.
+   * Whether the device's store did not take one of those responses, or has
+   * not within a second, which is then lost if the page closes before the
+   * kernel saves it.
    */
   readonly hasUnstored: boolean;
   /**

@@ -47,6 +47,7 @@ const SIMAK: Test = {
   candidate_needs: { parts: [], scores: [] },
   device_check: "none",
   shows_solutions: true,
+  draws_items: false,
 };
 
 /** The same, whose author lets no solution be shown. */

@@ -37,7 +37,8 @@ use crate::path::{Base, PackagePath};
 ///
 /// # Errors
 ///
-/// Returns why the text is not a document [`xml::parse`] reads.
+/// Returns why the text is not a document [`xml::parse`] reads, or that the
+/// value of an `href` to change is not where the attribute stands.
 pub fn name_moved_documents(
     text: &str,
     path: &PackagePath,

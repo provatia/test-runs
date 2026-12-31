@@ -64,12 +64,23 @@ function pointsOf({
 function answersOf(
   { chosen_labels, correct_labels, responses, correct_responses }: ItemOfResult,
   language: Language,
-): { readonly given?: string; readonly right?: string } {
+): {
+  readonly given?: string;
+  readonly right?: string;
+  /** Whether several options are right. */
+  readonly areSeveral?: boolean;
+} {
   if (correct_labels !== undefined) {
     const list = new Intl.ListFormat(language);
+    // An option without a letter is named by its words, which may be many.
+    const named = (labels: readonly string[]) =>
+      list.format(
+        labels.map((label) => (/\s/u.test(label) ? `“${label}”` : label)),
+      );
     return {
-      given: list.format(chosen_labels ?? []),
-      right: list.format(correct_labels),
+      given: named(chosen_labels ?? []),
+      right: named(correct_labels),
+      areSeveral: correct_labels.length > 1,
     };
   }
   // What was typed is read as it is; the identifiers of what was dragged or
@@ -100,13 +111,13 @@ function said(
   const { opened, correct, marks, maximum, number, not_rescored, outcomes } =
     item;
   const shown = new Intl.NumberFormat(language);
-  const { given, right } = answersOf(item, language);
+  const { given, right, areSeveral } = answersOf(item, language);
   const answer = item.annulled
     ? words.annulled
     : opened
       ? correct === undefined
         ? undefined
-        : words.answered(correct, given, right)
+        : words.answered(correct, given, right, areSeveral)
       : words.neverOpened;
   const points = pointsOf(item);
   const earned =

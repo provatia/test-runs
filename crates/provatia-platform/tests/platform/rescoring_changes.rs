@@ -71,7 +71,7 @@ impl Ranked {
     async fn score(&self, position: usize, score: Option<f64>) {
         sqlx::query(
             "UPDATE entry_attempts
-             SET numeric_outcomes = jsonb_build_object('SCORE', coalesce($2, 0)),
+             SET numeric_outcomes = jsonb_strip_nulls(jsonb_build_object('SCORE', $2)),
                  finalized_at = CASE WHEN $2 IS NOT NULL THEN now() END,
                  processing_stopped = $2 IS NULL
              WHERE entry_id = $1",
@@ -298,7 +298,10 @@ async fn a_rescoring_lists_each_score_and_rank_it_changed_from_the_greatest_gain
 async fn a_result_without_a_score_any_more_comes_first_and_one_marked_meanwhile_is_left_out() {
     let ranked = Ranked::with([4.0, 3.0, 3.0, 3.0]).await;
     ranked
-        .run("UPDATE entry_attempts SET finalized_at = NULL WHERE attempt_id LIKE '%003'")
+        .run(
+            "UPDATE entry_attempts SET finalized_at = NULL, numeric_outcomes = '{}'
+             WHERE attempt_id LIKE '%003'",
+        )
         .await;
     ranked.rank().await;
     ranked.ask(1).await;
@@ -322,6 +325,45 @@ async fn a_result_without_a_score_any_more_comes_first_and_one_marked_meanwhile_
         ],
         "a later rescoring gives the score back"
     );
+}
+
+/// platform/rescoring#Processing of another question stopped
+#[tokio::test]
+async fn a_score_that_rests_on_no_stopped_question_is_neither_gone_nor_new() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked.ask(1).await;
+    ranked
+        .run(
+            "UPDATE entry_attempts SET finalized_at = NULL, processing_stopped = true
+             WHERE attempt_id LIKE '%003'",
+        )
+        .await;
+
+    ranked.end().await;
+
+    let unranked = change("2027-0045", (Some(1.0), Some(1.0)), (Some(4), None));
+    assert_eq!(ranked.changes().await, [unranked]);
+    ranked.ask(2).await;
+    ranked.end().await;
+    assert_eq!(ranked.changes().await, [], "it stopped before as well");
+}
+
+/// platform/rescoring#Result that awaits its mark
+#[tokio::test]
+async fn a_result_that_awaited_a_mark_is_compared_by_the_scores_it_held() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked
+        .run("UPDATE entry_attempts SET finalized_at = NULL WHERE attempt_id LIKE '%001'")
+        .await;
+    ranked.rank().await;
+    ranked.ask(1).await;
+    ranked.score(1, Some(2.0)).await;
+
+    ranked.end().await;
+
+    let marked = change("2027-0043", (Some(3.0), Some(2.0)), (None, None));
+    let overtaken = change("2027-0045", (Some(1.0), Some(1.0)), (Some(3), Some(4)));
+    assert_eq!(ranked.changes().await, [marked, overtaken]);
 }
 
 /// platform/rescoring#Cancelled result

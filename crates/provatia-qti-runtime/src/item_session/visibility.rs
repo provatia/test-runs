@@ -198,7 +198,6 @@ impl<'s> Shown<'s> {
         shown
     }
 
-    /// The value of the variable `identifier`.
     pub(super) fn value(&self, identifier: &Identifier) -> Option<Cow<'_, VariableValue>> {
         self.starting
             .get(identifier)

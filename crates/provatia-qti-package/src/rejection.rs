@@ -125,10 +125,10 @@ pub enum PackageFailure {
         /// The limit, in bytes.
         limit_bytes: u64,
     },
-    /// The files expand beyond the limit on a package, with those that reading
-    /// the documents up to the file expands again, and reading stopped; or the
-    /// files of a package built, its manifest counted, are together larger
-    /// than that limit.
+    /// The files expand beyond the limit on a package, the section documents
+    /// counted again for each test up to the file that includes them, and
+    /// reading stopped; or the files of a package built, its manifest counted,
+    /// are together larger than that limit.
     #[error("the files expand beyond the limit of {limit_bytes} bytes for a package")]
     PackageTooLarge {
         /// The limit, in bytes.

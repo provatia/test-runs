@@ -248,7 +248,7 @@ struct Prepared {
 
 /// Whether the candidate of `attempt`, of `examination`, may keep or cancel its
 /// result now.
-fn is_open(examination: &Examination, attempt: &AdmittedAttempt) -> bool {
+pub(super) fn is_open(examination: &Examination, attempt: &AdmittedAttempt) -> bool {
     awaits_choice(examination, attempt) && !examination.held_back.is_some_and(HeldBack::passes)
 }
 

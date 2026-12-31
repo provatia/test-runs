@@ -302,7 +302,7 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
         (_, Some(refusal)) => {
             given.update_refusal(&mut transaction, &refusal).await?;
             if awaits {
-                super::update_let_go(&mut transaction, held.id).await?;
+                super::update_let_go(&mut transaction, &[held.id]).await?;
             }
             state = ResponseState::AwaitingFirst;
             let reopened = held.event(EventType::ResponseReopened, state);

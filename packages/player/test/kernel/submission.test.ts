@@ -84,12 +84,13 @@ test("an answer checked by the keyboard brings its explanation, told with the tr
   const explanation = "Venus follows the Sun as it sets.";
   await expect
     .poll(() => said(player))
-    .toBe(`${WORDS.checked} ${explanation} ${WORDS.last}`);
+    .toBe(`${WORDS.checked} ${explanation} ${WORDS.lastAgain}`);
   expect(textOf(player, ".qti-feedback-block")).toBe(explanation);
-  expect(left(player)).toBe(WORDS.last);
+  expect(left(player)).toBe(WORDS.lastAgain);
   expect(focusedElement()?.getAttribute("part")).toBe("check-answer");
   await choose(player, "ChoiceA");
   await expect.poll(() => said(player)).toBe("");
+  expect(left(player)).toBe(WORDS.last);
   // Sooner, it would pass for the second of a double press.
   await new Promise((passed) => {
     setTimeout(passed, DOUBLE_CLICK_MILLISECONDS);
@@ -125,7 +126,7 @@ test("an answer just checked is not checked again, and one being typed over it i
   const control = await whenShown(player, CHECK);
   await pressAt(player, CHECK);
   expect(control.getAttribute("aria-disabled")).toBe("true");
-  expect(left(player)).toBe(WORDS.last);
+  expect(left(player)).toBe(WORDS.lastAgain);
   expect(
     requests().filter(({ url }) => url.endsWith("/submission")),
   ).toHaveLength(1);

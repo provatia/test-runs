@@ -269,6 +269,140 @@ async fn a_marker_is_counted_the_responses_that_they_have_not_marked() {
     assert_eq!(progress(&citra).await, counts([0, 3, 1, 0, 0]));
 }
 
+/// Has the marks of `marker` give `points` each.
+async fn worth(instance: &Instance, marker: &str, points: f64) {
+    // A mark is given once a kernel, which this suite runs without, gives the item.
+    sqlx::query(
+        "UPDATE marks SET outcome_values = jsonb_build_object('SCORE',
+             jsonb_build_object('base', jsonb_build_object('float', $1)))
+         WHERE marked_by_id = $2",
+    )
+    .bind(points)
+    .bind(uuid_of(marker))
+    .execute(&instance.database.pool)
+    .await
+    .expect("the marks changed");
+}
+
+/// The staff member `marker` as the tables hold them.
+fn uuid_of(marker: &str) -> Uuid {
+    let id: StaffMemberId = marker.parse().expect("an identifier");
+    id.uuid()
+}
+
+/// Has `marker` have returned `responses`.
+async fn give_back(instance: &Instance, marker: &str, responses: &[ResponseToMarkId]) {
+    let responses: Vec<Uuid> = responses.iter().map(|response| response.uuid()).collect();
+    sqlx::query("UPDATE responses SET returned_by = $1 WHERE response_id = ANY($2)")
+        .bind([uuid_of(marker)])
+        .bind(responses)
+        .execute(&instance.database.pool)
+        .await
+        .expect("the responses returned");
+}
+
+/// An examination with an entry of `count` essays, the session of its
+/// administrator, and four markers, in order of identifier.
+async fn essays_to_compare(
+    count: usize,
+) -> (Instance, String, String, [String; 4], Vec<ResponseToMarkId>) {
+    let (instance, organization, examination, entered) = published_entries(KERNEL, 1).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let mut markers = Vec::new();
+    for marker in ["ani", "budi", "citra", "eka"] {
+        let marker = format!("{marker}@example.org");
+        instance
+            .staff_session(organization, &marker, &[Role::Marker])
+            .await;
+        markers.push(staff_member_id(&instance, &marker).await);
+    }
+    markers.sort();
+    let markers = markers.try_into().expect("four markers");
+    let responses = essays(&instance, entered[0].0, count, &vec!["settled"; count]).await;
+    let path = format!("/v1/examinations/{examination}/markers/comparison");
+    (instance, administrator, path, markers, responses)
+}
+
+/// platform/marking#Marker stricter than another
+#[tokio::test]
+async fn the_markers_of_an_item_are_compared_by_their_means_and_what_they_returned() {
+    let (instance, administrator, path, markers, responses) = essays_to_compare(48).await;
+    let [first, second, third, fourth] = &markers;
+    give_marks(&instance, first, &responses[..24]).await;
+    let of_one = instance.read(&path, &administrator).await;
+    give_marks(&instance, second, &responses[24..44]).await;
+    worth(&instance, second, 2.0).await;
+    // The last of these they have marked since.
+    give_back(&instance, second, &responses[..2]).await;
+    give_back(&instance, second, &responses[24..25]).await;
+    give_marks(&instance, third, &responses[44..46]).await;
+    worth(&instance, third, 5.0).await;
+    give_back(&instance, fourth, &responses[46..]).await;
+
+    let of_four = instance.read(&path, &administrator).await;
+
+    sqlx::query("UPDATE marks SET replaced_at = now() WHERE marked_by_id <> $1")
+        .bind(uuid_of(first))
+        .execute(&instance.database.pool)
+        .await
+        .expect("the marks replaced");
+    sqlx::query("UPDATE responses SET returned_by = '{}'")
+        .execute(&instance.database.pool)
+        .await
+        .expect("nothing returned");
+    let once_replaced = instance.read(&path, &administrator).await;
+    let nothing = json!({ "markers_of_each": 1, "items": [] });
+    assert_eq!((&of_one, &once_replaced), (&nothing, &nothing));
+    let row = |marker: &str, [marks, returned]: [u32; 2], means: Value| json!({ "marker": marker, "marks": marks, "decided": 0, "returned": returned, "means": means });
+    assert_eq!(
+        of_four,
+        json!({ "markers_of_each": 1, "items": [{
+            "item": "ESSAY",
+            "number": 3,
+            "title": "Red planet, essay",
+            "means": { "SCORE": 146.0 / 46.0 },
+            "markers": [
+                row(first, [24, 0], json!({ "SCORE": 4.0 })),
+                row(second, [20, 2], json!({ "SCORE": 2.0 })),
+                row(third, [2, 0], json!({})),
+                row(fourth, [0, 2], json!({})),
+            ],
+        }] })
+    );
+}
+
+/// platform/marking#Marks that decided between two
+#[tokio::test]
+async fn a_mark_that_decided_between_two_is_counted_apart_and_in_no_mean() {
+    let (instance, administrator, path, markers, responses) = essays_to_compare(21).await;
+    let [first, second, third, _] = &markers;
+    give_marks(&instance, first, &responses).await;
+    give_marks(&instance, second, &responses).await;
+    worth(&instance, second, 1.0).await;
+    sqlx::query("UPDATE marks SET adjudicated = true WHERE response_id = $1")
+        .bind(responses[0].uuid())
+        .execute(&instance.database.pool)
+        .await
+        .expect("the marks shown to who decides");
+    give_marks(&instance, third, &responses[..1]).await;
+
+    let read = instance.read(&path, &administrator).await;
+
+    let item = &read["items"][0];
+    assert_eq!(item["means"], json!({ "SCORE": 2.5 }));
+    let of = |marker: &str, marks: u32, decided: u32, means: Value| json!({ "marker": marker, "marks": marks, "decided": decided, "returned": 0, "means": means });
+    assert_eq!(
+        item["markers"],
+        json!([
+            of(first, 21, 0, json!({ "SCORE": 4.0 })),
+            of(second, 21, 0, json!({ "SCORE": 1.0 })),
+            of(third, 0, 1, json!({})),
+        ])
+    );
+}
+
 /// platform/marking#Marking half done
 #[tokio::test]
 async fn the_progress_of_an_item_counts_its_responses_by_where_they_stand() {

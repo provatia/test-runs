@@ -929,6 +929,7 @@ async fn an_author_reads_the_test_at_the_path_its_creation_names() {
         [
             "candidate_needs",
             "device_check",
+            "draws_items",
             "id",
             "outcomes",
             "parts",
@@ -979,6 +980,7 @@ async fn an_invigilator_lists_the_tests_with_their_outcomes_and_parts_and_no_ite
         [
             "candidate_needs",
             "device_check",
+            "draws_items",
             "id",
             "outcomes",
             "parts",

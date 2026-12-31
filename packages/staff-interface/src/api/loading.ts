@@ -10,6 +10,16 @@ import type { Read } from "./operation.ts";
 import { useRead } from "./reads.tsx";
 import type { Refusal } from "./refusal.tsx";
 
+/**
+ * How long something that is read again and again may go without an answer
+ * before what was read last is said to be out of date, in milliseconds: the
+ * answer is still awaited then. Chosen, not measured.
+ */
+const SILENT_AFTER_MILLISECONDS = 8_000;
+
+/** The refusal of what is not answered. */
+const NO_ANSWER: Refusal = { ok: false, status: 0, problem: undefined };
+
 /** How a screen needs what it reads. */
 export interface Need {
   /**
@@ -44,7 +54,10 @@ export interface Loaded<Value> {
   readonly reload: () => void;
   /** Reads it again, and resolves once that is answered. */
   readonly renew: () => Promise<void>;
-  /** Reads what failed again, which has not failed from then on. */
+  /**
+   * Reads what failed again, which has not failed from then on; of what is
+   * followed, `refusal` stays until an answer has come.
+   */
   readonly retry: () => void;
 }
 
@@ -76,6 +89,8 @@ export function useReading<Value>(
     /** Why a path was not read, until it is read again. */
     readonly refused?:
       { readonly path: string; readonly refusal: Refusal } | undefined;
+    /** Whether it is read again on request, with `refused` still said. */
+    readonly isAgain?: boolean;
   }>({});
   const refusal =
     read.refused?.path === path ? read.refused?.refusal : undefined;
@@ -97,6 +112,18 @@ export function useReading<Value>(
     }
     const reading = new AbortController();
     let callOff: (() => void) | undefined;
+    let isLate = false;
+    const silence =
+      followedAfter === undefined
+        ? undefined
+        : setTimeout(() => {
+            isLate = true;
+            setRead((earlier) =>
+              earlier.path === path && earlier.refused === undefined
+                ? { ...earlier, refused: { path, refusal: NO_ANSWER } }
+                : earlier,
+            );
+          }, SILENT_AFTER_MILLISECONDS);
     void reader(path, reading.signal, (partOver) => {
       if (!reading.signal.aborted) {
         setRead((earlier) =>
@@ -106,11 +133,24 @@ export function useReading<Value>(
         );
       }
     }).then((answer) => {
+      clearTimeout(silence);
       if (!reading.signal.aborted) {
         setRead((earlier) =>
           answer.ok
-            ? { value: answer.value, tag: answer.tag, path }
-            : { ...earlier, refused: { path, refusal: answer } },
+            ? {
+                value: answer.value,
+                tag: answer.tag,
+                path,
+                // Were each late answer to end it, what is said would change
+                // with each reading.
+                refused:
+                  isLate && earlier.path === path ? earlier.refused : undefined,
+              }
+            : {
+                ...earlier,
+                refused: { path, refusal: answer },
+                isAgain: false,
+              },
         );
         for (const resolve of awaited.current.splice(0)) {
           resolve();
@@ -122,18 +162,22 @@ export function useReading<Value>(
     });
     return () => {
       reading.abort();
+      clearTimeout(silence);
       callOff?.();
     };
   }, [path, reader, readings, followedAfter, reload]);
   const retry = useCallback(() => {
-    setRead((earlier) => ({ ...earlier, refused: undefined }));
+    setRead((earlier) =>
+      followedAfter !== undefined && earlier.path === path
+        ? { ...earlier, isAgain: true }
+        : { ...earlier, refused: undefined },
+    );
     reload();
-  }, [reload]);
+  }, [path, followedAfter, reload]);
   useRead(
     !isAside &&
       path !== undefined &&
-      read.path !== path &&
-      refusal === undefined,
+      (read.path === path ? read.isAgain === true : refusal === undefined),
     isAside ? undefined : refusal,
     retry,
   );

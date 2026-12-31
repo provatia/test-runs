@@ -202,9 +202,7 @@ export async function prepareTest(author: Page, title: string): Promise<void> {
       .getByRole("searchbox", { name: WORDS.content.titleContains })
       .fill(item);
     await expect(picker.getByRole("listitem")).toHaveCount(1);
-    await picker
-      .getByRole("button", { name: `${assembly.add} ${item}` })
-      .click();
+    await picker.getByRole("button", { name: assembly.addItem(item) }).click();
     await expect(
       author.getByText(assembly.added(item), { exact: true }),
     ).toBeAttached();

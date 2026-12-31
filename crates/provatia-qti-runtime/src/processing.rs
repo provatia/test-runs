@@ -17,7 +17,6 @@ use crate::item_session::LookupTable;
 pub(crate) enum Rule {
     /// `qti-response-condition` or `qti-outcome-condition`.
     Condition(Condition<Rule>),
-    /// `qti-set-outcome-value`.
     SetOutcomeValue {
         identifier: Identifier,
         expression: Expression,

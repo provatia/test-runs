@@ -5,7 +5,7 @@ import { css, html, nothing, type PropertyValues } from "lit";
 
 import { loadedUrl } from "../content/html-subset.js";
 import { PICTURE } from "../content/picture-styles.js";
-import { valuesOf } from "../content/response-values.js";
+import { responseOf, valuesOf } from "../content/response-values.js";
 import { UnloadableImageError } from "../errors.js";
 import { RenderingFailedEvent } from "../events.js";
 import { activates } from "./activation.js";
@@ -46,11 +46,12 @@ const ENCODED_TYPES: Readonly<Record<string, string>> = {
  * (INT-035). A line is drawn by dragging with a mouse, a pen, or a touch;
  * without dragging, each tap, or each press of the space bar or Enter at the
  * {@link KeyboardCursor}, adds a point to a line of straight segments, which
- * the control that ends the line, or Escape, ends. A drawing the response
- * recorded before, as when an attempt resumes, is shown on the
- * canvas, and further lines are drawn over it; a `RetrieveFileEvent` asks the
- * host for its bytes, and the interaction says meanwhile that the drawing is
- * loading, or that it could not be loaded. The canvas is drawn from the
+ * the control that ends the line, or Escape, ends. Another control takes back
+ * the last line, as one drawn by a finger that meant to scroll. A drawing the
+ * response recorded before, as when an attempt resumes, is shown on the canvas,
+ * and further lines are drawn over it; a `RetrieveFileEvent` asks the host for
+ * its bytes, and the interaction says meanwhile that the drawing is loading, or
+ * that it could not be loaded. The canvas is drawn from the
  * image's URL, an SVG `object` included, which a canvas draws without running
  * its scripts; an image that cannot be loaded, the canvas or a recorded
  * drawing, is reported with a `RenderingFailedEvent` carrying an
@@ -179,7 +180,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
         void this.#restore();
       }
     }
-    // The supports choose the variant of the theme, which colours the lines.
+    // The supports give the canvas its zoom, by which the lines are measured.
     this.#isStale ||= changed.has("supports");
   }
 
@@ -460,11 +461,38 @@ class ProvatiaDrawingInteraction extends InteractionElement {
     }
   }
 
+  /** Whether a line was drawn since the canvas showed the drawing held. */
+  get #hasLine(): boolean {
+    return this.#pointLine !== undefined || this.#lines.length > 0;
+  }
+
+  /**
+   * Takes back the line drawn last, and records the canvas without it, or no
+   * drawing where nothing is left of one.
+   */
+  #takeBackLine(): void {
+    if (!this.#mayDraw || !this.#hasLine) {
+      return;
+    }
+    if (this.#pointLine === undefined) {
+      this.#lines = this.#lines.slice(0, -1);
+    } else {
+      this.#pointLine = undefined;
+    }
+    if (this.#lines.length > 0 || this.#restored !== undefined) {
+      this.#delayed.cancel();
+      this.#record();
+    } else {
+      this.respond(responseOf([], "file", "single"));
+    }
+    this.tell(({ strings }) => strings.drawing.takenBack);
+  }
+
   /**
    * Follows a press of the pointer on the canvas: a drag ends the line of
    * points and draws a line through the points it passes, and a press that
    * does not move adds a point to the line of points; a read-only canvas
-   * draws nothing.
+   * draws nothing, nor the rest of a line begun before.
    */
   #press(event: PointerEvent): void {
     this.#cursor.press();
@@ -477,7 +505,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
     // point to the line of points, and a cancelled one draws nothing.
     const finish = (isDropped: boolean) => {
       if (line.length === 1) {
-        if (isDropped) {
+        if (isDropped && this.#mayDraw) {
           this.#addPoint(start);
         }
         return;
@@ -489,6 +517,7 @@ class ProvatiaDrawingInteraction extends InteractionElement {
         const point = this.#pointOf({ clientX: at.x, clientY: at.y });
         const last = line.at(-1);
         if (
+          this.#mayDraw &&
           point !== undefined &&
           (point.x !== last?.x || point.y !== last.y)
         ) {
@@ -599,6 +628,13 @@ class ProvatiaDrawingInteraction extends InteractionElement {
           @click=${() => this.#endLine()}
         >
           ${strings.endLine}
+        </button>
+        <button
+          class="provatia-button take-back"
+          aria-disabled=${this.#mayDraw && this.#hasLine ? nothing : "true"}
+          @click=${() => this.#takeBackLine()}
+        >
+          ${strings.takeBack}
         </button>
         <bdi role="status">
           ${this.#isAwaited ? strings.loading : nothing}

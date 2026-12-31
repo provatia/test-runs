@@ -482,8 +482,8 @@ GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 -- offers the choice: a cancelled one is not released. cancelled_values holds
 -- the values it was cancelled on, those of numeric_outcomes that are its scores
 -- and awaited nothing: where it holds others since, it may be kept after all.
--- numeric_outcomes holds the value of each test outcome of its result that is a number, or a
--- boolean as 1 or 0, by identifier, as of the result's revision
+-- numeric_outcomes holds the value of each test outcome of its result that awaits nothing and
+-- is a number, or a boolean as 1 or 0, by identifier, as of the result's revision
 -- result_revision, so that a rank is computed without the kernel. A release
 -- waits for the score of each test outcome of awaiting_outcomes, as of that
 -- revision, and for a rescoring where processing_stopped: the kernel stopped
