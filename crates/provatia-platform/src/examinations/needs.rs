@@ -85,9 +85,8 @@ pub(crate) struct ChosenPart {
     /// Its title, or those of its outermost sections where it declares none.
     title: String,
     /// The context variable, a list of identifiers, whose value names the
-    /// parts chosen, such as `CHOSEN_PARTS`. A candidate for whom it holds
-    /// none is presented the part, unless its condition also asks whether
-    /// there are any, since a condition that is NULL keeps nobody from a part.
+    /// parts chosen, such as `CHOSEN_PARTS`. A candidate for whom it has no
+    /// value is presented the parts that its default in the test names.
     variable: String,
 }
 

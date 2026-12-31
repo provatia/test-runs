@@ -84,7 +84,13 @@ impl From<RuntimeUnitKind> for TimedUnitKind {
 /// its item reference, in that order, where a maximum time applies, until
 /// the test ends.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Timers(Vec<UnitTimer>);
+pub(super) struct Timers {
+    units: Vec<UnitTimer>,
+    /// The time until the time limits of the test and of its test parts have
+    /// ended the attempt, as [`TestSession::latest_end`] has it; `None` where
+    /// they need not end it.
+    until_ended: Option<Timer>,
+}
 
 impl Timers {
     /// The timers of `session` of `content` at `at`. The timers of the
@@ -97,7 +103,10 @@ impl Timers {
         at: OffsetDateTime,
     ) -> Self {
         if session.state() == TestState::Closed {
-            return Self(Vec::new());
+            return Self {
+                units: Vec::new(),
+                until_ended: None,
+            };
         }
         let taking = session.state() == TestState::Interacting;
         // While a stage is awaited, the only maximum time that elapses is
@@ -110,7 +119,12 @@ impl Timers {
             .position(content)
             .and_then(|position| session.item_session(content, position.key))
             .is_some_and(|item| item.state() == ItemState::Interacting);
-        let timers = session
+        // The opening of a test part comes nearer while it is awaited.
+        let nears_end = taking || session.state() == TestState::AwaitingOpening;
+        let until_ended = session
+            .latest_end(content, now)
+            .map(|end| Timer::until(end, now, nears_end));
+        let units = session
             .timed_units(content, now)
             .into_iter()
             .filter_map(|unit| {
@@ -120,13 +134,7 @@ impl Timers {
                     RuntimeUnitKind::TestPart => part_running,
                     RuntimeUnitKind::Item => item_running,
                 };
-                let timer = if running {
-                    Timer::Running {
-                        elapses_at: after(now, left),
-                    }
-                } else {
-                    Timer::Stopped { remaining: left }
-                };
+                let timer = Timer::until(after(now, left), now, running);
                 let number = (unit.kind == RuntimeUnitKind::TestPart)
                     .then(|| part_number(content, &unit.identifier));
                 Some(UnitTimer {
@@ -139,13 +147,22 @@ impl Timers {
                 })
             })
             .collect();
-        Self(timers)
+        Self { units, until_ended }
+    }
+
+    /// Whether `ends_at` comes before the time limits of the test and of its
+    /// test parts can have ended the attempt, were it to run on from `now`
+    /// without a stop.
+    pub(super) fn outlast(&self, ends_at: OffsetDateTime, now: OffsetDateTime) -> bool {
+        let now = timestamp(now);
+        self.until_ended
+            .is_none_or(|timer| timestamp(ends_at).since(now) < timer.left_at(now))
     }
 
     /// The time left at `now` in each unit, those the candidate does not
     /// see included.
     pub(super) fn remaining_at(&self, now: OffsetDateTime) -> Vec<RemainingTime> {
-        self.0
+        self.units
             .iter()
             .map(|timer| timer.remaining_at(timestamp(now)))
             .collect()
@@ -155,7 +172,7 @@ impl Timers {
     /// out a section whose `visible` is false, and the title of an item, which
     /// may tell the answer.
     pub(super) fn shown_at(&self, now: OffsetDateTime) -> Vec<RemainingTime> {
-        self.0
+        self.units
             .iter()
             .filter(|timer| timer.visible)
             .map(|timer| {
@@ -173,7 +190,7 @@ impl Timers {
         let form = StoredTimers {
             version: FORM_VERSION,
             timers: self
-                .0
+                .units
                 .iter()
                 .map(|timer| StoredUnit {
                     kind: timer.kind,
@@ -181,14 +198,10 @@ impl Timers {
                     title: timer.title.clone(),
                     number: timer.number,
                     visible: timer.visible,
-                    timer: match timer.timer {
-                        Timer::Running { elapses_at } => StoredTimer::ElapsesAt(elapses_at),
-                        Timer::Stopped { remaining } => {
-                            StoredTimer::Remaining(milliseconds(remaining))
-                        }
-                    },
+                    timer: timer.timer.into(),
                 })
                 .collect(),
+            until_ended: self.until_ended.map(StoredTimer::from),
         };
         serde_json::to_value(form).expect("timers serialise")
     }
@@ -204,7 +217,7 @@ impl Timers {
         if form.version != FORM_VERSION {
             return Err(unusable());
         }
-        let timers = form
+        let units = form
             .timers
             .into_iter()
             .map(|stored| UnitTimer {
@@ -213,15 +226,13 @@ impl Timers {
                 title: stored.title,
                 number: stored.number,
                 visible: stored.visible,
-                timer: match stored.timer {
-                    StoredTimer::ElapsesAt(elapses_at) => Timer::Running { elapses_at },
-                    StoredTimer::Remaining(milliseconds) => Timer::Stopped {
-                        remaining: Duration::from_millis(milliseconds),
-                    },
-                },
+                timer: stored.timer.into(),
             })
             .collect();
-        Ok(Self(timers))
+        Ok(Self {
+            units,
+            until_ended: form.until_ended.map(Timer::from),
+        })
     }
 }
 
@@ -243,22 +254,18 @@ struct UnitTimer {
 impl UnitTimer {
     /// The time left in the unit at `now`, to the millisecond.
     fn remaining_at(&self, now: Timestamp) -> RemainingTime {
-        let (left, running) = match self.timer {
-            Timer::Running { elapses_at } => (elapses_at.since(now), true),
-            Timer::Stopped { remaining } => (remaining, false),
-        };
         RemainingTime {
             unit: self.kind,
             identifier: self.unit.clone(),
             title: self.title.clone(),
             number: self.number,
-            seconds: Duration::from_millis(milliseconds(left)).as_secs_f64(),
-            running,
+            seconds: Duration::from_millis(milliseconds(self.timer.left_at(now))).as_secs_f64(),
+            running: matches!(self.timer, Timer::Running { .. }),
         }
     }
 }
 
-/// The timer of one timed unit.
+/// The timer of one timed unit, or of the attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Timer {
     /// Running: the unit's maximum time elapses at this moment, which may
@@ -268,11 +275,35 @@ enum Timer {
     Stopped { remaining: Duration },
 }
 
+impl Timer {
+    /// The timer that elapses at `end`, as seen at `now`, or that has the time
+    /// until then left unless it is `running`.
+    fn until(end: Timestamp, now: Timestamp, running: bool) -> Self {
+        if running {
+            Self::Running { elapses_at: end }
+        } else {
+            Self::Stopped {
+                remaining: end.since(now),
+            }
+        }
+    }
+
+    /// The time left at `now`.
+    fn left_at(self, now: Timestamp) -> Duration {
+        match self {
+            Self::Running { elapses_at } => elapses_at.since(now),
+            Self::Stopped { remaining } => remaining,
+        }
+    }
+}
+
 /// The timers of an attempt as stored, in the order of their units.
 #[derive(Serialize, Deserialize)]
 struct StoredTimers {
     version: u32,
     timers: Vec<StoredUnit>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    until_ended: Option<StoredTimer>,
 }
 
 /// The timer of one unit as stored, with the unit's kind, identifier,
@@ -301,6 +332,26 @@ enum StoredTimer {
     /// Standing still, with this many milliseconds left.
     #[serde(rename = "remaining_milliseconds")]
     Remaining(u64),
+}
+
+impl From<Timer> for StoredTimer {
+    fn from(timer: Timer) -> Self {
+        match timer {
+            Timer::Running { elapses_at } => Self::ElapsesAt(elapses_at),
+            Timer::Stopped { remaining } => Self::Remaining(milliseconds(remaining)),
+        }
+    }
+}
+
+impl From<StoredTimer> for Timer {
+    fn from(stored: StoredTimer) -> Self {
+        match stored {
+            StoredTimer::ElapsesAt(elapses_at) => Self::Running { elapses_at },
+            StoredTimer::Remaining(milliseconds) => Self::Stopped {
+                remaining: Duration::from_millis(milliseconds),
+            },
+        }
+    }
 }
 
 /// The seconds from `now` until `end`, to the millisecond, 0 once `end`
@@ -332,9 +383,10 @@ mod tests {
     /// The timers of a test titled "The planets", running 20 minutes from `at`,
     /// of its second part, untitled, running 15 minutes, of its invisible
     /// section `hidden`, running 10 minutes, and of the reference `I1` to an
-    /// item titled "Red planet", stopped with 90.5 seconds left.
+    /// item titled "Red planet", stopped with 90.5 seconds left. The test's time
+    /// ends the attempt.
     fn planets(at: OffsetDateTime) -> Timers {
-        Timers(vec![
+        let units = vec![
             UnitTimer {
                 kind: TimedUnitKind::Test,
                 unit: Identifier::from_static("planets"),
@@ -375,7 +427,13 @@ mod tests {
                     remaining: Duration::from_millis(90_500),
                 },
             },
-        ])
+        ];
+        Timers {
+            units,
+            until_ended: Some(Timer::Running {
+                elapses_at: timestamp(at + time::Duration::minutes(20)),
+            }),
+        }
     }
 
     fn remaining(
@@ -441,7 +499,8 @@ mod tests {
                         "visible": true,
                         "remaining_milliseconds": 90_500
                     }
-                ]
+                ],
+                "until_ended": { "elapses_at_milliseconds": 1_767_604_800_000_i64 }
             })
         );
         assert_eq!(Timers::from_stored(stored).expect("the form reads"), timers);
@@ -484,6 +543,30 @@ mod tests {
             0.0,
             "an elapsed timer has no time left"
         );
+    }
+
+    /// kernel/candidate-session#End weeks after the time limits of the test parts
+    #[test]
+    fn timers_outlast_an_end_that_comes_before_they_end_the_attempt() {
+        let at = OffsetDateTime::from_unix_timestamp(1_767_603_600).expect("a time");
+        let minutes = |minutes| at + time::Duration::minutes(minutes);
+        let running = planets(at);
+        assert!(running.outlast(minutes(19), at));
+        assert!(!running.outlast(minutes(20), at));
+        assert!(!running.outlast(minutes(20), minutes(5)));
+        let stopped = Timers {
+            until_ended: Some(Timer::Stopped {
+                remaining: Duration::from_mins(20),
+            }),
+            ..planets(at)
+        };
+        assert!(!stopped.outlast(minutes(24), minutes(4)));
+        assert!(stopped.outlast(minutes(24), minutes(5)));
+        let unlimited = Timers {
+            until_ended: None,
+            ..planets(at)
+        };
+        assert!(unlimited.outlast(minutes(50_000), at));
     }
 
     #[test]

@@ -141,7 +141,7 @@ pub(crate) async fn change(
     let stored = if let Some((stimulus, version)) = earlier(&state, organization, &once).await? {
         read(&client, stimulus, Some(version)).await?
     } else {
-        let (_, place, _) = places::read(&client, stimulus, Some(version), Passage::read).await?;
+        let (place, _) = places::read_latest(&client, stimulus, version, Passage::read).await?;
         let target = Target::NextVersion(stimulus, place);
         let written = (Written::Passage(&passage), target);
         let (version, place) =

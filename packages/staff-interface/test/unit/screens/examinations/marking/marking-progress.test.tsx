@@ -120,7 +120,10 @@ test("an administrator alone sees the markers of a question beside each other, a
   );
   const { host, show } = showScreen(<Progress id="exm_1" readsExaminations />);
   await expect.poll(() => host.textContent).toContain(WORDS.allMarked(51));
-  expect(paths()).toEqual(["/v1/examinations/exm_1/marking-progress"]);
+  expect(paths()).toEqual([
+    "/v1/examinations/exm_1/marking-progress",
+    "/v1/examinations/exm_1/own-marks",
+  ]);
 
   show(<Progress id="exm_1" readsExaminations isAdministrator />);
   const rows = () =>

@@ -1,6 +1,8 @@
 //! Item references: the items of a test, each with what the test declares
 //! about it: variable mappings, weights, and template defaults.
 
+use std::collections::BTreeMap;
+
 use super::Controls;
 use crate::diagnostics::Location;
 use crate::element::element;
@@ -46,6 +48,19 @@ pub struct AssessmentItemRef {
 element!(AssessmentItemRef at location = "qti-assessment-item-ref" [
     identifier, required, fixed, class, href, category, ..extensions
 ] { controls, variable_mappings, weights, template_defaults });
+
+impl AssessmentItemRef {
+    /// The outcome variable of the item behind each name that a variable
+    /// mapping gives, by that name. Of two mappings to one name, the first
+    /// gives it (interpretation INT-160).
+    #[must_use]
+    pub fn mapped_outcomes(&self) -> BTreeMap<&Identifier, &Identifier> {
+        let mappings = self.variable_mappings.iter().rev();
+        mappings
+            .map(|mapping| (&mapping.target_identifier, &mapping.source_identifier))
+            .collect()
+    }
+}
 
 /// A `qti-variable-mapping`: an outcome variable of an item, known to the
 /// test's outcome processing by another name.

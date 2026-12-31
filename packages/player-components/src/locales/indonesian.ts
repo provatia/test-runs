@@ -46,7 +46,7 @@ export const INDONESIAN: Locale = {
       offlineUnstored:
         "Jaringan terputus, dan perangkat ini tidak bisa menyimpan jawaban terakhir Anda. Jangan tutup halaman ini sampai jawaban itu tersimpan.",
       offlineTimeUp:
-        "Waktu habis, dan jaringan terputus. Hanya jawaban yang tersimpan sebelum itu yang dihitung. Cari jaringan sekarang, atau lanjutkan dari perangkat lain: tesnya bisa berjalan terus tanpa halaman ini.",
+        "Menurut jam halaman ini waktu habis, dan jaringan terputus. Jawaban yang belum tersimpan saat itu hanya dihitung jika waktu Anda bertambah. Jangan pergi dulu: cari jaringan sekarang, atau lanjutkan dari perangkat lain. Tesnya bisa berjalan terus tanpa halaman ini.",
       offlineMove:
         "Jaringan terputus. Soalnya terbuka sendiri begitu jaringan kembali. Jawaban Anda disimpan di perangkat ini.",
       offlineEnd:
@@ -59,7 +59,7 @@ export const INDONESIAN: Locale = {
       unavailableUnstored:
         "Tes sedang sibuk sebentar, dan perangkat ini tidak bisa menyimpan jawaban terakhir Anda. Jangan tutup halaman ini sampai jawaban itu tersimpan.",
       unavailableTimeUp:
-        "Waktu habis, dan tes sedang sibuk. Hanya jawaban yang tersimpan sebelum itu yang dihitung. Jangan tutup halaman ini: prosesnya berlanjut sendiri.",
+        "Menurut jam halaman ini waktu habis, dan tes sedang sibuk. Jawaban yang belum tersimpan saat itu hanya dihitung jika waktu Anda bertambah. Jangan tutup halaman ini: prosesnya berlanjut sendiri.",
       tenantSuspended:
         "Layanan tes ini sedang dihentikan sementara, sedangkan batas waktu tetap berjalan. Jangan tutup halaman ini: jawaban Anda disimpan di perangkat ini, dan dikirim begitu layanannya kembali. Tanyakan kepada pemberi tes apa yang harus dilakukan.",
       tenantSuspendedUnstored:
@@ -188,6 +188,10 @@ export const INDONESIAN: Locale = {
     point: {
       label: "Titik",
       remove: "Hapus",
+      at: (x, width, y, height) =>
+        `${String(x)} dari ${String(width)} ke kanan, ${String(y)} dari ${String(height)} ke bawah.`,
+      placed: "Titik ditempatkan.",
+      removed: "Titik dihapus.",
       keys: "Tombol panah menggerakkan kursor, sepuluh langkah dengan Shift; Enter atau spasi menempatkan titik di kursor, atau menghapus titik di sana.",
     },
     upload: {

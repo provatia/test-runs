@@ -8,6 +8,7 @@
 import type {
   CohortScore,
   CohortScoring,
+  ComparedScore,
   Examination,
   ExaminationInFull,
   ReleaseCounts,
@@ -31,9 +32,11 @@ import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { Link } from "../../navigation/routing.tsx";
 import { shownAt } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
+import { LackingResult } from "../lacking-result.tsx";
 import { changesWhole, type Reach } from "./reach.ts";
 import { awaitsCohortScores } from "./results/scores-at-work.tsx";
 import { FOLLOWED_AFTER_MILLISECONDS } from "./stage.ts";
+import { howStandardised } from "./standardised.ts";
 
 /** Whether `each`, read from a file, can be shown as a cohort score. */
 function isScore(each: unknown): each is CohortScore {
@@ -250,6 +253,50 @@ function ScoresFile({
   );
 }
 
+/** The number of candidates below which a standardised score says little. */
+const FEW = 30;
+
+/**
+ * How many candidates the standardised scores of `scores` compare, if there are
+ * any, and how each is computed over those `compared`.
+ */
+function Compared({
+  scores,
+  compared,
+}: {
+  readonly scores: readonly CohortScore[];
+  readonly compared: readonly ComparedScore[];
+}): ReactNode {
+  const words = examinationsStrings.useStrings().results.cohort;
+  const language = useLanguage();
+  // A test part or section that nobody was given has no score to compare.
+  const held = compared.filter(({ candidates }) => candidates > 0);
+  if (held.length === 0) {
+    return null;
+  }
+  const counts = held.map(({ candidates }) => candidates);
+  const least = Math.min(...counts);
+  return (
+    <>
+      <p>
+        {words.compares(least, Math.max(...counts))}
+        {least < FEW ? ` ${words.comparesFew(FEW)}` : null}
+      </p>
+      <ul>
+        {held.map((one) => {
+          const score = scores.find(({ target }) => target === one.target);
+          return score === undefined ? null : (
+            <li key={one.target}>
+              <code>{one.target}</code>:{" "}
+              {howStandardised(score, one, words, language)}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
 /** The last computation of `examination`, and the control that asks again. */
 function LastComputation({
   examination,
@@ -266,9 +313,13 @@ function LastComputation({
   const language = useLanguage();
   const asking = useOperation();
   const say = useToast();
-  const scoring = examination.cohort_scoring ?? { computing: false };
+  const scoring: CohortScoring = examination.cohort_scoring ?? {
+    computing: false,
+    scales: [],
+  };
   const since = scoring.refused_since;
-  const refused = scoring.last_computation?.refusal ?? since;
+  const last = scoring.last_computation;
+  const refused = last?.refusal ?? since;
   const counts = useLoaded<ReleaseCounts>(
     mayAsk && examination.first_released_at !== undefined
       ? `/v1/examinations/${examination.id}/release`
@@ -291,14 +342,20 @@ function LastComputation({
     <section className="staff-section">
       <h2>{words.lastComputation}</h2>
       <p role="status">{computationOf(scoring, areaStrings, language)}</p>
+      {last === undefined ? null : (
+        <Compared
+          scores={examination.cohort_scores ?? []}
+          compared={last.compared}
+        />
+      )}
+      {last !== undefined && last.bounded > 0 ? (
+        <p>{words.bounded(last.bounded)}</p>
+      ) : null}
       {awaitsCohortScores(examination) ? <p>{words.awaited}</p> : null}
       {since === undefined ? null : (
         <p>{words.refusedSince(words.refusals[since.code])}</p>
       )}
-      {refused === undefined ||
-      refused.code === "no_completed_attempts" ? null : (
-        <p>{refused.code === "source_missing" ? words.give : words.mend}</p>
-      )}
+      {refused?.code === "source_missing" ? <p>{words.give}</p> : null}
       {refused?.attempt === undefined ? null : (
         <Link to={`/examinations/${examination.id}/results/${refused.attempt}`}>
           {words.itsResult}
@@ -329,7 +386,13 @@ function LastComputation({
           {words.awaitingMarks(marked?.attempts?.length ?? 0)}
         </Notice>
       ) : (
-        <RefusalNotice refusal={asking.refusal} />
+        <>
+          <RefusalNotice refusal={asking.refusal} />
+          <LackingResult
+            examination={examination.id}
+            refusal={asking.refusal}
+          />
+        </>
       )}
     </section>
   );

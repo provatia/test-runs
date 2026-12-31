@@ -6,6 +6,7 @@ use std::pin::pin;
 use std::time::Duration;
 
 use futures_util::future::join_all;
+use provatia_api::base32_decode;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tokio::time::timeout;
@@ -529,6 +530,7 @@ async fn a_png_uploaded_to_an_interaction_accepting_only_pdf_is_refused() {
 
 /// kernel/candidate-session#File of another attempt
 /// kernel/candidate-session#File retrieved by a reviewer
+/// kernel/candidate-session#Identifier of a file
 #[tokio::test]
 async fn a_file_is_retrieved_by_its_attempts_candidate_and_by_a_reviewer_only() {
     let attempt = uploading(None).await;
@@ -544,6 +546,9 @@ async fn a_file_is_retrieved_by_its_attempts_candidate_and_by_a_reviewer_only() 
         .as_str()
         .expect("the file has an identifier")
         .to_owned();
+    let written = file.strip_prefix("fil_").and_then(base32_decode);
+    let version = written.expect("a UUID").get_version_num();
+    assert_eq!(version, 4, "{file} tells when it was uploaded");
     let client = &attempt.tenant.client;
     let (other, other_token) = client
         .start_attempt(&attempt.delivery, &format!("{CANDIDATE}-other"))

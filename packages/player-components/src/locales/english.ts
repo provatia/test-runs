@@ -59,7 +59,7 @@ export const ENGLISH_STRINGS = {
     offlineUnstored:
       "You are offline, and this device could not keep your last answer. Leave this page open until it is saved.",
     offlineTimeUp:
-      "The time is up, and you are offline. Only the answers saved before then count. Find a network now, or go on from another device: the test may be going on without this page.",
+      "The time is up by this page's clock, and you are offline. Answers not saved by then count only if you get time back. Do not leave yet: find a network now, or go on from another device. The test may be going on without this page.",
     offlineMove:
       "You are offline. The question opens by itself when the network is back. Your answers are kept on this device.",
     offlineEnd:
@@ -73,7 +73,7 @@ export const ENGLISH_STRINGS = {
     unavailableUnstored:
       "The test is busy for a moment, and this device could not keep your last answer. Leave this page open until it is saved.",
     unavailableTimeUp:
-      "The time is up, and the test is busy. Only the answers saved before then count. Leave the page open: it goes on by itself.",
+      "The time is up by this page's clock, and the test is busy. Answers not saved by then count only if you get time back. Leave the page open: it goes on by itself.",
     /**
      * The operator has suspended the tenant, of which the candidate is told
      * no reason, but whom to ask.
@@ -261,6 +261,15 @@ export const ENGLISH_STRINGS = {
     /** Comes before the coordinates of a point. */
     label: "Point",
     remove: "Remove",
+    /**
+     * Said to a screen reader as the arrow keys move the cursor over an image
+     * `width` wide and `height` high.
+     */
+    at: (x: number, width: number, y: number, height: number) =>
+      `${String(x)} of ${String(width)} across, ${String(y)} of ${String(height)} down.`,
+    /** Said to a screen reader. */
+    placed: "Point placed.",
+    removed: "Point removed.",
     keys: "The arrow keys move the cursor, by ten with Shift; Enter or the space bar places a point at the cursor, or removes the point there.",
   },
   upload: {

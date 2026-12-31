@@ -191,8 +191,8 @@ pub(crate) async fn change(
     let changed = if let Some((item, version)) = earlier(&state, organization, &once).await? {
         stored(&client, read(&client, item, Some(version)).await?).await?
     } else {
-        let (_, place, before) = read(&client, item, Some(version)).await?;
-        question.common.passage = before.common.passage;
+        let (place, latest) = places::read_latest(&client, item, version, Question::read).await?;
+        question.common.passage = latest.common.passage;
         let (version, place) = storing::store(
             (&state, &client),
             &authenticated,

@@ -122,7 +122,7 @@ The kernel SHALL refuse to store a test whose adaptive section, inline or in a s
 - **THEN** the kernel refuses it, naming the document's file and the settings, and stores nothing
 
 ### Requirement: Content description
-The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the vendor-defined extensions it contains, the keys that no candidate can give and whether no response scores, and the companion materials it declares. For a test version it SHALL also return the QTI identifier and the title of each item it pins, and the item's outcomes that are scored externally.
+The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, a test's structure, its vendor-defined extensions, the keys that no candidate can give, whether no response scores, the entries of a mapping that no answer reaches, and the companion materials. For a test version it SHALL also return the QTI identifier and title of each item it pins, and the item's outcomes scored externally.
 
 #### Scenario: Client reads a test's score range
 - **WHEN** a client requests the description of a test version that declares a `SCORE` outcome with a maximum of 40
@@ -159,6 +159,10 @@ The kernel SHALL return, for any content version, the root and path that hold it
 #### Scenario: Client reads a key of more options than may be chosen
 - **WHEN** a client requests the description of an item of the options `A`, `B`, and `C`, of which a candidate may choose 2, whose correct response is all three
 - **THEN** the description says that nobody scores, and gives the number 2 and the line and column of the declaration
+
+#### Scenario: Client reads an entry that no answer reaches
+- **WHEN** a client reads the description of an item whose mapping gives 0.5 for `Mimas` in any case, and after it 1 for `Mimas` in its exact case
+- **THEN** the description gives the key `Mimas` for the response variable
 
 #### Scenario: Client reads a question's companion materials
 - **WHEN** a client requests the description of an item that declares a scientific calculator and the digital material "Orbital periods"
@@ -286,6 +290,25 @@ The list of content SHALL give each test who, other than processing, scores an o
 - **WHEN** a client lists a test that declares an outcome which a machine gives, and whose items processing scores
 - **THEN** the answer names a machine alone
 
+### Requirement: Pinned content with a later version
+The kernel SHALL return to a client holding `content:read`, in pages, each item, section, and stimulus that a version of a test pins in an earlier version than its latest: its kind, its title there, the version pinned, and the latest. The latest of a stimulus SHALL be the latest stored at the path of the version pinned, where the items that refer to it find it. It SHALL leave out one whose latest version is the same document in the same root.
+
+#### Scenario: Question, passage, and section revised after the test
+- **WHEN** a client revises an item, a section, and a stimulus that version 1 of a test pins, reads what of version 1 has a later version, stores version 2 of the test, and reads the same of it
+- **THEN** version 1 names the three, each at version 1 with 2 as the latest, and version 2 names nothing
+
+#### Scenario: Picture revised beneath the same document
+- **WHEN** a package is imported again in which only the picture that an item shows is another, and a client reads what of a test that pins version 1 of the item has a later version
+- **THEN** the item is named, with 2 as the latest version
+
+#### Scenario: Passage revised beside one of its questions
+- **WHEN** a package is imported that revises a stimulus and one of the two items about it, a client creates a test of both items, each in its latest version, and then stores a version of the stimulus in the root of that import
+- **THEN** nothing of the test is named before that version is stored, and the stimulus after it, at the version the revised item found
+
+#### Scenario: Same document stored again
+- **WHEN** a client stores the document of version 1 of an item at its path again, and reads what of a test that pins version 1 has a later version
+- **THEN** the item is not named
+
 ### Requirement: What refers to a content object
 The kernel SHALL return to a client holding `content:read` the latest version of each content object that refers to a version of a content object, with the version it refers to, in pages: the tests and sections that refer to an item or a section, and the items and tests that refer to a stimulus.
 
@@ -372,7 +395,7 @@ Since it serves the files that a stylesheet names (`specs/kernel/candidate-sessi
 - **THEN** the kernel refuses it with 422 and the code `invalid_content`
 
 ### Requirement: Content paths
-Every content document and asset SHALL have a path within a root, and the kernel SHALL refuse a request to create one that names no root or no path. A reference from a document to another document or an asset SHALL resolve by relative path within that root, to the latest version stored at that path, or to the version that is placed or unchanged there. A package import SHALL create one root holding the package's documents and assets at their paths in the package.
+Every content document and asset SHALL have a path within a root, and the kernel SHALL refuse a request to create one that names no root or no path. A reference from a document to another document or an asset SHALL resolve by relative path within that root, to the latest version stored at that path, to the one placed there, or to that of "Unchanged documents of a package". A package import SHALL create one root holding the package's documents and assets at their paths in the package.
 
 #### Scenario: Assets of an imported package
 - **WHEN** a package containing `items/q1.xml` and `images/a.png` is imported and the item refers to `../images/a.png`
@@ -436,7 +459,7 @@ Importing a content package SHALL store either every item, test, section, stimul
 - **THEN** the answer lists that item as of the version the first import stored, in the first import's root
 
 ### Requirement: Unchanged documents of a package
-An import SHALL store no version of a document that is byte for byte its object's latest version, at that version's path or below one more directory, and whose references find the same: files of the same bytes and media type, documents that are themselves unchanged, and, of a test, the versions its latest version pins. The path SHALL then hold the latest version, and the answer SHALL name the object in `unchanged`.
+An import SHALL store no version of a document that is byte for byte its object's latest version, at that version's path or below one more directory, and whose references find the same: files of the same bytes and media type, documents that are themselves unchanged, and, of a test, the versions its latest version pins. The path SHALL then hold what that version's path holds, until a version is stored at the path itself, and the answer SHALL name the object in `unchanged`.
 
 #### Scenario: Package imported twice
 - **WHEN** a client imports a package a second time
@@ -462,6 +485,22 @@ An import SHALL store no version of a document that is byte for byte its object'
 - **WHEN** a client stores a version of an item at the path at which an import found it unchanged
 - **THEN** the path holds the new version, and a test created then in that root pins it
 
+#### Scenario: Unchanged passage revised after the import
+- **WHEN** a package is imported twice more in which one of two questions about a stimulus is revised, a client stores two versions of the stimulus at its path in the first import's root, and a candidate takes a test created then in the last import's root
+- **THEN** the candidate sees the latest version of the stimulus with that question, and nothing that the test pins has a later version
+
+#### Scenario: Passage revised after a test was delivered
+- **WHEN** a client stores versions of a stimulus in the roots of both imports after a test of the second was delivered, and one candidate goes on with an attempt begun before while another begins
+- **THEN** both see the version of the stimulus that the test pins with each question
+
+#### Scenario: Package from before the revision of a passage
+- **WHEN** a client revises a stimulus that an import found unchanged, and imports that package again
+- **THEN** the stimulus and each question about it gain a version, a test created then in the last import's root shows the stimulus of the package, and `restored` names the stimulus with the version it was
+
+#### Scenario: Passage revised in the roots of both imports
+- **WHEN** a package is imported again in which one of two questions about a stimulus is revised, a client stores a version of the stimulus in the second import's root and then one in the first's, and a candidate takes a test created then in a new root in which both questions are placed
+- **THEN** the candidate sees the version stored in the second import's root with the question that import revised, and that in the first's with the other
+
 #### Scenario: Section of an import placed in a root
 - **WHEN** a client creates a root holding a section that an import revised, by itself or beside the item it refers to, which the import found unchanged
 - **THEN** the export of a test there that refers to the section holds the item once, with its pictures
@@ -469,6 +508,17 @@ An import SHALL store no version of a document that is byte for byte its object'
 #### Scenario: Changed question of an unchanged passage
 - **WHEN** a candidate takes a test of an import that stored a version of a question and found the stimulus that the question refers to unchanged
 - **THEN** the candidate sees the stimulus with the question
+
+### Requirement: One version at a path of a test
+The kernel SHALL refuse with 422 and the code `invalid_content` a test or a section document whose references, at any depth, lead to two versions at one path, as they do where a document that an import found unchanged finds another version in the root it was stored in, naming the path.
+
+#### Scenario: Path that leads to two versions
+- **WHEN** a package is imported again in which one of two questions about a stimulus is revised, a client stores a version of the stimulus in the second import's root, creates a test of both questions there, and creates it again once the unchanged question is stored at its path there too
+- **THEN** the kernel refuses the first, naming the path of the stimulus, and a candidate who takes the second sees that version with both questions
+
+#### Scenario: Section that leads to an earlier version of a question
+- **WHEN** an import finds a section and the item it refers to unchanged, a client stores a version of the item in that import's root, and creates a test there that refers to the section and to the item
+- **THEN** the kernel refuses the test, naming the path of the item
 
 ### Requirement: Files that a module may load
 An import SHALL take an item with a portable custom interaction, or a document that names a module or a web page, for unchanged only at the path of its latest version and where the package holds the same assets, each at the same path, as the root of that version, since such a file loads others by names that no document states.
@@ -682,6 +732,10 @@ An export SHALL take a version that an import found unchanged from that import's
 #### Scenario: Export of questions that share a passage
 - **WHEN** a client exports two items that refer to one stimulus, of which a later import stored one and found the other and the stimulus unchanged
 - **THEN** the package holds the stimulus once, and yields both items and the stimulus in an empty tenant
+
+#### Scenario: Export of a passage revised after an import found it unchanged
+- **WHEN** a client then stores a version of the stimulus, which shows a picture uploaded for it, and exports the item of the later import, and a test of both items created then
+- **THEN** each package holds the stimulus once, as revised, with its picture
 
 ### Requirement: Export that no package can hold
 The kernel SHALL refuse an export whose files break a rule of `specs/qti/content-packages` with 422 and the code `invalid_content`, naming each file and what is wrong with it.

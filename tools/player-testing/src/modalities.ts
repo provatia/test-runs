@@ -294,6 +294,28 @@ function presses(distance: number, forward: string, back: string): string {
   return `{Shift>}${`{${key}}`.repeat(Math.floor(steps / 10))}{/Shift}${`{${key}}`.repeat(steps % 10)}`;
 }
 
+/** The attribute by which Vitest finds an element before any other. */
+const TEST_ID = "data-testid";
+
+/**
+ * Clicks `element` with the pointer, marked for as long as that takes. Vitest
+ * hands Playwright a selector in place of the element, the words of its label
+ * where Vitest sees no other element with them. It does not see a name given
+ * by `ariaLabelledByElements`, which Playwright reads, so that the words may
+ * find two.
+ */
+async function click(
+  element: Element,
+  options?: Parameters<typeof userEvent.click>[1],
+): Promise<void> {
+  element.setAttribute(TEST_ID, "clicked");
+  try {
+    await userEvent.click(element, options);
+  } finally {
+    element.removeAttribute(TEST_ID);
+  }
+}
+
 /**
  * Clicks with the pointer, or touches with a finger, `element` at `at`, a
  * point of the viewport, and resolves once the browser has dispatched the
@@ -309,7 +331,7 @@ export async function tapAt(
 ): Promise<void> {
   if (modality === "pointer") {
     const box = element.getBoundingClientRect();
-    await userEvent.click(element, {
+    await click(element, {
       position: { x: at.x - box.left, y: at.y - box.top },
     });
     return;
@@ -585,7 +607,7 @@ export async function activate(
   }
   switch (modality) {
     case "pointer":
-      await userEvent.click(element, { force: true });
+      await click(element, { force: true });
       return;
     case "touch":
     case "tapping":
@@ -641,7 +663,7 @@ export async function typeInto(
 ): Promise<void> {
   switch (modality) {
     case "pointer":
-      await userEvent.click(field);
+      await click(field);
       break;
     case "touch":
     case "tapping":

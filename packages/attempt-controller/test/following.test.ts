@@ -136,6 +136,72 @@ test("an answer held as the connection returns 12 seconds before the time ends, 
   }
 });
 
+/** player/attempt-controller#Outage across the end of the time */
+test("an answer held as the time ran out by the page's clock is saved within 16 seconds of the kernel's return, in the time that it gives back", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.untilDeliveryEnd = 60;
+  const controller = await kernel.open(storeForEnvironment("given-back"));
+  try {
+    await pass(29_000);
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await pass(68_000);
+    expect(controller.snapshot.untilDeliveryEnd).toBe(0);
+    kernel.online = true;
+    for (let left = 31; left > 15; left -= 1) {
+      kernel.untilDeliveryEnd = left;
+      await pass(1000);
+    }
+    expect(controller.snapshot.saves).toEqual({ [RESPONSE]: "saved" });
+    expect(controller.snapshot.untilDeliveryEnd).toBeGreaterThanOrEqual(15);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Outage of 24 seconds */
+test("an end that an outage of 24 seconds put off is counted as the kernel has it", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.endsWaits = true;
+  kernel.untilDeliveryEnd = 90;
+  const controller = await kernel.open(storeForEnvironment("put-off"));
+  try {
+    // The waiting request on its way is answered, and the next is lost.
+    kernel.online = false;
+    kernel.untilDeliveryEnd = 35;
+    await pass(MAX_WAIT_SECONDS * 1000);
+    await pass(24_000);
+    expect(controller.snapshot.untilDeliveryEnd).toBe(11);
+    kernel.online = true;
+    for (let left = 35; left > 19; left -= 1) {
+      kernel.untilDeliveryEnd = left;
+      await pass(1000);
+    }
+    expect(controller.snapshot.untilDeliveryEnd).toBeGreaterThanOrEqual(19);
+    expect(controller.snapshot.untilDeliveryEnd).toBeLessThanOrEqual(20);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#End put off while the candidate reads */
+test("an end put off by 24 seconds is counted as the kernel has it once a wait elapses, though nothing else is sent", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.endsWaits = true;
+  kernel.untilDeliveryEnd = 300;
+  const controller = await kernel.open(storeForEnvironment("reads"));
+  try {
+    kernel.untilDeliveryEnd = 300 + 24 - MAX_WAIT_SECONDS;
+    await pass(MAX_WAIT_SECONDS * 1000);
+    expect(controller.snapshot.untilDeliveryEnd).toBe(269);
+  } finally {
+    controller.close();
+  }
+});
+
 /** player/attempt-controller#Connection back while nothing is sent */
 test("the connection is known to be back by the first request for the state that is answered, which does not wait", async () => {
   vi.useFakeTimers();

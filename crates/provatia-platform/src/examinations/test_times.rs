@@ -84,7 +84,7 @@ struct PartTime {
     /// The context variable whose value names it for a candidate; `None` for
     /// a part that everyone takes.
     chosen_by: Option<String>,
-    /// Whether a candidate for whom that names no part takes it.
+    /// Whether a candidate for whom that has no value takes it.
     presented_unchosen: bool,
 }
 
@@ -126,11 +126,9 @@ impl TestTimes {
             let Some(variable) = &part.chosen_by else {
                 return true;
             };
-            let mut chosen = terms.values.identifiers(variable).peekable();
-            if chosen.peek().is_none() {
-                part.presented_unchosen
-            } else {
-                chosen.any(|chosen| chosen == part.part)
+            match terms.values.identifiers(variable) {
+                Some(mut chosen) => chosen.any(|chosen| chosen == part.part),
+                None => part.presented_unchosen,
             }
         })
     }
@@ -141,6 +139,20 @@ impl TestTimes {
     /// part. `None` where nothing limits it.
     pub(crate) fn maximum(&self, terms: &TimeTerms) -> Option<Duration> {
         self.together(self.parts_of(terms), terms)
+    }
+
+    /// What is known of [`Self::maximum()`]: where parts without a maximum time
+    /// leave the whole without one, that of the other parts together. `None`
+    /// where nothing limits any, or `terms` leave one of these unlimited.
+    pub(crate) fn known_maximum(&self, terms: &TimeTerms) -> Option<Duration> {
+        let whole = self.maximum(terms);
+        if whole.is_some() || self.maximum.is_some() {
+            return whole;
+        }
+        let limited = self.parts_of(terms).filter(|part| part.maximum.is_some());
+        let mut limited = limited.peekable();
+        limited.peek()?;
+        self.together(limited, terms)
     }
 
     /// The longest that any attempt runs without additional time and breaks:
@@ -238,8 +250,8 @@ mod tests {
     }
 
     /// The times of a test of `maximum` seconds, of the parts `math`, of 60,
-    /// and `art`, of 40, which candidates choose, and `core`, of 30. Whoever
-    /// chooses nothing takes the first two where they are `presented_unchosen`.
+    /// and `art`, of 40, which candidates choose, and `core`, of 30. Whoever is
+    /// given no choice takes the first two where they are `presented_unchosen`.
     fn times(maximum: Option<u64>, presented_unchosen: bool) -> TestTimes {
         let part = |part: &str, seconds: u64| PartTime {
             part: part.to_owned(),
@@ -256,6 +268,7 @@ mod tests {
 
     /// platform/admission#Subjects that an entry or its examination names
     /// platform/admission#Candidate who chose nothing
+    /// platform/admission#Time beside a part without a limit
     #[test]
     fn an_attempt_lasts_as_long_as_the_parts_its_candidate_takes() {
         let seconds = |times: &TestTimes, chosen: Option<&[&str]>| {
@@ -268,8 +281,8 @@ mod tests {
             assert_eq!(seconds(&times, Some(&["art"])), Some(70));
             assert_eq!(seconds(&times, Some(&["art", "math"])), Some(130));
             let unchosen = if presented_unchosen { 130 } else { 30 };
-            assert_eq!(seconds(&times, Some(&[])), Some(unchosen));
             assert_eq!(seconds(&times, None), Some(unchosen));
+            assert_eq!(seconds(&times, Some(&[])), Some(30));
         }
         let of_all = times(None, false).maximum_of_all();
         assert_eq!(of_all, Some(Duration::from_secs(130)));
@@ -283,9 +296,25 @@ mod tests {
         let mut open = times(None, false);
         open.parts[0].maximum = None;
         assert_eq!(seconds(&open, Some(&["math"])), None);
+        let known = |test: &TestTimes, chosen: &[&str], time: &str| {
+            let time = test.known_maximum(&terms(Some(chosen), &[], time))?;
+            Some(time.as_secs())
+        };
+        let twice = additional("<time-multiplier>2</time-multiplier>");
+        let unlimited = additional("<unlimited/>");
+        assert_eq!(known(&open, &["math"], ""), Some(30));
+        assert_eq!(known(&open, &["math", "art"], &twice), Some(140));
+        assert_eq!(known(&open, &["math"], &unlimited), None);
+        assert_eq!(known(&open, &["art"], ""), Some(70), "each has a limit");
+        open.maximum = Some(Duration::from_secs(90));
+        assert_eq!(known(&open, &["math"], ""), Some(90), "the test has one");
+        let named = terms(Some(&["math"]), &[("core", 5)], &unlimited);
+        assert_eq!(open.known_maximum(&named), None, "the test has none now");
+        open.maximum = None;
         assert_eq!(seconds(&open, Some(&["art"])), Some(70));
         assert_eq!(open.maximum_of_all(), None);
         open.parts.pop();
+        assert_eq!(known(&open, &["math"], ""), None, "nothing has a limit");
         assert_eq!(seconds(&open, Some(&[])), Some(0));
         assert_eq!(shown_seconds(open.maximum(&terms(None, &[], ""))), None);
     }

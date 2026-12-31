@@ -232,6 +232,7 @@ fn a_typed_text_is_scored_by_its_letters() {
 /// platform/questions#Arabic mark of thousands
 /// platform/questions#Whole number beside one with decimals
 /// platform/questions#Zero beside a number with decimals
+/// platform/questions#Space after the sign
 #[test]
 fn a_typed_number_with_decimals_is_scored_by_its_value() {
     assert_scores(
@@ -311,6 +312,11 @@ fn a_typed_number_with_decimals_is_scored_by_its_value() {
             (text("−,00"), 2.0),
             (text("00."), 2.0),
             (text("–2,5"), 2.0),
+            (text("- 2,5"), 2.0),
+            (text(" −  2.50"), 2.0),
+            (text("- 0"), 2.0),
+            (text("+ 2,5"), 0.0),
+            (text("- - 2,5"), 0.0),
             (text("－０"), 2.0),
             (text("٠٫٠"), 2.0),
             (text("．"), 0.0),

@@ -246,6 +246,7 @@ test("a feedback block that holds an interaction stays in the question, and out 
 });
 
 /** player/shell#Question without a correct response in review */
+/** player/shell#Essay reviewed with its points */
 test("the review shows no correct answer of a question that has none, and shows its score and its explanation", async () => {
   const element = await placeReview(
     reviewOf([
@@ -258,14 +259,15 @@ test("the review shows no correct answer of a question that has none, and shows 
         responses: { [RESPONSE]: { base: { identifier: "ChoiceA" } } },
         correct_responses: { [RESPONSE]: { base: null } },
         outcomes: { SCORE: { base: { float: 4 } } },
+        maximum_score: 6,
       },
     ]),
   );
   expect(headingsOf(element)).toEqual(["Your answer", "Explanation"]);
   expect(itemsOf(element)).toHaveLength(2);
-  expect(
-    element.shadowRoot?.querySelector('[part="score"]')?.textContent,
-  ).toContain("Score: 4");
+  expect(element.shadowRoot?.querySelector('[part="score"]')?.textContent).toBe(
+    "Score: 4 of 6",
+  );
 });
 
 /** player/shell#Annulled question reviewed */

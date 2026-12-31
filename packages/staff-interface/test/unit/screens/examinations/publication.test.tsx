@@ -1,6 +1,7 @@
 import type { ExaminationInFull } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
+import { useLoaded } from "../../../../src/api/loading.ts";
 import { ENGLISH as ENGLISH_EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { INDONESIAN as EXAMINATIONS } from "../../../../src/locales/examinations/indonesian.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
@@ -15,9 +16,10 @@ import {
   press,
   refused,
   settle,
+  shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { AFTERNOON, DRAFT } from "./support.ts";
+import { AFTERNOON, DRAFT, READ_ONCE } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -44,7 +46,11 @@ test.for([
     );
     const { host } = showScreen(
       <LocaleContext value={{ language: "id", strings: INDONESIAN }}>
-        <Publication examination={examination} onPublished={() => undefined} />
+        <Publication
+          examination={examination}
+          read={READ_ONCE}
+          onPublished={() => undefined}
+        />
       </LocaleContext>,
     );
     press(buttonOf(host, WORDS.publish(30)));
@@ -62,6 +68,7 @@ test("a publication that is confirmed and takes long is said to be under way unt
   const { host } = showScreen(
     <Publication
       examination={{ ...AFTERNOON, candidates_read: "score" }}
+      read={READ_ONCE}
       onPublished={onPublished}
     />,
   );
@@ -75,4 +82,57 @@ test("a publication that is confirmed and takes long is said to be under way unt
   resolve({});
   await expect.poll(() => onPublished.mock.calls.length).toBe(1);
   expect(said()).toBe("");
+});
+
+/** platform/staff-interface/actions#Draft changed while its publication is asked about */
+test("a draft that a colleague changes while its publication is asked about is not published as another, and asked about again", async () => {
+  const words = ENGLISH_EXAMINATIONS.examinations;
+  const path = `/v1/examinations/${AFTERNOON.id}`;
+  const kept = { ...AFTERNOON, candidates_read: "score" as const, changes: 1 };
+  const onPublished = vi.fn();
+  answerRequests((asked, _, headers) => {
+    const tag = `"${String(kept.changes)}"`;
+    if (asked === path) {
+      return Response.json(kept, { headers: { ETag: tag } });
+    }
+    return headers.get("if-match") === tag
+      ? kept
+      : refused(412, "precondition_failed");
+  });
+  function Draft() {
+    const { value, tag, renew } = useLoaded<ExaminationInFull>(path, {
+      followedAfter: 20,
+    });
+    return value === undefined ? null : (
+      <Publication
+        examination={value}
+        read={{ value, tag, renew }}
+        onPublished={onPublished}
+      />
+    );
+  }
+  const { host } = showScreen(<Draft />);
+  /** What the dialog asks once the button that names `entries` is pressed. */
+  const asked = async (entries: number) => {
+    press(await shownButton(host, words.publish(entries)));
+    await drawn();
+    settle();
+    return document.querySelector("dialog") ?? host;
+  };
+
+  const dialog = await asked(30);
+  Object.assign(kept, { title: "Another", entries: 31, changes: 2 });
+  await shownButton(host, words.publish(31));
+  expect(dialog.textContent).toContain(words.publishTitle(AFTERNOON.title));
+  press(buttonOf(dialog, words.publish(30)));
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ENGLISH.problems.examination_changed);
+  expect(onPublished).not.toHaveBeenCalled();
+
+  const again = await asked(31);
+  expect(again.textContent).toContain(words.publishTitle("Another"));
+  press(buttonOf(again, words.publish(31)));
+  await expect.poll(() => onPublished.mock.calls.length).toBe(1);
 });

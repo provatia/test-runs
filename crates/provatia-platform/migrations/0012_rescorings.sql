@@ -5,18 +5,19 @@
 -- Each version the kernel is asked to rescore an examination's delivery with,
 -- from before it is asked, with who asks: of an item, or of the examination's
 -- test, as the prefix of content_id says; or the item it is asked to annul,
--- with a reason in place of a version. One whose acceptance is known, which its
--- audit record says, has a number: how many rescorings of the delivery the
--- kernel had accepted by then. It goes on until examinations.rescorings_ended
--- is as great, and is kept as long as its examination, so that a rescoring the
--- delivery lists and none of them accounts for is one whose answer was lost.
+-- without a version. One whose acceptance is known, which its audit record
+-- says, has a number: how many rescorings of the delivery the kernel had
+-- accepted by then. It goes on until examinations.rescorings_ended is as great,
+-- and is kept as long as its examination: a rescoring the delivery lists and
+-- none of them accounts for is one whose answer was lost, and each result says
+-- who had it scored anew, and why.
 CREATE TABLE rescorings (
     organization_id uuid        NOT NULL,
     rescoring_id    uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
     content_id      text        NOT NULL,
     version         integer     CHECK (version > 0),
-    reason          text        CHECK (char_length(reason) BETWEEN 1 AND 500),
+    reason          text        NOT NULL CHECK (char_length(reason) BETWEEN 1 AND 500),
     actor           text        NOT NULL CHECK (actor IN ('staff_member', 'platform_credential')),
     actor_id        uuid        NOT NULL,
     kernel_key      text        NOT NULL,
@@ -24,7 +25,6 @@ CREATE TABLE rescorings (
     number          integer     CHECK (number > 0),
     PRIMARY KEY (organization_id, rescoring_id),
     UNIQUE (organization_id, kernel_key),
-    CHECK (num_nonnulls(version, reason) = 1),
     FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE
 );
 
@@ -33,7 +33,7 @@ CREATE INDEX rescorings_of_examination ON rescorings (organization_id, examinati
 -- Whoever releases the results of an examination, or publishes one, is told
 -- which of its questions are annulled in another.
 CREATE INDEX rescorings_annulled ON rescorings (organization_id, content_id, examination_id)
-    WHERE reason IS NOT NULL AND number IS NOT NULL;
+    WHERE version IS NULL AND number IS NOT NULL;
 
 CALL provatia_isolate('rescorings');
 
@@ -69,16 +69,19 @@ GRANT SELECT, INSERT, DELETE,
     TO provatia_platform_organization;
 
 -- What a result held before the rescorings that have not ended: its numeric
--- outcomes, as entry_attempts keeps them, whether it awaited a mark, and the
--- rank of its entry, where the entry was ranked by it. No key leads from here,
--- or from rescoring_changes, to an entry, as none does from entry_ranks.
+-- outcomes, as entry_attempts keeps them, without a cohort score that was due;
+-- awaited_score, whether it awaited one that a rescoring does not give, as by a
+-- mark; counted, whether what the kernel held of it counted; and the rank of
+-- its entry, where the entry was ranked by it. No key leads from here, or from
+-- rescoring_changes, to an entry, as none does from entry_ranks.
 CREATE TABLE results_before_rescoring (
     organization_id  uuid    NOT NULL,
     examination_id   uuid    NOT NULL,
     attempt_id       text    NOT NULL,
     entry_id         uuid    NOT NULL,
     numeric_outcomes jsonb   CHECK (jsonb_typeof(numeric_outcomes) = 'object'),
-    awaited_mark     boolean NOT NULL,
+    awaited_score    boolean NOT NULL,
+    counted          boolean NOT NULL,
     rank             integer CHECK (rank >= 1),
     PRIMARY KEY (organization_id, examination_id, attempt_id),
     FOREIGN KEY (organization_id, examination_id) REFERENCES rescoring_comparisons ON DELETE CASCADE
@@ -91,9 +94,9 @@ CALL provatia_isolate('results_before_rescoring');
 GRANT SELECT, INSERT, DELETE ON results_before_rescoring TO provatia_platform_organization;
 
 -- Each result whose score, or by which the rank of its entry, the last
--- rescoring that ended changed, from the greatest gain of a rank to the
--- greatest loss: the numeric outcomes compared, and the rank, before and
--- after, NULL where it had none.
+-- rescoring that ended changed, first those without a rank before or after, and
+-- then from the greatest rise in rank to the greatest fall: the numeric
+-- outcomes compared, and the rank, before and after, NULL where it had none.
 CREATE TABLE rescoring_changes (
     organization_id uuid    NOT NULL,
     examination_id  uuid    NOT NULL,

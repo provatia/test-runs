@@ -782,8 +782,7 @@ impl<P: Following> AttemptSession<P> {
 
     /// The attempt as the candidate follows it, as of the request.
     pub(super) fn status(&self) -> AttemptStatus {
-        let remaining_times = Timers::of(&self.session, &self.record.content, self.record.now)
-            .shown_at(self.record.now);
+        let timers = Timers::of(&self.session, &self.record.content, self.record.now);
         AttemptStatus::new(
             self.record.id,
             (
@@ -792,7 +791,7 @@ impl<P: Following> AttemptSession<P> {
                 self.record.stored_state.awaiting_stage,
             ),
             (self.position().as_ref(), self.record.position_change),
-            (remaining_times, self.record.time_warning_minutes),
+            (&timers, self.record.time_warning_minutes),
             (
                 self.record.stored_state.awaiting_test_part.clone(),
                 self.record.test_parts_closed_before_start.clone(),

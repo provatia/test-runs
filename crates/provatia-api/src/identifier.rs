@@ -1,11 +1,12 @@
 //! Identifiers of resources: a UUID written as `<prefix>_<base32>`, a UUIDv7
-//! where [`Id::generate`] made it. The prefix names the type, and an identifier
-//! of one type is never accepted for another.
+//! where [`Id::generate`] made it, and a random one, of version 4, where
+//! [`Id::random`] did. The prefix names the type, and an identifier of one
+//! type is never accepted for another.
 //!
 //! The base32 is Crockford's alphabet in lower case, 26 characters for 128
-//! bits, which keeps the UUID's order, so the identifiers one process generates
-//! sort in the order it made them. Across instances, whose clocks differ,
-//! they sort by each instance's clock.
+//! bits, which keeps the UUID's order, so the UUIDv7 identifiers one process
+//! generates sort in the order it made them. Across instances, whose clocks
+//! differ, they sort by each instance's clock.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -69,6 +70,13 @@ impl<R: Resource> Id<R> {
     #[must_use]
     pub fn generate() -> Self {
         Self::from(Uuid::now_v7())
+    }
+
+    /// A new random identifier, for a resource whose readers are not to learn
+    /// when it was made. It has no place in the order of the others.
+    #[must_use]
+    pub fn random() -> Self {
+        Self::from(Uuid::new_v4())
     }
 
     /// The UUID, as stored in the database.

@@ -379,9 +379,7 @@ class ProvatiaMatchInteraction extends InteractionElement {
                       aria-checked=${role ? String(isMatched) : nothing}
                       aria-pressed=${role ? nothing : String(isMatched)}
                       aria-disabled=${
-                        isRefused || (this.readOnly && !isOneOf)
-                          ? "true"
-                          : nothing
+                        isRefused || this.readOnly ? "true" : nothing
                       }
                       tabindex=${
                         isOneOf && column !== Math.max(matched, 0)

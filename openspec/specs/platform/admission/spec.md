@@ -127,11 +127,15 @@ A room of an examination MAY state an `opens_at` and a `closes_at`, both or neit
 - **THEN** it is refused with `attempt_limit_reached`
 
 ### Requirement: What an attempt allows
-The entry SHALL also read, for its candidate, its room, until when it may start an attempt, when every attempt ends, the times of its test parts, how many attempts it has made and may make, and which of them a rank counts; and, where the kernel describes the test within 1 second, the maximum time with the candidate's additional time, and the number of questions where every attempt has as many.
+The entry SHALL also read, for its candidate, its room, until when it may start an attempt, when every attempt ends, the times of its test parts, how many attempts it has made and may make, and which of them a rank counts; and, where the kernel describes the test within 1 second, the maximum time with the candidate's additional time, or, where a test part without one leaves the whole without a limit, that of the other parts together, and the number of questions where every attempt has as many.
 
 #### Scenario: Time of a candidate with additional time
 - **WHEN** a candidate whose entry adds 1,500 seconds to a test of 50 minutes and 2 questions enters the access code
 - **THEN** the answer reads 4,500 seconds and 2 questions
+
+#### Scenario: Time beside a part without a limit
+- **WHEN** a test has parts of 60 and 40 minutes and one without a time limit, and a candidate with twice the time enters the access code
+- **THEN** the answer reads no maximum time, and 200 minutes for the parts that have one
 
 #### Scenario: Questions that attempts are given as many of
 - **WHEN** a test shuffles one section of 11 questions, and draws one of two items of a question each in another
@@ -143,10 +147,10 @@ The entry SHALL also read, for its candidate, its room, until when it may start 
 
 #### Scenario: Kernel that does not describe the test
 - **WHEN** a candidate enters an access code while the kernel does not answer
-- **THEN** the entry waits, and reads until when it may start, and neither a time nor a number of questions
+- **THEN** the entry waits, and reads until when it may start, that the test is not described, and neither a time nor a number of questions
 
 ### Requirement: What a wrong answer costs
-Where a wrong answer to a question of its attempt takes points away, or may (`specs/qti/content-inspection` "Wrong answers that cost points"), by the version whose scoring gives the results, and the kernel describes the test within 1 second, an entry SHALL read so, for its candidate, and whether each such question shows that no answer takes none.
+Where a wrong answer in its attempt, or a question left unanswered, takes points away, or may (`specs/qti/content-inspection` "Wrong answers that cost points"), by the rules of the question or of the test, an entry SHALL read, for its candidate, what each of the two takes: points, nothing, or that it is not shown. It SHALL read so where the kernel describes the test within 1 second.
 
 #### Scenario: Points taken everywhere
 - **WHEN** each question of a test takes a point for a wrong answer
@@ -154,10 +158,29 @@ Where a wrong answer to a question of its attempt takes points away, or may (`sp
 
 #### Scenario: Points that may be taken in another section
 - **WHEN** a part has the sections "Words", whose question takes a point for a wrong answer, and "Passages", whose question subtracts one by a rule that is not read
-- **THEN** the entry reads that a wrong answer takes points away, and names no section
+- **THEN** the entry reads that it is not shown what a wrong answer takes, and names no section
+
+#### Scenario: Points that the test itself takes
+- **WHEN** a test gives the sum of its scores less a quarter of the number of wrong answers, and an attempt opens its two questions and leaves both unanswered
+- **THEN** the entry read, without a place, that a wrong answer may take points away, and that a question left unanswered does, and the attempt has -0.5
+
+#### Scenario: Points taken for no answer alone
+- **WHEN** a question of a test takes a point where it is left unanswered, and none for a wrong answer
+- **THEN** the entry reads that a question left unanswered takes points away, and that a wrong answer takes nothing
+
+### Requirement: Cost by the version that gives the results
+An entry SHALL read these costs by the version of the test whose scoring gives the results, with the questions that this version holds. What a rescoring by a corrected question alone changes of them, it SHALL NOT read.
+
+#### Scenario: Cost corrected before another candidate enters
+- **WHEN** a version of a test is stored that takes a quarter of a point for each wrong answer, which the version offered does not, the examination is rescored by it, and another candidate enters
+- **THEN** their entry reads that a wrong answer may take points away
 
 ### Requirement: Where a wrong answer costs points
-Where every such question shows its cost, and others of the attempt take no points, that entry SHALL name each test part whose questions all take them, and the sections of others with such a question: each by the outermost section around it that candidates see, or the part where they see none, and by the title that this has. Where candidates see no title of one, it SHALL name none.
+Where every question with such a cost shows it, and others of the attempt take no points, that entry SHALL name each test part whose questions all take them for a wrong answer, and the sections of others with such a question: each by the outermost section around it that candidates see, or the part where they see none, and by the title that this has, with that of its part where another section has the same. Where no title that candidates see tells one from the others, it SHALL name none.
+
+#### Scenario: Sections of one title in two parts
+- **WHEN** the parts "Mathematics" and "Physics" each have the sections "Choices" and "Essays", and a wrong answer takes a point in "Choices" of "Mathematics" alone
+- **THEN** the entry reads "Choices (Mathematics)"
 
 #### Scenario: Points taken in two of three parts
 - **WHEN** a test of the parts "Verbal" and "Logic", whose questions take a point for a wrong answer and none for no answer, and "English", whose questions take none, is entered
@@ -176,15 +199,15 @@ Where every such question shows its cost, and others of the attempt take no poin
 - **THEN** the entry reads "Verbal"
 
 ### Requirement: Test parts that a candidate takes
-The time and the times of test parts that an entry reads SHALL be those of the parts its attempt is presented: of the parts that a context variable chooses (`specs/qti/content-inspection` "Parts a candidate chooses"), those that the value in force for the entry names (`specs/platform/entries` "Context of an entry"), or, where it names none, those that the kernel presents to an attempt without a choice.
+The time and the times of test parts that an entry reads SHALL be those of the parts its attempt is presented: of the parts that a context variable chooses (`specs/qti/content-inspection` "Parts a candidate chooses"), those that the value in force for the entry names (`specs/platform/entries` "Context of an entry"), or, where the variable has no value for it, those that its default in the test names.
 
 #### Scenario: Subjects that an entry or its examination names
 - **WHEN** a test has the parts `physics`, of 60 minutes, and `biology`, of 40, which candidates choose, and `core`, of 30, each at its hours; its examination names `biology`, and one entry `physics`
 - **THEN** the candidate of that entry reads 90 minutes and the hours of `physics` and `core`, and any other 70 minutes and the hours of `biology` and `core`
 
 #### Scenario: Candidate who chose nothing
-- **WHEN** neither names a part, and the pre-conditions of the two first ask whether the variable holds a value
-- **THEN** the candidate reads 30 minutes, and 130 where they do not ask
+- **WHEN** neither gives the variable a value, and it has no default in the test
+- **THEN** the candidate reads 30 minutes, 130 where its default names `physics` and `biology`, and 30 beside that default where the entry's value names no part
 
 ### Requirement: Longest attempt that staff read
 The longest that an attempt runs, which an examination gives staff without additional time, SHALL be that of the entry whose test parts last longest, and before it has entries, that of an entry without values of its own.
@@ -227,7 +250,7 @@ An entry token SHALL authorise only, for the entry it was issued for, reading th
 - **THEN** the assessment platform refuses the request as unauthenticated
 
 ### Requirement: Waiting for admission
-The assessment platform SHALL answer a request for an entry's state at once unless it asks to wait, and SHALL then answer when the entry's state changes, when its examination is closed and no attempt of the entry is open, or when the requested wait elapses. It SHALL refuse a wait longer than 55 seconds.
+The assessment platform SHALL answer a request for an entry's state at once unless it asks to wait, and SHALL then answer when the entry's state changes, when its examination is closed and no attempt of the entry is open, when the kernel has described the test that the request says was not described, or when the requested wait elapses. It SHALL refuse a wait longer than 55 seconds.
 
 #### Scenario: Admission during the wait
 - **WHEN** a candidate's request waits 55 seconds for the state of a waiting entry and an invigilator admits the entry 10 seconds later
@@ -240,6 +263,10 @@ The assessment platform SHALL answer a request for an entry's state at once unle
 #### Scenario: Close before the end of the attempt is learnt
 - **WHEN** a candidate's request waits for the state of an admitted entry whose attempt the close of the examination terminates, and the assessment platform records the close 2 seconds before it learns of the completion
 - **THEN** the request returns once it has learnt of it, reporting the entry as `completed` and how the attempt ended
+
+#### Scenario: Test described while a candidate waits
+- **WHEN** a candidate has entered while the kernel did not describe the test, and their request waits 55 seconds as the kernel describes it
+- **THEN** the request returns within some seconds, with what an attempt allows
 
 #### Scenario: Wait longer than allowed
 - **WHEN** a candidate requests the entry's state with a wait of 56 seconds

@@ -136,6 +136,9 @@ function CutFields({
           {eligible.length === 0 && cut.eligible === "" ? null : (
             <Select<string>
               label={words.cutEligible}
+              {...(cut.eligible === ""
+                ? { description: words.cutOfAnyResult }
+                : {})}
               value={cut.eligible}
               options={[
                 { value: "", label: words.anyResult },

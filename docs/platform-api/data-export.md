@@ -29,8 +29,8 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 | `audit_records` | Who changed their record, and when |
 | `examinations` | Each examination they were entered in: |
 | `entry` | their room, their time, the parts they chose, and their scores from elsewhere |
-| `record` | what happened: admissions, incidents, interventions, withdrawals with their reasons, and when each answer was saved |
-| `rank`, `rank_before_rescoring`, `score_reports`, `attempts` | the rank, the one before the last rescoring where that changed it, the reports, and the result of each completed attempt, with each answer, comment, score, mark, and correction, and without the right answers |
+| `record` | what happened: admissions, scores from elsewhere, incidents, interventions, withdrawals with their reasons, and when each answer was saved |
+| `rank`, `rank_before_rescoring`, `score_reports`, `attempts` | the rank, with whether it is final, the one before the last rescoring where that changed it, the reports, and the result of each completed attempt, with each answer, comment, score, mark, and correction, and without the right answers |
 
 Beside it stand their [photo](../staff-guide.md#candidates), `photo.jpg`, where one is held, and each file they uploaded, as `<attempt>-<file>` with the extension of the name they gave it, such as `.docx`. Read the archive before you hand it over: the comments of markers, the incidents, and the reasons were written for staff.
 

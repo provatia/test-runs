@@ -24,6 +24,8 @@ use std::path::{Path, PathBuf};
 
 use axum::Router;
 use axum::http::{HeaderName, HeaderValue, header};
+use axum::response::Redirect;
+use axum::routing::get;
 use provatia_kernel_client::KernelUrl;
 use provatia_service::bundle;
 use provatia_service::frame_scripts::{self, FrameScriptHashes, FrameScriptsFailure, asset_route};
@@ -38,7 +40,11 @@ const CANDIDATE_PERMISSIONS: (HeaderName, HeaderValue) = (
 
 /// The path the candidate interface is served under, for which its bundle
 /// is built.
-const CANDIDATE_PATH: &str = "/candidate";
+const CANDIDATE_PATH: &str = "/candidate/";
+
+/// [`CANDIDATE_PATH`] as somebody types it. It leads there, since the page
+/// finds the score board beside its own address.
+const CANDIDATE_PATH_AS_TYPED: &str = "/candidate";
 
 /// The page of a bundle, which the paths of its screens show.
 const PAGE: &str = "index.html";
@@ -89,6 +95,10 @@ impl Pages {
         let candidate = self.candidate.router(None).layer(permissions);
         Router::new()
             .nest_service(REPORTS_PATH, report)
+            .route(
+                CANDIDATE_PATH_AS_TYPED,
+                get(|| async { Redirect::permanent(CANDIDATE_PATH) }),
+            )
             .nest_service(CANDIDATE_PATH, candidate)
             .fallback_service(self.staff.router(Some(PAGE)))
     }
