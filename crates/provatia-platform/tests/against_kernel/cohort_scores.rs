@@ -944,6 +944,11 @@ async fn interviewed_after(kernel_url: &str, stated: &Value) -> Published {
 /// [`interviewed_after`], both of whose candidates have 400 for the interview,
 /// and are released. The kernel's results are read for the cohort scores alone.
 async fn both_released(kernel_url: &str, stated: &Value) -> Published {
+    released(kernel_url, stated, 2).await
+}
+
+/// As [`both_released`], the first `count` alone released.
+async fn released(kernel_url: &str, stated: &Value, count: usize) -> Published {
     let published = interviewed_after(kernel_url, stated).await;
     without_count(&published).await;
     for position in [0, 1] {
@@ -951,7 +956,8 @@ async fn both_released(kernel_url: &str, stated: &Value) -> Published {
     }
     assert_eq!(published.close().await.status(), StatusCode::OK);
     computed(&published, &published.session).await;
-    let released = published.release(&published.session, None).await;
+    let named: Vec<EntryId> = published.codes[..count].iter().map(|code| code.0).collect();
+    let released = published.release(&published.session, Some(&named)).await;
     assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
     published
 }
@@ -1117,6 +1123,19 @@ async fn unanswered_corrected(published: &Published) -> Value {
     replacement(published, &corrected, "morning-star").await
 }
 
+/// Asks for new cohort scores of `published`, and for the rescoring by
+/// `correction`, which are both refused for `lacking`.
+async fn refused_for(published: &Published, correction: &Value, lacking: &AttemptId) {
+    let path = format!("/v1/examinations/{}", published.examination);
+    for (what, body) in [("cohort-scoring", None), ("rescoring", Some(correction))] {
+        let path = format!("{path}/{what}");
+        let asked = published.instance.post(&path, &published.session, body);
+        let problem = asked.await.json_with(StatusCode::CONFLICT);
+        assert_eq!(problem["code"], "source_missing", "{problem}");
+        assert_eq!(problem["attempts"], json!([lacking.as_str()]), "{problem}");
+    }
+}
+
 /// platform/cohort-scoring#Interview taken back after the release
 /// platform/rescoring#Rescored while a released result lacks a score
 #[tokio::test]
@@ -1130,30 +1149,21 @@ async fn no_new_scale_leaves_out_a_released_candidate_whose_interview_is_taken_b
     let report = issued(&published, &session, first).await;
     let path = format!("/v1/examinations/{}", published.examination);
     let correction = unanswered_corrected(&published).await;
-    let asked = async |what: &str, body: Option<&Value>| {
-        published
-            .instance
-            .post(&format!("{path}/{what}"), &session, body)
-            .await
-    };
-    let both_refused = async || {
-        for (what, body) in [("cohort-scoring", None), ("rescoring", Some(&correction))] {
-            let problem = asked(what, body).await.json_with(StatusCode::CONFLICT);
-            assert_eq!(problem["code"], "source_missing", "{problem}");
-            assert_eq!(problem["attempts"], json!([lacking.as_str()]), "{problem}");
-        }
+    let ask_again = async || {
+        let path = format!("{path}/cohort-scoring");
+        published.instance.post(&path, &session, None).await
     };
 
     give_interview(&published, 1, Value::Null).await;
-    both_refused().await;
+    refused_for(&published, &correction, &lacking).await;
     let examination = computed(&published, &session).await;
     let since = &examination["cohort_scoring"]["refused_since"];
     assert_eq!(since["attempt"], lacking.as_str(), "{examination}");
-    both_refused().await;
+    refused_for(&published, &correction, &lacking).await;
     assert_eq!(examination.get("last_rescoring"), None, "{examination}");
     give_interview(&published, 1, 400).await;
     computed(&published, &session).await;
-    let again = asked("cohort-scoring", None).await;
+    let again = ask_again().await;
     assert_eq!(again.status(), StatusCode::ACCEPTED, "{}", again.text());
     computed(&published, &session).await;
     rescore(&published, &session, &correction).await;
@@ -1168,8 +1178,28 @@ async fn no_new_scale_leaves_out_a_released_candidate_whose_interview_is_taken_b
 
     give_interview(&published, 1, Value::Null).await;
     act_after_close(&published, &session, 1, "withdrawal").await;
-    let without = asked("cohort-scoring", None).await;
+    let without = ask_again().await;
     assert_eq!(without.status(), StatusCode::ACCEPTED, "{}", without.text());
+}
+
+/// platform/cohort-scoring#Interview of a result held back is taken back
+#[tokio::test]
+async fn no_new_scale_leaves_out_a_result_held_back_that_the_last_one_counted() {
+    let kernel = provatia_kernel_testing::kernel_url();
+    let published = released(kernel.as_str(), &json!({}), 1).await;
+    let correction = unanswered_corrected(&published).await;
+    let lacking = attempts(&published).await.remove(1);
+
+    give_interview(&published, 1, Value::Null).await;
+    refused_for(&published, &correction, &lacking).await;
+    computed(&published, &published.session).await;
+    refused_for(&published, &correction, &lacking).await;
+
+    let [second, first] = &results_by_score(&published, &published.session).await[..] else {
+        panic!("two results")
+    };
+    assert_eq!(first, &(json!("final"), json!(600.0)));
+    assert_eq!(second, &(json!("awaiting_cohort_scores"), Value::Null));
 }
 
 /// platform/cohort-scoring#Interview taken back while the scale is computed
@@ -1323,9 +1353,9 @@ async fn a_rescoring_asked_for_while_a_cohort_score_is_computed_lists_its_result
     })
     .await;
     let changes = format!("{path}/rescoring/changes");
-    let changed = published.instance.read(&changes, &session).await;
-    let [row] = changed["data"].as_array().expect("the changes").as_slice() else {
-        panic!("one result changed: {changed}");
+    let list = published.instance.read(&changes, &session).await;
+    let [row] = list["data"].as_array().expect("the changes").as_slice() else {
+        panic!("one result changed: {list}");
     };
     assert_eq!(row["attempt"], attempts(&published).await[0].as_str());
     let score = &row["scores"][0];

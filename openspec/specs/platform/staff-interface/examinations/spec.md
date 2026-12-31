@@ -236,8 +236,8 @@ Once a result is released, the screen of an examination's cohort scores SHALL sa
 - **WHEN** an administrator opens the results of an examination, of which one was reinstated after the release without the interview that its cohort score counts, and from there its cohort scores
 - **THEN** both say that one changed result waits for its cohort scores, since it has no value of the outcome standardised or waits for a score it rests on, and that the others stand, and the second leads to that result
 
-### Requirement: New scale refused for a released result
-Where the assessment platform refuses to compute the cohort scores again, or to rescore, for a released result that lacks a score (`specs/platform/cohort-scoring` "New scale while a released result lacks a score"), the screen that asked SHALL say that the score is to be given, or the candidate withdrawn, first, and SHALL lead to that result by the name of its candidate.
+### Requirement: New scale refused for a result
+Where the assessment platform refuses to compute the cohort scores again, or to rescore, for a result that lacks a score (`specs/platform/cohort-scoring` "New scale while a counted result lacks a score"), the screen that asked SHALL say that the score is to be given, or the candidate withdrawn, first, and SHALL lead to that result by the name of its candidate.
 
 #### Scenario: New scale while an interview is taken back
 - **WHEN** an administrator has the cohort scores computed again of an examination in which the released result of Rina Halim lacks the interview

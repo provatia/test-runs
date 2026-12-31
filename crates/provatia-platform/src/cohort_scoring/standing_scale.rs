@@ -88,12 +88,13 @@ pub(super) async fn replace(
     Ok(())
 }
 
-/// The attempts of released entries of `examination`, none withdrawn, whose
-/// cohort scores count no more for want of the outcome that one standardises,
-/// as once a score from elsewhere was taken back: a new scale would leave them
-/// out, and move the released scores of all others. While no scale stands,
-/// there is none, since no score counts that could move. One that awaits a mark
-/// is left out: a computation over all waits for it.
+/// The attempts of entries of `examination`, none withdrawn, that are released
+/// or hold a cohort score, and whose cohort scores count no more for want of
+/// the outcome that one standardises, as once a score from elsewhere was taken
+/// back: a new scale would leave them out, and move the released scores of all
+/// others. While no scale stands, there is none, since no score counts that
+/// could move. One that awaits a mark is left out: a computation over all waits
+/// for it.
 pub(super) async fn list_without_source(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -105,8 +106,11 @@ pub(super) async fn list_without_source(
               JOIN entries AS entry USING (organization_id, examination_id)
               JOIN entry_attempts AS attempt USING (organization_id, entry_id)
          WHERE examination.examination_id = $1 AND computation.scale IS NOT NULL
-           AND entry.released_at IS NOT NULL AND entry.state <> 'withdrawn'
-           AND entry.cohort_scores_due_at IS NOT NULL
+           AND entry.state <> 'withdrawn' AND entry.cohort_scores_due_at IS NOT NULL
+           AND (entry.released_at IS NOT NULL
+                OR EXISTS (SELECT FROM jsonb_array_elements(examination.cohort_scores) AS score
+                           WHERE attempt.numeric_outcomes ? (score ->> 'target')
+                             AND score ->> 'target' <> ALL (attempt.awaiting_outcomes)))
            AND attempt.completed_at IS NOT NULL
            AND attempt.chosen IS DISTINCT FROM 'cancelled'
            AND NOT EXISTS (SELECT FROM responses AS response

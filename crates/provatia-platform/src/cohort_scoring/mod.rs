@@ -444,8 +444,8 @@ struct Started {
 /// hold it, or none when one is refused; then the computation ends, unless
 /// another was made due meanwhile, which follows it. Once a result is released,
 /// an entry that one would be refused for waits alone instead, unless it is
-/// released itself, so that no scale leaves out a score that the last counted
-/// ([`standing_scale`]).
+/// released itself or holds a cohort score, so that no scale leaves out a score
+/// that the last counted ([`standing_scale`]).
 async fn compute(tenant: &Tenant, examination: &ExaminationId) -> Result<(), TenantError> {
     let examination = *examination;
     let Some(started) = start(tenant, examination).await? else {

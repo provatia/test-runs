@@ -432,10 +432,11 @@ provatia_api::named_values! {
         /// A computation of the examination's cohort scores is at work: no result
         /// of it counts, of which a file is asked for, and no other is begun.
         CohortScoringInProgress = "cohort_scoring_in_progress",
-        /// A released entry lacks the outcome that a cohort score standardises,
-        /// as once its score from elsewhere was taken back, so a new scale,
-        /// also that of a rescoring, would leave it out, and move the scores of
-        /// all others: it is given its score, or withdrawn, first.
+        /// An entry that is released or holds a cohort score lacks the outcome
+        /// that one standardises, as once its score from elsewhere was taken
+        /// back, so a new scale, also that of a rescoring, would leave it out,
+        /// and move the scores of all others: it is given its score, or
+        /// withdrawn, first.
         SourceMissing = "source_missing",
         /// The examination states no cohort scores to compute.
         NoCohortScores = "no_cohort_scores",

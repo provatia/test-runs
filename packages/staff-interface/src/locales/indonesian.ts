@@ -158,7 +158,7 @@ export const INDONESIAN: Strings = {
     results_released:
       "Hasil sudah dirilis, jadi yang dilihat peserta tetap seperti sekarang.",
     source_missing:
-      "Ada peserta yang hasilnya sudah dirilis, tetapi skor yang menjadi dasar skor kohortnya tidak ada. Bila dihitung ulang sekarang, skor kohort semua peserta lain ikut berubah. Isi dulu skor itu, atau keluarkan peserta itu.",
+      "Ada peserta yang sudah punya skor kohort, tetapi skor yang menjadi dasarnya kini tidak ada. Bila dihitung ulang sekarang, skor kohort semua peserta lain ikut berubah. Isi dulu skor itu, atau keluarkan peserta itu.",
     temporarily_unavailable: "Sedang terlalu sibuk. Coba lagi.",
     test_not_assembled:
       "Tes ini tidak disusun di sini. Hanya soalnya yang bisa ditukar.",

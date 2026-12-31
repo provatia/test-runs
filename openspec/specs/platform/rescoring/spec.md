@@ -7,7 +7,7 @@ Defines how an examination is scored again with a corrected question, the correc
 ## Requirements
 
 ### Requirement: Rescoring an examination
-A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, and SHALL return the kernel's refusal. It SHALL refuse one as `specs/platform/cohort-scoring` "New scale while a released result lacks a score" says.
+A request with `results:write` SHALL rescore a published or closed examination, through the kernel, with a version of an item of the item bank in the place of the one its test presents, or with a version of its test whose scoring, or items, were corrected, and SHALL return the kernel's refusal. It SHALL refuse one as `specs/platform/cohort-scoring` "New scale while a counted result lacks a score" says.
 
 #### Scenario: Wrong answer key
 - **WHEN** an administrator rescores a closed examination of 30 completed attempts with version 2 of the item `q7`, whose correct response differs from version 1's, and the rescoring ends

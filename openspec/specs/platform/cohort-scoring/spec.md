@@ -290,12 +290,16 @@ Once a result of an examination is released, the scale of its last computation S
 - **WHEN** an administrator then asks for the cohort scores of the first of these examinations to be computed again
 - **THEN** both are computed over the two of them, and hold 600 and 400
 
-### Requirement: New scale while a released result lacks a score
-While a released entry, not withdrawn, lacks the source of a `standardised` score, as once its score from elsewhere is taken back, and the scale of the others stands, the assessment platform SHALL refuse a computation asked for, and a rescoring, with 409 and the code `source_missing`, naming its attempt: a scale without it would move their scores. A computation that finds such an entry all the same SHALL be refused, and made once the entry has its score or is withdrawn.
+### Requirement: New scale while a counted result lacks a score
+While an entry, not withdrawn, that is released or holds a cohort score lacks the source of a `standardised` one, as once its interview is taken back, and the scale of the others stands, the assessment platform SHALL refuse a computation asked for, and a rescoring, with 409 and the code `source_missing`, naming its attempt: a scale without it would move their scores. A computation that finds such an entry all the same SHALL be refused, and made once the entry has its score or is withdrawn.
 
 #### Scenario: Interview taken back after the release
 - **WHEN** two released candidates of a closed examination have 600 and 400 as the cohort score of a total that counts an interview, that of the second is set to none, and an administrator asks for the cohort scores to be computed again, and rescores the examination with a corrected question that nobody answered
 - **THEN** both are refused with 409 and the code `source_missing`, naming the attempt of the second, the first holds 600 throughout, with the report that they had, and once the interview is given again both are accepted, and the two hold 600 and 400
+
+#### Scenario: Interview of a result held back is taken back
+- **WHEN** an administrator releases the first of these candidates alone, the interview of the second is set to none, and the administrator asks for both again
+- **THEN** both are refused as before, and the first holds 600 throughout
 
 #### Scenario: Interview taken back while the scale is computed
 - **WHEN** the interview of the second is set to none while a computation asked for is at work, and given again a day later
@@ -373,7 +377,7 @@ A standardised score compares the candidates of its cohort alone, and says littl
 - **THEN** the first reads "400 among 2 candidates", as does whoever reads the score report, and the examination is returned with 2 candidates for the score
 
 ### Requirement: Computing again on request
-A request with `results:write` SHALL compute the cohort scores of a closed examination again. It SHALL be refused with 409 and the code `examination_not_closed` before the close, `no_cohort_scores` where the examination states none, `cohort_scoring_in_progress` while a computation of the examination runs, and `result_not_final`, naming the attempts, while an attempt the scores cover awaits a mark; and as "New scale while a released result lacks a score" says.
+A request with `results:write` SHALL compute the cohort scores of a closed examination again. It SHALL be refused with 409 and the code `examination_not_closed` before the close, `no_cohort_scores` where the examination states none, `cohort_scoring_in_progress` while a computation of the examination runs, and `result_not_final`, naming the attempts, while an attempt the scores cover awaits a mark; and as "New scale while a counted result lacks a score" says.
 
 #### Scenario: Computed again after a correction of the settings
 - **WHEN** an administrator changes the mean of a closed examination's cohort score from 500 to 50, before its first release, and asks for the cohort scores to be computed again
@@ -388,7 +392,7 @@ A request with `results:write` SHALL compute the cohort scores of a closed exami
 - **THEN** the assessment platform refuses with 409 and the code `result_not_final`, naming the 2 attempts, and writes no score
 
 ### Requirement: Refused computation
-A refused computation SHALL write no score, and SHALL be refused with `no_completed_attempts` where a score of the whole test covers no attempt and with `source_missing`, naming the attempt, where a `standardised` score's source is NULL or rests on a score still awaited. Once a result is released, a computation SHALL leave out each entry with such an attempt that is not released itself, which waits alone ("Scale of the first release"), unless it would leave out every one.
+A refused computation SHALL write no score, and SHALL be refused with `no_completed_attempts` where a score of the whole test covers no attempt and with `source_missing`, naming the attempt, where a `standardised` score's source is NULL or rests on a score still awaited. Once a result is released, a computation SHALL leave out each entry with such an attempt that is not released and holds no cohort score, which waits alone ("Scale of the first release"), unless it would leave out every one.
 
 #### Scenario: Examination no one took
 - **WHEN** an examination with a cohort score closes with no completed attempt

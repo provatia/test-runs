@@ -832,7 +832,7 @@ Peserta yang skornya tetap bisa berganti peringkat, karena peserta lain bergeser
 
 Sampai saat itu hasilnya bertuliskan "Menunggu skor kohort", dan belum punya skor. Ini berlanjut selama ada jawaban yang menunggu penilai lagi, atau bila skornya tidak dapat dihitung: **Skor kohort** di halaman ujian menyebutkan alasannya, dan apa yang perlu dilakukan.
 
-**Hitung ulang**, baik untuk ujian maupun untuk skor kohort, ditolak selama ada peserta yang hasilnya sudah dirilis tetapi skor yang menjadi dasar skor kohortnya tidak ada, misalnya nilai wawancara yang kemudian diisi **Tanpa …**: skor kohort semua peserta lain akan ikut berubah. Halamannya mengantar ke hasil itu. Isi skornya, atau [keluarkan pesertanya](#mengeluarkan-peserta-dari-hasilnya), lalu ulangi.
+**Hitung ulang**, baik untuk ujian maupun untuk skor kohort, ditolak selama ada peserta yang sudah punya skor kohort setelah rilis pertama tetapi skor yang menjadi dasarnya tidak ada, misalnya nilai wawancara yang kemudian diisi **Tanpa …**: skor kohort semua peserta lain akan ikut berubah. Halamannya mengantar ke hasil itu. Isi skornya, atau [keluarkan pesertanya](#mengeluarkan-peserta-dari-hasilnya), lalu ulangi.
 
 Beberapa soal hasil impor tetap memakai skor lama, begitu juga [yang dihitung mesin CAT](#bila-skornya-dari-mesin-cat). **Hasil** lalu menyebutkan "Hitung ulang menyisakan skor lama di … hasil."
 
