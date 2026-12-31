@@ -12,6 +12,7 @@ export {
   MAX_COMMENT_BYTES,
   MAX_FILE_BYTES,
   MAX_STATE_BYTES,
+  secondsOnWay,
   UNKNOWN_MEDIA_TYPE,
 } from "./client.js";
 export type { Connection, RequestOptions, Wait } from "./client.js";

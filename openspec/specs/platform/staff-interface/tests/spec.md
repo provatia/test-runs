@@ -13,6 +13,13 @@ The staff interface SHALL ask first whether a new test comes from a template or 
 - **WHEN** an author chooses "From a template" and enters "Korea"
 - **THEN** the list shows the template of Korean for work and that of Korean at school, and no other, and choosing one shows its parts with their times and points
 
+### Requirement: Search that finds no template
+Where no template has the words entered, the staff interface SHALL say that templates are named by what a test is for, and not by the name of a test, and SHALL show all of them by their groups, beside the way to a test from scratch.
+
+#### Scenario: Template sought by the name of a test
+- **WHEN** an author who prepares a tryout of UTBK enters "utbk" among the templates
+- **THEN** the page says so, and shows every template, that of the entry to university among them
+
 ### Requirement: Filling a template
 The screen that fills a template SHALL show for each section that asks for questions the points it has beside those it asks for, SHALL name what is still missing before the test is created, the first three of many, and SHALL let an author choose for a section questions, question sets, all that a search shows at once, and questions they paste. It SHALL let a question of a kind the section does not have stand, and say so beside it. It SHALL leave the title of the test for the author to enter.
 

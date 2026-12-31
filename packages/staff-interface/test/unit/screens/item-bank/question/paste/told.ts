@@ -64,6 +64,8 @@ const MARKS = {
   picture: "[picture]",
   formula: "[formula]",
   table: "[table]",
+  strike: "strike",
+  color: "colour",
 };
 
 /** What a program puts on the clipboard beside its HTML. */

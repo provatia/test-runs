@@ -180,6 +180,32 @@ async fn a_candidate_passes_who_reaches_the_least_score_of_each_section() {
     }
 }
 
+/// platform/results-release#Told nothing of a score that nobody reads
+#[tokio::test]
+async fn candidates_who_read_nothing_are_not_told_what_a_score_asks_for() {
+    let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let items = imported_items(&instance, &session, &package("A")).await;
+    let test = assembled(&instance, &session, &tryout(&items)).await;
+    let mut members = open_window();
+    members["candidates_read"] = json!("nothing");
+    let examination = examination_of(&instance, &session, (&test, 1), &members).await;
+    let answer = publish(&instance, &session, &examination).await;
+    let published =
+        Published::conducted((instance, session, credential), examination, &answer).await;
+    let entry_token = published.enter(published.codes[0].0).await;
+
+    // The kernel describes the test, of 4 questions, within its second, or a
+    // later one.
+    within(Duration::from_secs(10), async || {
+        let told: Value = published
+            .as_candidate(Method::GET, "/v1/entry", &entry_token)
+            .await
+            .json();
+        (&told["questions"], &told["to_pass"]) == (&json!(4), &json!([]))
+    })
+    .await;
+}
+
 /// platform/test-assembly#Least score of the test and of its sections
 /// platform/test-assembly#What the candidate reads
 /// platform/test-assembly#Section below its least score
@@ -271,7 +297,7 @@ async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
         .post(
             &format!("/v1/examinations/{}/rescoring", published.examination),
             &administrator,
-            &json!({ "item": items[3], "version": 2 }),
+            &json!({ "item": items[3], "version": 2, "reason": "Wrong key" }),
         )
         .await;
     assert_eq!(
@@ -296,6 +322,7 @@ async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
 /// and whoever enters after that is told 28.
 ///
 /// platform/results-release#Pass mark corrected before another candidate enters
+/// platform/results#Pass mark moved
 #[tokio::test]
 async fn a_corrected_least_score_decides_anew_who_has_passed() {
     let (instance, session, credential) = signed_in(&[Role::Administrator]).await;
@@ -347,9 +374,32 @@ async fn a_corrected_least_score_decides_anew_who_has_passed() {
         assert_eq!(&corrected[member], value, "{member}");
     }
 
-    rescore(&published, session, &json!({ "test_version": 2 })).await;
+    let why = "The least score was to be 28";
+    let asked = json!({ "test_version": 2, "reason": why });
+    rescore(&published, session, &asked).await;
 
     assert_eq!(read().await, [json!(25.0), json!(false)]);
+    let path = format!("/v1/attempts/{attempt}/result");
+    let result = instance.read(&path, session).await;
+    let rescoring = &result["revisions"][1]["rescorings"][0];
+    let version = &rescoring["versions"][0];
+    let administrator = instance.read("/v1/me", session).await;
+    assert_eq!(
+        json!([
+            [rescoring["asked_by"], rescoring["reason"]],
+            [version["id"], version["kind"]],
+            [version["replaced_version"], version["version"]],
+            rescoring["pass_marks"],
+        ]),
+        json!([
+            [administrator["id"], why],
+            [id, "test"],
+            [1, 2],
+            [{ "identifier": "SCORE", "label": "Total", "before": 25.0, "after": 28.0 }],
+        ]),
+        "{result}"
+    );
+    assert!(rescoring["asked_at"].is_string(), "{rescoring}");
     let after = least(&told(second).await);
     let corrected = |least: &Value| {
         if *least == 25.0 {

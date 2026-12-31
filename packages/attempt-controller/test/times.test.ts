@@ -110,6 +110,24 @@ test("the time until the delivery's end counts down by the device's clock betwee
   }
 });
 
+/** player/attempt-controller#Time limits that end the attempt before the delivery's end */
+test("whether the delivery's end comes first is what the last answer says", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.untilDeliveryEnd = 36_000;
+  kernel.deliveryEndComesFirst = false;
+  const controller = await kernel.open(storeForEnvironment("comes-first"));
+  try {
+    expect(controller.snapshot.deliveryEndComesFirst).toBe(false);
+    kernel.deliveryEndComesFirst = true;
+    kernel.grant(warmUp(36_600));
+    await firstSnapshot(controller, ({ timers }) => timers.length > 0);
+    expect(controller.snapshot.deliveryEndComesFirst).toBe(true);
+  } finally {
+    controller.close();
+  }
+});
+
 test("the snapshot carries the warning minutes the kernel states for the delivery", async () => {
   const kernel = new ScriptedKernel();
   kernel.timeWarningMinutes = 1;

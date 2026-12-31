@@ -29,7 +29,7 @@ thiserror.workspace = true
 time = { workspace = true, features = ["formatting", "serde"] }
 tokio = { workspace = true, features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tower-http = { workspace = true, features = ["fs", "set-header"] }
-uuid = { workspace = true, features = ["v4"] }
+uuid.workspace = true
 
 [features]
 # Keeps the records written, besides writing them, for the tests that read

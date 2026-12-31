@@ -170,33 +170,32 @@ pub(crate) async fn delete_by_examination(
 
 /// Gives each assignment to the first room of one of `names` of the
 /// examination `examination`, of the organisation `transaction` acts for, the
-/// second, and returns the staff members who hold one.
+/// second.
 pub(crate) async fn rename_rooms(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     names: &[(&Room, &Room)],
-) -> Result<Vec<StaffMemberId>, sqlx::Error> {
+) -> Result<(), sqlx::Error> {
     let (from, to): (Vec<&str>, Vec<&str>) =
         (names.iter().map(|(from, to)| (from.as_str(), to.as_str()))).unzip();
     // Who was assigned to a room of the new name before there was one holds
     // it already.
-    sqlx::query_scalar(
+    sqlx::query(
         "WITH held AS (
              DELETE FROM staff_assignments AS assignment
              USING unnest($2::text[], $3::text[]) AS renamed (name, new_name)
              WHERE assignment.examination_id = $1 AND assignment.room = renamed.name
-             RETURNING assignment.staff_member_id, renamed.new_name),
-         given AS (
-             INSERT INTO staff_assignments (organization_id, staff_member_id, examination_id, room)
-             SELECT provatia_current_organization(), staff_member_id, $1, new_name FROM held
-             ON CONFLICT DO NOTHING)
-         SELECT DISTINCT staff_member_id FROM held",
+             RETURNING assignment.staff_member_id, renamed.new_name)
+         INSERT INTO staff_assignments (organization_id, staff_member_id, examination_id, room)
+         SELECT provatia_current_organization(), staff_member_id, $1, new_name FROM held
+         ON CONFLICT DO NOTHING",
     )
     .bind(examination)
     .bind(from)
     .bind(to)
-    .fetch_all(transaction)
-    .await
+    .execute(transaction)
+    .await?;
+    Ok(())
 }
 
 /// Adds to the assignments of staff members of the organisation

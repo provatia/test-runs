@@ -65,8 +65,10 @@ export function* separatedRows(
   }
 }
 
-/** All of the rows that {@link separatedRows} reads of `text`, by the
- * separator that most of its lines hold. */
+/**
+ * All of the rows that {@link separatedRows} reads of `text`, by the
+ * separator that most of its lines hold.
+ */
 export function readSeparatedValues(text: string): readonly SheetRow[] {
   return [...separatedRows(text, separatorOf(text))];
 }

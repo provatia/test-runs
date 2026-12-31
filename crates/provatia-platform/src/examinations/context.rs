@@ -16,7 +16,7 @@ use utoipa::openapi::schema::{Object, ObjectBuilder, OneOfBuilder, Schema, Schem
 use crate::api::problem::ApiError;
 
 /// The member that holds the values of context variables.
-const CONTEXT_VALUES: &str = "context_values";
+pub(crate) const CONTEXT_VALUES: &str = "context_values";
 
 /// The merge patch of values that `members` gives as `context_values`, when it
 /// is present: `null`, or an object, with a fault recorded for each variable
@@ -180,11 +180,10 @@ impl ContextValues {
     }
 
     /// The identifiers that the value of `variable` lists, as of the test parts
-    /// a candidate chose; none where it has no such value.
-    pub(crate) fn identifiers(&self, variable: &str) -> impl Iterator<Item = &str> {
-        let value = self.0.get(variable);
-        let listed = value.and_then(|value| value.0["list"]["identifier"].as_array());
-        listed.into_iter().flatten().filter_map(Value::as_str)
+    /// a candidate chose, perhaps none; `None` where it has no such value.
+    pub(crate) fn identifiers(&self, variable: &str) -> Option<impl Iterator<Item = &str>> {
+        let listed = self.0.get(variable)?.0["list"]["identifier"].as_array()?;
+        Some(listed.iter().filter_map(Value::as_str))
     }
 
     /// The values as the members of a JSON object.

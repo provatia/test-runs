@@ -114,17 +114,17 @@ const ADMINISTRATOR: Me = {
  */
 function showCandidates(
   entries: readonly Entry[],
-  answer: (list: SentList) => unknown = () => NOTHING,
+  answer: (list: SentList, headers: Headers) => unknown = () => NOTHING,
   rooms: ExaminationInFull["rooms"] = [],
   needs = NEEDS,
   me = ADMINISTRATOR,
 ) {
   const sent: SentList[] = [];
-  answerRequests((path, body) => {
+  answerRequests((path, body, headers) => {
     if (path.endsWith("/entries/import")) {
       const list = JSON.parse(body ?? "") as SentList;
       sent.push(list);
-      return answer(list);
+      return answer(list, headers);
     }
     return path.includes("/entries")
       ? { data: entries }
@@ -318,7 +318,7 @@ test("each fault of a list stands with its line and what may stand there, whoeve
   // Headings in the other language, as a colleague saved them.
   giveList(
     host,
-    "Nomor;Nama;Nilai SKD;Bagian pilihan\nP001;Ani;4000;\nP002;Bud;387;Psikotest\nP001;;400;\n",
+    "Nomor;Nama;Nilai SKD;Bagian pilihan\nP001;Ani;4000;\nP002;Bud;387;Psikotest\nP001;;400;\n#N/A;#NAME?;;\n",
     "SKB.csv",
   );
   await expect
@@ -328,8 +328,10 @@ test("each fault of a list stands with its line and what may stand there, whoeve
       ["3", "Bagian pilihan", "Psikotest", expect.stringContaining("Psikotes")],
       ["3", "Nama", "Bud", WORDS.list.nameRule],
       ["4", "Nomor", "P001", LISTS.alsoAt(2)],
+      ["5", "Nomor", "#N/A", LISTS.formulaError],
+      ["5", "Nama", "#NAME?", LISTS.formulaError],
     ]);
-  expect(host.querySelector("h1")?.textContent).toBe(LISTS.toCorrect(3));
+  expect(host.querySelector("h1")?.textContent).toBe(LISTS.toCorrect(4));
 
   // A column that a new number needs, and that the list does not have.
   giveList(host, "Nomor\nP001\nP009\n", "SKB.csv");
@@ -382,6 +384,122 @@ test("a list that changes released scores is sent with the one reason it asks fo
   await expect.poll(() => host.textContent).toContain(WORDS.list.same(2));
 });
 
+/** platform/staff-interface/actions#Score corrected while a list is looked at */
+test("a list is not taken once a colleague has corrected a score of it, and shows what it would change then", async () => {
+  const held = { P001: 350, P002: 377 };
+  const { host, sent } = showCandidates([ANI, BUDI], (list, headers) => {
+    const tag = JSON.stringify(JSON.stringify(held));
+    const changes = [
+      ...(held.P001 === 350 ? [] : [{ reference: "P001", score: held.P001 }]),
+      { reference: "P002", score: held.P002 },
+    ].map(({ reference, score }) => ({
+      reference,
+      room: null,
+      context_values: {},
+      outcomes: { SKD: score },
+    }));
+    return list.preview === true || headers.get("if-match") === tag
+      ? Response.json(
+          { ...NOTHING, unchanged: 2 - changes.length, changes },
+          { headers: { ETag: tag } },
+        )
+      : Response.json(...refusal(412, "precondition_failed"));
+  });
+  await shownButton(host, WORDS.list.download);
+  giveList(host, "Number,Nilai SKD\nP001,350\nP002,387\n", "SKB.csv");
+  const change = await shownButton(host, WORDS.list.changeScores(1));
+  held.P001 = 450;
+  await userEvent.click(change);
+
+  const both = await shownButton(host, WORDS.list.changeScores(2));
+  expect(host.textContent).toContain(
+    `${WORDS.list.entered(0, 0)} ${WORDS.list.changedSince}`,
+  );
+  expect(host.textContent).toContain(CANDIDATES.becomes("450", "350"));
+  expect(sent.map(({ preview }) => preview)).toEqual([true, undefined, true]);
+
+  await userEvent.click(both);
+  await expect.poll(() => host.textContent).toContain(WORDS.list.entered(0, 2));
+});
+
+/** platform/staff-interface/actions#Long list refused at its second part */
+test.each(["another score", "a fault"])(
+  "a list of 1,001 whose second part finds %s says that the first was entered, and what is left",
+  async (found) => {
+    /** What the platform holds of the candidates, by their references. */
+    const held = new Map<string, number>();
+    const { host, sent } = showCandidates([], (list, headers) => {
+      const [first] = list.candidates;
+      const last = held.get("P1001");
+      const isLast = first?.reference === "P1001";
+      const tag = `"${String(held.size)}-${String(last)}"`;
+      const isLook = list.preview === true;
+      if (isLast && last !== undefined && isLook && found === "a fault") {
+        const field = "/candidates/0/outcomes/SKD";
+        return Response.json(...refusal(422, "invalid_request", [{ field }]));
+      }
+      if (isLast && !isLook && headers.get("if-match") !== tag) {
+        return Response.json(...refusal(412, "precondition_failed"));
+      }
+      const isHeld = held.has(first?.reference ?? "");
+      if (!isLook) {
+        for (const { reference } of list.candidates) {
+          held.set(reference, 350);
+        }
+      }
+      const count = list.candidates.length;
+      const changes =
+        isLast && last === 450
+          ? [
+              {
+                reference: "P1001",
+                room: null,
+                context_values: {},
+                outcomes: { SKD: last },
+              },
+            ]
+          : [];
+      return Response.json(
+        {
+          ...NOTHING,
+          ...(isHeld
+            ? { unchanged: count - changes.length }
+            : { entered: count }),
+          changes,
+        },
+        { headers: { ETag: tag } },
+      );
+    });
+    await shownButton(host, LISTS.downloadEmpty);
+    const lines = Array.from(
+      { length: 1001 },
+      (_, place) => `P${String(place + 1).padStart(4, "0")},Ani,350`,
+    );
+    giveList(host, `Number,Name,Nilai SKD\n${lines.join("\n")}\n`, "SKB.csv");
+    const enter = await shownButton(host, WORDS.list.enter(1001));
+    held.set("P1001", 450);
+    await userEvent.click(enter);
+
+    const done = WORDS.list.entered(1000, 0);
+    if (found === "a fault") {
+      await expect.poll(() => faultsOf(host)).toHaveLength(1);
+      expect(host.textContent).toContain(LISTS.ofLines(1001, "SKB.csv", done));
+      return;
+    }
+    const change = await shownButton(host, WORDS.list.changeScores(1));
+    expect(host.textContent).toContain(`${done} ${WORDS.list.changedSince}`);
+    expect(host.textContent).toContain(WORDS.list.same(1000));
+    expect(host.textContent).toContain(CANDIDATES.becomes("450", "350"));
+    await userEvent.click(change);
+    await expect
+      .poll(() => host.textContent)
+      .toContain(WORDS.list.entered(0, 1));
+    expect(sent.map(({ preview = false }) => preview)).toEqual(
+      [true, false, true, false].flatMap((look) => [look, look]),
+    );
+  },
+);
+
 /** platform/staff-interface/examinations#Room spelt otherwise in a list */
 test("a list says which rooms it brings to an examination that has others, and is entered with them", async () => {
   const list = "Number,Name,Room\nP001,Ani,Lab 2\nP002,Budi,Lab2\n";
@@ -398,12 +516,46 @@ test("a list says which rooms it brings to an examination that has others, and i
     { reference: "P002", name: "Budi", room: "Lab2" },
   ]);
 
-  // Where there is no room yet, each is new, and none is another misspelt.
+  // Where there is no room yet, each is new.
   const { host: ofNone } = showCandidates([], answer);
   await shownButton(ofNone, LISTS.downloadEmpty);
   giveList(ofNone, list, "SKB.csv");
   await shownButton(ofNone, WORDS.list.enter(2));
   expect(ofNone.textContent).not.toContain("new room");
+});
+
+/** platform/staff-interface/examinations#Rooms alike in a first list */
+test("the rooms that a list writes in more than one way are named, the first time too, and none that stand there already", async () => {
+  const alike = (...rooms: readonly string[]) =>
+    WORDS.list.alikeRooms(
+      new Intl.ListFormat("en").format(rooms.map((room) => `“${room}”`)),
+    );
+  const list =
+    'Number,Name,Room\nP001,Ani,"Lab 06, hari 1"\nP002,Budi,"lab 06,  hari 1"\nP003,Citra,\u{645}\u{6CC}\u{200C}\u{631}\nP004,Dewi,\u{645}\u{6CC}\u{631}\nP005,Eka,Lab 07\n';
+  const answer = () => ({ ...NOTHING, entered: 5 });
+  const { host } = showCandidates([], answer);
+  await shownButton(host, LISTS.downloadEmpty);
+  giveList(host, list, "SKB.csv");
+  await shownButton(host, WORDS.list.enter(5));
+  expect(host.textContent).toContain(
+    alike(
+      "Lab 06, hari 1",
+      "lab 06, hari 1",
+      "\u{645}\u{6CC}\u{200C}\u{631}",
+      "\u{645}\u{6CC}\u{631}",
+    ),
+  );
+
+  const rooms = ["Lab 1", "lab 1", "Lab 07"].map((room) => roomWith(room, 0));
+  const { host: ofSome } = showCandidates([], answer, rooms);
+  await shownButton(ofSome, LISTS.downloadEmpty);
+  giveList(
+    ofSome,
+    "Number,Name,Room\nP001,Ani,Lab 1\nP002,Budi,Lab07\nP003,Citra,Lab 07\n",
+    "SKB.csv",
+  );
+  await shownButton(ofSome, WORDS.list.enter(5));
+  expect(ofSome.textContent).toContain(alike("Lab 07", "Lab07"));
 });
 
 /** platform/staff-interface/examinations#Room of one's own not chosen */

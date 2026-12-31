@@ -22,6 +22,12 @@ export interface Reading extends Written {
   step?: number | undefined;
   /** Whether options begin in its text, which are not read. */
   hasUnread?: boolean;
+  /** The name of the part of the text that it stands in. */
+  part?: string | undefined;
+  /** The lines of the heading of that part. */
+  heading?: readonly string[];
+  /** The numbers of what it asks to match, where it is no question. */
+  items?: readonly number[];
 }
 
 /** Where the first of `lines` from the one at `index` is that `isIt`, if any. */

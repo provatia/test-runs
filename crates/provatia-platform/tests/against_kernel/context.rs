@@ -337,7 +337,7 @@ async fn an_entry_takes_context_values_of_4096_bytes_and_100_values_at_most() {
         assert_eq!(invalid_fields(&refused), ["/context_values"]);
     }
     let audited: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM audit_records WHERE action = 'entry.update'")
+        sqlx::query_scalar("SELECT count(*) FROM audit_records WHERE action = 'entry.set_context'")
             .fetch_one(&published.instance.database.pool)
             .await
             .expect("the audit records");
@@ -533,6 +533,67 @@ async fn the_settings_of_an_entry_change_only_until_its_attempt_starts() {
         assert_eq!(refused.json::<Value>()["code"], "attempt_started");
     }
     assert_eq!(same.status(), StatusCode::OK, "the same time is no change");
+}
+
+/// platform/audit#Twice the time for one candidate
+/// platform/invigilation#Additional time given twice
+#[tokio::test]
+async fn who_gave_an_entry_how_much_time_stands_in_the_trail_and_in_its_record() {
+    let published = Published::of_package(&two_parts(), 1).await;
+    let (instance, entry) = (&published.instance, published.entry());
+    let twice = json!({
+        "additional_seconds": { "P1": 3_600 },
+        "room": "Lab 2",
+        "context_values": { "COHORT": string("B2") },
+    });
+    for given in [twice, json!({ "additional_seconds": { "P1": 600 } })] {
+        let changed = change_entry(&published, entry, &given).await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    }
+
+    let administrator = published
+        .staff_session("auditor@example.org", &[Role::Administrator])
+        .await;
+    let trail = instance
+        .read(
+            &format!("/v1/audit-records?resource={entry}"),
+            &administrator,
+        )
+        .await;
+    let recorded: Vec<Value> = (trail["data"].as_array().expect("the records").iter())
+        .map(|record| json!([record["action"], record["changes"]]))
+        .collect();
+    let of_first = "/additional_seconds/P1";
+    assert_eq!(
+        recorded,
+        [
+            json!(["entry.set_context", [{ "field": "/context_values/COHORT" }]]),
+            json!(["entry.set_additional_time", [{ "field": of_first, "after": 3_600 }]]),
+            json!(["entry.set_room", null]),
+            json!([
+                "entry.set_additional_time",
+                [{ "field": of_first, "before": 3_600, "after": 600 }],
+            ]),
+        ]
+    );
+    let path = format!(
+        "/v1/examinations/{}/entries/{entry}/record",
+        published.examination
+    );
+    let record = instance.read(&path, &published.session).await;
+    let me = instance.read("/v1/me", &published.session).await;
+    let timed: Vec<&Value> = (record["happenings"].as_array().expect("happenings").iter())
+        .filter(|happening| happening["type"] == "entry.additional_time_set")
+        .collect();
+    let [first, second] = timed[..] else {
+        panic!("two changes: {record}");
+    };
+    for (happening, former, seconds) in [(first, json!(null), 3_600), (second, json!(3_600), 600)] {
+        assert_eq!(happening["actor"], me["id"]);
+        assert_eq!(happening["unit"], "P1");
+        assert_eq!(happening["former_seconds"], former);
+        assert_eq!(happening["seconds"], seconds);
+    }
 }
 
 /// services/api-conventions#Member of an object removed

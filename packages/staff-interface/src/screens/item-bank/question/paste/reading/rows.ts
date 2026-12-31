@@ -4,9 +4,9 @@
  * the options, what the line of an answer states, and the explanation.
  */
 import { ANSWER_COLUMN, EXPLANATION, STATED } from "./answers.ts";
-import { type Block, blockOf, letterOf, unreadOf } from "./blocks.ts";
+import { type Block, blockOf, unreadOf } from "./blocks.ts";
 import { lineOf } from "./lines.ts";
-import { ASKED } from "./options.ts";
+import { ASKED, letterOf } from "./options.ts";
 
 /** The cells of a row, of which some may have several lines. */
 type Cells = readonly string[];
@@ -162,6 +162,14 @@ function columnsBy(heads: Cells): Columns | undefined {
     : undefined;
 }
 
+/** Whether `row` has options or an answer beneath the headings `heads`. */
+export function isWholeQuestion(heads: Cells, row: Cells = []): boolean {
+  const { places, options = [] } = columnsBy(heads) ?? {};
+  return [...options, places?.get("answer") ?? NaN].some(
+    (place) => (row[place] ?? "") !== "",
+  );
+}
+
 /** The blocks of `rows` beneath headings, after what these leave out. */
 function headedBlocks(
   { places, options, others, isClear }: Columns,
@@ -170,16 +178,17 @@ function headedBlocks(
   if (!isClear) {
     return rows.map(unreadOf);
   }
-  const blocks = rows.map((row) => {
+  const read = rows.map((row) => {
     const cellOf = (kind: Kind) => row[places.get(kind) ?? NaN] ?? "";
-    return blockOfRow({
+    return {
       number: cellOf("number"),
       text: cellOf("text"),
       options: options.map((place) => row[place] ?? ""),
       answer: cellOf("answer"),
       explanation: cellOf("explanation"),
-    });
+    };
   });
+  const blocks = read.map(blockOfRow);
   return others.length === 0 ? blocks : [unreadOf(others), ...blocks];
 }
 
@@ -210,7 +219,9 @@ function areMeasured(rows: readonly SheetRow[]): boolean {
  */
 function plainBlocks(rows: readonly Cells[]): readonly Block[] {
   const answered = (from: number) =>
-    rows.filter((row) => STATED.test(row.at(from) ?? "")).length;
+    rows
+      .map((row) => row.at(from) ?? "")
+      .filter((cell) => STATED.test(cell) && !MEASURE.test(cell)).length;
   const isExplained = answered(-2) > answered(-1);
   const read = rows.map((row) => {
     const [first = "", ...others] = row;
@@ -220,7 +231,11 @@ function plainBlocks(rows: readonly Cells[]): readonly Block[] {
     return { number: first, text, options: cells, answer, explanation };
   });
   const asks = (cell: string) => ASKED.test(cell);
-  const texts = read.map(({ text }) => text);
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { text } of read) {
+    (seen.has(text) ? repeated : seen).add(text);
+  }
   const areOpen =
     areMeasured(read) ||
     (isExplained && read.every(({ explanation }) => MEASURE.test(explanation)));
@@ -229,9 +244,7 @@ function plainBlocks(rows: readonly Cells[]): readonly Block[] {
     const isOpen =
       areOpen ||
       (!asks(text) &&
-        (!/\s/.test(text) ||
-          texts.indexOf(text) !== texts.lastIndexOf(text) ||
-          options.some(asks)));
+        (!/\s/.test(text) || repeated.has(text) || options.some(asks)));
     return isOpen ? unreadOf([text, ...options]) : blockOfRow(row);
   });
 }

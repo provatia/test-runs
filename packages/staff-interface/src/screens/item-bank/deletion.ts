@@ -6,7 +6,7 @@
 import type { Content, ReferencedBy } from "@provatia/platform-client";
 import { useEffect, useRef, useState } from "react";
 
-import { useOperation } from "../../api/operation.ts";
+import { type Read, useOperation } from "../../api/operation.ts";
 import type { Refusal } from "../../api/refusal.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { useNavigate } from "../../navigation/routing.tsx";
@@ -38,8 +38,11 @@ interface Deletion {
   readonly preview: "ending" | "left" | undefined;
 }
 
-/** The deletion of the content `id`, called `title`. */
-export function useDeletion({ id, title }: Content): Deletion {
+/**
+ * The deletion of the content `id`, called `title`, with the versions it has
+ * as it was read as `read`.
+ */
+export function useDeletion({ id, title }: Content, read: Read): Deletion {
   const { itemBank: words } = itemBankStrings.useStrings();
   const { answerTo, refusal } = useOperation();
   const [preview, setPreview] = useState<Deletion["preview"]>();
@@ -57,7 +60,9 @@ export function useDeletion({ id, title }: Content): Deletion {
       return;
     }
     for (let asked = 1; ; asked += 1) {
-      const answer = await answerTo<undefined>("DELETE", `/v1/content/${id}`);
+      const answer = await answerTo<undefined>("DELETE", `/v1/content/${id}`, {
+        changes: { tag: read.tag, renew: () => Promise.resolve() },
+      });
       if (answer?.ok === true) {
         say(words.isDeleted(title));
         // Whoever went elsewhere meanwhile stays there.
@@ -65,6 +70,9 @@ export function useDeletion({ id, title }: Content): Deletion {
           navigate("/item-bank");
         }
         return;
+      }
+      if (answer?.status === 412) {
+        await read.renew();
       }
       const referencedBy = answer?.problem?.referenced_by;
       if (referencedBy === undefined || !isEmpty(referencedBy)) {

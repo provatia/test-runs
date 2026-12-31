@@ -122,7 +122,7 @@ The kernel SHALL refuse to store a test whose adaptive section, inline or in a s
 - **THEN** the kernel refuses it, naming the document's file and the settings, and stores nothing
 
 ### Requirement: Content description
-The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the vendor-defined extensions it contains, the keys that no candidate can give and whether no response scores, and the companion materials it declares. For a test version it SHALL also return the QTI identifier and the title of each item it pins, and the item's outcomes that are scored externally.
+The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, a test's structure, its vendor-defined extensions, the keys that no candidate can give, whether no response scores, the entries of a mapping that no answer reaches, and the companion materials. For a test version it SHALL also return the QTI identifier and title of each item it pins, and the item's outcomes scored externally.
 
 #### Scenario: Client reads a test's score range
 - **WHEN** a client requests the description of a test version that declares a `SCORE` outcome with a maximum of 40
@@ -159,6 +159,10 @@ The kernel SHALL return, for any content version, the root and path that hold it
 #### Scenario: Client reads a key of more options than may be chosen
 - **WHEN** a client requests the description of an item of the options `A`, `B`, and `C`, of which a candidate may choose 2, whose correct response is all three
 - **THEN** the description says that nobody scores, and gives the number 2 and the line and column of the declaration
+
+#### Scenario: Client reads an entry that no answer reaches
+- **WHEN** a client reads the description of an item whose mapping gives 0.5 for `Mimas` in any case, and after it 1 for `Mimas` in its exact case
+- **THEN** the description gives the key `Mimas` for the response variable
 
 #### Scenario: Client reads a question's companion materials
 - **WHEN** a client requests the description of an item that declares a scientific calculator and the digital material "Orbital periods"

@@ -181,7 +181,7 @@ async fn give(
                 refusal: None,
             };
             super::insert(transaction, organization, &mark).await?;
-            let marks = super::list_counted(transaction, response).await?;
+            let marks = super::list_counted(transaction, &[response]).await?;
             let state = settlements::state_by(examination.settings.marking, &marks, &described);
             marking::update_state(transaction, response, state).await?;
             let events = held.sent_to_adjudication(state).into_iter().collect();

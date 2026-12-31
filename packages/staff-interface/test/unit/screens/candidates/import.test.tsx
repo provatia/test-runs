@@ -93,6 +93,34 @@ test("a row with two faults is one to correct, on the screen and in the name of 
     .toBeVisible();
 });
 
+/**
+ * platform/staff-interface/actions#Error of a formula in separated values
+ * platform/staff-interface/actions#Lines within a cell
+ */
+test("the error of a formula is refused in every column, and a line that breaks among groups", async () => {
+  answerRequests(() => ({
+    created: 3,
+    changed: 0,
+    regrouped: 0,
+    unchanged: 0,
+    renamed: [],
+    score_reports: 0,
+  }));
+  const { host } = showScreen(<ImportCandidates />);
+  const list =
+    'Number,Name,Groups\nP1,#REF!,X\nP2,Budi,#N/A\n#N/A,Ani,\nP4,"Siti\nAminah","XII\nPagi"\n';
+  giveList(host, list, "x-1.csv");
+  const { headings, formulaError, broken } = LISTS;
+  await expect
+    .poll(() => cellsOf(host))
+    .toEqual([
+      ["2", headings.name, "#REF!", formulaError],
+      ["3", headings.groups, "#N/A", formulaError],
+      ["4", headings.reference, "#N/A", formulaError],
+      ["5", headings.groups, "XII Pagi", broken],
+    ]);
+});
+
 /** platform/staff-interface/actions#Two without a number */
 test("lines without a number are not said to have that of another", async () => {
   answerRequests(() =>

@@ -25,7 +25,7 @@ A page loads the tokens once. A part is a stylesheet of classes, given in two fo
 | `button` | `provatia-button` on a `button` or an `a` | Outlined; `data-variant="primary"` filled, for the one job of a screen; `data-variant="text"`, for what is seldom used; `aria-pressed="true"` filled, for a tool that is on. `disabled`, or `aria-disabled="true"` to keep it focusable |
 | `field` | `provatia-field` around `provatia-field-label`, `provatia-field-control` on the native control, `provatia-field-description`, and `provatia-field-error` | `aria-invalid="true"` on the control shows it refused |
 | `select` | `provatia-select` around a `select` that wears `provatia-field-control` | The chevron is the part's |
-| `check` | `provatia-check` on an `input` of the type `checkbox` or `radio` | `aria-invalid="true"` on it, or on the group around it |
+| `check` | `provatia-check` on an `input` of the type `checkbox` or `radio` | `aria-invalid="true"` on it, or on the group around it. `disabled`, or `data-refused` with `aria-disabled="true"` to keep it focusable; `aria-disabled` alone keeps the look, for an answer that is read and no longer given |
 | `mark` | `provatia-mark` in a `button` of the role `radio` or `checkbox` that holds no words, as in a cell of a table | `aria-checked="true"` on the button shows it chosen, as `check` shows an `input` |
 | `pick` | `provatia-pick` on a `button` that is a choice of a question, picked up or paired by a press | `aria-pressed="true"` shows it selected |
 | `notice` | `provatia-notice` | `data-tone="error"` for a refusal |

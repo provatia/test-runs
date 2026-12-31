@@ -129,6 +129,7 @@ A service holds up to 66 kB for each waiting request ([Capacity](kernel.md#capac
 
 - The proxy takes a body in whole before it passes it on, nginx in files on its volume, so that a candidate's file that arrives for half an hour holds nothing of the kernel meanwhile. Behind a proxy that passes it on as it comes, [51 candidates](kernel.md#limits) who send large files slowly keep the others' waiting.
 - It also takes an answer in as fast as a service writes it, nginx in files of up to 1 GB, and holds it for a client that reads slowly. One that does not would let a few slow clients keep every turn of the [exports of results](platform.md#limits), each of which lasts until its last byte is taken.
+- The proxy waits 13 minutes for an answer, and 3 for a service to take more of a body, since the kernel has [10 minutes](platform.md#limits) for an author's package or file. A proxy that gives up sooner, nginx after 60 seconds unless told otherwise, answers 504 while the import goes on.
 - A bound on connections would not do: over HTTP/2 one connection carries many requests. The player sends a save again after a 429 ([The life of an answer](player.md#the-life-of-an-answer)).
 - Over plain HTTP the proxy passes on the proof for a [certificate](#the-certificate), sends on to HTTPS only the pages of the assessment platform, whose address people type, and answers 403 to every API: a client given an `http` address by mistake would otherwise send its secret in the clear with each request, and nobody would learn of it.
 - The services speak plain HTTP to the proxy, so between machines their network encrypts ([Between the services](data-protection.md#between-the-services)).
@@ -264,6 +265,15 @@ PostgreSQL's clock gives the kernel and the assessment platform their time, and 
 | LTI tool | The times in the messages it signs and checks | 60 seconds | Launches are refused, and a learning platform may refuse the tool's scores |
 
 So keep the computers of the instances on one time, as NTP does, and the computer of PostgreSQL with them, since a staff member's authenticator counts the periods of its codes by the time of day.
+
+When PostgreSQL's clock is wrong:
+
+| It | Then |
+|---|---|
+| Is behind | Examinations open and end later by as much, and whoever enters before is refused. What an instance that was lost had claimed before the clock went back, such as a rescoring, waits until the clock is right |
+| Is set forward by more than 10 seconds while the services serve, be it to set it right | They take the step for an [outage](kernel.md#outages), and log it as one: whoever is writing keeps the time they had, and the close and the end of what is open, if less than 24 hours away, come later by up to the step |
+
+Set it right between examinations, where that can wait. Where it cannot, have staff set back afterwards **Nobody starts after** and **Everyone stops at** of each examination that was open, first those of its rooms that have times of their own, and then in its **Settings**. A client of the kernel does so with the `ends_at` of its deliveries.
 
 A list that joins what two servers of PostgreSQL recorded, the kernel's and the assessment platform's, may show it in another order where their clocks differ: [everything that happened](staff-guide.md#help-one-candidate) to a candidate, and the [report](staff-guide.md#closing-and-the-report) of an examination. After a read that returned events, `provatia.platform.event_log.lag` counts from the time the kernel gave the first of them, by the clock of the assessment platform's computer, and is off by the difference until the next read ends, up to 55 seconds later: a clock 65 seconds ahead can raise its [alarm](operating.md#what-to-watch).
 

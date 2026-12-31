@@ -7,11 +7,19 @@ Defines what the assessment platform makes of a time in which none of its instan
 ## Requirements
 
 ### Requirement: Outage of the assessment platform
-The assessment platform SHALL note its instances' service in its database and find its outages as the kernel does (`specs/kernel/outages` "Outage recorded"), and SHALL say in its log, by one `warning`, when each began and ended and how many examinations it moved. While more than 15 seconds have passed since the last note, it SHALL refuse a request that an examination's hours decide with 503 and the code `temporarily_unavailable`, and close no examination.
+The assessment platform SHALL note its instances' service in its database and find its outages as the kernel does (`specs/kernel/outages` "Outage recorded", "Restarts one after the other"), and SHALL say in its log, by one `warning`, when each began and ended and how many examinations it moved. While more than 15 seconds have passed since the last note, it SHALL refuse a request that an examination's hours decide with 503 and the code `temporarily_unavailable`, and close no examination.
 
 #### Scenario: Restart
 - **WHEN** the one instance of the assessment platform is stopped, and serves again 8 seconds later
 - **THEN** no hour of an examination moves
+
+#### Scenario: Restarts one after the other
+- **WHEN** the one instance of the assessment platform is stopped three times within a minute, and serves again 8 seconds later each time
+- **THEN** the hours of an examination that is open stay after the first, and move after the second and after the third
+
+#### Scenario: Database's clock set forward
+- **WHEN** an examination closes in 30 minutes, and the clock of the platform's database is set forward by an hour while an instance serves
+- **THEN** the examination closes an hour later by the clock, and the platform's one `warning` of it names the clock too
 
 #### Scenario: Code entered before the outage is recorded
 - **WHEN** an examination's admission ended during an outage, and a candidate enters their access code before the next note

@@ -3,9 +3,11 @@
  * candidates, with the credentials of the CAT engines of a test with
  * adaptive sections once the kernel asks for them, and what the kernel
  * finds that keeps the test from being delivered. While the draft has no
- * candidate, the button stands second to adding them. A draft that shares
- * questions with another examination is published once the staff member
- * confirms it, having been told which.
+ * candidate, the button stands second to adding them, and while a question of
+ * it is corrected in another examination alone, to taking the correction. A
+ * draft that shares questions with another examination, or whose test has a
+ * later version, is published once the staff member confirms it, having been
+ * told so. What is published is the draft as the staff member read it.
  */
 import type {
   Examination,
@@ -17,7 +19,7 @@ import { flushSync } from "react-dom";
 
 import { Diagnostics } from "../../api/diagnostics.tsx";
 import { useLoaded } from "../../api/loading.ts";
-import { useOperation } from "../../api/operation.ts";
+import { type Read, useOperation } from "../../api/operation.ts";
 import { errorAt, RefusedGroup } from "../../api/refusal.tsx";
 import { Button, Dialog, Highlight } from "../../components/index.ts";
 import {
@@ -34,7 +36,7 @@ import { calledOf } from "./needs.tsx";
 import { offeredPath } from "./offered.ts";
 import { FixedByPublication } from "./settings/fixed.tsx";
 import { KEYS } from "./settings/rules.ts";
-import { SharedItems } from "./shared-items.tsx";
+import { correctedOf, hasSaid, SaidOfTest } from "./shared-items.tsx";
 
 /**
  * Who lacks a score that the test needs, or a part where it has no other than
@@ -82,24 +84,31 @@ function Lacking({
   );
 }
 
-/** What publishes `examination`. */
+/** What publishes `examination`, read as `read`. */
 export function Publication({
   examination,
+  read,
   onPublished,
 }: {
   readonly examination: ExaminationInFull;
+  readonly read: Read;
   readonly onPublished: () => void;
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const publishing = useOperation();
   const [engines, setEngines] = useState<readonly CatEngine[]>([]);
-  const [asking, setAsking] = useState(false);
-  const shared = examination.shared_items ?? [];
+  /** The draft that the staff member is asked about, as it was then. */
+  const [asked, setAsked] = useState<{
+    readonly examination: ExaminationInFull;
+    readonly read: Read;
+  }>();
+  const isUncorrected = correctedOf(examination).size > 0;
   const isForNobody = examination.entries === 0;
   const { refusal } = publishing;
   const rules = {
     ...engineRules(engines, strings),
+    precondition_failed: strings.problems.examination_changed,
     // The settings take the keys.
     [KEYS]:
       (examination.browser_exam_keys ?? []).length === 0
@@ -118,11 +127,14 @@ export function Publication({
       : undefined,
   );
 
-  const publish = async () => {
+  const publish = async (changes: Read) => {
     const published = await publishing.send<Examination>(
       "POST",
       `/v1/examinations/${examination.id}/publication`,
-      engines.length === 0 ? {} : { body: engineMembers(engines) },
+      {
+        changes,
+        ...(engines.length === 0 ? {} : { body: engineMembers(engines) }),
+      },
     );
     if (published !== undefined) {
       onPublished();
@@ -146,11 +158,11 @@ export function Publication({
         operation={publishing}
         rules={rules}
         onSubmit={async () => {
-          if (shared.length > 0) {
-            setAsking(true);
+          if (hasSaid(examination)) {
+            setAsked({ examination, read });
             return;
           }
-          await publish();
+          await publish(read);
         }}
       >
         {engines.length > 0 || lacksEngines(refusal) ? (
@@ -164,26 +176,33 @@ export function Publication({
         {keysRefused === undefined ? null : (
           <RefusedGroup>{keysRefused}</RefusedGroup>
         )}
-        <Button variant={isForNobody ? "secondary" : "primary"} type="submit">
+        <Button
+          variant={isForNobody || isUncorrected ? "secondary" : "primary"}
+          type="submit"
+        >
           {words.publish(examination.entries)}
         </Button>
       </Form>
       <Diagnostics entries={refusal?.problem?.errors ?? []} />
-      {asking ? (
+      {asked === undefined ? null : (
         <Dialog
-          title={words.publishTitle(examination.title)}
-          confirmLabel={words.publish(examination.entries)}
+          title={words.publishTitle(asked.examination.title)}
+          confirmLabel={
+            correctedOf(asked.examination).size > 0
+              ? words.publishUncorrected
+              : words.publish(asked.examination.entries)
+          }
           onConfirm={async () => {
             // The focus is back on the button before the publication starts.
-            flushSync(() => setAsking(false));
-            await publish();
+            flushSync(() => setAsked(undefined));
+            await publish(asked.read);
           }}
           cancelLabel={strings.cancel}
-          onCancel={() => setAsking(false)}
+          onCancel={() => setAsked(undefined)}
         >
-          <SharedItems shared={shared} />
+          <SaidOfTest examination={asked.examination} changes />
         </Dialog>
-      ) : null}
+      )}
     </>
   );
 }

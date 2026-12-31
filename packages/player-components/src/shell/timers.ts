@@ -78,8 +78,8 @@ export class ProvatiaTimers extends LocalizedElement {
   declare timers: readonly RemainingTime[];
 
   /**
-   * The seconds until the delivery's end, as the attempt controller exposes
-   * them, or `undefined` for none.
+   * The seconds until the delivery's end, as `deliveryEndAhead` has them of
+   * the attempt controller's snapshot, or `undefined` for none.
    */
   declare deliveryEnd: number | undefined;
 

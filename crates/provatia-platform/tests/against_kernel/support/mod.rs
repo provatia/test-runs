@@ -230,6 +230,21 @@ pub(crate) async fn work_due(instance: &Instance, kind: &str) {
     .expect("the work is due");
 }
 
+/// Has the queue find what was asked of the kernel with its outcome unknown as
+/// if it had been asked `minutes` earlier, for which no test may wait.
+pub(crate) async fn asked_earlier(instance: &Instance, minutes: i32) {
+    sqlx::query(
+        "UPDATE unconfirmed_records
+         SET recorded_at = recorded_at - make_interval(mins => $1),
+             due_at = due_at - make_interval(mins => $1)",
+    )
+    .bind(minutes)
+    .execute(&instance.database.pool)
+    .await
+    .expect("the records are moved back");
+    work_due(instance, "unconfirmed_records").await;
+}
+
 /// Has the queue do the work `kind` of every organisation, and returns once
 /// it has without a failure, so that a test may assert what it left undone.
 /// A run at work already, which may have passed over what the test asks of,

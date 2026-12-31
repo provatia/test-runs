@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import {
+  fileMoment,
   minutesSince,
   printedMoment,
   printedWindow,
@@ -74,6 +75,13 @@ test("what is printed has its weekday, its date, and the time zone, also when it
     from: "Wed, 16 Dec 2026, 08:00",
     to: "Thu, 17 Dec 2026, 11:00",
   });
+});
+
+test("a time in the name of a file sorts by when it was, and has no colon", () => {
+  expect([at(0, 8), at(20, 16)].map(fileMoment)).toEqual([
+    "2026-12-16 08.00",
+    "2027-01-05 16.00",
+  ]);
 });
 
 test("minutes are hours where they are whole or a half, and what is left is shown as a clock", () => {

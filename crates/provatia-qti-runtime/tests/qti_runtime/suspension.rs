@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use provatia_qti_runtime::{ItemState, Move, TestContent, TestInputError, TestSession, TestState};
 
-use crate::support::{at, individual, key, test};
+use crate::support::{at, choice, identifier, individual, key, test, variable};
 
 /// The state of the session of the item `reference`.
 fn item_state(session: &TestSession, content: &TestContent, reference: &'static str) -> ItemState {
@@ -79,6 +79,56 @@ fn in_a_simultaneous_part_only_the_current_item_resumes() {
         "the candidate left I1 before the suspension"
     );
     assert_eq!(item_state(&session, &content, "I2"), ItemState::Interacting);
+}
+
+/// qti/test-processing#Answer given before a suspension
+#[test]
+fn a_suspended_session_takes_an_answer_given_before_with_no_time_passing() {
+    let content = individual();
+    let mut session = suspended(&content);
+    for reference in ["I1", "I2"] {
+        session
+            .during_suspension(|session| {
+                session.respond(&content, at(50_000), &key(reference), choice("ChoiceA"))
+            })
+            .expect("the item takes the answer");
+        assert_eq!(
+            item_state(&session, &content, reference),
+            ItemState::Suspended
+        );
+    }
+    assert_eq!(session.state(), TestState::Suspended);
+    let before = session.clone();
+    assert!(
+        session
+            .during_suspension(|session| {
+                session.respond(&content, at(50_000), &key("I3"), choice("ChoiceA"))
+            })
+            .is_err()
+    );
+    assert_eq!(session, before, "an input refused changes nothing");
+
+    session
+        .resume(&content, at(80_000))
+        .expect("the session resumes");
+    let refused = session.during_suspension(|_| Ok(()));
+    assert_eq!(refused, Err(TestInputError::NotSuspended));
+    let i2 = key("I2");
+    session
+        .submit(&content, at(85_000), &i2)
+        .expect("I2 is submitted");
+    let submitted = session
+        .item_session(&content, &i2)
+        .expect("I2 has a session");
+    assert_eq!(
+        variable(&submitted, "RESPONSE"),
+        Some(identifier("ChoiceA"))
+    );
+    assert_eq!(
+        submitted.duration(),
+        Duration::from_secs(15),
+        "10 seconds before the suspension and 5 after it"
+    );
 }
 
 #[test]

@@ -289,7 +289,7 @@ Where a rescoring changes the results that a last report holds before its engine
 - **THEN** the engine is told that the answer scores 0, and the result holds the ability it answers, is `final`, and names no outcome as outdated
 
 ### Requirement: Failed last reports
-The kernel SHALL send a last report that fails again with the waits of "Engine failures", but of up to 15 minutes, for a retry period of 7 days, or of 10 minutes where the engine refuses it with 400 or 404 (CAT 1.0 REST binding, section 2.4). The trail SHALL hold none of its failures. The kernel SHALL then give it up, logging an `error` that names the call, the engine, what failed, the delivery, the attempt, and the engine's section and session. A client can still give the score.
+The kernel SHALL send a last report that fails again with the waits of "Engine failures", but of up to 15 minutes, or of 30 seconds where the engine refuses it, until the engine takes it or the kernel gives it up. The trail SHALL hold none of its failures.
 
 #### Scenario: Engine down as a delivery ends
 - **WHEN** a CAT engine refuses every call as a delivery ends with an attempt in the middle of a stage, and later recovers
@@ -299,9 +299,16 @@ The kernel SHALL send a last report that fails again with the waits of "Engine f
 - **WHEN** a CAT engine fails for the 10 minutes after a candidate has answered a stage, and then answers
 - **THEN** the result names the section as cut short and awaits the engine's outcome, and once the engine has answered the last report it holds the outcome, is `final`, and names the section still
 
+### Requirement: Last reports given up
+The kernel SHALL give a last report up 7 days after its first failure, or, where that is sooner, once the engine has refused it for 10 minutes, with 400 or 404 (CAT 1.0 REST binding, section 2.4) and no other failure between. Both periods leave out each outage (`specs/kernel/outages`). It SHALL log an `error` that names the call, the engine, what failed, the delivery, the attempt, and the engine's section and session. A client can still give the score.
+
+#### Scenario: Engine that refuses a last report as it comes back
+- **WHEN** a CAT engine answers a last report with 503 for an hour, then with 404 for less than 10 minutes, and then takes it
+- **THEN** the result holds the engine's outcome and is `final`
+
 #### Scenario: Engine that never takes a last report
-- **WHEN** a CAT engine answers one last report with 503 for 7 days, and another with 404 for 10 minutes
-- **THEN** the kernel sends neither any more, ends their engine sessions, and logs an `error` for each, and the results still await the engine's outcome
+- **WHEN** a CAT engine answers one last report with 503 for 7 days, another with 404 for 10 minutes, and a third with 503 and 404 in turn for 7 days
+- **THEN** the kernel sends none of them any more, ends their engine sessions, and logs an `error` for each, and the results still await the engine's outcome
 
 ### Requirement: Ending engine sessions
 The kernel SHALL call the CAT engine's End Session endpoint when an engine session will receive no further results: when the attempt has left its section and owes no last report, when that report is given up or its answer names further items, or when the attempt is erased, unless the engine ended the session itself by answering with no further items, after which no request names the session (CAT 1.0 implementation guide, section 4.2).
