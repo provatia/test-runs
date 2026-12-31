@@ -27,7 +27,7 @@ use crate::api::filter_text;
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
-use crate::candidates::{self, CandidateQuery, photos};
+use crate::candidates::{self, CandidateQuery, groups, photos};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::notifications::Subject;
 use crate::records::AuditRecord;
@@ -200,6 +200,11 @@ pub(crate) struct DisclosedAccessCode {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     reference: Option<String>,
+    /// The names of the groups the candidate is in, in order, for a request
+    /// with `candidates:read`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    groups: Option<Vec<String>>,
     /// The access code, 12 symbols of the digits and the capital letters
     /// other than `I`, `L`, `O`, and `U`.
     access_code: String,
@@ -232,7 +237,7 @@ pub(crate) struct DisclosureFilter {
     summary = "Disclose the access codes of an examination",
     description = "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's \
                    number and the link that enters with the code by itself, and to a request with `candidates:read` \
-                   with its candidate's name and reference, and to one with `admission:write` with whether the \
+                   with its candidate's name, reference, and groups, and to one with `admission:write` with whether the \
                    candidate's record holds a photo, \
                    a page at a time in the order of the entries' identifiers, limited to the candidate of a \
                    reference, when given, which needs `candidates:read`. In an \
@@ -288,14 +293,13 @@ pub(crate) async fn disclose(
                 .collect();
             let photos = photos::list_readable(transaction, &scopes, &entered).await?;
             // Names follow `candidates:read`, as in a list of entries.
-            let records: HashMap<_, _> = if scopes.contains(&Scope::CandidatesRead) {
-                candidates::list(transaction, &CandidateQuery::of(&entered))
-                    .await?
-                    .into_iter()
-                    .map(|record| (record.id, record))
-                    .collect()
+            let (records, mut groups) = if scopes.contains(&Scope::CandidatesRead) {
+                let records = candidates::list(transaction, &CandidateQuery::of(&entered)).await?;
+                let records = records.into_iter().map(|record| (record.id, record));
+                let groups = groups::list_names(transaction, &entered).await?;
+                (records.collect(), groups)
             } else {
-                HashMap::new()
+                (HashMap::new(), HashMap::new())
             };
             let mut disclosed = Vec::with_capacity(sealed.data.len());
             for code in sealed.data {
@@ -307,6 +311,7 @@ pub(crate) async fn disclose(
                     room: code.room,
                     name: record.map(|record| record.name.clone()),
                     reference: record.map(|record| record.reference.clone()),
+                    groups: record.map(|record| groups.remove(&record.id).unwrap_or_default()),
                     entry_url: entry_url(&state, &access_code),
                     access_code,
                     has_photo: photos

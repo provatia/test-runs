@@ -20,7 +20,7 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
 import { localTimeZone } from "@provatia/player-components/time-zone";
-import { offeredPath } from "../offered.ts";
+import { offeredPath, readsOffered } from "../offered.ts";
 import { CutShort } from "./cut-short.tsx";
 import { AwaitedScores } from "./engine-outcomes.tsx";
 import { History } from "./history.tsx";
@@ -98,9 +98,7 @@ export function AttemptResult({
     { isAside: true },
   );
   const { value: held } = reading;
-  const readsTest =
-    scopes.includes("examinations:read") &&
-    (scopes.includes("content:read") || scopes.includes("examinations:write"));
+  const readsTest = readsOffered(scopes);
   const { value: test, refusal: unread = reading.refusal } = useLoaded<Test>(
     readsTest && held !== undefined && result !== undefined
       ? offeredPath(held.test, result.test_version)

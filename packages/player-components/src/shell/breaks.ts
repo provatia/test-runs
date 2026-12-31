@@ -18,7 +18,12 @@ import type { BreakStrings } from "../locales/locale.js";
 import type { ShippedWords } from "../locales/selection.js";
 import { PAGE_HEADING_STYLES } from "./page-heading-styles.js";
 import { TEXT_STYLES } from "./text-styles.js";
-import { clock, limitsShown, MINUTE_SECONDS } from "./time-left.js";
+import {
+  clock,
+  deliveryEndAhead,
+  limitsShown,
+  MINUTE_SECONDS,
+} from "./time-left.js";
 import { QUICK_MILLISECONDS } from "./waits.js";
 import { WordedElement } from "./worded-element.js";
 
@@ -248,15 +253,19 @@ export class ProvatiaBreakControl extends BreakElement {
 /** What the screen of a break reads of a snapshot of the attempt controller. */
 export type BreakSnapshot = Pick<
   Snapshot,
-  "breaks" | "timers" | "untilDeliveryEnd" | "isConnected"
+  | "breaks"
+  | "timers"
+  | "untilDeliveryEnd"
+  | "deliveryEndComesFirst"
+  | "isConnected"
 >;
 
 /**
  * What stands in the place of the question while the candidate is on a
  * break, and after a break that ended without them, until they ask for the
  * question: that their time stands still, with the time left of the breaks
- * where they are limited and until the delivery's end where it has one; or
- * that the break is over and the time runs, with the time left. Its control
+ * where they are limited and until the delivery's end where they can come to
+ * it; or that the break is over and the time runs, with the time left. Its control
  * dispatches a `ReturnFromBreakEvent`. Its heading takes the focus with
  * `focus()`. Assistive technology announces that the last minute of the
  * breaks has begun, that the break is over, and that the connection is gone,
@@ -273,6 +282,7 @@ export type BreakSnapshot = Pick<
  *   breaks: { state: "running", secondsLeft: 540 },
  *   timers: [],
  *   untilDeliveryEnd: undefined,
+ *   deliveryEndComesFirst: false,
  *   isConnected: true,
  * };
  * document.body.append(screen);
@@ -339,10 +349,10 @@ export class ProvatiaBreak extends BreakElement {
     const isReturning = !isOver && this.busy && !snapshot.isConnected;
     const written = (seconds: number) =>
       clock(seconds, locale.strings.timers.separator);
-    const testLeft = limitsShown(
-      snapshot.timers,
-      snapshot.untilDeliveryEnd,
-    ).find(({ place }) => place === undefined)?.seconds;
+    const untilEnd = deliveryEndAhead(snapshot);
+    const testLeft = limitsShown(snapshot.timers, untilEnd).find(
+      ({ place }) => place === undefined,
+    )?.seconds;
     const times = isOver
       ? [
           // What a device without the kernel last knew stood still.
@@ -354,9 +364,9 @@ export class ProvatiaBreak extends BreakElement {
           secondsLeft === undefined
             ? undefined
             : strings.left(written(secondsLeft)),
-          snapshot.untilDeliveryEnd === undefined
+          untilEnd === undefined
             ? undefined
-            : strings.untilEnd(written(snapshot.untilDeliveryEnd)),
+            : strings.untilEnd(written(untilEnd)),
         ];
     return html`<div class="break" lang=${locale.language}>
       <div role="status" aria-atomic="false">

@@ -511,7 +511,7 @@ When the attempt is completed, the candidate interface SHALL say that every answ
 
 #### Scenario: Attempt ended by the candidate
 - **WHEN** a candidate ends an attempt at 09:42 on 16 January, of an examination that closes at 17:00, whose candidates read `score` and whose results are released by staff
-- **THEN** the page says that all answers are saved, that the same access code shows the result once it is released, on 16 January at 17:00 at the earliest, and whose attempt of which examination ended at 09:42
+- **THEN** the page says that all answers are saved, that the same access code shows the result once it is released, after the examination has closed, which is due on 16 January at 17:00, and whose attempt of which examination ended at 09:42
 
 #### Scenario: Result told by the institution
 - **WHEN** a candidate ends an attempt of an examination whose candidates read `nothing`
@@ -553,11 +553,11 @@ The candidate interface SHALL also say how an attempt ended that ended while the
 - **THEN** the page says that the time is up and that the responses saved are kept, and names no time as that of the end
 
 ### Requirement: What follows an attempt
-The end page SHALL name the examination and the candidate, and SHALL say when the attempt ended, where it showed the end; how the candidate learns what is not there yet, by the same access code or from the institution, as `candidates_read` decides; from when at the earliest, until the examination closes; and how many attempts are left and until when one may start, unless staff terminated the last. The hours SHALL be those that the examination has as the attempt ends.
+The end page SHALL name the examination and the candidate, and SHALL say when the attempt ended, where it showed the end; how the candidate learns what is not there yet, by the same access code or from the institution, as `candidates_read` decides; when the examination is due to close, which staff may do before, until it is closed; and how many attempts are left and until when one may start, unless staff terminated the last. The hours SHALL be those that the examination has as the attempt ends.
 
 #### Scenario: Solutions after the close
 - **WHEN** a candidate reads the result released as their attempt ended, in an examination that shows the solutions at its close, on 16 January at 17:00
-- **THEN** the page says that the same access code shows the solutions from then
+- **THEN** the page says that the same access code shows the solutions once the examination has closed, which is due then
 
 #### Scenario: Close brought forward during the attempt
 - **WHEN** staff move the end of an examination from 17:00 to 15:00 while a candidate takes the first of 2 attempts, and the candidate ends it at 14:00

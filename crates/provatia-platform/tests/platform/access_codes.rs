@@ -108,7 +108,7 @@ async fn access_codes_are_disclosed_by_entry_number_to_a_credential_that_reads_n
     }
     for code in codes {
         assert!(
-            code.get("name").is_none() && code.get("reference").is_none(),
+            (["name", "reference", "groups"].iter()).all(|member| code.get(member).is_none()),
             "{code}"
         );
     }
@@ -292,6 +292,43 @@ async fn the_access_codes_are_read_with_the_candidate_of_each_and_the_reading_re
     };
     assert_eq!(StaffMemberId::from(*actor).to_string(), me["id"]);
     assert_eq!(*resource, room.examination.to_string());
+}
+
+/// platform/entries#Codes of the classes of a school
+#[tokio::test]
+async fn each_access_code_names_the_groups_of_its_candidate() {
+    let (instance, organization, examination, _) = published_entries(KERNEL, 2).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let listed = async |path: &str| {
+        let answer = instance.get(path, &administrator).await;
+        let page = answer.json_with(StatusCode::OK);
+        page["data"].as_array().expect("a page").clone()
+    };
+    let records = listed("/v1/candidate-records").await;
+    let budi = (records.iter()).find(|record| record["reference"] == "2027-0042");
+    let members = json!({ "candidate_records": [budi.expect("Budi's record")["id"]] });
+    for name in ["XI IPA 2", "Olimpiade"] {
+        let made = json!({ "name": name });
+        let made = instance.post("/v1/groups", &administrator, &made).await;
+        let group = made.json_with(StatusCode::CREATED)["id"].clone();
+        let path = format!("/v1/groups/{}/members", group.as_str().expect("a group"));
+        let added = instance.post(&path, &administrator, &members).await;
+        assert!(added.status().is_success(), "{}", added.text());
+    }
+
+    let codes = listed(&format!("/v1/examinations/{examination}/access-codes")).await;
+
+    assert_eq!(codes.len(), 2);
+    for code in codes {
+        let groups = if code["reference"] == "2027-0042" {
+            json!(["Olimpiade", "XI IPA 2"])
+        } else {
+            json!([])
+        };
+        assert_eq!(code["groups"], groups, "{code}");
+    }
 }
 
 /// platform/entries#Code seen by another candidate
