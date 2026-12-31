@@ -86,7 +86,7 @@ pub(crate) async fn as_candidate(
 
 /// The events of the organisation of `published` of the type `kind`, as
 /// `session` reads them.
-async fn events_of(published: &Published, session: &str, kind: &str) -> Vec<Value> {
+pub(crate) async fn events_of(published: &Published, session: &str, kind: &str) -> Vec<Value> {
     let events = published.instance.read("/v1/events", session).await;
     events["data"]
         .as_array()

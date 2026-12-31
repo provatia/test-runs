@@ -179,6 +179,32 @@ async fn a_candidate_passes_who_reaches_the_least_score_of_each_section() {
     }
 }
 
+/// platform/results-release#Told nothing of a score that nobody reads
+#[tokio::test]
+async fn candidates_who_read_nothing_are_not_told_what_a_score_asks_for() {
+    let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let items = imported_items(&instance, &session, &package("A")).await;
+    let test = assembled(&instance, &session, &tryout(&items)).await;
+    let mut members = open_window();
+    members["candidates_read"] = json!("nothing");
+    let examination = examination_of(&instance, &session, (&test, 1), &members).await;
+    let answer = publish(&instance, &session, &examination).await;
+    let published =
+        Published::conducted((instance, session, credential), examination, &answer).await;
+    let entry_token = published.enter(published.codes[0].0).await;
+
+    // The kernel describes the test, of 4 questions, within its second, or a
+    // later one.
+    within(Duration::from_secs(10), async || {
+        let told: Value = published
+            .as_candidate(Method::GET, "/v1/entry", &entry_token)
+            .await
+            .json();
+        (&told["questions"], &told["to_pass"]) == (&json!(4), &json!([]))
+    })
+    .await;
+}
+
 /// platform/test-assembly#Least score of the test and of its sections
 /// platform/test-assembly#What the candidate reads
 /// platform/test-assembly#Section below its least score
