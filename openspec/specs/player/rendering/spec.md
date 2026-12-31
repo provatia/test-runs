@@ -101,6 +101,10 @@ Once the kernel states an item closed, as after the last attempt it allows or as
 - **WHEN** the time of a question ends while the focus is on "Remove" of a pair that the kernel has refused as late
 - **THEN** the pair goes, and the focus is on the first choice of the question
 
+#### Scenario: Line drawn as the time ends
+- **WHEN** the time of a question ends while a candidate draws a line on the canvas of a drawing interaction, and they draw on without lifting
+- **THEN** the canvas takes nothing more of the line, and shows the drawing that the kernel holds
+
 #### Scenario: Return to a closed question
 - **WHEN** a candidate returns to a question of a part with individual submission whose only attempt they submitted with the choice `A`, and activates the choice `B`
 - **THEN** the question shows `A` chosen, and the player sends no response
@@ -573,6 +577,13 @@ An interaction whose answer a candidate replaces but cannot undo, being a choice
 - **WHEN** the time of an item runs out after the candidate has chosen an option, and the attempt is reviewed later
 - **THEN** the control that clears the answer goes as the item closes, its place kept, and the review has neither
 
+### Requirement: Order that nobody has moved
+While the response to an order interaction without `min-choices` is NULL, the player SHALL say beneath the choices that the order shown is not the candidate's answer yet, and SHALL offer a control that gives it as it stands, or, once the answer is cleared, the one that restores it.
+
+#### Scenario: Order that is right as it is presented
+- **WHEN** the choices of an order interaction are presented in an order that the candidate finds right, and they press "Answer with this order"
+- **THEN** the response sent is the order as presented, and the player says that it is their answer
+
 ### Requirement: Cleared answer restored
 Where giving an answer again takes more than one press, being a match interaction, an order, a drawing the canvas shows, or an upload whose file the page holds, the control that cleared it SHALL keep the focus and offer to restore it, until the next answer. Elsewhere the focus SHALL move to what held the answer. The second of two presses that belong together SHALL do nothing.
 
@@ -648,6 +659,17 @@ A slider SHALL name the two ends of its range, each step where `step-label` asks
 #### Scenario: Upload
 - **WHEN** a candidate chooses a file for an upload interaction
 - **THEN** the file is uploaded and the response sent refers to it
+
+#### Scenario: File of a type that the browser does not know
+- **WHEN** a candidate chooses "moons.ipynb", for which the browser knows no type, in an upload interaction that accepts `application/x-ipynb+json`
+- **THEN** the file is uploaded as one of that type
+
+### Requirement: Line of a drawing taken back
+A drawing interaction SHALL offer a control that takes back the last line drawn on the canvas as it is shown, and SHALL say so. Once nothing is left of a drawing, the response SHALL have no value.
+
+#### Scenario: Line drawn by a swipe
+- **WHEN** a candidate who has drawn two lines draws a third by a swipe that was meant to scroll the page, and presses "Take back the last line"
+- **THEN** the canvas and the file of the response hold the two lines alone
 
 ### Requirement: End attempt and the submission mode
 An end-attempt interaction SHALL submit the item only in a test part with individual submission, as the item view's `submission_mode` states; in a test part with simultaneous submission, whose responses are processed when it ends, activating it SHALL submit nothing. Two presses at once SHALL submit once.
@@ -887,6 +909,10 @@ Where the code of an interaction, or another part of an item, does not load, the
 - **WHEN** the code of an interaction does not load in the first question that shows a stimulus with a catalog card, and the candidate goes on to the next question that shows it
 - **THEN** the card is shown with the next question
 
+#### Scenario: Catalog card whose code comes once the candidate has gone on
+- **WHEN** a candidate leaves a question whose shared stimulus has a catalog card before the code that shows cards has come, and later comes to a question that shows the stimulus again
+- **THEN** the card is shown there
+
 #### Scenario: Connection lost while a question's code loads
 - **WHEN** the connection drops after a part of the code of an item's interaction has arrived, and the candidate tries again once it is back
 - **THEN** the player shows the interaction, without the page loading anew
@@ -944,7 +970,7 @@ The player SHALL draw a formula with a font that has mathematics tables: the dev
 - **THEN** the player says that part of the question did not load, and shows the formula once its font has loaded
 
 ### Requirement: Mathematics that browsers do not draw
-The player SHALL draw what MathML 3 has and browsers leave out, or draw each otherwise: the fences and the separators of an `mfenced`, the lines and strikes of a `menclose`, the lines and alignments of an `mtable`, the label of an `mlabeledtr` after its row, the rows of an `mstack` under one another, what follows the `linebreak` `newline` of an `mspace` on a line of its own, and the letters and digits of a `mathvariant`.
+The player SHALL draw what MathML 3 has and browsers leave out, or draw each otherwise: the fences and the separators of an `mfenced`, the lines and strikes of a `menclose`, the lines and alignments of an `mtable`, the label of an `mlabeledtr` after its row, the rows of an `mstack` under one another, what follows the `linebreak` `newline` of an `mspace` on a line of its own, and the letters and digits of a `mathvariant`, in whichever element it states them.
 
 #### Scenario: Fences of an expression
 - **WHEN** content holds `<mfenced open="[" close=")"><mi>a</mi><mi>b</mi></mfenced>`, and so does an option of an inline choice
@@ -969,6 +995,10 @@ The player SHALL draw what MathML 3 has and browsers leave out, or draw each oth
 #### Scenario: Vector and set in letters of their own
 - **WHEN** content holds the letter v and the letter R in an `mi`, once plain, and once with the `mathvariant` `bold` and `double-struck`
 - **THEN** the player shows "v" and "R", and "𝐯" and "ℝ"
+
+#### Scenario: Vector and operator outside an identifier
+- **WHEN** content holds, with the `mathvariant` `bold`, the letter v in an `mtext`, the operator ∇ in an `mo`, and the word "jika" in an `mtext`
+- **THEN** the player shows "𝐯", "𝛁", and "jika" in bold type
 
 #### Scenario: Augmented matrix and numbered equation
 - **WHEN** content holds an `mtable` of three columns with the `columnlines` "none solid", and one whose row is an `mlabeledtr` with the label "(1)"
@@ -1318,11 +1348,15 @@ The player SHALL run the recording interaction with a component of its own, load
 - **THEN** the player loads nothing of that module, and runs its own
 
 ### Requirement: Page that cannot record
-On a host page whose permissions policy keeps the microphone from it, the recording interaction SHALL say before any preparation that this page cannot record, and give no response.
+On a host page whose permissions policy keeps the microphone from it, or where its `data-response-seconds` is no number above 0, the recording interaction SHALL say before any preparation that this page cannot record, and give no response.
 
 #### Scenario: Host page that does not allow the microphone
 - **WHEN** a candidate reaches a recording interaction on a host page whose permissions policy allows the microphone to no origin
 - **THEN** the interaction says that this page cannot record, starts no countdown, and the browser does not ask for the microphone
+
+#### Scenario: Recording without a length
+- **WHEN** a candidate reaches a recording interaction without a `data-response-seconds`
+- **THEN** the interaction says that this page cannot record, and the browser does not ask for the microphone
 
 ### Requirement: Written answer kept in its box
 An extended text interaction whose `data-clipboard` is `interaction` SHALL take no text pasted or dropped from outside its box, the prompt and other items included, and SHALL let no text cut, copied, or dragged from its box reach anything outside it, the system's clipboard included; when a candidate pastes or drops text from outside, the player SHALL show, as a status message, that only text of this answer can be pasted.
