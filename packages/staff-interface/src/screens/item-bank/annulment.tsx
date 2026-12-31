@@ -21,6 +21,7 @@ import { useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { ActionLink } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
+import { LackingResult } from "../lacking-result.tsx";
 
 /** The lines the reason starts with. */
 const REASON_LINES = 2;
@@ -96,6 +97,7 @@ function Asking({
           onChange={setReason}
           {...errorAt(annulling.refusal, words.rules, "/reason")}
         />
+        <LackingResult examination={id} refusal={annulling.refusal} />
         <div className="provatia-dialog-actions">
           <Button type="submit" variant="primary">
             {words.give(candidates, maximum)}

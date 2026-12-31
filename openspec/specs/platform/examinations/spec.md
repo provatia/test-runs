@@ -96,6 +96,21 @@ Publishing an examination SHALL create a delivery of its test version in the ker
 - **WHEN** an administrator publishes an examination whose parts `math` and `english` are scheduled from 08:30 to 09:25 and from 09:25 to 09:55 WIB
 - **THEN** the kernel returns the examination's delivery with that `part_schedule`
 
+### Requirement: Test version that the item bank lacks
+The assessment platform SHALL refuse with 422, naming `test_version`, to publish an examination whose test version the item bank does not hold, to rescore one with such a version of its test, and to create or change one of such a version whose settings it checks against the test: its cohort scores, its context values, its schedule of test parts, or its rank.
+
+#### Scenario: Version never stored
+- **WHEN** an invigilator creates an examination with a cohort score from version 7 of a test that has 1 version
+- **THEN** the assessment platform refuses with 422, naming `test_version`, and no examination is created
+
+#### Scenario: Version deleted after the draft was made
+- **WHEN** another client of the kernel deletes the test of a draft, and an invigilator publishes the draft
+- **THEN** the assessment platform refuses with 422, naming `test_version`, and the examination is still a draft
+
+#### Scenario: Rescored with a version never stored
+- **WHEN** an administrator rescores an examination with version 7 of its test, which has 1 version
+- **THEN** the assessment platform refuses with 422, naming `test_version`, and no result changes
+
 ### Requirement: Outcomes that a mark can score
 The assessment platform SHALL refuse to publish an examination whose test holds an item with an externally scored outcome that is no single `float` or `integer`, with 422 naming the item and the outcome, since no mark (`specs/platform/marking` "Recording a mark") could score it and no result with the item would be final.
 
@@ -137,7 +152,7 @@ The assessment platform SHALL delete a delivery that a publication created in th
 - **THEN** the examination names the second delivery, and 26 hours after the first publication the kernel holds that delivery alone
 
 ### Requirement: Changes to a published examination
-Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and the code `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
+Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores`, none taken out, until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
 
 #### Scenario: Window extended
 - **WHEN** an invigilator changes the `closes_at` of a published examination from 12:00 to 12:30 at 11:50
@@ -207,6 +222,10 @@ An examination SHALL close when a request closes it, within 60 seconds after the
 #### Scenario: Delivery deleted by another client
 - **WHEN** another client of the tenant deletes the delivery of a published examination in which one entry is completed with a final score and one waits
 - **THEN** within 60 seconds the examination is `closed`, the completed entry is still `completed`, with no result, which the kernel deleted with the delivery, and the waiting one is `refused`
+
+#### Scenario: Results read after the delivery is deleted
+- **WHEN** another client of the tenant deletes the delivery of a closed examination with cohort scores and a rank, whose results are released, and an administrator then asks for its cohort scores
+- **THEN** the computation ends without a score, the candidate reads of no rank still to come, and the record of their entry and the copy of their data are returned with what the assessment platform holds
 
 ### Requirement: What a close does
 Closing SHALL refuse every waiting entry, SHALL make every entry admitted with no open attempt `absent`, or `completed` when it has completed an attempt, and SHALL leave the examination's delivery, where the kernel holds it, closed. A close on request SHALL also terminate every open attempt of the examination. A close that follows the delivery's `ends_at` SHALL terminate no attempt: the kernel completes them by its own clock (`specs/kernel/deliveries` "End of a delivery").

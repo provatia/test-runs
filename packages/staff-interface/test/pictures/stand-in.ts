@@ -126,7 +126,7 @@ export const INVIGILATOR: Me = {
 export const MARKER: Me = {
   ...ADMINISTRATOR,
   roles: ["marker"],
-  scopes: ["marks:read", "marks:write"],
+  scopes: ["marks:write"],
 };
 
 /** The candidates, one with a name that needs two lines. */

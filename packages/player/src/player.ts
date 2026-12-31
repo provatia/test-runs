@@ -905,6 +905,7 @@ export class ProvatiaPlayer extends LitElement {
           performance.now() - this.#askedAt > DOUBLE_CLICK_MILLISECONDS)
       ) {
         ignorePresses(this, "item");
+        ignorePresses(this, "next");
       }
       this.dispatchEvent(new PositionChangedEvent(position));
       if (this.#asked === undefined) {

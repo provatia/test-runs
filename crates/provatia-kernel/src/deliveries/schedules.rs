@@ -35,10 +35,11 @@ pub(crate) struct ScheduledPart {
     pub(crate) opens_at: OffsetDateTime,
     /// When the part closes, an RFC 3339 time after `opens_at`: the kernel
     /// ends it with the responses recorded, whether or not the candidate is
-    /// connected. It closes later for an attempt by its additional time, and
-    /// by the time it was suspended or granted in the part, stood still there
-    /// in an outage of the kernel, or stayed in the one before after
-    /// `opens_at`.
+    /// connected. It closes later for an attempt by its additional time; by
+    /// the time granted to the part, or to the test while the attempt is in
+    /// the part; and by the time the attempt was suspended in the part, stood
+    /// still there in an outage of the kernel, or stayed in the one before
+    /// after `opens_at`.
     #[serde(with = "time::serde::rfc3339")]
     pub(crate) closes_at: OffsetDateTime,
 }

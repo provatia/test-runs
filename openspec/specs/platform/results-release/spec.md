@@ -132,6 +132,14 @@ The assessment platform SHALL count of each question how many candidates opened 
 - **WHEN** an examination that is open for 6 months releases results at completion, 40 candidates end on its first day, of whom 2 chose B, which the key of a question names, and 30 chose C, and a day has passed since the first of them ended
 - **THEN** counting its release states that question, and the examination is among those that await something, with 1 key in doubt
 
+#### Scenario: Counted after the delivery is deleted
+- **WHEN** another client of the tenant deletes the delivery of a closed examination with one key in doubt, an administrator says that the key is right, and the answers are due to be counted again
+- **THEN** the key is no longer in doubt, the count ends, and counting the release states no question
+
+#### Scenario: Attempt that ends during a count
+- **WHEN** an examination that is open releases results at completion, a candidate's attempt ends while the answers of the others are being counted, and no attempt ends after it
+- **THEN** the answers are counted again a day after it ended, and theirs are among them
+
 ### Requirement: Keys that are not checked
 The assessment platform SHALL leave an annulled question out of the check of the keys, and SHALL count by reason each other of which the answers say nothing: one with fewer than 30 scored answers, one of which a person or another program gives the score or a part of it, one that declares no greatest score above 0, one each of whose options gives points, so that none is wrong, and the questions that one item stands for together. An answer whose processing stopped SHALL not count.
 
@@ -342,10 +350,6 @@ An access code of a released entry, where candidates read anything but `nothing`
 - **WHEN** an examination's candidates read `SCORE`, `TWK`, `TIU`, and `TKP`, labelled "Total", "Tes Wawasan Kebangsaan", "Tes Intelegensia Umum", and "Tes Karakteristik Pribadi", and a released result holds 412 of 550, 95 of 150, 115 of 175, and 202 of 225
 - **THEN** the candidate reads the four, in that order, each with its label, its value, and its maximum, and no other outcome of the test
 
-#### Scenario: Score corrected after release
-- **WHEN** an administrator corrects a score of a released result so that its `SCORE` becomes 33, and the candidate enters the access code again
-- **THEN** the candidate reads 33 of 40
-
 #### Scenario: Test without a declared maximum
 - **WHEN** the test declares `SCORE` without a maximum and the attempt scored 32
 - **THEN** the candidate reads 32 and no maximum
@@ -353,6 +357,17 @@ An access code of a released entry, where candidates read anything but `nothing`
 #### Scenario: Examination whose candidates read nothing
 - **WHEN** an entry of an examination whose candidates read `nothing` is released, and a person enters its access code
 - **THEN** the person is answered that the examination is closed, as for an entry that is not released, and reads no score
+
+### Requirement: Result corrected after its release
+Once an outcome that its candidate reads has changed from one value to another after the release, a final result SHALL give when it last did, and the page SHALL say that the result was corrected, and when. It SHALL NOT show the reason that staff gave. A value that takes the place of an awaited score corrects nothing.
+
+#### Scenario: Score corrected after release
+- **WHEN** an administrator corrects a score of a released result so that its `SCORE` becomes 33, and the candidate enters the access code again
+- **THEN** the candidate reads 33 of 40, and when the result was corrected
+
+#### Scenario: Mark that comes after the release
+- **WHEN** a result is released at completion while its essay awaits a mark, the essay is marked, and a rescoring then changes an outcome that candidates do not read
+- **THEN** the candidate reads the score, and of no correction
 
 ### Requirement: Scale that does not begin at 0
 Where an outcome declares a least value other than 0, the results of the candidate and of staff, the score board, and the score report SHALL give it beside the greatest, and SHALL show the value on a scale from the one to the other: 31 of 68 reads as nearly half, though no answer was right.
@@ -367,6 +382,10 @@ Where an outcome declares a `mastery-value`, the results of the candidate and of
 #### Scenario: Told what a score asks for
 - **WHEN** a candidate enters an examination whose test asks for a total of 60 of 100 and for 6 of the 10 points of "Mathematics", and whose candidates read `score`
 - **THEN** the start page says, before the attempt begins, "To pass, at least" 60 of 100 and 6 of 10 in "Mathematics"
+
+#### Scenario: Told nothing of a score that nobody reads
+- **WHEN** a candidate enters an examination of that test whose candidates read `nothing`
+- **THEN** the entry names no score to pass
 
 #### Scenario: Pass mark corrected before another candidate enters
 - **WHEN** a test asks for 25 points, a version of it for 28 is stored and the examination rescored by it, and another candidate enters
@@ -464,7 +483,7 @@ At the first release of an examination whose candidates read `score_and_response
 - **THEN** its delivery's review policy is `responses`, and the 30 candidates' next saves are recorded
 
 ### Requirement: Tokens at the first release
-At the first release of an examination, whatever its candidates read, the assessment platform SHALL first have the kernel revoke the candidate session tokens of every attempt whose `attempt.completed` event it has not applied yet, since applying one revokes them.
+At the first release that staff make of an examination, whatever its candidates read, the assessment platform SHALL first have the kernel revoke the candidate session tokens of every attempt whose `attempt.completed` event it has not applied yet, since applying one revokes them. An examination that releases `at_completion` is open at its first release, and one of these attempts may still be answered: the tokens of each end with its event alone.
 
 #### Scenario: Release while a completion is not applied
 - **WHEN** an attempt was completed while the assessment platform was stopped, the examination is then closed, and its first release leaves that entry out
@@ -647,6 +666,14 @@ Once a cancelled result holds another value of a score (`specs/platform/rescorin
 #### Scenario: Kept after the others are released
 - **WHEN** the results of an examination with a cohort score are released, a rescoring then changes a cancelled one, and its candidate keeps it
 - **THEN** it gains its cohort score by the scale that stands, no other result changes, and it is the one result to release
+
+#### Scenario: Attempt left after a cancelled result
+- **WHEN** a rescoring changes a score of a result that a candidate cancelled, who has made one of 2 attempts, and they enter their access code before the close
+- **THEN** they wait to be admitted to the second attempt
+
+#### Scenario: Cancelled on a score that is awaited again
+- **WHEN** a rescoring has the `READING` of 5 on which a candidate cancelled a result awaited again, which counts as 0 until then
+- **THEN** the result is cancelled, and is not offered to be kept
 
 #### Scenario: Rescoring that leaves a cancelled result alone
 - **WHEN** a rescoring gives another candidate a point, and the candidate of a cancelled result asks to keep it
