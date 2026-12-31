@@ -121,6 +121,13 @@ The description of a content version SHALL give, with each outcome that is looke
 - **WHEN** an author imports a question whose table gives `GRADE` the value `C` from 0 and `A` from 50, in this order
 - **THEN** its description gives 50 for `GRADE`
 
+### Requirement: Entries of a mapping that no answer reaches
+The description of an item version SHALL give, for each response variable, the keys of the entries of its mapping that no answer reaches (`specs/qti/content-inspection` "Entries of a mapping that no answer reaches").
+
+#### Scenario: Imported question with an exact spelling after any
+- **WHEN** an author imports a question whose mapping gives 0.5 for `York` in any case, and after it 1 for `York` in its exact case
+- **THEN** its description gives `York` for its response variable
+
 ### Requirement: What will not work in an item
 The answer of an import and the description of an item version SHALL say whether nobody can score on it, or else its key holds an answer that no candidate can give, and which kinds of companion material it declares, which Provatia does not show to candidates. The description SHALL also give each such answer, the number allowed where the key holds more, the options, the line and column of the key, and what the author calls each material. The import SHALL store such an item as any other.
 
@@ -242,6 +249,13 @@ The assessment platform SHALL delete a content object with all its versions at a
 - **WHEN** an invigilator gives a draft the test "Planets" while an author deletes that test
 - **THEN** either the deletion is refused with 409, stating one examination, or the change is refused with 422, naming `/test`, and no examination offers a test the item bank no longer holds
 
+### Requirement: Deletion of what was read
+A deletion that names as `If-Match` the `ETag` of the content object as its client read it SHALL be refused once the object has another version or topic.
+
+#### Scenario: Version stored since the content was read
+- **WHEN** an author reads a question, a colleague stores another version of it, and the author deletes it with the `If-Match` of the `ETag` read
+- **THEN** the assessment platform refuses with 412 and `precondition_failed`, and both versions are kept
+
 ### Requirement: What keeps content from being deleted
 A refused deletion SHALL state, of a test, how many examinations offer it, or else the deliveries that another client of the tenant created of it, and of other content the test versions that reference it, each with the title of its test, and the questions and question sets whose latest version refers to it, each with its title.
 
@@ -309,6 +323,21 @@ A request with `content:write` SHALL create, from a version of a test that was i
 - **WHEN** two authors read version 1, and one exchanges a question and then the other another
 - **THEN** the second request is refused with 409 and the code `test_changed`, and version 2 holds the first exchange alone
 
+### Requirement: Later passages and question sets in an exchange
+The version that an exchange creates SHALL also hold each passage of the test in the latest version that the questions about it find (`specs/kernel/content-repository` "Content paths"), and each question set that the request names in the version it names, whose points are compared as "Points of an exchanged question" says. An exchange that names neither a question nor a question set SHALL be refused with 422, naming `/questions`, unless a passage of the test has a later version.
+
+#### Scenario: Passage of an imported test corrected
+- **WHEN** an author corrects the passage of an imported test, sends an exchange that names no question, and sends another in the version it created
+- **THEN** that version presents the corrected passage and every question as before, and the second exchange is refused
+
+#### Scenario: Question set of a test made from a template
+- **WHEN** an author corrects a question of a question set that a test made from a template holds, changes the set to hold the correction, and sends an exchange that names the set in its new version
+- **THEN** the next version of the test presents the corrected question
+
+#### Scenario: Question set that gives other points
+- **WHEN** an author takes a question out of a question set that a test made from a template holds, and sends an exchange that names the set in its new version
+- **THEN** the assessment platform refuses with 422, naming the version of the set, and the test has no new version
+
 ### Requirement: Answer to a version of a test
 The answer to a request that creates a test or a version of one, by an assembly, a revision (`specs/platform/test-assembly`), a template (`specs/platform/test-templates`), or an exchange ("Exchanged questions"), SHALL give the test as of the version the request created, with its number, whatever versions the test was given since.
 
@@ -350,7 +379,7 @@ Where the question in the place declares no maximum, or the document of either q
 - **THEN** the test gains a version, and the answer names that place as not checked
 
 ### Requirement: Tests whose questions cannot be exchanged
-An exchange, and a read of "Questions of a test", SHALL be refused with 409 and `questions_not_exchangeable` for a test whose own document names a file beside it, such as the settings of a CAT engine, a picture, or a section that its package brought, and for one that names more than 1,000 questions itself or whose document is longer than 2 MiB. Both SHALL be refused with 409 and `test_assembled` for a test the assessment platform assembled, whose assembly is revised instead.
+An exchange, and a read of "Questions of a test", SHALL be refused with 409 and `questions_not_exchangeable` for a test whose own document names a file beside it, such as the settings of a CAT engine, a picture, or a section that its package brought, and for one that names more than 1,000 questions itself. Both SHALL be refused with 409 and `test_assembled` for a test the assessment platform assembled, whose assembly is revised instead.
 
 #### Scenario: Adaptive test
 - **WHEN** an author exchanges a question of an imported test with an adaptive section whose settings are a file of the package

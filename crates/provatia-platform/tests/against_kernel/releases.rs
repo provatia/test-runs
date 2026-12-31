@@ -169,7 +169,9 @@ async fn the_results_role_reads_and_releases_the_results_of_every_room_and_chang
     .await;
     refused(
         &format!("/v1/examinations/{examination}/rescoring"),
-        &json!({ "item": result["items"][0]["item"], "version": 1 }),
+        &json!({
+            "item": result["items"][0]["item"], "version": 1, "reason": "Wrong key",
+        }),
     )
     .await;
 }

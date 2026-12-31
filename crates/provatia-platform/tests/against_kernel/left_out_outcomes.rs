@@ -19,7 +19,7 @@ use crate::release_at_completion::{answer, read_results, started};
 use crate::rescoring::rescore;
 use crate::result_of_attempt::score;
 use crate::support::{
-    Published, adaptive_package, end, import_package, the_attempt, within, work_due,
+    Published, adaptive_package, asked_earlier, end, import_package, the_attempt, within,
 };
 
 /// The adaptive package of `engine`, which reports no outcome, with the
@@ -373,14 +373,15 @@ async fn a_score_changed_after_the_release_is_a_revision_that_says_who_why_and_w
     assert_eq!(
         result["revisions"],
         json!([
-            { "number": 1, "kind": "completion", "given": [], "annulled": [], "changed": [] },
+            { "number": 1, "kind": "completion", "given": [], "annulled": [], "rescorings": [],
+              "changed": [] },
             { "number": 2, "kind": "outcome_given", "given_by": me,
               "given": [{ "identifier": "SKD", "label": "SKD score", "after": float(350.0) }],
-              "annulled": [], "changed": read },
+              "annulled": [], "rescorings": [], "changed": read },
             { "number": 3, "kind": "outcome_given", "given_by": me, "reason": reason,
               "given": [{ "identifier": "SKD", "label": "SKD score",
                           "before": float(350.0), "after": float(450.0) }],
-              "annulled": [], "changed": read },
+              "annulled": [], "rescorings": [], "changed": read },
         ])
     );
     assert_eq!(finals, [None, Some(28.455), Some(28.455), Some(35.727)]);
@@ -491,7 +492,7 @@ async fn an_ability_by_an_answer_scored_otherwise_since_is_outdated_until_it_is_
     let annulment = instance.read(&path, &administrator).await;
     assert_eq!(annulment["leaves_engine_score"], true, "{annulment}");
 
-    let version = json!({ "item": id, "version": item["version"] });
+    let version = json!({ "item": id, "version": item["version"], "reason": "Wrong key" });
     rescore(&published, &administrator, &version).await;
     assert_eq!(told().await, json!([true, true, 1]));
 
@@ -534,11 +535,7 @@ async fn an_outcome_the_kernel_took_whose_commit_was_lost_is_in_the_audit_trail(
     .execute(&database.pool)
     .await
     .expect("the cohort scores");
-    sqlx::query("UPDATE unconfirmed_records SET recorded_at = recorded_at - interval '2 minutes'")
-        .execute(&database.pool)
-        .await
-        .expect("the record of 2 minutes ago");
-    work_due(&published.instance, "unconfirmed_records").await;
+    asked_earlier(&published.instance, 2).await;
 
     within(Duration::from_secs(60), || async {
         recorded(&published, "outcome.supply_unconfirmed").await

@@ -10,6 +10,8 @@ import type {
 } from "@provatia/platform-client";
 import { onTestFinished, vi } from "vitest";
 
+import type { Read } from "../../../../src/api/operation.ts";
+
 /**
  * Holds the clock until the test finishes on the morning of 4 January 2027,
  * when none of the examinations below has opened.
@@ -80,6 +82,9 @@ export function titledTest(
     ...of,
   };
 }
+
+/** What a test reads that changes nothing of it. */
+export const READ_ONCE: Read = { tag: '"1"', renew: () => Promise.resolve() };
 
 /** The counts of a room in which nobody is. */
 export const EMPTY_ROOM: ObservationCounts = {
@@ -220,6 +225,7 @@ export const AFTERNOON: ExaminationInFull = {
     {
       examination: "exm_1",
       title: "UTBK, morning",
+      opens_at: "2027-01-10T02:00:00Z",
       same_test: false,
       items: 2,
       titles: ["Kinship", "Tides"],

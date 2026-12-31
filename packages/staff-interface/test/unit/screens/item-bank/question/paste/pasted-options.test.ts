@@ -217,6 +217,7 @@ test("options are read up to a letter that stands twice or is left out, and the 
   expect(read(...asked, "C. Jupiter", "C. Saturn", "Answer: B")).toEqual([
     "Which is red? | A Venus, B Mars, C Jupiter | ?",
     "unread: C. Saturn",
+    "unread: Answer: B",
   ]);
   expect(read(...asked, "D. Saturn")).toEqual([
     "Which is red? | A Venus, B Mars | ?",
@@ -340,6 +341,47 @@ test("a box or a bullet beside the letter of each option is of none, and one tha
   expect(
     read("1. What is x?", "\u21d4 x(30 \u2013 x) = 200", "A. 10", "B. 25"),
   ).toEqual(["What is x?\n\u21d4 x(30 \u2013 x) = 200 | A 10, B 25 | ?"]);
+});
+
+/** platform/staff-interface/questions#Options that are signs */
+test("a comma or a semicolon behind the letter that begins a line is its option, and in a series of letters none is", () => {
+  expect(
+    read(
+      "1. Tanda apa?",
+      "A. ,",
+      "B. ;",
+      "C. :",
+      "Kunci: B",
+      "2. Compare",
+      "(a), (b),",
+      "and (c).",
+      "A. Vitamin A, vitamin C.,",
+      "B. Iron",
+    ),
+  ).toEqual([
+    "Tanda apa? | A ,, B ;, C : | B",
+    "Compare\n(a), (b),\nand (c). | A Vitamin A, vitamin C.,, B Iron | ?",
+  ]);
+});
+
+/** platform/staff-interface/questions#Options that are signs */
+test("options that are signs, or begin with one, are read beside one another as beneath", () => {
+  const signs = [":", ".", ",", ";"];
+  const pairs = [", dan ;", "; dan .", ": dan ,", ". dan !"];
+  for (const options of [signs, pairs]) {
+    const [first, second, third, fourth] = options.map(
+      (sign, at) => `${"ABCD"[at] ?? ""}. ${sign}`,
+    );
+    const asked = `Tanda apa? | ${options.map((sign, at) => `${"ABCD"[at] ?? ""} ${sign}`).join(", ")} | A`;
+    for (const lines of [
+      [first, second, third, fourth].join("  "),
+      [first, second, third, fourth].join("\t"),
+      `${first ?? ""}\t${second ?? ""}\n${third ?? ""}\t${fourth ?? ""}`,
+      [first, second, third, fourth].join("\n"),
+    ]) {
+      expect(read("1. Tanda apa?", lines, "Jawaban: A")).toEqual([asked]);
+    }
+  }
 });
 
 describe("options that could be set out in many ways", () => {

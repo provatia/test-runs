@@ -68,7 +68,7 @@ export const Invalid: Story = {
 export const Markup: Story = {
   args: {
     value:
-      '<p>Free fall on <em>Mars</em> is 3.7 m/s<sup>2</sup>, and its ice is H<sub>2</sub>O.</p><p>The period is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>2</mn><mi>π</mi><msqrt><mfrac><mi>l</mi><mi>g</mi></mfrac></msqrt></mrow><annotation encoding="application/x-tex">T=2\\pi\\sqrt{\\frac{l}{g}}</annotation></semantics></math>.</p><ul><li>First</li><li>Second</li></ul><ol><li>One</li><li>Two</li></ol><table><tr><th>Planet</th><th>Moons</th></tr><tr><td>Mars</td><td>2</td></tr></table>',
+      '<p>Free fall on <em>Mars</em> is 3.7 m/s<sup>2</sup>, and its <span class="qti-underline">ice</span> is H<sub>2</sub>O.</p><p>The period is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>2</mn><mi>π</mi><msqrt><mfrac><mi>l</mi><mi>g</mi></mfrac></msqrt></mrow><annotation encoding="application/x-tex">T=2\\pi\\sqrt{\\frac{l}{g}}</annotation></semantics></math>.</p><ul><li>First</li><li>Second</li></ul><ol><li>One</li><li>Two</li></ol><table><tr><th>Planet</th><th>Moons</th></tr><tr><td>Mars</td><td>2</td></tr></table>',
   },
 };
 

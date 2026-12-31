@@ -16,10 +16,10 @@ use crate::score_reports::{issued, look_up, reports_once, with_reports};
 use crate::support::{Published, end, open_window, taken_attempt};
 
 /// Why an entry is withdrawn here.
-const REASON: &str = "Another person in the recording of 09:14";
+pub(crate) const REASON: &str = "Another person in the recording of 09:14";
 
 /// Why it is reinstated.
-const REFUTED: &str = "Identity confirmed on 14 May";
+pub(crate) const REFUTED: &str = "Identity confirmed on 14 May";
 
 /// The closed examination whose creation gives it `members`, each of whose
 /// 3 entries has taken their attempt, with 2, 1, and no correct answers, and
@@ -45,7 +45,13 @@ async fn closed(members: &Value) -> (Published, String) {
 }
 
 /// Does `action` on `entry` of `published` with `session`, for `reason`.
-async fn act(published: &Published, session: &str, entry: EntryId, action: &str, reason: &str) {
+pub(crate) async fn act(
+    published: &Published,
+    session: &str,
+    entry: EntryId,
+    action: &str,
+    reason: &str,
+) {
     let path = format!(
         "/v1/examinations/{}/entries/{entry}/{action}",
         published.examination
@@ -83,7 +89,9 @@ async fn enter_first(published: &Published) -> Answer {
 
 /// platform/entries#Cheating found in a recording
 /// platform/entries#Suspicion refuted
+/// platform/ranks#Entry withdrawn and reinstated
 /// platform/admission#Result withdrawn after the candidate read it
+/// platform/results#Export after two reports were withdrawn
 #[tokio::test]
 async fn a_result_withdrawn_after_its_release_has_no_rank_or_report_until_it_is_given_back() {
     let mut members = with_reports();
@@ -96,20 +104,38 @@ async fn a_result_withdrawn_after_its_release_has_no_rank_or_report_until_it_is_
         let ranks = listed(&published, &session, "rank").await;
         ranks
             .iter()
-            .map(|rank| (rank["rank"].as_u64(), rank["ranked"].as_u64()))
+            .map(|rank| {
+                (
+                    rank["rank"].as_u64(),
+                    rank["ranked"].as_u64(),
+                    rank.get("changed_at").is_some(),
+                )
+            })
             .collect::<Vec<_>>()
     };
-    let every = [1, 2, 3].map(|rank| (Some(rank), Some(3)));
-    assert_eq!(ranks().await, every);
+    let every = |changed: [bool; 3]| {
+        let ranks = (1..).zip(changed);
+        ranks
+            .map(|(rank, changed)| (Some(rank), Some(3), changed))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ranks().await, every([false; 3]));
 
     act(&published, &session, first, "withdrawal", REASON).await;
 
-    let others = [(None, None), (Some(1), Some(2)), (Some(2), Some(2))];
+    let others = [
+        (None, None, false),
+        (Some(1), Some(2), true),
+        (Some(2), Some(2), true),
+    ];
     assert_eq!(ranks().await, others);
-    reports_once(&published, &session, first, |reports| {
-        reports.iter().all(|report| report["state"] == "withdrawn")
-    })
-    .await;
+    let all_withdrawn = async || {
+        reports_once(&published, &session, first, |reports| {
+            reports.iter().all(|report| report["state"] == "withdrawn")
+        })
+        .await;
+    };
+    all_withdrawn().await;
     let (_, looked_up) = look_up(&published, &number).await;
     assert_eq!(looked_up["state"], "withdrawn");
     for untold in ["name", "outcomes"] {
@@ -122,7 +148,7 @@ async fn a_result_withdrawn_after_its_release_has_no_rank_or_report_until_it_is_
 
     act(&published, &session, first, "reinstatement", REFUTED).await;
 
-    assert_eq!(ranks().await, every);
+    assert_eq!(ranks().await, every([false, true, true]));
     let again = issued(&published, &session, first).await;
     assert_ne!(again, number);
     let entry_token = published.enter(first).await;
@@ -131,6 +157,17 @@ async fn a_result_withdrawn_after_its_release_has_no_rank_or_report_until_it_is_
         .await
         .json();
     assert_eq!(results["results"][0]["report_number"], again, "{results}");
+
+    act(&published, &session, first, "withdrawal", REASON).await;
+    all_withdrawn().await;
+    act(&published, &session, first, "reinstatement", REFUTED).await;
+
+    let last = issued(&published, &session, first).await;
+    let path = format!("/v1/examinations/{}/results/export", published.examination);
+    let export = published.instance.get(&path, &session).await;
+    let numbers = export.columns(["report_number", "withdrawn_report_numbers"]);
+    assert_eq!(numbers[0], [last, format!("{number} {again}")]);
+    assert!(numbers[1..].iter().all(|of_it| of_it[1].is_empty()));
 }
 
 /// platform/results#Withdrawn entry among the results

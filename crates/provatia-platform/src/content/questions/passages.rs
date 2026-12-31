@@ -10,6 +10,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::endpoints::VersionQuery;
+use super::files;
 use super::places::{self, Place};
 use super::requests::{self, ChangedPassage, NewPassage, NewQuestion};
 use super::storing::{self, Target, Written};
@@ -141,9 +142,12 @@ pub(crate) async fn change(
     let stored = if let Some((stimulus, version)) = earlier(&state, organization, &once).await? {
         read(&client, stimulus, Some(version)).await?
     } else {
-        let (_, place, _) = places::read(&client, stimulus, Some(version), Passage::read).await?;
-        let target = Target::NextVersion(stimulus, place);
-        let written = (Written::Passage(&passage), target);
+        let ([begun, place], _) =
+            places::read_latest(&client, stimulus, version, Passage::read).await?;
+        let written = Written::Passage(&passage);
+        let asked = (&state, &client, organization, &once);
+        files::bring_along(asked, (&begun, &place), written).await?;
+        let written = (written, Target::NextVersion(stimulus, place));
         let (version, place) =
             storing::store((&state, &client), &authenticated, &once, written).await?;
         StoredPassage::new((version, place, passage))

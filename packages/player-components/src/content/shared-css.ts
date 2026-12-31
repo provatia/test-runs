@@ -28,6 +28,7 @@ export const FIRST_SHARED_CSS = css`
   /* 2.12 Other QTI 3 Presentation Utilities */
   .qti-underline {
     text-decoration: underline;
+    text-underline-position: under;
   }
   .qti-italic {
     font-style: italic;

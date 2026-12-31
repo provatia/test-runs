@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import type { ResponseDeclaration } from "../../../src/index.ts";
 import {
   textResponse,
+  twoNumbers,
   typedStrings,
 } from "../../../src/interactions/text-response.ts";
 
@@ -48,6 +49,33 @@ test("a float is read as an xs:double writes it, one that is not finite as its l
     base: { float: "-INF" },
   });
   expect(textResponse(["3,70"], float, 10)).toEqual({ base: null });
+});
+
+/** player/rendering#Minus sign of a phone */
+test.for(["-", "\u2212", "\u2013", "\u2014", "\u2011", "\uff0d"])(
+  "a number is below 0 after %s, with a space after it or without",
+  (sign) => {
+    for (const space of ["", " ", "\u00a0"]) {
+      const typed = (digits: string) => [` ${sign}${space}${digits}`];
+      expect(
+        textResponse(typed("5"), declared("single", "integer"), 10),
+      ).toEqual({ base: { integer: -5 } });
+      expect(
+        textResponse(typed("2.5"), declared("single", "float"), 10),
+      ).toEqual({ base: { float: -2.5 } });
+      expect(twoNumbers(`${sign}${space}1.500`, ["id"])).toEqual([
+        "-1500",
+        "-1.5",
+      ]);
+    }
+  },
+);
+
+test("a sign alone, two of them, and one between numbers are no number", () => {
+  const integer = declared("single", "integer");
+  for (const typed of ["-", "\u2212 ", "- -5", "10-5", "10 - 5"]) {
+    expect(textResponse([typed], integer, 10), typed).toEqual({ base: null });
+  }
 });
 
 test("a record holds the text as its stringValue", () => {

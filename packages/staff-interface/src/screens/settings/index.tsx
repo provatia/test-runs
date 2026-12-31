@@ -7,11 +7,15 @@ import type { ReactNode } from "react";
 
 import { Row, Rows } from "../../components/index.ts";
 import { useStrings } from "../../locales/localization.tsx";
-import { accountStrings, settingsStrings } from "../../locales/part-strings.ts";
+import {
+  accountStrings,
+  examinationsStrings,
+  settingsStrings,
+} from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
+import { part } from "../../navigation/parts.tsx";
 import { Link } from "../../navigation/routing.tsx";
 import type { PathsOf, Screens } from "../screens.ts";
-import { AuditTrail } from "./audit-trail.tsx";
 import { ClosedExaminationSettings } from "./closed-examinations.tsx";
 import { PhotoSettings } from "./photos.tsx";
 import { PlatformCredentialScreen } from "./platform-credentials/credential.tsx";
@@ -21,6 +25,15 @@ import { AddStaffMember } from "./staff-members/add.tsx";
 import { ImportStaffMembers } from "./staff-members/import.tsx";
 import { StaffMembers } from "./staff-members/list.tsx";
 import { StaffMemberScreen } from "./staff-members/staff-member.tsx";
+
+/** The audit trail, which names what changed as an examination's settings do. */
+const AuditTrail = part(async (language) => {
+  const [{ AuditTrail: Loaded }] = await Promise.all([
+    import("./audit-trail.tsx"),
+    examinationsStrings.load(language),
+  ]);
+  return Loaded;
+});
 
 /** The area's own screen: the way to each of its parts. */
 function Settings(): ReactNode {

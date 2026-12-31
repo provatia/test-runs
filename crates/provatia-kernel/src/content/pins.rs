@@ -310,8 +310,8 @@ pub(super) async fn list_stimuli(
 
 /// The stimulus versions version `version` of `test` pins that one of
 /// `locations`, each a root and a path within it, holds: one stored there, or
-/// one that an import found the document there to be already. Each has the
-/// location.
+/// else one stored where the version lies that an import found the document
+/// there to be already. Each has the location.
 pub(super) async fn list_stimuli_at(
     transaction: &mut Transaction,
     test: TestId,
@@ -323,14 +323,19 @@ pub(super) async fn list_stimuli_at(
         .map(|(root, path)| (root.uuid(), *path))
         .unzip();
     let pins: Vec<(Uuid, String, Uuid, i32)> = sqlx::query_as(
-        "SELECT DISTINCT held.root_id, held.path, p.content_id, p.content_version
+        "SELECT DISTINCT ON (held.root_id, held.path)
+                held.root_id, held.path, p.content_id, p.content_version
          FROM test_version_documents p
          JOIN content_versions v
            ON v.tenant_id = p.tenant_id AND v.content_id = p.content_id AND v.version = p.content_version
          JOIN root_paths held ON held.tenant_id = p.tenant_id AND held.content_id = p.content_id
+         LEFT JOIN content_versions found
+           ON found.tenant_id = held.tenant_id AND found.content_id = held.content_id
+              AND found.version = held.unchanged_version
          WHERE p.test_id = $1 AND p.test_version = $2
            AND (held.root_id, held.path) IN (SELECT * FROM unnest($3::uuid[], $4::text[]))
-           AND ((v.root_id, v.path) = (held.root_id, held.path) OR v.version = held.unchanged_version)",
+           AND (v.root_id, v.path) IN ((held.root_id, held.path), (found.root_id, found.path))
+         ORDER BY held.root_id, held.path, (v.root_id, v.path) = (held.root_id, held.path) DESC",
     )
     .bind(test.uuid())
     .bind(version)

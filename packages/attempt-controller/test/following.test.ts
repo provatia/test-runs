@@ -2,6 +2,7 @@ import {
   MAX_WAIT_SECONDS,
   ProblemError,
   REQUEST_TIMEOUT_MILLISECONDS,
+  type ResponseId,
 } from "@provatia/kernel-client";
 import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
 import { expect, test, vi } from "vitest";
@@ -10,7 +11,7 @@ import { ControllerClosedError, memoryStore } from "../src/index.ts";
 import { pass } from "./clock.ts";
 import { storeForEnvironment } from "./environment.ts";
 import { firstSnapshot } from "./first-snapshot.ts";
-import { CHOICE_B } from "./given-responses.ts";
+import { CHOICE_B, CHOICE_C } from "./given-responses.ts";
 import { takeWholePauses } from "./retries.ts";
 import {
   FIRST_ITEM,
@@ -23,6 +24,9 @@ import {
 } from "./scripted-kernel.ts";
 
 takeWholePauses();
+
+/** The response of a media interaction. */
+const PLAYS = "PLAYS" as ResponseId;
 
 test("a waiting request the kernel refuses is reported as the failure and not sent again", async () => {
   vi.useFakeTimers();
@@ -131,6 +135,72 @@ test("an answer held as the connection returns 12 seconds before the time ends, 
     kernel.remainingTimes = warmUp(12);
     await pass(11_000);
     expect(controller.snapshot.saves).toEqual({ [RESPONSE]: "saved" });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Outage across the end of the time */
+test("an answer held as the time ran out by the page's clock is saved within 16 seconds of the kernel's return, in the time that it gives back", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.untilDeliveryEnd = 60;
+  const controller = await kernel.open(storeForEnvironment("given-back"));
+  try {
+    await pass(29_000);
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await pass(68_000);
+    expect(controller.snapshot.untilDeliveryEnd).toBe(0);
+    kernel.online = true;
+    for (let left = 31; left > 15; left -= 1) {
+      kernel.untilDeliveryEnd = left;
+      await pass(1000);
+    }
+    expect(controller.snapshot.saves).toEqual({ [RESPONSE]: "saved" });
+    expect(controller.snapshot.untilDeliveryEnd).toBeGreaterThanOrEqual(15);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Outage of 24 seconds */
+test("an end that an outage of 24 seconds put off is counted as the kernel has it", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.endsWaits = true;
+  kernel.untilDeliveryEnd = 90;
+  const controller = await kernel.open(storeForEnvironment("put-off"));
+  try {
+    // The waiting request on its way is answered, and the next is lost.
+    kernel.online = false;
+    kernel.untilDeliveryEnd = 35;
+    await pass(MAX_WAIT_SECONDS * 1000);
+    await pass(24_000);
+    expect(controller.snapshot.untilDeliveryEnd).toBe(11);
+    kernel.online = true;
+    for (let left = 35; left > 19; left -= 1) {
+      kernel.untilDeliveryEnd = left;
+      await pass(1000);
+    }
+    expect(controller.snapshot.untilDeliveryEnd).toBeGreaterThanOrEqual(19);
+    expect(controller.snapshot.untilDeliveryEnd).toBeLessThanOrEqual(20);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#End put off while the candidate reads */
+test("an end put off by 24 seconds is counted as the kernel has it once a wait elapses, though nothing else is sent", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.endsWaits = true;
+  kernel.untilDeliveryEnd = 300;
+  const controller = await kernel.open(storeForEnvironment("reads"));
+  try {
+    kernel.untilDeliveryEnd = 300 + 24 - MAX_WAIT_SECONDS;
+    await pass(MAX_WAIT_SECONDS * 1000);
+    expect(controller.snapshot.untilDeliveryEnd).toBe(269);
   } finally {
     controller.close();
   }
@@ -388,11 +458,93 @@ test.each([
 );
 
 /** player/attempt-controller#Answer given as a client suspends the attempt */
-test("an answer and a comment given once a client has suspended the attempt are held, the answer also as the attempt is closed, and are saved once it resumes", async () => {
+test("an answer, a play, and a comment given as a client suspends the attempt are saved at once, and leave it suspended", async () => {
+  const kernel = new ScriptedKernel([RESPONSE, PLAYS]);
+  const controller = await kernel.open(memoryStore());
+  try {
+    kernel.suspend();
+    await firstSnapshot(controller, ({ state }) => state === "suspended");
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    expect(controller.snapshot.isHolding).toBe(true);
+    await firstSnapshot(controller, ({ saves }) => saves[RESPONSE] === "saved");
+    await controller.play(FIRST_ITEM, PLAYS);
+    await controller.comment(FIRST_ITEM, "Check units");
+    expect(kernel.recorded).toEqual({
+      [RESPONSE]: CHOICE_B,
+      [PLAYS]: { base: { integer: 1 } },
+    });
+    expect(controller.snapshot).toMatchObject({
+      state: "suspended",
+      isHolding: false,
+      comment: "Check units",
+    });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Move asked for as a client suspends the attempt */
+test("of an answer and a move after it that a client's suspension meets, the answer is saved, and the move is made only once it is asked for again", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(memoryStore());
+  try {
+    kernel.suspend();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await expect(controller.navigate({ move: "next" })).rejects.toMatchObject({
+      problem: { code: "attempt_suspended" },
+    });
+    expect(kernel.recorded).toEqual({ [RESPONSE]: CHOICE_B });
+    kernel.resume();
+    const resumed = await firstSnapshot(
+      controller,
+      ({ state, item }) => state === "in_progress" && item !== undefined,
+    );
+    expect(resumed).toMatchObject({
+      item: { item: FIRST_ITEM },
+      responses: { [RESPONSE]: CHOICE_B },
+    });
+    await controller.navigate({ move: "next" });
+    expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Answer given in another window before a pause */
+test("an answer that was held before another window's is not sent over it as a client suspends the attempt", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(memoryStore());
+  try {
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await pass(15_000);
+    kernel.answerElsewhere(CHOICE_C);
+    kernel.suspend();
+    kernel.online = true;
+    controller.reconnect();
+    const told = await firstSnapshot(
+      controller,
+      ({ refusals }) => refusals.length > 0,
+    );
+    expect(told).toMatchObject({
+      state: "suspended",
+      isHolding: false,
+      responses: { [RESPONSE]: CHOICE_C },
+      refusals: [{ item: FIRST_ITEM, value: CHOICE_B, problem: undefined }],
+    });
+    expect(kernel.recorded).toEqual({ [RESPONSE]: CHOICE_C });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Answer given too long after a suspension */
+test("an answer and a comment given over 90 seconds after a client has suspended the attempt are held, the answer also as the attempt is closed, and are saved once it resumes", async () => {
   const kernel = new ScriptedKernel();
   const store = memoryStore();
   const first = await kernel.open(store);
-  kernel.suspend();
+  kernel.suspend(91);
   await firstSnapshot(first, ({ state }) => state === "suspended");
   first.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
   const held = await firstSnapshot(
@@ -407,7 +559,7 @@ test("an answer and a comment given once a client has suspended the attempt are 
     await firstSnapshot(second, ({ item }) => item !== undefined);
     expect(second.snapshot.responses).toEqual({ [RESPONSE]: CHOICE_B });
     await firstSnapshot(second, ({ saves }) => saves[RESPONSE] === "saved");
-    kernel.suspend();
+    kernel.suspend(91);
     await firstSnapshot(second, ({ state }) => state === "suspended");
     const commented = second.comment(FIRST_ITEM, "Check units");
     kernel.resume();
@@ -447,7 +599,7 @@ test("the answer to a save that was sent before a suspension, and comes after it
 });
 
 /** player/attempt-controller#Long suspension */
-test("a response the kernel refuses as the attempt is suspended stays held, is sent no more however long that lasts, and is sent again at once as the attempt resumes", async () => {
+test("a response the kernel refuses as the attempt is suspended stays held, is sent once more at most however long that lasts, and is sent again at once as the attempt resumes", async () => {
   vi.useFakeTimers();
   const kernel = new ScriptedKernel();
   const controller = await kernel.open(
@@ -460,14 +612,18 @@ test("a response the kernel refuses as the attempt is suspended stays held, is s
     kernel.hold();
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
     await kernel.receiving(1);
-    kernel.suspend();
+    kernel.suspend(91);
     kernel.release();
     await firstSnapshot(
       controller,
       (snapshot) => snapshot.state === "suspended",
     );
+    await pass(5000);
+    // A second time where the refusal arrived before the suspension did.
+    const before = kernel.received.length;
+    expect(before).toBeLessThanOrEqual(2);
     await pass(10 * 60_000);
-    expect(kernel.received).toHaveLength(1);
+    expect(kernel.received).toHaveLength(before);
     expect(controller.snapshot.saves).toEqual({ RESPONSE: "held" });
     expect(controller.snapshot.refusals).toEqual([]);
     const resumedAt = Date.now();
@@ -476,7 +632,7 @@ test("a response the kernel refuses as the attempt is suspended stays held, is s
       () => expect(controller.snapshot.saves).toEqual({ RESPONSE: "saved" }),
       { timeout: MAX_WAIT_MILLISECONDS },
     );
-    expect(kernel.received).toHaveLength(2);
+    expect(kernel.received).toHaveLength(before + 1);
     expect(kernel.receivedAt.at(-1)).toBeLessThan(resumedAt + 1000);
     expect(new Set(kernel.received.map((save) => save.save)).size).toBe(1);
     expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_B });

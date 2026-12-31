@@ -3,6 +3,7 @@
  * the question with the number before it.
  */
 import { MAX_OPTIONS } from "../../answers/asked.ts";
+import { lettersOf } from "../plain-question.ts";
 import { GIVEN, LETTERS } from "./answers.ts";
 import { unmarked } from "./marks.ts";
 
@@ -42,6 +43,19 @@ const HEADING =
 /** Whether `words` head the answers of the questions before them. */
 export function headsAnswers(words: string): boolean {
   return /^\p{Lu}/u.test(words) && HEADING.test(words);
+}
+
+/** What heads a part of a text: `B. Essays`, `II. Essays`, or `Part 2`. */
+const PART = /^(?:\(?(?:[a-z]|[ivx]+)[.)]\s*\p{L}|(?:bagian|part|section)\s)/iu;
+
+/** `words` as a heading is known by, wherever it stands again. */
+export function nameOf(words: string): string {
+  return lettersOf(words).toLowerCase();
+}
+
+/** The name of the part that `words` head, if they may head one. */
+export function partOf(words: string): string | undefined {
+  return PART.test(words) ? nameOf(words) : undefined;
 }
 
 /** What `words` hold that `pattern` matches, if nothing else but a heading. */

@@ -6,6 +6,7 @@ import type {
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { ENGLISH as NEEDS_WORDS } from "../../../../src/locales/access-needs/english.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { CandidateOfExamination } from "../../../../src/screens/examinations/candidate.tsx";
@@ -522,6 +523,30 @@ test("the time of one part is taken back with null, and that of another left out
     .toEqual([["/Ani", { additional_seconds: { P1: null } }]]);
 });
 
+/** platform/staff-interface/examinations#Time of their own beside access needs */
+test.for([{ P1: 600 }, {}])(
+  "the time that the access needs give is said beside a time of their own of %o",
+  async (additional_seconds) => {
+    const { host } = candidateShown(
+      { additional_seconds },
+      {
+        scopes: ["entries:write", "candidates:read"],
+        answer: (path) =>
+          path === "/v1/candidate-records/rec_1"
+            ? {
+                access_needs: {
+                  more_time: { kind: "multiplier", multiplier: 1.5 },
+                },
+              }
+            : undefined,
+      },
+    );
+    await expect
+      .poll(() => host.textContent)
+      .toContain(WORDS.timeOfNeeds(NEEDS_WORDS.phrases.half));
+  },
+);
+
 /** platform/staff-interface/examinations#One time limit for the whole test */
 test.for([
   [
@@ -645,6 +670,35 @@ test.for([
       .toContain(WORDS.enteredWithoutAll("Ani"));
   },
 );
+
+/** platform/staff-interface/actions#Candidate given a score before they are taken out */
+test("a candidate to whom a colleague gave a score since stays in the draft, and is shown with it", async () => {
+  const entry = { held: ANI, tag: '"1"' };
+  const { host } = candidateShown(
+    {},
+    {
+      answer: (path, _, headers) =>
+        path !== `${ENTRIES}/Ani`
+          ? undefined
+          : (headers.get("if-match") ?? entry.tag) === entry.tag
+            ? Response.json(entry.held, { headers: { ETag: entry.tag } })
+            : refused(412, "precondition_failed"),
+    },
+  );
+  const leave = await shownButton(host, WORDS.leave);
+  Object.assign(entry, {
+    held: { ...ANI, outcomes: { SKD: 412 } },
+    tag: '"2"',
+  });
+  press(leave);
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.changedBeforeRemoval);
+  const values = [...host.querySelectorAll("input")].map(({ value }) => value);
+  expect(values).toContain("412");
+  expect(host.textContent).not.toContain(WORDS.reinstate);
+});
 
 test("a candidate taken off a draft whom a colleague has entered since is said to be entered, in the list", async () => {
   const { host } = candidateShown(

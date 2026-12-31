@@ -77,7 +77,13 @@ test("the record of a candidate and the examinations they took wait for no strin
   const fetching = vi.spyOn(window, "fetch").mockImplementation((input) => {
     const path = input instanceof Request ? input.url : String(input);
     return Promise.resolve(
-      Response.json(path.includes("/results") ? { data: [RESULTS] } : RECORD),
+      Response.json(
+        path.includes("/results")
+          ? { data: [RESULTS] }
+          : path.endsWith("/additional-times")
+            ? { data: [] }
+            : RECORD,
+      ),
     );
   });
   window.history.replaceState(null, "", "/candidates/cnd_budi");

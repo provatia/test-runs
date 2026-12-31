@@ -55,11 +55,24 @@ test("the templates stand under what they are for, and a word of either language
   await expect
     .poll(() => textsOf(host, ".provatia-row-title"))
     .toEqual([CIVIL_SERVICE.name.en]);
-  await enter("piano");
+  expect(requests()).toEqual(["/v1/test-templates"]);
+});
+
+/** platform/staff-interface/tests#Template sought by the name of a test */
+test("a search that finds no template says what they are named by, and shows them all", async () => {
+  answerRequests(() => TEST_TEMPLATES);
+  const { host } = showScreen(<Templates />);
+  await expect.poll(() => textsOf(host, "h2")).toHaveLength(4);
+  const all = textsOf(host, ".provatia-row-title");
+
+  await userEvent.fill(host.querySelector("input") ?? host, "utbk");
+
   await expect
     .poll(() => textsOf(host, "[role=status]"))
     .toEqual([words.noneFound]);
-  expect(requests()).toEqual(["/v1/test-templates"]);
+  expect(textsOf(host, "h2")).toHaveLength(4);
+  expect(textsOf(host, ".provatia-row-title")).toEqual(all);
+  expect(host.querySelector("details")?.open).toBe(false);
 });
 
 /** platform/staff-interface/tests#Template found by a word */

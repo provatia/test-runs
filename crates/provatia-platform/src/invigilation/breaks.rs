@@ -87,8 +87,8 @@ pub(crate) async fn read(
 }
 
 /// The breaks `trail` holds. Each ends with the resumption, the suspension
-/// by a client, or the completion that follows it; `asked_by` says who asked
-/// for one that a client made.
+/// by a client, or the completion that follows it, and one that a client gives
+/// back is another; `asked_by` says who asked for what a client made.
 fn taken(trail: &[TrailEntry], asked_by: impl Fn(&TrailEntry) -> Actor) -> Vec<Break> {
     let mut breaks = Vec::new();
     let mut started: Option<OffsetDateTime> = None;
@@ -215,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn a_break_lasts_until_the_attempt_goes_on_is_held_or_completed() {
+    fn a_break_lasts_until_the_attempt_goes_on_is_held_or_completed_and_begins_again_given_back() {
         let credential = || EventActor::Credential {
             credential: CredentialId::from("crd_1".to_owned()),
         };
@@ -228,9 +228,10 @@ mod tests {
             entry(5, TrailKind::Suspended, EventActor::Candidate, true),
             entry(6, TrailKind::TimeGranted, credential(), false),
             entry(7, TrailKind::Suspended, credential(), false),
-            entry(8, TrailKind::Resumed, credential(), false),
-            entry(9, TrailKind::Suspended, EventActor::Candidate, true),
-            entry(10, TrailKind::AttemptCompleted, EventActor::Kernel, false),
+            entry(8, TrailKind::Suspended, credential(), true),
+            entry(9, TrailKind::Resumed, EventActor::Candidate, true),
+            entry(10, TrailKind::Suspended, EventActor::Candidate, true),
+            entry(11, TrailKind::AttemptCompleted, EventActor::Kernel, false),
         ];
 
         let breaks = taken(&trail, |_| staff);
@@ -245,7 +246,8 @@ mod tests {
             [
                 lasting(1, 2, EndedBy::Kernel),
                 lasting(5, 7, EndedBy::Actor(staff)),
-                lasting(9, 10, EndedBy::Kernel),
+                lasting(8, 9, EndedBy::Actor(Actor::Candidate)),
+                lasting(10, 11, EndedBy::Kernel),
             ]
         );
     }

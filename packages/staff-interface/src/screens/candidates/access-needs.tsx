@@ -2,9 +2,13 @@
  * The access needs of a candidate record: said in one line, stated in a
  * form, and taken as a PNP document from another system.
  */
-import type { CandidateRecord } from "@provatia/platform-client";
+import type {
+  AdditionalTimeOfEntry,
+  CandidateRecord,
+} from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
+import { useEvery } from "../../api/lists.ts";
 import { mergePatch } from "../../api/merge-patch.ts";
 import {
   type Operation,
@@ -12,7 +16,7 @@ import {
   useOperation,
 } from "../../api/operation.ts";
 import { errorAt, RefusalNotice, RefusedGroup } from "../../api/refusal.tsx";
-import { Button, FileField } from "../../components/index.ts";
+import { Button, FileField, Row, Rows } from "../../components/index.ts";
 import {
   NeedFields,
   OtherNeedsNote,
@@ -28,6 +32,9 @@ import { onceSent } from "../../forms/once-sent.ts";
 import { headingAfter } from "../../heading.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { accessNeedsStrings } from "../../locales/part-strings.ts";
+import { Link } from "../../navigation/routing.tsx";
+import { shownMinutes } from "../../time/shown.ts";
+import { MINUTE_SECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
 
 /** The pointer of the needs in the request that changes them. */
@@ -169,6 +176,55 @@ function DocumentForm({
   );
 }
 
+/**
+ * The examinations not started that give the candidate of the record `id` a
+ * time of their own, which counts there in place of what the needs add.
+ */
+function OwnTimes({ id }: { readonly id: string }): ReactNode {
+  const words = accessNeedsStrings.useStrings();
+  const language = useLanguage();
+  const list = new Intl.ListFormat(language);
+  const { entries: times, refusal } = useEvery<AdditionalTimeOfEntry>(
+    `/v1/candidate-records/${id}/additional-times`,
+  );
+  return (
+    <>
+      <RefusalNotice refusal={refusal} />
+      {times.length === 0 ? null : (
+        <>
+          <p>{words.ownTimes}</p>
+          <Rows
+            label={words.ownTimes}
+            rows={times}
+            rowKey={({ entry }) => entry}
+          >
+            {({
+              examination,
+              examination_title,
+              entry,
+              additional_seconds,
+            }) => (
+              <Row
+                title={
+                  <Link to={`/examinations/${examination}/candidates/${entry}`}>
+                    {examination_title}
+                  </Link>
+                }
+              >
+                {list.format(
+                  Object.values(additional_seconds).map((seconds) =>
+                    shownMinutes(seconds / MINUTE_SECONDS, language),
+                  ),
+                )}
+              </Row>
+            )}
+          </Rows>
+        </>
+      )}
+    </>
+  );
+}
+
 /** The access needs of `record`, which a staff member who may changes. */
 export function AccessNeedsSection({
   record,
@@ -231,6 +287,7 @@ export function AccessNeedsSection({
         </>
       )}
       <OtherNeedsNote {...record.other_needs} />
+      <OwnTimes id={record.id} />
       {isWriter ? (
         <>
           {held === null ? (

@@ -35,7 +35,7 @@ use crate::kernel::open_attempts::Attempts;
 use crate::records;
 use crate::staff::assignments;
 use crate::state::ApiState;
-use crate::text::deserialize_composed;
+use crate::text::deserialize_name;
 
 /// The time left in an active timed unit of an attempt.
 #[derive(Debug, Serialize, ToSchema)]
@@ -97,6 +97,10 @@ struct ObservedAttempt {
     #[serde(rename = "break", skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     current_break: Option<ObservedBreakView>,
+    /// Whether its candidate was on a break as it was suspended. The
+    /// resumption of this entry ends that break, and one of the room or the
+    /// examination gives it back.
+    break_held: bool,
     /// Since when the CAT engine that chooses its next items fails, while its
     /// candidate waits for them.
     #[serde(
@@ -161,6 +165,7 @@ impl ObservedAttempt {
                 started_at: taken.started_at,
                 seconds_left: taken.seconds_left,
             }),
+            break_held: attempt.break_held,
             cat_engine_failed_at: attempt.cat_engine_failed_at,
             last_heard_at: attempt.last_heard_at,
         }
@@ -182,8 +187,8 @@ pub(crate) struct ObservedEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     reference: Option<String>,
-    /// The entry's number, drawn at random when its examination is
-    /// published, by which a page that names no candidate shows it.
+    /// The entry's number, by which a page that names no candidate shows it,
+    /// drawn at random with its first access code.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
     entry_number: Option<i32>,
@@ -238,7 +243,7 @@ impl ObservedEntry {
 #[into_params(parameter_in = Query)]
 pub(crate) struct ObservationFilter {
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     room: Option<String>,
     /// Only the entries that stand so.
@@ -246,7 +251,7 @@ pub(crate) struct ObservationFilter {
     standing: Option<String>,
     /// Only the entries whose candidate's name or reference starts with
     /// this text, compared without regard to case.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     starts_with: Option<String>,
 }
@@ -277,7 +282,7 @@ impl ObservationFilter {
 #[into_params(parameter_in = Query)]
 pub(crate) struct RoomFilter {
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     pub(super) room: Option<String>,
 }

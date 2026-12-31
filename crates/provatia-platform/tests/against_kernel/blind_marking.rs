@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use provatia_api::base32_decode;
 use provatia_platform::access::Role;
 use provatia_platform::id::FileId;
 use reqwest::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
@@ -40,6 +41,14 @@ fn identifier(value: &Value) -> String {
     value.as_str().expect("an identifier").to_owned()
 }
 
+/// Whether `identifier`, written with its prefix, is random, and so tells
+/// nothing of when it was given.
+fn is_random(identifier: &str) -> bool {
+    let (_, written) = identifier.split_once('_').expect("a prefix");
+    let uuid = base32_decode(written).expect("a UUID");
+    uuid.get_version_num() == 4
+}
+
 /// Fails when one of `answers`, its headers included, names the candidate of
 /// `published`, their entry, their attempt, or its result.
 async fn assert_name_nobody(published: &Published, answers: &[Answer]) {
@@ -71,6 +80,7 @@ async fn assert_name_nobody(published: &Published, answers: &[Answer]) {
     }
 }
 
+/// platform/marking#Marker who saw a candidate leave
 #[tokio::test]
 async fn no_answer_to_a_marker_names_the_candidate_the_entry_the_attempt_or_the_result() {
     let published = written_and_drawn().await;
@@ -84,6 +94,9 @@ async fn no_answer_to_a_marker_names_the_candidate_the_entry_the_attempt_or_the_
     let drawn = identifier(&drawn["id"]);
     let essay = published.take(&marker).await;
     let written = identifier(&essay.json::<Value>()["id"]);
+    for shown in [&drawn, &file, &written] {
+        assert!(is_random(shown), "{shown} tells when it was given");
+    }
     let mark = json!({ "values": { "SCORE": 4 }, "comment": "Names the oxide." });
     let mut answers = vec![drawing, essay];
     for (method, path, body, status) in [
@@ -131,6 +144,13 @@ async fn no_answer_to_a_marker_names_the_candidate_the_entry_the_attempt_or_the_
             409,
         ),
         (Method::GET, format!("/v1/responses/{written}"), None, 200),
+        (Method::GET, "/v1/examinations-marked".to_owned(), None, 200),
+        (
+            Method::GET,
+            format!("/v1/examinations/{examination}/own-marks"),
+            None,
+            200,
+        ),
         (
             Method::PUT,
             format!("/v1/responses/{written}/own-mark"),

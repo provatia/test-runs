@@ -6,7 +6,7 @@
 
 use std::sync::LazyLock;
 
-use axum::extract::Request;
+use axum::extract::{FromRef, Request};
 use axum::http::{HeaderValue, Uri, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -22,6 +22,7 @@ use utoipa_axum::routes;
 
 use crate::api::problem::{ApiError, Problem};
 use crate::attempts::candidate::authentication::{CANDIDATE_SESSION_TOKEN_SCHEME, note_refused};
+use crate::attempts::silences::Heard;
 use crate::id::FileId;
 use crate::instance::Instance;
 use crate::tenancy::authentication::API_CREDENTIAL_SCHEME;
@@ -46,8 +47,9 @@ pub fn router(instance: Instance) -> Router {
             ))
         })
         .layer(middleware::from_fn(refuse_method::<ApiError>))
+        // Every request holds a copy of a layer's state until it is answered.
         .layer(middleware::from_fn_with_state(
-            instance.clone(),
+            Heard::from_ref(&instance),
             note_refused,
         ))
         .with_state(instance);
@@ -114,6 +116,7 @@ fn endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(content::creation::create_version))
         .routes(routes!(content::versions::get))
         .routes(routes!(content::description::describe))
+        .routes(routes!(content::superseded::list))
         .routes(routes!(content::referrers::list))
         .routes(routes!(content::deliveries::list))
         .routes(routes!(content::topics::list))

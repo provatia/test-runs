@@ -10,7 +10,7 @@ use provatia_service::log;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use super::result::RevisedBy;
+use super::result::{RevisedBy, StoredRescoring, StoredVersion};
 use super::session::AttemptSession;
 use super::stages;
 use crate::api::problem::ApiError;
@@ -80,8 +80,8 @@ pub(super) async fn replacements(
 
 /// Re-evaluates `attempt`, restored with every item and ended, against the
 /// replacements its delivery's rescorings recorded since the one its
-/// outcomes reflect, and returns the change, the latest version of each item
-/// and of the test's scoring; `None` when they reflect the latest rescoring.
+/// outcomes reflect, and returns the change, what each of them put in place;
+/// `None` when they reflect the latest rescoring.
 /// An item with a session that the version of a rescoring cannot score, as
 /// [`refusal`] finds, is left out of that rescoring, and keeps its outcomes
 /// or takes those of an earlier one. A last report still owed to a CAT engine
@@ -171,10 +171,8 @@ pub(super) async fn reevaluate(
                 .map_err(|error| unusable(&error))?;
         }
     }
-    let replaced = &attempt.record.replacements;
-    let is_scored_otherwise = replacements.scoring() != replaced.scoring();
-    let items = versions_in_place(applied, replaced, &replacements);
-    if is_scored_otherwise {
+    let rescorings = InForce::of(attempt).replaced_by((&recorded, scored), &refused);
+    if replacements.scoring() != attempt.record.replacements.scoring() {
         attempt
             .session
             .reevaluate_outcomes(&target, at)
@@ -186,14 +184,7 @@ pub(super) async fn reevaluate(
     attempt.record.replacements = replacements;
     attempt.record.left_out = left_out;
     stages::correct_reports(transaction, attempt).await?;
-    Ok(Some(RevisedBy::Rescoring {
-        items,
-        test_version: attempt
-            .record
-            .replacements
-            .scoring()
-            .filter(|_| is_scored_otherwise),
-    }))
+    Ok(Some(RevisedBy::Rescoring { rescorings }))
 }
 
 /// The replacements of `recorded`, rescorings in order, for an attempt whose
@@ -240,22 +231,148 @@ pub(super) fn split(
     )
 }
 
-/// The version that rescorings put in place for each item of `applied`, which
-/// `before` scored and `after` scores: none for one that they only annulled.
-fn versions_in_place(
-    applied: BTreeSet<ItemId>,
-    before: &Replacements,
-    after: &Replacements,
-) -> Vec<(ItemId, i32)> {
-    applied
-        .into_iter()
-        .filter_map(|item| {
-            let (before, after) = (before.of(item), after.of(item));
-            let is_corrected = before.annulled.is_some() && after.annulled.is_none();
-            let is_in_place = is_corrected || before.version != after.version;
-            Some((item, after.version.filter(|_| is_in_place)?))
-        })
-        .collect()
+/// What scores an item of an attempt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Scored {
+    version: i32,
+    /// Whether the points of the version count, whatever was answered.
+    is_annulled: bool,
+}
+
+impl Scored {
+    /// Whether a version that did not score the item `before` does now.
+    fn is_replacing(self, before: Self) -> bool {
+        self.version != before.version || (before.is_annulled && !self.is_annulled)
+    }
+}
+
+/// What scored `item`, `scored` at first, before and after each request that
+/// `recorded`, the rescorings of a delivery, were recorded for, by its number:
+/// those after the rescoring `last`, but for the ones in `refused`.
+fn steps(
+    item: ItemId,
+    mut scored: Scored,
+    (recorded, last): (&[Replacement], i32),
+    refused: &Refused,
+) -> Vec<(i32, Scored, Scored)> {
+    let mut steps = Vec::new();
+    for (number, request) in rescorings::by_request(recorded) {
+        let before = scored;
+        for made in request {
+            if made.rescoring <= last || refused.contains_key(&made.rescoring) {
+                continue;
+            }
+            if made.replaced == Replaced::Item(item) {
+                scored = Scored {
+                    version: made.version,
+                    is_annulled: false,
+                };
+            } else if made.replaced == Replaced::Annulled(item) {
+                scored.is_annulled = true;
+            }
+        }
+        steps.push((number, before, scored));
+    }
+    steps
+}
+
+/// What scores an attempt: a version of the test, and each item that the
+/// candidate was given.
+struct InForce {
+    test: i32,
+    items: Vec<(ItemId, Scored)>,
+}
+
+impl InForce {
+    fn of(attempt: &AttemptSession) -> Self {
+        let numbers = attempt.session.question_numbers(&attempt.record.content);
+        let given = attempt.presented().into_iter().zip(numbers);
+        let items = (attempt.plan.values().zip(given))
+            .filter(|(_, (is_presented, number))| *is_presented || number.is_some())
+            .map(|(planned, _)| {
+                let replacement = attempt.record.replacements.of(planned.item);
+                let scored = Scored {
+                    version: attempt.scored_version(planned),
+                    is_annulled: replacement.annulled.is_some(),
+                };
+                (planned.item, scored)
+            });
+        Self {
+            test: attempt.scored_test_version(),
+            items: items.collect(),
+        }
+    }
+
+    /// What each of `recorded`, the rescorings of a delivery, after the one
+    /// numbered `last` and but for those in `refused`, put in the place of
+    /// this. A version of an item stands at the last that put it there, and
+    /// nowhere if it scored the item before; of the test stands each since the
+    /// last that brought back the one of before.
+    fn replaced_by(
+        &self,
+        (recorded, last): (&[Replacement], i32),
+        refused: &Refused,
+    ) -> Vec<StoredRescoring> {
+        let mut tests = BTreeMap::new();
+        for (number, request) in rescorings::by_request(recorded) {
+            let mut later = request.iter().filter(|made| made.rescoring > last);
+            let of_test = later.find(|made| made.replaced == Replaced::Scoring);
+            tests.extend(of_test.map(|made| (number, made.version)));
+            if of_test.is_some_and(|made| made.version == self.test) {
+                tests.clear();
+            }
+        }
+        // A test may hold an item in several versions, all replaced by one.
+        let mut items = BTreeSet::new();
+        for (item, before) in &self.items {
+            let steps = steps(*item, *before, (recorded, last), refused);
+            let is_replaced = (steps.last()).is_some_and(|(.., now)| now.is_replacing(*before));
+            let by = (steps.iter()).rfind(|(_, before, after)| after.is_replacing(*before));
+            let by = by.filter(|_| is_replaced);
+            items.extend(by.map(|(number, _, after)| (*number, item.uuid(), after.version)));
+        }
+        let numbers: BTreeSet<i32> = (tests.keys().copied())
+            .chain(items.iter().map(|(number, ..)| *number))
+            .collect();
+        let of = |number| StoredRescoring {
+            number,
+            replacements: (items.iter().filter(|(by, ..)| *by == number))
+                .map(|(_, item, version)| StoredVersion {
+                    item: *item,
+                    version: *version,
+                })
+                .collect(),
+            test_version: tests.get(&number).copied(),
+        };
+        numbers.into_iter().map(of).collect()
+    }
+}
+
+/// The items annulled whose points the candidate of `attempt`, completed, has,
+/// each with the number of the rescoring that annulled it.
+pub(super) async fn annulments(
+    transaction: &mut Transaction,
+    attempt: &AttemptSession,
+) -> Result<BTreeMap<ItemId, i32>, ApiError> {
+    let annulled = attempt.annulled_items();
+    if annulled.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let (delivery, last) = (attempt.record.delivery, attempt.record.scored_rescoring);
+    let recorded = rescorings::list_replacements(transaction, delivery, last).await?;
+    let refused = &attempt.record.refused_rescorings;
+    let by = |item| {
+        let delivered = Scored {
+            version: 0,
+            is_annulled: false,
+        };
+        let steps = steps(item, delivered, (&recorded, 0), refused);
+        let by =
+            (steps.iter()).rfind(|(_, before, after)| after.is_annulled && !before.is_annulled);
+        by.map(|(number, ..)| (item, *number))
+            .ok_or_else(|| ApiError::unusable_stored("attempt", "no rescoring annulled an item"))
+    };
+    annulled.into_iter().map(by).collect()
 }
 
 /// Why the version of `item` in `target` cannot score its sessions in
@@ -315,4 +432,153 @@ fn in_place<'r>(
         }
     }
     items
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+    use uuid::Uuid;
+
+    use super::*;
+
+    const ITEMS: u128 = 3;
+
+    /// A request for a rescoring: a version of an item, a version of the test
+    /// with those of items that it brings, each with whether the item stays
+    /// annulled, or the annulment of an item.
+    #[derive(Debug, Clone)]
+    enum Request {
+        Item(u128, i32),
+        Test(i32, Vec<(u128, i32, bool)>),
+        Annulment(u128),
+    }
+
+    fn request() -> impl Strategy<Value = Request> {
+        let version = 1..=3i32;
+        let brought = (0..ITEMS, version.clone(), any::<bool>());
+        prop_oneof![
+            4 => (0..ITEMS, version.clone()).prop_map(|(item, version)| Request::Item(item, version)),
+            3 => (version, prop::collection::vec(brought, 0..3))
+                .prop_map(|(version, items)| Request::Test(version, items)),
+            2 => (0..ITEMS).prop_map(Request::Annulment),
+        ]
+    }
+
+    impl Request {
+        /// What the kernel records for it, but for the numbers.
+        fn recorded(&self) -> Vec<Replacement> {
+            let made = |replaced, version, with_test| Replacement {
+                rescoring: 0,
+                replaced,
+                version,
+                with_test,
+            };
+            let item = |item| ItemId::from(Uuid::from_u128(item));
+            match self {
+                Self::Item(of, version) => vec![made(Replaced::Item(item(*of)), *version, false)],
+                Self::Annulment(of) => vec![made(Replaced::Annulled(item(*of)), 1, false)],
+                Self::Test(version, items) => {
+                    let brought = items.iter().flat_map(|(of, version, stays_annulled)| {
+                        let annulled = made(Replaced::Annulled(item(*of)), *version, true);
+                        let replaced = made(Replaced::Item(item(*of)), *version, true);
+                        [Some(replaced), stays_annulled.then_some(annulled)]
+                    });
+                    let test = made(Replaced::Scoring, *version, false);
+                    brought.flatten().chain([test]).collect()
+                }
+            }
+        }
+    }
+
+    /// The version of the test, and of each item with whether it is annulled.
+    type State = (i32, BTreeMap<ItemId, (i32, bool)>);
+
+    /// What scores an attempt after each of `requests`, with what the kernel
+    /// recorded for them and the rescorings that left an item out, as
+    /// `refusals` has it.
+    fn follow(
+        requests: &[Request],
+        refusals: &[bool],
+    ) -> (Vec<State>, Vec<Vec<Replacement>>, Refused) {
+        let items = (0..ITEMS).map(|item| (ItemId::from(Uuid::from_u128(item)), (1, false)));
+        let mut states: Vec<State> = vec![(1, items.collect())];
+        let (mut recorded, mut refused) = (Vec::new(), Refused::new());
+        let mut numbers = (1..).zip(refusals);
+        for request in requests {
+            let (mut test, mut items) = states[states.len() - 1].clone();
+            let mut of_request = request.recorded();
+            for (made, (rescoring, is_refused)) in of_request.iter_mut().zip(&mut numbers) {
+                made.rescoring = rescoring;
+                match made.replaced {
+                    Replaced::Scoring => test = made.version,
+                    Replaced::Annulled(item) => items.entry(item).or_default().1 = true,
+                    Replaced::Item(_) if *is_refused => {
+                        refused.insert(rescoring, LeftOutReason::OtherValues);
+                    }
+                    Replaced::Item(item) => {
+                        items.insert(item, (made.version, false));
+                    }
+                }
+            }
+            states.push((test, items));
+            recorded.push(of_request);
+        }
+        (states, recorded, refused)
+    }
+
+    proptest! {
+        /// The rescorings named are held against what scored the attempt after
+        /// each request, written down one after the other.
+        ///
+        /// kernel/results#Rescorings that reach a result together
+        #[test]
+        fn a_revision_names_the_rescorings_whose_versions_score_the_result(
+            requests in prop::collection::vec(request(), 1..8),
+            taken_in in 0usize..8,
+            refusals in prop::collection::vec(prop::bool::weighted(0.2), 40),
+        ) {
+            let start = taken_in.min(requests.len() - 1);
+            let (states, recorded, refused) = follow(&requests, &refusals);
+            let last = recorded[..start].concat().len();
+            let (before, after) = (&states[start], &states[requests.len()]);
+            let given = before.1.iter().map(|(item, (version, is_annulled))| {
+                let scored = Scored { version: *version, is_annulled: *is_annulled };
+                (*item, scored)
+            });
+            let in_force = InForce { test: before.0, items: given.collect() };
+
+            let taken_in = (&recorded.concat()[..], i32::try_from(last).expect("few"));
+            let named = in_force.replaced_by(taken_in, &refused);
+
+            let is_put = |item, from: usize, to: usize| {
+                let ((version, was_annulled), (now, is_annulled)) = (states[from].1[&item], states[to].1[&item]);
+                version != now || (was_annulled && !is_annulled)
+            };
+            let mut replaced = BTreeSet::new();
+            let mut of_test = Vec::new();
+            for rescoring in &named {
+                let number = usize::try_from(rescoring.number).expect("a place");
+                prop_assert!(start < number && number <= requests.len());
+                prop_assert!(!rescoring.replacements.is_empty() || rescoring.test_version.is_some());
+                of_test.extend(rescoring.test_version.map(|version| (number, version)));
+                for version in &rescoring.replacements {
+                    let item = ItemId::from(version.item);
+                    prop_assert!(replaced.insert(item), "{:?} stands twice", item);
+                    prop_assert_eq!(version.version, after.1[&item].0);
+                    prop_assert!(is_put(item, number - 1, number));
+                    prop_assert!((number..requests.len()).all(|later| !is_put(item, later, later + 1)));
+                }
+            }
+            for item in before.1.keys() {
+                prop_assert_eq!(replaced.contains(item), is_put(*item, start, requests.len()));
+            }
+            let back = (start..=requests.len()).rfind(|place| states[*place].0 == before.0);
+            let since = back.expect("the one of before") + 1..=requests.len();
+            let expected: Vec<_> = since
+                .filter(|number| matches!(requests[number - 1], Request::Test(..)))
+                .map(|number| (number, states[number].0))
+                .collect();
+            prop_assert_eq!(of_test, expected);
+        }
+    }
 }

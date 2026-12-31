@@ -72,7 +72,14 @@ export abstract class PointInteraction extends GraphicInteraction {
     });
   }
 
-  #record(points: readonly Point[]): void {
+  /**
+   * Records `points`, unless the interaction is read-only, and has a screen
+   * reader hear what was `done`.
+   */
+  #record(points: readonly Point[], done: "placed" | "removed"): void {
+    if (this.readOnly) {
+      return;
+    }
     this.respond(
       responseOf(
         points.map((point) => [point.x, point.y]),
@@ -80,6 +87,7 @@ export abstract class PointInteraction extends GraphicInteraction {
         this.declaration?.cardinality ?? "single",
       ),
     );
+    this.tell(({ strings }) => strings.point[done]);
   }
 
   /**
@@ -92,11 +100,11 @@ export abstract class PointInteraction extends GraphicInteraction {
     const most = mostOf(this, this.defaultMaxChoices);
     const { points } = this;
     if (most === 1) {
-      this.#record([point]);
+      this.#record([point], "placed");
     } else if (points.some((placed) => isSame(placed, point))) {
       return;
     } else if (most === 0 || points.length < most) {
-      this.#record([...points, point]);
+      this.#record([...points, point], "placed");
     } else if (!this.readOnly) {
       this.refuse("max_choices");
     }
@@ -111,7 +119,10 @@ export abstract class PointInteraction extends GraphicInteraction {
     if (this.readOnly) {
       return;
     }
-    this.#record(this.points.filter((_, other) => other !== index));
+    this.#record(
+      this.points.filter((_, other) => other !== index),
+      "removed",
+    );
     this.focusAfterUpdate(
       `#remove-${String(index)}`,
       `#remove-${String(index - 1)}`,
@@ -129,7 +140,7 @@ export abstract class PointInteraction extends GraphicInteraction {
     const cursor = this.#cursor.at(size);
     const others = points.filter((point) => !isSame(point, cursor));
     if (others.length < points.length) {
-      this.#record(others);
+      this.#record(others, "removed");
     } else {
       this.place(cursor);
     }
@@ -184,7 +195,11 @@ export abstract class PointInteraction extends GraphicInteraction {
               (point, index) =>
                 html`<li>
                   <span id=${`point-${String(index)}`}>
-                    ${strings.label} ${point.x}, ${point.y}
+                    ${
+                      // One text: Chromium leaves a space that stands alone
+                      // between two out of the name of the control below.
+                      `${strings.label} ${String(point.x)}, ${String(point.y)}`
+                    }
                   </span>
                   <button
                     class="provatia-button"

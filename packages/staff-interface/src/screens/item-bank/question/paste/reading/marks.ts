@@ -1,7 +1,11 @@
 /** What stands in a text for what was left out of it. */
 
-/** What a paste may leave out of a question. */
-export type LeftOut = "picture" | "formula" | "table";
+/**
+ * What a paste may leave out of a question: "look" is any that it can have, and
+ * "marked" which words the letters in its text mark.
+ */
+export type LeftOut =
+  "picture" | "formula" | "table" | "strike" | "color" | "look" | "marked";
 
 /**
  * What stands in a text for what was left out of it there, in each language

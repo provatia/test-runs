@@ -8,14 +8,18 @@ const IN_QUESTIONS = "Tampil hanya bila soalnya memuatnya.";
 export const INDONESIAN: typeof ENGLISH = {
   heading: "Kebutuhan khusus",
   none: "Tidak ada, misalnya waktu tambahan atau teks yang lebih besar.",
-  purpose: "Berlaku di setiap ujian yang dimulai dari sekarang.",
+  purpose:
+    "Berlaku di setiap ujian yang dimulai dari sekarang. Kalau suatu ujian memberinya waktu tambahan sendiri untuk sebuah batas waktu, waktu itu yang berlaku, bukan waktu tambahan dari sini.",
+  ownTimes:
+    "Ujian ini memberinya waktu tambahan sendiri, yang berlaku sebagai ganti waktu tambahan dari sini:",
   change: "Ubah kebutuhan khusus",
   save: "Simpan kebutuhan khusus",
   saved: "Kebutuhan khususnya tersimpan.",
   remove: "Hapus kebutuhan khusus",
   removed: "Kebutuhan khususnya dihapus.",
   time: "Waktu tambahan",
-  timeDescription: "Untuk setiap batas waktu dalam ujian.",
+  timeDescription:
+    "Untuk setiap batas waktu dalam ujian, kecuali yang sudah diberi waktu tambahan sendiri.",
   times: {
     none: "Tidak ada",
     quarter: "Tambah seperempat",
@@ -52,6 +56,11 @@ export const INDONESIAN: typeof ENGLISH = {
       label: "Pembacaan nyaring",
       description: "Suara dari browser peserta membacakan soal.",
     },
+    "screen-reader": {
+      label: "Memakai pembaca layar",
+      description:
+        "Rekaman menunggu sampai peserta menekan Putar, jadi tidak mulai saat pembaca layarnya berbicara.",
+    },
     magnification: {
       label: "Semuanya lebih besar",
       description: "Termasuk gambar.",
@@ -86,6 +95,8 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     "sign-language": { label: "Bahasa isyarat", description: IN_QUESTIONS },
   },
+  oneOfTwo: (other) =>
+    `Hanya satu dari keduanya yang bisa dipilih. Hapus dulu centang “${other}”.`,
   fontSize: "Ukuran teks, dalam poin",
   fontSizeDescription: "Tanpa dukungan ini ukurannya 12.",
   zoom: "Berapa kali lebih besar",

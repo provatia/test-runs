@@ -37,11 +37,18 @@ The event types of incidents, marking, and results SHALL be `incident.recorded`,
 
 #### Scenario: Result cancelled by its candidate
 - **WHEN** the candidate of the entry `ent_07` cancels the result of the attempt `att_03`
-- **THEN** the log gains one `result.cancelled` event naming the candidate as its actor and holding the entry and the attempt, and no outcome
+- **THEN** the log gains one `result.cancelled` event naming the candidate as its actor and holding the entry and the attempt, and no outcome, and gains no other once they cancel it again on a score that has changed since
 
 #### Scenario: Release at completion
 - **WHEN** the assessment platform releases an entry as its attempt ends, in an examination whose results are released `at_completion`
 - **THEN** the log gains a `results.released` event naming the assessment platform as its actor and holding the entry
+
+### Requirement: Time of an intervention
+The event of an intervention in an entry's attempt SHALL hold when it was asked for, as `asked_at`: one whose answer from the kernel was lost (`specs/platform/invigilation` "Intervention whose answer is lost") is recorded later than it was made.
+
+#### Scenario: Suspension recorded after the resumption
+- **WHEN** the kernel's answer to a suspension is lost, the invigilator resumes the attempt, and the suspension is recorded two minutes later
+- **THEN** the log holds the `attempt.suspended` event after the `attempt.resumed` one, with an earlier `asked_at`
 
 ### Requirement: Event types of content, interventions, and final results
 The log SHALL also hold `content.versioned` and `content.deleted`, recorded when an import, an assembly, or a deletion creates a content version or deletes a content object; `attempt.started`, `attempt.suspended`, `attempt.resumed`, `attempt.time_granted`, and `attempt.terminated`, recorded by a start and each intervention in an entry's attempt; and those of "Events of final results". The log SHALL hold an event of no other type.

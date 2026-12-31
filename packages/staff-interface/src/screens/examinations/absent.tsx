@@ -17,7 +17,7 @@ import { useEvery } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { OfRows, RefusalNotice } from "../../api/refusal.tsx";
-import { Button, Row, Rows } from "../../components/index.ts";
+import { Button, Notice, Row, Rows } from "../../components/index.ts";
 import { focusHeading } from "../../heading.ts";
 import { sentenceCase } from "../../language/sentence-case.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
@@ -32,6 +32,7 @@ import { isOf, LeftOutNotice, useLeftOut } from "./left-out.tsx";
 import { partsOf } from "./named.ts";
 import { NewCodes } from "./new-codes.tsx";
 import { describedBy, useOthers } from "./others.ts";
+import { roomsWithin } from "./reach.ts";
 import { haveHours, roomsOf, shownHours } from "./rooms/rooms.ts";
 
 /** What entering the absent has come to. */
@@ -53,7 +54,7 @@ export function AbsentCandidates({
 }): ReactNode {
   const strings = useStrings();
   const areaStrings = examinationsStrings.useStrings();
-  const { absences: words, examinations } = areaStrings;
+  const { absences: words, examinations, moves } = areaStrings;
   const language = useLanguage();
   const path = `/v1/examinations/${id}`;
   const first = useLoaded<ExaminationInFull>(path);
@@ -185,7 +186,10 @@ export function AbsentCandidates({
   );
 
   if (withRooms !== undefined) {
-    const rooms = roomsOf(withRooms, [], language);
+    const all = roomsOf(withRooms, [], language);
+    const within = roomsWithin(me, withRooms, all);
+    // All of them stay, since an administrator may assign them meanwhile.
+    const rooms = within ?? all;
     return (
       <Page
         title={words.title}
@@ -193,6 +197,9 @@ export function AbsentCandidates({
         parent={parent}
       >
         <RefusalNotice refusal={entering.refusal} isOfRows />
+        {within === undefined ? (
+          <Notice tone="error">{moves.toBeAssigned(withRooms.title)}</Notice>
+        ) : null}
         {notice}
         <Rows label={words.rooms} rows={rooms} rowKey={({ name }) => name}>
           {(room) => (

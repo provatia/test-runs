@@ -17,6 +17,11 @@ import {
   type Placement,
 } from "../../placed-item.ts";
 
+/** The texts of the elements that name `gap`, in their order. */
+function labelsOf(gap: HTMLElement): (string | null)[] | undefined {
+  return gap.ariaLabelledByElements?.map(({ textContent }) => textContent);
+}
+
 /** A gap match interaction of the moons of Mars. */
 const MOONS = itemMarkup(
   '<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="2"><qti-prompt>Complete the sentence.</qti-prompt><qti-gap-text identifier="G1" match-max="1">Deimos</qti-gap-text><qti-gap-text identifier="G2" match-max="1">Phobos</qti-gap-text><p>The larger moon is <qti-gap identifier="GAP1"/>, the smaller <qti-gap identifier="GAP2"/>.</p></qti-gap-match-interaction>',
@@ -63,22 +68,20 @@ test("pressing a choice and then a gap places the choice in the gap, which shows
   await component.updateComplete;
   expect(part("GAP2").textContent).toBe("Deimos");
   expect(part("GAP2").hasAttribute("data-filled")).toBe(true);
-  expect(part("GAP2").ariaLabelledByElements).toBeNull();
+  expect(labelsOf(part("GAP2"))).toEqual(["Answer 2 of 2", "Deimos"]);
   expect(part("G1").getAttribute("aria-disabled")).toBe("true");
 });
 
 // Apart from any press: Firefox 159 crashes where the page and Playwright, as
 // it looks for what to press, both read what the same element refers to.
-test("a gap is a button, named in the locale's words while it is empty", async () => {
+test("an empty gap is a button, named by its place and as empty, in the locale's words", async () => {
   const { part } = await placeGaps();
   const gap = part("GAP2");
   expect(gap.getAttribute("role")).toBe("button");
+  expect(labelsOf(gap)).toEqual(["Answer 2 of 2", "Empty gap"]);
   expect(
-    gap.ariaLabelledByElements?.map((label) => [
-      label.textContent,
-      label.getAttribute("lang"),
-    ]),
-  ).toEqual([["Empty gap", "en"]]);
+    gap.ariaLabelledByElements?.map((label) => label.getAttribute("lang")),
+  ).toEqual(["en", "en"]);
 });
 
 test("read-only, a choice refuses a drag and a press, and a gap a press, by the pointer, touch, the keyboard, and tapping, and nothing is told", async () => {
@@ -188,6 +191,41 @@ test("pressing a filled gap with no choice picked empties it, and a screen reade
   expect(partOf(component, '[role="status"]', "status").textContent).toBe(
     "“Deimos” taken out.",
   );
+});
+
+/** player/accessibility#Gap filled with a choice */
+test("a filled gap is named by its place and its choice, apart from the button of that choice", async () => {
+  await placeGaps(FILLED, FILLED.markup);
+  const names = (await accessibleNodes())
+    .filter(({ role }) => role === "button")
+    .map(({ name }) => name);
+  expect(names).toEqual([
+    "Deimos",
+    "Phobos",
+    "Io",
+    "Answer 1 of 2 Deimos",
+    "Answer 2 of 2 Phobos",
+  ]);
+});
+
+/** player/accessibility#Choice taken out by another */
+test("a choice that takes out another says so: of its gap, or, where one may be placed, of any gap", async () => {
+  const held = {
+    responses: { RESPONSE: { list: { directedPair: [["G1", "GAP1"]] } } },
+  };
+  const one = MOONS.replace('max-associations="2"', 'max-associations="1"');
+  for (const [markup, gap] of [
+    [MOONS, "GAP1"],
+    [one, "GAP2"],
+  ] as const) {
+    const { component, part } = await placeGaps(held, markup);
+    await userEvent.click(part("G2"));
+    await userEvent.click(part(gap));
+    await component.updateComplete;
+    expect(partOf(component, '[role="status"]', "status").textContent).toBe(
+      "“Deimos” taken out.",
+    );
+  }
 });
 
 test("a choice placed where it is already changes nothing", async () => {

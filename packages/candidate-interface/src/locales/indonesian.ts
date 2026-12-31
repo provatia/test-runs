@@ -175,6 +175,7 @@ export const INDONESIAN: Strings = {
     title: "Hasil Anda",
     heading: (time) => `Hasil Anda pada ${time}`,
     completedAt: (time) => `Selesai pada ${time}`,
+    corrected: (time) => `Hasil ini dikoreksi pada ${time}.`,
     awaitsMark: "Menunggu penilaian",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
@@ -196,6 +197,14 @@ export const INDONESIAN: Strings = {
       last: "Dari kesempatan terakhir tiap orang.",
     },
     rankOpenUntil: (time) => `Bisa berubah sampai ujian ditutup, ${time}.`,
+    rankAwaits: (count, shown) =>
+      `${
+        count === 0
+          ? "Masih bisa berubah."
+          : `${shown} hasil masih ditunggu, jadi masih bisa berubah.`
+      } Kode yang sama menampilkan peringkat akhirnya nanti.`,
+    rankChanged: (time) =>
+      `Posisi Anda di antara yang diperingkat berubah pada ${time}.`,
     rankToCome: "Peringkat Anda menyusul. Kode yang sama menampilkannya nanti.",
     withinCut: "Anda masuk dalam batas peringkat",
     outsideCut: "Anda di luar batas peringkat",
@@ -209,6 +218,8 @@ export const INDONESIAN: Strings = {
       "Jawaban Anda tidak bisa dibuka. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda.",
     report: "Unduh laporan skor",
     reportFile: (number) => `Laporan skor ${number}`,
+    reportReplaces: (number, time) =>
+      `Laporan skor ini menggantikan laporan ${number}, yang ditarik pada ${time} dan tidak berlaku lagi.`,
     reportPending: "Laporan skor diterbitkan setelah hasil ini final.",
     noReport: "Tidak ada laporan skor untuk hasil ini: ujian Anda dihentikan.",
     noReportWithoutScore: "Laporan skor tidak diterbitkan bila tidak ada skor.",

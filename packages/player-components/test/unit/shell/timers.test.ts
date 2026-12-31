@@ -3,7 +3,7 @@ import type { RemainingTime } from "@provatia/kernel-client";
 import "@provatia/tokens/tokens.css";
 import { expect, onTestFinished, test } from "vitest";
 
-import { type ProvatiaTimers } from "../../../src/index.ts";
+import { deliveryEndAhead, type ProvatiaTimers } from "../../../src/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import { linesOf, placeInPage } from "../../placed-item.ts";
 import { resizeViewport } from "../../viewport.ts";
@@ -161,6 +161,35 @@ test("of the test's time and the delivery's end, the one that ends the attempt i
   expect(shown(await placed([ofTest(2400)], 1200))).toBe("20:00");
   expect(shown(await placed([ofTest(120)], 300))).toBe("02:00");
   expect(shown(await placed([], 1200))).toBe("20:00");
+});
+
+/**
+ * player/shell#Delivery's end after the time of every test part
+ * player/shell#Delivery's end before the last test part can end
+ * player/shell#Test without a time limit days before the delivery's end
+ */
+test("the time until the delivery's end is shown in its last day, where it comes before the attempt's own limits", async () => {
+  const reading: RemainingTime = {
+    unit: "test_part",
+    identifier: "P1",
+    title: "Reading",
+    seconds: 600,
+    running: true,
+  };
+  const beside = async (
+    timers: readonly RemainingTime[],
+    untilDeliveryEnd: number,
+    deliveryEndComesFirst: boolean,
+  ) => {
+    const end = deliveryEndAhead({ untilDeliveryEnd, deliveryEndComesFirst });
+    return shown(await placed(timers, end));
+  };
+  expect(await beside([reading], 36_000, false)).toBe("Reading 10:00");
+  expect(await beside([reading], 1200, true)).toBe(
+    "Reading 10:00 In all 20:00",
+  );
+  expect(await beside([], 259_200, true)).toBeUndefined();
+  expect(await beside([], 18_000, true)).toBe("5:00:00");
 });
 
 /** player/shell#Times hidden */

@@ -186,7 +186,7 @@ impl Rescored {
             &mut transaction,
             self.organization,
             self.examination,
-            (Replacement::Test { test, version: 2 }, None),
+            (Replacement::Test { test, version: 2 }, "Wrong table"),
             Actor::StaffMember(StaffMemberId::generate()),
             "corrected",
         )
@@ -209,7 +209,7 @@ impl Rescored {
         self.instance
             .with_session(Method::POST, &path, &self.session)
             .header("idempotency-key", key)
-            .json(&json!({ "test_version": 2 }))
+            .json(&json!({ "test_version": 2, "reason": "Wrong table" }))
             .send_checked()
             .await
     }

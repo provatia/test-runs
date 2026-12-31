@@ -58,12 +58,12 @@ export abstract class GraphicInteraction extends InteractionElement {
         stroke: var(--provatia-semantic-color-selected-border);
         stroke-width: calc(2 * var(--provatia-semantic-size-border-selected));
       }
-      .hotspot[aria-disabled="true"] {
+      .hotspot:is([data-refused], [role="button"][aria-disabled="true"]) {
         cursor: not-allowed;
       }
       /* An unavailable hotspot is drawn with a dashed line, which tells it
          apart where no cursor shows, as on a touch screen. */
-      .hotspot[aria-disabled="true"] .line {
+      .hotspot:is([data-refused], [role="button"][aria-disabled="true"]) .line {
         stroke-dasharray: var(--provatia-semantic-size-border-selected)
           var(--provatia-semantic-size-halo-default);
       }

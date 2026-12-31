@@ -12,12 +12,11 @@ use std::sync::Arc;
 use provatia_qti::{Identifier, NavigationMode};
 use provatia_qti_runtime::{
     HeldKeys, ItemContent, ItemKey, ItemSession, ItemState, Move, Plan, StageRequest, TestContent,
-    TestSession, TestState, WholePlan,
+    TestInputError, TestSession, TestState, WholePlan,
 };
 use provatia_service::log;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 mod stored;
 mod writes;
@@ -35,7 +34,9 @@ use super::interaction_states::InteractionStates;
 use super::plan::PlannedItem;
 use super::recorded;
 use super::reevaluation::{LeftOut, Refused};
-use super::rejections::{awaiting_opening, awaiting_stage, completed, suspended};
+use super::rejections::{
+    Input, awaiting_opening, awaiting_stage, completed, input_rejected, suspended,
+};
 use super::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
 use super::status::{AttemptStatus, NamedTestPart, PositionChange};
 use super::timers::Timers;
@@ -637,10 +638,10 @@ impl AttemptSession {
 
     /// The items annulled whose points the candidate has, those they never
     /// opened too.
-    pub(super) fn annulled_items(&self) -> BTreeSet<Uuid> {
+    pub(super) fn annulled_items(&self) -> BTreeSet<ItemId> {
         let keys = self.session.annulled_items(&self.record.content);
         keys.filter_map(|key| self.plan.get(&self.index_of(key)?))
-            .map(|planned| planned.item.uuid())
+            .map(|planned| planned.item)
             .collect()
     }
 }
@@ -681,6 +682,24 @@ impl AttemptSession<HeldKeys> {
         };
         let attempt = Self::of_item(&mut transaction, stored, key).await?;
         Ok(Some((transaction, attempt)))
+    }
+
+    /// Applies `input`, by which the candidate changes the item of `item`, to
+    /// the session, given with the attempt's content; one that a suspended
+    /// attempt takes leaves it suspended, its time standing still.
+    pub(super) fn change_item(
+        &mut self,
+        item: &ItemKey,
+        input: impl FnOnce(&mut TestSession<HeldKeys>, &TestContent) -> Result<(), TestInputError>,
+    ) -> Result<(), ApiError> {
+        let content: &TestContent = &self.record.content;
+        if self.record.state == AttemptState::Suspended {
+            self.session
+                .during_suspension(|session| input(session, content))
+        } else {
+            input(&mut self.session, content)
+        }
+        .map_err(|rejection| input_rejected(Input::Save(item), &rejection))
     }
 
     /// The attempt `stored` holds, restored with the current item and the
@@ -782,8 +801,7 @@ impl<P: Following> AttemptSession<P> {
 
     /// The attempt as the candidate follows it, as of the request.
     pub(super) fn status(&self) -> AttemptStatus {
-        let remaining_times = Timers::of(&self.session, &self.record.content, self.record.now)
-            .shown_at(self.record.now);
+        let timers = Timers::of(&self.session, &self.record.content, self.record.now);
         AttemptStatus::new(
             self.record.id,
             (
@@ -792,7 +810,7 @@ impl<P: Following> AttemptSession<P> {
                 self.record.stored_state.awaiting_stage,
             ),
             (self.position().as_ref(), self.record.position_change),
-            (remaining_times, self.record.time_warning_minutes),
+            (&timers, self.record.time_warning_minutes),
             (
                 self.record.stored_state.awaiting_test_part.clone(),
                 self.record.test_parts_closed_before_start.clone(),

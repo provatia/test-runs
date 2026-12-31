@@ -16,6 +16,7 @@ use crate::support::{
     Published, end, essay_package, examination_package, open_window, planets_with_solutions,
     taken_attempt, within, write_essay_and_end,
 };
+use crate::withdrawals::{REASON, REFUTED, act};
 
 /// How soon an entry is released once its attempt is completed: the 10 seconds
 /// of `specs/platform/results-release` "Release at completion".
@@ -374,9 +375,9 @@ async fn a_candidate_reads_their_rank_so_far_and_from_the_close_and_staff_read_e
     let attempt = &before["results"][0]["attempt"];
     assert_eq!(
         before["rank"],
-        json!({ "rank": 1, "ranked": 3, "attempt": attempt })
+        json!({ "rank": 1, "ranked": 3, "final": false, "to_rank": 0, "attempt": attempt })
     );
-    assert_eq!(before["rank_given_at"], published.read().await["closes_at"]);
+    assert_eq!(before["closes_at"], published.read().await["closes_at"]);
     assert!(before.get("ranked_attempt").is_none(), "{before}");
     assert_eq!(published.close().await.status(), StatusCode::OK);
     let (_, token) = published.entered(published.codes[0].0).await;
@@ -385,8 +386,9 @@ async fn a_candidate_reads_their_rank_so_far_and_from_the_close_and_staff_read_e
         (&after["rank"]["rank"], &after["rank"]["ranked"]),
         (&json!(1), &json!(3))
     );
+    assert_eq!(after["rank"]["final"], true);
     assert_eq!(after["rank"]["attempt"], after["results"][0]["attempt"]);
-    assert!(after.get("rank_given_at").is_none(), "{after}");
+    assert!(after.get("closes_at").is_none(), "{after}");
 
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
@@ -609,12 +611,12 @@ async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_afte
     published.compute_ranks().await;
 
     let so_far = read_results(published, &entry_token).await;
-    let by_first = json!({ "rank": 2, "ranked": 2, "attempt": first });
-    assert_eq!(so_far["rank"], by_first);
+    let by_first = |is_final: bool| json!({ "rank": 2, "ranked": 2, "final": is_final, "to_rank": 0, "attempt": first });
+    assert_eq!(so_far["rank"], by_first(false));
     assert_eq!(
         (
             &so_far["ranked_attempt"],
-            &so_far["rank_given_at"],
+            &so_far["closes_at"],
             &so_far["attempts_left"],
             &so_far["solutions_readable"],
         ),
@@ -644,9 +646,9 @@ async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_afte
     assert_eq!(closed["results"].as_array().map(Vec::len), Some(2));
     assert_eq!(
         (&closed["rank"], &closed["attempts_left"]),
-        (&by_first, &json!(0))
+        (&by_first(true), &json!(0))
     );
-    assert!(closed.get("rank_given_at").is_none(), "{closed}");
+    assert!(closed.get("closes_at").is_none(), "{closed}");
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
@@ -851,9 +853,14 @@ async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_r
         .instance
         .get(&format!("{path}/export"), &administrator)
         .await;
-    let mut cut = exported.columns(["rank", "within_cut"]);
+    let mut cut = exported.columns(["rank", "rank_final", "within_cut"]);
     cut.sort_unstable();
-    assert_eq!(cut, [["1", "true"], ["2", "true"], ["3", "false"]]);
+    let expected = [
+        ["1", "true", "true"],
+        ["2", "true", "true"],
+        ["3", "true", "false"],
+    ];
+    assert_eq!(cut, expected);
 }
 
 /// The export computes the ranks again, which the queue's worker does within
@@ -865,7 +872,7 @@ async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_r
 #[tokio::test]
 async fn a_withdrawn_entry_is_left_out_of_the_rank_and_the_cut_until_it_is_reinstated() {
     let published = ranked_with_cut().await;
-    published.compute_ranks().await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
     let path = format!("/v1/examinations/{}/results", published.examination);
     let standing = async || {
         let listed = published.instance.read(&path, &published.session).await;
@@ -887,13 +894,10 @@ async fn a_withdrawn_entry_is_left_out_of_the_rank_and_the_cut_until_it_is_reins
             })
             .collect::<Vec<_>>()
     };
-    let withdrawn = published.codes[2].0;
+    let (session, withdrawn) = (&published.session, published.codes[2].0);
 
-    let answer = published
-        .act(&format!("entries/{withdrawn}/withdrawal"))
-        .await;
+    act(&published, session, withdrawn, "withdrawal", REASON).await;
 
-    assert_eq!(answer.status(), StatusCode::OK);
     let none = (Value::Null, Value::Null, Value::Null);
     assert_eq!(standing().await[2], none);
     let exported = published
@@ -912,10 +916,7 @@ async fn a_withdrawn_entry_is_left_out_of_the_rank_and_the_cut_until_it_is_reins
             none,
         ]
     );
-    let reinstated = published
-        .act(&format!("entries/{withdrawn}/reinstatement"))
-        .await;
-    assert_eq!(reinstated.status(), StatusCode::OK);
+    act(&published, session, withdrawn, "reinstatement", REFUTED).await;
     published.compute_ranks().await;
     assert_eq!(
         standing().await,

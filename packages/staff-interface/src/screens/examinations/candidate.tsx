@@ -6,6 +6,7 @@
  */
 import type {
   AddedEntries,
+  CandidateRecord,
   Entry,
   ExaminationInFull,
   Scope,
@@ -23,6 +24,7 @@ import {
 import { ReadInPlace } from "../../api/reads.tsx";
 import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
 import { Button, CheckboxGroup, TextField } from "../../components/index.ts";
+import { saidTime } from "../../forms/access-needs/needs.ts";
 import {
   Details,
   Form,
@@ -35,7 +37,10 @@ import {
   writtenSeconds,
 } from "../../language/entered-number.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
-import { examinationsStrings } from "../../locales/part-strings.ts";
+import {
+  accessNeedsStrings,
+  examinationsStrings,
+} from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { Link, useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
@@ -132,10 +137,12 @@ function CandidateForm({
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
+  const needsWords = accessNeedsStrings.useStrings();
+  const language = useLanguage();
   const say = useToast();
   const saving = useOperation();
   const { written, ruleOf } = useScores();
-  const list = new Intl.ListFormat(useLanguage());
+  const list = new Intl.ListFormat(language);
   const isOpen =
     examination.state !== "closed" && scopes.includes("entries:write");
   const isUnstarted = isOpen && entry.attempt_count === 0;
@@ -181,6 +188,17 @@ function CandidateForm({
       : undefined,
     { isAside: true },
   );
+  const heldTimes = Object.values(timesBefore);
+  const record = useLoaded<CandidateRecord>(
+    scopes.includes("candidates:read") && (isUnstarted || heldTimes.length > 0)
+      ? `/v1/candidate-records/${entry.candidate_record}`
+      : undefined,
+    { isAside: true },
+  );
+  const timeOfNeeds =
+    record.value === undefined
+      ? undefined
+      : saidTime(record.value.access_needs, needsWords, language);
   const changed = needs.scores.filter(
     ({ identifier }) =>
       (scores[identifier] ?? "").trim() !== written(held[identifier]) ||
@@ -265,7 +283,6 @@ function CandidateForm({
     }
     await onSaved();
   };
-  const heldTimes = Object.values(timesBefore);
   return (
     <Form operation={saving} rules={rules} onSubmit={save}>
       {needs.scores.map((needed) => {
@@ -419,6 +436,9 @@ function CandidateForm({
           ))}
         </>
       )}
+      {timeOfNeeds === undefined ? null : (
+        <p>{words.timeOfNeeds(timeOfNeeds)}</p>
+      )}
       {isOpen || givesScores ? (
         <Button variant="primary" type="submit">
           {strings.save}
@@ -464,18 +484,21 @@ export function CandidateOfExamination({
   const { state, candidate_needs: needs } = examination.value;
   const reference = entry.reference ?? entry.candidate_record;
   const name = entry.name ?? reference;
-  const act = async (method: "DELETE" | "POST", of: string, said: string) => {
-    const done = await acting.send(method, `${path}${of}`, { isAnew: true });
+  const act = async (of: string, said: string) => {
+    const done = await acting.send("POST", `${path}${of}`, { isAnew: true });
     if (done !== undefined) {
       say(said);
     }
-    return done !== undefined;
   };
   const leave = async () => {
     if (state !== "draft") {
-      await act("POST", "/withdrawal", words.withdrawn(name));
+      await act("/withdrawal", words.withdrawn(name));
       loaded.reload();
-    } else if (await act("DELETE", "", words.removed(name))) {
+      return;
+    }
+    const left = await acting.send("DELETE", path, { changes: loaded });
+    if (left !== undefined) {
+      say(words.removed(name));
       setRemoved(entry);
     }
   };
@@ -557,7 +580,7 @@ export function CandidateOfExamination({
               if (removed !== undefined) {
                 await enterAgain(removed);
               } else {
-                await act("POST", "/reinstatement", words.reinstated(name));
+                await act("/reinstatement", words.reinstated(name));
                 loaded.reload();
               }
             }}
@@ -571,7 +594,10 @@ export function CandidateOfExamination({
         ) : undefined
       }
     >
-      <RefusalNotice refusal={acting.refusal} />
+      <RefusalNotice
+        refusal={acting.refusal}
+        rules={{ precondition_failed: words.changedBeforeRemoval }}
+      />
       {needs === undefined ? (
         <>
           <p>{words.needsUnread}</p>

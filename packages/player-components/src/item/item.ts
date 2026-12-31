@@ -13,6 +13,7 @@ import { css, html, nothing, type PropertyValues } from "lit";
 
 import {
   type ActiveSupports,
+  holdsRecordings,
   NO_SUPPORTS,
   readAloudElement,
 } from "../accessibility/active-supports.js";
@@ -925,6 +926,7 @@ export class ProvatiaItem extends LocalizedElement {
             registry: this.registry,
             base: new URL(this.base),
             locale: this.locale,
+            holdsMedia: holdsRecordings(this.supports),
             unloaded: (error, host) => {
               if (partsOf(this.#rendering).some((part) => part.host === host)) {
                 this.#tellUnloaded(error);

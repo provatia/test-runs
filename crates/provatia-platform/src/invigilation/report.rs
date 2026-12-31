@@ -481,7 +481,7 @@ async fn happenings(
     for intervention in interventions::list_recorded(transaction, entries).await? {
         let kind = match intervention.act {
             Act::Suspend => "attempt.suspended",
-            Act::Resume => "attempt.resumed",
+            Act::Resume | Act::ResumeKeepingBreak => "attempt.resumed",
             Act::GrantTime { .. } => "attempt.time_granted",
             Act::Terminate => "attempt.terminated",
         };

@@ -242,6 +242,13 @@ impl RecordingProxy {
         self.hold_back(true, path_end, true)
     }
 
+    /// Holds back the kernel's answer to the next read whose path ends in
+    /// `path_end`, as one that a change overtakes.
+    #[must_use]
+    pub fn hold_read(&self, path_end: &str) -> Held {
+        self.hold_back(false, path_end, true)
+    }
+
     /// The proxy's base URL, which the service under test takes for the
     /// kernel's.
     #[must_use]
@@ -481,7 +488,7 @@ mod tests {
     fn a_503_in_the_kernels_place_asks_for_a_wait_of_1_second() {
         let refused = refusal(Some(&json!({
             "type": "about:blank", "title": "Service Unavailable", "status": 503,
-            "code": "temporarily_unavailable", "detail": "the database did not answer in time",
+            "code": "temporarily_unavailable", "detail": "the database was unavailable",
         })));
         assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(refused.headers()[RETRY_AFTER], "1");
