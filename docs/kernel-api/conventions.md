@@ -235,7 +235,7 @@ An error is an RFC 9457 problem details document, served as `application/problem
 { "type": "about:blank", "title": "Forbidden", "status": 403, "code": "missing_scope", "detail": "this operation needs the scope content:read, which the credential does not have" }
 ```
 
-A request whose head cannot be read is answered without a body: with 400 where it is not HTTP, 414 where its target is longer than 65,534 bytes, and 431 where it has more than 100 headers, or some hundred kilobytes of them. The 416 of an [asset's range](assets.md#byte-ranges) has none either.
+A request whose head cannot be read is answered without a body: with 400 where it is not HTTP, 414 where its target is longer than 65,534 bytes, and 431 where it has more than 100 headers or is longer than 408 KiB. The 416 of an [asset's range](assets.md#byte-ranges) has none either.
 
 A problem lists each fault in `errors`, up to 100, and `detail` counts the rest. An entry names:
 

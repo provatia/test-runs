@@ -17,7 +17,8 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use futures_util::{StreamExt, TryStreamExt, stream};
-use provatia_api::{Members, ResourceIdError, member};
+use provatia_api::{InvalidField, Members, ResourceIdError, member};
+use provatia_authoring::Method;
 use provatia_kernel_client::{
     AcceptedRescoring, AnnulledItem, Client, DeliveryId, ItemVersion, LeftOut, LeftOutReason,
     RequestError, Rescoring, RescoringProgress, ScoringVersion,
@@ -36,9 +37,12 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
+use crate::cohort_scoring::ability_items::list_unfit;
+use crate::cohort_scoring::endpoints::refuse_leaving_out;
 use crate::database::organization_transaction;
 use crate::examinations::endpoints::{RescoredExamination, found};
-use crate::examinations::{self, withdrawals};
+use crate::examinations::offered_test::scored_by;
+use crate::examinations::{self, Examination, withdrawals};
 use crate::id::{ExaminationId, ItemId, OrganizationId, RescoringId, TestId};
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::{REQUESTS_AT_ONCE, SETTLING_TIME, Tenant, TenantError, if_held};
@@ -566,6 +570,53 @@ impl RescoreExamination {
     }
 }
 
+/// Refuses `replacement`, of `examination`, of `organization`, whose delivery is
+/// `delivery`, where it would score a question that an ability rests on by a
+/// version that does not fit it (`specs/platform/cohort-scoring` "Questions that
+/// fit an ability"). An annulled question leaves the ability.
+async fn refuse_unfit(
+    state: &ApiState,
+    organization: OrganizationId,
+    examination: &Examination,
+    (delivery, replacement): (&DeliveryId, Replacement),
+) -> Result<(), ApiError> {
+    let scores = &examination.settings.cohort_scores;
+    if scores.iter().all(|score| score.method != Method::Irt2pl) {
+        return Ok(());
+    }
+    let client = kernel::client(state, organization).await?;
+    let (test, version) = scored_by(examination);
+    let (member, version, replaced) = match replacement.to_kernel() {
+        Rescoring::ItemVersion(corrected) => {
+            let delivery = client.get_delivery(delivery).await;
+            let mut replaced = delivery
+                .map_err(|error| kernel::failure(&error))?
+                .replacements;
+            replaced.push(corrected);
+            ("/version", version, replaced)
+        }
+        Rescoring::ScoringVersion(scoring) => ("/test_version", scoring.test_version, Vec::new()),
+        Rescoring::AnnulledItem(_) => return Ok(()),
+    };
+    let unfit = match list_unfit(&client, scores, (&test, version), &replaced).await {
+        Ok(unfit) => unfit,
+        // It holds no such version, and refuses the rescoring for that.
+        Err(error) if error.is_refusal() => return Ok(()),
+        Err(error) => return Err(kernel::failure(&error)),
+    };
+    if unfit.is_empty() {
+        return Ok(());
+    }
+    let faults = unfit.into_iter().map(|(place, why)| {
+        let why = format!(
+            "does not fit the cohort score {}, which {why}",
+            scores[place].target
+        );
+        InvalidField::new(member, why)
+    });
+    Err(provatia_api::RequestError::Invalid(faults.collect()).into())
+}
+
 #[utoipa::path(
     post,
     path = "/examinations/{examination}/rescoring",
@@ -593,7 +644,7 @@ impl RescoreExamination {
     request_body(content = RescoreExamination, content_type = "application/json"),
     responses(
         (status = 202, description = "The rescoring is accepted: the examination, with its progress", body = RescoredExamination),
-        (status = 409, description = "The examination is a draft: `examination_not_published`"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`; or an entry that is released or holds a cohort score lacks the outcome that one standardises, so that the new scale would move the scores of all others, and `attempts` names its attempt, to be given the score, or its entry withdrawn, first: `source_missing`"),
         (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one of an item that declares another response, one worth other points than the test counts, or one of the test that changes more than its scoring, or the item cannot be annulled, which `GET /v1/examinations/{examination}/annulments/{item}` says before: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`"),
         KernelProblems,
     ),
@@ -624,6 +675,7 @@ pub(crate) async fn rescore(
     let pool = state.pool();
     let mut asked_for = None;
     if once.earlier(pool, organization).await?.is_none() {
+        refuse_unfit(&state, organization, &offered, (&delivery, asked.0)).await?;
         let kernel_key = once.kernel_key(organization, "rescore a delivery");
         let mut transaction = organization_transaction(pool, organization).await?;
         let (rescoring, first) = insert(
@@ -635,6 +687,9 @@ pub(crate) async fn rescore(
             &kernel_key,
         )
         .await?;
+        if first {
+            refuse_leaving_out(&mut transaction, examination).await?;
+        }
         let client = kernel::client_in(&state, &mut transaction, organization).await?;
         transaction.commit().await?;
         let rescored = client

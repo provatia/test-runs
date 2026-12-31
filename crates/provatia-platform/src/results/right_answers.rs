@@ -37,7 +37,7 @@ use crate::access::Scope;
 use crate::examinations::{self, Examination, ExaminationState, entries};
 use crate::id::{EntryId, ExaminationId, ItemId};
 use crate::kernel::numbering::Numbering;
-use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, Tenant, TenantError};
+use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
 use crate::queue::{self, Kind};
 
 /// The outcome of an item that holds its score.
@@ -405,8 +405,8 @@ pub async fn make_due(
          WHERE examination_id = $1
            AND (state = 'closed' OR state = 'published' AND results_released = 'at_completion')
          ON CONFLICT (organization_id, examination_id)
-         DO UPDATE SET due_at = excluded.due_at, counted_to = NULL, counted = '[]',
-                       to_check = '[]', unchecked = '[]', doubted = 0,
+         DO UPDATE SET due_at = excluded.due_at, next_due_at = NULL, counted_to = NULL,
+                       counted = '[]', to_check = '[]', unchecked = '[]', doubted = 0,
                        wrong_options_lead = false
          RETURNING due_at",
     )
@@ -421,24 +421,32 @@ pub async fn make_due(
 
 /// Makes the counts of those of `examinations`, of the organisation
 /// `transaction` acts for, that are open and release their results at
-/// completion due [`COUNTED_AFTER`] from now, where none is due. What was
-/// counted before stands until then.
-pub(crate) async fn make_due_within_a_day(
+/// completion due [`COUNTED_AFTER`] from now, where none is due. One that is
+/// due by now may have passed the attempt that ended, and so is followed by
+/// another then. What was counted before stands until then.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn make_due_within_a_day(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
 ) -> Result<(), sqlx::Error> {
     let due_at: Vec<OffsetDateTime> = sqlx::query_scalar(
-        "INSERT INTO right_answers (organization_id, examination_id, due_at)
+        "INSERT INTO right_answers AS kept (organization_id, examination_id, due_at)
          SELECT organization_id, examination_id, now() + make_interval(secs => $2)
          FROM examinations AS examination
          WHERE examination_id = ANY($1) AND state = 'published'
            AND results_released = 'at_completion'
            AND NOT EXISTS (SELECT FROM right_answers AS answers
                            WHERE answers.examination_id = examination.examination_id
-                             AND answers.due_at IS NOT NULL)
+                             AND (answers.due_at > clock_timestamp()
+                                  OR answers.next_due_at IS NOT NULL))
          ORDER BY examination_id
          ON CONFLICT (organization_id, examination_id)
-         DO UPDATE SET due_at = excluded.due_at WHERE right_answers.due_at IS NULL
+         DO UPDATE SET due_at = coalesce(kept.due_at, excluded.due_at),
+                       next_due_at = CASE WHEN kept.due_at <= clock_timestamp()
+                           THEN coalesce(kept.next_due_at, excluded.due_at) END
          RETURNING due_at",
     )
     .bind(examinations)
@@ -618,7 +626,7 @@ async fn count(
         return Ok(());
     };
     let client = tenant.client().await?;
-    loop {
+    let checked = loop {
         if Instant::now() >= until {
             return Ok(());
         }
@@ -627,15 +635,18 @@ async fn count(
             .read(async |transaction| list_attempts(transaction, examination, counted_to).await);
         let (entries, attempts): (Vec<EntryId>, Vec<AttemptId>) = next.await?.into_iter().unzip();
         let Some(last) = entries.last() else {
-            break;
+            break check(client, &counting).await?;
         };
-        add_results(client, &counting.delivery, &attempts, &mut counting.tallies).await?;
+        let added = add_results(client, &counting.delivery, &attempts, &mut counting.tallies);
+        if if_held(added.await)?.is_none() {
+            // The delivery was deleted since, and its results with it.
+            break Checked::default();
+        }
         counting.counted_to = *last;
         if !update_counted(tenant, examination, &counting).await? {
             return Ok(());
         }
-    }
-    let checked = check(client, &counting).await?;
+    };
     let mut transaction = tenant.begin().await?;
     let kept = Kept {
         to_check: checked.to_check,
@@ -645,8 +656,8 @@ async fn count(
     };
     sqlx::query(
         "UPDATE right_answers
-         SET due_at = NULL, counted_to = NULL, counted = '[]', to_check = $3, unchecked = $4,
-             doubted = $5, wrong_options_lead = $6
+         SET due_at = next_due_at, next_due_at = NULL, counted_to = NULL, counted = '[]',
+             to_check = $3, unchecked = $4, doubted = $5, wrong_options_lead = $6
          WHERE examination_id = $1 AND due_at = $2",
     )
     .bind(examination)
@@ -848,8 +859,7 @@ impl<'a> Counted<'a> {
     async fn with_options(mut self, client: &Client) -> Result<Self, RequestError> {
         let Tally { item, version, .. } = self.tally;
         let document = client.read_content_version(item, *version).await?;
-        self.options = document.and_then(|document| {
-            let (question, is_shuffled) = Question::read_only(&String::from_utf8_lossy(&document))?;
+        self.options = Question::read_only(&document).and_then(|(question, is_shuffled)| {
             let labels = question.asked.look.labels.filter(|_| !is_shuffled);
             match question.answers {
                 Answers::OneAnswer(one) => Some(Options { one, labels }),
@@ -994,10 +1004,9 @@ async fn check(client: &Client, counting: &Counting) -> Result<Checked, RequestE
         client.describe_content_version(test, version),
         client.read_content_version(test, version),
     )?;
-    let document = document.unwrap_or_default();
     let adaptive = list_adaptive(&offered);
     let questions = offered.questions.unwrap_or_default();
-    let numbering = Numbering::of(&String::from_utf8_lossy(&document), &questions);
+    let numbering = Numbering::of(&document, &questions);
     let tallies: Vec<&Tally> = counting.tallies.values().collect();
     let mut left_out: BTreeMap<UncheckedReason, u32> = BTreeMap::new();
     let mut read = Vec::new();
