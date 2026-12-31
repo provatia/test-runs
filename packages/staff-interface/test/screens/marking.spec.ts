@@ -132,7 +132,10 @@ for (const { browserLocale, strings } of LANGUAGES) {
       ]);
       const { heading, main, press, check, expectSaid } = hands;
       const rowOf = (item: keyof typeof NUMBERS) =>
-        hands.row(words.question(NUMBERS[item]));
+        page
+          .getByRole("list", { name: words.items, exact: true })
+          .getByRole("listitem")
+          .filter({ hasText: words.question(NUMBERS[item]) });
       const take = (
         item: keyof typeof NUMBERS,
         purpose: "mark" | "adjudication",
@@ -329,16 +332,30 @@ for (const { browserLocale, strings } of LANGUAGES) {
 
       await mark("3", 1);
       await expect(heading).toHaveText(title);
-      await expect(page.getByText(words.lastMark("3", question))).toBeVisible();
+      const given = page
+        .getByRole("list", { name: words.ownMarks.title })
+        .getByRole("listitem");
+      await expect(given).toHaveCount(4);
+      await expect(given.first()).toContainText(question);
+      await expect(given.first()).toHaveText(/3$/);
       await check();
-      await follow(words.change);
+      await page.goto("/examinations");
+      await expect(
+        page.getByRole("list", { name: words.marksGiven.title }),
+      ).toContainText(title);
+      await check();
+      await follow(title);
+      await expect(heading).toHaveText(title);
+      const last = given.first().getByRole("link");
+      await reach(page, last);
+      await page.keyboard.press("Enter");
       await expect(button(words.keepMark("3"))).toBeVisible();
       expect(shownResponse(page)).toBe(held);
       await page.keyboard.press("4");
       await expect(button(words.changeMark("3", "4"))).toBeVisible();
       await page.keyboard.press("Enter");
       await expect(heading).toHaveText(title);
-      await expect(page.getByText(words.lastMark("4", question))).toBeVisible();
+      await expect(given.first()).toHaveText(/4$/);
     });
 
     /**
