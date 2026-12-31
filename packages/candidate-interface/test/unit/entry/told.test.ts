@@ -82,6 +82,7 @@ test("before the start a candidate reads what each score asks for", () => {
 /**
  * platform/candidate-interface#Wrong answers that cost points in one part
  * platform/candidate-interface#Unanswered questions that cost points
+ * platform/candidate-interface#Unanswered questions that may cost points
  */
 test("before the start a candidate reads where a wrong answer can cost points, and whether no answer can", () => {
   type Penalty = NonNullable<CandidateEntry["penalty"]>;
@@ -118,11 +119,12 @@ test("before the start a candidate reads where a wrong answer can cost points, a
       "Bisa mengurangi poin. Soal yang tidak dijawab juga bisa mengurangi poin.",
     ],
   ]);
-  expect(told([], "points", "nothing")).toEqual([
-    ["Unanswered questions", "Can take points away."],
-    ["Soal tidak dijawab", "Bisa mengurangi poin."],
-  ]);
-  expect(told([], "not_shown", "nothing")[0]?.[0]).toBe(WORDS.startBy);
+  for (const noAnswer of ["points", "not_shown"] as const) {
+    expect(told([], noAnswer, "nothing")).toEqual([
+      ["Unanswered questions", "Can take points away."],
+      ["Soal tidak dijawab", "Bisa mengurangi poin."],
+    ]);
+  }
 });
 
 test("what the kernel did not tell in time is left out, and a start on another day has its date", () => {
