@@ -47,7 +47,7 @@ test(
       hourCycle: "h23",
       timeZone: "Asia/Jakarta",
     }).format(new Date(englishOpensAt));
-    expect(textOf(schedule, "p")).toBe(`Opens at ${opensAt}`);
+    expect(textOf(schedule, "p")).toBe(`Opens at ${opensAt} WIB`);
     expect(textOf(schedule, ".left")).toMatch(
       /^00:(?:0\d|1[0-2]) until it opens$/,
     );

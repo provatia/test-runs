@@ -61,8 +61,8 @@ const FIRST_RETRY_WAIT: Duration = Duration::from_secs(5);
 /// result created, final or awaiting external scoring, a result that became
 /// final, and a result revised, as by a corrected score or a rescoring; and
 /// the erasure of a candidate and the deletion of a delivery, whose attempts
-/// it deletes. The two events of a result final at once replace one another
-/// in the queue, so its score is published once.
+/// it deletes. The two events of a result final at once name one revision,
+/// whose score is added once.
 const FOLLOWED_EVENT_TYPES: [EventType; 5] = [
     EventType::ResultCreated,
     EventType::ResultFinalized,

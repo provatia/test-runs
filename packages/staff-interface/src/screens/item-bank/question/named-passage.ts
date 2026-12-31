@@ -17,7 +17,7 @@ export interface NamedPassage {
   /** Whether it names one that is not read, and why where that is known. */
   readonly isUnread: boolean;
   readonly refusal: Refusal | undefined;
-  /** The page of the passage, or that of the questions where it names none. */
+  /** The page of the passage, or the item bank where it names none. */
   readonly parent: Parent;
 }
 

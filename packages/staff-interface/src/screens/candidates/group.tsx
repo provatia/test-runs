@@ -58,7 +58,6 @@ function AddMembers({
   );
 }
 
-/** The form that renames `group`. */
 function RenameForm({
   group,
   read,

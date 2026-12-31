@@ -37,7 +37,6 @@ export interface Read {
   readonly renew: () => Promise<void>;
 }
 
-/** What a request sends. */
 type Sent = Pick<RequestOptions, "body" | "mediaType" | "file"> & {
   /**
    * What a `PATCH` changes, a signature is of, a score is replaced on, or
@@ -71,7 +70,6 @@ export interface CarriedOut<Value> {
   readonly tag: string | undefined;
 }
 
-/** An operation of a screen. */
 export interface Operation {
   /** Whether a request of it awaits its answer. */
   readonly isPending: boolean;

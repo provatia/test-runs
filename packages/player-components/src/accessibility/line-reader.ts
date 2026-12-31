@@ -20,15 +20,45 @@ interface Box {
 }
 
 /**
- * The box of the line of `target` that the vertical position `y` falls on,
- * where its text has one: the line of its text whose box spans `y`.
+ * The boxes of the lines of the text that `node` shows, with the text in its
+ * shadow root and in what its slots hold.
+ */
+function* linesIn(node: Node): Generator<DOMRect> {
+  if (node instanceof Text) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    yield* range.getClientRects();
+    return;
+  }
+  const shown =
+    node instanceof HTMLSlotElement
+      ? node.assignedNodes({ flatten: true })
+      : ((node instanceof Element ? node.shadowRoot : null) ?? node).childNodes;
+  for (const child of shown) {
+    yield* linesIn(child);
+  }
+}
+
+/**
+ * The box that the band marks at the vertical position `y` over `target`: the
+ * line of its text nearest to `y`, as a line's box is lower than the line, or
+ * the whole of an element that shows no text of its content, as an image or a
+ * list of options. None where the text is further away than the line is high,
+ * as between two paragraphs far apart.
  */
 function lineAt(target: Element, y: number): Box | undefined {
-  const range = document.createRange();
-  range.selectNodeContents(target);
-  return [...range.getClientRects()].find(
-    (line) => line.top <= y && line.bottom >= y,
-  );
+  let nearest: Box | undefined;
+  let least = Infinity;
+  let showsText = false;
+  for (const line of linesIn(target)) {
+    showsText = true;
+    const distance = Math.max(line.top - y, y - line.bottom, 0);
+    if (distance < least && distance <= line.height) {
+      nearest = line;
+      least = distance;
+    }
+  }
+  return showsText ? nearest : target.getBoundingClientRect();
 }
 
 /**
@@ -116,12 +146,16 @@ export class LineReader {
   }
 
   /**
-   * Moves the bands over the line of `target` under the pointer's vertical
-   * position `y`, or, without one, as for the focus, over `target`'s box.
+   * Moves the bands over the line of `target` at the pointer's vertical
+   * position `y`, or, without one, as for the focus, over `target`'s box. They
+   * stay where the pointer is over no line.
    */
   #follow(target: Element, y?: number): void {
-    const box = target.getBoundingClientRect();
-    const line = (y === undefined ? undefined : lineAt(target, y)) ?? box;
+    const line =
+      y === undefined ? target.getBoundingClientRect() : lineAt(target, y);
+    if (line === undefined) {
+      return;
+    }
     const host = this.#host.getBoundingClientRect();
     for (const overlay of this.#overlays) {
       overlay.setAttribute(

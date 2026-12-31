@@ -41,7 +41,8 @@ provatia_api::named_values! {
         Reconnected = "reconnected",
         /// A client granted `seconds` to the timed unit `unit`.
         TimeGranted = "time_granted",
-        /// The maximum time of the timed unit `unit` elapsed, which ended it.
+        /// The maximum time of the timed unit `unit` elapsed, or the scheduled
+        /// test part `unit` closed, which ended it.
         TimeLimitElapsed = "time_limit_elapsed",
         /// A CAT engine's stage of the adaptive section `unit` arrived.
         AdaptiveStageReceived = "adaptive_stage_received",
@@ -52,9 +53,12 @@ provatia_api::named_values! {
         Terminated = "terminated",
         /// The delivery's end completed the attempt.
         DeliveryEnded = "delivery_ended",
-        /// The attempt was completed: by the candidate, by the client that
-        /// terminated it, or by the kernel, when the time of the test elapsed
-        /// or the delivery ended.
+        /// The attempt was completed: by the candidate; by the client that
+        /// terminated it, or that resumed it where nothing was left to take;
+        /// or by the kernel, where time ended the test, as its own, the close
+        /// of its last scheduled part, or the delivery's end does, or where
+        /// its CAT engine did, with a stage of no items or by failing too
+        /// long.
         AttemptCompleted = "attempt_completed",
     }
 }

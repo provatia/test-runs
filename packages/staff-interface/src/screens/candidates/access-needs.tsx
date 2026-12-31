@@ -46,7 +46,6 @@ type ChangeNeeds = (
   change: Change,
 ) => Promise<CandidateRecord | undefined>;
 
-/** The form of the needs of `record`. */
 function NeedsForm({
   record,
   onChange,

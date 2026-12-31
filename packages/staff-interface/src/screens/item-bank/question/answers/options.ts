@@ -100,7 +100,6 @@ export function severalAnswersMembers(asked: Asked): object {
 /** What a draft holds of the one right answer of `question`. */
 export function oneAnswerOf({
   options,
-  points,
   right,
   wrong_costs: costs,
 }: Stated<"one_answer">): Partial<Asked> {
@@ -110,7 +109,8 @@ export function oneAnswerOf({
       points: option.points?.toString() ?? "",
     })),
     right,
-    hasOptionPoints: points === undefined,
+    // Neither has points in a part of a question that gives them as a whole.
+    hasOptionPoints: options.some((option) => option.points !== undefined),
     wrongCosts: costs?.toString() ?? "",
   };
 }

@@ -443,7 +443,8 @@ pub(crate) struct ContentDescription {
     declares_context: bool,
     /// Each element of its document whose behaviour QTI leaves to a vendor,
     /// and then the first in each question and section document of a test,
-    /// or of a section document. No examination is published with one.
+    /// or of a section document: the first 100 of all. No examination is
+    /// published with one.
     vendor_extensions: Vec<VendorExtension>,
     /// What is wrong with the key of an item; absent where nothing is.
     #[serde(skip_serializing_if = "Option::is_none")]

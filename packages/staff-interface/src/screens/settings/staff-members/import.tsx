@@ -189,7 +189,6 @@ function ToEnter({
   );
 }
 
-/** The screen. */
 export function ImportStaffMembers(): ReactNode {
   const strings = useStrings();
   const { staffImport: words, staffMembers } = settingsStrings.useStrings();

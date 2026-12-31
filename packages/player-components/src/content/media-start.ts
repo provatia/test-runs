@@ -18,8 +18,8 @@ import {
  * load, or the device took the sound for a call. Where the browser refused,
  * words under it say so. It goes as the media plays, its focus to the volume
  * control before it, and nothing starts media that has ended, so that it plays
- * once (`specs/player/rendering` "Recording that plays once", INT-105). Media that
- * left the page, as at a break, goes on once it is back. Media whose
+ * once (`specs/player/rendering` "Recording that plays once", INT-105). Media
+ * that left the page, as at a break, goes on once it is back. Media whose
  * `autoplay` a media interaction took away is not started.
  */
 class ProvatiaMediaStart extends LocalizedElement {

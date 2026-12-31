@@ -36,6 +36,11 @@ const HORIZON_RETRY_INTERVAL: Duration = Duration::from_millis(100);
 /// statement passes over a whole log in search of a rare type.
 const MAX_EXAMINED: i64 = 10_000;
 
+/// The length at which the states of a page's events end it, in bytes of the
+/// database's JSON. Chosen: a page of short events never reaches it, and one
+/// of 100 completions that each list 100 silences would take 1.1 MB.
+const MAX_STATES_BYTES: i64 = 512 * 1024;
+
 /// Why a position given to read after is refused.
 const NOT_A_POSITION: &str = "is not a position this log returned";
 
@@ -250,7 +255,8 @@ pub(crate) struct EventQuery {
     /// omitted.
     #[param(nullable = false)]
     types: Option<String>,
-    /// At most this many events, from 1 to 100; 100 when omitted.
+    /// At most this many events, from 1 to 100; 100 when omitted. A page also
+    /// ends with the event that brings its states to 512 KiB.
     #[param(value_type = Option<u16>, nullable = false, minimum = 1, maximum = 100)]
     limit: Option<String>,
     /// How many seconds to wait, up to 55, when no event follows the
@@ -302,10 +308,10 @@ pub(crate) struct EventPage {
     /// The events, in the order they were recorded.
     data: Vec<Event>,
     /// The position to read after next, that of the last event the read
-    /// examined: the last returned when the read returns its `limit`, and
-    /// otherwise the last visible event, or, with `types`, the 10,000th after
-    /// `after` when more follow, whether or not its type was asked for. It is
-    /// `after` itself when no visible event follows that.
+    /// examined: the last returned when the read returns its `limit`, or 512
+    /// KiB of states, and otherwise the last visible event, or, with `types`,
+    /// the 10,000th after `after` when more follow, whether or not its type
+    /// was asked for. It is `after` itself when no visible event follows that.
     position: String,
 }
 
@@ -439,10 +445,11 @@ enum Left {
     Nothing,
 }
 
-/// The visible events after the read's position, of the first
-/// [`MAX_EXAMINED`] when the read is filtered by type. The answer's position
-/// is that of the last event examined, so that the next read starts after
-/// the events whose type was not asked for instead of examining them again.
+/// The visible events after the read's position, up to the one that brings
+/// their states to [`MAX_STATES_BYTES`], of the first [`MAX_EXAMINED`] when
+/// the read is filtered by type. The answer's position is that of the last
+/// event examined, so that the next read starts after the events whose type
+/// was not asked for instead of examining them again.
 /// A position before the last event deleted is refused, since the events
 /// between the two are missing. It ends `transaction`, whose tenant is the
 /// credential's.
@@ -467,16 +474,23 @@ async fn list_after(
     .await?;
     let examined_to = last_of_step.map_or(horizon, |last| last.min(horizon));
     let rows: Vec<EventRow> = sqlx::query_as(
-        "SELECT sequence, type, occurred_at, actor, credential_id, resource_type, resource_id, state, preview
-         FROM events
-         WHERE sequence > $1 AND sequence <= $2 AND ($3::text[] IS NULL OR type = ANY($3))
-         ORDER BY sequence
-         LIMIT $4",
+        "SELECT * FROM (
+             SELECT *, sum(state_bytes) OVER (ORDER BY sequence) AS states_bytes
+             FROM (SELECT sequence, type, occurred_at, actor, credential_id, resource_type, resource_id, state,
+                          preview, octet_length(state::text) AS state_bytes
+                   FROM events
+                   WHERE sequence > $1 AND sequence <= $2 AND ($3::text[] IS NULL OR type = ANY($3))
+                   ORDER BY sequence
+                   LIMIT $4) AS listed
+         ) AS measured
+         WHERE states_bytes - state_bytes < $5
+         ORDER BY sequence",
     )
     .bind(after.sequence())
     .bind(examined_to)
     .bind(read.types.as_deref())
     .bind(read.limit)
+    .bind(MAX_STATES_BYTES)
     .fetch_all(&mut *transaction)
     .await?;
     // Read after the events, so that none deleted meanwhile is missing from
@@ -505,7 +519,9 @@ async fn list_after(
     }
     let full = i64::try_from(rows.len()).is_ok_and(|read_rows| read_rows >= read.limit);
     let position = match rows.last() {
-        Some(last) if full => EventPosition::stored(last.sequence),
+        Some(last) if full || last.states_bytes >= MAX_STATES_BYTES => {
+            EventPosition::stored(last.sequence)
+        }
         _ => end.min(EventPosition::stored(examined_to)).max(after),
     };
     let left = if position < end {
@@ -588,6 +604,8 @@ struct EventRow {
     resource_id: Option<Uuid>,
     state: Value,
     preview: bool,
+    /// The length of its state and of those before it in the page.
+    states_bytes: i64,
 }
 
 impl EventRow {

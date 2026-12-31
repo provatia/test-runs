@@ -39,7 +39,7 @@ import {
   shownEnd,
   shownMinutes,
 } from "../../time/shown.ts";
-import { localTimeZone } from "../../time/time-zone.ts";
+import { localTimeZone } from "@provatia/player-components/time-zone";
 import { MINUTE_MILLISECONDS } from "../../time/units.ts";
 import {
   instantOf,
@@ -90,7 +90,10 @@ function dayOf(entered: string): Pick<WallClock, "year" | "month" | "day"> {
   return { year, month, day };
 }
 
-/** Who takes the examination: the candidates of one or more groups. */
+/**
+ * Who takes the examination: the candidates of one or more groups, or those
+ * who are entered once it is made.
+ */
 export type Takers = readonly Group[] | "later";
 
 /** The groups chosen of `takers`. */
@@ -297,10 +300,8 @@ export function TestChoice({
   );
 }
 
-/** The name of a group. */
 const nameOf = ({ name }: Group) => name;
 
-/** Every group. */
 const useGroups = () => useEvery<Group>("/v1/groups", { isAside: true });
 
 /**
@@ -336,7 +337,6 @@ function EveryGroup({
   );
 }
 
-/** The choice of a group. */
 export function GroupChoice({
   onChoose,
   ...stays

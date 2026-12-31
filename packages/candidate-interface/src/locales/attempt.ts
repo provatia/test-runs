@@ -14,6 +14,8 @@ const ENGLISH = {
   questions: "Questions",
   /** Before each score that asks for a least value, with it. */
   toPass: "To pass, at least",
+  /** A test part whose title is not known, by its place in the test. */
+  part: (number: number) => `Part ${String(number)}`,
   startBy: "Start by",
   attempt: "Attempt",
   attemptOf: (number: number, limit: number) =>
@@ -49,6 +51,7 @@ export const ATTEMPT_STRINGS: Readonly<Record<Language, typeof ENGLISH>> = {
     time: "Waktu",
     questions: "Soal",
     toPass: "Batas lulus",
+    part: (number) => `Bagian ${String(number)}`,
     startBy: "Mulai paling lambat",
     attempt: "Kesempatan",
     attemptOf: (number, limit) => `${String(number)} dari ${String(limit)}`,

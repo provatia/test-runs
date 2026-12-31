@@ -180,11 +180,16 @@ test("a score from outside the test that changes a released result is sent with 
 test.each([
   { given: { SCORE: 6 }, shown: "Score: 6" },
   { given: { BAND: 6 }, shown: "BAND 6" },
+  { given: { LANGUAGE: 6, CONTENT: 5 }, shown: "Language 6" },
 ])(
   "a mark of $given is corrected beside what it gave, $shown",
   async ({ given, shown }) => {
     const outcomes = Object.entries({ SCORE: 12, ...given }).map(
-      ([identifier, float]) => ({ identifier, value: { base: { float } } }),
+      ([identifier, float]) => ({
+        identifier,
+        value: { base: { float } },
+        ...(identifier === "LANGUAGE" ? { label: "Language" } : {}),
+      }),
     );
     answerRequests((path) =>
       path.endsWith("/marks")
@@ -210,6 +215,7 @@ test.each([
     );
     await expect.poll(() => host.textContent).toContain(shown);
     expect(host.textContent).not.toContain("12");
+    expect(host.textContent).not.toContain("LANGUAGE");
   },
 );
 
@@ -218,6 +224,23 @@ test("an ability whose range holds no thousand keeps its decimals", async () => 
   expect(
     await sentFrom(engineForm({ minimum: -4, maximum: 4 }), "SCORE", "-1,234"),
   ).toEqual({ value: -1.234 });
+});
+
+test("a corrected score, and one from outside the test that may be below 0, are fields of a number that call up every key", async () => {
+  const keysOf = async (...given: Parameters<typeof sending>) => {
+    const { field, held } = await sending(...given);
+    await held.give(...BUSY);
+    await drawn();
+    return field.inputMode;
+  };
+  const correction = (
+    <CorrectionScreen examination="exm_1" attempt="att_1" response="rsp_1" />
+  );
+  expect(await keysOf(correction, "value", "-1")).toBe("text");
+  const ability = engineForm({ minimum: -4, maximum: 4 });
+  expect(await keysOf(ability, "SCORE", "-1")).toBe("text");
+  const scaled = engineForm({ minimum: 0, maximum: 550 });
+  expect(await keysOf(scaled, "SCORE", "1")).toBe("decimal");
 });
 
 /** platform/staff-interface/actions#Mark recorded over a slow connection */

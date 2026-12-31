@@ -239,6 +239,10 @@ Once a result is released, the screen of an examination's cohort scores SHALL sa
 ### Requirement: Cohort scores read, and taken from a file
 The screen of an examination's cohort scores SHALL show where each is written, how and from what it is computed, and its scale. Until the first release it SHALL take a JSON file that lists them from a staff member who may state them, and SHALL show its scores, with those that they change, add, and leave out, before anything is saved. Of a file that is refused it SHALL say what whoever wrote it has to mend.
 
+#### Scenario: Scale with a decimal
+- **WHEN** an administrator reads in Indonesian a cohort score with the mean 50 and the deviation 12.5
+- **THEN** the screen shows 50 and 12,5
+
 #### Scenario: File in the place of the scores stated
 - **WHEN** an administrator chooses a file for a draft that states `PU_STD` with the mean 500 and `PM_STD`, and the file states `PU_STD` with the mean 510 and `BIN_STD`
 - **THEN** the screen shows the two of the file, says that `PU_STD` changes, that `BIN_STD` is new, and that `PM_STD` goes, and the draft has them once the administrator presses "Use these scores"
@@ -462,6 +466,10 @@ The page of a draft examination SHALL say from how many to how many points the p
 - **WHEN** the connection fails once the version is stored, before the page learns of it, and they press "Score out of 100" again
 - **THEN** the draft offers that version, and the test has no other
 
+#### Scenario: Draft given another test meanwhile
+- **WHEN** they press it, the change of the draft is refused since a colleague has given it another test, whose papers are of unequal worth too, and they press it again
+- **THEN** that other test has a next version scored out of 100, and the draft offers it
+
 ### Requirement: Examination without a candidate
 While an examination that is not closed has no entry, its page SHALL say to a staff member who may add entries that nobody takes it yet, and SHALL lead them to do so first. The page of such a draft SHALL also offer to publish it without candidates, saying that they can be added until it closes.
 
@@ -507,7 +515,7 @@ Beside each access code, the staff interface SHALL offer to copy the link that e
 - **THEN** the message holds the address that the QR code of Budi's slip holds
 
 ### Requirement: Photo on the slip
-Where the organisation holds photos, a slip printed by a staff member whose roles give `admission:write`, in the time of `specs/platform/candidates` "When a photo is shown", SHALL hold the photo that the candidate's record holds. One printed otherwise SHALL say from when the photo is printed, unless the record is known to hold none. Since each read of a photo is recorded, the staff interface SHALL read them only as slips are printed, and only those that are held.
+Where the organisation holds photos, a slip printed by a staff member whose roles give `admission:write`, in the time of `specs/platform/candidates` "When a photo is shown", SHALL hold the photo that the candidate's record holds. One printed otherwise SHALL say from when the photo is printed, unless the record is known to hold none or the examination is closed. Since each read of a photo is recorded, the staff interface SHALL read them only as slips are printed, and only those that are held.
 
 #### Scenario: Slips the day before
 - **WHEN** an invigilator prints at 15:00 the slips of an examination that opens at 07:00 the next day, in an organisation that holds photos
@@ -516,6 +524,10 @@ Where the organisation holds photos, a slip printed by a staff member whose role
 #### Scenario: Slips printed two days before
 - **WHEN** an invigilator prints the same slips two days before
 - **THEN** each slip says that the photo is printed from 07:00 the day before the examination, but for that of a candidate whose record holds none, and none holds a photo
+
+#### Scenario: Slips after the close
+- **WHEN** an invigilator prints the same slips the day after the examination was closed
+- **THEN** no slip holds a photo, or says from when it is printed
 
 #### Scenario: Code looked up on the day
 - **WHEN** an invigilator opens the access codes of that examination on its day, and copies the link of one candidate
@@ -590,7 +602,7 @@ Where the page of an examination, the list of its candidates, and its invigilati
 
 #### Scenario: One of two withdrawn
 - **WHEN** an invigilator withdraws Budi from an examination of Ani and Budi, opens the list of its candidates, and opens its invigilation while Ani writes
-- **THEN** the list says "1 entered" above both, and the invigilation says "1 of 1 are writing."
+- **THEN** the list says "1 entered" above both, and the invigilation says "1 of 1 is writing."
 
 ### Requirement: Who still lacks a score or a part
 The list of the candidates of an examination SHALL say how many who are not withdrawn have none of each score that its test needs from elsewhere, and, where the test has no part but those that candidates choose, how many have chosen none, and SHALL show them alone on request. The screen that publishes the examination SHALL say it too, and how many candidates take how many of the parts they choose, and SHALL offer the publication all the same.

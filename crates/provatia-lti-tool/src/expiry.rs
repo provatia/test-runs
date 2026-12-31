@@ -1,6 +1,5 @@
 //! The deletion of what has expired: the logins, the choices of a further
-//! attempt, and the deep linking sessions that nobody came back to, of every
-//! learning platform.
+//! attempt, and the deep linking sessions, of every learning platform.
 
 use std::time::Duration;
 

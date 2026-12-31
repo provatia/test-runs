@@ -149,7 +149,7 @@ An API SHALL refuse with 422 and the code `invalid_request` a request whose quer
 - **THEN** the answer is 422 with the code `invalid_request`, naming `/title` or `/name`, and nothing is created
 
 ### Requirement: Problem details for errors
-Every error response but the 416 of an asset's range SHALL be an RFC 9457 problem details document carrying a machine-readable `code` that is the same wherever the condition occurs. A validation failure SHALL be answered with 422, the code `invalid_request`, and one entry for each invalid field or content diagnostic, and a request the database did not serve in time, for want of a connection, a lock, or within the statement timeout, with 503 and `temporarily_unavailable`.
+Every error response to a request whose head the service has read, but the 416 of an asset's range, SHALL be an RFC 9457 problem details document with a `code` that is the same wherever the condition occurs. A validation failure SHALL be answered with 422, `invalid_request`, and one entry for each invalid field or content diagnostic, and a request the database did not serve in time, for want of a connection, a lock, or within the statement timeout, with 503 and `temporarily_unavailable`.
 
 #### Scenario: Validation failure
 - **WHEN** a client creates a delivery, or an examination, with two invalid fields

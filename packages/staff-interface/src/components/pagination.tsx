@@ -8,7 +8,6 @@ import type { ReactNode } from "react";
 
 import { StepButton } from "./step-button.tsx";
 
-/** The properties of a pagination. */
 interface PaginationProps {
   /** The accessible name of the navigation, which names the list. */
   readonly label: string;
@@ -24,7 +23,6 @@ interface PaginationProps {
   readonly onNext?: () => void;
 }
 
-/** A pagination. */
 export function Pagination({
   label,
   pageText,

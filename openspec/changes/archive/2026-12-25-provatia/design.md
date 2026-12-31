@@ -118,7 +118,7 @@ What a tenant's requests read, and what goes on across tenants, stands in one pl
 
 #### A candidate session token is a row
 
-The kernel keeps its digest and its expiry. Deleting the row revokes it for the next request, since each reads the row in the transaction that reads the attempt.
+The kernel keeps its digest and its expiry. Deleting the row revokes it for the next request, since each reads the row in the transaction that reads the attempt. A window whose token another window's has replaced takes the attempt again, however often, since whichever window gave way might hold an answer that the kernel has not.
 
 *Alternative: signed tokens that hold their own claims.* They would save that one lookup, need a key to manage, and could not be revoked before they expire.
 

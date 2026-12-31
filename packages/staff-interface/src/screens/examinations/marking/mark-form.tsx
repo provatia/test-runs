@@ -19,6 +19,7 @@ import { useDrafts } from "../../../forms/draft-store.tsx";
 import { useSentDraft } from "../../../forms/drafts.tsx";
 import { Details } from "../../../forms/form.tsx";
 import { useKeys, useKeysSetting } from "../../../keys.ts";
+import { numberKeys } from "../../../forms/number-keys.ts";
 import { enteredPoints } from "../../../language/entered-number.ts";
 import type { Language } from "../../../locales/locale.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
@@ -59,22 +60,6 @@ function shownRange(
     : maximum === undefined
       ? words.atLeast(number.format(minimum))
       : words.between(number.format(minimum), number.format(maximum));
-}
-
-/**
- * The keyboard a touch screen offers for a value of `outcome`: one of
- * digits alone lacks a minus sign on some, so a value that may be below
- * zero is given the whole one.
- */
-function inputMode({
-  base_type: type,
-  minimum,
-}: OutcomeToMark): "text" | "numeric" | "decimal" {
-  return minimum === undefined || minimum < 0
-    ? "text"
-    : type === "integer"
-      ? "numeric"
-      : "decimal";
 }
 
 /** Whether whole marks alone are given to `outcome`, each by its button. */
@@ -341,7 +326,10 @@ export function MarkForm({
                 label={marks.length === 0 ? name : words.anotherMark}
                 description={shownRange(outcome, language, areaStrings)}
                 name={identifier}
-                inputMode={inputMode(outcome)}
+                inputMode={numberKeys(
+                  outcome.base_type === "integer",
+                  outcome.minimum,
+                )}
                 autoComplete="off"
                 isRequired
                 value={value}

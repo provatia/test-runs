@@ -59,7 +59,7 @@ export function TypedAnswer({
               isLabelHidden={index > 0}
               autoComplete="off"
               {...(answer === "number"
-                ? { inputMode: "decimal" }
+                ? { inputMode: "text" }
                 : { lang: language, dir: directionOf(language) })}
               value={text}
               {...readAs(text)}

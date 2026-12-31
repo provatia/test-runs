@@ -13,10 +13,9 @@ const DESCRIPTION: &str = "../../docs/kernel-api/openapi.json";
 
 /// The schemas that give no type of their name: five whose types are written
 /// by hand, since they say more than the description or read it otherwise, and
-/// two that `ADAPTED` holds under another.
-const NOT_WRITTEN: [&str; 7] = [
+/// one that `ADAPTED` holds under another.
+const NOT_WRITTEN: [&str; 6] = [
     "AttemptSummary",
-    "Code",
     "Event",
     "EventPage",
     "EventResource",
@@ -27,11 +26,10 @@ const NOT_WRITTEN: [&str; 7] = [
 /// The types that take a schema otherwise than whole and by its name: the
 /// type, its schema, and the members that it leaves out, which are passed over
 /// as they arrive and never held.
-const ADAPTED: [(&str, &str, &[&str]); 5] = [
+const ADAPTED: [(&str, &str, &[&str]); 4] = [
     ("Attempt", "Attempt", &["pnp_document"]),
     ("AttemptResult", "AttemptResult", &["pnp_document"]),
     ("Import", "Import", &["assets"]),
-    ("ProblemCode", "Code", &[]),
     (
         "ScoredItem",
         "ItemResult",

@@ -5,11 +5,10 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 
 import { ATTEMPT_STRINGS } from "../../locales/attempt.ts";
-import { BOARD_STRINGS } from "../../locales/board.ts";
 import type { Locale } from "../../locales/locale.ts";
+import { loading } from "../../page/loading.ts";
 import { refusalNotice } from "../../page/refusal-notice.ts";
 import { valueList } from "../../page/value-list.ts";
-import { loading } from "../pages.ts";
 import { boardOf, type ViewOf } from "../views.ts";
 import type { PlayerLocale } from "./player-pages.ts";
 import { boardAddress, type ResultActions, resultsOf } from "./results.ts";
@@ -36,7 +35,7 @@ function pageBeforeStart(
   notice: string | undefined,
   action: TemplateResult | typeof nothing = nothing,
 ): TemplateResult {
-  const { language } = locale;
+  const { language, strings } = locale;
   const board = boardOf(entry);
   return html`<h1 tabindex="-1" aria-describedby="explanation">${heading}</h1>
     ${awaited === undefined ? nothing : html`<p id="explanation">${awaited}</p>`}
@@ -68,7 +67,7 @@ function pageBeforeStart(
       board === undefined
         ? nothing
         : html`<p>
-            ${BOARD_STRINGS[language].told(String(board.number))}
+            ${strings.scoreBoard.told(String(board.number))}
             <a href=${boardAddress(board.examination)}
               >${boardAddress(board.examination)}</a
             >
@@ -128,8 +127,14 @@ export function startPage(
   };
   const isOfCode =
     refusal === "startCodeWrong" || refusal === "startCodeNotReleased";
-  const refused =
-    refusal === undefined || isOfCode ? undefined : words[refusal];
+  const isSuspended = entry.examination_suspended;
+  const refused = isOfCode
+    ? undefined
+    : refusal === undefined
+      ? isSuspended
+        ? start.suspended
+        : undefined
+      : words[refusal];
   const button = html`${refusalNotice(refused)}<button
       class="provatia-button"
       data-variant="primary"
@@ -185,7 +190,9 @@ export function startPage(
   return pageBeforeStart(
     locale,
     [
-      start.heading(entry.name),
+      isSuspended
+        ? start.suspendedHeading(entry.name)
+        : start.heading(entry.name),
       undefined,
       words.identity(entry.name, entry.reference),
     ],

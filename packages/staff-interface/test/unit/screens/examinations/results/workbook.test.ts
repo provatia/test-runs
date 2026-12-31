@@ -6,7 +6,7 @@ import { INDONESIAN as LIST } from "../../../../../src/locales/list-entry/indone
 import { resultsWorkbook } from "../../../../../src/screens/examinations/results/workbook.ts";
 import { readWorkbook } from "../../../../../src/spreadsheets/workbook.ts";
 import { openArchive } from "../../../../../src/spreadsheets/zip.ts";
-import { timeZoneName } from "../../../../../src/time/time-zone.ts";
+import { timeZoneName } from "@provatia/player-components/time-zone";
 
 /** The rows of the workbook of `exported`, as a spreadsheet's text. */
 async function rowsOf(...exported: readonly string[]) {
@@ -85,6 +85,15 @@ test("names the columns and the states for people, and keeps a number with its z
       "Ya",
     ],
   ]);
+});
+
+// platform/staff-interface/results#Grade with a sign
+test("shows an outcome that the platform writes in the binding of QTI as a person reads it", async () => {
+  const [, row] = await rowsOf(
+    "reference,Predikat,Sikap,Bidang",
+    '0042,"{""base"":{""string"":""-""}}","{""base"":{""string"":""+1""}}","{""list"":{""string"":[""A"",""B""]}}"',
+  );
+  expect(row).toEqual(["0042", "-", "+1", "A, B"]);
 });
 
 const ANSWERS = [

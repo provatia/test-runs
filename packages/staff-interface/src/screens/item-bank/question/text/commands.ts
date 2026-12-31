@@ -27,7 +27,6 @@ import { PLACES_APART } from "./places.ts";
 /** The styles of characters that a text may have. */
 export type CharacterStyle = "strong" | "em" | "sup" | "sub";
 
-/** The kinds of list. */
 export type ListKind = "bullet_list" | "ordered_list";
 
 /** What is on where the text is being written. */

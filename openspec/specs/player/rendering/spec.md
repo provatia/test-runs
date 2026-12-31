@@ -56,6 +56,29 @@ Where they state no direction, or `auto`, the body of an item or a stimulus SHAL
 - **WHEN** an item whose `xml:lang` is `x-school` is shown on a page that runs from right to left
 - **THEN** its body runs from left to right
 
+### Requirement: Direction of what a candidate writes
+An answer in text, a comment, and a note on a highlight SHALL run in the direction of their first letter, as they are written and as they are read. A text that holds no letter, or that begins with a letter of a script written from left to right and holds one of a script written from right to left, SHALL run in the direction of what holds it.
+
+#### Scenario: Arabic answer to an Indonesian question
+- **WHEN** a candidate writes "هذا كتاب." in a text field of an Indonesian question
+- **THEN** the field shows it from right to left, with its full stop at its left end, and so does the answer once it takes no change
+
+#### Scenario: Arabic answer that begins with a Latin word
+- **WHEN** a candidate writes "DNA هو الحمض النووي." in a text field of an Arabic question
+- **THEN** the field shows it from right to left
+
+#### Scenario: Field of an Arabic question before a word is written
+- **WHEN** a text field of an Arabic question is empty, or holds "-5"
+- **THEN** it runs from right to left
+
+#### Scenario: Arabic comment in an English interface
+- **WHEN** the interface is in English, and a candidate writes "هذا كتاب." as a comment
+- **THEN** the field shows it from right to left, also once the comment is saved
+
+#### Scenario: Arabic note in an English interface
+- **WHEN** the interface is in English, and a candidate writes "هذا كتاب." in the note of a highlight
+- **THEN** the field shows it from right to left
+
 ### Requirement: Time that counts for the score
 Where the item's `time-dependent` attribute says that the time spent on the item is taken into account for its score, which a delivery engine "should provide a clue to the student" of (QTI 3 Best Practices and Implementation Guide, section 4.3), the item renderer SHALL say so in one sentence above the question, before anything else of it is read, for as long as the item takes an answer.
 
@@ -572,7 +595,7 @@ Where giving an answer again takes more than one press, being a match interactio
 ### Requirement: Other interactions
 The player SHALL render the slider, media, drawing, upload, and end-attempt interactions, each honouring its declared constraints and producing the response its response declaration defines. A drawing SHALL be a file in the format of the canvas's image or, where the browser does not write that format, in PNG.
 
-A slider SHALL name the two ends of its range, each step where `step-label` asks for it and the labels have room at 320 CSS pixels, and the value chosen, or that there is none.
+A slider SHALL name the two ends of its range, each step where `step-label` asks for it and the labels have room as shown and at 320 CSS pixels, and the value chosen, or that there is none.
 
 #### Scenario: Scale of a slider
 - **WHEN** an item holds a slider from 0 to 10 whose step is 2 and whose `step-label` is true
@@ -581,6 +604,10 @@ A slider SHALL name the two ends of its range, each step where `step-label` asks
 #### Scenario: Slider with more steps than its scale has room for
 - **WHEN** an item holds a slider from 0 to 1,000 whose step is 1 and whose `step-label` is true
 - **THEN** the player names 0 and 1,000 alone
+
+#### Scenario: Labels of a scale in larger text
+- **WHEN** a slider from 100 to 900 whose step is 100 and whose `step-label` is true is shown at 360 CSS pixels in text of twice the size
+- **THEN** the player names 100 and 900 alone, and each step again once the text has its own size
 
 #### Scenario: Negative number in a right-to-left question
 - **WHEN** a question laid out right to left has a slider from -10 to 10, the interface is in English, and the candidate chooses -5
@@ -767,6 +794,10 @@ A text interaction bound to a number SHALL give no answer for a text that is no 
 #### Scenario: Whole number written with a mark of thousands
 - **WHEN** a candidate types "1.540" into a text entry bound to an integer
 - **THEN** the interaction says that this is not saved, and to write a whole number in its digits alone, as in 1500, until the candidate changes it
+
+#### Scenario: Whole number of a question in another number base
+- **WHEN** a candidate types "12" into a text entry bound to an integer whose `base` is 2
+- **THEN** the interaction says that this is not saved, and to write a whole number in its digits alone, as in 10111011100, which it takes
 
 #### Scenario: Number whose point may mark thousands
 - **WHEN** a candidate types "1.500", and then "3.142", into a text entry bound to a float in an Indonesian question
@@ -1036,6 +1067,13 @@ Once the microphone is granted, the recording interaction, a portable custom int
 #### Scenario: Preparation and response
 - **WHEN** a candidate whose microphone is granted reaches a recording interaction whose `data-preparation-seconds` is 15 and whose `data-response-seconds` is 45
 - **THEN** the interaction counts down 15 seconds, records for 45, and the kernel records an audio file as the response
+
+### Requirement: Spoken question without time to prepare
+Where the `data-preparation-seconds` of a recording interaction is 0 or missing, the interaction SHALL say that there is no time to prepare, as the browser asks for the microphone and while it waits for the media of its item, and SHALL then record at once.
+
+#### Scenario: Spoken question without a preparation
+- **WHEN** a candidate reaches an item whose media interaction starts by itself and whose recording interaction has a `data-preparation-seconds` of 0
+- **THEN** the interaction says that there is no time to prepare before it has the microphone, and again until the media has been heard, and then records
 
 ### Requirement: Microphone asked for before what is heard
 Media of a question with a recording interaction that starts by itself, and of its stimulus, SHALL wait until the browser has answered for the microphone.

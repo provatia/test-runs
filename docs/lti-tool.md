@@ -115,8 +115,8 @@ An administrator [adds an LTI key](https://community.instructure.com/en/instruct
 | Title, description | As instructors are to see the tool; Canvas requires both |
 | Redirect URIs, target link URI | `https://lti.example/launch` |
 | OpenID connect initiation URL, public JWK URL | `https://lti.example/login`, `https://lti.example/jwks`, which [Canvas fetches](#in-a-private-network) |
-| LTI Advantage services | The one of the scope `https://purl.imsglobal.org/spec/lti-ags/scope/score` |
-| Placements | Assignment Selection with `LtiDeepLinkingRequest`, so that the tool's line item sets the assignment's maximum ([Deep Linking](https://developerdocs.instructure.com/services/canvas/external-tools/lti/file.content_item)) |
+| LTI Advantage services | "Can create and update submission results for assignments associated with the tool", the scope `https://purl.imsglobal.org/spec/lti-ags/scope/score` |
+| Placements | Assignment Selection with `LtiDeepLinkingRequest`, so that the tool's line item sets the assignment's maximum ([Deep Linking](https://developerdocs.instructure.com/services/canvas/external-tools/lti/file.content_item)). Take away Account Navigation and Link Selection, with which the form begins: they open the tool without an assessment |
 
 Each attempt is a submission in Canvas. An assignment that limits them allows at least as many as the link's attempt limit: the score of an attempt beyond is refused with 422, and deleted ([source](https://github.com/instructure/canvas-lms/blob/master/app/controllers/lti/ims/scores_controller.rb)).
 
@@ -127,6 +127,7 @@ Each environment has an issuer and an authorisation endpoint of its own ([LTI La
 | Production | `https://canvas.instructure.com` | `https://sso.canvaslms.com/api/lti/authorize_redirect` | `https://sso.canvaslms.com/api/lti/security/jwks` |
 | Beta | `https://canvas.beta.instructure.com` | `https://sso.beta.canvaslms.com/api/lti/authorize_redirect` | `https://sso.beta.canvaslms.com/api/lti/security/jwks` |
 | Test | `https://canvas.test.instructure.com` | `https://sso.test.canvaslms.com/api/lti/authorize_redirect` | `https://sso.test.canvaslms.com/api/lti/security/jwks` |
+| On servers of the institution | `https://canvas.instructure.com`, or the `lti_iss` of its `config/security.yml` | `https://canvas.example/api/lti/authorize_redirect` | `https://canvas.example/api/lti/security/jwks` |
 
 The placement and its line item, the issuers with their URLs, and the token URL are checked against the former pages of Canvas's reference ([content items](https://canvas.instructure.com/doc/api/file.content_item.html), [launches](https://canvas.instructure.com/doc/api/file.lti_launch_overview.html), [configuration](https://canvas.instructure.com/doc/api/file.lti_dev_key_config.html), [endpoints](https://canvas.instructure.com/doc/api/file.oauth_endpoints.html)), which name the pages linked above as their successors.
 
@@ -165,6 +166,7 @@ provatia-lti-tool link bind --issuer https://platform.example --deployment-id de
 ```
 
 - `--attempt-limit` sets how many attempts a learner may complete. Without it, a link bound before keeps its limit.
+- A learner is shown the correct responses only of questions whose `show-solution` the test sets to true: QTI has it false where a test says nothing.
 - A delivery of a test with adaptive sections needs the credentials of its CAT engine, so it is created through the [kernel's API](kernel-api/adaptive-tests.md) and then chosen in the picker.
 - A test with an outcome that a person scores, as an essay's, stands in the picker with no choice, since nobody can mark it there. Who marks through the [kernel's API](kernel-api/scoring.md) creates its delivery there too, which can then be chosen in the picker.
 - The picker's URL holds a secret, valid for an hour, and takes one choice. One posted again, as by a second click, returns the first one's link. "Cancel" returns to the learning platform without a link.
@@ -234,7 +236,7 @@ sequenceDiagram
   tool->>kernel: the events after the stored position, waiting up to 55 s
   tool->>kernel: while a launch is under way: whose attempts those not recorded are
   tool->>database: in one transaction: record those attempts, delete the attempts erased or deleted with their delivery,<br/>add or replace the score waiting for each line item and user, move the position
-  loop each score that waits, the first alone and then 8 at once
+  loop each score that waits, one at a time until the platform answers one, and then 8 at once
     tool->>database: claim it for 7 minutes
     tool->>kernel: the result, and once for each version of a test that scores, its maximum
     tool->>database: record the score's timestamp
@@ -246,7 +248,7 @@ sequenceDiagram
 - A score is published when a result is created, becomes final, or is revised, for each line item that a launch of the attempt gave with the score scope: `SCORE`, or 0 when it is negative, of the maximum that the version of the test which scored it declares, as `FullyGraded` or, while a mark is awaited, `PendingManual`: again so once a rescoring lets a mark go, with the points of the other questions, until another is given. A test without a maximum above 0 has none; where a correction leaves it without, a score without points empties the column.
 - Each score names when the attempt was completed, as `submission.submittedAt` (section 3.4.10.2). By it Canvas knows a mark given after the due date, and a corrected score, for scores of the same submission: without it, each would be a further one, made as it arrives ([Create a Score](https://canvas.instructure.com/doc/api/score.html)).
 - Of two instances that read the same events, one moves the position. A score sent by an instance that stopped before deleting it is sent again once the claim ends, with a `timestamp` 1 s later, since Assignment and Grade Services, section 3.4.9, requires the timestamps of a line item and user to increase, and Moodle compares them in whole seconds.
-- The result of an attempt may be read before the launch that started it has recorded it, or the launch may never do so, as when the tool stops. The launch is stored before the kernel is asked for an attempt, so the read that finds a result of an attempt not recorded asks the kernel for its candidate, and records it as the launch would. A launch cut off is settled an hour after it began, longer than any can run: the tool asks the kernel once for the learner's attempts in the delivery, records those not recorded, and deletes the launch.
+- The result of an attempt may be read before the launch that started it has recorded it, or the launch may never do so, as when the tool stops. The launch is stored before the kernel is asked for an attempt, so the read that finds a result of an attempt not recorded asks the kernel for its candidate, and records it as the launch would. A launch cut off is settled an hour after it began, longer than any can run: the tool asks the kernel once for the learner's attempts in the delivery, records those not recorded, adds the scores of their results that were not added, and deletes the launch.
 - A test placed twice, or an activity deleted and added again with the same delivery, shows a learner the same attempt. Its score reaches the new column of the gradebook once the learner has launched the new link, within about a minute, and a mark corrected later reaches every column. A column whose learner has not launched its link stays empty.
 - Of a learner's attempts through one link, the gradebook holds the score of the one started last that has a result, as a score sent replaces the one before. A rescoring that changes an earlier attempt sends nothing for it.
 - Each line item of an attempt keeps the last revision whose score was added, so that launching links in turn sends nothing again. A launch that gives a line item to an attempt it did not start itself asks the kernel for the result, whose event may have been read before.

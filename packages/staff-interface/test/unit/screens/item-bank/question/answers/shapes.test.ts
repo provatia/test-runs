@@ -52,6 +52,14 @@ test("a circle has the width or the height that was entered as its diameter", ()
   }
 });
 
+/** platform/staff-interface/questions#Circle on a low picture */
+test("a circle grows and shrinks by a pixel at a time", () => {
+  const circle: Shape = { shape: "circle", x: 50, y: 50, radius: 20 };
+  expect(
+    [39, 41].map((width) => sizedTo(circle, { width }, PICTURE)),
+  ).toMatchObject([{ radius: 19 }, { radius: 21 }]);
+});
+
 test("an outline that is moved keeps its form", () => {
   const [, , outline] = SHAPES;
   expect(outline && movedTo(outline, { left: 0, top: 200 }, PICTURE)).toEqual({

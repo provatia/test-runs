@@ -525,6 +525,28 @@ async fn an_annulled_question_is_none_of_those_answered_right_least_often() {
     assert_eq!(counts(&sat.read(&session).await), paper[1..]);
 }
 
+/// platform/results-release#Questions that not everyone opened
+#[tokio::test]
+async fn a_question_is_named_by_the_share_right_of_those_who_opened_it() {
+    let opened_by_31 = Asked {
+        opened_by: 31,
+        ..asked(choice("A", LETTERS, ""), |place| {
+            chose(if place < 14 { "A" } else { "B" }, "A")
+        })
+    };
+    let mut questions = vec![opened_by_31; 3];
+    questions.push(asked(choice("B", LETTERS, ""), |place| {
+        chose(if place < 5 { "B" } else { "C" }, "B")
+    }));
+    let sat = Sat::by(100, questions).await;
+    let session = sat.session(Role::Administrator).await;
+    sat.close().await;
+    assert!(sat.count().await);
+
+    let expected = [(Some(4), 100, 5), (Some(1), 31, 14), (Some(2), 31, 14)];
+    assert_eq!(counts(&sat.read(&session).await), expected);
+}
+
 /// The key of a question whose options are shuffled is named by its text, as
 /// is that of one without labels, and a question the test may give each
 /// candidate at another place by no number.

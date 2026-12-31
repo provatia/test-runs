@@ -31,7 +31,6 @@ export interface SpokenSettings {
  */
 export const SPOKEN_DEFAULTS = { speechRate: 180, pitch: 0.5, volume: 0.5 };
 
-/** The values of `typing-echo`. */
 const TYPING_ECHOES: readonly TypingEcho[] = [
   "characters",
   "words",

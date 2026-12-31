@@ -18,6 +18,6 @@
 | `src/host-page.html`, `src/host-page.ts` | The host page that the Playwright tests of `@provatia/player` and the end-to-end tests open the built player on, and `openHostPage`, which opens it for an attempt |
 | `src/ways-out.ts` | `recordWaysOut`, which records each link, form, `target`, and window a page offers in any state, through its shadow roots, and `waysOutOf`, those that leave the addresses a test names |
 | `src/indexed-db.ts` | `storedSaves`, the records of a store of the attempt controller in a page, of saves or of highlights, which a Playwright test reads too |
-| `src/sample-test.ts` | `sampleItemReferences`, the item references of the sample test, `content/sample/test.xml`, each with the rendering fixture its item is copied from |
+| `src/sample-test.ts` | `sampleItemReferences`, the item references of the sample test, `content/sample/test.xml`, each with the rendering fixture its item is made after |
 | `src/reference-device.ts` | `benchmarkIndex`, Lighthouse's BenchmarkIndex of a page, and `calibrate`, the search for the rate at which a machine's index is in the range Lighthouse calibrates its fourfold slowdown for |
 | `test/` | The unit tests of `src/reference-device.ts` |

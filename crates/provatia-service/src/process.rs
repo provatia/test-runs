@@ -117,7 +117,7 @@ impl Process {
     /// Serves [`app`] of the service that `starting` gives on `address`,
     /// once it has logged `listening` with the release's version, the
     /// address, the collector, and the fields that come with the service, and
-    /// reports the use of its pools, until the process is interrupted or
+    /// reports the use of its pool, until the process is interrupted or
     /// terminated; then stops as [`SHUTDOWN`] says, unready from the signal
     /// on, and exports the telemetry left. It returns a second before the end
     /// of [`TERMINATION_PERIOD`] after the signal at the latest, and at once,

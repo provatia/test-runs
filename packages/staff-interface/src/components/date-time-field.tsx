@@ -15,7 +15,7 @@
 import "./date-time-field.css";
 import { type ReactNode, useState } from "react";
 
-import { localTimeZone } from "../time/time-zone.ts";
+import { localTimeZone } from "@provatia/player-components/time-zone";
 import { instantOf, type WallClock, wallClockOf } from "../time/wall-clock.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
@@ -103,7 +103,6 @@ function valueOf(
   return instant ?? entered.join(PARTED);
 }
 
-/** The properties of a field for each of the parts of a time. */
 interface PartsFieldProps {
   /** The label of the whole field, its accessible name. */
   readonly label: string;
@@ -120,7 +119,6 @@ interface PartsFieldProps {
   readonly description?: string;
   /** Why the value is refused; the field is shown invalid while it is given. */
   readonly errorMessage?: string;
-  /** Whether a value is required. */
   readonly isRequired?: boolean;
   /** Whether the field takes no value until it is possible. */
   readonly isDisabled?: boolean;

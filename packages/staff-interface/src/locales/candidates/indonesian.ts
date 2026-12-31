@@ -112,7 +112,7 @@ export const INDONESIAN: typeof ENGLISH = {
   erase: "Hapus semua tentang orang ini",
   eraseTitle: (name, reference) => `Hapus ${name}, ${reference}?`,
   eraseConsequences:
-    "Nama, nomor, dan kebutuhan khususnya dihapus, beserta semua jawaban, nilai, dan hasilnya. Tidak bisa dikembalikan.",
+    "Nama, nomor, foto, dan kebutuhan khususnya dihapus, beserta kode aksesnya, catatan tentang orang ini, dan semua jawaban, nilai, hasil, dan laporan skornya: siapa pun yang memeriksa nomor laporannya tidak menemukannya lagi. Ujian yang sedang dikerjakannya berakhir tanpa hasil. Tidak bisa dikembalikan.",
   isErased: (name) => `${name} sudah dihapus, beserta semua hasilnya.`,
   groupsPurpose: "Peserta yang dimasukkan bersama, misalnya satu kelas.",
   noGroups: "Belum ada grup.",

@@ -166,8 +166,9 @@ export const ENGLISH_STRINGS = {
      */
     number: "Write a number as in 1500 or 3.7.",
     notNumber: "Not saved yet: write the number as in 1500 or 3.7.",
-    notWhole:
-      "Not saved yet: write a whole number in its digits alone, as in 1500.",
+    /** `example` is a number in the base that the field takes. */
+    notWhole: (example: string) =>
+      `Not saved yet: write a whole number in its digits alone, as in ${example}.`,
     twoNumbers: (whole: string, decimal: string) =>
       `Not saved yet: this can mean ${whole} or ${decimal}. Write one of the two.`,
   },

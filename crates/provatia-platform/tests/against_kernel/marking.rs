@@ -33,7 +33,7 @@ async fn a_taken_essay_shows_its_rubric_its_text_and_its_range() {
     assert!(
         taken["markup"]
             .as_str()
-            .is_some_and(|markup| markup.contains("Give 5 for iron oxide")),
+            .is_some_and(|markup| markup.contains("Give 5 for rust, or iron oxide")),
         "{taken}"
     );
     assert_eq!(
@@ -171,6 +171,17 @@ async fn a_mark_of_two_outcomes_scores_the_result_in_one_revision() {
     let held = ["SCORE", "STYLE"]
         .map(|outcome| essay.outcomes[&QtiIdentifier::from(outcome.to_owned())].number());
     assert_eq!(held, [Some(4.0), Some(2.0)]);
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let path = format!("/v1/attempts/{attempt}/result");
+    let read = published.instance.read(&path, &administrator).await;
+    let items = read["items"].as_array().expect("the items");
+    let essay = items.iter().find(|item| item["key"] == "ESSAY");
+    assert_eq!(
+        essay.expect("the essay")["marked_labels"],
+        json!({ "STYLE": "On STYLE" })
+    );
 }
 
 /// platform/api-conventions#Comment of two lines

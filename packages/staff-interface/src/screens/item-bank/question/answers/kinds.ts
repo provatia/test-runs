@@ -41,7 +41,6 @@ import {
 } from "./statements.ts";
 import { acceptedFaults, typedMembers, typedOf } from "./typed.ts";
 
-/** The answers of a kind. */
 export interface Answers {
   /** What they lack, in the order of the screen. */
   readonly faults: (asked: Asked, place: Place) => readonly Fault[];

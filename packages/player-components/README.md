@@ -35,7 +35,7 @@ document.body.append(item);
 | Export | For |
 |---|---|
 | Each component, such as `ProvatiaItem` | The [elements](../../docs/player.md#components) importing the package defines |
-| `loadLaterComponents` | The list of questions, the page before the end, the comment, the feedback, and the review, which a page loads once it has shown its first question |
+| `loadLaterComponents` | The list of questions, the page before the end, the comment, the submission of a question, the feedback, and the review, which a page loads once it has shown its first question |
 | Each event, such as `ResponseChangedEvent` | What they dispatch, and what an element of the host's dispatches in their place |
 | `Registry`, `defaultRegistry`, `interactionRenderer` | Showing a QTI element or an interaction with a renderer of the host's |
 | `Locale`, `loadLocale`, `shippedLanguage` | The words of the interface, which each component shows once its host gives it a locale: a shipped locale loads with a part of its own when asked for |
@@ -54,6 +54,7 @@ document.body.append(item);
 | `@provatia/player-components/languages` | `selectLanguage`, which chooses a language without loading a locale |
 | `@provatia/player-components/direction` | `directionOf`, the direction in which a language is written |
 | `@provatia/player-components/load-locale` | `loadLocale` and `shippedLanguage`, for a page that shows a component of the package's before it loads the rest |
+| `@provatia/player-components/time-zone` | `timeZoneName`, what people call a time zone, and `localTimeZone`, for a page that shows a time of day |
 | `@provatia/player-components/frame-script-hashes` | `FRAME_SCRIPT_HASHES`, for a host's content security policy |
 
 ## How it works

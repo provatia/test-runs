@@ -2,7 +2,15 @@
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="rendering-position-object" title="Landing site" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
+    <qti-correct-response>
+      <qti-value>200 150</qti-value>
+    </qti-correct-response>
+    <qti-area-mapping default-value="0">
+      <qti-area-map-entry shape="circle" coords="200,150,30" mapped-value="1"/>
+    </qti-area-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>
   <qti-item-body>
     <p>Place the rover on the marked landing site.</p>
     <qti-position-object-stage>
@@ -12,4 +20,5 @@
       </qti-position-object-interaction>
     </qti-position-object-stage>
   </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point.xml"/>
 </qti-assessment-item>

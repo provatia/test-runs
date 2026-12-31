@@ -16,9 +16,9 @@
 --                            linking session and a learner's choice by
 --                            their identifiers, each of the three once
 --                            expired, the signing keys, the identifier of
---                            the key they are sealed under, and the count
---                            of the scores waiting; and none of a
---                            registration's secrets.
+--                            the key they are sealed under, and since when
+--                            the scores wait; and none of a registration's
+--                            secrets.
 
 -- Roles belong to the whole PostgreSQL cluster, so the databases on one
 -- cluster, migrated at the same time, may each try to create them:

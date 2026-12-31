@@ -2,8 +2,9 @@
 -- states, which its own row holds.
 
 -- The computations of an examination's cohort scores, from the first that
--- was due. One is due from due_at, and at work until running_until, which
--- ends it for whoever asks for another when its instance stopped half-way.
+-- was due. One is due from due_at, and at work from started_at for as long as
+-- a worker holds the organisation's row of queued_work, so that one that
+-- failed, or whose instance stopped half-way, is not.
 -- The last ended at ended_at, and wrote every score unless it was refused,
 -- with the code refusal and the item or the attempt the refusal names; it is
 -- forgotten once another is due. A row that is neither due nor ended waits for
@@ -16,7 +17,7 @@ CREATE TABLE cohort_computations (
     organization_id uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
     due_at          timestamptz,
-    running_until   timestamptz,
+    started_at      timestamptz,
     ended_at        timestamptz,
     refusal         text        CHECK (refusal IN (
                                     'no_completed_attempts', 'item_parameters_missing',
@@ -40,6 +41,6 @@ CREATE INDEX cohort_computations_refused ON cohort_computations (organization_id
 CALL provatia_isolate('cohort_computations');
 
 GRANT SELECT, INSERT, DELETE,
-      UPDATE (due_at, running_until, ended_at, refusal, refused_item, refused_attempt,
+      UPDATE (due_at, started_at, ended_at, refusal, refused_item, refused_attempt,
               scale)
     ON cohort_computations TO provatia_platform_organization;

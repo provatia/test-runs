@@ -22,7 +22,6 @@ function clock(seconds: number): string {
   return `${String(Math.floor(whole / MINUTE_SECONDS))}:${String(whole % MINUTE_SECONDS).padStart(2, "0")}`;
 }
 
-/** The properties of a player of a recording. */
 interface AudioPlayerProps {
   /** The address of the recording, as an object URL of its file. */
   readonly source: string;

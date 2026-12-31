@@ -8,11 +8,11 @@
   <qti-item-body>
     <qti-rubric-block view="scorer" use="scoring">
       <qti-content-body>
-        <p>Give 5 for both orbits, Phobos's the closer, and 0 otherwise.</p>
+        <p>Give 5 for both orbits with their names, that of Phobos the closer, 3 for both orbits without a name or with Deimos the closer, and 0 otherwise.</p>
       </qti-content-body>
     </qti-rubric-block>
     <qti-upload-interaction response-identifier="RESPONSE" type="application/pdf image/png">
-      <qti-prompt>Upload a drawing of the orbits of Phobos and Deimos as a PDF document or a PNG image.</qti-prompt>
+      <qti-prompt>Upload a drawing of the orbits of Phobos and Deimos, each with its name, that shows which moon is closer to Mars, as a PDF document or a PNG image.</qti-prompt>
     </qti-upload-interaction>
   </qti-item-body>
 </qti-assessment-item>

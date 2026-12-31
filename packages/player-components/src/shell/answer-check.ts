@@ -33,11 +33,11 @@ interface OpenQuestion extends ItemQuestions {
  *
  * Where the end waits for every answer and a question listed is not answered,
  * it offers no control that ends, and says that the end comes once each is
- * answered, or with the time. So it does while a stage of an adaptive section may
- * still come, to which it leads on instead.
- * Where another part follows, the end of the part and that of the test each
- * have the page to themselves, with a control that leads to the other: what
- * ends more than the candidate asked for is never one press away.
+ * answered, or with the time. So it does while a stage of an adaptive section
+ * may still come, to which it leads on instead. Where another part follows, the
+ * end of the part and that of the test each have the page to themselves, with a
+ * control that leads to the other: what ends more than the candidate asked for
+ * is never one press away.
  *
  * A control dispatches a `NavigateEvent`, which for the way back names the
  * item on screen, or an `EndTestEvent`, and the host does what it asks. The

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use provatia_kernel_client::AttemptId;
 use reqwest::Url;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgPool;
 
 use super::LearnerLaunch;
 use crate::attempts::LaunchedAttempt;
@@ -27,8 +27,6 @@ pub(super) struct Choice {
     pub(super) attempt: AttemptId,
     /// The language of the learner's pages.
     pub(super) locale: Locale,
-    /// The attempt the choice started, once it has.
-    pub(super) started: Option<AttemptId>,
 }
 
 /// Deletes the choices of every learning platform older than [`LIFETIME`].
@@ -99,7 +97,7 @@ pub(super) async fn load(pool: &PgPool, id: &str) -> Result<Option<Choice>, sqlx
     let mut transaction = registration_transaction(pool, RegistrationId(registration)).await?;
     let row: Option<ChoiceRow> = sqlx::query_as(
         "SELECT c.registration_id, c.attempt_id, a.delivery_id, c.attempt_limit, c.deployment_id,
-                a.subject, c.line_item, c.locale, c.started_attempt_id
+                a.subject, c.line_item, c.locale
          FROM launch_choices c JOIN attempts a USING (attempt_id) WHERE c.choice_id = $1",
     )
     .bind(id)
@@ -107,25 +105,6 @@ pub(super) async fn load(pool: &PgPool, id: &str) -> Result<Option<Choice>, sqlx
     .await?;
     transaction.commit().await?;
     row.map(ChoiceRow::into_choice).transpose()
-}
-
-/// Stores that the choice `id` started `attempt`, through `connection`,
-/// which acts for the registration of its launch.
-///
-/// # Errors
-///
-/// Returns a failure of the database.
-pub(super) async fn update_started(
-    connection: &mut PgConnection,
-    id: &str,
-    attempt: &AttemptId,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE launch_choices SET started_attempt_id = $2 WHERE choice_id = $1")
-        .bind(id)
-        .bind(attempt.as_str())
-        .execute(connection)
-        .await
-        .map(drop)
 }
 
 /// A choice as its row and that of its attempt read.
@@ -139,7 +118,6 @@ struct ChoiceRow {
     subject: String,
     line_item: Option<String>,
     locale: Locale,
-    started_attempt_id: Option<String>,
 }
 
 impl ChoiceRow {
@@ -157,7 +135,6 @@ impl ChoiceRow {
             },
             attempt: AttemptId::from(self.attempt_id),
             locale: self.locale,
-            started: self.started_attempt_id.map(AttemptId::from),
         })
     }
 }

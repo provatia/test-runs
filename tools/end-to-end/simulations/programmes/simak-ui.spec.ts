@@ -179,7 +179,7 @@ async function safeExamBrowserRuns(
       const listed = await newPage(browser);
       await giveKeys(listed, loaded, configKey, key);
       await enterCode(listed, code);
-      await expectPage(listed, `You are in, ${BUDI.name}.`);
+      await expectPage(listed, `Wait to be let in, ${BUDI.name}.`);
     });
   }
   const budi = await newPage(browser);
@@ -190,7 +190,7 @@ async function safeExamBrowserRuns(
   await budi.addInitScript(recordWaysOut);
   await giveKeys(budi, loaded, configKey, BROWSER_EXAM_KEYS[1]);
   await enterCode(budi, code);
-  await expectPage(budi, `You are in, ${BUDI.name}.`);
+  await expectPage(budi, `Wait to be let in, ${BUDI.name}.`);
   await staff(`/v1/examinations/${created.id}/admission`, {});
   await budi.getByRole("button", { name: "Start" }).click();
   await expect(budi.locator("provatia-item [part=body]")).toBeVisible();

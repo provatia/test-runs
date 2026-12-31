@@ -254,10 +254,9 @@ export interface Snapshot {
    */
   readonly review: AttemptReview | undefined;
   /**
-   * The candidate's highlights of the attempt, each with its note, in the
-   * order they were made: those the device held as the attempt opened,
-   * and those made since; none while no item is on screen. They are sent
-   * nowhere.
+   * The candidate's highlights of the attempt, each with its note: those the
+   * device held as the attempt opened, in no particular order, and those made
+   * since; none while no item is on screen. They are sent nowhere.
    */
   readonly highlights: readonly Highlight[];
   /**

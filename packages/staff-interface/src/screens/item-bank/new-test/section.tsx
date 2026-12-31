@@ -82,7 +82,7 @@ function joined(...said: readonly (string | undefined)[]): string {
   return said.filter(Boolean).join(" \u00b7 ");
 }
 
-/** Whether the places of `section` count each as often as it says. */
+/** Whether a place of `section` counts otherwise than once. */
 function isWeighted({ places = [] }: TemplateSection): boolean {
   return places.some(({ weight }) => weight !== 1);
 }
@@ -422,7 +422,6 @@ function SectionOfTemplate({
   );
 }
 
-/** The screen of the section `section` of the template `template`. */
 export function SectionScreen({
   template: id,
   section: identifier,

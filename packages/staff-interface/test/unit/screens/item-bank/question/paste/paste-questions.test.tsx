@@ -1100,7 +1100,7 @@ test("an essay is shown with what its markers read, and saved without a right op
   const first = page.elementLocator(rowOf(host, words.numbered(1)));
   for (const shown of [
     first.getByText("Why is Mars red?"),
-    first.getByRole("heading", { name: ENGLISH.guide }),
+    first.getByRole("heading", { name: COMMON.guideForMarkers }),
     first.getByText("Its dust holds iron oxide."),
     first.getByRole("heading", { name: ENGLISH.explanation }),
     first.getByText("Iron rusts."),

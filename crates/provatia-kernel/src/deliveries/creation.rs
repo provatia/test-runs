@@ -8,6 +8,7 @@ use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::response::Response;
 use provatia_api::member;
+use provatia_service::transactions::uninterrupted;
 use serde_json::json;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -187,10 +188,32 @@ pub(crate) async fn create(
     }
     let sources = adaptive_sources(&mut transaction, &cache, credential.tenant, &request).await?;
     transaction.commit().await?;
+    // The CAT engines may take longer than the client waits, so the creation
+    // goes on when the client leaves, and one that asks again with the same
+    // idempotency key finds the delivery.
+    uninterrupted(async move {
+        let on_engines = (&*engines, &storage, keys.as_ref());
+        let claimed = (&idempotency_key, fingerprint.as_slice());
+        create_with_sections(&credential, on_engines, claimed, (&request, &sources)).await
+    })
+    .await
+}
+
+/// Creates the delivery `request` asks for as `credential`, and first its
+/// adaptive sections, `sources`, on their CAT engines, with the files that
+/// the storage holds and the engines' credentials sealed with the key given.
+/// The sections are ended where the delivery is not stored, as where one with
+/// the idempotency key of `claimed` was.
+async fn create_with_sections(
+    credential: &Credential,
+    (engines, storage, keys): (&CatEngines, &Storage, Option<&CredentialKeys>),
+    (idempotency_key, fingerprint): (&IdempotencyKey, &[u8]),
+    (request, sources): (&CreateDelivery, &[SectionSource]),
+) -> Result<Response, ApiError> {
     let key = if sources.is_empty() {
         None
     } else {
-        Some(engine_credentials::sealing_key(keys.as_ref())?)
+        Some(engine_credentials::sealing_key(keys)?)
     };
     let given = &request.cat_engine_credentials;
     let references: Vec<_> = sources
@@ -211,22 +234,17 @@ pub(crate) async fn create(
                 delivery: id,
                 key,
             };
-            cat_engines::sections::create(
-                &engines,
-                (&storage, creation),
-                &on_engines,
-                &mut sections,
-            )
-            .await
+            cat_engines::sections::create(engines, (storage, creation), &on_engines, &mut sections)
+                .await
         }
         None => Ok(()),
     };
     let stored = match sections_created {
         Ok(()) => {
             store(
-                &credential,
-                (&idempotency_key, &fingerprint),
-                (id, &request),
+                credential,
+                (idempotency_key, fingerprint),
+                (id, request),
                 (key, given, &sections),
             )
             .await

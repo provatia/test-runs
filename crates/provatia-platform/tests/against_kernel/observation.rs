@@ -364,7 +364,7 @@ async fn an_entry_admitted_and_not_started_is_not_counted_as_writing() {
 /// platform/invigilation#Rooms one after the other
 #[tokio::test]
 async fn whoever_is_absent_is_still_to_come_while_the_hours_of_their_room_run() {
-    let rooms = ["Lab 2", "Lab 3", "Lab 3", "Lab 4"];
+    let rooms = ["Lab 2", "Lab 3", "Lab 3", "Lab 4", ""];
     let hours = [("Lab 2", 0, 1), ("Lab 3", 1, 2)];
     let published = Published::in_rooms(&rooms, &hours).await;
     let path = format!(
@@ -377,10 +377,10 @@ async fn whoever_is_absent_is_still_to_come_while_the_hours_of_their_room_run() 
         [counts["absent"].clone(), counts["still_to_come"].clone()]
     };
 
-    assert_eq!(of_absent("").await, [4, 2]);
+    assert_eq!(of_absent("").await, [5, 3]);
     assert_eq!(of_absent("?room=Lab%203").await, [2, 0]);
     pass(&published.instance, time::Duration::hours(1)).await;
-    assert_eq!(of_absent("").await, [4, 3]);
+    assert_eq!(of_absent("").await, [5, 4]);
     assert_eq!(of_absent("?room=Lab%202").await, [1, 0]);
 }
 

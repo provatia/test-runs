@@ -115,8 +115,10 @@ export function sizedTo(
       };
     case "circle": {
       const wanted = width === before.width ? height : width;
+      // Half a pixel goes the way the size goes, so that a step of one tells.
+      const half = wanted / 2;
       const radius = clamp(
-        Math.round(wanted / 2),
+        wanted < before.width ? Math.ceil(half - 0.5) : Math.round(half),
         1,
         Math.floor(Math.min(across, down) / 2),
       );

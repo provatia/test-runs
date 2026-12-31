@@ -241,7 +241,7 @@ export const INDONESIAN: Strings = {
     marker: "Penilai",
     results: "Hasil",
   },
-  markingGuide: "Pedoman penilaian",
+  guideForMarkers: "Pedoman penilai",
   recording: {
     play: "Putar",
     pause: "Jeda",

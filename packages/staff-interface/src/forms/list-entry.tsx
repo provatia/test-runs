@@ -53,7 +53,6 @@ export interface PreviewedList<Preview> extends Omit<ReadList, "faults"> {
   readonly preview: Preview;
 }
 
-/** A list that is refused. */
 interface RefusedList extends Pick<ReadList, "faults" | "unread"> {
   readonly file: string;
   /** How many rows it has below its headings. */
@@ -206,9 +205,10 @@ function Refused({
 }): ReactNode {
   const words = listEntryStrings.useStrings();
   const shown = faults.slice(0, MOST_SHOWN);
+  const title = words.toCorrect(new Set(faults.map(({ row }) => row)).size);
   return (
     <Page
-      title={words.toCorrect(new Set(faults.map(({ row }) => row)).size)}
+      title={title}
       parent={parent}
       lead={
         <p>
@@ -220,7 +220,7 @@ function Refused({
     >
       <div className="staff-section">
         <Table<ListFault>
-          label={words.toCorrect(faults.length)}
+          label={title}
           columns={[
             {
               id: "row",

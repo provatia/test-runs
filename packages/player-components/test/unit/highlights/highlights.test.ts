@@ -8,7 +8,7 @@ import { userEvent } from "vitest/browser";
 import { itemMarkup, RESPONSE_DECLARATION } from "../../../samples/items.ts";
 import { NO_SUPPORTS, type ProvatiaItem } from "../../../src/index.ts";
 import { accessibleNodes } from "../../accessibility-tree.ts";
-import { bodyRoot, placeInPage, placeItem } from "../../placed-item.ts";
+import { bodyRoot, partOf, placeInPage, placeItem } from "../../placed-item.ts";
 import { turnedOn } from "../../supports.ts";
 
 /** The paragraph the scenarios highlight in. */
@@ -413,6 +413,19 @@ test("a note written by the keyboard on a highlight is reached from it again aft
     description:
       "Notes stay on this device. They do not follow the test to another.",
   });
+});
+
+/** player/rendering#Arabic note in an English interface */
+test("a note in Arabic runs from right to left", async () => {
+  const item = await placeHighlighting(MARS, NOTES);
+  item.highlights = [TWO_MOONS];
+  await drawn(item);
+  controlOf(bodyRoot(item), "two moons").focus();
+  await userEvent.keyboard("{Enter}");
+  const note = partOf(item, "#highlight-note", "note");
+  expect(getComputedStyle(note).direction).toBe("ltr");
+  await userEvent.fill(note, "هذا كتاب.");
+  await expect.poll(() => getComputedStyle(note).direction).toBe("rtl");
 });
 
 /** player/shell#Note longer than allowed */

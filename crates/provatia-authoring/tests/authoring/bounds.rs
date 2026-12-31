@@ -7,7 +7,8 @@ use provatia_authoring::questions::passage::Passage;
 use provatia_authoring::questions::pictures::Shape;
 use provatia_authoring::questions::typed::Accepted;
 use provatia_authoring::questions::{Answers, Obstacle, Question};
-use provatia_qti::Identifier;
+use provatia_qti::{AssessmentItem, Identifier};
+use provatia_qti_runtime::ItemContent;
 use serde_json::{Value, json};
 
 use crate::refused::{assert_refused, of_kind, options, request};
@@ -90,6 +91,15 @@ fn add_another(question: &mut Question, things: &str) {
         },
         ("characters of an accepted answer", Answers::Typed(typed)) => {
             typed.accepted = Accepted::Text(vec!["a".repeat(201)]);
+        }
+        ("digits of accepted numbers", Answers::Gaps(gaps)) => {
+            let Filled::Typed { gaps, .. } = &mut gaps.filled else {
+                panic!("typed: {gaps:?}")
+            };
+            let Accepted::Number(numbers) = &mut gaps[0].accepted else {
+                panic!("numbers: {gaps:?}")
+            };
+            numbers.push("-1".parse().expect("a number"));
         }
         ("choices of a gap", Answers::Gaps(gaps)) => {
             let Filled::FromList { gaps } = &mut gaps.filled else {
@@ -209,6 +219,23 @@ fn gaps(count: usize, gap: &Value, filled: &str) -> Value {
     of_kind("gaps", &members)
 }
 
+/// A question of 50 gaps that accepts numbers of `digits` digits together, some
+/// 40 in each gap: `0.5`, and as many whole numbers of 7 digits as that leaves.
+fn gaps_of_digits(digits: usize) -> Value {
+    let mut question = gaps(50, &json!({ "answer": "number" }), "typed");
+    for at in 0..50 {
+        let mut left = digits / 50 + usize::from(at < digits % 50) - 2;
+        let mut accepted = vec!["0.5".to_owned()];
+        while left > 0 {
+            let length = left.min(7);
+            accepted.push(format!("-{}", accepted.len().to_string().repeat(length)));
+            left -= length;
+        }
+        question["gaps"][at]["accepted"] = json!(accepted);
+    }
+    question
+}
+
 /// A question of `count` gaps, each with a list of `choices`.
 fn listed(count: usize, choices: usize) -> Value {
     let gap = json!({ "choices": options(choices), "right": "O0" });
@@ -310,7 +337,13 @@ async fn as_many_answers_as_a_question_may_state_are_taken_and_one_more_is_refus
 /// platform/questions#Every word of a transcript to mark
 #[tokio::test]
 async fn as_many_places_as_a_question_may_have_are_taken_and_one_more_is_refused() {
-    let gaps: [Bound; 5] = [
+    let gaps: [Bound; 6] = [
+        (
+            2_000,
+            gaps_of_digits,
+            &["/text"],
+            Some("digits of accepted numbers"),
+        ),
         (
             50,
             |most| listed(most, 2),
@@ -395,6 +428,15 @@ async fn as_many_places_as_a_question_may_have_are_taken_and_one_more_is_refused
         ),
     ];
     assert_bounds(&others).await;
+}
+
+/// platform/questions#Numbers of more digits than an item compares
+#[tokio::test]
+async fn an_item_of_as_many_digits_as_its_numbers_may_have_runs() {
+    let question = stated_question(&gaps_of_digits(2_000)).await;
+    let document = question.expect("a question").document(&identifier("q1"));
+    let item = AssessmentItem::read(&document).expect("an item");
+    assert_eq!(ItemContent::new(item).err(), None);
 }
 
 #[tokio::test]

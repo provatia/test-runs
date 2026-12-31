@@ -318,6 +318,9 @@ pub(crate) struct Followed {
     /// The examination's state: once it is `closed`, the candidate takes
     /// no attempt and may read only released results.
     pub(crate) examination_state: ExaminationState,
+    /// Whether the examination is suspended, and starts no attempt until an
+    /// invigilator resumes it.
+    pub(crate) examination_suspended: bool,
     /// Whether the examination admits no entry to a new attempt: it is
     /// closed, or its `closes_at` has passed.
     pub(crate) admission_closed: bool,
@@ -597,6 +600,7 @@ pub(crate) async fn followed_of(
         attempt_open: entry.open_attempt,
         attempt_end,
         examination_state: examination.state,
+        examination_suspended: examination.holds_starts(),
         admission_closed: admission_closed(&examination, entry),
         results_readable: results_readable(entry, &examination),
         candidates_read: examination.settings.candidates_read,

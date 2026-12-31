@@ -16,7 +16,6 @@ import type { ImageSize, Point } from "./graphic.js";
 import { CURSOR_STYLES, KeyboardCursor } from "./keyboard-cursor.js";
 import { textNameOf } from "./text-alternative.js";
 
-/** Whether `one` and `other` are one point. */
 function isSame(one: Point, other: Point): boolean {
   return one.x === other.x && one.y === other.y;
 }
@@ -73,7 +72,6 @@ export abstract class PointInteraction extends GraphicInteraction {
     });
   }
 
-  /** Responds with `points`. */
   #record(points: readonly Point[]): void {
     this.respond(
       responseOf(

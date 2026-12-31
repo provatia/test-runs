@@ -52,7 +52,6 @@ interface SheetRow {
 /** The number of a question, alone in its cell. */
 const COUNTED = /^(\d+)[.)]?$/;
 
-/** The block of a row. */
 function blockOfRow(row: SheetRow): Block {
   const { number, text, options, answer, explanation } = row;
   // An empty cell between two options would give those after it the letters
@@ -125,8 +124,8 @@ interface Columns {
 
 /**
  * What the headings `heads` say of the columns, if they are any: one that
- * names the options or the answers beside one that names the questions, or
- * both of these without it.
+ * names the options, the answers, or the explanations beside one that names the
+ * questions, or both of the first two without it.
  */
 function columnsBy(heads: Cells): Columns | undefined {
   const places = new Map<Kind, number>();

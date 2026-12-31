@@ -204,6 +204,35 @@ async fn a_further_attempt_is_started_once_however_often_it_is_asked_for() {
     assert_eq!(attempts_of(&delivery).await, 2);
 }
 
+/// lti/launches#Tool stopped after the attempt was started
+#[tokio::test]
+async fn a_choice_whose_attempt_was_not_recorded_starts_no_other() {
+    let (tool, _) = registered_tool().await;
+    let (link, delivery) = reviewed_link(&tool, "").await;
+    let launch = launch_of(&link, "learner-1");
+    answer_and_end(&launch_learner(&tool.platform, &launch).await).await;
+    let asking = open(&tool.platform, &launch).await;
+    let pool = &tool.database.pool;
+    sqlx::raw_sql("ALTER TABLE attempts ADD CONSTRAINT stopped CHECK (false) NOT VALID")
+        .execute(pool)
+        .await
+        .expect("no attempt is recorded from now on");
+    let stopped = press(&asking, "again").await;
+    assert_eq!(stopped.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(attempts_of(&delivery).await, 2);
+    sqlx::raw_sql("ALTER TABLE attempts DROP CONSTRAINT stopped")
+        .execute(pool)
+        .await
+        .expect("attempts are recorded again");
+
+    let token = launch_learner(&tool.platform, &launch).await;
+    let (second, _) = attempt_of(&token).await;
+    answer_and_end(&token).await;
+    let after = press(&asking, "again").await;
+    assert_reviews(player_attribute(&after.body, "token"), &second).await;
+    assert_eq!(attempts_of(&delivery).await, 2);
+}
+
 /// lti/launches#Learner erased meanwhile
 #[tokio::test]
 async fn a_choice_of_a_learner_erased_meanwhile_is_refused_and_starts_no_attempt() {
