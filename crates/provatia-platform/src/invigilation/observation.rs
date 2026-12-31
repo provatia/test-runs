@@ -35,7 +35,7 @@ use crate::kernel::open_attempts::Attempts;
 use crate::records;
 use crate::staff::assignments;
 use crate::state::ApiState;
-use crate::text::deserialize_composed;
+use crate::text::deserialize_name;
 
 /// The time left in an active timed unit of an attempt.
 #[derive(Debug, Serialize, ToSchema)]
@@ -238,7 +238,7 @@ impl ObservedEntry {
 #[into_params(parameter_in = Query)]
 pub(crate) struct ObservationFilter {
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     room: Option<String>,
     /// Only the entries that stand so.
@@ -246,7 +246,7 @@ pub(crate) struct ObservationFilter {
     standing: Option<String>,
     /// Only the entries whose candidate's name or reference starts with
     /// this text, compared without regard to case.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     starts_with: Option<String>,
 }
@@ -277,7 +277,7 @@ impl ObservationFilter {
 #[into_params(parameter_in = Query)]
 pub(crate) struct RoomFilter {
     /// Only the entries in this room.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     pub(super) room: Option<String>,
 }
