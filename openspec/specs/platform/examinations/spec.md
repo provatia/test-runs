@@ -96,6 +96,28 @@ Publishing an examination SHALL create a delivery of its test version in the ker
 - **WHEN** an administrator publishes an examination whose parts `math` and `english` are scheduled from 08:30 to 09:25 and from 09:25 to 09:55 WIB
 - **THEN** the kernel returns the examination's delivery with that `part_schedule`
 
+### Requirement: Publication of what was read
+A publication that names as `If-Match` the `ETag` of the examination as its client read it SHALL be of that state alone.
+
+#### Scenario: Draft changed since it was read
+- **WHEN** a client publishes a draft with the `If-Match` of the `ETag` it read, and a colleague has given the draft another title since, or does while the kernel is asked for the delivery
+- **THEN** the assessment platform refuses with 412 and `precondition_failed`, and the examination is still a draft
+
+### Requirement: Test version that the item bank lacks
+The assessment platform SHALL refuse with 422, naming `test_version`, to publish an examination whose test version the item bank does not hold, to rescore one with such a version of its test, and to create or change one of such a version whose settings it checks against the test: its cohort scores, its context values, its schedule of test parts, or its rank.
+
+#### Scenario: Version never stored
+- **WHEN** an administrator creates an examination with a cohort score from version 7 of a test that has 1 version
+- **THEN** the assessment platform refuses with 422, naming `test_version`, and no examination is created
+
+#### Scenario: Version deleted after the draft was made
+- **WHEN** another client of the kernel deletes the test of a draft, and an invigilator publishes the draft
+- **THEN** the assessment platform refuses with 422, naming `test_version`, and the examination is still a draft
+
+#### Scenario: Rescored with a version never stored
+- **WHEN** an administrator rescores an examination with version 7 of its test, which has 1 version
+- **THEN** the assessment platform refuses with 422, naming `test_version`, and no result changes
+
 ### Requirement: Outcomes that a mark can score
 The assessment platform SHALL refuse to publish an examination whose test holds an item with an externally scored outcome that is no single `float` or `integer`, with 422 naming the item and the outcome, since no mark (`specs/platform/marking` "Recording a mark") could score it and no result with the item would be final.
 
@@ -137,7 +159,7 @@ The assessment platform SHALL delete a delivery that a publication created in th
 - **THEN** the examination names the second delivery, and 26 hours after the first publication the kernel holds that delivery alone
 
 ### Requirement: Changes to a published examination
-Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and the code `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
+Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member, or fewer cohort scores, as its requirement allows. Any other change SHALL be refused with 409 and `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
 
 #### Scenario: Window extended
 - **WHEN** an invigilator changes the `closes_at` of a published examination from 12:00 to 12:30 at 11:50
@@ -179,7 +201,7 @@ A change of a published examination's `ends_at` SHALL change that of its deliver
 - **THEN** by 14:05 the examination is `closed` with the `ends_at` 14:01, and the audit trail names the invigilator
 
 ### Requirement: End of admission
-From `closes_at` the assessment platform SHALL start no attempt of the examination, and within 60 seconds after it SHALL refuse every entry that waits with no open attempt, and SHALL make every entry admitted with no open attempt `absent`, or `completed` when it has completed an attempt, ending its entry token.
+From `closes_at`, or later in a suspension (`specs/platform/invigilation` "End of admission in a suspension"), the assessment platform SHALL start no attempt of the examination, and within 60 seconds after it SHALL refuse every entry that waits with no open attempt, and SHALL make every entry admitted with no open attempt `absent`, or `completed` when it has completed an attempt, ending its entry token.
 
 #### Scenario: Waiting at the end of admission
 - **WHEN** an entry that has made no attempt has waited since 11:59 and the examination's `closes_at` is 12:00:00
@@ -207,6 +229,10 @@ An examination SHALL close when a request closes it, within 60 seconds after the
 #### Scenario: Delivery deleted by another client
 - **WHEN** another client of the tenant deletes the delivery of a published examination in which one entry is completed with a final score and one waits
 - **THEN** within 60 seconds the examination is `closed`, the completed entry is still `completed`, with no result, which the kernel deleted with the delivery, and the waiting one is `refused`
+
+#### Scenario: Results read after the delivery is deleted
+- **WHEN** another client of the tenant deletes the delivery of a closed examination with cohort scores and a rank, whose results are released, and an administrator then asks for its cohort scores
+- **THEN** the computation ends without a score, the candidate reads of no rank still to come, and the record of their entry and the copy of their data are returned with what the assessment platform holds
 
 ### Requirement: What a close does
 Closing SHALL refuse every waiting entry, SHALL make every entry admitted with no open attempt `absent`, or `completed` when it has completed an attempt, and SHALL leave the examination's delivery, where the kernel holds it, closed. A close on request SHALL also terminate every open attempt of the examination. A close that follows the delivery's `ends_at` SHALL terminate no attempt: the kernel completes them by its own clock (`specs/kernel/deliveries` "End of a delivery").
@@ -242,7 +268,7 @@ An instance of the assessment platform SHALL begin a due close, change of an end
 - **THEN** the close begins within 15 seconds, without waiting for the computation
 
 ### Requirement: Deleting an examination
-The assessment platform SHALL delete a draft examination at a request with `examinations:write`, and, at a request with `records:delete`, a closed one with its entries, incidents, marks, and its delivery in the kernel, however many entries it has, and SHALL refuse to delete a published one. From the answer on, no request, list, or export SHALL find anything of it, whatever is left of its rows, which the assessment platform SHALL remove without another request.
+The assessment platform SHALL delete a draft at a request with `examinations:write`, and, at a request with `records:delete`, a closed one with its entries, incidents, marks, and its delivery in the kernel, however many entries it has, and SHALL refuse to delete a published one. From the answer on, no request, list, or export, nor a release or a rescoring it overtakes, SHALL find anything of it, whatever is left of its rows, which the assessment platform SHALL remove without another request.
 
 #### Scenario: Published examination
 - **WHEN** an administrator deletes a published examination
@@ -256,6 +282,14 @@ The assessment platform SHALL delete a draft examination at a request with `exam
 - **WHEN** an administrator deletes a closed examination with 30 results
 - **THEN** the examination and its entries are no longer retrievable, and the kernel no longer returns its delivery or the 30 results
 
+#### Scenario: Release overtaken by a deletion
+- **WHEN** an administrator deletes a closed examination while the release of its results waits for the kernel
+- **THEN** the release is refused with 404 and the code `not_found`
+
+#### Scenario: Rescoring overtaken by a deletion
+- **WHEN** a closed examination is rescored once the kernel has deleted its delivery, and before its deletion is answered
+- **THEN** the rescoring is refused with 404 and the code `not_found`
+
 #### Scenario: Large examination deleted
 - **WHEN** an administrator deletes an examination whose entries take longer to delete than the 30 seconds after which a statement of a request is ended
 - **THEN** the deletion is answered with 204, and none of its rows is left once the assessment platform has removed them, 1,000 entries at a time
@@ -263,6 +297,25 @@ The assessment platform SHALL delete a draft examination at a request with `exam
 #### Scenario: Deletion cut off half-way
 - **WHEN** the database fails while the rows of a deleted examination are removed
 - **THEN** the examination, its entries, its export, and the numbers of its score reports are answered as unknown, no list holds it, a second deletion is refused with 404, and the rows are gone once the database answers again
+
+### Requirement: Examination deleted as it was read
+A deletion that names as `If-Match` the `ETag` of the examination as its client read it SHALL be refused, with 412 and `precondition_failed`, once the examination has been changed, published, or closed since, or one of its results released; an entry added to a draft SHALL not hold it back. A closed examination is compared before the kernel is asked to delete its results, and what a colleague changes of it after that SHALL be deleted with it.
+
+#### Scenario: Examination published and closed since it was read
+- **WHEN** an administrator reads a draft, a colleague publishes it and closes it with 30 results, and the administrator deletes it with the `If-Match` of the `ETag` read
+- **THEN** the assessment platform refuses with 412 and `precondition_failed`, and the examination and its 30 results are kept
+
+#### Scenario: Result released since it was read
+- **WHEN** an administrator reads a closed examination, a colleague releases one of its results, and the administrator deletes it with the `If-Match` of the `ETag` read
+- **THEN** the assessment platform refuses with 412 and `precondition_failed`, and the examination and its results are kept
+
+#### Scenario: Draft changed as it is deleted
+- **WHEN** an administrator deletes a draft with the `If-Match` of the `ETag` read, while the other title that a colleague gives it is stored
+- **THEN** the assessment platform refuses with 412 and `precondition_failed`, and the draft has the other title
+
+#### Scenario: Closed examination changed as it is deleted
+- **WHEN** an administrator deletes a closed examination with the `If-Match` of the `ETag` read, and a colleague gives it another title once the kernel has deleted its results
+- **THEN** the examination is deleted, and the answer says so
 
 ### Requirement: Score reports a deletion erases
 Where the results of a closed examination are issued as score reports, the assessment platform SHALL return with it, read alone by a request with `records:delete`, how many are issued and not withdrawn, since its deletion erases them (`specs/platform/score-reports` "Reports erased with their results").
@@ -355,11 +408,11 @@ An examination SHALL hold up to 1,000 rooms, each named once by 1 to 100 charact
 - **THEN** it is answered with "Lab 1" and, after it and without hours of its own, "Lab 2" with its 20 entries
 
 ### Requirement: Renaming a room
-A change of an examination SHALL rename each of its rooms that a room given states as `renamed_from`: every entry in the room, one that has begun included, and every assignment to it SHALL state the new name from then on, and the audit trail SHALL hold a record of each. A signature of its report SHALL stay one of the former name. The change SHALL be refused with 422 where the examination has no room of the former name, or has another of the new one.
+A change of an examination SHALL rename each of its rooms that a room given states as `renamed_from`: every entry in the room, one that has begun included, and every assignment to it SHALL state the new name from then on. The audit trail SHALL hold the record of the examination's change alone. A signature of its report SHALL stay one of the former name. The change SHALL be refused with 422 where the examination has no room of the former name, or has another of the new one.
 
 #### Scenario: Room typed wrongly
 - **WHEN** an administrator renames "Lab Komuter 1", which has 20 entries, 3 of them with an attempt, and to which "Sari" is assigned, to "Lab Komputer 1"
-- **THEN** the 20 entries are in "Lab Komputer 1", "Sari" is assigned to it and to no "Lab Komuter 1", and a candidate who enters an access code printed before reads "Lab Komputer 1"
+- **THEN** the 20 entries are in "Lab Komputer 1", "Sari" is assigned to it and to no "Lab Komuter 1", the audit trail holds one record more, and a candidate who enters an access code printed before reads "Lab Komputer 1"
 
 #### Scenario: Room renamed after its report was signed
 - **WHEN** "Sari" signs the report of "Lab 2", an administrator then renames the room "Lab 2A", and "Sari" signs the report of that
@@ -398,7 +451,7 @@ With each examination it lists, and with one read alone, the assessment platform
 - **THEN** the first answer says that no access code of it was used, and the second that one was
 
 ### Requirement: What an examination awaits
-With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`); to a request with `marks:write`, that of its responses that await a mark, or, without `marks:read`, of those its marker may mark; and to one with `results:read`, those of its completed entries not released, of those not final, and of its keys in doubt.
+With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`); to a request with `marks:write`, that of its responses that await a mark, or, without `marks:read`, of those its marker may mark; and to one with `results:read`, those of its completed entries to release, of those not final, and of its keys in doubt.
 
 #### Scenario: What an invigilator is told
 - **WHEN** a staff member holding only the invigilator role lists the examinations that await something in an organisation in which an entry of the first waits, a response of the second awaits a mark, and the results of the closed third are not released
@@ -407,6 +460,13 @@ With each examination it lists, and with one read alone, the assessment platform
 #### Scenario: What an invigilator who marks is told
 - **WHEN** two marks settle a response, and one that differs from its first awaits adjudication, and a staff member holding the invigilator and the marker role, who gave the second mark of each, lists the examinations that await something, as does another holding both, who marked neither
 - **THEN** the first is not returned the examination, which awaits nothing of them whether or not the two marks agree, and the other is, with 1 response to mark
+
+### Requirement: Whether an examination was marked
+With an examination read alone, the assessment platform SHALL return to a request with `marks:read` whether a mark of a marker counts in it, so that its markers are compared (`specs/platform/marking` "Markers beside each other") also once no response awaits a mark.
+
+#### Scenario: Examination whose responses are all marked
+- **WHEN** an administrator reads an examination none of whose responses awaits a mark, before a marker has marked one, after one has, and once a rescoring has let every mark go, and a coordinator reads it while the marks count
+- **THEN** the administrator is told that it was not marked, that it was, and that it was not, and the coordinator nothing of it
 
 ### Requirement: Listing examinations by what they await
 The assessment platform SHALL list, on request, only the examinations that await something whose number the request may read, or only the others, where a release is awaited of a closed examination whose candidates read something of their results.
@@ -431,11 +491,11 @@ With a draft examination read alone whose test it assembled with a score in poin
 - **THEN** it says nothing of the points of its papers
 
 ### Requirement: Items shared with another examination
-With an examination read alone, the assessment platform SHALL return, for each other examination of the organisation, published or closed, whose test version can present an item of the same QTI identifier as this examination's, whatever its test, the number of those items, whether it offers the same version of the same test, and, only to a request that also has `content:read`, the titles of the first 3 of them. It SHALL return at most 20 such examinations: those that open last, the last first.
+With an examination read alone, the assessment platform SHALL return each other examination of the organisation, published or closed, whose test version can present an item of the same QTI identifier as this examination's, whatever its test: its title, when it opens, the number of those items, whether it offers the same version of the same test, and, only to a request that also has `content:read`, the titles of the first 3 of them. It SHALL return at most 20: those opening last, the last first.
 
 #### Scenario: Morning and afternoon examinations
 - **WHEN** an administrator reads the draft of the afternoon examination, whose version of the test "UTBK" shares 6 items with the published morning examination's version
-- **THEN** the draft is returned naming the morning examination with 6 shared items, not as one of the same test, and the titles of the first 3
+- **THEN** the draft is returned naming the morning examination, and when it opens, with 6 shared items, not as one of the same test, and the titles of the first 3
 
 #### Scenario: Second session of the same test
 - **WHEN** an administrator reads the draft of session B, which offers the same version of the test "UTBK" as the published session A
@@ -463,3 +523,40 @@ Of a draft, each examination returned as sharing items with it SHALL say how man
 #### Scenario: Annulled question read by an invigilator
 - **WHEN** a staff member holding only the invigilator role reads the same draft
 - **THEN** it names the morning examination with 1 item annulled, and no title of it
+
+### Requirement: Latest version of a draft's test
+A draft read alone SHALL state the number of the latest version of its test, which is greater than that of the version it offers where the test was changed since, and then of what it names as held in an earlier version whether the latest version of the test holds the latest. Where the kernel does not say so within 1 second, it SHALL be returned without the number.
+
+#### Scenario: Draft of an earlier version of its test
+- **WHEN** an administrator reads a draft that offers version 1 of a test, before and after version 2 is stored
+- **THEN** it states 1 and then 2 as the latest version, and 1 as the one it offers
+
+### Requirement: Content of a draft with a later version
+A draft read alone SHALL name each question, passage, and section, such as a question set, that its test version holds in an earlier version than the item bank has (`specs/kernel/content-repository` "Pinned content with a later version"): its identifier, both versions, the earlier version that the latest is again, if any, and, only to a request that also has `content:read`, its title. Where the kernel does not say so within 1 second, it SHALL be returned without them.
+
+#### Scenario: Question corrected before anybody sat
+- **WHEN** an author corrects the key of a question, and then the text of a passage, that version 1 of a test holds, and an administrator reads a draft that offers this version, and again once it offers a version of the test stored since
+- **THEN** the draft names the question and the passage, each at version 1 with 2 as the latest, and then neither
+
+#### Scenario: Question put back before anybody sat
+- **WHEN** a draft offers a test that holds version 2 of a question, which corrected its key, version 3 has the key of version 1 again, and the test is stored with version 2 of the question and then with version 3
+- **THEN** the draft names the question at version 2, with 3 as the latest and as version 1 again, each time, and says that the latest version of the test holds it so after the second alone
+
+#### Scenario: Question set from which a question was taken
+- **WHEN** an author takes a question out of a question set of the test, and an administrator reads the draft
+- **THEN** the draft names the question set, at version 1 with 2 as the latest
+
+#### Scenario: Corrected question read by an invigilator
+- **WHEN** a staff member holding only the invigilator role reads the draft whose test holds the question before it was corrected
+- **THEN** it names the question and its versions without its title
+
+### Requirement: What a publication does not take over
+The answer to a publication SHALL name what was corrected, or annulled in another examination, and is not in force in the examination published, as the count of a release does (`specs/platform/results-release` "Corrections not taken over"), with titles only to a request that also has `content:read`. Where the kernel does not say so within 1 second, it SHALL be answered without.
+
+#### Scenario: Examination published with a wrong key
+- **WHEN** a program publishes an examination of the version of a test before a question of it was corrected, and one of the version that holds the correction
+- **THEN** both are published, and the answer names the question for the first and nothing for the second
+
+#### Scenario: Passage corrected before the publication
+- **WHEN** a program publishes an examination after a passage of its test was corrected and a question was taken out of its question set
+- **THEN** it is published, and the answer names the passage and the question set, each as what it is
