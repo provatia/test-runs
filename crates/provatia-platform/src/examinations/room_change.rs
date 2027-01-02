@@ -121,7 +121,7 @@ impl RoomsChanged {
     responses(
         (status = 200, description = "What the change did", body = RoomsChanged),
         (status = 403, description = ROOMS_NOT_ASSIGNED),
-        (status = 409, description = "Fewer entries can be given a room than the request names: `too_few_entries`; or the examination is closed: `examination_closed`"),
+        (status = 409, description = "Fewer entries can be given a room than the request names: `too_few_entries`; or the examination is closed or being closed: `examination_closed`"),
     ),
     security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
 )]
@@ -149,7 +149,7 @@ pub(crate) async fn change_rooms(
         async |transaction| {
             let held = super::lock(transaction, examination).await?;
             let held = held.ok_or_else(|| unknown(examination))?;
-            refuse_closed(&held)?;
+            refuse_closed(transaction, &held).await?;
             if_match.check(&entity_tag(&held))?;
             if from.is_none() {
                 let given = assignments::rooms_to_give(transaction, actor, examination).await?;
@@ -177,7 +177,7 @@ pub(crate) async fn change_rooms(
             let given = to.iter().map(|share| Some(share.room.as_str()));
             closing::queue_after_rooms_given(transaction, &held, given).await?;
             let records = (entries.iter())
-                .map(|entry| AuditRecord::new("entry.update", entry))
+                .map(|entry| AuditRecord::new(entries::SET_ROOM, entry))
                 .collect();
             let changed =
                 RoomsChanged::load(transaction, examination, from.as_ref(), changed).await?;

@@ -20,7 +20,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::endpoints::{closed, not_published, unknown};
+use super::endpoints::{closed, not_published, refuse_closed, unknown};
 use super::entries::endpoints::{EntryView, issue, lock_entry, read_entry, read_entry_again};
 use super::entries::{self, AttemptEnd, Entry, EntryQuery, EntryState};
 use super::taken_along::{self, LeftOut, ReadTest};
@@ -242,8 +242,8 @@ pub(crate) struct MovedEntry {
     responses(
         (status = 200, description = "The entry, withdrawn, and the entry added", body = MovedEntry),
         (status = 403, description = "the staff session or the platform credential lacks `entries:write`, or, to move an entry whose attempt is open, `invigilation:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`"),
-        (status = 409, description = "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its candidate has begun or ended an attempt since it was read: `attempt_changed`; its examination is a draft: `examination_not_published`; it, or the other examination, is closed: `examination_closed`; the candidate record has an entry in the other examination: `entry_exists`; or what the entry takes along, or the test that takes it, was changed meanwhile: `examination_changed`"),
-        (status = 422, description = "The reason, the attempt, or whether it was open is missing or not valid, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`"),
+        (status = 409, description = "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its candidate has begun or ended an attempt since it was read: `attempt_changed`; its examination is a draft: `examination_not_published`; it is closed, or the other examination is closed or being closed: `examination_closed`; the candidate record has an entry in the other examination: `entry_exists`; or what the entry takes along, or the test that takes it, was changed meanwhile: `examination_changed`"),
+        (status = 422, description = "The reason, the attempt, or whether it was open is missing or not valid, the other examination is unknown or the entry's own, or the item bank lacks the version of its test, named as `/test_version`: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`"),
         KernelProblems,
     ),
     security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
@@ -462,9 +462,7 @@ async fn movable(
         .await?
         .filter(|_| target != examination)
         .ok_or_else(|| no_other("/examination", target))?;
-    if other.state == ExaminationState::Closed {
-        return Err(closed(target));
-    }
+    refuse_closed(transaction, &other).await?;
     if let Some(room) = &request.room {
         assignments::rooms_to_give(transaction, actor, target)
             .await?

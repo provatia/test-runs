@@ -251,7 +251,7 @@ pub(super) async fn queue_after_rooms_given(
     examination: &Examination,
     given: impl IntoIterator<Item = Option<&str>>,
 ) -> Result<(), sqlx::Error> {
-    let ends = |room| examination.settings.window_in(room).closes_at();
+    let ends = |room| examination.window_in(room).closes_at();
     if (given.into_iter().map(ends)).any(|end| end <= examination.read_at) {
         queue::insert_after(transaction, Kind::Closes, Duration::ZERO).await?;
     }
@@ -287,18 +287,17 @@ async fn end_admission(
 ) -> Result<(), sqlx::Error> {
     let organization = tenant.organization;
     let mut transaction = tenant.begin().await?;
-    let Some(settings) = super::lock(&mut transaction, examination)
+    let Some(locked) = super::lock(&mut transaction, examination)
         .await?
         .filter(|locked| locked.state == ExaminationState::Published)
-        .map(|locked| locked.settings)
     else {
         return Ok(());
     };
     let refused = end_admission_of(&mut transaction, organization, examination, |entry| {
-        settings.window_in(entry.room.as_deref()).closes_at() <= ended_by
+        locked.window_in(entry.room.as_deref()).closes_at() <= ended_by
     })
     .await?;
-    if settings.window.closes_at() <= ended_by
+    if locked.window_in(None).closes_at() <= ended_by
         && !entries::load_open_attempt(&mut transaction, examination).await?
         && !kernel_requests::load_any(&mut transaction, examination, Asked::Close).await?
     {
@@ -344,7 +343,8 @@ async fn settle(tenant: &Tenant, close: &KernelRequest) -> Result<(), TenantErro
     let Some(closed) = record(&mut transaction, organization, close.examination).await? else {
         return Ok(());
     };
-    let audited = asked_by_request.then(|| AuditRecord::new(CLOSE, &close.examination));
+    let asked = AuditRecord::new(CLOSE, &close.examination).asked_at(close.asked_at);
+    let audited = asked_by_request.then_some(asked);
     let events = [closed.examination.event(EventType::ExaminationClosed)];
     records::write(
         &mut transaction,
