@@ -10,7 +10,7 @@ use futures_util::future::try_join_all;
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
 use provatia_kernel::configuration;
-use provatia_service_testing::{FreezingProxy, pass_time as pass_unserved};
+use provatia_service_testing::{FreezingProxy, http_client, pass_time as pass_unserved};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Postgres, Transaction};
@@ -24,9 +24,9 @@ use crate::delivery_ends::written;
 use crate::support::documents::timed_planets;
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Installation, Tenant, TenantClient, attempt_uuid, choice,
-    intervene, kernel_time, pass_time, poll, poll_within, seconds_left, server_process, time_left,
-    waiting_for,
+    CANDIDATE, CandidateAttempt, Installation, KernelProcess, Tenant, TenantClient, attempt_uuid,
+    choice, intervene, kernel_time, pass_time, poll, poll_within, seconds_left, server_process,
+    time_left, waiting_for,
 };
 
 /// By how many seconds the time left may differ from what a scenario says: an
@@ -90,6 +90,18 @@ pub(crate) async fn outage(database: &PgPool, by: Duration) -> Outage {
     let before = outages(database).await.len();
     pass_unserved(database, by).await;
     recorded_after(before, database).await
+}
+
+/// The one warning of an outage in the log of `kernel`, which it stops.
+async fn logged(kernel: &mut KernelProcess) -> Value {
+    let lines = kernel.stop().await;
+    let mut warnings = lines
+        .iter()
+        .map(|line| serde_json::from_str::<Value>(line).expect("a log record is JSON"))
+        .filter(|record| record["level"] == "warning" && record.get("began_at").is_some());
+    let warning = warnings.next().expect("the log tells of the outage");
+    assert_eq!(warnings.next(), None, "it tells of it once");
+    warning
 }
 
 /// Returns once an instance has noted again that it serves `database`.
@@ -265,6 +277,51 @@ async fn a_save_before_the_first_note_is_refused_and_recorded_after_it() {
     assert_left(&saved.json(), "planets", 20.0);
     let trail = interruptions(client, &attempt.id).await;
     assert_stood_still(&trail, &[outage]);
+}
+
+/// The small notes of an instance find room where a candidate's answer finds
+/// none.
+///
+/// kernel/outages#Full disk of the database
+#[tokio::test]
+async fn a_database_without_room_is_an_outage_through_which_the_time_stands_still() {
+    let (attempt, database) = timed_attempt(1_200, 300).await;
+    let client = &attempt.tenant.client;
+    let tested = attempt.tenant.installation().database();
+    let state = format!("/v1/attempts/{}/state", attempt.id);
+
+    tested.leave_room(false).await;
+
+    let refused = poll(
+        async || attempt.get(&state, &attempt.token).await,
+        |answer| answer.status == StatusCode::SERVICE_UNAVAILABLE,
+    )
+    .await;
+    assert_eq!(
+        refused.code(),
+        json!("temporarily_unavailable"),
+        "{}",
+        refused.text()
+    );
+    let ready = poll(
+        async || {
+            let ready = http_client().get(client.api.address("/health/ready"));
+            ready.send().await.expect("the kernel answers").status()
+        },
+        |status| *status == StatusCode::SERVICE_UNAVAILABLE,
+    )
+    .await;
+    assert_eq!(ready, StatusCode::SERVICE_UNAVAILABLE);
+    pass_unserved(&database, 10 * MINUTE).await;
+    assert_eq!(outages(&database).await, []);
+
+    tested.leave_room(true).await;
+
+    let outage = recorded_after(0, &database).await;
+    let state = attempt.follow(None, 0).await;
+    assert_left(&state, "planets", 1_200.0);
+    assert_left(&state, "S1", 300.0);
+    assert_stood_still(&interruptions(client, &attempt.id).await, &[outage]);
 }
 
 /// kernel/outages#Time that was up before the outage
@@ -635,15 +692,32 @@ async fn a_kernel_that_was_killed_tells_of_the_outage_once_it_serves_again() {
             [(json!("outage.ended"), json!({ "type": "outage" }), expected)]
         );
     }
-    let warnings: Vec<Value> = kernel
-        .stop()
-        .await
-        .iter()
-        .map(|line| serde_json::from_str::<Value>(line).expect("a log record is JSON"))
-        .filter(|record| record["level"] == "warning" && record.get("began_at").is_some())
-        .collect();
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert_eq!(warnings[0]["attempts_in_progress"], 2);
+    assert_eq!(logged(&mut kernel).await["attempts_in_progress"], 2);
+}
+
+/// kernel/outages#Database's clock set forward
+#[tokio::test]
+async fn a_clock_set_forward_while_an_instance_serves_is_an_outage_whose_log_names_it() {
+    let installation = Installation::with_clock_off("0 s").await;
+    let database = installation.pool();
+    let mut kernel = installation.spawn(&[]).await;
+    let client = TenantClient::new(&kernel.url, installation.credential(&EVERY_SCOPE)).await;
+    let ends_at = kernel_time(&database).await.truncate_to_microsecond() + 30 * MINUTE;
+    let members = json!({ "ends_at": written(ends_at) });
+    let (_, delivery) = client.deliver_with(&limited(1_200, 1_200), &members).await;
+    let attempt = CandidateAttempt::start_through(&client, &delivery, CANDIDATE).await;
+
+    let (began_at, ended_at) = outage(&database, 60 * MINUTE).await;
+
+    assert_left(&attempt.follow(None, 0).await, "planets", 1_200.0);
+    let moved = client.get(&format!("/v1/deliveries/{delivery}")).await;
+    assert_eq!(
+        time_of(&moved.json()["ends_at"]),
+        ends_at + (ended_at - began_at)
+    );
+    let warning = logged(&mut kernel).await;
+    let message = warning["message"].as_str().expect("a message");
+    assert!(message.contains("clock was set forward"), "{message}");
 }
 
 /// kernel/outages#Restart within 15 seconds
@@ -656,6 +730,77 @@ async fn a_restart_within_15_seconds_is_no_outage() {
     stopped.stop().await;
     let _kernel = installation.spawn(&[]).await;
     next_note(&database).await;
+    assert_eq!(outages(&database).await, []);
+}
+
+/// The kernel that `installation` starts once `kernel` is killed after a note
+/// and 9 seconds have passed.
+async fn crashed(installation: &Installation, kernel: KernelProcess) -> KernelProcess {
+    let database = installation.pool();
+    next_note(&database).await;
+    drop(kernel);
+    pass_unserved(&database, Duration::from_secs(9)).await;
+    installation.spawn(&[]).await
+}
+
+/// kernel/outages#Kernel that crashes again and again
+#[tokio::test]
+async fn of_crashes_one_after_the_other_each_but_the_first_is_an_outage() {
+    let installation = Installation::with_clock_off("0 s").await;
+    let database = installation.pool();
+    let credential = installation.credential(&EVERY_SCOPE);
+    let mut kernel = installation.spawn(&[]).await;
+    let client = TenantClient::new(&kernel.url, credential.clone()).await;
+    let (_, delivery) = client.deliver(&limited(1_200, 1_200)).await;
+    let (id, token) = client.start_attempt(&delivery, CANDIDATE).await;
+    let started_at = kernel_time(&database).await;
+    for _ in 0..3 {
+        kernel = crashed(&installation, kernel).await;
+    }
+
+    let client = TenantClient::new(&kernel.url, credential).await;
+    let attempt = CandidateAttempt {
+        tenant: &client,
+        delivery,
+        id,
+        token,
+    };
+    let state = attempt.follow(None, 0).await;
+    let passed = kernel_time(&database).await - started_at;
+    let recorded = outages(&database).await;
+    assert_eq!(recorded.len(), 2, "{recorded:?}");
+    assert_stood_still(&interruptions(&client, &attempt.id).await, &recorded);
+    let stood: time::Duration = recorded.iter().map(|(from, to)| *to - *from).sum();
+    let ran = 1_200.0 - seconds_left(&state, "planets");
+    assert!(
+        (ran - (passed - stood).as_seconds_f64()).abs() < 2.0,
+        "{ran} s ran, of {passed} less {stood}"
+    );
+}
+
+/// kernel/outages#Restart 5 minutes after another
+#[tokio::test]
+async fn a_restart_long_after_another_is_no_outage() {
+    let installation = Installation::with_clock_off("0 s").await;
+    let database = installation.pool();
+    let kernel = installation.spawn(&[]).await;
+    let kernel = crashed(&installation, kernel).await;
+    pass_time(&database, 6 * MINUTE).await;
+    let _kernel = crashed(&installation, kernel).await;
+    assert_eq!(outages(&database).await, []);
+}
+
+/// kernel/outages#Instance of two started again and again
+#[tokio::test]
+async fn an_instance_that_crashes_again_and_again_beside_another_is_no_outage() {
+    let installation = Installation::with_clock_off("0 s").await;
+    let database = installation.pool();
+    let _serving = installation.spawn(&[]).await;
+    for _ in 0..4 {
+        let crashing = installation.spawn(&[]).await;
+        next_note(&database).await;
+        drop(crashing);
+    }
     assert_eq!(outages(&database).await, []);
 }
 
