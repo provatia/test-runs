@@ -54,7 +54,11 @@ async function offerBreaks(
 ): Promise<void> {
   const control = document.createElement("provatia-break-control");
   control.locale = ENGLISH;
-  control.breaks = { state: "none", secondsLeft: undefined };
+  control.snapshot = {
+    breaks: { state: "none", secondsLeft: undefined },
+    state: "in_progress",
+    item: undefined,
+  };
   page.addEventListener("provatia-take-break", () => {
     const screen = document.createElement("provatia-break");
     screen.locale = ENGLISH;
@@ -62,6 +66,7 @@ async function offerBreaks(
       breaks: { state: "running", secondsLeft: undefined },
       timers: [],
       untilDeliveryEnd: undefined,
+      deliveryEndComesFirst: false,
       isConnected: true,
     };
     current().replaceWith(screen);
