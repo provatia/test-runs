@@ -512,7 +512,7 @@ async fn a_start_recorded_while_the_suspension_commits_is_suspended() {
     let mut suspending = pool.begin().await.expect("a transaction");
     // As a suspension updates it, whose lock lets a start read what it
     // starts with.
-    sqlx::query("UPDATE examinations SET suspended = true")
+    sqlx::query("UPDATE examinations SET suspended_at = now()")
         .execute(&mut *suspending)
         .await
         .expect("the examination suspended");
@@ -734,7 +734,7 @@ async fn a_start_the_kernel_is_too_busy_for_once_is_sent_again_and_starts_one_at
         held.arrived().await;
         held.refuse_once(json!({
             "type": "about:blank", "title": "Service Unavailable", "status": 503,
-            "code": "temporarily_unavailable", "detail": "the database did not answer in time",
+            "code": "temporarily_unavailable", "detail": "the database was unavailable",
         }));
     });
 

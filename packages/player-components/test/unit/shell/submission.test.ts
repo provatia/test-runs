@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import {
@@ -90,15 +90,18 @@ test("the control says how many checks are left, that the last makes the answer 
 
 /** player/shell#Answer checked */
 test("while the answer that stands is checked, the control says that it waits for another, and how often that can be checked", async () => {
-  const submission = await placeSubmission({ submissions: 1, isChecked: true });
+  const submission = await placeSubmission({
+    submissions: 1,
+    checked: "standing",
+  });
   const shown = [];
   for (const given of [
     { left: undefined },
     { left: 2 },
     { left: 1 },
     // The candidate changes the answer.
-    { isChecked: false },
-    { left: 0, isChecked: true, isClosed: true },
+    { checked: undefined },
+    { left: 0, checked: "standing", isClosed: true },
   ]) {
     Object.assign(submission, given);
     await submission.updateComplete;
@@ -158,7 +161,7 @@ test("the status says that the answer is checked with the feedback in the questi
       `<p>Not yet: it is ${formula}.</p>`,
     ),
     submissions: 1,
-    isChecked: true,
+    checked: "standing",
     left: 1,
   });
   await expect
@@ -166,9 +169,38 @@ test("the status says that the answer is checked with the feedback in the questi
     .toBe(
       `${WORDS.checked} Read it twice. Not yet: it is x². ${WORDS.lastAgain}`,
     );
-  submission.isChecked = false;
+  submission.checked = undefined;
   await submission.updateComplete;
   expect(said(submission)).toBe("");
+});
+
+/** player/shell#Hint that closes a question */
+test("the status says that the answer is final once a hint closes the question, and not of a question closed before it shows", async () => {
+  const submission = await placeSubmission({ shows: false });
+  expect(said(submission)).toBe("");
+  const heard: unknown[] = [];
+  const observer = new MutationObserver(() => {
+    heard.push(said(submission));
+  });
+  observer.observe(submission.renderRoot, {
+    characterData: true,
+    childList: true,
+    subtree: true,
+  });
+  onTestFinished(() => observer.disconnect());
+  Object.assign(submission, {
+    markup: showing("<p>It is red.</p>"),
+    submissions: 1,
+    isClosed: true,
+  });
+  await expect.poll(() => said(submission)).toBe(`It is red. ${WORDS.final}`);
+  // Each change of the status is read whole.
+  expect(heard.filter((words) => words !== "")).toEqual([
+    `It is red. ${WORDS.final}`,
+  ]);
+
+  const closed = await placeSubmission({ isClosed: true });
+  expect(said(closed)).toBe("");
 });
 
 /** player/shell#Second wrong answer */
@@ -181,11 +213,11 @@ test("a check that brings the feedback of the check before it tells it again", a
     [1, 3],
     [2, 2],
   ] as const) {
-    Object.assign(submission, { submissions, left, isChecked: true });
+    Object.assign(submission, { submissions, left, checked: "standing" });
     await expect
       .poll(() => said(submission))
       .toBe(`${WORDS.checked} Not right. ${WORDS.again(left)}`);
-    submission.isChecked = false;
+    submission.checked = undefined;
     await submission.updateComplete;
     expect(said(submission)).toBe("");
   }
@@ -193,7 +225,10 @@ test("a check that brings the feedback of the check before it tells it again", a
 
 /** player/shell#Same answer checked again */
 test("the control asks for no check of the answer just checked, but at an adaptive item", async () => {
-  const submission = await placeSubmission({ submissions: 1, isChecked: true });
+  const submission = await placeSubmission({
+    submissions: 1,
+    checked: "standing",
+  });
   const asked: unknown[] = [];
   submission.addEventListener(SubmitItemEvent.type, (event) => {
     asked.push(event);
@@ -201,13 +236,13 @@ test("the control asks for no check of the answer just checked, but at an adapti
   expect(control(submission).isOffered).toBe(false);
   control(submission).button?.click();
   expect(asked).toEqual([]);
-  submission.isChecked = false;
+  submission.checked = undefined;
   await submission.updateComplete;
   expect(control(submission).isOffered).toBe(true);
   Object.assign(submission, {
     markup: showing().replace('adaptive="false"', 'adaptive="true"'),
     submissions: 2,
-    isChecked: true,
+    checked: "standing",
   });
   await submission.updateComplete;
   expect(control(submission).isOffered).toBe(true);
@@ -221,7 +256,7 @@ test("the status says that the answer before the change is checked, with its fee
   Object.assign(submission, {
     markup: showing("<p>Not right.</p>"),
     submissions: 1,
-    isCheckedBefore: true,
+    checked: "former",
     left: 2,
   });
   await expect
@@ -231,7 +266,40 @@ test("the status says that the answer before the change is checked, with its fee
   await expect
     .poll(() => said(submission))
     .toContain(INDONESIAN_LATER.submission.checkedBefore);
-  submission.isCheckedBefore = false;
+  submission.checked = undefined;
+  await submission.updateComplete;
+  expect(said(submission)).toBe("");
+});
+
+/**
+ * player/shell#Check that a pause came before
+ * player/shell#Hint that a pause came before
+ */
+test("a check and a hint that a pause came before are each told as not done, until the next is asked for, and an answer checked before stays so", async () => {
+  const submission = await placeSubmission({ checked: "standing" });
+  /** What is said once a pause came before what `press` asks for. */
+  const overtaken = async (press: () => void) => {
+    press();
+    submission.isOvertaken = false;
+    submission.busy = true;
+    await submission.updateComplete;
+    const during = said(submission);
+    submission.isOvertaken = true;
+    submission.busy = false;
+    await submission.updateComplete;
+    return [during, said(submission), control(submission).isOffered];
+  };
+  const { notDone, notChecked } = WORDS;
+  const checked = `${WORDS.checked} ${WORDS.again(undefined)}`;
+  // A button of the content asks, and not the control.
+  const hint = () => undefined;
+  expect(await overtaken(hint)).toEqual([checked, notDone, false]);
+  submission.checked = undefined;
+  await submission.updateComplete;
+  const check = () => control(submission).button?.click();
+  expect(await overtaken(check)).toEqual(["", notChecked, true]);
+  expect(await overtaken(hint)).toEqual(["", notDone, true]);
+  submission.isOvertaken = false;
   await submission.updateComplete;
   expect(said(submission)).toBe("");
 });

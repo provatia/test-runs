@@ -469,7 +469,7 @@ async fn a_package_refused_for_more_problems_than_listed_states_how_many_more() 
     assert_eq!(tenant.client.content().await, json!({ "data": [] }));
 }
 
-/// kernel/content-repository#Two packages sharing an item identifier
+/// kernel/content-repository#Package of new versions
 #[tokio::test]
 async fn a_second_package_with_an_item_identifier_in_use_adds_a_version_in_its_own_root() {
     let tenant = content_tenant().await;

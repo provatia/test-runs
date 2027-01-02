@@ -14,16 +14,19 @@ use provatia_api::{
     MAX_DOCUMENT_BYTES, fingerprint, held_length, read_document, require_media_type,
 };
 use provatia_qti::xml::Element;
-use provatia_qti::{AssessmentItem, AssessmentTest, Identifier};
+use provatia_qti::{AssessmentItem, AssessmentTest, Identifier, Position};
 use provatia_qti_package::{ModuleLocations, resolve_href};
 use provatia_qti_runtime::image_files;
 use provatia_service::transactions::uninterrupted;
 use serde::Deserialize;
+use uuid::Uuid;
 
+use super::assets::ReachedFile;
 use super::documents::{self, Document, Measure};
 use super::item_summary::ItemSummary;
 use super::objects::{self, ContentObject, Hold};
 use super::pins::{self, Pins, TestVersion};
+use super::presented::{Files, Named, Presented};
 use super::versions::{self, NewDocument, NewVersion, version_number};
 use super::{
     Location, LocationQuery, assets, modules, not_found, packages, references, roots,
@@ -33,7 +36,7 @@ use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
 use crate::database::{Transaction, tenant_transaction};
-use crate::id::{AssetId, ContentId, TenantId, TestId};
+use crate::id::{AssetId, ContentId, RootId, TenantId, TestId};
 use crate::storage::Storage;
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -194,7 +197,9 @@ struct Submitted {
     tree: Element,
     /// What the document takes.
     measure: Measure,
-    /// The assets of its root that the document names.
+    /// The references of the document to assets, each once.
+    named: Vec<(Position, String)>,
+    /// The assets of its root that they name.
     assets: Vec<AssetId>,
     /// The locations of each module its portable custom interactions name,
     /// among the assets of its root; none unless it is an item.
@@ -312,6 +317,7 @@ async fn read(
         document,
         tree,
         measure,
+        named,
         assets,
         modules,
         fingerprint,
@@ -453,7 +459,7 @@ async fn insert(
     let new = NewDocument {
         id,
         qti_identifier: submitted.document.qti_identifier(),
-        version: submitted_version(submitted),
+        version: submitted_version(submitted, presented(transaction, submitted).await?),
     };
     let version =
         versions::insert(transaction, credential.tenant, &submitted.location, new).await?;
@@ -500,9 +506,64 @@ async fn require_object(
     ))
 }
 
+/// What `submitted` presents, as its root holds it. What a module of it may
+/// load is not read: the root stands for all of it.
+async fn presented(
+    transaction: &mut Transaction,
+    submitted: &Submitted,
+) -> Result<Presented, sqlx::Error> {
+    let Location { root, path } = &submitted.location;
+    let resolved = |reference: &str| Some(resolve_href(path, reference)?.as_str().to_owned());
+    let assets: Vec<(&str, String)> = submitted
+        .named
+        .iter()
+        .filter_map(|(_, reference)| Some((reference.as_str(), resolved(reference)?)))
+        .collect();
+    let modules = submitted.modules.values();
+    let modules = modules.flat_map(|it| [&it.primary, &it.fallback]).flatten();
+    let modules: Vec<&str> = modules.map(|location| location.file.as_str()).collect();
+    let references: Vec<(&str, String)> = match &submitted.document {
+        Document::Item(item) => item
+            .stimulus_refs
+            .iter()
+            .filter_map(|it| Some((it.identifier.as_str(), resolved(&it.href)?)))
+            .collect(),
+        Document::Test(_) | Document::Section(_) | Document::Stimulus(_) => Vec::new(),
+    };
+    let paths: Vec<(RootId, &str)> = references
+        .iter()
+        .map(|(_, path)| (*root, path.as_str()))
+        .collect();
+    let held = versions::list_by_paths(transaction, &paths).await?;
+    let held: BTreeMap<&str, Uuid> = held
+        .iter()
+        .map(|held| (held.held_path.as_str(), held.stored.id))
+        .collect();
+    let named = Named {
+        assets: assets
+            .iter()
+            .map(|(reference, path)| (*reference, path.as_str()))
+            .collect(),
+        modules,
+        stimuli: references
+            .iter()
+            .filter_map(|(reference, path)| Some((*reference, *held.get(path.as_str())?)))
+            .collect(),
+    };
+    let paths: Vec<&str> = named
+        .assets
+        .values()
+        .chain(&named.modules)
+        .copied()
+        .collect();
+    let files = assets::list_reached(transaction, *root, &paths).await?;
+    let mut files = Files::new(|path: &str| files.get(path).map(ReachedFile::named));
+    Ok(named.presented(&mut files, root.uuid().as_bytes()))
+}
+
 /// The version `submitted` stores: the document as submitted, which no
-/// import stored.
-fn submitted_version(submitted: &Submitted) -> NewVersion<'_> {
+/// import stored, and what it presents (`presented`).
+fn submitted_version(submitted: &Submitted, presented: Presented) -> NewVersion<'_> {
     NewVersion {
         title: submitted.document.title(),
         item: match &submitted.document {
@@ -511,6 +572,7 @@ fn submitted_version(submitted: &Submitted) -> NewVersion<'_> {
         },
         scorers: versions::scorers(submitted.document.outcomes()),
         document: &submitted.text,
+        presented,
         measure: submitted.measure,
         references: submitted
             .document

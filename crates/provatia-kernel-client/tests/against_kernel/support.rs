@@ -2,7 +2,7 @@
 //! the examination package, whose essay and upload markers score.
 
 use provatia_kernel_client::{
-    ApiCredential, CandidateId, Client, CreateDelivery, DeliveryId, Import, KernelUrl,
+    ApiCredential, CandidateId, Client, CreateDelivery, DeliveryId, Import, ImportQuery, KernelUrl,
     ReviewPolicy, TestId,
 };
 
@@ -40,7 +40,7 @@ pub(crate) async fn import_examination(client: &Client, idempotency_key: &str) -
         &provatia_service_testing::content::package_files("examination"),
     );
     client
-        .import_package(archive, idempotency_key)
+        .import_package(archive, &ImportQuery::default(), idempotency_key)
         .await
         .expect("the examination package is imported")
 }

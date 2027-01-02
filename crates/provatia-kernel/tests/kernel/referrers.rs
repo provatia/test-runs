@@ -327,9 +327,51 @@ async fn an_item_names_its_deliveries_with_the_version_that_scores_each() {
     }
 }
 
-/// The growth test of the list, on an item of 2 deliveries and on one of 40.
+/// kernel/content-repository#Passage of three deliveries
 #[tokio::test]
-async fn a_page_of_an_items_deliveries_sends_as_many_statements_for_forty_as_for_two() {
+async fn a_passage_names_its_deliveries_with_the_version_that_who_starts_next_is_presented() {
+    let tenant = Tenant::new(&DELIVERING).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let passage = |title: &str| stimulus("p", title);
+    let moons = create(client, &root, "p.xml", &passage("Moons")).await;
+    for name in ["q1", "q2"] {
+        let question = item(name, name, Some("p.xml"));
+        create(client, &root, &format!("{name}.xml"), &question).await;
+    }
+    let holding = test("t1", &item_ref("I1", "q1.xml"));
+    let of_moons = create(client, &root, "t1.xml", &holding).await;
+    let first = client.deliver_test(&of_moons).await;
+    let second = client.deliver_test(&of_moons).await;
+    revise(client, &moons, &root, "p.xml", &passage("Two moons")).await;
+    revise(client, &of_moons, &root, "t1.xml", &holding).await;
+    let latest = json!({ "test_version": 2 });
+    let third = client.deliver_test_with(&of_moons, &latest).await;
+    assert_eq!(
+        deliveries_of(client, &moons, 100).await,
+        [
+            (third.clone(), json!([[2], false])),
+            (second.clone(), json!([[1], false])),
+            (first.clone(), json!([[1], false])),
+        ]
+    );
+    let path = format!("/v1/deliveries/{first}/rescoring");
+    let rescored = client.post_json(&path, &latest, None).await;
+    assert_eq!(rescored.status, StatusCode::ACCEPTED, "{}", rescored.text());
+    assert_eq!(
+        deliveries_of(client, &moons, 1).await,
+        [
+            (third, json!([[2], false])),
+            (second, json!([[1], false])),
+            (first, json!([[2], false])),
+        ]
+    );
+}
+
+/// The growth test of the list, on an item and its stimulus of 2 deliveries and
+/// on those of 40.
+#[tokio::test]
+async fn a_page_of_the_deliveries_of_content_sends_as_many_statements_for_forty_as_for_two() {
     let tenant = Tenant::logging_statements(&DELIVERING).await;
     let client = &tenant.client;
     let root = client.create_root().await;
@@ -337,19 +379,26 @@ async fn a_page_of_an_items_deliveries_sends_as_many_statements_for_forty_as_for
     for deliveries in [2, 40] {
         let name = format!("q{deliveries}");
         let path = format!("{name}.xml");
-        let question = create(client, &root, &path, &item(&name, &name, None)).await;
+        let passage = format!("p{path}");
+        let document = stimulus(&format!("p{name}"), &name);
+        let stimulus_id = create(client, &root, &passage, &document).await;
+        let document = item(&name, &name, Some(&passage));
+        let question = create(client, &root, &path, &document).await;
         let of_question = test(&format!("t{deliveries}"), &item_ref("I1", &path));
         let of_question = create(client, &root, &format!("t{path}"), &of_question).await;
         for _ in 0..deliveries {
             client.deliver_test(&of_question).await;
         }
-        let path = format!("/v1/content/{question}/deliveries");
-        let (page, statements) = tenant.statements_of(client.get(&path)).await;
-        assert_eq!(
-            page.json()["data"].as_array().map(Vec::len),
-            Some(deliveries)
-        );
-        sent.push(statements);
+        for content in [question, stimulus_id] {
+            let path = format!("/v1/content/{content}/deliveries");
+            let (page, statements) = tenant.statements_of(client.get(&path)).await;
+            assert_eq!(
+                page.json()["data"].as_array().map(Vec::len),
+                Some(deliveries)
+            );
+            sent.push(statements);
+        }
     }
-    assert_constant("a page of an item's deliveries", &sent[0], &sent[1]);
+    assert_constant("a page of an item's deliveries", &sent[0], &sent[2]);
+    assert_constant("a page of a stimulus's deliveries", &sent[1], &sent[3]);
 }

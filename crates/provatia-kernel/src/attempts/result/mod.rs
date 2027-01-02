@@ -1,6 +1,6 @@
 //! The result of a completed attempt: created when the attempt completes, in the
-//! same transaction, and revised by each score supplied and each rescoring that
-//! changes it.
+//! same transaction, and revised by each request that supplies scores, and by
+//! each rescoring and each answer to a last report that changes it.
 
 use std::collections::BTreeMap;
 
@@ -52,12 +52,10 @@ pub(super) use {items_as_of_revision, select_results};
 
 mod stored;
 
-use stored::{
-    Current, Recorded, StoredChange, StoredItem, StoredVersion, presented_items, recorded_of,
-};
-pub(super) use stored::{ResultRow, StoredScore};
+use stored::{Current, Recorded, StoredChange, StoredItem, presented_items, recorded_of};
+pub(super) use stored::{ResultRow, StoredRescoring, StoredScore, StoredVersion};
 
-use super::reevaluation::LeftOut;
+use super::reevaluation::{self, LeftOut};
 use super::session::AttemptSession;
 use crate::api::problem::ApiError;
 use crate::database::Transaction;
@@ -66,12 +64,14 @@ use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{AttemptId, DeliveryId, ItemId, ResultId, TenantId};
 
 provatia_api::named_values! {
-    /// Whether a result awaits what only a client can give: a score from
-    /// outside the kernel, or a version whose processing ends.
+    /// Whether a result awaits anything: a score from outside the kernel, which
+    /// a client gives or a CAT engine answers to a last report, a version whose
+    /// processing ends, or the annulment of an item whose answer the kernel
+    /// could not read.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(super) enum ResultStatus(
         "a status of a result",
-        "Whether a result awaits what only a client can give: a score from outside the kernel, or a version whose processing ends."
+        "Whether a result awaits anything: a score from outside the kernel, which a client gives or a CAT engine answers to a last report, a version whose processing ends, or the annulment of an item whose answer the kernel could not read."
     ) {
         /// An item, or the test, awaits the score of an outcome it declares
         /// externally scored, or its processing stopped, or an outcome of the
@@ -208,16 +208,11 @@ enum RevisionChange {
         /// The scores, in the order supplied.
         scores: Vec<OutcomeScore>,
     },
-    /// The item versions the item sessions were re-evaluated against, and the
-    /// version of the test whose scoring the test was: neither, where a
-    /// rescoring annulled an item, which `annulled_items` says.
+    /// The versions that rescorings put in place, of items and of the test.
+    /// An annulment puts none in place: `annulled_items` says it.
     Rescoring {
-        /// Each item and the version it was re-evaluated against.
-        replacements: Vec<ItemVersion>,
-        /// The version of the test; absent where its scoring stayed.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        #[schema(nullable = false, minimum = 1)]
-        test_version: Option<i32>,
+        /// Each rescoring that put a version in place, in the order accepted.
+        rescorings: Vec<RescoringTakenIn>,
     },
     /// The outcomes that the CAT engine of an adaptive section answered to the
     /// last report of it.
@@ -226,6 +221,34 @@ enum RevisionChange {
         #[schema(value_type = String)]
         section: Identifier,
     },
+}
+
+/// A rescoring that a revision of a result took in, with the versions that it
+/// put in place: none of an item that the candidate was not given or that it
+/// left out, nor one taken back by another before the revision.
+#[derive(Debug, Serialize, ToSchema)]
+struct RescoringTakenIn {
+    /// Its place among those that the delivery accepted, counted from 1.
+    #[schema(minimum = 1)]
+    number: i32,
+    /// Each item whose version it put in place, and that version.
+    replacements: Vec<ItemVersion>,
+    /// The version of the test that it put in place; absent where it put none.
+    /// The next in the list may have put another in its place.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false, minimum = 1)]
+    test_version: Option<i32>,
+}
+
+/// An item annulled in a result.
+#[derive(Debug, Serialize, ToSchema)]
+struct ItemInAnnulment {
+    /// The item.
+    item: ItemId,
+    /// The rescoring that annulled it, by its place among those that the
+    /// delivery accepted, counted from 1.
+    #[schema(minimum = 1)]
+    rescoring: i32,
 }
 
 /// The score of one outcome.
@@ -258,12 +281,15 @@ pub(crate) struct AttemptResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pnp_document: Option<String>,
-    /// Whether it awaited a score from outside the kernel as of the
-    /// revision.
+    /// Whether it awaited anything as of the revision.
     status: ResultStatus,
     /// The number of the revision, counted from 1.
     #[schema(minimum = 1)]
     revision: i32,
+    /// The entity tag of the revision, as the `ETag` of the result: scores
+    /// are supplied on it with `If-Match`.
+    #[schema(value_type = String)]
+    etag: EntityTag,
     /// Why the revision was made.
     reason: RevisionReason,
     /// What the revision changed, null for the first.
@@ -293,7 +319,8 @@ pub(crate) struct AttemptResult {
     /// item whose processing stopped awaits its scores, and where outcome
     /// processing stopped, every outcome does. One that reads an answer that
     /// the kernel could not read, or what only a CAT engine may have given
-    /// its item, is among them until the item is annulled.
+    /// its item, is among them until the item is annulled or, where its
+    /// processing counts no response, each of its external scores is given.
     #[schema(value_type = Vec<String>)]
     unsettled_outcomes: Vec<Identifier>,
     /// The test's outcomes that hold what a CAT engine set, or a scorer gave
@@ -331,7 +358,7 @@ pub(crate) struct AttemptResult {
     /// The items annulled as of the revision that the candidate was given, in
     /// order of item: they have the points of each, whatever they answered,
     /// and of one they never opened, which `items` leaves out, too.
-    annulled_items: Vec<ItemId>,
+    annulled_items: Vec<ItemInAnnulment>,
     /// When the attempt completed: at the request that ended it, or, where
     /// its time or the end of its delivery did, at that moment, however late
     /// the kernel came to it.
@@ -342,7 +369,7 @@ pub(crate) struct AttemptResult {
 impl AttemptResult {
     /// The result with the entity tag of its revision.
     pub(super) fn tagged(self) -> Tagged<Self> {
-        Tagged::new(entity_tag(self.attempt, self.revision), self)
+        Tagged::new(self.etag.clone(), self)
     }
 }
 
@@ -357,14 +384,9 @@ pub(super) enum RevisedBy {
         scores: Vec<StoredScore>,
         corrected: bool,
     },
-    /// A rescoring re-evaluated the item sessions against `items`, each an
-    /// item and the version replacing its earlier ones, and the test with the
-    /// scoring of its version `test_version`; only a change of outcomes, or
-    /// of what the result says of them, makes a revision.
-    Rescoring {
-        items: Vec<(ItemId, i32)>,
-        test_version: Option<i32>,
-    },
+    /// The item sessions and the test were re-evaluated against the versions
+    /// that `rescorings` put in place.
+    Rescoring { rescorings: Vec<StoredRescoring> },
     /// The CAT engine of the adaptive section `section` answered its last
     /// report, whose outcomes the test and its items took.
     LastReport { section: Identifier },
@@ -398,19 +420,7 @@ impl RevisedBy {
                 explanation,
                 scores,
             },
-            RevisedBy::Rescoring {
-                items,
-                test_version,
-            } => StoredChange::Rescoring {
-                test_version,
-                replacements: items
-                    .into_iter()
-                    .map(|(item, version)| StoredVersion {
-                        item: item.uuid(),
-                        version,
-                    })
-                    .collect(),
-            },
+            RevisedBy::Rescoring { rescorings } => StoredChange::Rescoring { rescorings },
             RevisedBy::LastReport { section } => StoredChange::LastReport { section },
         }
     }
@@ -427,7 +437,8 @@ pub(super) async fn insert(
     presented: &[bool],
 ) -> Result<Vec<NewEvent>, ApiError> {
     let tenant = attempt.record.tenant;
-    let recorded = recorded_of(attempt, presented)?;
+    let annulled = reevaluation::annulments(transaction, attempt).await?;
+    let recorded = recorded_of(attempt, presented, annulled)?;
     let status = recorded.status;
     let id = ResultId::generate();
     sqlx::query(
@@ -524,7 +535,8 @@ pub(super) async fn revise(
     let current = current
         .ok_or_else(|| ApiError::unusable_stored("result", "a completed attempt has no result"))?;
     let was_final = current.recorded.status == ResultStatus::Final;
-    let mut recorded = recorded_of(attempt, presented)?;
+    let annulled = reevaluation::annulments(transaction, attempt).await?;
+    let mut recorded = recorded_of(attempt, presented, annulled)?;
     let is_changed = recorded.keep_changes_from(current.recorded);
     if !matches!(change, RevisedBy::ExternalScore { .. }) && !is_changed {
         return Ok(());

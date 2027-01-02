@@ -2,10 +2,18 @@
 //! when no attempt starts, and when the kernel completes every attempt still
 //! open.
 
+use std::time::Duration;
+
 use provatia_service::outages::Outage;
 use serde::Serialize;
 use thiserror::Error;
 use time::OffsetDateTime;
+
+/// How long after its `closes_at` the admission of a suspended examination ends,
+/// which nobody resumes: a day, in which whoever moved its candidates to another
+/// has pressed nothing more. `provatia_admission_end` holds it too. Chosen, not
+/// measured.
+const HELD: Duration = Duration::from_hours(24);
 
 /// The times of an examination: from `opens_at` an access code is
 /// accepted, after `closes_at` no attempt starts, and at `ends_at`, when
@@ -75,13 +83,33 @@ impl Window {
             let near = (outage.began_at..outage.moves_before()).contains(&hour);
             if near { hour + missed } else { hour }
         };
-        let closes_at = moved(self.closes_at);
         let ends_at = self.ends_at.map(moved);
-        Self {
-            closes_at: ends_at.map_or(closes_at, |ends_at| closes_at.min(ends_at)),
-            ends_at,
-            ..self
+        Self { ends_at, ..self }.closing_by_its_end(moved(self.closes_at))
+    }
+
+    /// The window after a suspension of every attempt: it closes later as after
+    /// an outage of that length, and ends when it did, since a suspension moves
+    /// no end.
+    pub(super) fn after_suspension(self, suspension: Outage) -> Self {
+        let closes_at = self.after(suspension).closes_at;
+        self.closing_by_its_end(closes_at)
+    }
+
+    /// The window while every attempt is suspended since `suspended_at`: unless
+    /// it had closed by then, it closes [`HELD`] later.
+    pub(super) fn held_since(self, suspended_at: OffsetDateTime) -> Self {
+        if self.closes_at < suspended_at {
+            return self;
         }
+        self.closing_by_its_end(self.closes_at + HELD)
+    }
+
+    /// The window that closes at `closes_at`, or as it ends if that is earlier.
+    fn closing_by_its_end(self, closes_at: OffsetDateTime) -> Self {
+        let closes_at = self
+            .ends_at
+            .map_or(closes_at, |ends_at| closes_at.min(ends_at));
+        Self { closes_at, ..self }
     }
 
     /// When an access code is first accepted.
@@ -204,5 +232,40 @@ mod tests {
             after(OPENS_AT, (later, far), CLOSES_AT + hour),
             (hour, Some(none))
         );
+    }
+
+    /// platform/invigilation#Suspension near the time everyone stops
+    #[test]
+    fn a_suspension_moves_the_end_of_admission_alone_and_holds_it_until_then() {
+        let minute = time::Duration::MINUTE;
+        let (soon, days) = (Some(CLOSES_AT + 30 * minute), CLOSES_AT + 72 * 60 * minute);
+        for (closes_at, ends_at, began_after, held, moved) in [
+            (CLOSES_AT, None, -15, 24 * 60, 35),
+            // It closed as every attempt was suspended, and a minute before.
+            (CLOSES_AT, None, 0, 24 * 60, 35),
+            (CLOSES_AT, None, 1, 0, 0),
+            (CLOSES_AT, soon, -15, 30, 30),
+            (days, None, -15, 24 * 60, 0),
+        ] {
+            let window = Window::new(OPENS_AT, closes_at, ends_at).expect("a window");
+            let began_at = CLOSES_AT + began_after * minute;
+            let ended_at = began_at + 35 * minute;
+            for (after, by) in [
+                (window.held_since(began_at), held),
+                (
+                    window.after_suspension(Outage { began_at, ended_at }),
+                    moved,
+                ),
+            ] {
+                let expected = closes_at + by * minute;
+                assert_eq!(
+                    after,
+                    Window {
+                        closes_at: expected,
+                        ..window
+                    }
+                );
+            }
+        }
     }
 }

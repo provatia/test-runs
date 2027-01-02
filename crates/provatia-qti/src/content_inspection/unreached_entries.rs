@@ -47,7 +47,7 @@ impl LookupTable {
 
 /// Where the numbers that `entry` matches begin: its bound, and whether it
 /// leaves that out. Not a number matches none, as infinity left out does.
-fn beginning(entry: &InterpolationTableEntry) -> (f64, bool) {
+pub(super) fn beginning(entry: &InterpolationTableEntry) -> (f64, bool) {
     let bound = *entry.source_value.value();
     let includes = entry.include_boundary.as_ref();
     (

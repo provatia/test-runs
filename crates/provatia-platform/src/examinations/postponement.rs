@@ -21,7 +21,7 @@ pub(crate) async fn postpone(
 ) -> Result<usize, sqlx::Error> {
     let mut events = Vec::new();
     for met in lock_met_by(transaction, outage).await? {
-        let given = met.settings.after(outage);
+        let given = met.settings.moved(|window| window.after(outage));
         let Some(changed) = update(transaction, met.id, &given).await? else {
             continue;
         };

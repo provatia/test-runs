@@ -144,7 +144,7 @@ export const INDONESIAN: typeof ENGLISH = {
   countsAs: (value, thousands) =>
     `Dihitung sebagai ${String(value).replace(".", ",")}. Untuk ${String(thousands)}, tulis angkanya saja.`,
   typedTextDescription:
-    "Huruf besar dan kecil dianggap sama, begitu juga bentuk apostrof, dan tanda pisah boleh diketik sebagai tanda hubung. Tambahkan setiap ejaan yang Anda terima.",
+    "Huruf besar dan kecil dianggap sama, begitu juga bentuk apostrof dan jawaban yang diakhiri titik, dan tanda pisah boleh diketik sebagai tanda hubung. Tambahkan setiap ejaan yang Anda terima.",
   accepted: (number) =>
     number === 1 ? "Jawaban benar" : `Jawaban benar ${String(number)}`,
   addAccepted: "Terima jawaban lain",
@@ -480,25 +480,31 @@ export const INDONESIAN: typeof ENGLISH = {
       behind: "Jawaban: Benar, Salah",
     },
     fromSpreadsheet:
-      "Dari spreadsheet, setiap baris berisi satu soal, pilihannya, huruf jawaban yang benar, dan pembahasannya jika ada.",
+      "Dari spreadsheet, setiap baris berisi satu soal. Salin juga judul kolom di atasnya, misalnya \u201cSoal\u201d, \u201cA\u201d, \u201cB\u201d, \u201cC\u201d, dan \u201cKunci\u201d, yang menjelaskan isi setiap kolom.",
     exampleOfSeveral:
-      'Jika beberapa pilihan benar, sebutkan semuanya, misalnya "Jawaban: A, C".',
+      "Jika beberapa pilihan benar, sebutkan semuanya, misalnya \u201cJawaban: A, C\u201d.",
     exampleOfStatements:
       "Sebagai ganti baris jawabannya, tabel boleh diberi tanda centang di kolom yang benar untuk setiap pernyataan.",
     exampleOfExplanation:
       "Pembahasan boleh tidak ada, boleh sebelum jawaban, dan boleh beberapa baris. Pembahasan berakhir di nomor berikutnya, atau di baris kosong jika soalnya tidak bernomor.",
     exampleOfKeys:
-      'Kuncinya boleh juga ditulis bersama setelah semua soal, masing-masing dengan nomor soalnya, misalnya "Kunci: 1. B 2. A".',
+      "Kuncinya boleh juga ditulis bersama setelah semua soal, masing-masing dengan nomor soalnya, misalnya \u201cKunci: 1. B 2. A\u201d.",
     ownPoints: (least, most) =>
       `Di subbagian ini tiap pilihan punya poinnya sendiri, dari ${shown(least)} sampai ${shown(most)}.`,
     scoresOtherwise: (must) =>
       `Penskorannya lain dari subbagiannya: ${must}. Ubah baris jawabannya di atas, atau keluarkan soalnya`,
     exampleOfPoints:
-      'Jika setiap pilihan punya poinnya sendiri, akhiri dengan baris seperti "Jawaban: A5 B4 C3".',
+      "Jika setiap pilihan punya poinnya sendiri, akhiri dengan baris seperti \u201cJawaban: A5 B4 C3\u201d.",
     exampleOfEssay:
-      'Soal tanpa pilihan menjadi esai. Tulis contoh jawabannya sebagai ganti hurufnya, misalnya "Jawaban: Debunya mengandung oksida besi." Hanya penilai yang membacanya.',
+      "Soal tanpa pilihan menjadi esai. Tulis contoh jawabannya sebagai ganti hurufnya, misalnya \u201cJawaban: Debunya mengandung oksida besi.\u201d Hanya penilai yang membacanya.",
     points: "Poin per soal",
-    marks: { picture: "[gambar]", formula: "[rumus]", table: "[tabel]" },
+    marks: {
+      picture: "[gambar]",
+      formula: "[rumus]",
+      table: "[tabel]",
+      strike: "coret",
+      color: "warna",
+    },
     found: (count) => `${String(count)} soal ditemukan`,
     asSeen: "Seperti yang dilihat peserta.",
     numbered: (number) => `Soal ${String(number)}`,
@@ -524,6 +530,10 @@ export const INDONESIAN: typeof ENGLISH = {
       picture: "Ada gambar yang tidak ikut",
       formula: "Ada rumus yang menjadi teks biasa",
       table: "Ada tabel yang tidak ikut",
+      strike: "Ada coretan yang tidak ikut",
+      color: "Ada warna atau stabilo yang tidak ikut",
+      look: "Kata yang tebal, miring, atau bergaris bawah menjadi biasa",
+      marked: "Tidak terlihat kata mana yang ditandai setiap huruf",
     },
     losses: "Tersimpan tanpa sebagian isinya",
     lossesPurpose:
@@ -536,9 +546,19 @@ export const INDONESIAN: typeof ENGLISH = {
     unread: "Tidak terbaca sebagai soal",
     unreadOf: (count) => `${String(count)} bagian tidak terbaca`,
     unreadPurpose:
-      "Ini tidak disimpan. Soal punya teks dan 2 sampai 20 pilihan yang diawali A, B, dan seterusnya, tidak ada yang kosong atau bercentang di sampingnya, atau tabel berisi 1 sampai 20 pernyataan; esai punya contoh jawaban atau pembahasan sebagai gantinya. Kunci di akhir memakai nomor satu soal di atasnya.",
+      "Ini tidak disimpan. Soal punya teks dan 2 sampai 20 pilihan yang diawali A, B, dan seterusnya, tidak ada yang kosong atau bercentang di sampingnya, atau tabel berisi 1 sampai 20 pernyataan; esai punya contoh jawaban atau pembahasan sebagai gantinya. Jawaban ditulis di bawah soalnya, atau di akhir dengan nomor satu soal di atasnya. Di baris tabel, jawaban adalah judul kolom pilihan yang benar, misalnya B.",
+    withoutHeadings:
+      "Tidak ada satu baris judul yang menjelaskan kolom mana di tabel atau spreadsheet Anda yang berisi soal, setiap pilihan, dan kunci, jadi tidak ada soal yang terbaca. Tulis judul itu dalam satu baris di atas kolomnya, masing-masing hanya sekali, seperti di sini, lalu tempel bersama soalnya.",
+    headings: "Judul kolom",
+    headingsToCopy: "No\tSoal\tA\tB\tC\tKunci\tPembahasan",
+    copyHeadings: "Salin judul kolom",
     tooMany: (count) =>
       `Hanya ${String(count)} yang pertama dibaca sekaligus. Tempel sisanya setelah ini disimpan.`,
+    rightAnswers: (answers) =>
+      `Cocokkan jawaban yang benar dengan kunci Anda: ${answers}.`,
+    none: "belum ada",
+    notClear: "tidak jelas",
+    statements: (count) => `${String(count)} pernyataan`,
     kept: "Belum ada yang disimpan.",
     keptOf: (saved, all) =>
       `${String(saved)} dari ${String(all)} sudah disimpan.`,

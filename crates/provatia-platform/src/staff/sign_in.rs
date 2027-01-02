@@ -94,7 +94,7 @@ impl fmt::Debug for StartStaffSession {
             ("WWW-Authenticate" = String, description = "The challenge `Cookie realm=\"staff_session\"`, of the cookie an accepted sign-in sets"),
         )),
         (status = 422, description = "A member is missing or is not a string: `invalid_request`"),
-        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password, which counts as no failed sign-in: `temporarily_unavailable`; the request may be repeated"),
+        (status = 503, description = "The database was unavailable, or others leave no turn to check the password, which counts as no failed sign-in: `temporarily_unavailable`; the request may be repeated"),
     ),
 )]
 pub(crate) async fn sign_in(
@@ -273,7 +273,7 @@ impl fmt::Debug for ConfirmEnrollment {
     responses(
         (status = 204, description = "The password is set"),
         (status = 422, description = "The password has fewer than 15 characters or more than 128: `invalid_request`; or it is a commonly used password, or made of names known of the staff member: `password_too_common`"),
-        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
+        (status = 503, description = "The database was unavailable, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("sign_in_link" = [])),
 )]

@@ -48,6 +48,16 @@ pub(crate) struct Replacement {
     pub(crate) replaced: Replaced,
     /// The number of the version of the item, or of the test.
     pub(crate) version: i32,
+    /// Whether the version of the test that the same request asked for brings
+    /// it, recorded after it.
+    pub(crate) with_test: bool,
+}
+
+/// The requests that `recorded`, the rescorings of a delivery from the first,
+/// were recorded for, each with its place among those that the delivery
+/// accepted, counted from 1.
+pub(crate) fn by_request(recorded: &[Replacement]) -> impl Iterator<Item = (i32, &[Replacement])> {
+    (1..).zip(recorded.chunk_by(|made, _| made.with_test))
 }
 
 /// The rescoring a bulk job runs, as a step of the job reads it.
@@ -98,13 +108,14 @@ pub(crate) async fn record_rescoring(
     let made = || items.iter().chain([&asked]);
     let replaced = made().map(|made| made.replaced.item().map(ItemId::uuid));
     let annulled = made().map(|made| matches!(made.replaced, Replaced::Annulled(_)));
+    let with_test = made().map(|made| made.with_test);
     sqlx::query(
         "INSERT INTO delivery_replacements
            (tenant_id, delivery_id, rescoring, content_id, version, annulled, with_test, request)
          SELECT tenant_id, delivery_id, made.rescoring, coalesce(made.item_id, test_id),
-                made.version, made.annulled, made.rescoring < $6, $7
-         FROM deliveries, unnest($2::int[], $3::uuid[], $4::int[], $5::bool[])
-                AS made (rescoring, item_id, version, annulled)
+                made.version, made.annulled, made.with_test, $7
+         FROM deliveries, unnest($2::int[], $3::uuid[], $4::int[], $5::bool[], $6::bool[])
+                AS made (rescoring, item_id, version, annulled, with_test)
          WHERE delivery_id = $1",
     )
     .bind(delivery.uuid())
@@ -112,7 +123,7 @@ pub(crate) async fn record_rescoring(
     .bind(replaced.collect::<Vec<_>>())
     .bind(made().map(|made| made.version).collect::<Vec<_>>())
     .bind(annulled.collect::<Vec<_>>())
-    .bind(asked.rescoring)
+    .bind(with_test.collect::<Vec<_>>())
     .bind(request)
     .execute(&mut **transaction)
     .await?;
@@ -137,9 +148,9 @@ pub(crate) async fn list_replacements(
     delivery: DeliveryId,
     through: i32,
 ) -> Result<Vec<Replacement>, sqlx::Error> {
-    let recorded: Vec<(i32, Option<Uuid>, i32, bool)> = sqlx::query_as(
+    let recorded: Vec<(i32, Option<Uuid>, i32, bool, bool)> = sqlx::query_as(
         "SELECT recorded.rescoring, nullif(recorded.content_id, delivery.test_id), recorded.version,
-                recorded.annulled
+                recorded.annulled, recorded.with_test
          FROM delivery_replacements recorded JOIN deliveries delivery USING (tenant_id, delivery_id)
          WHERE recorded.delivery_id = $1 AND recorded.rescoring <= $2 ORDER BY recorded.rescoring",
     )
@@ -149,11 +160,14 @@ pub(crate) async fn list_replacements(
     .await?;
     Ok(recorded
         .into_iter()
-        .map(|(rescoring, item, version, annulled)| Replacement {
-            rescoring,
-            replaced: Replaced::read(item, annulled),
-            version,
-        })
+        .map(
+            |(rescoring, item, version, annulled, with_test)| Replacement {
+                rescoring,
+                replaced: Replaced::read(item, annulled),
+                version,
+                with_test,
+            },
+        )
         .collect())
 }
 

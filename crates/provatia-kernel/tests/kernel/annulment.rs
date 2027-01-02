@@ -184,18 +184,19 @@ async fn everyone_given_an_annulled_item_has_its_points() {
     end(&later).await;
     end(&open).await;
 
+    let by_the_first = json!([{ "item": item, "rescoring": 1 }]);
     for (attempt, revision, score, annulled) in [
-        (&right, 2, 5.0, json!([item])),
-        (&wrong, 2, 5.0, json!([item])),
-        (&empty, 2, 5.0, json!([item])),
-        (&never, 2, 5.0, json!([item])),
-        (&past, 1, 1.0, json!([])),
-        (&open, 1, 5.0, json!([item])),
-        (&later, 1, 5.0, json!([item])),
+        (&right, 2, 5.0, &by_the_first),
+        (&wrong, 2, 5.0, &by_the_first),
+        (&empty, 2, 5.0, &by_the_first),
+        (&never, 2, 5.0, &by_the_first),
+        (&past, 1, 1.0, &json!([])),
+        (&open, 1, 5.0, &by_the_first),
+        (&later, 1, 5.0, &by_the_first),
     ] {
         assert_eq!(
             read(attempt).await,
-            (json!(revision), float(score), annulled),
+            (json!(revision), float(score), annulled.clone()),
             "{}",
             attempt.id
         );
@@ -207,7 +208,7 @@ async fn everyone_given_an_annulled_item_has_its_points() {
         (&revised["reason"], &revised["change"]),
         (
             &json!("rescored"),
-            &json!({ "kind": "rescoring", "replacements": [] })
+            &json!({ "kind": "rescoring", "rescorings": [] })
         )
     );
 }
@@ -245,7 +246,8 @@ async fn a_version_of_an_annulled_item_takes_the_place_of_its_points() {
     assert_eq!(answers().await, [json!(false), json!(["A"]), json!(5.0)]);
 
     annulled(&attempt, &reader, &item, 2).await;
-    assert_eq!(read().await, (float(5.0), json!([item])));
+    let by_the_second = json!([{ "item": item, "rescoring": 2 }]);
+    assert_eq!(read().await, (float(5.0), by_the_second));
     assert_eq!(answers().await, [Value::Null, json!(["A"]), json!(5.0)]);
     let version_2 = json!({ "item": item, "version": 2 });
     let accepted = json!([version_2, { "item": item, "annulled": true }]);
@@ -259,7 +261,8 @@ async fn a_version_of_an_annulled_item_takes_the_place_of_its_points() {
     rescored(&reader, 3).await;
     assert_eq!(read().await, (float(0.0), json!([])));
     let revised = result(&reader, &attempt).await;
-    assert_eq!(revised["change"]["replacements"], json!([version_2]));
+    let taken_in = json!([{ "number": 3, "replacements": [version_2] }]);
+    assert_eq!(revised["change"]["rescorings"], taken_in);
 }
 
 /// The version 2 prints another number than the candidate was shown, so that it
@@ -296,11 +299,12 @@ async fn an_annulled_item_has_its_points_where_a_version_cannot_score_it() {
     assert_eq!(read().await, json!([float(0.0), left_out, []]));
 
     annulled(&attempt, &reader, &item, 2).await;
-    assert_eq!(read().await, json!([float(1.0), null, [item]]));
+    let by_the_second = json!([{ "item": item, "rescoring": 2 }]);
+    assert_eq!(read().await, json!([float(1.0), null, by_the_second]));
 
     rescore_accepted(&attempt, &item, version).await;
     rescored(&reader, 3).await;
-    assert_eq!(read().await, json!([float(1.0), left_out, [item]]));
+    assert_eq!(read().await, json!([float(1.0), left_out, by_the_second]));
 }
 
 /// kernel/results#Item whose answer could not be read

@@ -8,6 +8,7 @@ mod feedback;
 mod item_control;
 mod item_ref;
 mod item_variable;
+mod resting;
 mod scoring;
 mod section;
 mod walk;

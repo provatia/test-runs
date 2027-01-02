@@ -189,8 +189,16 @@ async fn a_settled_response_awaits_adjudication_once_a_changed_mark_differs() {
     assert_eq!(late["released"].as_array().map(Vec::len), Some(1), "{late}");
 }
 
+/// The marks that `marker` may change, as they list them.
+async fn own_marks(published: &Published, marker: &str) -> Vec<Value> {
+    let path = format!("/v1/examinations/{}/own-marks", published.examination);
+    let listed = published.instance.read(&path, marker).await;
+    listed["data"].as_array().expect("the marks").clone()
+}
+
 /// platform/marking#Response taken for adjudication
 /// platform/marking#Mark of the third marker read again
+/// platform/marking#Marks that stand
 #[tokio::test]
 async fn two_marks_stand_once_a_third_marker_is_shown_them_who_changes_their_own() {
     let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
@@ -204,7 +212,9 @@ async fn two_marks_stand_once_a_third_marker_is_shown_them_who_changes_their_own
     let five = json!({ "SCORE": 5 });
     let ask = || published.change_mark_tagged(&first, &response, tag.as_deref(), &five);
 
+    let before = own_marks(&published, &first).await.len();
     let taken: Value = take_adjudication(&published, &third).await.json();
+    let listed = own_marks(&published, &first).await;
     let while_taken = ask().await;
     let read = published.instance.get(&path, &first).await;
     let returned = published
@@ -223,6 +233,7 @@ async fn two_marks_stand_once_a_third_marker_is_shown_them_who_changes_their_own
         assert_eq!(refused.conflict(), "mark_stands");
     }
     assert_eq!(read.status(), StatusCode::NOT_FOUND);
+    assert_eq!((before, listed), (1, Vec::new()));
     assert_eq!(returned.status(), StatusCode::NO_CONTENT);
     let two = json!([{ "values": { "SCORE": 2.0 } }, { "values": { "SCORE": 5.0 } }]);
     assert_eq!(taken["marks"], two);
@@ -236,6 +247,7 @@ async fn two_marks_stand_once_a_third_marker_is_shown_them_who_changes_their_own
 }
 
 /// platform/marking#Result released
+/// platform/marking#Marks that stand
 #[tokio::test]
 async fn a_mark_stands_once_its_result_is_released_or_its_score_corrected() {
     let (published, ani) = marked_by_one(2).await;
@@ -272,6 +284,7 @@ async fn a_mark_stands_once_its_result_is_released_or_its_score_corrected() {
 
     correct(&corrected.0).await;
     let of_corrected = ask(corrected).await;
+    let once_corrected = own_marks(&published, &ani).await;
     assert_eq!(published.close().await.status(), StatusCode::OK);
     let release = published.release(&dewi, None).await;
     assert_eq!(release.status(), StatusCode::OK, "{}", release.text());
@@ -283,12 +296,12 @@ async fn a_mark_stands_once_its_result_is_released_or_its_score_corrected() {
     assert_eq!(of_corrected.conflict(), "mark_stands");
     assert_eq!(of_released.conflict(), "mark_stands");
     assert_eq!(read.status(), StatusCode::NOT_FOUND);
-    let path = format!(
-        "/v1/examinations/{}/marking-progress",
-        published.examination
-    );
-    let progress = published.instance.read(&path, &ani).await;
-    assert!(progress.get("last_mark").is_none(), "{progress}");
+    let responses: Vec<&Value> = once_corrected
+        .iter()
+        .map(|mark| &mark["response"])
+        .collect();
+    assert_eq!(responses, [released.0.as_str()]);
+    assert_eq!(own_marks(&published, &ani).await, Vec::<Value>::new());
 }
 
 /// Of three results one is left out of the release, as one under
@@ -400,6 +413,7 @@ async fn a_change_sent_twice_is_made_once_and_one_made_on_an_older_mark_is_refus
 }
 
 /// platform/marking#Marks of an evening
+/// platform/marking#Own marks of an examination
 #[tokio::test]
 async fn a_marker_is_led_from_each_mark_to_the_one_they_gave_before_it() {
     let (published, ani) = marked_by_one(7).await;
@@ -411,10 +425,6 @@ async fn a_marker_is_led_from_each_mark_to_the_one_they_gave_before_it() {
         given.push(marked(&published, &ani, score).await);
         marked(&published, &budi, 1).await;
     }
-    let progress = format!(
-        "/v1/examinations/{}/marking-progress",
-        published.examination
-    );
     let read = async |path: &str| published.instance.read(path, &ani).await;
     // The scores named one after another, from the last mark that `shown`
     // names, each by the response it leads to.
@@ -432,19 +442,32 @@ async fn a_marker_is_led_from_each_mark_to_the_one_they_gave_before_it() {
 
     let taken: Value = published.take(&ani).await.json();
     let named = walk(taken).await;
-    let from_the_progress = walk(read(&progress).await).await;
+    let listed = own_marks(&published, &ani).await;
     change(&published, &ani, &given[0], 2).await;
-    let changed = walk(read(&progress).await).await;
+    let changed = own_marks(&published, &ani).await;
+    let path = format!("/v1/examinations/{}/own-marks", published.examination);
+    let first = read(&format!("{path}?limit=2")).await;
+    let cursor = first["next_cursor"].as_str().expect("another page");
+    let second = read(&format!("{path}?limit=2&cursor={cursor}")).await;
 
-    let of = |place: usize, score: f64| {
+    let of = |place: usize, score: f64, marked_at: &Value| {
         json!({
             "response": given[place], "item": "ESSAY", "number": 3,
-            "title": "Red planet, essay", "values": { "SCORE": score },
+            "title": "Red planet, essay", "values": { "SCORE": score }, "marked_at": marked_at,
         })
     };
-    assert_eq!(named, [of(2, 4.0), of(1, 3.0), of(0, 5.0)]);
-    assert_eq!(from_the_progress, named);
-    assert_eq!(changed, [of(0, 2.0), of(2, 4.0), of(1, 3.0)]);
+    let [four, three, five] = &named[..] else {
+        panic!("{named:?}");
+    };
+    assert_eq!(*four, of(2, 4.0, &four["marked_at"]));
+    assert_eq!(*three, of(1, 3.0, &three["marked_at"]));
+    assert_eq!(*five, of(0, 5.0, &five["marked_at"]));
+    assert_eq!(listed, named);
+    let own = read(&format!("/v1/responses/{}", given[0])).await["own_mark"].clone();
+    let two = of(0, 2.0, &own["marked_at"]);
+    assert_eq!(changed, [two.clone(), four.clone(), three.clone()]);
+    assert_eq!(first["data"], json!([two, four]));
+    assert_eq!(second, json!({ "data": [three] }));
 }
 
 /// platform/marking#Mark that a colleague's differs from
@@ -796,11 +819,9 @@ async fn a_result_awaits_marking_for_every_reader_once_a_changed_mark_differs() 
     assert_eq!(releasable["not_final"], 2, "{releasable}");
     // None is due while it waits for the mark, and the last counts no more.
     let waiting = published.instance.read(&examination, &dewi).await;
-    assert_eq!(
-        waiting["cohort_scoring"],
-        json!({ "computing": false }),
-        "{waiting}"
-    );
+    let scoring = &waiting["cohort_scoring"];
+    assert_eq!(scoring["computing"], false, "{scoring}");
+    assert_eq!(scoring.get("last_computation"), None, "{scoring}");
 
     // The kernel holds the 4 of before, and makes no revision of it.
     take_adjudication(&published, &markers[2]).await;

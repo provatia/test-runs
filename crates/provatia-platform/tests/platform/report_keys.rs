@@ -1,6 +1,6 @@
 //! The report key that signs an organisation's reports, chosen among those
-//! it holds, one revoked while a report is being issued, and the audit
-//! records of a rotation and a revocation.
+//! it holds, those it publishes, one revoked while a report is being issued,
+//! and the audit records of a rotation and a revocation.
 
 use provatia_platform::database::organization_transaction;
 use provatia_platform::id::EntryId;
@@ -8,10 +8,12 @@ use provatia_platform::score_reports::{self, keys};
 use provatia_service::sealing::SealingKey;
 use provatia_service::sealing::SealingKeys;
 use provatia_service_testing::database_now;
+use reqwest::Method;
+use serde_json::Value;
 use time::Duration;
 use uuid::Uuid;
 
-use crate::instance::{sealing_key, wait_for_locks};
+use crate::instance::{SendChecked, sealing_key, wait_for_locks};
 use crate::support::{KERNEL, audit_trail, published_entries, transaction_of_the_organization};
 
 /// A report issued under the earlier key by an instance whose clock is
@@ -192,6 +194,35 @@ async fn the_newest_key_that_opens_signs_when_the_last_does_not() {
         .expect("a key signs");
 
     assert_eq!(signing.id, stored[1]);
+}
+
+/// platform/score-reports#Key whose reports are erased
+#[tokio::test]
+async fn an_earlier_key_stays_published_while_no_report_it_signed_is_held() {
+    let (instance, organization, _, _) = published_entries(KERNEL, 1).await;
+    let now = database_now(&instance.database.pool).await;
+    let (mut transaction, _) = transaction_of_the_organization(&instance).await;
+    let mut stored = Vec::new();
+    for days in [2, 1] {
+        let created_at = now - Duration::days(days);
+        let key = keys::insert(&mut transaction, &sealing_key(), organization, created_at)
+            .await
+            .expect("a report key");
+        stored.push(key.id.to_string());
+    }
+    transaction.commit().await.expect("the keys are stored");
+
+    let published: Value = instance
+        .request(Method::GET, &format!("/v1/report-keys/{organization}"))
+        .send_checked()
+        .await
+        .json();
+
+    let kids: Vec<&Value> = (published["keys"].as_array().expect("the keys").iter())
+        .map(|key| &key["kid"])
+        .collect();
+    assert_eq!(kids, [stored[1].as_str(), stored[0].as_str()]);
+    assert_eq!(published["organization_name"], "Northfield");
 }
 
 /// platform/audit#Report key replaced after a leak

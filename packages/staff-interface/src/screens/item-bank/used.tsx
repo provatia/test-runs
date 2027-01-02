@@ -4,11 +4,14 @@
  * with until it is given another, a test the version it was assembled with
  * until it is changed itself, and what a test holds through a question set
  * waits for the set (`specs/platform/staff-interface/questions` "What a
- * correction reaches" and "Change of what holds a question").
+ * correction reaches" and "Change of what holds a question"). A changed test
+ * names the examinations that go on with an earlier version of it
+ * (`specs/platform/staff-interface/tests` "Examinations that keep an earlier
+ * version of a test").
  */
 import type {
   Content,
-  ExaminationOfQuestion,
+  ExaminationOfContent,
   ReferringContent,
   Scope,
 } from "@provatia/platform-client";
@@ -45,7 +48,7 @@ function sentences(texts: readonly (string | undefined)[]): string {
 
 /** What decides whether to rescore an examination, and how soon. */
 function standing(
-  { state, opens_at: opens, started, released }: ExaminationOfQuestion,
+  { state, opens_at: opens, started, released }: ExaminationOfContent,
   words: ItemBankStrings["used"],
   language: Language,
 ): readonly string[] {
@@ -64,9 +67,10 @@ function standing(
 }
 
 /**
- * The examinations that hold the question `content`, each with the version
- * that scores it and, where that is an earlier one, the way to giving it the
- * latest.
+ * The examinations that hold the question or the passage `content`, each with
+ * the version that scores it, or that whoever begins next reads, and, where
+ * that is an earlier one, the way to giving it the latest. Nobody begins a
+ * closed one, which keeps its passage.
  */
 function Examinations({
   content,
@@ -77,27 +81,38 @@ function Examinations({
 }): ReactNode {
   const { used: words } = itemBankStrings.useStrings();
   const language = useLanguage();
-  const pages = usePages<ExaminationOfQuestion>(
+  const pages = usePages<ExaminationOfContent>(
     `/v1/content/${content.id}/examinations`,
   );
   const reading = useOperation({ isOfRows: true });
   const mayRescore = scopes.includes("results:write");
   const isShown = scopes.includes("examinations:read");
   const rows = pages.rows ?? [];
-  const isCorrected = rows.some(({ versions }) => isEarlier(versions, content));
-  const givesPoints = ({ started, annulled }: ExaminationOfQuestion) =>
-    mayRescore && started > 0 && !annulled;
+  const isPassage = content.kind === "stimulus";
+  const waits = ({ versions, state }: ExaminationOfContent) =>
+    isEarlier(versions, content) && !(isPassage && state === "closed");
+  const isCorrected = rows.some(waits);
+  const givesPoints = ({ started, annulled }: ExaminationOfContent) =>
+    mayRescore && !isPassage && started > 0 && !annulled;
   if (pages.rows?.length === 0 && !pages.hasOthers) {
     return null;
   }
-  const heading = isCorrected ? words.useCorrected : words.examinationsOf;
+  const heading = isPassage
+    ? isCorrected
+      ? words.usePassage
+      : words.examinationsOfPassage
+    : isCorrected
+      ? words.useCorrected
+      : words.examinationsOf;
   return (
     <section className="staff-section">
       <h2>{heading}</h2>
       {isCorrected ? (
         <p>
           {[
-            words.reachesExaminations(content.version),
+            isPassage
+              ? words.reachesWhoBegins(content.version)
+              : words.reachesExaminations(content.version),
             ...(mayRescore ? [] : [words.byAdministrator]),
             ...(rows.some(givesPoints) ? [words.withoutRightAnswer] : []),
           ].join(" ")}
@@ -113,9 +128,11 @@ function Examinations({
       >
         {(examination) => {
           const { id, title, versions, started, annulled } = examination;
-          const isLatest = !isEarlier(versions, content);
+          const isLatest = !waits(examination);
           const correction =
-            started === 0 ? words.useVersion(content.version) : words.rescore;
+            isPassage || started === 0
+              ? words.useVersion(content.version)
+              : words.rescore;
           return (
             <Row
               title={
@@ -162,6 +179,71 @@ function Examinations({
   );
 }
 
+/** The published examinations that go on with an earlier version of `test`. */
+export function KeptEarlier({
+  test,
+  scopes,
+}: {
+  readonly test: Content;
+  readonly scopes: readonly Scope[];
+}): ReactNode {
+  const { used: words } = itemBankStrings.useStrings();
+  const language = useLanguage();
+  const pages = usePages<ExaminationOfContent>(
+    test.version === 1 ? undefined : `/v1/content/${test.id}/examinations`,
+  );
+  const rows = pages.rows?.filter(
+    ({ state, versions }) => state === "published" && isEarlier(versions, test),
+  );
+  if (rows === undefined || (rows.length === 0 && !pages.hasOthers)) {
+    return null;
+  }
+  const isShown = scopes.includes("examinations:read");
+  return (
+    <section className="staff-section">
+      <h2>{words.keptEarlier}</h2>
+      <p>{words.keptAsPublished}</p>
+      <Listing
+        label={words.keptEarlier}
+        pages={{ ...pages, rows }}
+        rowKey={({ id }) => id}
+        emptyText={words.noneOnPage}
+      >
+        {(examination) => {
+          const { id, title, versions } = examination;
+          return (
+            <Row
+              title={
+                isShown ? (
+                  <Link to={`/examinations/${id}`}>{title}</Link>
+                ) : (
+                  title
+                )
+              }
+              actions={
+                scopes.includes("examinations:write") ? (
+                  <ActionLink
+                    to={`/examinations/new?like=${id}`}
+                    variant="text"
+                    label={words.of(words.makeLike, title)}
+                  >
+                    {words.makeLike}
+                  </ActionLink>
+                ) : undefined
+              }
+            >
+              {sentences([
+                words.keeps(versions.join(", ")),
+                ...standing(examination, words, language),
+              ])}
+            </Row>
+          );
+        }}
+      </Listing>
+    </section>
+  );
+}
+
 /** What holds `content`, each with the version it holds. */
 export function WhereUsed({
   content,
@@ -194,7 +276,9 @@ export function WhereUsed({
       : words.heading;
   return (
     <>
-      {isQuestion ? <Examinations content={content} scopes={scopes} /> : null}
+      {isQuestion || isPassage ? (
+        <Examinations content={content} scopes={scopes} />
+      ) : null}
       <section className="staff-section">
         <h2>{heading}</h2>
         {isCorrected ? (

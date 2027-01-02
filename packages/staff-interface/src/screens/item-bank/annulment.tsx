@@ -6,7 +6,7 @@
  */
 import type {
   AnnulmentOfQuestion,
-  ExaminationOfQuestion,
+  ExaminationOfContent,
   RescoredExamination,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
@@ -21,13 +21,14 @@ import { useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { ActionLink } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
+import { LackingResult } from "../lacking-result.tsx";
 
 /** The lines the reason starts with. */
 const REASON_LINES = 2;
 
 /** The examination, and what the dialog of its annulment is closed with. */
 interface Asked {
-  readonly examination: ExaminationOfQuestion;
+  readonly examination: ExaminationOfContent;
   readonly onClose: () => void;
 }
 
@@ -96,6 +97,7 @@ function Asking({
           onChange={setReason}
           {...errorAt(annulling.refusal, words.rules, "/reason")}
         />
+        <LackingResult examination={id} refusal={annulling.refusal} />
         <div className="provatia-dialog-actions">
           <Button type="submit" variant="primary">
             {words.give(candidates, maximum)}
@@ -145,7 +147,7 @@ export function AnnulmentButton({
 }: {
   /** The identifier of the question. */
   readonly question: string;
-  readonly examination: ExaminationOfQuestion;
+  readonly examination: ExaminationOfContent;
   /** Whether its latest version scores the examination. */
   readonly isLatest: boolean;
   readonly reading: Operation;

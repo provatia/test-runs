@@ -31,11 +31,14 @@ const NOT_KNOWN: Answers = [];
 /** The dialog that gives `onUse` what takes the place of `held`. */
 export function ReplacementPicker({
   held,
+  restored,
   taken,
   onUse,
   onCancel,
 }: {
   readonly held: PlacedQuestion;
+  /** The earlier version that its latest is again, if it is one. */
+  readonly restored: number | undefined;
   /** The identifiers of the questions the test holds already. */
   readonly taken: ReadonlySet<string>;
   readonly onUse: (taking: Replacement) => void;
@@ -123,6 +126,9 @@ export function ReplacementPicker({
           {latest === undefined || latest.version <= held.version ? null : (
             <Notice>
               <p>{words.hasLater(latest.version, held.version)}</p>
+              {restored === undefined ? null : (
+                <p>{words.isAgain(latest.version, restored)}</p>
+              )}
               {faultOf(latest) === undefined ? (
                 button(
                   latest,

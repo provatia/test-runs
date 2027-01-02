@@ -24,7 +24,9 @@ const FEEDBACK = "qti-feedback-block, qti-feedback-inline";
  * A status says that the answer was checked, until it changes, or that the one
  * before it was, where the candidate changed it meanwhile, and has a
  * screen reader hear the feedback in the question after each submission the
- * host counts: all of it after a check, and what a hint brought after a hint.
+ * host counts: all of it after a check, and what a hint brought after a hint,
+ * and, once the item takes no more answers, that the answer is final. Where a
+ * pause of the test came before a submission, it says that nothing came of it.
  * Modal feedback is told by its dialog. An item without a question to check has
  * the status alone. An answer that was checked is not checked again before it
  * changes, which would use up a try for the same feedback, but in an adaptive
@@ -54,8 +56,8 @@ export class ProvatiaSubmission extends LaterElement {
     shows: { attribute: false },
     left: { attribute: false },
     isClosed: { attribute: false },
-    isChecked: { attribute: false },
-    isCheckedBefore: { attribute: false },
+    checked: { attribute: false },
+    isOvertaken: { attribute: false },
     busy: { attribute: false },
   };
 
@@ -108,11 +110,15 @@ export class ProvatiaSubmission extends LaterElement {
   /** Whether the item takes no more answers. */
   declare isClosed: boolean;
 
-  /** Whether the answer that stands is the one last checked. */
-  declare isChecked: boolean;
+  /**
+   * Which answer was checked last, where the candidate has not changed it since
+   * the check was told: the one that stands, or the one they had before they
+   * changed it while it was checked.
+   */
+  declare checked: "standing" | "former" | undefined;
 
-  /** Whether the last check was of the answer before the one that stands. */
-  declare isCheckedBefore: boolean;
+  /** Whether a pause of the test came before the submission asked for last. */
+  declare isOvertaken: boolean;
 
   /** Whether no check can be asked for now, as while one is under way. */
   declare busy: boolean;
@@ -121,10 +127,18 @@ export class ProvatiaSubmission extends LaterElement {
   #known: ReadonlySet<string> = new Set();
   /** The feedback that the last submission brought, in words. */
   #told = "";
+  /** Whether those words are on their way. */
+  #isTelling = false;
   /** Whether the item is adaptive, as of the last submission told of. */
   #isAdaptive = false;
   /** The language that the item states, if any. */
   #language: string | undefined;
+  /** Whether the control asked for the submission under way. */
+  #isChecking = false;
+  /** What is told of the submission that a pause came before. */
+  #overtaken: "notChecked" | "notDone" = "notDone";
+  /** Whether the item was closed while it was shown. */
+  #isClosedHere = false;
 
   constructor() {
     super();
@@ -134,15 +148,24 @@ export class ProvatiaSubmission extends LaterElement {
     this.shows = false;
     this.left = undefined;
     this.isClosed = false;
-    this.isChecked = false;
-    this.isCheckedBefore = false;
+    this.checked = undefined;
+    this.isOvertaken = false;
     this.busy = false;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    const isOfCheck = this.isChecked || this.isCheckedBefore;
-    const isNews = changed.has("isChecked") || changed.has("isCheckedBefore");
-    if (isNews && !isOfCheck) {
+    const isOfCheck = this.checked !== undefined;
+    const isNews = changed.has("checked");
+    if (changed.has("isClosed")) {
+      this.#isClosedHere = this.hasUpdated && this.isClosed;
+    }
+    if (changed.has("isOvertaken") && this.isOvertaken) {
+      this.#overtaken = this.#isChecking ? "notChecked" : "notDone";
+    }
+    if (!this.busy) {
+      this.#isChecking = false;
+    }
+    if ((isNews && !isOfCheck) || this.isOvertaken) {
       // Left in place, it would be heard once more.
       this.#told = "";
     }
@@ -179,11 +202,13 @@ export class ProvatiaSubmission extends LaterElement {
       (one) => !feedback.some((other) => other !== one && other.contains(one)),
     );
     if (outermost.length > 0) {
+      this.#isTelling = true;
       const wordsOf = await import("../interactions/formula-names.js").then(
         ({ saidOf }) => saidOf,
         () => (one: Element) => textAlternativeOf(one),
       );
       this.#told = outermost.map((one) => wordsOf(one, this)).join(" ");
+      this.#isTelling = false;
       this.requestUpdate();
     }
   }
@@ -191,7 +216,9 @@ export class ProvatiaSubmission extends LaterElement {
   /** Whether a press of the control has the answer checked. */
   get #isOffered(): boolean {
     return (
-      !this.busy && !this.isClosed && (!this.isChecked || this.#isAdaptive)
+      !this.busy &&
+      !this.isClosed &&
+      (this.checked !== "standing" || this.#isAdaptive)
     );
   }
 
@@ -199,6 +226,7 @@ export class ProvatiaSubmission extends LaterElement {
     // Safari gives the focus to no button that is clicked.
     button.focus();
     if (this.#isOffered) {
+      this.#isChecking = true;
       this.dispatchEvent(new SubmitItemEvent());
       ignoreSecondPress();
     }
@@ -218,7 +246,7 @@ export class ProvatiaSubmission extends LaterElement {
         ? strings.final
         : !this.shows
           ? undefined
-          : this.isChecked && !this.#isAdaptive
+          : this.checked === "standing" && !this.#isAdaptive
             ? left === 1
               ? strings.lastAgain
               : strings.again(left)
@@ -245,15 +273,24 @@ export class ProvatiaSubmission extends LaterElement {
       ${says === undefined ? nothing : html`<p id="left">${says}</p>`}
       <p role="status">
         ${
-          this.isChecked
-            ? strings.checked
-            : this.isCheckedBefore
-              ? strings.checkedBefore
-              : nothing
+          this.isOvertaken
+            ? strings[this.#overtaken]
+            : this.checked === "standing"
+              ? strings.checked
+              : this.checked === "former"
+                ? strings.checkedBefore
+                : nothing
         }
         <span class="told">
           <span lang=${this.#language ?? nothing}>${this.#told}</span>
-          ${this.isChecked || this.isCheckedBefore ? says : nothing}
+          ${
+            // With the feedback, as the status is read whole at each change.
+            !this.#isTelling &&
+            !this.isOvertaken &&
+            (this.checked !== undefined || this.#isClosedHere)
+              ? says
+              : nothing
+          }
         </span>
       </p>
     </div>`;

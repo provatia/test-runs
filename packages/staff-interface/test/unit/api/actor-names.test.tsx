@@ -125,6 +125,7 @@ test("two former staff members are told apart by the end of their identifiers", 
     .toBe("Former staff member d6gtFormer staff member 98xj");
 });
 
+/** platform/staff-interface/settings#Result read by someone with the results role alone */
 test("a staff member who is no administrator is named themselves, and another a colleague, with no request", () => {
   const requests = answerRequests(() => ({ data: [] }));
   function Own(): ReactNode {
@@ -136,7 +137,7 @@ test("a staff member who is no administrator is named themselves, and another a 
     ));
   }
   const { host } = showScreen(
-    <MeContext value={{ ...administrator("stf_1"), roles: ["invigilator"] }}>
+    <MeContext value={{ ...administrator("stf_1"), roles: ["results"] }}>
       <Own />
     </MeContext>,
   );

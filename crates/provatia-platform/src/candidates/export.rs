@@ -25,8 +25,9 @@ use crate::api::kernel;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::archive::archive;
+use crate::cohort_scoring::scales::{self, CohortScale};
 use crate::examinations::entries::endpoints::EntryView;
-use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
+use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState, Hold};
 use crate::examinations::{self, CandidatesRead, Examination, ExaminationQuery, ExaminationState};
 use crate::id::{AttemptId, CandidateRecordId, EntryId, ExaminationId};
 use crate::invigilation::entry_record::{self, EntryRecord};
@@ -70,13 +71,20 @@ struct Entered {
     /// Whether the rank, the reports, and the attempts are left out, since
     /// the candidate is still to be given their results.
     awaiting_release: bool,
+    /// Who holds its results back, or did until their release, if anyone, and
+    /// why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hold: Option<Hold>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rank: Option<Placed>,
     /// The rank before the last rescoring, where that changed it.
     #[serde(skip_serializing_if = "Option::is_none")]
     rank_before_rescoring: Option<i32>,
+    /// The scales on which the cohort scores counted since the first release.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    cohort_scales: Vec<CohortScale>,
     score_reports: Vec<ListedReport>,
-    /// The result of each completed attempt.
+    /// The result of each completed attempt that the kernel holds.
     attempts: Vec<ResultOfOneAttempt>,
 }
 
@@ -101,13 +109,14 @@ fn awaits_release(entry: &Entry, attempts: &[AdmittedAttempt], examination: &Exa
     description = "A ZIP archive for the candidate who asks for a copy of their data. Its `candidate.json` holds the \
                    candidate record, the groups it is in, its audit records, and of each entry, with the title of its \
                    examination, the entry, its record, its rank, the one before the last rescoring where that changed \
-                   it, its score reports, and the result of each completed attempt, without the right answers. \
-                   Beside it stand `photo.jpg`, when the record holds a photo, and each file the candidate uploaded, \
-                   named by its attempt and its identifier, with the extension of the name they gave it when that is \
-                   of at most 10 ASCII letters and digits. The results of an entry are left out, and \
-                   `awaiting_release` is `true`, until they are released, or until the close where none will be: of a \
-                   withdrawn entry, of one with no attempt whose result was not cancelled, and in an examination \
-                   whose candidates read nothing. The export is recorded in the audit trail.",
+                   it, the scales of its cohort scores since the first release, its score reports, and the result of \
+                   each completed attempt, without the right answers. Beside it stand `photo.jpg`, when the record \
+                   holds a photo, and each file uploaded in one of those attempts, named by its attempt and its \
+                   identifier, with the extension of the name the candidate gave it when that is of at most 10 ASCII \
+                   letters and digits. The results of an entry are left out, and `awaiting_release` is `true`, until \
+                   they are released, or until the close where none will be: of a withdrawn entry, of one with no \
+                   attempt whose result was not cancelled, and in an examination whose candidates read nothing. The \
+                   export is recorded in the audit trail.",
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     responses(
         (status = 200, description = "The archive", body = Vec<u8>, content_type = "application/zip"),
@@ -158,6 +167,12 @@ pub(crate) async fn export(
             .into_iter()
             .map(|examination| (examination.id, examination))
             .collect();
+    let mut cohort_scales = HashMap::new();
+    for examination in examinations.values() {
+        let scores = &examination.settings.cohort_scores;
+        let of_it = scales::list(&mut transaction, examination.id, scores).await?;
+        cohort_scales.insert(examination.id, of_it);
+    }
     let client = Arc::new(kernel::client_in(&state, &mut transaction, organization).await?);
     transaction.commit().await?;
 
@@ -169,6 +184,7 @@ pub(crate) async fn export(
         let given = Given {
             attempts: admitted.remove(&entry.id).unwrap_or_default(),
             rank_before_rescoring: ranks_before.get(&entry.id).copied(),
+            cohort_scales: cohort_scales.remove(&examination.id).unwrap_or_default(),
             reports: reports.remove(&entry.id).unwrap_or_default(),
         };
         entered.push(read_entry(&state, authenticated, entry, examination, given).await?);
@@ -211,6 +227,7 @@ pub(crate) async fn export(
 struct Given {
     attempts: Vec<AdmittedAttempt>,
     rank_before_rescoring: Option<i32>,
+    cohort_scales: Vec<CohortScale>,
     reports: Vec<ListedReport>,
 }
 
@@ -229,11 +246,13 @@ async fn read_entry(
     let mut read = Entered {
         examination: examination.id,
         title: examination.settings.title.into(),
+        hold: entry.hold.0.clone(),
         entry: EntryView::new(entry, None),
         record,
         awaiting_release,
         rank: None,
         rank_before_rescoring: None,
+        cohort_scales: Vec::new(),
         score_reports: Vec::new(),
         attempts: Vec::new(),
     };
@@ -242,6 +261,7 @@ async fn read_entry(
     }
     read.score_reports = given.reports;
     read.rank_before_rescoring = given.rank_before_rescoring;
+    read.cohort_scales = given.cohort_scales;
     for attempt in given.attempts.iter().filter(|attempt| attempt.completed) {
         let id: AttemptId = attempt.id.as_str().parse().map_err(|_| {
             ApiError::internal(
@@ -250,7 +270,10 @@ async fn read_entry(
             )
         })?;
         let reading = results::get(State(state.clone()), authenticated, PathId(id));
-        let result = Box::pin(reading).await?.into_view();
+        let result = match Box::pin(reading).await {
+            Err(gone) if gone.is_not_found() => continue,
+            read => read?.into_view(),
+        };
         read.attempts.push(result.without_right_answers());
     }
     read.rank = read

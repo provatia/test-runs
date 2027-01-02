@@ -53,6 +53,7 @@ impl ApiError {
                 detail: detail.into(),
                 errors: Vec::new(),
                 referenced_by: None,
+                identifiers_in_use: None,
                 opens_at: None,
                 examination_title: None,
                 room: None,
@@ -64,11 +65,38 @@ impl ApiError {
         }
     }
 
+    /// Whether what the request names is not there.
+    pub(crate) fn is_not_found(&self) -> bool {
+        self.problem.code == Code::NotFound
+    }
+
     /// The refusal of a deletion of content, with `detail`, since what
     /// `referenced_by` names references it.
     pub(crate) fn content_in_use(detail: impl Into<String>, referenced_by: ReferencedBy) -> Self {
         let mut refusal = Self::new(Code::ContentInUse, detail);
         refusal.problem.referenced_by = Some(referenced_by);
+        refusal
+    }
+
+    /// The refusal of a package, with `detail`, since content has the QTI
+    /// identifiers of the documents that `in_use` lists and differs from them.
+    pub(crate) fn identifiers_in_use(
+        detail: impl Into<String>,
+        in_use: &provatia_kernel_client::IdentifiersInUse,
+    ) -> Self {
+        let documents = in_use.documents.iter().map(|it| IdentifierInUse {
+            file: it.file.clone(),
+            qti_identifier: it.qti_identifier.clone(),
+            title: it.title.clone(),
+            content: it.content.to_string(),
+            content_title: it.content_title.clone(),
+            version: it.version,
+        });
+        let mut refusal = Self::new(Code::QtiIdentifierInUse, detail);
+        refusal.problem.identifiers_in_use = Some(IdentifiersInUse {
+            count: in_use.count,
+            documents: documents.collect(),
+        });
         refusal
     }
 
@@ -266,7 +294,7 @@ impl From<sqlx::Error> for ApiError {
             );
             Self::new(
                 Code::TemporarilyUnavailable,
-                "the database did not answer in time; the request may be repeated",
+                "the database was unavailable; the request may be repeated",
             )
         } else {
             Self::internal("database error", [("error", json!(log::chain(&error)))])
@@ -416,17 +444,28 @@ provatia_api::named_values! {
         RoomNotFinished = "room_not_finished",
         /// Fewer entries can be given another room than the request names.
         TooFewEntries = "too_few_entries",
-        /// An attempt of the entry has a result that awaits a mark or a cohort
-        /// score, or is in progress, so its results are not released; or, of a
-        /// computation of cohort scores, an attempt awaits a mark.
+        /// The entry has no result to release, since it made no attempt or its
+        /// results are cancelled, or one of its attempts is in progress, or
+        /// awaits a mark or a cohort score; or, of a computation of cohort
+        /// scores, an attempt awaits a mark.
         ResultNotFinal = "result_not_final",
+        /// Staff hold the results of the entry back: only a release that names it
+        /// takes them.
+        ResultHeld = "result_held",
         /// The examination is being rescored, or the kernel is not known to have
         /// accepted or refused a rescoring of it: no result of it counts, of which
         /// a file is asked for or a choice made.
         RescoringInProgress = "rescoring_in_progress",
-        /// A computation of the examination's cohort scores is at work: no result
-        /// of it counts, of which a file is asked for, and no other is begun.
+        /// A computation of the examination's cohort scores is at work: no
+        /// result of it counts, of which a file is asked for or a choice made,
+        /// and no other is begun.
         CohortScoringInProgress = "cohort_scoring_in_progress",
+        /// An entry that is released or holds a cohort score lacks the outcome
+        /// that one standardises, as once its score from elsewhere was taken
+        /// back, so a new scale, also that of a rescoring, would leave it out,
+        /// and move the scores of all others: it is given its score, or
+        /// withdrawn, first.
+        SourceMissing = "source_missing",
         /// The examination states no cohort scores to compute.
         NoCohortScores = "no_cohort_scores",
         /// The candidate may read no result of the entry: none is released, or
@@ -445,8 +484,9 @@ provatia_api::named_values! {
         /// No result of the entry awaits its candidate's choice: the examination
         /// offers none, or it is closed.
         ChoiceClosed = "choice_closed",
-        /// Results of the examination are released, so what its candidates read
-        /// does not change.
+        /// Results of the examination are released, so what its candidates
+        /// read, its cohort scores, and its rank do not change; or those of an
+        /// entry are, which nobody can hold back any more.
         ResultsReleased = "results_released",
         /// The examination opens later, at the problem's `opens_at`, and the
         /// entry has no open attempt.
@@ -469,8 +509,8 @@ provatia_api::named_values! {
         EntryWaiting = "entry_waiting",
         /// An attempt of the entry is open, and the operation needs none to be.
         AttemptOpen = "attempt_open",
-        /// An attempt of the entry has started, and the operation needs none to
-        /// have.
+        /// An attempt of the entry, or of the examination, has started, and the
+        /// operation needs none to have.
         AttemptStarted = "attempt_started",
         /// The candidate has begun or ended an attempt of the entry since the
         /// client read it.
@@ -506,7 +546,7 @@ provatia_api::named_values! {
         /// and `opens_at` name.
         EntryMoved = "entry_moved",
         /// The entry is withdrawn, and its access code refused until it is
-        /// reinstated.
+        /// reinstated; or it is not withdrawn again, for another reason.
         EntryWithdrawn = "entry_withdrawn",
         /// The candidate record has an entry in the examination already.
         EntryExists = "entry_exists",
@@ -588,8 +628,7 @@ provatia_api::named_values! {
         /// The examination, or its room, has more than the 10,000 score reports that
         /// one document holds.
         TooManyReports = "too_many_reports",
-        /// No entry of a published or closed examination has the access code,
-        /// or its entry is withdrawn.
+        /// No entry of a published or closed examination has the access code.
         UnknownAccessCode = "unknown_access_code",
         /// The start code given is neither the current one nor the one before.
         StartCodeWrong = "start_code_wrong",
@@ -648,8 +687,10 @@ impl Code {
             | Self::RoomNotFinished
             | Self::TooFewEntries
             | Self::ResultNotFinal
+            | Self::ResultHeld
             | Self::RescoringInProgress
             | Self::CohortScoringInProgress
+            | Self::SourceMissing
             | Self::NoCohortScores
             | Self::ResultsNotReleased
             | Self::ReportsOff
@@ -762,6 +803,11 @@ pub(crate) struct Problem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     referenced_by: Option<ReferencedBy>,
+    /// With `qti_identifier_in_use` of a package: its documents that differ
+    /// from the content that has their QTI identifiers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    identifiers_in_use: Option<IdentifiersInUse>,
     /// With `examination_not_open`: from when the access code is accepted,
     /// the hours of the entry's room, or else the examination's; with
     /// `entry_moved`, the same of the entry it was moved to.
@@ -794,10 +840,42 @@ pub(crate) struct Problem {
     #[schema(required = false, nullable = false, format = "uri")]
     configuration: Option<String>,
     /// With `result_not_final` of a computation of cohort scores: the
-    /// attempts that await a mark.
+    /// attempts that await a mark; with `source_missing`: those that lack the
+    /// outcome that one standardises.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     attempts: Vec<String>,
+}
+
+/// The documents of a package that differ from the content that has their QTI
+/// identifiers.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct IdentifiersInUse {
+    /// How many there are.
+    #[schema(minimum = 1)]
+    count: u32,
+    /// The first 100 of them: stimuli, items, sections, and tests, each kind
+    /// by path.
+    documents: Vec<IdentifierInUse>,
+}
+
+/// A document of a package, and the content that has its QTI identifier.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct IdentifierInUse {
+    /// The path of the document in the package.
+    file: String,
+    /// Its QTI identifier, with the prefix that the import gives it.
+    qti_identifier: String,
+    /// Its title.
+    title: String,
+    /// The content of its kind that has the identifier, with the prefix of
+    /// the kind.
+    content: String,
+    /// The title of the latest version of that content.
+    content_title: String,
+    /// The number of that version.
+    #[schema(minimum = 1)]
+    version: u32,
 }
 
 /// What references content a deletion would remove.

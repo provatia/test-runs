@@ -13,6 +13,7 @@ import {
   type ResponseId,
   type SavedResponses,
   type SaveId,
+  secondsOnWay,
   UnexpectedResponseError,
 } from "@provatia/kernel-client";
 
@@ -33,6 +34,7 @@ import {
   presented,
 } from "./item-on-screen.js";
 import {
+  isLastingRefusal,
   isRefusal,
   isRefusedChange,
   isRefusedRetrieval,
@@ -47,6 +49,7 @@ import {
   emptied,
   isLate,
   newest,
+  responsesOf,
   saveIdentifier,
   SaveQueue,
   type Version,
@@ -197,6 +200,7 @@ export class AttemptController {
   readonly #listeners = new Set<SnapshotListener>();
   /** Aborted by {@link AttemptController.close}. */
   readonly #closing = new AbortController();
+  readonly #countdown = new Countdown(() => this.#update());
   readonly #requests = new RepeatedRequests(
     this.#closing.signal,
     (outcome) => {
@@ -206,9 +210,8 @@ export class AttemptController {
         isTenantSuspended: outcome === "tenant_suspended",
       });
     },
-    () => this.#countdown.untilNextZero,
+    this.#countdown,
   );
-  readonly #countdown = new Countdown(() => this.#update());
   /** What the kernel has recorded of each item it has told of. */
   readonly #recorded = new Map<ItemKey, Recorded>();
   /** The files asked for, but for those refused. */
@@ -229,11 +232,20 @@ export class AttemptController {
       }
     | undefined;
   /**
-   * Whether the kernel last told of a suspension, a client's or a break, until
-   * whose end it refuses every change. The snapshot may show it for longer:
-   * until the item is retrieved.
+   * Whether the kernel last told of a suspension, a client's or a break. The
+   * snapshot may show it for longer: until the item is retrieved.
    */
   #isSuspended = false;
+  /**
+   * Whether the kernel takes no change until the suspension ends: in a break,
+   * and in a client's suspension once it has refused one. For 90 seconds after
+   * a client suspended the attempt it takes what was given before
+   * (`specs/kernel/attempts` "Changes given before a suspension"), and by its
+   * clock alone, so that it is asked.
+   */
+  #takesNoChange = false;
+  /** The version at which it last refused a change for a suspension. */
+  #refusedAt: number | undefined;
   /**
    * The version as of which the item at the candidate's position has yet to be
    * shown, if it has.
@@ -282,6 +294,7 @@ export class AttemptController {
       isTenantSuspended: false,
       timers: [],
       untilDeliveryEnd: undefined,
+      deliveryEndComesFirst: false,
       untilOpening: undefined,
       breaks: undefined,
       timeWarningMinutes: DEFAULT_WARNING_MINUTES,
@@ -379,8 +392,9 @@ export class AttemptController {
    * A response to an item shown before, as text typed until the next item
    * arrived, is sent like any other, and the kernel decides whether that item
    * still takes it; a refusal is one of the snapshot's `refusals`. One given
-   * during a break, or while a client has the attempt suspended, is held, and
-   * saved once the attempt goes on.
+   * during a break is held, and saved once the attempt goes on, and so is one
+   * given while a client has the attempt suspended, unless the kernel takes it
+   * as one given before.
    *
    * Throws an {@link ItemNotOnScreenError} for an item that has not been
    * shown, holding and sending nothing.
@@ -539,14 +553,20 @@ export class AttemptController {
    * end of its time or by another connection, the snapshot shows where it
    * stands, and no other item is passed over. Rejects with an
    * {@link UnsentResponseError} while a response to the item is held and no
-   * longer sent.
+   * longer sent, and where a client has suspended the attempt first, unless the
+   * move ends the test: it is then made as the attempt goes on.
    *
    * A move that gets no answer is sent again under its first identifier, so
    * that one whose answer was lost moves the candidate once; a response given
    * meanwhile is sent before it.
    */
   navigate(move: Move): Promise<void> {
-    const from = this.#snapshot.item?.item;
+    const view = this.#snapshot.item;
+    const from = view?.item;
+    const isRefused =
+      move.move === "next" && view?.moves.next_ends_test === true
+        ? isLastingRefusal
+        : isRefusal;
     const save = saveIdentifier();
     let isRepeated = false;
     return this.#bring(async (signal) => {
@@ -571,12 +591,12 @@ export class AttemptController {
       } catch (error) {
         this.#showBrokenConstraints(error);
         if (!OVERTAKEN.has(refusalCode(error))) {
-          isRepeated ||= !isRefusal(error);
+          isRepeated ||= !isRefused(error);
           throw error;
         }
         await this.#showPosition(signal);
       }
-    });
+    }, isRefused);
   }
 
   /**
@@ -585,7 +605,10 @@ export class AttemptController {
    * given, whose response the submission sets to true. Rejects as
    * {@link AttemptController.navigate} does, and where something else has
    * changed the item since, as another page: the snapshot then shows the item
-   * as it stands.
+   * as it stands. Rejects with the refusal `attempt_suspended`, the item not
+   * submitted, where a client suspended the attempt first; where one did
+   * before the snapshot shows what the submission brought, it waits until the
+   * attempt goes on.
    *
    * Resolves with whether the item was submitted with the responses that
    * stand, and not with those before a response given meanwhile.
@@ -621,19 +644,24 @@ export class AttemptController {
         throw error;
       }
       this.#update({ brokenConstraints: {} });
-      this.#present(await this.#client.item({ signal }));
+      await this.#showPosition(signal);
       // One given since the request was sent waits for this operation to end.
       isUpToDate &&= !this.#saves.answers.some(
         (answer) => answer.item === item && newest(answer) !== undefined,
       );
     });
+    if (this.#isSuspended) {
+      // The kernel gives what the submission brought once the attempt goes on.
+      await this.#retrieve(this.#version);
+    }
     return isUpToDate;
   }
 
   /**
-   * Ends the attempt, once the operations given before are applied. Rejects
-   * with an {@link UnsentResponseError} while a response to any item is held
-   * and no longer sent.
+   * Ends the attempt, once the operations given before are applied, and, where
+   * a client has suspended it first, as it goes on. Rejects with an
+   * {@link UnsentResponseError} while a response to any item is held and no
+   * longer sent.
    */
   end(): Promise<void> {
     return this.#repeat(async (signal) => {
@@ -649,7 +677,7 @@ export class AttemptController {
         }
         await this.#showPosition(signal);
       }
-    });
+    }, isLastingRefusal);
   }
 
   /**
@@ -829,15 +857,21 @@ export class AttemptController {
    * Runs `operation` as {@link AttemptController.#enqueue} does, and again
    * while it gets no answer. Each run waits its turn among the operations,
    * and the pauses between them do not, so that a response given meanwhile
-   * is sent.
+   * is sent. A failure that `isRefused` holds of is the last.
    */
-  #repeat(operation: (signal: AbortSignal) => Promise<void>): Promise<void> {
-    return this.#requests.send(() => this.#enqueue(operation), isRefusal);
+  #repeat(
+    operation: (signal: AbortSignal) => Promise<void>,
+    isRefused: (error: unknown) => boolean = isRefusal,
+  ): Promise<void> {
+    return this.#requests.send(() => this.#enqueue(operation), isRefused);
   }
 
   /** Runs `operation`, which brings an item, as {@link #repeat} does. */
-  #bring(operation: (signal: AbortSignal) => Promise<void>): Promise<void> {
-    const bringing = this.#repeat(operation);
+  #bring(
+    operation: (signal: AbortSignal) => Promise<void>,
+    isRefused?: (error: unknown) => boolean,
+  ): Promise<void> {
+    const bringing = this.#repeat(operation, isRefused);
     const moving = bringing
       .catch(() => undefined)
       .finally(() => {
@@ -961,7 +995,7 @@ export class AttemptController {
       const { refusals, brokenConstraints: broken } = this.#snapshot;
       const { value, order } = sent.save;
       this.#update(
-        order === answer.order
+        order === answer.responseOrder
           ? {
               refusals: [...refusals, { item, response, value, problem }],
               brokenConstraints:
@@ -1076,15 +1110,21 @@ export class AttemptController {
     }
   }
 
-  /** Has `answer` give way to the response the kernel has recorded. */
+  /**
+   * Has `answer` give way to the response the kernel has recorded, and tells
+   * so unless it holds states alone.
+   */
   async #giveWay(answer: Answer): Promise<void> {
     const { item, response } = answer;
-    const value = newest(answer)?.save.value;
+    const value = responsesOf(answer.versions).at(-1)?.save.value;
     const { refusals } = this.#snapshot;
     const dropping = this.#saves.drop(answer);
     // At once, so that nothing more is given on top of the answer dropped.
     this.#showRecorded(item, [response], {
-      refusals: [...refusals, { item, response, value, problem: undefined }],
+      refusals:
+        value === undefined
+          ? refusals
+          : [...refusals, { item, response, value, problem: undefined }],
     });
     await dropping;
   }
@@ -1126,7 +1166,9 @@ export class AttemptController {
   ): Promise<Saved> {
     return this.#requests.send(
       async (signal) => {
-        await this.#untilResumed();
+        while (this.#takesNoChange && !this.#isClosed()) {
+          await this.#requests.resumed();
+        }
         for (;;) {
           try {
             const saved = await send(signal);
@@ -1135,6 +1177,10 @@ export class AttemptController {
             }
             return saved;
           } catch (error) {
+            if (refusalCode(error) === "attempt_suspended") {
+              this.#refusedAt = this.#version;
+              this.#takesNoChange = this.#isSuspended;
+            }
             if (
               !(error instanceof ProblemError) ||
               error.problem.code !== "stale_revision" ||
@@ -1321,9 +1367,17 @@ export class AttemptController {
     if (status.version < (this.#due ?? this.#version)) {
       return;
     }
+    const { breaks, state, version } = status;
     const wasSuspended = this.#isSuspended;
-    this.#isSuspended = status.state === "suspended";
-    if (wasSuspended && !this.#isSuspended) {
+    const tookNoChange = this.#takesNoChange;
+    this.#isSuspended = state === "suspended";
+    this.#takesNoChange =
+      this.#isSuspended &&
+      (breaks?.current !== undefined || version === this.#refusedAt);
+    if (
+      (wasSuspended && !this.#isSuspended) ||
+      (tookNoChange && !this.#takesNoChange)
+    ) {
       this.#requests.resume();
     }
     if (this.#isTakenBack(status)) {
@@ -1374,7 +1428,11 @@ export class AttemptController {
     if (status.version < this.#version || this.#isTakenBack(status)) {
       return {};
     }
-    this.#countdown.report(status, status.version === this.#version);
+    this.#countdown.report(
+      status,
+      status.version === this.#version,
+      secondsOnWay(status),
+    );
     this.#version = status.version;
     const current = status.breaks?.current;
     if (current === this.#breakAskedFor) {
@@ -1638,6 +1696,7 @@ export class AttemptController {
       ...this.#saves.shown(next.item?.item),
       timers: this.#countdown.timers,
       untilDeliveryEnd: this.#countdown.untilDeliveryEnd,
+      deliveryEndComesFirst: next.status?.delivery_end_comes_first ?? false,
       untilOpening: this.#countdown.untilOpening,
       breaks: this.#breaks(next.status),
       highlights: next.item === undefined ? [] : this.#highlights,

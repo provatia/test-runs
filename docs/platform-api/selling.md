@@ -37,6 +37,29 @@ shop() {
 }
 ```
 
+### The same test again
+
+An examination keeps the version of the test it was published with. A question whose key was corrected since is in a later one, once the test was changed, so another tryout of the test begins with the latest:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/tests/$sold_test" | jq '{version}'
+```
+
+```json
+{ "version": 1 }
+```
+
+The platform says what the program did not take over, and refuses nothing for it:
+
+| Read | Names |
+|---|---|
+| `latest_test_version` of the draft | The latest version of its test, greater than its `test_version` where the test was changed since |
+| `superseded_content` of the draft | The questions, passages, and question sets that its test holds in an earlier version than the item bank has, each with both versions, and with `restored_version` where the latest is an earlier one again, as after an older package was imported: that is no correction |
+| `annulled` in `shared_items` of the draft | How many of its questions were annulled in another examination |
+| `corrected_content` in the answer to the publication | What was corrected, or annulled elsewhere, and is not in force in the examination published |
+
+A buyer of an examination that `corrected_content` names something for can read a wrong key as the right answer, or a passage as it was before its correction. [Rescore it](../staff-guide.md#rescore) before the first sale, or publish another with the later version. What is corrected during the sale, `GET /v1/examinations/{examination}/corrected-content` lists.
+
 ## A sale
 
 Once the buyer has paid, the shop enters them as a list of one, by the number it knows them by, and asks for the access code of that number:

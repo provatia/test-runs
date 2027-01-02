@@ -17,6 +17,10 @@ export const INDONESIAN_RECORDING: RecordingStrings = {
     "Dengarkan dahulu. Waktu persiapan dimulai setelah rekaman selesai.",
   listeningUnprepared:
     "Dengarkan dahulu. Tidak ada waktu persiapan: bicaralah begitu rekaman selesai.",
+  playFirst:
+    "Tekan Putar untuk mendengarkan dahulu. Waktu persiapan dimulai setelah rekaman selesai.",
+  playFirstUnprepared:
+    "Tekan Putar untuk mendengarkan dahulu. Tidak ada waktu persiapan: bicaralah begitu rekaman selesai.",
   preparing: (seconds) =>
     `Siapkan jawaban Anda. Perekaman dimulai dalam ${String(seconds)} detik.`,
   recording: (seconds) =>

@@ -23,7 +23,7 @@ export const INDONESIAN: typeof ENGLISH = {
         "Melakukan yang dilakukan pengawas, dan merilis token yang diumumkan pengawas.",
       marker: "Menilai jawaban, tanpa tahu milik siapa.",
       results:
-        "Membaca hasil dan nilainya, merilisnya, dan mengeluarkan peserta setelah ujian ditutup, tanpa mengubah skor.",
+        "Membaca hasil dan nilainya, merilisnya, mengeluarkan peserta setelah ujian ditutup, dan menyatakan peserta tidak melanggar, tanpa mengubah skor.",
     },
     signInReady: "Siap",
     signInInvited: (until) => `Diundang. Tautannya berlaku sampai ${until}`,
@@ -151,7 +151,8 @@ export const INDONESIAN: typeof ENGLISH = {
     scopes: "Yang boleh dilakukan",
     scopeDescriptions: {
       "content:read": "Membaca, mencoba, dan mengekspor soal dan tes.",
-      "content:write": "Mengimpor dan menghapus konten, dan menyusun tes.",
+      "content:write":
+        "Menulis, mengubah, mengimpor, dan menghapus konten, dan menyusun tes.",
       "candidates:read": "Membaca peserta dan grup.",
       "candidates:write": "Mendaftarkan dan mengubah peserta dan grup.",
       "examinations:read": "Membaca ujian dan pesertanya.",
@@ -159,17 +160,18 @@ export const INDONESIAN: typeof ENGLISH = {
         "Membuat, mengubah, menerbitkan, dan menutup ujian.",
       "entries:write":
         "Menambah, memindahkan, dan mengeluarkan peserta sebuah ujian, dan membaca kode aksesnya.",
-      "admission:write": "Menerima dan menolak yang menunggu.",
+      "admission:write":
+        "Menerima dan menolak yang menunggu, dan melihat fotonya.",
       "invigilation:read":
-        "Mengikuti yang mengerjakan, dan membaca token, semua yang terjadi, dan berita acara.",
+        "Mengikuti yang mengerjakan, dan membaca token, semua yang terjadi, termasuk skor dari luar tes, dan berita acara.",
       "invigilation:write":
-        "Menjeda, melanjutkan, dan mengakhiri pengerjaan, menambah waktu, dan mencatat kejadian.",
+        "Menjeda, melanjutkan, dan mengakhiri pengerjaan, menambah waktu, mencatat kejadian, membaca kata sandi keluar Safe Exam Browser, dan menandatangani berita acara.",
       "coordination:write": "Merilis token sebuah ujian.",
       "marks:read": "Membaca nilai dan siapa yang memberinya.",
       "marks:write": "Menilai jawaban.",
       "results:read": "Membaca dan mengunduh hasil.",
       "results:release":
-        "Merilis hasil, atau membuatnya dirilis begitu peserta selesai.",
+        "Merilis hasil, menahannya, atau membuatnya dirilis begitu peserta selesai, dan mengeluarkan serta memasukkan kembali peserta setelah ujian ditutup.",
       "results:write":
         "Mengoreksi skor, dan menghitung ulang skor jawaban serta skor kohort.",
       "records:delete": "Menghapus data peserta dan ujian yang sudah ditutup.",
@@ -221,6 +223,15 @@ export const INDONESIAN: typeof ENGLISH = {
     changesTo: (name) => `Siapa yang mengubah ${name}`,
     everything: "Lihat seluruh jejak audit",
     unchanged: "Tidak ada catatan tentangnya untuk pilihan ini.",
+    changed: (name, after, before) => `${name}: ${after}, sebelumnya ${before}`,
+    noValue: "tidak ada",
+    added: (name, hours) => `${name}: baru, ${hours}`,
+    removed: (name, hours) => `${name}: dihapus, ${hours}`,
+    ofRoom: (name, place) => `${name}, ruang ke-${place}`,
+    ofPart: (name, place) => `${name}, bagian ke-${place}`,
+    contextValues: "Yang dibaca soal",
+    moreFields: (count) => `Dan ${shown(count)} lagi`,
+    qtiIdentifier: "Pengenal QTI",
     actions: {
       "staff.sign_in": "Masuk",
       "staff.sign_in_failed": "Gagal masuk",
@@ -291,7 +302,9 @@ export const INDONESIAN: typeof ENGLISH = {
       "entry.add": "Memasukkan peserta ke ujian",
       "entry.replace_access_code": "Mengganti kode akses",
       "entry.delete": "Menghapus peserta dari ujian yang belum terbit",
-      "entry.update": "Mengubah yang dibaca soal seorang peserta",
+      "entry.set_context": "Mengubah yang dibaca soal seorang peserta",
+      "entry.set_additional_time": "Mengubah waktu tambahan seorang peserta",
+      "entry.set_room": "Mengubah ruang seorang peserta",
       "entry.withdraw": "Mengeluarkan peserta dari ujian",
       "entry.reinstate": "Memasukkan kembali peserta",
       "entry.admit": "Menerima peserta",
@@ -301,6 +314,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "attempt.resume": "Melanjutkan peserta",
       "attempt.grant_time": "Menambah waktu peserta",
       "attempt.terminate": "Mengakhiri ujian seorang peserta",
+      "attempt.lift_termination": "Menyatakan seorang peserta tidak melanggar",
       "incident.record": "Mencatat kejadian",
       "response.take": "Mengambil jawaban untuk dinilai",
       "response.return": "Mengembalikan jawaban",
@@ -312,6 +326,7 @@ export const INDONESIAN: typeof ENGLISH = {
         "Meminta pengisian skor dari luar tes, hasilnya tidak diketahui",
       "outcome.remove": "Menghapus skor dari luar tes",
       "results.release": "Merilis hasil",
+      "results.hold": "Menahan hasil",
       "examination.export_results": "Mengunduh hasil",
       "examination.rescore": "Menghitung ulang ujian",
       "examination.annul_item": "Memberi semua orang poin sebuah soal",
@@ -339,7 +354,7 @@ export const INDONESIAN: typeof ENGLISH = {
         ? `${title} akan dihapus pada ${day}.`
         : `${title} akan dihapus pada ${day}, dan ${shown(more)} ujian lain dalam sehari setelahnya.`,
     whatGoes:
-      "Setelah harinya lewat, ujian terhapus selamanya bersama semua jawaban, nilai, hasil, dan laporan skornya, juga setiap peserta yang tidak ada di ujian lain dan tidak ada di grup. Unduh hasil yang Anda perlukan sebelum itu.",
+      "Setelah harinya lewat, ujian terhapus selamanya bersama semua jawaban, nilai, hasil, dan laporan skornya, juga setiap peserta yang tidak ada di ujian lain dan tidak ada di grup. Unduh hasil yang Anda perlukan sebelum itu. Siapa pun yang memeriksa laporan skornya lewat nomor atau kode QR tidak menemukannya lagi, jadi simpan ujian selama laporannya masih akan diperiksa.",
     retention: "Lama ujian disimpan setelah ditutup, dalam hari",
     retentionDescription:
       "Dari 30 sampai 3.650. Tidak ada yang dihapus sebelum 7 hari sejak Anda menyimpan.",

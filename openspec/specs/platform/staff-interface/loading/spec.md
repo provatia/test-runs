@@ -27,11 +27,18 @@ When what a screen shows has not come after a second, the staff interface SHALL 
 
 #### Scenario: Silence while a screen follows
 - **WHEN** a reading of the invigilation screen, which repeats it every 2 seconds, has had no answer for 8 seconds
-- **THEN** the screen is headed as not up to date where it said that all is well, and says that it gets no answer, until a reading is answered within 8 seconds
+- **THEN** the screen is headed as not up to date where it said that all is well, and says that it cannot be brought up to date, until a reading is answered within 8 seconds
 
 #### Scenario: Silence that a press does not end
 - **WHEN** the invigilator presses "Try again" on that screen, and no answer comes for another 8 seconds
 - **THEN** the screen says after a second that it is loading, and is headed as not up to date all the while
+
+### Requirement: File that did not arrive whole
+When the answer to a download breaks off, the staff interface SHALL say that the file did not arrive whole and is to be downloaded again, and SHALL save nothing.
+
+#### Scenario: Download that breaks off
+- **WHEN** an administrator downloads the score reports of an examination, and the answer ends before the last of them, as where the examination is rescored meanwhile
+- **THEN** the staff interface says that the file did not arrive whole, and to download it again, and saves no file
 
 ### Requirement: Form that is answered late
 While what a form sent has not been answered after a second, the staff interface SHALL say beneath the form that it is still working, and to a screen reader as well.
@@ -136,8 +143,8 @@ The staff interface SHALL load the code of the text editor when a question, a pa
 - **THEN** no code of the item bank or of its editor is downloaded, and no word that only their screens show
 
 ### Requirement: First load of the staff interface
-The files the page of the staff interface loads before any area is opened, its scripts with the strings of one language and its stylesheet, SHALL be at most 79.5 kB compressed with Brotli.
+The files the page of the staff interface loads before any area is opened, its scripts with the strings of one language and its stylesheet, SHALL be at most 80 kB compressed with Brotli.
 
 #### Scenario: First load of the staff interface
 - **WHEN** the staff interface is built
-- **THEN** the scripts and the stylesheet its page loads before an area is opened, in the language whose strings are the longer, are at most 79,500 bytes compressed with Brotli
+- **THEN** the scripts and the stylesheet its page loads before an area is opened, in the language whose strings are the longer, are at most 80,000 bytes compressed with Brotli

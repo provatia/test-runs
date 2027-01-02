@@ -377,14 +377,9 @@ impl Walk<'_> {
                 .map(|weight| (weight.identifier.clone(), *weight.value.value()))
                 .collect(),
             mappings: item_ref
-                .variable_mappings
-                .iter()
-                .map(|mapping| {
-                    (
-                        mapping.target_identifier.clone(),
-                        mapping.source_identifier.clone(),
-                    )
-                })
+                .mapped_outcomes()
+                .into_iter()
+                .map(|(name, outcome)| (name.clone(), outcome.clone()))
                 .collect(),
             item,
         });

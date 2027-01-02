@@ -10,10 +10,8 @@ interface Arguments {
   readonly left: number | undefined;
   /** Whether the item takes no more answers. */
   readonly isClosed: boolean;
-  /** Whether the answer that stands is the one last checked. */
-  readonly isChecked: boolean;
-  /** Whether the answer before the one that stands is. */
-  readonly isCheckedBefore: boolean;
+  /** Which answer was checked last, if one was. */
+  readonly checked: "standing" | "former" | undefined;
   /** Whether a check is under way. */
   readonly busy: boolean;
   /** The direction of the page. */
@@ -32,8 +30,7 @@ function render(story: Arguments): HTMLElement {
   submission.shows = true;
   submission.left = story.left;
   submission.isClosed = story.isClosed;
-  submission.isChecked = story.isChecked;
-  submission.isCheckedBefore = story.isCheckedBefore;
+  submission.checked = story.checked;
   submission.busy = story.busy;
   submission.dir = story.direction;
   if (story.focused) {
@@ -64,8 +61,7 @@ const META: Meta<Arguments> = {
   args: {
     left: 2,
     isClosed: false,
-    isChecked: false,
-    isCheckedBefore: false,
+    checked: undefined,
     busy: false,
     direction: "ltr",
     focused: false,
@@ -87,16 +83,16 @@ export const Unlimited: Story = { args: { left: undefined } };
 export const Last: Story = { args: { left: 1 } };
 
 /** The answer that stands was checked, and is once more after a change. */
-export const Checked: Story = { args: { left: 1, isChecked: true } };
+export const Checked: Story = { args: { left: 1, checked: "standing" } };
 
 /** The candidate changed the answer while it was checked. */
 export const CheckedBefore: Story = {
-  args: { left: 1, isCheckedBefore: true },
+  args: { left: 1, checked: "former" },
 };
 
 /** The answer is final. */
 export const Final: Story = {
-  args: { left: 0, isChecked: true, isClosed: true },
+  args: { left: 0, checked: "standing", isClosed: true },
 };
 
 /** A check is under way, so none can be asked for. */

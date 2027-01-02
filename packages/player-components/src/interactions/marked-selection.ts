@@ -38,8 +38,10 @@ export class MarkedSelection extends ChoiceSelection {
   /**
    * Gives each of `choices` its role, its state, and its place in the order of
    * focus, which holds every checkbox, and of radio buttons the selected one,
-   * or the first. WAI-ARIA 1.2 has a checkbox say that it is read-only, and
-   * the group of a radio button.
+   * or the first. Each is marked `aria-disabled` while the interaction is
+   * read-only, and one that the maximum refuses always, which `data-refused`
+   * tells the styles. WAI-ARIA 1.2 has a checkbox say that it is read-only,
+   * and the group of a radio button.
    */
   mark(choices: readonly ShownChoice[]): void {
     const { isOneOf, isFull } = this;
@@ -51,7 +53,9 @@ export class MarkedSelection extends ChoiceSelection {
       choice.role = isOneOf ? "radio" : "checkbox";
       choice.ariaChecked = String(isSelected(choice));
       choice.tabIndex = !isOneOf || choice === focusable ? 0 : -1;
-      choice.ariaDisabled = isFull && !isSelected(choice) ? "true" : null;
+      const isRefused = isFull && !isSelected(choice);
+      choice.ariaDisabled = this.host.readOnly || isRefused ? "true" : null;
+      choice.toggleAttribute("data-refused", isRefused);
       if (!isOneOf) {
         choice.ariaReadOnly = this.host.readOnly ? "true" : null;
       }

@@ -81,6 +81,7 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
           : svg`<g class="association">${associationLine(from, to)}</g>`,
       )}${hotspots.map((hotspot) => {
         const outline = drawn.get(hotspot.element)?.outline;
+        const isRefused = associations.refusalOf(hotspot) !== undefined;
         return outline === undefined
           ? nothing
           : svg`<g
@@ -89,7 +90,8 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
                   role="button"
                   aria-label=${hotspot.name()}
                   aria-pressed=${String(this.#pairing.picked === hotspot)}
-                  aria-disabled=${this.readOnly || associations.refusalOf(hotspot) !== undefined ? "true" : nothing}
+                  aria-disabled=${this.readOnly || isRefused ? "true" : nothing}
+                  ?data-refused=${isRefused}
                   tabindex="0"
                   @click=${() => this.#pairing.press(hotspot)}
                   @keydown=${(event: KeyboardEvent) => {

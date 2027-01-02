@@ -228,7 +228,7 @@ class ProvatiaCandidate extends LitElement {
     if (this.#isLanguageChosen) {
       // The focus stays on the choice.
       this.#isLanguageChosen = false;
-    } else if (view.page === "entry" && !view.isEntering) {
+    } else if (view.page === "entry" && view.entering === undefined) {
       const field = this.renderRoot.querySelector<HTMLInputElement>("#code");
       field?.focus();
       if (view.refusal?.reason === "unknownCode") {

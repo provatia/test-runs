@@ -217,7 +217,8 @@ function itemShown(
   const { number } = reviewed;
   const isAwaited = reviewed.unsettled_outcomes?.includes("SCORE") ?? false;
   const scored = score(reviewed.outcomes?.["SCORE"]);
-  const maximum = score(reviewed.outcomes?.["MAXSCORE"]);
+  const maximum =
+    reviewed.maximum_score ?? score(reviewed.outcomes?.["MAXSCORE"]);
   const document = new DOMParser().parseFromString(
     reviewed.markup,
     "application/xml",

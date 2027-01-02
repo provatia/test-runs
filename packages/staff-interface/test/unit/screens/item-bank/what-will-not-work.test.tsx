@@ -188,6 +188,14 @@ test("the page of a version says which entries of a table no score reaches", asy
     .toEqual([[WORDS.unreachedEntries("GRADE", "50, 80")]]);
 });
 
+/** platform/staff-interface/questions#Exact spelling after any */
+test("the page of a version says which entries of a mapping no answer reaches", async () => {
+  const hidden_entries = [{ variable: "RESPONSE", keys: ["York", "Leeds"] }];
+  await expect
+    .poll(noticesOf({ hidden_entries }, () => stored(1)))
+    .toEqual([[WORDS.hiddenEntries("RESPONSE", "York, Leeds")]]);
+});
+
 /** A question that asks for more answers than a candidate may give. */
 const EXCESS = {
   key_fault: "scores_nobody",

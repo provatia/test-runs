@@ -1,13 +1,17 @@
 /**
- * Withdrawing the candidate of a result after the close, and the way back:
- * what follows for the result, its score report, and the ranks, and the
- * reason, which stays with the result (`specs/platform/staff-interface/results`
- * "Result withdrawn after the close").
+ * Withdrawing the candidate of a result after the close, the way back, the way
+ * back from an ending for misconduct, and holding a result back: what follows
+ * for the result, its score report, and the ranks, and the reason
+ * (`specs/platform/staff-interface/results` "Result withdrawn after the close",
+ * "Termination lifted on a result", and "Results held back are said").
  */
-import type { Entry, ResultOfOneAttempt } from "@provatia/platform-client";
+import type {
+  ExaminationInFull,
+  ResultOfOneAttempt,
+} from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
-import { ActorName } from "../../../api/actor-names.tsx";
+import { ActorName, useActorNames } from "../../../api/actor-names.tsx";
 import { useLoaded } from "../../../api/loading.ts";
 import { useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
@@ -70,69 +74,115 @@ export function WithdrawnNotice({
 }
 
 /**
- * Withdraws the candidate of the result of `attempt`, of `examination`, or
- * takes the withdrawal back where they are withdrawn.
+ * Gives `verdict` on the result of `attempt`, of `examination`: without one,
+ * withdraws its candidate, or takes the withdrawal back where they are
+ * withdrawn.
  */
 export function WithdrawalScreen({
   examination,
   attempt,
+  verdict,
 }: {
   readonly examination: string;
   readonly attempt: string;
+  readonly verdict?: "hold" | "termination-lifting";
 }): ReactNode {
   const areaStrings = examinationsStrings.useStrings();
   const say = useToast();
   const navigate = useNavigate();
   const changing = useOperation();
   const [reason, setReason] = useState("");
-  const { value: result, refusal } = useLoaded<ResultOfOneAttempt>(
-    `/v1/attempts/${attempt}/result`,
+  const {
+    value: result,
+    refusal,
+    renew,
+  } = useLoaded<ResultOfOneAttempt>(`/v1/attempts/${attempt}/result`);
+  const { value: held, refusal: unread } = useLoaded<ExaminationInFull>(
+    `/v1/examinations/${examination}`,
   );
-  const { rules, reason: label, reasonDescription } = areaStrings.withdrawals;
+  const names = useActorNames();
+  /** What was pressed: refused, it does not become its opposite. */
+  const [asked, setAsked] = useState<"reinstatement" | "withdrawal">();
+  const { rules, reason: label, reasonDescriptions } = areaStrings.withdrawals;
   const parent = {
     to: `/examinations/${examination}/results/${attempt}`,
     title: result?.name ?? areaStrings.results.title,
   };
-  if (result === undefined) {
+  if (result === undefined || held === undefined) {
     return (
       <UnreadPage
-        title={areaStrings.withdrawals.withdrawal.title}
+        title={areaStrings.withdrawals[verdict ?? "withdrawal"].title}
         parent={parent}
-        refusal={refusal}
+        refusal={refusal ?? unread}
       />
     );
   }
   const { name, entry, withdrawn } = result;
-  const action = withdrawn ? "reinstatement" : "withdrawal";
+  const back = withdrawn ? "reinstatement" : "withdrawal";
+  const action = verdict ?? asked ?? back;
   const words = areaStrings.withdrawals[action];
+  // Under the verdict that stays, they have neither a rank nor a report.
+  const clears = verdict === "termination-lifting";
+  const counts = !(clears ? withdrawn : result.terminated);
+  const isSo: Readonly<Record<string, boolean>> = {
+    reading: held.candidates_read !== "nothing",
+    report: counts && held.score_reports,
+    rank: counts && held.rank !== undefined,
+    cohortScores: held.cohort_scores !== undefined,
+  };
   return (
     <Page title={words.title} heading={words.heading(name)} parent={parent}>
+      <WithdrawnNotice result={result} names={names} />
       <ul className="staff-notes">
-        {words.follows.map((sentence) => (
-          <li key={sentence}>{sentence}</li>
-        ))}
+        {words.follows
+          .map((follows) =>
+            typeof follows === "string"
+              ? follows
+              : isSo[follows.where] && follows.says,
+          )
+          .filter((sentence) => typeof sentence === "string")
+          .map((sentence) => (
+            <li key={sentence}>{sentence}</li>
+          ))}
       </ul>
       <Form
         operation={changing}
         rules={rules}
-        onSubmit={() =>
-          changing
-            .send<Entry>(
+        onSubmit={() => {
+          setAsked(asked ?? back);
+          return changing
+            .send(
               "POST",
-              `/v1/examinations/${examination}/entries/${entry}/${action}`,
-              { body: { reason } },
+              verdict === "hold"
+                ? `/v1/examinations/${examination}/hold`
+                : `/v1/examinations/${examination}/entries/${entry}/${action}`,
+              {
+                body:
+                  verdict === "hold"
+                    ? { entries: [entry], reason }
+                    : { reason },
+                changes: { tag: undefined, renew },
+              },
             )
             .then((changed) => {
               if (changed !== undefined) {
                 say(words.done(name));
                 navigate(parent.to);
               }
-            })
-        }
+            });
+        }}
       >
         <TextField
           label={label}
-          description={reasonDescription}
+          description={
+            reasonDescriptions[
+              verdict === "hold"
+                ? "withHeld"
+                : clears
+                  ? "withReport"
+                  : "withResult"
+            ]
+          }
           name="reason"
           lines={REASON_LINES}
           isRequired

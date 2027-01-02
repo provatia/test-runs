@@ -457,7 +457,10 @@ fn card_file(card: &FileHref) -> AssetKind {
 /// Replaces each asset reference `part` holds with what `rewrite` returns for
 /// it. A part of another kind holds none: the parts inside it are met as parts
 /// of their own.
-fn rewrite_part(part: BodyPartMut<'_>, rewrite: &mut impl FnMut(AssetHref<'_>) -> String) {
+pub(super) fn rewrite_part(
+    part: BodyPartMut<'_>,
+    rewrite: &mut impl FnMut(AssetHref<'_>) -> String,
+) {
     let file = AssetKind::File;
     match part {
         BodyPartMut::Audio(audio) => audio.rewrite(file, rewrite),

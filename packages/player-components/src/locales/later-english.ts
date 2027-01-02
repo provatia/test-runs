@@ -65,10 +65,16 @@ export const ENGLISH_LATER = {
     /** Where the candidate changed it while it was checked. */
     checkedBefore:
       "The answer you had before you changed it is checked, not the new one.",
+    notChecked:
+      "Your answer was not checked, because the test was paused first.",
+    /** Of a button of the question, such as one that shows a hint. */
+    notDone:
+      "What you asked for did not come, because the test was paused first.",
   },
   feedback: {
     label: "Feedback",
     close: "Continue",
+    readAloud: "Read the feedback aloud",
   },
   review: {
     notOpened: "Not opened",

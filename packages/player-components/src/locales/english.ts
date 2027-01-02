@@ -56,10 +56,16 @@ export const ENGLISH_STRINGS = {
     noReturn: "Once you go on from a question, you cannot come back to it.",
     offline:
       "You are offline. Keep answering this question: your answers are kept on this device, and sent when the network is back.",
+    /** During a pause, in which nothing is answered. */
+    offlineSuspended:
+      "You are offline. Your answers are kept on this device, and sent when the network is back.",
+    /** After the end, when the device no longer keeps the answers. */
+    offlineOver:
+      "You are offline. Your last answer is sent when the network is back.",
     offlineUnstored:
       "You are offline, and this device could not keep your last answer. Leave this page open until it is saved.",
     offlineTimeUp:
-      "The time is up, and you are offline. Only the answers saved before then count. Find a network now, or go on from another device: the test may be going on without this page.",
+      "The time is up by this page's clock, and you are offline. Answers not saved by then count only if you get time back. Do not leave yet: find a network now, or go on from another device. The test may be going on without this page.",
     offlineMove:
       "You are offline. The question opens by itself when the network is back. Your answers are kept on this device.",
     offlineEnd:
@@ -73,7 +79,7 @@ export const ENGLISH_STRINGS = {
     unavailableUnstored:
       "The test is busy for a moment, and this device could not keep your last answer. Leave this page open until it is saved.",
     unavailableTimeUp:
-      "The time is up, and the test is busy. Only the answers saved before then count. Leave the page open: it goes on by itself.",
+      "The time is up by this page's clock, and the test is busy. Answers not saved by then count only if you get time back. Leave the page open: it goes on by itself.",
     /**
      * The operator has suspended the tenant, of which the candidate is told
      * no reason, but whom to ask.
@@ -101,7 +107,7 @@ export const ENGLISH_STRINGS = {
       closed: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} was not saved, because the question had already closed. What was saved before is kept.`,
       ended: (place?: QuestionNumbers | string) =>
-        `Your last change to ${question(place)} arrived after the end, and was not saved. What was saved before is kept.`,
+        `Your last change to ${question(place)} did not arrive before the end, and was not saved. What was saved before is kept.`,
       /** Where the end came while the device was offline. */
       unconfirmed: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} was not confirmed as saved before the end. If it was not saved, it does not count.`,
@@ -133,8 +139,9 @@ export const ENGLISH_STRINGS = {
       `Your last answer to ${question(place)} could not be sent. Give it again before you go on.`,
     suspended:
       "Paused. Your answers are kept, and you can go on here as soon as the pause is over.",
-    suspendedUnstored:
-      "Paused, and this device could not keep your last answer. Leave this page open until it is saved, once the pause is over.",
+    /** While the kernel lacks an answer or a comment. */
+    suspendedUnsent:
+      "Paused. Your last change is not saved yet. Leave this page open until it is: it is sent by itself, once the pause is over at the latest.",
     /** Beside a pause, which does not stop that time. */
     closes: (time: string) => `The test closes for everyone in ${time}.`,
     resumed: "The pause is over. You can go on.",
@@ -179,7 +186,8 @@ export const ENGLISH_STRINGS = {
      * text that is written otherwise, that it is not saved.
      */
     number: "Write a number as in 1500 or 3.7.",
-    notNumber: "Not saved yet: write the number as in 1500 or 3.7.",
+    notNumber:
+      "Not saved yet: write the number alone, as in 1500 or 3.7, without a unit or a mark for thousands.",
     /** `example` is a number in the base that the field takes. */
     notWhole: (example: string) =>
       `Not saved yet: write a whole number in its digits alone, as in ${example}.`,
@@ -261,6 +269,15 @@ export const ENGLISH_STRINGS = {
     /** Comes before the coordinates of a point. */
     label: "Point",
     remove: "Remove",
+    /**
+     * Said to a screen reader as the arrow keys move the cursor over an image
+     * `width` wide and `height` high.
+     */
+    at: (x: number, width: number, y: number, height: number) =>
+      `${String(x)} of ${String(width)} across, ${String(y)} of ${String(height)} down.`,
+    /** Said to a screen reader. */
+    placed: "Point placed.",
+    removed: "Point removed.",
     keys: "The arrow keys move the cursor, by ten with Shift; Enter or the space bar places a point at the cursor, or removes the point there.",
   },
   upload: {
@@ -383,7 +400,6 @@ export const ENGLISH_STRINGS = {
   },
   readAloud: {
     start: "Read the question aloud",
-    startFeedback: "Read the feedback aloud",
     stop: "Stop reading",
     noVoice: (language?: string) =>
       `This device has no voice ${language === undefined ? "to read aloud with" : `for ${language}`}. Tell whoever gave you the test.`,
@@ -391,13 +407,6 @@ export const ENGLISH_STRINGS = {
   masking: {
     masked: (place: number) => `Choice ${String(place)}, hidden`,
     reveal: (place: number) => `Show choice ${String(place)}`,
-  },
-  cards: {
-    download: (file: string) => `Download ${file}`,
-    downloadFailed: (file: string) =>
-      `The file “${file}” could not be downloaded. Try again.`,
-    /** The label of a term, which the content marks with its own language. */
-    glossary: (term: Node): (string | Node)[] => ["Definition of ", term],
   },
   player: {
     /** The page gives no base URL or no candidate session token. */

@@ -18,7 +18,7 @@ pub enum TextError {
     Character(char),
 }
 
-/// `text`, of one line, such as a name or a title, [`trimmed`], when it then
+/// `text`, of one line, such as a name or a title, [`as_seen`], when it then
 /// has 1 to `max_characters` characters, none of them a control character, one
 /// of Unicode's general category Cc, of which PostgreSQL stores no U+0000, nor
 /// U+FFFE or U+FFFF, which no XML document holds.
@@ -27,10 +27,10 @@ pub enum TextError {
 ///
 /// Refuses text of another length, or that holds such a character.
 pub fn bounded(text: &str, max_characters: usize) -> Result<String, TextError> {
-    let text = trimmed(text);
-    check_length(text, max_characters)?;
-    check_one_line(text)?;
-    Ok(text.to_owned())
+    let text = as_seen(text);
+    check_length(&text, max_characters)?;
+    check_one_line(&text)?;
+    Ok(text)
 }
 
 /// The characters without a width that shape the letters beside them.
@@ -39,47 +39,75 @@ const JOINERS: [char; 2] = ['\u{200C}', '\u{200D}'];
 /// The control characters that a text of several lines holds.
 const OF_LINES: [char; 3] = ['\t', '\n', '\r'];
 
-/// `text` without what shows nothing at its ends, so that two names that look
-/// alike are one: white space, and the characters without a width that a copy
-/// from a page or a spreadsheet brings. A control character stays, to be
-/// refused, and so does a joiner, which shapes the letter before it, unless
-/// nothing else stands there.
+/// `text`, of one line, as a reader sees it, so that two names that look alike
+/// are one: without the characters without a width that a copy from a page or
+/// a spreadsheet brings, without white space at its ends, and with one plain
+/// space for that between two words, but for the ideographic space, which is
+/// as wide as a letter. A joiner stays behind a letter that joins, and a mark
+/// of direction between two others, since both change the look of some
+/// scripts, and a control character stays, to be refused.
 #[must_use]
-pub fn trimmed(text: &str) -> &str {
-    without_ends(text, shows_nothing)
-}
-
-/// `text` without the characters at its ends that `are_nothing`, and empty
-/// where joiners alone are left of it.
-fn without_ends(text: &str, are_nothing: impl Fn(char) -> bool) -> &str {
-    let shown = text.trim_matches(are_nothing);
-    if shown.trim_matches(JOINERS).is_empty() {
-        ""
-    } else {
-        shown
+pub fn as_seen(text: &str) -> String {
+    let mut seen = String::with_capacity(text.len());
+    for character in text.chars() {
+        if is_blank(character) && character != '\u{3000}' {
+            if !seen.ends_with(' ') {
+                seen.push(' ');
+            }
+        } else if JOINERS.contains(&character) {
+            if seen.ends_with(is_joined) {
+                seen.push(character);
+            }
+        } else if !is_unseen(character) || directs(character) {
+            seen.push(character);
+        }
     }
+    seen.trim_matches(shows_nothing).to_owned()
 }
 
-/// Whether `character` is white space, but for a control character, or has no
-/// width and shapes no letter, of what Unicode names
-/// `Default_Ignorable_Code_Point`.
+/// Whether `letter` is of a script without capitals: that of Persian or Hindi
+/// joins its letters, and none with capitals does. An accent is of any script.
+fn is_joined(letter: char) -> bool {
+    !letter.is_ascii()
+        && !letter.is_lowercase()
+        && !letter.is_uppercase()
+        && !matches!(letter, '\u{300}'..='\u{36F}')
+}
+
+/// Whether `character` shows nothing at the end of a text.
 fn shows_nothing(character: char) -> bool {
-    (character.is_whitespace() && !character.is_control())
+    is_blank(character) || is_unseen(character)
+}
+
+/// Whether `character` is white space, but for a control character.
+fn is_blank(character: char) -> bool {
+    character.is_whitespace() && !character.is_control()
+}
+
+/// Whether `character` has no width and shapes no letter, of what Unicode
+/// names `Default_Ignorable_Code_Point`.
+fn is_unseen(character: char) -> bool {
+    directs(character)
         || matches!(
             character,
-            '\u{AD}'
-                | '\u{61C}'
-                | '\u{200B}'
-                | '\u{200E}'
-                | '\u{200F}'
-                | '\u{202A}'..='\u{202E}'
-                | '\u{2060}'..='\u{206F}'
-                | '\u{FEFF}'
+            '\u{AD}' | '\u{200B}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}'
         )
 }
 
-/// `text`, which may have several lines, such as a comment, [`trimmed`] and
-/// without tabs and line breaks at its ends, when it then has 1 to
+/// Whether `character` is a mark of direction, of Unicode's `Bidi_Control`.
+fn directs(character: char) -> bool {
+    matches!(
+        character,
+        '\u{61C}'
+            | '\u{200E}'
+            | '\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2066}'..='\u{2069}'
+    )
+}
+
+/// `text`, which may have several lines, such as a comment, without what shows
+/// nothing at its ends, tabs and line breaks included, when it then has 1 to
 /// `max_characters` characters, none of them a control character but tabs, line
 /// feeds, and carriage returns, nor U+FFFE or U+FFFF.
 ///
@@ -88,7 +116,13 @@ fn shows_nothing(character: char) -> bool {
 /// Refuses text of another length, or that holds such a character.
 pub fn bounded_lines(text: &str, max_characters: usize) -> Result<String, TextError> {
     let is_nothing = |character| shows_nothing(character) || OF_LINES.contains(&character);
-    let text = without_ends(text, is_nothing);
+    let text = text.trim_matches(is_nothing);
+    // A joiner shapes the letter before it, and alone shows nothing.
+    let text = if text.trim_matches(JOINERS).is_empty() {
+        ""
+    } else {
+        text
+    };
     check_length(text, max_characters)?;
     check_controls(text, &OF_LINES)?;
     Ok(text.to_owned())
@@ -158,9 +192,40 @@ mod tests {
         // A joiner makes the last letter another in Malayalam.
         let name = "\u{D05}\u{D28}\u{D3F}\u{D32}\u{D4D}\u{200D}";
         assert_eq!(bounded(name, 200), Ok(name.to_owned()));
-        assert_eq!(bounded("Year 12", 200), Ok("Year 12".to_owned()));
         let refused = Err(TextError::Character('\n'));
         assert_eq!(bounded(" C-1\n", 200), refused);
+    }
+
+    #[test]
+    fn a_text_of_one_line_is_kept_as_a_reader_sees_it() {
+        for (written, seen) in [
+            ("Year 12", "Year 12"),
+            ("Year\u{A0}12", "Year 12"),
+            ("Year \u{200B}\u{2009} 12", "Year 12"),
+            ("Ye\u{AD}ar\u{2060} 1\u{FEFF}2", "Year 12"),
+            ("Year\u{200D} 12", "Year 12"),
+            // As wide as the letters beside it.
+            ("山田\u{3000}花子", "山田\u{3000}花子"),
+            // Persian parts a word with the one joiner, and Sinhala and Bengali
+            // join letters with the other.
+            (
+                "\u{645}\u{6CC}\u{200C}\u{631}\u{648}\u{645}",
+                "\u{645}\u{6CC}\u{200C}\u{631}\u{648}\u{645}",
+            ),
+            (
+                "\u{DC1}\u{DCA}\u{200D}\u{DBB}\u{DD3}",
+                "\u{DC1}\u{DCA}\u{200D}\u{DBB}\u{DD3}",
+            ),
+            (
+                "\u{9B0}\u{200D}\u{9CD}\u{9AF}\u{9BE}",
+                "\u{9B0}\u{200D}\u{9CD}\u{9AF}\u{9BE}",
+            ),
+            // Its place is that of the letters before it, right to left.
+            ("\u{5D0} C++\u{200E} \u{5D1}", "\u{5D0} C++\u{200E} \u{5D1}"),
+        ] {
+            assert_eq!(as_seen(written), seen, "{written:?}");
+            assert_eq!(as_seen(seen), seen, "{seen:?}");
+        }
     }
 
     #[test]

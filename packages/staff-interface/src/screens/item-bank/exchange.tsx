@@ -162,6 +162,11 @@ function Exchange({
     [questions, draft],
   );
   const count = exchanged.size;
+  // The version saved has them, whatever is exchanged.
+  const passages = held.superseded_content.filter(
+    ({ kind }) => kind === "stimulus",
+  );
+  const isNothing = count === 0 && passages.length === 0;
   const taken = useMemo(
     () =>
       new Set([...questions, ...exchanged.values()].map(({ item }) => item)),
@@ -238,9 +243,18 @@ function Exchange({
       {none === undefined ? (
         <>
           <p>{words.count(count)}</p>
+          {passages.length === 0 ? null : (
+            <p>
+              {words.takesPassages(passages.length)}:{" "}
+              {/* The titles may be of any language. */}
+              <span lang="">
+                {passages.map(({ title }) => title).join("; ")}
+              </span>
+            </p>
+          )}
           <RefusalNotice
             refusal={
-              count === 0 && refusal?.problem?.code !== "test_changed"
+              isNothing && refusal?.problem?.code !== "test_changed"
                 ? undefined
                 : refusal
             }
@@ -263,7 +277,7 @@ function Exchange({
       <Button
         variant="primary"
         onPress={() => {
-          if (count === 0) {
+          if (isNothing) {
             sending.refuse("/questions");
           } else {
             setSent(Array.from(exchanged.values(), ({ title }) => title));
@@ -276,6 +290,10 @@ function Exchange({
       {sought === undefined ? null : (
         <ReplacementPicker
           held={sought}
+          restored={
+            held.superseded_content.find(({ id }) => id === sought.item)
+              ?.restored_version
+          }
           taken={taken}
           onUse={(taking) => {
             if (count === 0) {

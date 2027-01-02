@@ -30,8 +30,9 @@ export const ENGLISH = {
       "Your examination was ended for you, and your answers are saved. You have no other attempt. If you do not know why, ask whoever gave you the code.",
     unavailable:
       "The code could not be checked. Try again in a moment. If this lasts, check your network. Your code is still here.",
-    expired:
-      "It is more than 12 hours since your code was entered here. Enter it again to go on.",
+    /** Also what a candidate reads who was erased, of which nobody is told. */
+    unknownToken:
+      "A code entered here lasts 12 hours at most. Enter yours again to go on. If it is no longer known, ask whoever gave you the code.",
     safeExamBrowser:
       "This examination is taken in Safe Exam Browser. Open it with the link below, and enter your code there.",
     openSafeExamBrowser: "Open Safe Exam Browser",

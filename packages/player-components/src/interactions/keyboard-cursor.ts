@@ -39,7 +39,8 @@ export const CURSOR_STYLES = css`
  * until the arrow keys move it. It shows from a focus of the image that
  * matches `:focus-visible`, as one the keyboard moves, or from a key pressed
  * there, until a press of the pointer, which marks a point itself, or the loss
- * of the focus. The image gives it those four events.
+ * of the focus. The image gives it those four events. A screen reader hears
+ * where the arrow keys move it, against the size of the image.
  */
 export class KeyboardCursor {
   readonly #host: InteractionElement;
@@ -101,6 +102,15 @@ export class KeyboardCursor {
       x: Math.min(Math.max(x + move.x, 0), Math.floor(size.width)),
       y: Math.min(Math.max(y + move.y, 0), Math.floor(size.height)),
     };
+    const at = this.#moved;
+    this.#host.tell(({ strings }) =>
+      strings.point.at(
+        at.x,
+        Math.floor(size.width),
+        at.y,
+        Math.floor(size.height),
+      ),
+    );
   }
 
   /** Its circle over an image of `size`, while it shows. */

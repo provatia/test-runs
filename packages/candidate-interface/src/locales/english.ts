@@ -63,10 +63,17 @@ export const ENGLISH = {
     /** The explanation to a candidate whose attempt goes on. */
     resumes:
       "Your invigilator will let you go on soon. The examination opens here by itself, where you stopped, with every answer that was saved.",
+    /** Said first where something limits the attempt's time. */
+    timeGoesOn:
+      "Unless your invigilator paused your examination, its time goes on while you wait: tell them that you are here.",
     identity: (name: string, reference: string) =>
       `${name}, ${reference}. Not you? Press nothing, and tell your invigilator.`,
-    offline:
-      "This page gets no answer. You keep your place, and the page goes on by itself. If this lasts, check your network.",
+    /** `until` is the last start, of whoever has not started. */
+    offline: (until?: string) =>
+      `This page gets no answer. You keep your place${until === undefined ? "" : ` until ${until}`}, and the page goes on by itself. If this lasts, check your network.`,
+    /** Once the last start has passed. */
+    offlineLate:
+      "This page gets no answer, and the time to start has passed. Tell your invigilator, or whoever gave you the code.",
   },
   /** On a page of its own and on the pages that stay: whom to ask, and not why. */
   serviceSuspended: {
@@ -198,6 +205,7 @@ export const ENGLISH = {
     /** Heads one of several results, that of the attempt completed at `time`. */
     heading: (time: string) => `Your result of ${time}`,
     completedAt: (time: string) => `Completed on ${time}`,
+    corrected: (time: string) => `This result was corrected on ${time}.`,
     /** In the place of a value that rests on a score still awaited. */
     awaitsMark: "Awaiting a mark",
     awaitingMarks:
@@ -224,8 +232,18 @@ export const ENGLISH = {
       first: "By each person's first attempt.",
       last: "By each person's last attempt.",
     },
-    rankOpenUntil: (time: string) =>
-      `It may change until the examination closes, ${time}.`,
+    rankOpenUntil: (closes?: string) =>
+      `It may change until the examination closes${closes === undefined ? "" : `, ${closes}`}.`,
+    /** After the close, while `count` results, `shown`, are not ranked yet. */
+    rankAwaits: (count: number, shown: string) =>
+      `${
+        count === 0
+          ? "It may still change."
+          : `${shown} ${count === 1 ? "result is" : "results are"} still to come, so it may change.`
+      } The same code shows the final rank later.`,
+    /** Beside a final rank that was another before, or within the cut or not. */
+    rankChanged: (time: string) =>
+      `Your place among those ranked changed on ${time}.`,
     rankToCome: "Your rank is still to come. The same code shows it later.",
     /** Before the label of the cut. */
     withinCut: "You are within the cut",
@@ -244,6 +262,8 @@ export const ENGLISH = {
     report: "Download the score report",
     /** The name of the file it is saved as, without its extension. */
     reportFile: (number: string) => `Score report ${number}`,
+    reportReplaces: (number: string, time: string) =>
+      `This score report replaces report ${number}, which was withdrawn on ${time} and no longer holds.`,
     reportPending: "A score report is issued once this result is final.",
     noReport:
       "No score report is issued for this result: your examination was ended for you.",

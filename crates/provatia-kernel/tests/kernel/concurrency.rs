@@ -58,13 +58,9 @@ impl Intervention {
 
     /// The code with which a save is refused that reaches the attempt after
     /// the intervention when `after` holds, and before it otherwise: one
-    /// after a suspension or a termination, or before a resumption.
+    /// after a termination, since a client suspended the attempt only now.
     fn refusal(self, after: bool) -> Option<&'static str> {
-        match (self, after) {
-            (Self::Suspend, true) | (Self::Resume, false) => Some("attempt_suspended"),
-            (Self::Terminate, true) => Some("attempt_not_in_progress"),
-            _ => None,
-        }
+        (after && matches!(self, Self::Terminate)).then_some("attempt_not_in_progress")
     }
 }
 

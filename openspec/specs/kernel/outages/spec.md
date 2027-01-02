@@ -7,7 +7,7 @@ Defines what the kernel makes of a time in which none of its instances served: h
 ## Requirements
 
 ### Requirement: Outage recorded
-Every kernel instance that can change an attempt SHALL note so in the database every 5 seconds, and the kernel SHALL record as an outage each time of more than 15 seconds without a note, from the last note before it to the first after it. A kernel that never served SHALL record none.
+Every kernel instance that can change an attempt SHALL note so in the database every 5 seconds, but none SHALL while the database's disk is full. The kernel SHALL record as an outage each time of more than 15 seconds without a note, from the last note before it to the first after it. A database's clock that is set forward while an instance serves SHALL count as such a time, and the kernel's log SHALL name it as the other cause. A kernel that never served SHALL record none.
 
 #### Scenario: Every instance stopped
 - **WHEN** the one instance of a kernel is killed at 09:00:00, and started again at 09:02:00
@@ -17,12 +17,24 @@ Every kernel instance that can change an attempt SHALL note so in the database e
 - **WHEN** the database answers neither of two instances for 40 seconds
 - **THEN** one outage is recorded once it answers
 
+#### Scenario: Full disk of the database
+- **WHEN** a candidate has 20 minutes left, and the disk of the kernel's database is full for 3 minutes, in which small changes are still written and answers are not
+- **THEN** one outage of those 3 minutes is recorded once there is room, and the candidate has 20 minutes left
+
 #### Scenario: One of two instances stands still
 - **WHEN** the machine of one of two instances stands still for 40 seconds and goes on
 - **THEN** no outage is recorded, and the candidates' time has run on
 
+#### Scenario: Database's clock set forward
+- **WHEN** a candidate has 20 minutes left in a delivery that ends in 30, and the database's clock is set forward by an hour while an instance serves
+- **THEN** one outage of that hour is recorded, the candidate has 20 minutes left, the delivery ends an hour later by the clock, and the kernel's one `warning` of it names the clock too
+
 #### Scenario: Restart within 15 seconds
 - **WHEN** the one instance of a kernel is stopped 2 seconds after a note, and notes that it serves 12 seconds after that note
+- **THEN** no outage is recorded, and the candidates' time has run on
+
+#### Scenario: Instance of two started again and again
+- **WHEN** one of two instances is killed and started again three times within a minute, while the other serves
 - **THEN** no outage is recorded, and the candidates' time has run on
 
 #### Scenario: Instance asked for more than it serves
@@ -33,8 +45,19 @@ Every kernel instance that can change an attempt SHALL note so in the database e
 - **WHEN** an instance serves for the first time, an hour after the migration
 - **THEN** no outage is recorded
 
+### Requirement: Restarts one after the other
+The kernel SHALL also record as an outage a time of more than 6 seconds without a note that ends with the first note of an instance, where another such time ended less than 5 minutes before, so that restarts one after the other do not each cost the candidates their time.
+
+#### Scenario: Kernel that crashes again and again
+- **WHEN** the one instance of a kernel is killed three times, each time 2 seconds after a note, and notes that it serves 12 seconds after that note
+- **THEN** no outage is recorded of the first 12 seconds, one of the second, and one of the third, through both of which the candidates' time stood still
+
+#### Scenario: Restart 5 minutes after another
+- **WHEN** the one instance of a kernel notes 12 seconds after its last note that it serves, and once more 6 minutes later
+- **THEN** no outage is recorded
+
 ### Requirement: Nothing decided before the record
-While more than 15 seconds have passed since the last note, the kernel SHALL refuse a request whose answer depends on its clock with 503 and the code `temporarily_unavailable`, and SHALL end nothing, whatever deadline has passed, until the next note has recorded the outage.
+While more than 15 seconds have passed since the last note, the kernel SHALL refuse a request whose answer depends on its clock with 503 and the code `temporarily_unavailable`, and SHALL end nothing, whatever deadline has passed, until the next note has recorded the outage. The readiness of an instance (`specs/services/operations` "Health reporting") SHALL need a note of its own no older than that.
 
 #### Scenario: Request to an instance that stood still
 - **WHEN** the one instance of a kernel stands still for 40 seconds, and the first thing it handles as it goes on is the save of a candidate who had 20 seconds left

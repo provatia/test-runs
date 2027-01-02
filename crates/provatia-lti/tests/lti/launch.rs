@@ -258,11 +258,13 @@ type Rejected = (&'static str, Change, fn(&LaunchError) -> bool);
 /// lti/messages#Wrong nonce
 /// lti/messages#Unregistered deployment
 /// lti/messages#Expired ID token
+/// lti/messages#ID token without a time of issue
+/// lti/messages#ID token issued ahead of its launch
 #[tokio::test]
 async fn an_id_token_that_breaks_a_rule_is_rejected_for_it() {
     use LaunchError as Launch;
     let unread = |error: &Launch| matches!(error, Launch::Token(VerificationError::InvalidClaims));
-    let cases: [Rejected; 16] = [
+    let cases: [Rejected; 19] = [
         (
             "another issuer",
             |claims| claims["iss"] = json!("https://other.example"),
@@ -292,6 +294,17 @@ async fn an_id_token_that_breaks_a_rule_is_rejected_for_it() {
             "expired beyond the leeway",
             |claims| claims["exp"] = json!(seconds_since_epoch() - 61),
             |error| matches!(error, Launch::Token(VerificationError::Expired)),
+        ),
+        ("no time of issue", |claims| remove(claims, "iat"), unread),
+        (
+            "a time of issue that is no number",
+            |claims| claims["iat"] = json!(seconds_since_epoch().to_string()),
+            unread,
+        ),
+        (
+            "issued further ahead than the leeway",
+            |claims| claims["iat"] = json!(seconds_since_epoch() + 90),
+            |error| matches!(error, Launch::IssuedAhead),
         ),
         (
             "another nonce",
@@ -436,11 +449,15 @@ async fn a_launch_with_the_longest_identifiers_is_accepted() {
 }
 
 /// lti/messages#ID token expired within the leeway
+/// lti/messages#ID token issued ahead within the leeway
 #[tokio::test]
 async fn an_id_token_is_accepted_at_the_edge_of_a_rule() {
-    let cases: [(&str, Change); 2] = [
+    let cases: [(&str, Change); 3] = [
         ("expired within the leeway", |claims| {
             claims["exp"] = json!(seconds_since_epoch() - 30);
+        }),
+        ("issued ahead within the leeway", |claims| {
+            claims["iat"] = json!(seconds_since_epoch() + 30);
         }),
         (
             "the tool as listed audience and authorised party",

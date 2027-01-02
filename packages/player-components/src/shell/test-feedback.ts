@@ -108,7 +108,7 @@ export class ProvatiaTestFeedback extends FeedbackElement {
       <span id="label" lang=${language} hidden>
         ${strings.later.feedback.label}
       </span>
-      ${this.readAloud.button(strings.readAloud.startFeedback)}
+      ${this.readAloud.button(strings.later.feedback.readAloud)}
       ${this.parts.map(({ host }) => host)}
     </section>`;
   }

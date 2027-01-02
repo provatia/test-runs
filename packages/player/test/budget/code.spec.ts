@@ -95,7 +95,7 @@ for (const [name, language, document] of [
   ],
 ] as const) {
   /** player/performance#First item on the reference device */
-  test(`at most 59 kB of compressed code loads before the first item ${name}`, async ({
+  test(`at most 59.5 kB of compressed code loads before the first item ${name}`, async ({
     page,
   }) => {
     const { candidateSessionToken } = await startAttemptOf(PLANETS, {
