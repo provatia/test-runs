@@ -60,6 +60,23 @@ test("a file for which the platform has no room is asked for again when it says 
   expect(asked()).toHaveLength(2);
 });
 
+/** platform/staff-interface/loading#Download that breaks off */
+test("a file that did not arrive whole is said to be so, and not that nothing answers", async () => {
+  const broken = new ReadableStream({
+    pull(controller) {
+      controller.error(new TypeError("network error"));
+    },
+  });
+  answerRequests(() => new Response(broken));
+  const files = savedFiles();
+  const { host } = showScreen(REPORTS);
+  (await shownButton(host, "Download")).click();
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(ENGLISH.fileCutShort);
+  expect(files).toEqual([]);
+});
+
 /** platform/staff-interface/loading#File refused after its menu is closed */
 test("the menu of a file that is refused after it was closed opens again and says why", async () => {
   const { promise, resolve } = Promise.withResolvers<Response>();

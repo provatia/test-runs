@@ -144,7 +144,7 @@ const ACTIONS: Readonly<
       label: words.delete,
       isSeldom: true,
       title: words.deleteTitle(title),
-      consequences: words.deleteDraftConsequences,
+      consequences: words.deleteDraftConsequences(0),
       request: { method: "DELETE", path: `/v1/examinations/${id}` },
     };
   },
@@ -302,7 +302,7 @@ test("a release of 29 final results of 30 states that 29 are released, that 1 is
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toHaveAccessibleName(`Release 29 results of ${title}?`);
   await expect(dialog).toContainText(
-    "The candidates see them at once. They cannot be taken back. 1 will not be released.",
+    "Candidates see their results at once, and a release cannot be taken back. 1 will not be released.",
   );
   await dialog.getByRole("button", { name: release }).press("Enter");
   await expect(toastOf(page)).toContainText(words.releasedNow(29));
