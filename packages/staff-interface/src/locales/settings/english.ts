@@ -25,7 +25,7 @@ export const ENGLISH = {
         "What the invigilator does, and releases the start code that the invigilator announces.",
       marker: "Marks responses, without seeing whose they are.",
       results:
-        "Reads the results and their marks, releases them, and withdraws a candidate after the close, without changing a score.",
+        "Reads the results and their marks, releases them, withdraws a candidate after the close, and clears one of misconduct, without changing a score.",
     },
     signInReady: "Ready",
     signInInvited: (until: string) => `Invited. The link works until ${until}`,
@@ -159,24 +159,26 @@ export const ENGLISH = {
     scopes: "What it may do",
     scopeDescriptions: {
       "content:read": "Read, preview, and export questions and tests.",
-      "content:write": "Import and delete content, and assemble tests.",
+      "content:write":
+        "Write, change, import, and delete content, and assemble tests.",
       "candidates:read": "Read candidates and groups.",
       "candidates:write": "Register and change candidates and groups.",
       "examinations:read": "Read examinations and who takes them.",
       "examinations:write": "Create, change, publish, and close examinations.",
       "entries:write":
         "Add, move, and withdraw the candidates of an examination, and read their access codes.",
-      "admission:write": "Admit and refuse those who wait.",
+      "admission:write":
+        "Admit and refuse those who wait, and see their photos.",
       "invigilation:read":
-        "Follow who writes, and read start codes, everything that happened, and reports.",
+        "Follow who writes, and read start codes, everything that happened, with each score from outside the test, and reports.",
       "invigilation:write":
-        "Pause, resume, and end attempts, give time, and record incidents.",
+        "Pause, resume, and end attempts, give time, record incidents, read the quit password of Safe Exam Browser, and sign reports.",
       "coordination:write": "Release the start code of an examination.",
       "marks:read": "Read marks, and who gave them.",
       "marks:write": "Mark responses.",
       "results:read": "Read and export results.",
       "results:release":
-        "Release results, or have them released as candidates finish.",
+        "Release results, hold them back, or have them released as candidates finish, and withdraw and reinstate candidates after the close.",
       "results:write":
         "Correct scores, rescore, and compute cohort scores again.",
       "records:delete": "Erase candidates, and delete closed examinations.",
@@ -227,6 +229,19 @@ export const ENGLISH = {
     changesTo: (name: string) => `Who changed ${name}`,
     everything: "See the whole audit trail",
     unchanged: "Nothing is recorded of it for this choice.",
+    /** What a change gave another value, with the one after and before it. */
+    changed: (name: string, after: string, before: string) =>
+      `${name}: ${after}, instead of ${before}`,
+    noValue: "none",
+    /** A room or a test part that is new, or gone, with its times. */
+    added: (name: string, hours: string) => `${name}: new, ${hours}`,
+    removed: (name: string, hours: string) => `${name}: removed, ${hours}`,
+    ofRoom: (name: string, place: string) => `${name}, room ${place}`,
+    ofPart: (name: string, place: string) => `${name}, part ${place}`,
+    contextValues: "What the questions read",
+    /** Before the fields of a change that are folded. */
+    moreFields: (count: number) => `And ${shown(count)} more`,
+    qtiIdentifier: "QTI identifier",
     actions: {
       "staff.sign_in": "Signed in",
       "staff.sign_in_failed": "Failed to sign in",
@@ -297,7 +312,9 @@ export const ENGLISH = {
       "entry.add": "Entered a candidate in an examination",
       "entry.replace_access_code": "Replaced an access code",
       "entry.delete": "Removed a candidate from a draft",
-      "entry.update": "Changed what a candidate's questions read",
+      "entry.set_context": "Changed what a candidate's questions read",
+      "entry.set_additional_time": "Changed a candidate's additional time",
+      "entry.set_room": "Changed a candidate's room",
       "entry.withdraw": "Withdrew a candidate from an examination",
       "entry.reinstate": "Reinstated a candidate",
       "entry.admit": "Admitted a candidate",
@@ -307,6 +324,7 @@ export const ENGLISH = {
       "attempt.resume": "Let a candidate go on",
       "attempt.grant_time": "Gave a candidate more time",
       "attempt.terminate": "Ended a candidate's examination",
+      "attempt.lift_termination": "Cleared a candidate of misconduct",
       "incident.record": "Wrote down what happened",
       "response.take": "Took a response to mark",
       "response.return": "Returned a response",
@@ -318,6 +336,7 @@ export const ENGLISH = {
         "Asked to give a score from outside the test, outcome unknown",
       "outcome.remove": "Removed a score from outside the test",
       "results.release": "Released results",
+      "results.hold": "Held back results",
       "examination.export_results": "Downloaded the results",
       "examination.rescore": "Rescored an examination",
       "examination.annul_item": "Gave everyone the points of a question",
@@ -347,7 +366,7 @@ export const ENGLISH = {
         ? `${title} will be deleted on ${day}.`
         : `${title} will be deleted on ${day}, and ${shown(more)} more within a day.`,
     whatGoes:
-      "Once its days have passed, an examination goes for good with its answers, marks, results, and score reports, and so does each candidate who is in no other examination and in no group. Download the results you need before then.",
+      "Once its days have passed, an examination goes for good with its answers, marks, results, and score reports, and so does each candidate who is in no other examination and in no group. Download the results you need before then. Whoever checks one of those score reports by its number or its QR code no longer finds it, so keep examinations for as long as their reports are to be checked.",
     retention: "Days a closed examination is kept",
     retentionDescription:
       "From 30 to 3,650. Nothing is deleted sooner than 7 days after you save.",
