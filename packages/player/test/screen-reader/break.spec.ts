@@ -21,7 +21,7 @@ test("VoiceOver says that the attempt is on a break its candidate takes with the
 
   await voiceOver.press("Tab", { capture: false });
   await expectSpoken("Highlight");
-  await voiceOver.press("ArrowRight", { capture: false });
+  await voiceOver.press("Tab", { capture: false });
   await expectSpoken("Take a break");
   await voiceOver.press("Space", { capture: false });
   await expectSpoken("You are on a break. Your time stands still.");

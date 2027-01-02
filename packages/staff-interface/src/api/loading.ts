@@ -15,10 +15,10 @@ import type { Refusal } from "./refusal.tsx";
  * before what was read last is said to be out of date, in milliseconds: the
  * answer is still awaited then. Chosen, not measured.
  */
-const SILENT_AFTER_MILLISECONDS = 8_000;
+export const SILENT_AFTER_MILLISECONDS = 8_000;
 
 /** The refusal of what is not answered. */
-const NO_ANSWER: Refusal = { ok: false, status: 0, problem: undefined };
+export const NO_ANSWER: Refusal = { ok: false, status: 0, problem: undefined };
 
 /** How a screen needs what it reads. */
 export interface Need {
