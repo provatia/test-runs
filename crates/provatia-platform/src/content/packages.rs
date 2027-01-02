@@ -8,16 +8,20 @@ use std::time::Duration;
 
 use axum::Json;
 use axum::body::Body;
-use axum::extract::State;
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{Query, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, StatusCode};
 use provatia_api::{
-    MAX_BODY_READ_TIME, MAX_PACKAGE_BYTES, Members, RequestError, fingerprint, held_length, member,
-    read_limited, require_media_type,
+    InvalidField, MAX_BODY_READ_TIME, MAX_PACKAGE_BYTES, Members, RequestError, fingerprint,
+    held_length, member, read_limited, require_media_type,
 };
-use provatia_kernel_client::{ContentObject, ExportContent, ExportedItem, Import, ProblemCode};
+use provatia_kernel_client::{
+    ContentObject, ExportContent, ExportedItem, Import, ImportQuery as Relation, ProblemCode,
+};
+use provatia_qti::Identifier;
 use provatia_service::log;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::SemaphorePermit;
 use tokio::time::timeout;
@@ -35,6 +39,8 @@ use crate::api::idempotency::{IdempotencyKey, reused};
 use crate::api::kernel;
 use crate::api::problem::{ApiError, Code, KernelProblems, ProblemEntry};
 use crate::id::{ItemId, TestId};
+use crate::imports;
+use crate::kernel::IMPORT_SETTLING_TIME;
 use crate::records::event_type::EventType;
 use crate::records::{AuditRecord, Event, unconfirmed};
 use crate::state::ApiState;
@@ -171,6 +177,65 @@ fn imported<I: fmt::Display>(
     })
 }
 
+/// What a package is to the content that has its QTI identifiers, as the query
+/// gives it.
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ImportQuery {
+    /// With `true`, a document that differs from the content of its kind with
+    /// its QTI identifier is a new version of that content. With `false`, or
+    /// when omitted, a package with such a document is refused, since it may
+    /// be of somebody else, who used the same identifier for another question.
+    #[param(value_type = Option<bool>, nullable = false)]
+    new_versions: Option<String>,
+    /// What to put before the QTI identifier of each test, section, item, and
+    /// stimulus of the package, which keeps them apart from others with the
+    /// same identifiers, such as `physics-`. A later package of the same
+    /// source with the same prefix finds them again.
+    #[param(nullable = false, min_length = 1, max_length = 1_024)]
+    identifier_prefix: Option<String>,
+}
+
+impl ImportQuery {
+    /// The relation, as the kernel takes it, or each invalid parameter.
+    fn relation(&self) -> Result<Relation<'_>, RequestError> {
+        let [new_versions] = imports::flags([("new_versions", self.new_versions.as_deref())])?;
+        let prefix = self.identifier_prefix.as_deref();
+        if prefix.is_some_and(|prefix| prefix.parse::<Identifier>().is_err()) {
+            return Err(RequestError::Invalid(vec![InvalidField::new(
+                "identifier_prefix",
+                "must be a letter or _, and then letters, digits, and . - _, at most 1,024 bytes",
+            )]));
+        }
+        Ok(Relation {
+            new_versions,
+            identifier_prefix: prefix,
+        })
+    }
+}
+
+/// What an import that the kernel answered with `error` is refused with.
+fn refusal(error: &provatia_kernel_client::RequestError) -> ApiError {
+    let Some(problem) = error.problem() else {
+        return kernel::failure(error);
+    };
+    match (&problem.code, &problem.identifiers_in_use) {
+        (ProblemCode::InvalidContent, _) => {
+            let entries = problem.errors.iter();
+            ApiError::new(Code::InvalidContent, problem.detail.clone())
+                .with_errors(entries.map(|entry| ProblemEntry::of_kernel(entry, MANIFEST)))
+        }
+        (ProblemCode::QtiIdentifierInUse, Some(in_use)) => {
+            ApiError::identifiers_in_use(problem.detail.clone(), in_use)
+        }
+        // The kernel's key is derived from this request's, so a repeat
+        // with another package that a first, still in progress, did not
+        // let the import's own check see is refused here.
+        (ProblemCode::IdempotencyKeyReused, _) => reused(),
+        _ => kernel::failure(error),
+    }
+}
+
 #[utoipa::path(
     post,
     path = "/packages",
@@ -178,16 +243,19 @@ fn imported<I: fmt::Display>(
     tag = "content",
     summary = "Import a content package",
     description = "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each \
-                   content object of the package. One that the package holds as its latest version is gains no version.",
-    params(IdempotencyKey),
+                   content object of the package. One that the package holds as its latest version is gains no version. \
+                   Any other whose QTI identifier is in use becomes a new version with `new_versions`, and the \
+                   package is refused without.",
+    params(ImportQuery, IdempotencyKey),
     request_body(content = Vec<u8>, content_type = "application/zip", description = "The package, at most 128 MiB"),
     responses(
         (status = 201, description = "The content objects of the package", body = ImportedPackage),
+        (status = 409, description = "Content of the organisation has the QTI identifiers of documents that differ from it, which `identifiers_in_use` lists, and `new_versions` is not `true`: `qti_identifier_in_use`"),
         (status = 413, description = "The package is longer than 128 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
         (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`"),
-        (status = 422, description = "The kernel refused the package: `invalid_content`"),
+        (status = 422, description = "The kernel refused the package, for the whole of an identifier with its prefix among others: `invalid_content`; or a query parameter is invalid: `invalid_request`"),
         KernelProblems,
-        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or other imports leave no room for the package: `temporarily_unavailable`; the request may be repeated"),
+        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database was unavailable, or other imports leave no room for the package: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
 )]
@@ -195,9 +263,12 @@ pub(crate) async fn import(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     key: IdempotencyKey,
+    query: Result<Query<ImportQuery>, QueryRejection>,
     headers: HeaderMap,
     body: Body,
 ) -> Result<(StatusCode, Json<ImportedPackage>), ApiError> {
+    let query = query?.0;
+    let relation = query.relation()?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let client = kernel::authorized(&state, organization, actor, Scope::ContentWrite).await?;
@@ -207,14 +278,18 @@ pub(crate) async fn import(
     // A package's digest is computed off the asynchronous workers, as
     // hashing large input is.
     let hashed = archive.clone();
-    let digest = tokio::task::spawn_blocking(move || fingerprint("import package", &[&hashed]))
-        .await
-        .map_err(|error| {
-            ApiError::internal(
-                "the package's digest was not computed",
-                [("error", json!(log::chain(&error)))],
-            )
-        })?;
+    let prefix = query.identifier_prefix.clone().unwrap_or_default();
+    let newer = [u8::from(relation.new_versions)];
+    let digest = tokio::task::spawn_blocking(move || {
+        fingerprint("import package", &[&hashed, prefix.as_bytes(), &newer])
+    })
+    .await
+    .map_err(|error| {
+        ApiError::internal(
+            "the package's digest was not computed",
+            [("error", json!(log::chain(&error)))],
+        )
+    })?;
     let once = key.of(digest);
     // A repeat with another package is refused before the kernel is asked.
     once.earlier(state.pool(), organization).await?;
@@ -225,24 +300,11 @@ pub(crate) async fn import(
         authenticated.staff_actor(),
         &kernel_key,
         &AuditRecord::new("content.import_unconfirmed", &organization),
-        client.import_package(archive, &kernel_key),
+        IMPORT_SETTLING_TIME,
+        client.import_package(archive, &relation, &kernel_key),
     )
     .await?
-    .map_err(|error| match error.problem() {
-        Some(problem) if problem.code == ProblemCode::InvalidContent => {
-            ApiError::new(Code::InvalidContent, problem.detail.clone()).with_errors(
-                problem
-                    .errors
-                    .iter()
-                    .map(|entry| ProblemEntry::of_kernel(entry, MANIFEST)),
-            )
-        }
-        // The kernel's key is derived from this request's, so a repeat
-        // with another package that a first, still in progress, did not
-        // let the check above see is refused here.
-        Some(problem) if problem.code == ProblemCode::IdempotencyKeyReused => reused(),
-        _ => kernel::failure(&error),
-    })?;
+    .map_err(|error| refusal(&error))?;
     let root = import.root.to_string();
     let imported = ImportedPackage::from(import);
     let events = imported

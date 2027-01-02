@@ -91,22 +91,40 @@ pub(crate) async fn read<I: Copy + Display, T>(
         .read_content_version(&content, version)
         .await
         .map_err(|error| read_failure(&error, &content, version))?;
-    let refused = |obstacles: Vec<String>| {
+    let held = read(&document).map_err(|obstacles| {
         let detail = format!("version {version} of {id} holds what cannot be changed here");
-        let named = obstacles.into_iter().map(|detail| ProblemEntry::File {
+        let named = obstacles.iter().map(|obstacle| ProblemEntry::File {
             file: place.path.clone(),
             line: None,
             column: None,
-            detail,
+            detail: obstacle.to_string(),
         });
         ApiError::new(Code::QuestionNotEditable, detail).with_errors(named)
-    };
-    let document = document
-        .and_then(|document| String::from_utf8(document).ok())
-        .ok_or_else(|| refused(vec!["the document is longer than 2 MiB".to_owned()]))?;
-    let held = read(&document)
-        .map_err(|obstacles| refused(obstacles.iter().map(ToString::to_string).collect()))?;
+    })?;
     Ok(((id, version), place, held))
+}
+
+/// The place of version `changed` of `id`, that of its latest version, which an
+/// import may have stored elsewhere, and what `read` makes of the document of
+/// the latest. A change of that version is stored at the second place, where
+/// what refers to `id` finds it.
+///
+/// # Errors
+///
+/// As [`read`], for either version.
+pub(crate) async fn read_latest<I: Copy + Display, T>(
+    client: &Client,
+    id: I,
+    changed: u32,
+    read: impl Fn(&str) -> Result<T, Vec<Obstacle>>,
+) -> Result<([Place; 2], T), ApiError> {
+    let ((_, latest), place, held) = self::read(client, id, None, &read).await?;
+    let begun = if latest == changed {
+        place.clone()
+    } else {
+        self::read(client, id, Some(changed), &read).await?.1
+    };
+    Ok(([begun, place], held))
 }
 
 /// The number of version `version`, or of the latest without one, of
