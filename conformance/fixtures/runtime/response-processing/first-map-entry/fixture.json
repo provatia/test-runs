@@ -1,0 +1,32 @@
+{
+  "title": "Where two entries of a mapping match a string, one in any case and one in its exact case, the first gives its value, whichever it is",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.5 Map Response Exprssion",
+      "quote": "If the response variable has single cardinality then the value returned is simply the mapped target value from the map."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.21.3 \"case-sensitive\" Characteristic Description",
+      "quote": "Used to control whether or not a qti-map-entry string is matched case sensitively. The default value is false."
+    }
+  ],
+  "interpretations": ["INT-159"],
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "ANY_FIRST_SCORE": { "base": { "float": 0.5 } },
+            "EXACT_FIRST_SCORE": { "base": { "float": 1 } },
+            "OTHER_CASE_SCORE": { "base": { "float": 0.5 } }
+          }
+        }
+      }
+    }
+  ]
+}

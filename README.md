@@ -26,7 +26,7 @@ pnpm install
 pnpm serve-local
 ```
 
-It needs [rustup](https://rustup.rs/), [pnpm](https://pnpm.io/installation), [Docker](https://docs.docker.com/get-started/get-docker/) with Compose 2 or later, a C compiler, curl 7.82 or later, jq, and zip. The first two bring the Rust toolchain and the Node.js version that the repository pins.
+It needs [rustup](https://rustup.rs/), [pnpm](https://pnpm.io/installation), [Docker](https://docs.docker.com/get-started/get-docker/) with Compose 2 or later, a C compiler, curl 7.82 or later, jq, zip, and 12 GB of free disk, 8 of which the first run fills in `target/` as it compiles for some minutes. The first two bring the Rust toolchain and the Node.js version that the repository pins.
 
 | Address | Serves until interrupted |
 |---|---|
