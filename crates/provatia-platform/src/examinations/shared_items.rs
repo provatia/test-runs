@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use provatia_kernel_client::ContentDescription;
 use serde::Serialize;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::Examination;
@@ -24,8 +25,11 @@ const LISTED: usize = 20;
 pub(crate) struct SharedItems {
     /// The other examination.
     examination: ExaminationId,
-    /// Its title.
+    /// Its title, which another may have too.
     title: String,
+    /// When it opens.
+    #[serde(with = "time::serde::rfc3339")]
+    opens_at: OffsetDateTime,
     /// Whether it offers the same version of the same test, so that it can
     /// present every one of the items.
     same_test: bool,
@@ -85,15 +89,21 @@ pub(crate) async fn list(
     transaction: &mut PgConnection,
     examination: &Examination,
     described: &ContentDescription,
-    annulled: Option<&[AnnulledElsewhere]>,
-    named: bool,
+    (annulled, named): (Option<&[AnnulledElsewhere]>, bool),
 ) -> Result<Vec<SharedItems>, sqlx::Error> {
     let settings = &examination.settings;
-    let annulled_in: Vec<ExaminationId> = (annulled.into_iter().flatten())
+    let annulled_in: Vec<ExaminationId> = (annulled.unwrap_or_default().iter())
         .map(|annulment| annulment.examination)
         .collect();
-    let shared: Vec<(ExaminationId, String, bool, i64, Vec<String>)> = sqlx::query_as(
-        "SELECT item.examination_id, other.title,
+    let shared: Vec<(
+        ExaminationId,
+        String,
+        OffsetDateTime,
+        bool,
+        i64,
+        Vec<String>,
+    )> = sqlx::query_as(
+        "SELECT item.examination_id, other.title, other.opens_at,
                 (other.test_id, other.test_version) = ($3, $4), count(*),
                 (array_agg(item.qti_identifier ORDER BY item.qti_identifier))[:$5]
          FROM examination_items AS item
@@ -120,14 +130,15 @@ pub(crate) async fn list(
         .collect();
     Ok(shared
         .into_iter()
-        .map(|(other, title, same_test, items, first)| {
+        .map(|(other, title, opens_at, same_test, items, first)| {
             let annulled: Option<Vec<String>> = annulled.map(|annulled| {
-                let there = (annulled.iter()).filter(|annulment| annulment.examination == other);
+                let there = annulled.iter().filter(|one| one.examination == other);
                 there.map(|annulment| annulment.title.clone()).collect()
             });
             SharedItems {
                 examination: other,
                 title,
+                opens_at,
                 same_test,
                 items,
                 titles: named.then(|| {
