@@ -34,6 +34,7 @@ import { WithdrawalScreen } from "./results/withdrawal.tsx";
 import { RoomDivision } from "./rooms/division.tsx";
 import { RoomsScreen } from "./rooms/list.tsx";
 import { RoomScreen } from "./rooms/room.tsx";
+import { TimesOfRooms } from "./rooms/several.tsx";
 
 /** A taken response, which loads the player's item renderer. */
 const TakenResponseScreen = part(
@@ -136,6 +137,10 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
     me.scopes.includes("examinations:write") ? (
       <RoomScreen key={room} id={examination} name={room} me={me} />
     ) : undefined,
+  "/examinations/:examination/room-times": ({ examination }, { scopes }) =>
+    scopes.includes("examinations:write") ? (
+      <TimesOfRooms id={examination} />
+    ) : undefined,
   "/examinations/:examination/room-division": ({ examination }, { scopes }) =>
     scopes.includes("entries:write") ? (
       <RoomDivision id={examination} />
@@ -232,6 +237,28 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
   ) =>
     scopes.includes("results:read") && scopes.includes("results:release") ? (
       <WithdrawalScreen examination={examination} attempt={attempt} />
+    ) : undefined,
+  "/examinations/:examination/results/:attempt/termination": (
+    { examination, attempt },
+    { scopes },
+  ) =>
+    scopes.includes("results:read") && scopes.includes("results:release") ? (
+      <WithdrawalScreen
+        examination={examination}
+        attempt={attempt}
+        verdict="termination-lifting"
+      />
+    ) : undefined,
+  "/examinations/:examination/results/:attempt/hold": (
+    { examination, attempt },
+    { scopes },
+  ) =>
+    scopes.includes("results:read") && scopes.includes("results:release") ? (
+      <WithdrawalScreen
+        examination={examination}
+        attempt={attempt}
+        verdict="hold"
+      />
     ) : undefined,
   "/examinations/:examination/results/:attempt/:scored": (
     { examination, attempt, scored },

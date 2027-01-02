@@ -13,17 +13,20 @@ import { shownAt } from "../../../time/shown.ts";
 import { changesWhole, type Reach } from "../reach.ts";
 
 /**
- * The end of `examination`, if it states one, and the way to change it for
- * who may.
+ * The end of `examination`, if it states one, with whose time it cuts short,
+ * and the way to change it for who may.
  */
 export function CommonEnd({
   examination,
+  cuts,
   me,
 }: {
   readonly examination: Pick<
     ExaminationInFull,
     "covers_every_entry" | "ends_at" | "id"
   >;
+  /** Whose time it cuts short: a candidate's name, or of how many. */
+  readonly cuts: string | number;
   readonly me: Reach;
 }): ReactNode {
   const words = examinationsStrings.useStrings().invigilation;
@@ -35,6 +38,7 @@ export function CommonEnd({
   return (
     <p>
       {words.commonEnd(shownAt(end, language))}
+      {cuts === 0 ? null : ` ${words.endCuts(cuts)}`}
       {changesWhole(me, examination) ? (
         <>
           {" "}

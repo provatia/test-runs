@@ -3,6 +3,7 @@
  * with the reason before it is done (`specs/platform/staff-interface/invigilation`
  * "Termination confirmed as the measure for misconduct").
  */
+import type { ObservedEntry } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -15,28 +16,31 @@ import { useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
+import { nameOf } from "./observation.ts";
+import { Unsaved } from "./unsaved.tsx";
 
 /** The lines the reason starts with. */
 const REASON_LINES = 2;
 
 /**
- * The button that ends the examination of the candidate `name`, whose entry
- * is at `path` in the API and whose move to another examination is at `move`.
+ * The button that ends the examination of the candidate of `entry`, which is
+ * at `path` in the API and whose move to another examination is at `move`.
  */
 export function EndingButton({
   path,
   move,
-  name,
+  entry,
   onEnded,
 }: {
   readonly path: string;
   readonly move: string;
-  readonly name: string;
+  readonly entry: ObservedEntry;
   readonly onEnded: () => void;
 }): ReactNode {
   const { cancel } = useStrings();
   const { invigilation: words, moves } = examinationsStrings.useStrings();
   const say = useToast();
+  const name = nameOf(entry);
   const ending = useOperation();
   const [isAsked, setIsAsked] = useState(false);
   const [reason, setReason] = useState("");
@@ -62,6 +66,7 @@ export function EndingButton({
           question={
             <>
               <p>{words.endConsequences}</p>
+              <Unsaved entries={[entry]} isAlone />
               <p>
                 {moves.insteadOfEnding}{" "}
                 <Link to={move}>{moves.moveInstead}</Link>.
