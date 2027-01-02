@@ -4,7 +4,9 @@
 use std::ops::Range;
 
 use provatia_qti::xml::{self, Attribute, Element, Node};
-use provatia_qti::{CappedList, Diagnostic, DocumentError, rewrite_file_references};
+use provatia_qti::{
+    CappedList, Diagnostic, DocumentError, Identifier, Position, rewrite_file_references,
+};
 
 use super::text_offsets::TextOffsets;
 use super::xml_base::based;
@@ -53,18 +55,49 @@ pub fn name_moved_documents(
     let mut copied = 0;
     for (href, base, target) in renamed {
         let Some(value) = value_of(text, &offsets, href) else {
-            let mut diagnostics = CappedList::new(1);
-            diagnostics.push(Diagnostic::new(
-                href.position,
-                "the value of this href is not where the attribute stands",
-            ));
-            return Err(DocumentError::new(diagnostics));
+            let detail = "the value of this href is not where the attribute stands";
+            return Err(misplaced(href.position, detail));
         };
         written.push_str(&text[copied..value.start]);
         push_escaped(&mut written, &base.href_to(&target));
         copied = value.end;
     }
     written.push_str(&text[copied..]);
+    Ok(written)
+}
+
+/// `text`, that of a QTI document, whose root element declares `identifier` in
+/// the place of its own identifier. The rest of the text is unchanged.
+///
+/// ```
+/// use provatia_qti::Identifier;
+/// use provatia_qti_package::identify_document;
+///
+/// let stimulus = r#"<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+///     title="Mars" identifier = ' text1 '/>"#;
+/// assert_eq!(
+///     identify_document(stimulus, &Identifier::from_static("B-text1"))?,
+///     stimulus.replace(" text1 ", "B-text1")
+/// );
+/// # Ok::<(), provatia_qti::DocumentError>(())
+/// ```
+///
+/// # Errors
+///
+/// Returns why the text is not a document [`xml::parse`] reads, or that its
+/// root element declares no identifier.
+pub fn identify_document(text: &str, identifier: &Identifier) -> Result<String, DocumentError> {
+    let root = xml::parse(text)?;
+    let declared = root.attribute(None, "identifier");
+    let value = declared.and_then(|declared| value_of(text, &TextOffsets::new(text), declared));
+    let Some(value) = value else {
+        return Err(misplaced(
+            root.position,
+            "the document declares no identifier",
+        ));
+    };
+    let mut written = text.to_owned();
+    written.replace_range(value, identifier.as_str());
     Ok(written)
 }
 
@@ -167,6 +200,13 @@ fn collect_moved<'e>(
     for child in element.elements() {
         collect_moved(child, base.as_ref(), moved, renamed);
     }
+}
+
+/// The rejection of a text for `detail`, at `position`.
+fn misplaced(position: Position, detail: &str) -> DocumentError {
+    let mut diagnostics = CappedList::new(1);
+    diagnostics.push(Diagnostic::new(position, detail));
+    DocumentError::new(diagnostics)
 }
 
 /// Where `text`, whose positions `offsets` finds, holds the value of

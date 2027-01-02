@@ -91,13 +91,14 @@ fn manifest_within(counted: Counted) -> Result<(), Rejections> {
 
 impl Package {
     /// The package of `files` that `manifest` declares, whose documents are
-    /// read within `limits` and `memory`, rejecting it with every problem
-    /// found.
+    /// read within `limits` and `memory`, each identifier with
+    /// `identifier_prefix` before it, rejecting it with every problem found.
     pub(super) fn from_parts(
         manifest: Manifest,
         mut files: BTreeMap<PackagePath, PackagedFile>,
         limits: Limits,
         memory: Memory,
+        identifier_prefix: Option<Identifier>,
     ) -> Result<Self, PackageError> {
         // An entry no resource declares lies outside the package
         // (interpretation INT-078).
@@ -119,6 +120,7 @@ impl Package {
             undeclared: &undeclared,
             in_lower_case: OnceCell::new(),
             manifest: &manifest,
+            identifier_prefix: identifier_prefix.as_ref(),
             memory,
             package_bytes: limits.package_bytes,
             expanded: files
@@ -152,14 +154,16 @@ impl Package {
             outcome_declarations,
             external_metadata,
             stylesheets,
+            identifier_prefix,
         })
     }
 
-    /// The tree of the document at `path`, each `xml:base` resolved as it was
-    /// when the package was read.
+    /// The tree of the document at `path`, its identifier and each `xml:base`
+    /// as they were when the package was read.
     pub(super) fn tree(&self, path: &PackagePath) -> Option<Element> {
         let bytes = self.files.get(path)?.bytes();
         let mut root = xml::parse(text_of(&bytes).ok()?).ok()?;
+        prefix_identifier(&mut root, self.identifier_prefix.as_ref());
         xml_base::resolve(&mut root, path, &mut Rejections::new()).then_some(root)
     }
 }
@@ -203,6 +207,7 @@ struct Reading<'p> {
     /// first reference that names none.
     in_lower_case: OnceCell<BTreeMap<String, &'p PackagePath>>,
     manifest: &'p Manifest,
+    identifier_prefix: Option<&'p Identifier>,
     memory: Memory,
     /// The limit on the bytes of a package.
     package_bytes: u64,
@@ -636,13 +641,14 @@ impl<'p> Reading<'p> {
         if !self.count_memory(path, counted) {
             return None;
         }
-        let root = match xml::parse(text) {
+        let mut root = match xml::parse(text) {
             Ok(root) => root,
             Err(error) => {
                 self.rejections.push_invalid(path.as_str(), error);
                 return None;
             }
         };
+        prefix_identifier(&mut root, self.identifier_prefix);
         let types = types_of(&root);
         if let Some(own) = types.first()
             && !types.contains(&resource.resource_type)
@@ -902,6 +908,20 @@ fn types_of(root: &Element) -> &'static [ResourceType] {
         "qti-outcome-declaration" => &[ResourceType::OutcomeDeclaration],
         "qti-response-processing" => &TEMPLATE_TYPES,
         _ => &[],
+    }
+}
+
+/// Puts `prefix`, if any, before the identifier that `root` declares, where it
+/// is that of a test, a section document, an item, or a stimulus.
+fn prefix_identifier(root: &mut Element, prefix: Option<&Identifier>) {
+    use ResourceType::{Item, Section, Stimulus, Test};
+    let is_content = matches!(types_of(root), [Test | Section | Item | Stimulus]);
+    let declared = root.attributes.iter_mut();
+    let declared = declared
+        .filter(|attribute| attribute.qualified == "identifier")
+        .find(|attribute| is_content && !attribute.value.trim().is_empty());
+    if let Some((declared, prefix)) = declared.zip(prefix) {
+        declared.value = format!("{prefix}{}", declared.value.trim());
     }
 }
 
