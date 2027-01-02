@@ -1,0 +1,1 @@
+set -e; p=staff-interface; pnpm --filter ./packages/$p run --if-present build-gallery >/dev/null; scripts/test-gallery.sh packages/$p --update-snapshots >/tmp/g.log 2>&1 || tail -80 /tmp/g.log; git status --short packages; git ls-files -m -o --exclude-standard packages | grep png | tar -cf $KEPT/$p.tar -T - || true
