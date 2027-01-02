@@ -159,8 +159,9 @@ function Unread({
 }
 
 /**
- * How `list` was read: its first rows, under the name of each column and what
- * the file calls it, how many the spreadsheet hides, and what was not read.
+ * How `list` was read: its first rows and its last, which may be a total, under
+ * the name of each column and what the file calls it, how many the spreadsheet
+ * hides, and what was not read.
  */
 export function AsRead({
   list: { columns, rows, unread },
@@ -168,7 +169,8 @@ export function AsRead({
   readonly list: Pick<ReadList, "columns" | "rows" | "unread">;
 }): ReactNode {
   const words = listEntryStrings.useStrings();
-  const shown = rows.slice(0, ROWS_SHOWN);
+  const first = rows.slice(0, ROWS_SHOWN);
+  const shown = [...first, ...rows.slice(ROWS_SHOWN).slice(-1)];
   const hidden = rows.filter(({ isHidden = false }) => isHidden).length;
   return (
     <>
@@ -187,7 +189,7 @@ export function AsRead({
         rowKey={({ number }) => String(number)}
       />
       {rows.length > shown.length ? (
-        <p>{words.others(rows.length - shown.length)}</p>
+        <p>{words.between(rows.length - shown.length)}</p>
       ) : null}
       {hidden === 0 ? null : <p>{words.hidden(hidden)}</p>}
       <Unread parts={unread} />

@@ -926,7 +926,7 @@ test("the report of a room begins with who did not take it, and is signed for th
             attended(3, "Budi", "absent"),
           ],
         }
-      : { id: "exm_1", title: "Mars", state: "published" };
+      : { ...CLOSED, state: "published" };
   });
   history.replaceState(null, "", "?room=Bandung+1");
   onTestFinished(() => history.replaceState(null, "", location.pathname));

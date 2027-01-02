@@ -30,7 +30,7 @@ use crate::invigilation::breaks::{self, Break};
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::numbering::Numberings;
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
-use crate::marking::{self, Rescorable};
+use crate::marking::{self, Rescorable, RescoredResponse};
 use crate::outages::KernelOutage;
 use crate::records::{self, Actor};
 use crate::results::rescorings::{self, Rescored};
@@ -109,13 +109,11 @@ pub(super) struct Completion {
 pub(super) struct Revision {
     /// The entry.
     pub(super) entry: Entry,
-    /// The attempt.
-    pub(super) attempt: AttemptId,
     /// What is kept of its result, unless the kernel holds it no more.
     pub(super) read: Option<ReadOutcomes>,
-    /// The keys of the items of its result of which a rescoring may have
-    /// changed which marks count, each with whether it let their scores go.
-    pub(super) rescored: Vec<(String, bool)>,
+    /// The responses to its items of which a rescoring has changed which marks
+    /// count, or let go a score.
+    pub(super) rescored: Vec<RescoredResponse>,
 }
 
 /// The end of a rescoring.
@@ -174,7 +172,7 @@ struct Named {
     completed: BTreeSet<AttemptId>,
     /// The attempts that were started with a grant of breaks.
     granting_breaks: BTreeSet<AttemptId>,
-    /// The responses to mark of each attempt that a rescoring may change.
+    /// The marked responses of each attempt, which a rescoring may change.
     rescorable: HashMap<AttemptId, Vec<Rescorable>>,
     /// The examination of each delivery that has one.
     examinations: BTreeMap<DeliveryId, Delivered>,
@@ -560,23 +558,38 @@ async fn revision(
         .or(result.as_ref())
         .map(ReadOutcomes::from);
     // The kernel held what settled a response before it was asked.
-    let responses = named.rescorable.get(&attempt);
-    let is_rescoring =
-        (result.as_ref()).is_some_and(|result| result.reason == RevisionReason::Rescored);
-    let rescored = (result.into_iter().flat_map(|result| result.items))
-        .filter_map(|item| {
-            let mut responses = responses.into_iter().flatten();
-            let response = responses.find(|one| one.is_rescored_in(&item, is_rescoring))?;
-            let is_let_go = response.is_let_go_in(&item);
-            Some((item.key, is_let_go))
-        })
-        .collect();
+    let rescored = match (&result, named.rescorable.get(&attempt)) {
+        (Some(result), Some(responses)) => rescored_of(asking, result, responses).await?,
+        _ => Vec::new(),
+    };
     Ok(Effect::Revision(Revision {
         entry,
-        attempt,
         read,
         rescored,
     }))
+}
+
+/// What a rescoring has made of `responses`, the marked ones of the attempt
+/// whose result is `result`.
+async fn rescored_of(
+    asking: &Asking<'_>,
+    result: &AttemptResult<Vec<ScoredItem>>,
+    responses: &[Rescorable],
+) -> Result<Vec<RescoredResponse>, RequestError> {
+    let is_rescoring = result.reason == RevisionReason::Rescored;
+    let organization = asking.tenant.organization;
+    let mut rescored = Vec::new();
+    for item in &result.items {
+        let Some(response) = responses.iter().find(|one| one.is_to(&item.key)) else {
+            continue;
+        };
+        let version = (&item.item, item.scored_version);
+        let described = (asking.descriptions)
+            .of_item(asking.client, organization, version)
+            .await?;
+        rescored.extend(response.rescored_in(item, &described, is_rescoring));
+    }
+    Ok(rescored)
 }
 
 /// Writes the abilities of the attempt of `entry` whose result is `result`,

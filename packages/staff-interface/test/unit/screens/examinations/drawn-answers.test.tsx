@@ -44,6 +44,7 @@ const RESULT = {
   terminated: false,
   withdrawn: false,
   withdrawals: [],
+  terminations: [],
   engine_outcomes: [],
   sections_cut_short: [],
   revisions: [],

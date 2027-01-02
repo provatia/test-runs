@@ -125,7 +125,7 @@ export const ENGLISH = {
     heard: "Yes, I heard it",
     notHeard: "No",
     speak: (seconds: number) =>
-      `Now record your voice for up to ${String(seconds)} seconds, and listen to it. The recording stays on this device, and is deleted when you leave this page.`,
+      `Now record your voice for up to ${String(seconds)} seconds, after a short tone, and listen to it. The recording stays on this device, and is deleted when you leave this page.`,
     record: "Record",
     stop: "Stop",
     asking: "Allow the microphone when the browser asks.",
@@ -189,7 +189,7 @@ export const ENGLISH = {
     cancelled: "You cancelled this result. It will not be released.",
     /** Above the result once a rescoring has changed it since. */
     reopened:
-      "You cancelled this result. The scores of this examination were computed again since, and yours changed. The result stays cancelled unless you keep it, now or later with the same code.",
+      "You cancelled this result. The scores of this examination were computed again since, and yours changed. The result stays cancelled unless you keep it, now or with the same code until your score changes again.",
     tooLate:
       "This result was not cancelled: the examination has closed, and the result is kept.",
     /** Above the result as it is now, which is offered again. */
@@ -241,15 +241,21 @@ export const ENGLISH = {
           ? "It may still change."
           : `${shown} ${count === 1 ? "result is" : "results are"} still to come, so it may change.`
       } The same code shows the final rank later.`,
-    /** Beside a final rank that was another before, or within the cut or not. */
+    /** Beside a final rank that was another before. */
     rankChanged: (time: string) =>
       `Your place among those ranked changed on ${time}.`,
+    /** The same where there is a cut, which alone may have changed. */
+    standingChanged: (time: string) =>
+      `Your rank, or whether you are within the cut, changed on ${time}.`,
     rankToCome: "Your rank is still to come. The same code shows it later.",
     /** Before the label of the cut. */
     withinCut: "You are within the cut",
     outsideCut: "You are outside the cut",
     cutRule: (organization: string) =>
       `${organization} applies this rule to the ranks of this examination.`,
+    /** Outside the cut, at any rank. */
+    cutUnmet:
+      "It counts only those who also meet what it asks for besides the rank, such as the least score to pass. You do not.",
     review: "See my answers",
     /** The same, where it shows the solutions too. */
     reviewWithSolutions: "See the answers and explanations",

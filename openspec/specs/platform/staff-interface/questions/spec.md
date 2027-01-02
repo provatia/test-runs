@@ -500,6 +500,13 @@ The page of a passage SHALL list each examination that presents it, as that of a
 - **WHEN** an administrator opens the page of a passage that was corrected after two examinations were published, one of which is closed, and again once the test holds the corrected passage
 - **THEN** both times the page names both with version 1, and leads from the open one alone to using version 2
 
+### Requirement: Points for everyone where candidates are compared
+Before everyone is given the points of a question in an examination that ranks its candidates or computes cohort scores, the staff interface SHALL say that whoever had the question right can fall in these, and whoever had it wrong can rise.
+
+#### Scenario: Points given where candidates are compared
+- **WHEN** an administrator wants to give everyone the points of a question in an examination with a standardised score
+- **THEN** the dialog says that whoever had the question right can fall in it, and whoever had it wrong can rise
+
 ### Requirement: Points of a faulty question for everyone
 Beside each examination that somebody has started, the page of a question SHALL offer a staff member with `results:write` to give everyone its points. It SHALL first say how many people get how many points, whatever they answered, that they see their new score at once where results are released, how many still write, and, beside its latest version, that only its points change, and SHALL ask why. Where it cannot, it SHALL say what to do instead, and where it is done, that everyone has its points.
 
@@ -1029,7 +1036,7 @@ A table that holds more than statements and their answers, that a row breaks off
 - **THEN** the page names both as not read, and reads question 6 as it does without them
 
 ### Requirement: Answers of pasted questions
-The page of pasted questions SHALL read as the answer of a question a line after its options in which "Answer", "Answers", "Ans", "Key", "Jawaban", "Jawabannya", "Jawab", or "Kunci" stands before a colon or the letter, that names the letter in a sentence, or that is a capital letter of theirs and nothing else, and SHALL keep it out of the options. What it says behind the letters SHALL be of the explanation, unless it repeats the option.
+The page of pasted questions SHALL read as a question's answer a line after its options in which "Answer", "Answers", "Ans", "Key", "Jawaban", "Jawabannya", "Jawab", or "Kunci" stands before a colon or the letter, that names the letter in a sentence, or that is their capital letter alone, and SHALL keep it out of them. The words of exactly one option SHALL be the letter of that, also before the options. What follows the letters SHALL be of the explanation, unless it repeats the option.
 
 #### Scenario: Answer in a short word or in a sentence
 - **WHEN** an author pastes four questions of the options A and B, whose last lines are "Jawab: B", "Key: B", "Ans: B", and "Jawaban yang benar adalah B"
@@ -1038,6 +1045,10 @@ The page of pasted questions SHALL read as the answer of a question a line after
 #### Scenario: Answer without a colon
 - **WHEN** the options A and B of a pasted question are followed by "Jawaban B. Mars", which repeats the option B, and by "Pembahasan: Berkarat."
 - **THEN** B is right, its last option reads as it was written, and "Berkarat." is its explanation
+
+#### Scenario: Answer in the words of an option
+- **WHEN** a pasted question of the options "Tokyo", "Kyoto", and "Nara" has the line "Jawaban: Kyoto" before or behind them
+- **THEN** the second option is right, and the question is no essay
 
 #### Scenario: Letter alone behind the options
 - **WHEN** the line behind the options A and B of a pasted question reads "B"
@@ -1066,11 +1077,15 @@ The interface SHALL read the answer of a pasted question beneath it, or in the k
 - **THEN** neither question has a right option, and the page lists "Jawaban: B" and "Jawaban: A" as not read, and says that an answer stands beneath its question
 
 ### Requirement: Lines of no pasted question
-Each line of a pasted text SHALL stand in a question, or be named as not read, but for the foot of a page and the headings of keys. A line that states a letter as the answer SHALL be in the text of none, and SHALL be named where no options stand above it. What is named of a question that is not read SHALL go on with its answer and its explanation.
+Each line of a pasted text SHALL stand in a question, or be named as not read, but for the foot of a page, the headings of keys, and, in a text that begins with it, what WhatsApp Web copies before each message of a chat: when it was sent, and by whom. A line that states a letter as the answer SHALL be in the text of none, and SHALL be named where no options stand above it. What is named of a question that is not read SHALL go on with its answer and its explanation.
 
 #### Scenario: Answer beneath a title
 - **WHEN** an author pastes "ULANGAN HARIAN", "Jawaban: C", question 1, "Jawaban: B", question 2, and "Jawaban: A"
 - **THEN** the page names "ULANGAN HARIAN" as not read, and "Jawaban: C" beside it
+
+#### Scenario: Messages of a chat
+- **WHEN** an author pastes two messages of a chat, each a question with its options and its answer behind "[19.10, 2/1/2027] Ibu Sari: " or "[7:10 PM, 1/2/2027] +62 812-3456: "
+- **THEN** the page shows the two questions, and the sender and the time stand in neither
 
 #### Scenario: Line between the options and the answer
 - **WHEN** behind the options of pasted question 1 stand an empty line, "SOAL IPA KELAS 7", "Jawaban: B", and "Pembahasan: Karat.", and then questions 2 to 4 without answers
@@ -1088,11 +1103,11 @@ Letters with a comma, a semicolon, "&", "+", "and", or "dan" between them SHALL 
 - **THEN** the page says beside it that this answer is not clear, and saves the question once its right option is chosen
 
 #### Scenario: Answers of several questions in one line
-- **WHEN** "Kunci: B, A, C" stands behind the last of three pasted questions, none of which has another answer
-- **THEN** the page says beside the last that "Kunci: B, A, C" is not clear, and beside the others that they have no answer
+- **WHEN** "Kunci: B, A, C" stands behind the last of three pasted questions, none of which has another answer, or "Kunci: l. B 2. A 3. A", whose first number was scanned as a letter
+- **THEN** the page says beside the last that this answer is not clear, and beside the others that they have no answer, and nothing of it is an explanation
 
 ### Requirement: Keys at the end of pasted questions
-Where answers stand together after pasted questions, each behind the number of its question, such as `1. A 2. C` or a row of a table, the interface SHALL read each as the answer line of the question with that number, of those behind the keys before. It SHALL match none by its place, and SHALL name as not read a key whose number none of these has, or one whose options are not read.
+Where answers stand together after pasted questions, each behind the number of its question or in a table beneath it, such as `1. A 2. C` or a row of a table, the interface SHALL read each as the answer line of the question with that number, of those behind the keys before. It SHALL match none by its place, and SHALL name as not read a key whose number none of these has, or one whose options are not read.
 
 #### Scenario: Keys at the end of a document
 - **WHEN** an author pastes questions 1 to 3 without a line for their answers, and after them "Kunci: 1. B 2. A 3. A"
@@ -1125,6 +1140,10 @@ Where answers stand together after pasted questions, each behind the number of i
 #### Scenario: Keys with their points
 - **WHEN** beneath questions 1 to 3 without a line for their answers stand "KUNCI JAWABAN" and a table with the headings "No", "Jawaban", and "Skor" and the rows "1, B, 2", "2, A, 2", and "3, A, 1"
 - **THEN** B, A, and A are right in these questions
+
+#### Scenario: Keys in a table of a document
+- **WHEN** an author pastes from a document questions 1 to 3 without a line for their answers, and beneath them a table that holds B, A, and C: in a row for each behind its number, with or without headings, in rows of two numbers and two letters, or in a row of letters beneath the row of the numbers
+- **THEN** B, A, and C are right in these questions, and where the cell beneath a number is empty, the page names the table as left out
 
 #### Scenario: Statements answered by their numbers
 - **WHEN** questions 1 to 3 without a line for their answers are followed by question 4, which counts "1. Mars is red." and "2. Venus is cold." and ends with "Jawaban: 1. B 2. S"

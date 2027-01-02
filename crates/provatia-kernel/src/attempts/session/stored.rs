@@ -114,7 +114,8 @@ macro_rules! select_record {
                 coalesce(attempt.sections_cut_short, '{}') AS sections_cut_short,
                 attempt.test_parts_closed_before_start,
                 attempt.breaks_granted, attempt.break_milliseconds, attempt.break_save,
-                attempt.break_started_at, provatia_time(attempt.time_runs_from) AS time
+                attempt.break_started_at, attempt.order_taken,
+                provatia_time(attempt.time_runs_from) AS time
          FROM retrievable_attempts attempt
              JOIN deliveries delivery USING (tenant_id, delivery_id)
              LEFT JOIN attempt_deadlines deadline USING (tenant_id, attempt_id)
@@ -745,6 +746,7 @@ pub(super) struct StoredRecord {
     pub(super) time_warning_minutes: i32,
     #[sqlx(flatten)]
     pub(super) breaks: Breaks,
+    pub(super) order_taken: i64,
     pub(super) review_policy: ReviewPolicy,
     pub(super) candidate: String,
     pub(super) preview: bool,

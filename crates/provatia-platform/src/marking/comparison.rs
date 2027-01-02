@@ -217,7 +217,8 @@ impl ItemCompared {
     description = "Each item of the examination that more than one marker has marked or returned a response to, with how \
                    many marks each of them gave, their mean from 20 marks on, how many decided between two others, and \
                    how many responses they returned and have not marked since, and the mean of all marks but the \
-                   deciding ones. A mark that its marker changed, and one that a rescoring let go, are left out.",
+                   deciding ones. A mark that its marker changed, and one given in another range than the version that \
+                   scores its response gives the outcome, are left out.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses((status = 200, description = "The markers of each item", body = MarkersCompared)),
     security(("staff_session" = ["marks:read"]), ("platform_credential" = ["marks:read"])),

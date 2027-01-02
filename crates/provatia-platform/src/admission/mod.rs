@@ -1055,14 +1055,15 @@ pub(crate) async fn end_entry_tokens(
 }
 
 /// Ends each entry token of `entry` for those who entered with the access
-/// code it had, but the one that holds its open attempt, and returns the state
-/// that leaves the entry in, when it was waiting, or admitted with no attempt
-/// open.
+/// code it had, but the one that holds its open attempt unless `puts_out`, and
+/// returns the state that leaves the entry in, when it was waiting, or admitted
+/// with no attempt open.
 pub(crate) async fn replace_entry_tokens(
     transaction: &mut PgConnection,
     entry: &Entry,
+    puts_out: bool,
 ) -> Result<Option<EntryState>, sqlx::Error> {
-    entry_tokens::replace(transaction, entry.id, entry.open_attempt).await?;
+    entry_tokens::replace(transaction, entry.id, entry.open_attempt && !puts_out).await?;
     let state = state_without(entry, EntryState::Absent);
     let from = [EntryState::Waiting, EntryState::Admitted];
     let moved = entries::update_state(transaction, &[(entry.id, state)], &from).await?;

@@ -103,7 +103,7 @@ Once an examination is closed, its page SHALL say how many of its candidates did
 - **THEN** the first says that 3 did not take it and names them, and the second says 22, names 10, and says that there are 12 others
 
 ### Requirement: Make-up examination for the absent
-From the page of a closed examination, the staff interface SHALL let whoever may enter candidates enter those who did not take it, all of them or those chosen, in another examination in one step, and SHALL leave the first as it is. It SHALL say of each who entered the access code and was not admitted that they did. It SHALL offer to create that examination too, like the first but for its time, and SHALL then return to them.
+From a closed examination, the staff interface SHALL let whoever may enter candidates enter those who did not take it, all or those chosen, in another examination in one step, and leave the first as it is. It SHALL say who of them entered the access code and was not admitted, and, beside each other examination of the same test that is open or to come, who of them it holds, ten at most. It SHALL offer to create that examination, like the first but for its time, and then return to them.
 
 #### Scenario: Make-up examination for three
 - **WHEN** a coordinator leaves out Dimas of the three who were absent, and enters the others in the make-up examination, whose one room is "Lab 2"
@@ -112,6 +112,10 @@ From the page of a closed examination, the staff interface SHALL let whoever may
 #### Scenario: One who waited when it closed
 - **WHEN** the network fails while Rina waits for admission, the examination closes, and a coordinator opens the make-up of its absent, Dimas, Eka, and Mega
 - **THEN** Rina is chosen with them, the page says that she entered the code and was not admitted, and one press enters all 4
+
+#### Scenario: Two entered in a make-up examination before
+- **WHEN** a colleague entered Eka and Mega in the make-up examination, and a coordinator opens the make-up of the absent, Dimas, Eka, and Mega
+- **THEN** the page says beside that make-up examination that Eka and Mega are entered in it already, and nothing beside the others
 
 #### Scenario: Make-up examination created for the absent
 - **WHEN** a coordinator chooses to create a make-up examination while entering the absent, and creates it with the time of the next Wednesday
@@ -319,6 +323,13 @@ Where another test is chosen for a draft, or for an examination made like one, t
 #### Scenario: Another test for a draft whose cohort scores were changed
 - **WHEN** a coordinator chooses another test in the settings of a draft whose seven cohort scores an author changed and whose `context_values` another system stated
 - **THEN** the settings say that the examination loses the seven and the values with this test, and nothing is changed until the coordinator presses Save, which leaves it with the other test and none of them
+
+### Requirement: Tests told apart
+Where a staff member chooses the test of an examination, the staff interface SHALL say under each title who made the test, where that is known, and when. The settings of a draft, and the list of what its publication fixes, SHALL say so of the test it offers.
+
+#### Scenario: Two teachers' tests of one title
+- **WHEN** two teachers each made a test titled "Geography", and one of them chooses the test of an examination and opens the draft
+- **THEN** the choice names the maker of each, and the page of the draft names the maker of the one chosen before Publish is pressed
 
 ### Requirement: Examinations told apart
 Where a staff member chooses one of several examinations, as for a move or an assignment, the staff interface SHALL give when each opens beside its title, which a make-up examination may share. For a candidate who goes on to another examination, it SHALL name the test of each too, SHALL offer those of the same test first, and SHALL leave out those that are closed or whose hours have passed.
@@ -712,6 +723,13 @@ The staff interface SHALL print the access codes of an examination as slips, one
 - **WHEN** the invigilator assigned to the room "Lab 2" prints the slips of an examination with 20 entries in "Lab 2" and 20 in "Lab 3"
 - **THEN** the printed pages hold the 20 slips of "Lab 2", and say that the slips of the other rooms are printed by their staff
 
+### Requirement: Code replaced while somebody writes with it
+Before a code is replaced with which an attempt is open, the staff interface SHALL say that somebody takes the test with it and goes on, and SHALL offer to stop them where it is not the candidate, with what becomes of their answers and of the time (`specs/platform/entries` "Somebody else who has started with the code"). It SHALL ask anew where that has changed by the time the replacement is confirmed ("What a confirmation told still holds" of `specs/platform/staff-interface/actions`).
+
+#### Scenario: Somebody else who has started
+- **WHEN** an invigilator has the access codes open before anybody has entered, somebody else starts with the code of Budi Santoso, and the invigilator presses "Replace", confirms, and is told of it
+- **THEN** the code is replaced once the invigilator has ticked that it is not Budi Santoso and confirmed again, and the request puts out whoever writes
+
 ### Requirement: Size of the QR code on a slip
 Whatever else a slip says or holds, its QR code SHALL be printed 96 CSS pixels wide with its border, which is 25 millimetres on paper, so that the camera of a phone reads it.
 
@@ -994,6 +1012,10 @@ The page of a room SHALL change its name and its hours, saying when the last of 
 #### Scenario: Invigilator assigned on the page of a room
 - **WHEN** an administrator ticks "Joko", who is assigned to a room of another examination, on the page of "Bandung 1", and saves it
 - **THEN** "Joko" is assigned to "Bandung 1" and to the other room
+
+#### Scenario: Invigilator of a room renamed meanwhile
+- **WHEN** an administrator ticks "Joko" on the page of "Bandung 1", a colleague gives that room the name "Hall A", and the administrator saves
+- **THEN** "Joko" is assigned to no room, and the page says that the examination has no room of this name, and not that it is saved
 
 #### Scenario: Assignment refused
 - **WHEN** an administrator changes the hours of "Bandung 1" from 08:00 to 14:00 and ticks "Joko", and the assessment platform refuses the assignment

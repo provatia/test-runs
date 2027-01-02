@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tokio::time::sleep;
 use uuid::Uuid;
 
-use crate::instance::{Answer, SendChecked};
+use crate::instance::{Answer, SendChecked, wait_for_locks};
 use crate::support::{
     MISCONDUCT, Published, Unserved, invigilator_of, numbered_package, open_window,
     refuse_the_overtaken, run_queue, sectioned, taken_attempt, timed_package,
@@ -61,9 +61,16 @@ async fn observed(published: &Published) -> Vec<Value> {
     page["data"].as_array().expect("the entries").clone()
 }
 
+/// The counts of the examination as its invigilator observes them.
+async fn counts(published: &Published) -> Value {
+    let examination = &published.examination;
+    let path = format!("/v1/examinations/{examination}/observation/counts");
+    published.instance.read(&path, &published.session).await
+}
+
 /// The entry at `path` below the examination, as its invigilator observes
 /// it now.
-async fn observed_entry(published: &Published, path: &str) -> Value {
+pub(crate) async fn observed_entry(published: &Published, path: &str) -> Value {
     published
         .instance
         .read(
@@ -247,7 +254,12 @@ async fn in_two_rooms() -> Published {
 
 /// The answer to the request of `session` at `path` below the examination
 /// with `body`.
-async fn act_with(published: &Published, session: &str, path: &str, body: &Value) -> Answer {
+pub(crate) async fn act_with(
+    published: &Published,
+    session: &str,
+    path: &str,
+    body: &Value,
+) -> Answer {
     published
         .instance
         .post(
@@ -419,49 +431,21 @@ async fn an_attempt_suspended_by_itself_as_the_examination_is_resumed_stays_so()
     published.act("suspension").await;
     let under_way = proxy.hold_change("/resumption");
 
-    let suspension = format!("{apart}/suspension");
     let (resumed, held) = tokio::join!(published.act("resumption"), async {
         under_way.arrived().await;
-        let released = async {
-            // Besides that of the examination and its resumption.
-            soon(async || stored(&published).await == (2, 1)).await;
-            under_way.release();
-        };
-        tokio::join!(published.act(&suspension), released).0
-    });
-
-    assert_eq!(resumed.json::<Value>()["changed"], 1);
-    assert_eq!(held.status(), StatusCode::OK, "{}", held.text());
-    let observed = observed_entry(&published, &apart).await;
-    assert_eq!(observed["attempt"]["state"], "suspended");
-    assert_eq!(observed["attempt"]["suspended_by"]["extent"], "entry");
-}
-
-/// platform/invigilation#Resumption that takes longer than a suspension waits
-#[tokio::test]
-async fn a_suspension_that_waited_for_a_resumption_in_vain_can_be_asked_for_again() {
-    let proxy = RecordingProxy::start().await;
-    let files = timed_package(1..=1, 3_000);
-    let published = Published::through(proxy.url().as_str(), &files, 1).await;
-    let published = each_admitted(published).await;
-    let apart = format!("entries/{}", published.entry());
-    let suspension = format!("{apart}/suspension");
-    published.act("suspension").await;
-    let under_way = proxy.hold_change("/resumption");
-
-    let (resumed, held) = tokio::join!(published.act("resumption"), async {
-        under_way.arrived().await;
-        let held = published.act(&suspension).await;
+        let held = published.act(&format!("{apart}/suspension")).await;
         under_way.release();
         held
     });
 
-    let refused = held.json_with(StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(refused["code"], "temporarily_unavailable");
-    assert_eq!(resumed.json::<Value>()["changed"], 1);
-    let again = published.act(&suspension).await;
-    assert_eq!(again.status(), StatusCode::OK, "{}", again.text());
+    assert_eq!(held.status(), StatusCode::OK, "{}", held.text());
+    let resumed: Value = resumed.json();
+    assert_eq!(
+        ["changed", "still_suspended", "not_changed"].map(|name| resumed[name].clone()),
+        [json!(0), json!(1), json!([])]
+    );
     let observed = observed_entry(&published, &apart).await;
+    assert_eq!(observed["attempt"]["state"], "suspended");
     assert_eq!(observed["attempt"]["suspended_by"]["extent"], "entry");
 }
 
@@ -500,9 +484,8 @@ async fn an_attempt_suspended_by_itself_before_its_turn_is_not_resumed() {
 }
 
 /// The examination of `count` entries, all in the room "Lab 2", conducted by an
-/// administrator on an instance that reaches the kernel through `proxy`, each
-/// with its attempt in progress.
-async fn in_one_room(proxy: &RecordingProxy, count: usize) -> Published {
+/// administrator on an instance that reaches the kernel through `proxy`.
+pub(crate) async fn of_one_room(proxy: &RecordingProxy, count: usize) -> Published {
     let files = timed_package(1..=1, 3_000);
     let published = Published::as_staff(
         Unserved::new(proxy.url().as_str()).await,
@@ -515,28 +498,22 @@ async fn in_one_room(proxy: &RecordingProxy, count: usize) -> Published {
         .execute(&published.instance.database.pool)
         .await
         .expect("the room");
-    each_admitted(published).await
+    published
+}
+
+/// The examination of [`of_one_room`], each attempt of it in progress.
+pub(crate) async fn in_one_room(proxy: &RecordingProxy, count: usize) -> Published {
+    each_admitted(of_one_room(proxy, count).await).await
 }
 
 /// Waits until `holds`, for 2 seconds at most.
-async fn soon(holds: impl AsyncFn() -> bool) {
+pub(crate) async fn soon(holds: impl AsyncFn() -> bool) {
     for _ in 0..100 {
         if holds().await {
             break;
         }
         sleep(Duration::from_millis(20)).await;
     }
-}
-
-/// How many suspensions and how many resumptions of attempts are stored.
-async fn stored(published: &Published) -> (i64, i64) {
-    sqlx::query_as(
-        "SELECT count(*) FILTER (WHERE kind = 'suspension'),
-                count(*) FILTER (WHERE kind LIKE 'resumption%') FROM interventions",
-    )
-    .fetch_one(&published.instance.database.pool)
-    .await
-    .expect("the interventions")
 }
 
 /// How many requests whose path ends in `path_end` `proxy` has passed on.
@@ -582,15 +559,9 @@ async fn suspension_overtaken(
         async {
             first.arrived().await;
             soon(async || passed_on(proxy, "/suspension") >= 7).await;
-            let released = async {
-                soon(async || {
-                    let (suspensions, resumptions) = stored(published).await;
-                    suspensions == resumptions
-                })
-                .await;
-                first.release();
-            };
-            tokio::join!(resume(), released).0
+            let resumed = resume().await;
+            first.release();
+            resumed
         }
     );
     [suspension.json(), resumption.json()]
@@ -811,6 +782,40 @@ async fn a_suspension_waits_for_a_resumption_that_is_beginning() {
     assert_eq!(suspended, u64::try_from(12 - left).ok());
 }
 
+/// The examination was not suspended when the resumption was asked for, and is
+/// once it begins.
+///
+/// platform/invigilation#Everyone resumed as their suspension begins
+#[tokio::test]
+async fn a_resumption_that_waits_for_a_suspension_to_begin_leaves_who_was_suspended_alone() {
+    let proxy = RecordingProxy::start().await;
+    let published = in_one_room(&proxy, 1).await;
+    let pool = &published.instance.database.pool;
+    suspend_alone(&published, &named(&published).await).await;
+    let mut holding = pool.begin().await.expect("a transaction");
+    sqlx::query("SELECT FROM examinations FOR UPDATE")
+        .execute(&mut *holding)
+        .await
+        .expect("the examination is locked");
+
+    let (suspended, resumed, ()) = tokio::join!(
+        published.act("suspension"),
+        async {
+            wait_for_locks(pool, 1).await;
+            published.act("resumption").await
+        },
+        async {
+            wait_for_locks(pool, 1).await;
+            sleep(Duration::from_millis(500)).await;
+            holding.commit().await.expect("the lock goes");
+        }
+    );
+
+    assert_eq!(suspended.status(), StatusCode::OK, "{}", suspended.text());
+    assert_eq!(resumed.json::<Value>()["still_suspended"], 1);
+    assert_eq!(states(&published).await, [r#""suspended" entry"#]);
+}
+
 /// The entity tag of an examination tells of what a change of it changes, so
 /// that no act on its attempts refuses a change read before it.
 #[tokio::test]
@@ -827,30 +832,182 @@ async fn a_room_suspended_and_resumed_leaves_the_tag_of_its_examination() {
     }
 }
 
-/// The kernel would carry out the resumption at once, since the attempt is
-/// suspended already, and then the suspension that was asked for before it.
+/// The kernel resumes the attempt at once, and has the suspension that was asked
+/// for before that afterwards.
 ///
 /// platform/invigilation#Everyone suspended once more, and then resumed
 #[tokio::test]
-async fn a_resumption_waits_for_a_suspension_asked_for_before_it() {
+async fn a_suspension_that_a_later_resumption_overtook_suspends_nobody() {
     let proxy = RecordingProxy::start().await;
     let published = in_one_room(&proxy, 1).await;
     published.act("suspension").await;
     let again = proxy.hold_change("/suspension");
 
-    let (_, resumed) = tokio::join!(published.act("suspension"), async {
+    let (suspended, resumed) = tokio::join!(published.act("suspension"), async {
         again.arrived().await;
-        let released = async {
-            soon(async || stored(&published).await == (2, 1)).await;
-            sleep(Duration::from_millis(300)).await;
-            assert_eq!(passed_on(&proxy, "/resumption"), 0);
-            again.release();
-        };
-        tokio::join!(published.act("resumption"), released).0
+        let resumed = published.act("resumption").await;
+        again.release();
+        resumed
     });
 
     assert_eq!(resumed.json::<Value>()["changed"], 1);
+    let suspended: Value = suspended.json();
+    assert_eq!(
+        (&suspended["changed"], &suspended["not_changed"]),
+        (&json!(0), &json!([]))
+    );
     assert_eq!(states(&published).await, [r#""in_progress" -"#]);
+}
+
+/// Everyone is resumed twice while the kernel has yet to have some of the first
+/// resumption, and is then suspended.
+///
+/// platform/invigilation#Everyone resumed twice, and then suspended
+#[tokio::test]
+async fn a_late_resumption_resumes_nobody_through_a_later_suspension() {
+    let proxy = RecordingProxy::start().await;
+    let published = in_one_room(&proxy, 12).await;
+    published.act("suspension").await;
+    let late = proxy.hold_change("/resumption");
+
+    let (resumed, suspended) = tokio::join!(published.act("resumption"), async {
+        late.arrived().await;
+        published.act("resumption").await;
+        let suspended = published.act("suspension").await;
+        late.release();
+        suspended
+    });
+
+    assert_eq!(suspended.json::<Value>()["changed"], 12);
+    assert_eq!(resumed.json::<Value>()["not_changed"], json!([]));
+    assert_eq!(states(&published).await, [r#""suspended" examination"#; 12]);
+}
+
+/// The identifiers of the entries of `published`, in the order in which a
+/// request over many acts on them.
+async fn named(published: &Published) -> Vec<Value> {
+    let entries = observed(published).await;
+    entries.iter().map(|entry| entry["id"].clone()).collect()
+}
+
+/// Suspends each entry of `entries` by itself.
+async fn suspend_alone(published: &Published, entries: &[Value]) {
+    for entry in entries {
+        let entry = entry.as_str().expect("its identifier");
+        let held = published.act(&format!("entries/{entry}/suspension")).await;
+        assert_eq!(held.status(), StatusCode::OK, "{}", held.text());
+    }
+}
+
+/// The kernel has yet to resume the first 8, and the last is not asked for
+/// before it does.
+///
+/// platform/invigilation#Everyone suspended while those named are resumed
+#[tokio::test]
+async fn a_later_suspension_of_everyone_holds_each_that_a_resumption_names() {
+    let proxy = RecordingProxy::start().await;
+    let published = in_one_room(&proxy, 9).await;
+    let entries = named(&published).await;
+    suspend_alone(&published, &entries).await;
+    let under_way = proxy.hold_each_change("/resumption");
+
+    let body = json!({ "entries": entries });
+    let (resumed, suspended) = tokio::join!(
+        act_with(&published, &published.session, "resumption", &body),
+        async {
+            under_way.arrived().await;
+            let suspended = published.act("suspension").await;
+            under_way.release();
+            suspended
+        }
+    );
+
+    assert_eq!(suspended.json::<Value>()["not_changed"], json!([]));
+    let resumed: Value = resumed.json();
+    assert_eq!(
+        (&resumed["changed"], &resumed["still_suspended"]),
+        (&json!(0), &json!(9))
+    );
+    let states = states(&published).await;
+    let held = states.iter().filter(|state| state.contains("suspended"));
+    assert_eq!(held.count(), 9, "{states:?}");
+}
+
+/// The kernel has yet to suspend the first 8, and the last is not asked for
+/// before it does.
+///
+/// platform/invigilation#Those named resumed while everyone is suspended
+#[tokio::test]
+async fn a_suspension_of_everyone_leaves_those_that_a_later_resumption_named() {
+    let proxy = RecordingProxy::start().await;
+    let published = in_one_room(&proxy, 9).await;
+    let entries = named(&published).await;
+    suspend_alone(&published, &entries[8..]).await;
+    let under_way = proxy.hold_each_change("/suspension");
+
+    let body = json!({ "entries": [&entries[0], &entries[8]] });
+    let (suspended, resumed) = tokio::join!(published.act("suspension"), async {
+        under_way.arrived().await;
+        soon(async || unrecorded(&published).await == 8).await;
+        let resumed = act_with(&published, &published.session, "resumption", &body).await;
+        under_way.release();
+        resumed
+    });
+
+    assert_eq!(resumed.json::<Value>()["changed"], 1);
+    assert_eq!(suspended.json::<Value>()["changed"], 7);
+    let mut stands = [r#""suspended" examination"#; 9];
+    stands[..2].fill(r#""in_progress" -"#);
+    assert_eq!(states(&published).await, stands);
+}
+
+/// How many interventions the kernel has not answered for.
+async fn unrecorded(published: &Published) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM interventions WHERE recorded_at IS NULL")
+        .fetch_one(&published.instance.database.pool)
+        .await
+        .expect("the interventions")
+}
+
+/// The entry of another room is not one of the invigilator's.
+///
+/// platform/invigilation#Resumption of those named
+#[tokio::test]
+async fn a_resumption_resumes_those_it_names_alone_whoever_they_are_suspended_with() {
+    let published = in_two_rooms().await;
+    let entries = named(&published).await;
+    let session = published.session.as_str();
+    suspend_alone(&published, &entries[..1]).await;
+    published.act("suspension").await;
+
+    let body = json!({ "entries": [entries[0], entries[1]] });
+    let resumed: Value = act_with(&published, session, "resumption", &body)
+        .await
+        .json();
+    assert_eq!(
+        (&resumed["changed"], &resumed["still_suspended"]),
+        (&json!(2), &json!(0))
+    );
+    assert_eq!(
+        states(&published).await,
+        [
+            r#""in_progress" -"#,
+            r#""in_progress" -"#,
+            r#""suspended" examination"#,
+            r#""suspended" examination"#
+        ]
+    );
+    assert_eq!(counts(&published).await["examination_suspended"], true);
+
+    for beside in [
+        json!({ "room": "Lab 2" }),
+        json!({ "leave_narrower": false }),
+    ] {
+        let mut body = beside;
+        body["entries"] = json!([entries[0]]);
+        let refused = act_with(&published, session, "resumption", &body).await;
+        assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
 }
 
 /// Nobody is suspended with everyone, so the resumption resumes whoever is
@@ -900,27 +1057,22 @@ async fn an_examination_stays_suspended_until_it_is_resumed_as_a_whole() {
     published.started(writing).await;
     let entry_token = published.enter(admitted).await;
     assert_eq!(published.admit(admitted).await.status(), StatusCode::OK);
-    let counted = async || -> Value {
-        let examination = &published.examination;
-        let counts = format!("/v1/examinations/{examination}/observation/counts");
-        published.instance.read(&counts, &published.session).await
-    };
     assert_eq!(published.act("suspension").await.status(), StatusCode::OK);
 
     let resumption = format!("entries/{writing}/resumption");
     let resumed = published.act(&resumption).await;
 
     assert_eq!(resumed.status(), StatusCode::OK, "{}", resumed.text());
-    let counts = counted().await;
+    let counted = counts(&published).await;
     assert_eq!(
-        (&counts["suspended"], &counts["examination_suspended"]),
+        (&counted["suspended"], &counted["examination_suspended"]),
         (&json!(0), &json!(true))
     );
     let refused = published.start(&entry_token).await;
     let refused = refused.json_with(StatusCode::CONFLICT);
     assert_eq!(refused["code"], "examination_suspended");
     assert_eq!(published.act("resumption").await.status(), StatusCode::OK);
-    assert_eq!(counted().await["examination_suspended"], false);
+    assert_eq!(counts(&published).await["examination_suspended"], false);
     let started = published.start(&entry_token).await;
     assert_eq!(started.status(), StatusCode::OK, "{}", started.text());
 }
@@ -1353,12 +1505,18 @@ pub(crate) async fn lose(published: &Published, path: &str, held: &Held) {
 pub(crate) async fn lose_what(asked: impl Future<Output = Answer>, held: &Held) {
     let (answered, ()) = tokio::join!(asked, async {
         held.arrived().await;
-        held.refuse_once(json!({
-            "type": "about:blank", "title": "Internal Server Error", "status": 500,
-            "code": "internal_error", "detail": "the request or its answer is lost",
-        }));
+        refuse_as_lost(held);
     });
     assert_eq!(answered.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+/// Has what `held` holds back answered as where it is lost: the request to
+/// the kernel, or its answer.
+pub(crate) fn refuse_as_lost(held: &Held) {
+    held.refuse_once(json!({
+        "type": "about:blank", "title": "Internal Server Error", "status": 500,
+        "code": "internal_error", "detail": "the request or its answer is lost",
+    }));
 }
 
 /// Makes each intervention one asked for 5 minutes ago, which no test may

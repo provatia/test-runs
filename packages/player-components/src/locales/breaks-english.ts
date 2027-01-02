@@ -8,7 +8,7 @@ export const ENGLISH_BREAKS = {
     "Your break did not start, because the test was paused first. After the pause, you can ask for it again.",
   usedUp: "Break time used up",
   endsRecording:
-    "A break ends your recording now. What you have said is kept as your answer.",
+    "A break ends your recording now. What was recorded for this question is kept as your answer.",
   keepRecording: "Keep recording",
   endRecording: "End it and take a break",
   running: "You are on a break. Your time stands still.",

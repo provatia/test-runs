@@ -44,6 +44,7 @@ const UNRELEASED: ResultOfOneAttempt = {
   terminated: false,
   withdrawn: false,
   withdrawals: [],
+  terminations: [],
   status: "final",
   cancellable: false,
   candidate_outcomes: [],
@@ -360,7 +361,7 @@ test("the candidate of a terminated attempt is cleared with a reason by who rele
   await expect.poll(() => host.querySelector("textarea")).not.toBeNull();
   for (const said of [
     ...followsOf("termination-lifting"),
-    WORDS.reasonDescriptions.withReport,
+    WORDS.reasonDescriptions.withResult,
   ]) {
     expect(host.textContent).toContain(said);
   }

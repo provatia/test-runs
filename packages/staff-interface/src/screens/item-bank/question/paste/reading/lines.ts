@@ -1,6 +1,13 @@
 /** The lines of a text, and what the first words of each say it is. */
 import { answerIn, behindOptions, EXPLAINED, EXPLANATION } from "./answers.ts";
-import { headsAnswers, KEY, keyedOf, keyOf, type Keys } from "./keys.ts";
+import {
+  headsAnswers,
+  KEY,
+  keyedOf,
+  keyOf,
+  type Keys,
+  keysAcross,
+} from "./keys.ts";
 import { LOST_TABLE } from "./marks.ts";
 import {
   LETTERED,
@@ -267,6 +274,14 @@ export function linesOf(text: string, parts: PartsOf): readonly Line[] {
       from = end;
       continue;
     }
+    const keyed = keysAcross(rows[index] ?? [], rows[index + 1] ?? [], pattern);
+    if (keyed !== undefined) {
+      from = index + 2;
+      const words = written.slice(index, from).join("\n").trim();
+      lines.push({ ...lineOf(words, followsBlank), keyed });
+      followsBlank = false;
+      continue;
+    }
     const plain = unboxed(numbered(line, rows, index))
       .replace(MARKED, "\u2713 ")
       .replace(BOLD, "$2");
@@ -279,4 +294,14 @@ export function linesOf(text: string, parts: PartsOf): readonly Line[] {
     }
   }
   return withOptions(lines, parts);
+}
+
+/** Whether `text` holds two keys or more, and nothing else but what heads them. */
+export function areKeys(text: string): boolean {
+  const lines = linesOf(text, new Map());
+  return (
+    lines.every(
+      ({ keyed, words }) => keyed !== undefined || headsAnswers(words),
+    ) && lines.flatMap(({ keyed }) => keyed?.keys ?? []).length > 1
+  );
 }

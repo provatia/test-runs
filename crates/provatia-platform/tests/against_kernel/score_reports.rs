@@ -22,13 +22,13 @@ use crate::instance::{SendChecked, Served, sealing_key};
 use crate::lost_key::run;
 use crate::moves::move_entry;
 use crate::organizations::{rename, the_organization};
-use crate::rescoring::rescore_essay;
+use crate::rescoring::{rescore_essay, rescore_with};
 use crate::score_board::{board, ended};
 use crate::support::{EXECUTABLE, OTHER_KEY};
 use crate::support::{
     Published, SUBJECTS_TAKEN, Unserved, access_codes, chosen_subjects, end, essay_package,
     every_row, examination_members, open_window, publish, section_scores, taken_attempt,
-    the_attempt, within, write_essay_and_end, written,
+    the_attempt, with_document, within, write_essay_and_end, written,
 };
 
 /// How soon a report is issued or withdrawn: the 60 seconds of
@@ -467,6 +467,21 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
 }
 
 /// platform/score-reports#Result released before its mark
+/// As [`essay_package`], whose essay has another outcome, `RAW`, of `raw`, of
+/// which no candidate is given anything.
+fn essay_with_raw(raw: u32) -> Vec<(String, Vec<u8>)> {
+    with_document(&essay_package(), "items/essay.xml", |essay| {
+        let body = "<qti-item-body>";
+        assert!(essay.contains(body), "the essay has a body");
+        let declared = format!(
+            r#"<qti-outcome-declaration identifier="RAW" cardinality="single" base-type="float">
+                 <qti-default-value><qti-value>{raw}</qti-value></qti-default-value>
+               </qti-outcome-declaration>{body}"#
+        );
+        essay.replace(body, &declared)
+    })
+}
+
 /// platform/score-reports#Result before its report
 /// platform/score-reports#Rescoring that changes no value of the report
 /// platform/score-reports#Score corrected after the report
@@ -478,7 +493,7 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
 async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected() {
     let mut members = with_reports();
     members["marking"] = json!({ "markers": 1 });
-    let published = Published::by_administrator((&essay_package(), 1), &members).await;
+    let published = Published::by_administrator((&essay_with_raw(1), 1), &members).await;
     let administrator = published.session.clone();
     let entry = published.entry();
     let entry_token = published.enter(entry).await;
@@ -503,7 +518,8 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
     published.mark_essays(1).await;
     let first = issued(&published, &administrator, entry).await;
 
-    rescore_essay(&published, &administrator, 10).await;
+    let files = essay_with_raw(2);
+    rescore_with(&published, &administrator, &files, "examination-essay").await;
     all_checked(&published).await;
     let kept = listed(&published, &administrator).await;
     assert_eq!(kept[0].1.as_array().map(Vec::len), Some(1));
@@ -526,13 +542,15 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
         .read(&format!("/v1/attempts/{attempt}/result"), &administrator)
         .await;
     assert_eq!(result["report_number"], first.as_str());
-    let response = result["items"]
+    let essay = result["items"]
         .as_array()
         .expect("the items")
         .iter()
-        .find_map(|item| item["response"].as_str())
-        .expect("the response to mark")
-        .to_owned();
+        .find(|item| item["response"].is_string())
+        .expect("the response to mark");
+    let raw = json!({ "base": { "float": 2.0 } });
+    assert_eq!(essay["outcomes"]["RAW"], raw, "{essay}");
+    let response = text(&essay["response"]);
     let correction = json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" });
     let corrected = published
         .instance

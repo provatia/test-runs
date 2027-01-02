@@ -52,6 +52,7 @@ const MARKED: TakenResponse = {
     id: "mrk_1",
     marked_by: "stf_1",
     values: { SCORE: 1 },
+    ranges: { SCORE: { minimum: 0, maximum: 20 } },
     comment: "Names rust.",
     marked_at: "2027-01-11T02:18:00Z",
   },
@@ -176,15 +177,19 @@ test("a mark that was fixed meanwhile is said to be so above what was entered, w
 });
 
 test("who decided between two marks finds both beside their own, and no mark is asked for in place of one that counts no more", async () => {
-  const marks = [{ values: { SCORE: 2 } }, { values: { SCORE: 5 } }];
-  const refused_mark = { values: { SCORE: 25 } };
-  const { host } = await shownTo({ ...MARKED, marks, refused_mark });
+  const ranges = { SCORE: { minimum: 0, maximum: 20 } };
+  const marks = [2, 5].map((SCORE) => ({ values: { SCORE }, ranges }));
+  const earlier_mark = {
+    values: { SCORE: 25 },
+    ranges: { SCORE: { minimum: 0, maximum: 30 } },
+  };
+  const { host } = await shownTo({ ...MARKED, marks, earlier_mark });
   const sections = [...host.querySelectorAll(".staff-rating section")];
   expect(sections.map((section) => section.textContent)).toEqual([
     [
       WORDS.marks,
       WORDS.adjudicationPurpose,
-      ...[WORDS.markNumber("1"), "2", WORDS.markNumber("2"), "5"],
+      ...[WORDS.markNumber("1"), "2 of 20", WORDS.markNumber("2"), "5 of 20"],
     ].join(""),
   ]);
 });

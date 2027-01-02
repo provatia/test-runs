@@ -22,9 +22,9 @@ use crate::score_reports::{issued, look_up, reports_once, with_reports};
 use crate::support::{
     Published, Unserved, answer_deleted, end, essay_worth, essays_written, examination_of,
     hold_next_page, import_package, open_window, package_of, publish, respond, signed_in,
-    taken_attempt, with_test, within, work_done, work_due,
+    taken_attempt, with_document, with_test, within, work_done, work_due,
 };
-use crate::two_markers::{take_adjudication, take_and_mark};
+use crate::two_markers::take_and_mark;
 
 /// The files of a package.
 type Files = Vec<(String, Vec<u8>)>;
@@ -453,7 +453,7 @@ fn with_essay(points: u32) -> Files {
 ///
 /// platform/rescoring#Essay worth fewer points
 #[tokio::test]
-async fn who_has_a_mark_above_the_lowered_maximum_has_no_total_until_it_is_given_anew() {
+async fn nobody_has_a_total_or_a_rank_by_a_mark_out_of_other_points_than_the_essay_is_worth() {
     let mut members = open_window();
     members["marking"] = json!({ "markers": 1 });
     members["candidates_read"] = json!("score");
@@ -465,13 +465,14 @@ async fn who_has_a_mark_above_the_lowered_maximum_has_no_total_until_it_is_given
         .await;
     // The marker is offered the essay once the assessment platform knows that
     // it awaits a mark.
-    let mark = async |points: u32| {
+    let mark = async |points: &dyn Fn(Option<f64>) -> u32| {
         within(MADE_WITHIN, async || {
             published.take_item(&marker, "I1").await.status() == StatusCode::CREATED
         })
         .await;
         let taken: Value = published.take_item(&marker, "I1").await.json();
         let response = taken["id"].as_str().expect("an identifier");
+        let points = points(taken["earlier_mark"]["values"]["SCORE"].as_f64());
         let given = published
             .mark(&marker, response, &json!({ "SCORE": points }))
             .await;
@@ -488,7 +489,7 @@ async fn who_has_a_mark_above_the_lowered_maximum_has_no_total_until_it_is_given
             respond(&token, &attempt, key, &chosen).await;
         }
         end(&token, &attempt).await;
-        mark(points).await;
+        mark(&|_| points).await;
     }
     published.final_results(2).await;
     assert_eq!(published.close().await.status(), StatusCode::OK);
@@ -531,18 +532,20 @@ async fn who_has_a_mark_above_the_lowered_maximum_has_no_total_until_it_is_given
         json!([
             [
                 ["awaiting_marking", null, 20.0, null],
-                ["final", 18.0, 20.0, 1]
+                ["awaiting_marking", null, 20.0, null],
             ],
-            [[null, null, 20.0, null], [18.0, null, 20.0, 1]],
+            [[null, null, 20.0, null], [null, null, 20.0, null]],
         ])
     );
-    mark(8).await;
+    for _ in 0..2 {
+        mark(&|earlier| if earlier == Some(10.0) { 8 } else { 4 }).await;
+    }
     published.final_results(2).await;
     assert_eq!(
         read().await,
         json!([
-            [["final", 20.0, 20.0, 1], ["final", 18.0, 20.0, 2]],
-            [[20.0, null, 20.0, 1], [18.0, null, 20.0, 2]],
+            [["final", 20.0, 20.0, 1], ["final", 14.0, 20.0, 2]],
+            [[20.0, null, 20.0, 1], [14.0, null, 20.0, 2]],
         ])
     );
 }
@@ -762,22 +765,34 @@ async fn what_was_corrected_is_listed_with_who_stored_it() {
     }
 }
 
-/// Of the test corrected since, how many responses have a score that it does not
-/// allow. The essay, corrected with it, has no number: a rescoring with it alone
-/// is refused, since the test counts what it is worth.
-async fn out_of_range(published: &Published, session: &str) -> Value {
+/// The marks that the test corrected since gives other ranges. The essay,
+/// corrected with it, has none said of it: a rescoring with it alone is refused,
+/// since the test counts what it is worth.
+async fn in_other_ranges(published: &Published, session: &str) -> Value {
     let listed = corrected(published, session).await;
     let [test, essay] = &listed[..] else {
         panic!("a test and an essay are corrected: {listed:?}");
     };
     assert_eq!([&test["kind"], &essay["kind"]], ["test", "item"]);
-    assert_eq!(essay.get("marks_out_of_range"), None);
-    test["marks_out_of_range"].clone()
+    assert_eq!(essay.get("marks_in_other_ranges"), None);
+    test["marks_in_other_ranges"].clone()
+}
+
+/// What is said of `responses` marked out of `given` where the essay is worth
+/// `gives`.
+fn marked_out_of(responses: u32, given: u32, worth: u32) -> Value {
+    let range = |maximum: u32| json!({ "minimum": 0.0, "maximum": f64::from(maximum) });
+    json!([{
+        "item": "Red planet, essay", "outcome": "SCORE", "responses": responses,
+        "given": range(given), "gives": range(worth),
+    }])
 }
 
 /// platform/rescoring#Maximum mistyped
+/// platform/rescoring#Maximum raised
+/// platform/rescoring#Text corrected
 #[tokio::test]
-async fn a_maximum_mistyped_shows_by_how_many_scores_it_does_not_allow() {
+async fn a_corrected_maximum_says_of_every_mark_that_it_was_given_out_of_another() {
     let marking = json!({ "markers": 1 });
     let published = essays_written(4, &essay_worth(50), &marking).await;
     let administrator = published
@@ -786,38 +801,32 @@ async fn a_maximum_mistyped_shows_by_how_many_scores_it_does_not_allow() {
     let marker = published
         .staff_session("ani@example.org", &[Role::Marker])
         .await;
-    let mut last = String::new();
     for points in [5, 6, 50, 40] {
         let given = take_and_mark(&published, &marker, &json!(points)).await;
         assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
-        last = given.json::<Value>()["response"]
-            .as_str()
-            .expect("the response")
-            .to_owned();
     }
-    let four = json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal" });
-    let instance = &published.instance;
-    let corrected = instance.correct(&last, &administrator, &four).await;
-    assert_eq!(
-        corrected.status(),
-        StatusCode::CREATED,
-        "{}",
-        corrected.text()
-    );
 
-    test_version(&published, &published.session, &essay_worth(5)).await;
-    let mistyped = out_of_range(&published, &administrator).await;
-    assert_eq!(mistyped, 2);
-
-    test_version(&published, &published.session, &essay_worth(55)).await;
-    let raised = out_of_range(&published, &administrator).await;
-    assert_eq!(raised, 0);
+    let correct = async |maximum: u32| {
+        let files = with_document(&essay_worth(maximum), "items/essay.xml", |essay| {
+            assert!(essay.contains("</p>"), "the essay has a paragraph");
+            essay.replacen("</p>", &format!(" Version {maximum}.</p>"), 1)
+        });
+        test_version(&published, &published.session, &files).await
+    };
+    for maximum in [5, 55] {
+        correct(maximum).await;
+        let listed = in_other_ranges(&published, &administrator).await;
+        assert_eq!(listed, marked_out_of(4, 50, maximum));
+    }
+    correct(50).await;
+    let listed = corrected(&published, &administrator).await;
+    assert_eq!(listed.len(), 1, "the essay alone is corrected: {listed:?}");
+    assert_eq!(listed[0]["marks_in_other_ranges"], json!([]));
 }
 
-/// Two markers give one essay 9 and 7, whose mean counts, and the other 9 and
-/// 5, too far apart, of which a third makes 6.
+/// Of two essays, one has the marks of both markers, and the other that of one.
 #[tokio::test]
-async fn a_maximum_is_held_against_the_mean_of_two_marks_and_the_mark_that_decides() {
+async fn an_answer_with_the_first_of_two_marks_is_among_those_to_mark_again() {
     let marking = json!({ "markers": 2, "tolerance": 2, "resolution": "mean" });
     let published = essays_written(2, &essay_worth(10), &marking).await;
     let session = async |email_address: &str, role: Role| {
@@ -825,23 +834,16 @@ async fn a_maximum_is_held_against_the_mean_of_two_marks_and_the_mark_that_decid
     };
     let first = session("ani@example.org", Role::Marker).await;
     let second = session("budi@example.org", Role::Marker).await;
-    let third = session("citra@example.org", Role::Marker).await;
     let administrator = session("dewi@example.org", Role::Administrator).await;
-    for (marker, points) in [(&first, 9), (&first, 9), (&second, 7), (&second, 5)] {
-        let given = take_and_mark(&published, marker, &json!(points)).await;
+    for marker in [&first, &first, &second] {
+        let given = take_and_mark(&published, marker, &json!(4)).await;
         assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
     }
-    let taken: Value = take_adjudication(&published, &third).await.json();
-    let response = taken["id"].as_str().expect("a response");
-    let six = json!({ "SCORE": 6 });
-    let decided = published.mark(&third, response, &six).await;
-    assert_eq!(decided.status(), StatusCode::CREATED, "{}", decided.text());
 
-    for (maximum, outside) in [(8, 0), (7, 1), (5, 2)] {
-        test_version(&published, &published.session, &essay_worth(maximum)).await;
-        let counted = out_of_range(&published, &administrator).await;
-        assert_eq!(counted, outside, "of {maximum}");
-    }
+    test_version(&published, &published.session, &essay_worth(8)).await;
+
+    let listed = in_other_ranges(&published, &administrator).await;
+    assert_eq!(listed, marked_out_of(2, 10, 8));
 }
 
 /// The whole test gains a time limit with its corrected scoring.

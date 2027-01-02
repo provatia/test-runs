@@ -82,8 +82,9 @@ use crate::tenancy::scope::Scope;
                    result names in `outdated_outcomes` each that it set by a score which has changed since. A last \
                    report still owed to the engine tells the scores as they become.\n\
                    - An item that the version cannot score keeps its score, and the result says why in `left_out`.\n\
-                   - An external score outside the range that the version gives its outcome is let go: the outcome \
-                   awaits another, and the result is not final until it has one.\n\
+                   - An external score is let go where the version gives its outcome another least or greatest value \
+                   than the version before, since 5 of 10 is not 5 of 5: the outcome awaits another, and the result is \
+                   not final until it has one.\n\
                    - One whose stored state cannot be used keeps its result, and counts as skipped.",
     params(
         ("delivery" = DeliveryId, Path, description = "The delivery"),

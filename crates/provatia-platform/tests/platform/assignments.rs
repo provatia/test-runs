@@ -949,6 +949,53 @@ async fn who_did_not_take_a_closed_examination_is_counted_in_the_rooms_of_the_re
     }
 }
 
+/// platform/entries#Two of the absent in a make-up examination
+#[tokio::test]
+async fn the_entries_of_who_did_not_take_another_examination_are_listed_in_the_rooms_of_the_reader()
+{
+    let rooms = Rooms::open().await;
+    let pool = &rooms.instance.database.pool;
+    let make_up = ExaminationId::generate();
+    sqlx::query(
+        "INSERT INTO examinations
+         SELECT (jsonb_populate_record(made, jsonb_build_object(
+                     'examination_id', $1::text, 'delivery_id', $1::text))).*
+         FROM examinations AS made",
+    )
+    .bind(make_up.uuid().to_string())
+    .execute(pool)
+    .await
+    .expect("a make-up examination");
+    let entries = [0, 1, 20].map(|place: usize| rooms.entries[place].0.uuid());
+    for statement in [
+        "INSERT INTO entries (organization_id, entry_id, examination_id, candidate_record_id)
+         SELECT organization_id, gen_random_uuid(), $2, candidate_record_id
+         FROM entries WHERE entry_id = ANY($1)",
+        "UPDATE entries SET state = 'completed'
+         WHERE entry_id = ($1::uuid[])[1] AND examination_id <> $2",
+    ] {
+        sqlx::query(statement)
+            .bind(&entries[..])
+            .bind(make_up.uuid())
+            .execute(pool)
+            .await
+            .expect("three entries, one of a candidate who took the first");
+    }
+    let first = rooms.examination;
+    let path = format!("/v1/examinations/{make_up}/entries");
+
+    for (session, every, absent) in [(&rooms.administrator, 3, 2), (&rooms.sari, 3, 1)] {
+        for (query, count) in [("", every), (&*format!("?absent_from={first}"), absent)] {
+            let listed = rooms.read(session, &format!("{path}{query}")).await;
+            let listed = listed["data"].as_array().map(Vec::len);
+            assert_eq!(listed, Some(count), "{query}");
+        }
+    }
+    let refused = format!("{path}?absent_from=1");
+    let refused = rooms.send(&rooms.sari, Method::GET, &refused).await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 /// platform/examinations#Readers of an examination with two rooms
 #[tokio::test]
 async fn an_examination_tells_how_many_entries_its_reader_covers() {

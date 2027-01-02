@@ -83,11 +83,15 @@ Where an audit record names the fields it changed (`specs/platform/audit` "Chang
 - **THEN** the first 5 rooms stand with their hours, and one press shows the 35 others
 
 ### Requirement: Who changed one thing is found from that thing
-The screens of an examination, a candidate record, and a staff member SHALL lead a staff member with `audit:read` to the audit records of that resource alone, and no other staff member. The screen of these records SHALL name the resource, and SHALL lead to the whole audit trail.
+The screens of an examination, a candidate record, and a staff member SHALL lead a staff member with `audit:read` to the audit records of that resource alone, and no other staff member. The screen of these records SHALL name the resource, and SHALL lead to the whole audit trail. That of a candidate record SHALL say that what was done to a result stands with the result, and lead to the page that lists the candidate's.
 
 #### Scenario: Examination changed by a colleague
 - **WHEN** an administrator opens an examination whose title a colleague changed, and chooses "Who changed this"
 - **THEN** the audit trail is headed by the examination's title and shows its records alone, the colleague's change among them, and one press shows every record of the organisation
+
+#### Scenario: Who touched the result of a candidate
+- **WHEN** an administrator chooses "Who changed this" on a candidate, whose mark a colleague corrected
+- **THEN** the page says that what was done to their results stands with each, under "How this result came about", and leads to the page that lists them
 
 ### Requirement: Deletions by a retention are foreseen
 Where closed examinations have a retention, the page of a closed examination SHALL say the day it is deleted, and the settings SHALL name the first to be deleted, with the day, and how many more follow within a day. Beside the retention, given or not, the settings SHALL say that the results and the candidates left in no other examination and no group go for good, that results still needed are downloaded before, and that whoever checks a score report of such an examination no longer finds it.

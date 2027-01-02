@@ -112,7 +112,7 @@ testRecorder(
       .toMatch(/^Recording/);
     await expect
       .poll(() => said(dom), { timeout: PHASE_MILLISECONDS })
-      .toBe("Your answer is recorded.");
+      .toBe("The answer is recorded.");
     const response = interaction.getResponse();
     const { mime, name } = response?.base.file ?? {};
     expect(mime).toMatch(/^audio\/[a-z0-9]+$/);
@@ -139,7 +139,7 @@ testRecorder(
     ]);
 
     const again = placeModule({}, interaction.getState());
-    expect(said(again.dom)).toBe("Your answer is recorded.");
+    expect(said(again.dom)).toBe("The answer is recorded.");
     expect(startOf(again.dom)).toBeUndefined();
     expect(again.interaction.getResponse()).toEqual(response);
     expect(microphone.given).toHaveLength(1);
@@ -158,7 +158,7 @@ test.for([
   ({ boundTo }) => {
     for (const status of ["interacting", "review"]) {
       const { dom, interaction } = placeModule({ boundTo, status });
-      expect(said(dom)).toBe("Your answer is recorded.");
+      expect(said(dom)).toBe("The answer is recorded.");
       expect(startOf(dom)).toBeUndefined();
       expect(interaction.getResponse()).toEqual(KEPT);
       expect(JSON.parse(interaction.getState())).toEqual(KEPT);
@@ -222,7 +222,7 @@ testRecorder(
     });
     await recordTwoSeconds(dom);
     microphone.given[0]?.stop();
-    await expect.poll(() => said(dom)).toBe("Your answer is recorded.");
+    await expect.poll(() => said(dom)).toBe("The answer is recorded.");
     await untilPlayed(interaction.getResponse());
     expect(reported).toHaveLength(1);
   },

@@ -103,6 +103,12 @@ export interface RenderContext {
    */
   readonly holdsMedia: boolean;
   /**
+   * Whether the item is looked back on, as in a review or by a marker: its
+   * media starts by itself no more, and plays as often as anybody likes, by
+   * the browser's controls.
+   */
+  readonly isReviewed: boolean;
+  /**
    * The rendering of the children of `element`, but for those of
    * `skipped`, such as the prompt of an interaction that shows it apart.
    */
@@ -158,13 +164,19 @@ export interface Rendering {
  * without the browser's controls, by the control that starts it where the
  * browser refuses to, or where it is held; and what loads the controls'
  * modules, which the code before the first item leaves out. Media that
- * `isHeld` holds never starts by itself, with the browser's controls either.
+ * `isHeld` holds never starts by itself, with the browser's controls either,
+ * and media that `isReviewed` has those and starts by itself no more.
  */
 export function withMediaControls(
   media: HTMLMediaElement,
   locale: Locale,
   isHeld = false,
+  isReviewed = false,
 ): readonly [DocumentFragment, () => Promise<unknown>] {
+  if (isReviewed) {
+    media.controls = true;
+    media.autoplay = media.loop = false;
+  }
   const volume = document.createElement("provatia-volume-control");
   volume.media = media;
   volume.locale = locale;
@@ -281,7 +293,8 @@ export class Registry {
    * the response `declarations` of the item, and `locale` for the strings
    * its components show. `unloaded` hears of each thing the renderers wait
    * for that fails to load, also for content a component renders later. With
-   * `holdsMedia`, media that would start by itself waits for the candidate.
+   * `holdsMedia`, media that would start by itself waits for the candidate;
+   * with `isReviewed`, it is played back freely.
    */
   render(
     nodes: Iterable<Node>,
@@ -290,6 +303,7 @@ export class Registry {
     locale: Locale,
     unloaded: (error: unknown) => void,
     holdsMedia = false,
+    isReviewed = false,
   ): Rendering {
     const loads = new Loads(unloaded);
     const context: RenderContext = {
@@ -297,6 +311,7 @@ export class Registry {
       declarations,
       locale,
       holdsMedia,
+      isReviewed,
       renderChildren: (element, skipped = []) =>
         this.#renderNodes(
           [...element.childNodes].filter(
@@ -363,6 +378,7 @@ export class Registry {
       rendered,
       context.locale,
       context.holdsMedia,
+      context.isReviewed,
     );
     context.waitFor(load);
     return shown;

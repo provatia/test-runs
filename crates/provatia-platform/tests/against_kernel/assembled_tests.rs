@@ -7,14 +7,14 @@ use std::collections::HashSet;
 use provatia_kernel_client as kernel_client;
 use provatia_kernel_testing::move_to_item;
 use provatia_platform::access::Role;
-use provatia_platform::id::{OrganizationId, TestId};
+use provatia_platform::id::TestId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::support::{
-    PreviewAttempt, import_package, item_identifier, kernel, numbered_package, signed_in,
+    PreviewAttempt, import_package, item_identifier, kernel, numbered_package, organization_of,
+    signed_in,
 };
 
 /// Imports a package of the test `test` and the items `q<number>` of
@@ -928,6 +928,8 @@ async fn an_author_reads_the_test_at_the_path_its_creation_names() {
         members,
         [
             "candidate_needs",
+            "created_at",
+            "created_by",
             "device_check",
             "draws_items",
             "id",
@@ -951,6 +953,7 @@ async fn an_author_reads_the_test_at_the_path_its_creation_names() {
 
 /// platform/access#Invigilator choosing a test
 /// platform/access#Invigilator choosing the outcomes to rank by
+/// platform/access#Two tests of one title
 #[tokio::test]
 async fn an_invigilator_lists_the_tests_with_their_outcomes_and_parts_and_no_item() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
@@ -958,29 +961,34 @@ async fn an_invigilator_lists_the_tests_with_their_outcomes_and_parts_and_no_ite
     let mut assembly = algebra(&[json!([{ "item": items[0] }])]);
     assembly["scores_shown"] = json!({ "total_label": "Total" });
     let test = assembled(&instance, &session, &assembly).await;
-    assembly["title"] = json!("Algebra 2");
-    let newer = assembled(&instance, &session, &assembly).await;
-    let organization: Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
-        .fetch_one(&instance.database.pool)
-        .await
-        .expect("the organisation");
+    let organization = organization_of(&instance).await;
+    let colleague = instance
+        .staff_session(organization, "dedi@example.org", &[Role::Author])
+        .await;
+    sqlx::query(
+        "UPDATE staff_members SET display_name = 'Dedi' WHERE email_address = 'dedi@example.org'",
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("the colleague is named");
+    let newer = assembled(&instance, &colleague, &assembly).await;
     let invigilator = instance
-        .staff_session(
-            OrganizationId::from(organization),
-            "ani@example.org",
-            &[Role::Invigilator],
-        )
+        .staff_session(organization, "ani@example.org", &[Role::Invigilator])
         .await;
     let listed = instance.read("/v1/tests?title=ALGEBRA", &invigilator).await;
     let listed = listed["data"].as_array().expect("the tests");
     let ids: Vec<&Value> = listed.iter().map(|each| &each["id"]).collect();
     assert_eq!(ids, [&newer["id"], &test["id"]]);
+    let authors: Vec<&Value> = listed.iter().map(|each| &each["created_by"]).collect();
+    assert_eq!(authors, ["Dedi", "Rina Halim"]);
     let only = &listed[1];
     let members: Vec<&String> = only.as_object().expect("a test").keys().collect();
     assert_eq!(
         members,
         [
             "candidate_needs",
+            "created_at",
+            "created_by",
             "device_check",
             "draws_items",
             "id",

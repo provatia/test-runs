@@ -480,13 +480,16 @@ pub(crate) async fn record_shared(
 }
 
 /// Locks `concerned` in `examination` against a change that would leave an
-/// incident of it behind, such as the renaming of its room, once `recorder`
-/// may record one of it.
+/// incident of it behind, such as the renaming of its room or the deletion of
+/// the examination, once `recorder` may record one of it.
 async fn lock_concerned(
     transaction: &mut PgConnection,
     recorder: Actor,
     (examination, concerned): (ExaminationId, &Concerned),
 ) -> Result<(), ApiError> {
+    let held = examinations::lock_shared(transaction, examination)
+        .await?
+        .ok_or_else(|| unknown(examination))?;
     let room = match concerned {
         Concerned::Entry(entry) => {
             lock_entry(transaction, recorder, examination, *entry).await?;
@@ -495,9 +498,6 @@ async fn lock_concerned(
         Concerned::Room(room) => Some(room),
         Concerned::Everybody => None,
     };
-    let held = examinations::lock_shared(transaction, examination)
-        .await?
-        .ok_or_else(|| unknown(examination))?;
     assignments::coverage(transaction, recorder, examination)
         .await?
         .require(room.map(Room::as_str))?;

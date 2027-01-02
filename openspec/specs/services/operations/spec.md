@@ -36,6 +36,10 @@ The Compose files of the release SHALL have each of their services started again
 - **WHEN** an upgrade is cut off after its images were built, services stop, and an operator gives the command of the guide while candidates answer
 - **THEN** each service is back with the earlier release, which its database fits, and PostgreSQL, the kernel, and the proxy ran on
 
+#### Scenario: Services started again beside what was to replace them
+- **WHEN** the machine loses its power while an upgrade replaces the services, so that the next container of one that runs, and of one that has stopped, stands beside it and was never started, and an operator gives the command while a backup is written
+- **THEN** the one that ran runs on, the one that had stopped is back, and neither of the next is left
+
 ### Requirement: Configuration from the environment
 Each service SHALL read its configuration from environment variables whose names begin with a prefix, `PROVATIA_` for the kernel, `PROVATIA_LTI_` for the LTI tool, and `PROVATIA_PLATFORM_` for the assessment platform, each command only those it uses, and SHALL stop before doing anything, with exit status 2 and a message naming the variable and not its value, when a variable the command needs is missing or holds an invalid value.
 
@@ -204,11 +208,19 @@ One command SHALL write the databases of an installation as of one moment, and t
 - **THEN** the command ends with status 1, and leaves nothing of that backup
 
 ### Requirement: Restoration by one command
-One command SHALL restore a backup on a host that has the file of the secrets of its time, and build there what that file describes. It SHALL refuse where the kernel has a tenant, and change nothing where it cannot find out. Before any service starts it SHALL move on the positions of events and the versions of open attempts, put off the deletion of closed examinations and of photos, name what has to be ended again, and wait for the operator to confirm.
+One command SHALL restore a backup on a host that has the file of the secrets of its time, and build there what that file describes. It SHALL refuse where the kernel has a tenant, and change nothing where it cannot find out. Before any service starts it SHALL move on the positions of events and the versions of open attempts, put off deleting closed examinations and photos, name what has to be ended again, and wait for the operator to confirm. One cut off SHALL leave a kernel that does not start.
 
 #### Scenario: Restoration on a new host
 - **WHEN** an operator restores a backup on a host to which the names of the domain lead, with nothing but a copy of the file of the secrets, and the backup holds an organisation that set a retention of 30 days a year ago
 - **THEN** no service runs until the operator confirms, no closed examination and no photo is deleted within 7 days, each event recorded from then on has a higher position than any that a client can have read, and a candidate's page that stayed open shows the question at which the backup has the attempt
+
+#### Scenario: Restoration cut off
+- **WHEN** the command is killed while it copies the files, and an operator then starts the services
+- **THEN** the kernel is not ready and says what its object store lacks, and the command restores the backup once what was left is deleted
+
+#### Scenario: Backup that lacks a file
+- **WHEN** an operator restores a copy of a backup that reached the host without one of its files
+- **THEN** the command names the file, and changes nothing
 
 #### Scenario: Restoration for practice
 - **WHEN** an operator restores a backup on a host to which the names do not lead, with a copy of the file of the secrets and of the certificate
@@ -264,6 +276,10 @@ One command SHALL write a backup beside the last one, and then upgrade an instal
 #### Scenario: Upgrade cut off, and given again in vain
 - **WHEN** the command is killed while it waits for the new assessment platform, or once it has stopped the earlier kernel, and is given again, and what it starts does not become ready
 - **THEN** what served last answers again: the platform of the earlier release, and the kernel that had taken the place of the earlier one
+
+#### Scenario: Upgrade beside a command that was cut off
+- **WHEN** a command that an operator gave in the image of the assessment platform was cut off as it started, its container has stood there since before the release that serves, and a new kernel does not become ready
+- **THEN** the release that served goes on, and not that of the container
 
 #### Scenario: Upgrade before any backup
 - **WHEN** an operator gives the command, and no backup was written before

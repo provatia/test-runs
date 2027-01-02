@@ -227,6 +227,26 @@ jq --exit-status '.state == "in_progress"' <<<"$answer" >/dev/null
 api --request POST "$PROVATIA_URL/v1/attempts/$retried/termination" --header "Authorization: Bearer $PROVATIA_CREDENTIAL" >/dev/null
 ```
 
+### Order of suspensions and resumptions
+
+Two requests sent one after the other may arrive the other way round, and the kernel carries them out as they arrive: a resumption that was on its way for long would undo the suspension asked for after it. A client that suspends and resumes for several people at once therefore numbers what it asks for of each attempt, and states the number as the `order`. The highest then decides, in whichever order the requests arrive:
+
+| A request with an `order` | Answer |
+|---|---|
+| Lower than the highest taken | `409` with `stale_order`; nothing changes |
+| Not lower, and the attempt stands so already | `409` with `attempt_suspended` or `attempt_not_suspended`; its order counts as taken |
+| Not lower otherwise | `200`, and its order counts as taken |
+
+```sh
+numbered=$(api "$PROVATIA_URL/v1/deliveries/$delivery/attempts" --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
+  --json '{"candidate": "candidate-5b7a"}' | jq --raw-output '.attempt.id')
+api "$PROVATIA_URL/v1/attempts/$numbered/suspension" --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
+  --json '{"order": 2}' >/dev/null
+refused 409 stale_order "$PROVATIA_URL/v1/attempts/$numbered/resumption" \
+  --header "Authorization: Bearer $PROVATIA_CREDENTIAL" --json '{"order": 1}'
+api --request POST "$PROVATIA_URL/v1/attempts/$numbered/termination" --header "Authorization: Bearer $PROVATIA_CREDENTIAL" >/dev/null
+```
+
 ## Errors
 
 An error is an RFC 9457 problem details document, served as `application/problem+json`, with a stable `code`:

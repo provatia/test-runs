@@ -13,7 +13,7 @@ import {
   press,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, roomWith } from "./support.ts";
+import { DRAFT, roomWith, titledTest } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -138,7 +138,7 @@ test.each([
     const said = async (has: Partial<ExaminationInFull>) => {
       const asked = answerRequests((path) =>
         path.startsWith("/v1/tests/")
-          ? { outcomes: [], parts: [], draws_items: true }
+          ? titledTest("tst_1", "Mars", { draws_items: true })
           : {
               ...IN_ROOMS,
               state: "draft",

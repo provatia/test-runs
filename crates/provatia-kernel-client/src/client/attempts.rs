@@ -138,18 +138,21 @@ impl Client {
     }
 
     /// Suspends `attempt`, in progress, which stops its time, for `reason`,
-    /// which the attempt gives while it is suspended, when there is one. A
-    /// request repeated with the same `idempotency_key` within 24 hours
-    /// returns the attempt again. Needs the scope `attempts:write`.
+    /// which the attempt gives while it is suspended, when there is one. Of
+    /// the suspensions and resumptions of an attempt that state their `order`,
+    /// the highest decides, whichever arrives last. A request repeated with the
+    /// same `idempotency_key` within 24 hours returns the attempt again. Needs
+    /// the scope `attempts:write`.
     ///
     /// # Errors
     ///
-    /// Returns the kernel's refusal, such as `attempt_suspended`, or the
-    /// failure of the request.
+    /// Returns the kernel's refusal, such as `attempt_suspended` or
+    /// `stale_order`, or the failure of the request.
     pub async fn suspend_attempt(
         &self,
         attempt: &AttemptId,
         reason: Option<ClientSuspensionReason>,
+        order: Option<u64>,
         idempotency_key: &str,
     ) -> Result<Attempt, RequestError> {
         let request = self
@@ -157,24 +160,26 @@ impl Client {
                 &["attempts", attempt.as_str(), "suspension"],
                 idempotency_key,
             )
-            .json(&SuspendAttempt { reason });
+            .json(&SuspendAttempt { reason, order });
         self.send(request).await
     }
 
     /// Resumes `attempt`, suspended, whose time runs again from where it
     /// stopped, unless `keeps_break` and its candidate was on a break as it was
-    /// suspended: they are on that break again. A request repeated with the
-    /// same `idempotency_key` within 24 hours returns the attempt again. Needs
-    /// the scope `attempts:write`.
+    /// suspended: they are on that break again. Its `order` is as that of
+    /// [`Self::suspend_attempt`]. A request repeated with the same
+    /// `idempotency_key` within 24 hours returns the attempt again. Needs the
+    /// scope `attempts:write`.
     ///
     /// # Errors
     ///
-    /// Returns the kernel's refusal, such as `attempt_not_suspended`, or the
-    /// failure of the request.
+    /// Returns the kernel's refusal, such as `attempt_not_suspended` or
+    /// `stale_order`, or the failure of the request.
     pub async fn resume_attempt(
         &self,
         attempt: &AttemptId,
         keeps_break: bool,
+        order: Option<u64>,
         idempotency_key: &str,
     ) -> Result<Attempt, RequestError> {
         let request = self
@@ -184,6 +189,7 @@ impl Client {
             )
             .json(&ResumeAttempt {
                 keeps_break: Some(keeps_break),
+                order,
             });
         self.send(request).await
     }

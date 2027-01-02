@@ -290,6 +290,10 @@ The assessment platform SHALL delete a draft at a request with `examinations:wri
 - **WHEN** a closed examination is rescored once the kernel has deleted its delivery, and before its deletion is answered
 - **THEN** the rescoring is refused with 404 and the code `not_found`
 
+#### Scenario: Requests that wait for a deletion
+- **WHEN** a list of candidates and a publication of a draft, and a release of a closed examination, each wait while the deletion of theirs is stored
+- **THEN** each is refused with 404 and the code `not_found`
+
 #### Scenario: Large examination deleted
 - **WHEN** an administrator deletes an examination whose entries take longer to delete than the 30 seconds after which a statement of a request is ended
 - **THEN** the deletion is answered with 204, and none of its rows is left once the assessment platform has removed them, 1,000 entries at a time

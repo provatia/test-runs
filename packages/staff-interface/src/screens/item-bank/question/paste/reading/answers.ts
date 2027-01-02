@@ -159,6 +159,9 @@ export function pointsIn(
   return given;
 }
 
+/** What goes on with the key of another question, such as `B 2. A`. */
+const NEXT_KEY = /^[a-z]\s+\d{1,3}[.)]\s*[a-z](?![\p{L}\p{N}])/iu;
+
 /** What the line of an answer says. */
 interface Said {
   /** The capital letters of the right options, as `A, C`, or else the whole. */
@@ -176,7 +179,8 @@ export function saidIn(answer: string): Said {
   const letters = right.toUpperCase().match(/(?<!\p{L})\p{L}(?!\p{L})/gu) ?? [];
   return new Set(letters).size !== letters.length ||
     letters.length === 0 ||
-    ALL_LETTERS.test(reason)
+    ALL_LETTERS.test(reason) ||
+    NEXT_KEY.test(reason)
     ? { stated: answer, reason: "" }
     : { stated: letters.sort().join(", "), reason };
 }
@@ -202,16 +206,33 @@ function repeatedIn(
 }
 
 /**
- * What `answer` says of `options`, whose texts it may repeat behind their
- * letters, as `A. Mars, C. Venus` does. Where it repeats another than that of
- * the letter, goes on otherwise behind the first, or says something of each
- * from the first on, as of the parts of a question, it leaves open which are
- * right.
+ * The place of the one of `texts` that `answer` is, but for a full stop behind
+ * either; -1 where that is none or several, or `answer` is the letters of some.
+ */
+export function placeAmong(answer: string, texts: readonly string[]): number {
+  const [said, ...others] = [answer, ...texts].map((text) =>
+    text.trim().replace(/\.$/, ""),
+  );
+  const at = others.indexOf(said ?? "");
+  return STATED.test(answer) || others.lastIndexOf(said ?? "") !== at ? -1 : at;
+}
+
+/**
+ * What `answer` says of `options`. It may be the words of one, or repeat those
+ * of several behind their letters, as `A. Mars, C. Venus` does. Where it repeats
+ * another than that of the letter, goes on otherwise behind the first, or says
+ * something of each from the first on, as of the parts of a question, it leaves
+ * open which are right.
  */
 export function saidOf(
   answer: string,
   options: PlainQuestion["options"],
 ): Said {
+  const texts = options.map(({ text }) => text);
+  const own = options[placeAmong(answer, texts)];
+  if (own !== undefined) {
+    return { stated: own.id, reason: "" };
+  }
   // An option may begin with initials, as `C. H. Agus Salim` does.
   const isOne = repeatedIn(answer, options).repeated.length > 0;
   const parts = (isOne ? [answer] : answer.split(NEXT_LETTERED)).map((part) =>
@@ -236,6 +257,12 @@ export function isStated(answer: string): boolean {
 /** Whether `answer` states which options are right, or judges statements. */
 export function statesAnswer(answer: string): boolean {
   return isStated(answer) || JUDGEMENTS.test(answer);
+}
+
+/** Whether what the line `words` names an answer by leaves it the right one. */
+export function namesRight(words: string): boolean {
+  const [name = ""] = ANSWER.exec(words) ?? [];
+  return name === "" || OF_RIGHT.test(name);
 }
 
 /**

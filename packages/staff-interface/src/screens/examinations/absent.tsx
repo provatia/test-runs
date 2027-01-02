@@ -25,6 +25,7 @@ import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { ActionLink } from "../../navigation/routing.tsx";
 import { shownMoment } from "../../time/shown.ts";
+import { useToast } from "../../toast.tsx";
 import { ChosenCandidates } from "./chosen-candidates.tsx";
 import { Appointment } from "./invigilation/move.tsx";
 import { nameOf } from "./invigilation/observation.ts";
@@ -44,6 +45,35 @@ interface Entered {
   readonly alreadyThere: number;
 }
 
+/** The most who are named as entered before. */
+const NAMED = 10;
+
+/** Who of the absent of the examination `from` is in `examination` already. */
+function EnteredBefore({
+  examination,
+  from,
+}: {
+  readonly examination: string;
+  readonly from: string;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().absences;
+  const list = new Intl.ListFormat(useLanguage());
+  const { entries } = useEvery<Entry>(
+    `/v1/examinations/${examination}/entries?absent_from=${from}`,
+    { isAside: true },
+  );
+  const entered = entries.filter(({ state }) => state !== "withdrawn");
+  const names = entered.slice(0, NAMED).map(nameOf);
+  const more = entered.length - names.length;
+  return names.length === 0 ? null : (
+    <p>
+      {words.alreadyIn(
+        list.format(more === 0 ? names : [...names, words.others(more)]),
+      )}
+    </p>
+  );
+}
+
 /** The screen of the absent of the examination `id`, for `me`. */
 export function AbsentCandidates({
   id,
@@ -56,6 +86,7 @@ export function AbsentCandidates({
   const areaStrings = examinationsStrings.useStrings();
   const { absences: words, examinations, moves } = areaStrings;
   const language = useLanguage();
+  const say = useToast();
   const path = `/v1/examinations/${id}`;
   const first = useLoaded<ExaminationInFull>(path);
   const neverCame = useEvery<Entry>(`${path}/entries?state=absent`);
@@ -150,6 +181,9 @@ export function AbsentCandidates({
         { body: { candidate_records: part, room, take_along_from: id } },
       );
       if (answer === undefined) {
+        if (added.length > 0) {
+          say(examinations.entered(added.length));
+        }
         return;
       }
       added.push(...answer.value.added);
@@ -279,6 +313,9 @@ export function AbsentCandidates({
                   each,
                   areaStrings,
                 )}
+                {each.test === first.value?.test ? (
+                  <EnteredBefore examination={each.id} from={id} />
+                ) : null}
               </Row>
             )}
           </Rows>

@@ -6,6 +6,7 @@
  */
 import type {
   AnnulmentOfQuestion,
+  Answer,
   ExaminationOfContent,
   RescoredExamination,
 } from "@provatia/platform-client";
@@ -33,6 +34,11 @@ function reachPath(id: string, question: string): string {
   return `/v1/examinations/${id}/annulments/${question}`;
 }
 
+/** What was read, unless it was refused. */
+function valueOf<Value>(read: Answer<Value>): Value | undefined {
+  return read.ok ? read.value : undefined;
+}
+
 /** The examination, and what the dialog of its annulment is closed with. */
 interface Asked {
   readonly examination: ExaminationOfContent;
@@ -48,19 +54,20 @@ function Asking({
     still_writing: writing,
     maximum,
     leaves_engine_score: leavesEngineScore,
+    compares_candidates: comparesCandidates,
   },
   isLatest,
   onClose,
   onAnnulled,
-  onOvertaken,
+  onReached,
   renew,
 }: Asked & {
   readonly question: string;
   readonly reached: AnnulmentOfQuestion;
   readonly isLatest: boolean;
   readonly onAnnulled: () => void;
-  /** Reads again whom it reaches, and with how many points. */
-  readonly onOvertaken: () => Promise<void>;
+  /** Asks anew with whom it reaches `now`, and with how many points. */
+  readonly onReached: (now: AnnulmentOfQuestion) => void;
   /** Reads the examinations of the question again. */
   readonly renew: () => Promise<void>;
 }): ReactNode {
@@ -72,18 +79,21 @@ function Asking({
   /** The versions of the question that score it. */
   const scoredBy = versions.join(", ");
   const [scoredAtFirst] = useState(scoredBy);
+  const path = reachPath(id, question);
   /**
-   * Whether a colleague has changed nothing of it: a right key may be in force
-   * since, which gives other points. How many people there are and how many
-   * write changes by itself, and would hold this back for as long as it does.
+   * Whether a colleague has changed nothing of it, as `reading` gives it: a
+   * right key may be in force since, which gives other points. How many people
+   * there are and how many write changes by itself, and would hold this back
+   * for as long as it does.
    */
-  const isAsTold = async () => {
+  const isAsTold = async (reading: Promise<Answer<AnnulmentOfQuestion>>) => {
     const isReached = await isStill(
-      request<AnnulmentOfQuestion>("GET", reachPath(id, question)),
+      reading,
       (now) =>
         now.refusal === undefined &&
         now.maximum === maximum &&
-        now.leaves_engine_score === leavesEngineScore,
+        now.leaves_engine_score === leavesEngineScore &&
+        now.compares_candidates === comparesCandidates,
     );
     return isReached.ok && isReached.value
       ? isStill(
@@ -103,12 +113,15 @@ function Asking({
   const consequences = [
     ...(scoredBy === scoredAtFirst ? [] : [words.scoredNow(scoredBy)]),
     words.reaches,
+    ...(comparesCandidates ? [words.comparesCandidates] : []),
     ...(released > 0 ? [words.released] : []),
     ...(writing > 0 ? [words.stillWriting(writing)] : []),
     ...(isLatest ? [words.keepsQuestion] : []),
     ...(leavesEngineScore ? [words.leavesEngineScore] : []),
   ];
   const annul = async () => {
+    /** What was read as it was confirmed, where it is not as it was told. */
+    let changed: AnnulmentOfQuestion | undefined;
     const answer = await annulling.answerTo<RescoredExamination>(
       "POST",
       `/v1/examinations/${id}/rescoring`,
@@ -117,11 +130,21 @@ function Asking({
         changes: {
           tag: undefined,
           renew: async () => {
-            await onOvertaken();
+            const now =
+              changed ??
+              valueOf(await request<AnnulmentOfQuestion>("GET", path));
+            if (now !== undefined) {
+              onReached(now);
+            }
             await renew();
           },
         },
-        isAsTold,
+        isAsTold: async () => {
+          const reading = request<AnnulmentOfQuestion>("GET", path);
+          const told = await isAsTold(reading);
+          changed = told.ok && !told.value ? valueOf(await reading) : undefined;
+          return told;
+        },
       },
     );
     if (answer?.ok === true) {
@@ -129,7 +152,11 @@ function Asking({
       onAnnulled();
     } else if (detailsAt(answer, "/item").length > 0) {
       annulling.refuse();
-      await onOvertaken();
+      // Where it cannot be read, the dialog says why, and keeps the reason.
+      const now = await annulling.send<AnnulmentOfQuestion>("GET", path);
+      if (now !== undefined) {
+        onReached(now.value);
+      }
     }
   };
   return (
@@ -217,16 +244,21 @@ export function AnnulmentButton({
     focusHeading({ preventScroll: true });
     void renew();
   };
+  const askOf = (now: AnnulmentOfQuestion) => {
+    if (now.refusal === "annulled") {
+      say(words.annulment.doneBefore(title));
+      finish();
+    } else {
+      setReached(now);
+    }
+  };
   const ask = async () => {
     const read = await reading.send<AnnulmentOfQuestion>(
       "GET",
       reachPath(id, question),
     );
-    if (read?.value.refusal === "annulled") {
-      say(words.annulment.doneBefore(title));
-      finish();
-    } else {
-      setReached(read?.value);
+    if (read !== undefined) {
+      askOf(read.value);
     }
   };
   return (
@@ -243,7 +275,7 @@ export function AnnulmentButton({
           isLatest={isLatest}
           onClose={onClose}
           onAnnulled={finish}
-          onOvertaken={ask}
+          onReached={askOf}
           renew={renew}
         />
       ) : (

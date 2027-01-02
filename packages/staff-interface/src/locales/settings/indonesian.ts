@@ -221,6 +221,9 @@ export const INDONESIAN: typeof ENGLISH = {
     none: "Tidak ada catatan. Coba waktu yang lebih panjang, atau pilihan yang lebih luas.",
     ofActor: "Yang dilakukannya",
     changesTo: (name) => `Siapa yang mengubah ${name}`,
+    ofTheirResults:
+      "Yang dilakukan pada hasilnya tidak tercantum di sini, tetapi di halaman hasil itu, di bawah “Bagaimana hasil ini terjadi”.",
+    theirResults: "Lihat hasil-hasilnya",
     everything: "Lihat seluruh jejak audit",
     unchanged: "Tidak ada catatan tentangnya untuk pilihan ini.",
     changed: (name, after, before) => `${name}: ${after}, sebelumnya ${before}`,

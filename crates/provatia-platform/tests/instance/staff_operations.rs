@@ -139,18 +139,18 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
         (
             "POST",
             "/v1/examinations/{examination}/entries/{entry}/withdrawal"
-            | "/v1/examinations/{examination}/entries/{entry}/reinstatement",
-        ) => Some(json!({ "reason": "Taken ill" })),
-        (
-            "POST",
-            "/v1/examinations/{examination}/entries/{entry}/termination"
+            | "/v1/examinations/{examination}/entries/{entry}/reinstatement"
+            | "/v1/examinations/{examination}/entries/{entry}/termination"
             | "/v1/examinations/{examination}/entries/{entry}/termination-lifting",
-        ) => Some(json!({ "reason": "A second telephone" })),
+        ) => Some(json!({ "reason": "Taken ill" })),
         (
             "POST",
             "/v1/examinations/{examination}/entries/{entry}/incidents"
             | "/v1/examinations/{examination}/incidents",
         ) => Some(json!({ "text": "Nosebleed" })),
+        ("POST", "/v1/examinations/{examination}/entries/{entry}/access-code") => {
+            Some(json!({ "include_open_attempt": true }))
+        }
         ("PATCH", "/v1/me") => Some(json!({ "locale": "id" })),
         ("PATCH", "/v1/organization") => Some(json!({ "photo_retention_days": 365 })),
         ("PATCH", "/v1/candidate-records/{record}") => Some(json!({ "pnp_document": null })),

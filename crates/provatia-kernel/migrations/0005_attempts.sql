@@ -88,6 +88,10 @@ CREATE TABLE attempts (
     -- When it started, or a resumption gave it back; NULL while they are on
     -- none.
     break_started_at   timestamptz CHECK (break_started_at IS NULL OR break_save IS NOT NULL),
+    -- The highest `order` of the suspensions and resumptions that clients
+    -- asked for with one, of which the kernel carries out none lower; 0
+    -- before the first.
+    order_taken        bigint      NOT NULL DEFAULT 0 CHECK (order_taken >= 0),
     -- The number of the delivery's latest rescoring when the attempt
     -- started, 0 before the first: its plan pins that rescoring's
     -- replacements and those of earlier ones.

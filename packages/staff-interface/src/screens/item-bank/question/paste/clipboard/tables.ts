@@ -1,6 +1,7 @@
 /** The tables of an HTML, of which those of statements come with the text. */
 import { unsigned } from "../marked.ts";
 import { ANSWER, ANSWER_COLUMN, EXPLANATION } from "../reading/answers.ts";
+import { areKeys } from "../reading/lines.ts";
 import { LETTERED } from "../reading/options.ts";
 import { MAX_CELLS, plainCell, tableAt } from "../reading/table-rows.ts";
 
@@ -11,12 +12,13 @@ type Held = ReadonlyMap<Element, string>;
 const LOSS = /\uFFFC\d+\uFFFC/g;
 
 /**
- * Whether a table of `cells` only sets out options, answers, or explanations
- * beside one another. A cell that names one and holds none may head a table of
- * a question, and one letter may be the initial of a name.
+ * Whether a table of `rows` only sets out options, answers, or explanations
+ * beside one another, or the keys of questions. A cell that names one and holds
+ * none may head a table of a question, and one letter may be the initial of a
+ * name.
  */
-export function isLayout(cells: readonly string[]): boolean {
-  const lines = cells.flatMap((cell) => cell.split("\n"));
+export function isLayout(rows: readonly (readonly string[])[]): boolean {
+  const lines = rows.flat().flatMap((cell) => cell.split("\n"));
   const letters = new Set(lines.map((line) => LETTERED.exec(line)?.[1]));
   return (
     ["A", "a"].some(
@@ -24,7 +26,8 @@ export function isLayout(cells: readonly string[]): boolean {
     ) ||
     lines.some(
       (line) => ANSWER.test(line) || Boolean(EXPLANATION.exec(line)?.[1]),
-    )
+    ) ||
+    areKeys(rows.map((row) => row.join("\t")).join("\n"))
   );
 }
 

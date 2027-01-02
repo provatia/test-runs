@@ -2,6 +2,7 @@ import { FOCUS } from "@provatia/tokens/parts/focus";
 import { css, html, nothing } from "lit";
 
 import { LocalizedElement } from "../localized-element.js";
+import { onPictureLoaded, pictureRooms } from "./picture-widths.js";
 
 /**
  * How much wider than its room content is that is taken to be cut off, in CSS
@@ -47,6 +48,28 @@ function widthIn(block: Element, content: Element): number {
 }
 
 /**
+ * Makes each cell of `table` as wide as the pictures in it need, or as its
+ * styles make it at least, where that is more.
+ */
+function leaveRoom(table: Element): void {
+  const rooms = pictureRooms(table, (picture) => picture.closest("td, th"));
+  for (const { style } of rooms.keys()) {
+    style.minWidth = "";
+  }
+  const widths = [...rooms].map(([cell, room]) => {
+    const { minWidth } = getComputedStyle(cell);
+    // It may be `auto` or a percentage, which a cell does not heed.
+    return [
+      cell,
+      minWidth.endsWith("px") ? `max(${minWidth}, ${room})` : room,
+    ] as const;
+  });
+  for (const [{ style }, width] of widths) {
+    style.minWidth = width;
+  }
+}
+
+/**
  * A table, a `pre`, or a formula of the content, which has no line to break
  * where it is wider than its column. It then stands in a region of its own that
  * scrolls sideways, by the keyboard too, and says so, since neither a phone nor
@@ -54,7 +77,8 @@ function widthIn(block: Element, content: Element): number {
  * as the screen, and nothing lies over it (`specs/player/rendering` "Content
  * wider than its column"). Content that has room is shown as it is without the
  * component. A formula in running text, which `isInline` tells, stands on a
- * line of its own while it is too wide.
+ * line of its own while it is too wide. The cells of a table leave their
+ * pictures the width to be read ("Least width of a picture beside words").
  */
 class ProvatiaWideContent extends LocalizedElement {
   static override properties = {
@@ -108,6 +132,7 @@ class ProvatiaWideContent extends LocalizedElement {
     super();
     this.isInline = false;
     this.isWide = false;
+    onPictureLoaded(this, () => this.#look());
   }
 
   override connectedCallback(): void {
@@ -135,6 +160,9 @@ class ProvatiaWideContent extends LocalizedElement {
     const block = blockAround(this);
     if (region === null || content === undefined || block === null) {
       return;
+    }
+    if (content.localName === "table") {
+      leaveRoom(content);
     }
     const width =
       this.isInline && !this.isWide

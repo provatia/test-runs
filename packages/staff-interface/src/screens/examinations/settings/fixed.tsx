@@ -16,6 +16,7 @@ import {
 } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import { shownTime, shownWindow } from "../../../time/shown.ts";
+import { madeOf } from "../offered.ts";
 import { NoSolutions } from "./results.tsx";
 import { NEW_SETTINGS, type Settings, settingsOf } from "./settings.ts";
 
@@ -111,9 +112,11 @@ export function FixedByPublication({
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
+  const language = useLanguage();
   const settings = settingsOf(examination);
   const { version, scoreBoard } = settings;
   const { test_title: title } = examination;
+  const made = test === undefined ? "" : ` (${madeOf(test, words, language)})`;
   return (
     <>
       <p>{words.fixedByPublication}</p>
@@ -124,8 +127,8 @@ export function FixedByPublication({
             line(
               words.test,
               version === 1
-                ? title
-                : `${title}, ${strings.content.versionNumber(version)}`,
+                ? `${title}${made}`
+                : `${title}, ${strings.content.versionNumber(version)}${made}`,
             ),
           ...fixedByPublication(settings, test, words),
           scoreBoard && words.boardOn,

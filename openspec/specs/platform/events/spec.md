@@ -29,7 +29,7 @@ The event types of candidate records, examinations, and entries SHALL be `candid
 - **THEN** the log gains `entry.waiting` and then `entry.admitted` for the entry, both naming the same attempt
 
 ### Requirement: Event types of incidents, marking, and results
-The event types of incidents, marking, and results SHALL be `incident.recorded`, `response.created`, `response.awaiting_adjudication`, `response.settled`, `response.reopened`, when none of its marks counts any more, `score.corrected`, `result.cancelled`, and `results.released`, each recorded by the change its name describes.
+The event types of incidents, marking, and results SHALL be `incident.recorded`, `response.created`, `response.awaiting_adjudication`, `response.settled`, `response.reopened`, when marks of it count no more and it awaits another, `score.corrected`, `result.cancelled`, and `results.released`, each recorded by the change its name describes.
 
 #### Scenario: Response settled by two equal marks
 - **WHEN** the second marker of a response records the value the first recorded
@@ -89,19 +89,23 @@ The log SHALL gain a `result.finalized` event when a result becomes final, for t
 - **THEN** the log gains one `result.revised` event, for that result, once its cohort score is computed again
 
 #### Scenario: Mark let go by a rescoring
-- **WHEN** a rescoring lets go the mark of one of three final results with a `standardised` cohort score, and the response is then marked again
-- **THEN** the log gains one `response.reopened` event for the response and one `result.revised` for each result, and, once the cohort scores are computed again, one `result.finalized` for each
+- **WHEN** a rescoring lets go the marks of three final results with a `standardised` cohort score, and the responses are then marked again
+- **THEN** the log gains one `response.reopened` event for each response and one `result.revised` for each result, and, once the cohort scores are computed again, one `result.finalized` for each
 
 #### Scenario: Cancelled result kept after all
 - **WHEN** a candidate cancels a final result, a rescoring gives them a point, and they keep it after all
 - **THEN** the log gains a second `result.finalized` event for the attempt, after that of `result.cancelled`
 
 ### Requirement: Events and state change together
-An event SHALL be recorded if and only if the change it describes took effect.
+An event SHALL be recorded if and only if the change it describes took effect. Once the log holds the `examination.deleted` of an examination, it SHALL gain no event of the examination, of an entry of it, or of an attempt, a response, a result, or an incident of one.
 
 #### Scenario: Refused publication
 - **WHEN** a request to publish an examination is refused because the kernel refuses its delivery
 - **THEN** the log gains no `examination.published` event
+
+#### Scenario: End of an attempt learnt of as its examination is deleted
+- **WHEN** the assessment platform learns that the kernel completed an attempt while the deletion of its examination is stored
+- **THEN** the log gains no `entry.completed`, `results.released`, or `response.created` event after `examination.deleted`, and the kernel's later events are followed
 
 ### Requirement: Events hold no secret and no name
 An event SHALL hold identifiers and states, and SHALL hold no candidate's name or reference, no access code, entry token, or candidate session token, no mark's value, and no content.

@@ -188,6 +188,13 @@ A request with `examinations:write` and without `content:read` SHALL list the te
 - **WHEN** a staff member holding only the invigilator role lists a test of two parts of 30 and 45 minutes, and one in which its sections alone have a time limit
 - **THEN** the first is returned with 4,500 seconds as the longest an attempt runs, and the second with no such time
 
+### Requirement: Who made a test
+Each test that the assessment platform returns SHALL say when it was made, and the name of the staff member who assembled it, where one did who is not removed, since two authors may give their tests one title.
+
+#### Scenario: Two tests of one title
+- **WHEN** two authors each assemble a test titled "Geography", and an invigilator lists the tests
+- **THEN** each of the two is returned with the name of its author and when it was made
+
 ### Requirement: What a test needs of each candidate
 A test SHALL need of each candidate each score that comes from elsewhere, by the identifier, label, type, and range it declares, and which of its chosen parts they take, each by its identifier, title, and the context variable that names it, and whether it has no other part. A score from elsewhere is a test outcome `externalMachine`, a single number, of a test without adaptive sections, that no cohort score targets. A chosen part's one condition asks if a context variable holds its identifier.
 

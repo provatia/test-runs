@@ -34,6 +34,16 @@ const OBSERVING: [&str; 7] = [
     "events:read",
 ];
 
+/// Asserts that `answer` refuses with `status` and `code`.
+fn assert_refused(answer: &Checked, status: StatusCode, code: &str) {
+    assert_eq!(
+        (answer.status, answer.code()),
+        (status, json!(code)),
+        "{}",
+        answer.text()
+    );
+}
+
 /// The attempt after the intervention `action`, which must succeed.
 async fn intervened(attempt: &CandidateAttempt, action: &str) -> Value {
     let response = intervene(&attempt.tenant.client, &attempt.id, action, None).await;
@@ -262,6 +272,165 @@ async fn an_attempt_is_suspended_only_in_progress_and_resumed_only_suspended() {
             (StatusCode::CONFLICT, json!("attempt_not_in_progress")),
             "{action}"
         );
+    }
+}
+
+/// What the kernel answers the `suspension` or the `resumption` `action` of
+/// `attempt`, asked for with the order `order`.
+async fn ordered(attempt: &CandidateAttempt, action: &str, order: i64) -> Checked {
+    let path = format!("/v1/attempts/{}/{action}", attempt.id);
+    let body = json!({ "order": order });
+    attempt.tenant.client.post_json(&path, &body, None).await
+}
+
+/// The state of `attempt`, and how many suspensions and resumptions its trail
+/// holds.
+async fn standing(attempt: &CandidateAttempt) -> (Value, usize) {
+    let path = format!("/v1/attempts/{}", attempt.id);
+    let read = attempt.tenant.client.get(&path).await.json();
+    let trail = attempt.trail(100).await;
+    let acts = trail
+        .iter()
+        .filter(|entry| entry["kind"] == "suspended" || entry["kind"] == "resumed");
+    (read["state"].clone(), acts.count())
+}
+
+/// Every three suspensions and resumptions, in every order of their arrival,
+/// of an attempt that is suspended and of one that is in progress.
+///
+/// kernel/attempts#Three requests in every order of arrival
+#[tokio::test]
+async fn the_last_asked_for_decides_in_whichever_order_suspensions_and_resumptions_arrive() {
+    let arrivals = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ];
+    let attempt = CandidateAttempt::start().await;
+    let mut order = 0;
+    for acts in 0..8 {
+        let asked = [0, 1, 2].map(|at| {
+            if acts & (1 << at) == 0 {
+                "resumption"
+            } else {
+                "suspension"
+            }
+        });
+        for before in ["suspension", "resumption"] {
+            for arrival in arrivals {
+                ordered(&attempt, before, order + 1).await;
+                for at in arrival {
+                    let place = i64::try_from(at).expect("a place");
+                    let answer = ordered(&attempt, asked[at], order + 2 + place).await;
+                    let is_overtaken = arrival
+                        .iter()
+                        .take_while(|arrived| **arrived != at)
+                        .any(|arrived| *arrived > at);
+                    assert_eq!(
+                        answer.code() == "stale_order",
+                        is_overtaken,
+                        "{}",
+                        answer.text()
+                    );
+                }
+                let stands = if asked[2] == "suspension" {
+                    "suspended"
+                } else {
+                    "in_progress"
+                };
+                assert_eq!(
+                    standing(&attempt).await.0,
+                    stands,
+                    "{before}, then {asked:?} as {arrival:?}"
+                );
+                order += 4;
+            }
+        }
+    }
+}
+
+/// kernel/attempts#Request without an order
+/// kernel/attempts#Request taken though it changes nothing
+#[tokio::test]
+async fn a_lower_order_changes_nothing_and_a_request_without_one_acts_as_it_arrives() {
+    let attempt = CandidateAttempt::start().await;
+    assert_eq!(
+        ordered(&attempt, "suspension", 2).await.status,
+        StatusCode::OK
+    );
+    let again = ordered(&attempt, "suspension", 4).await;
+    assert_refused(&again, StatusCode::CONFLICT, "attempt_suspended");
+    let late = ordered(&attempt, "resumption", 3).await;
+    assert_refused(&late, StatusCode::CONFLICT, "stale_order");
+    assert_eq!(standing(&attempt).await, (json!("suspended"), 1));
+
+    let equal = ordered(&attempt, "resumption", 4).await;
+    assert_eq!(equal.status, StatusCode::OK, "{}", equal.text());
+    intervened(&attempt, "suspension").await;
+    intervened(&attempt, "resumption").await;
+    let late = ordered(&attempt, "suspension", 3).await;
+    assert_refused(&late, StatusCode::CONFLICT, "stale_order");
+    assert_eq!(standing(&attempt).await, (json!("in_progress"), 4));
+
+    for refused in [json!(0), json!(1.5), json!("5"), json!(1_i64 << 53)] {
+        let path = format!("/v1/attempts/{}/suspension", attempt.id);
+        let body = json!({ "order": refused });
+        let answer = attempt.tenant.client.post_json(&path, &body, None).await;
+        assert_refused(&answer, StatusCode::UNPROCESSABLE_ENTITY, "invalid_request");
+    }
+}
+
+/// kernel/attempts#Request repeated after a later one
+#[tokio::test]
+async fn a_request_repeated_after_a_later_one_acts_on_nothing() {
+    let attempt = CandidateAttempt::start().await;
+    let client = &attempt.tenant.client;
+    let keyed = async |action: &str, order: i64, key: &str| {
+        let path = format!("/v1/attempts/{}/{action}", attempt.id);
+        client
+            .post_json(&path, &json!({ "order": order }), Some(key))
+            .await
+    };
+    keyed("suspension", 1, "pause").await;
+    keyed("resumption", 2, "go-on").await;
+    let repeated = keyed("suspension", 1, "pause").await;
+    assert_eq!(repeated.status, StatusCode::OK, "{}", repeated.text());
+    assert_eq!(repeated.json()["state"], "in_progress");
+
+    // One refused has not used up its key, so the repeat is a late request.
+    let refused = keyed("resumption", 3, "once-more").await;
+    assert_refused(&refused, StatusCode::CONFLICT, "attempt_not_suspended");
+    keyed("suspension", 4, "pause-again").await;
+    let repeated = keyed("resumption", 3, "once-more").await;
+    assert_refused(&repeated, StatusCode::CONFLICT, "stale_order");
+    let other = keyed("suspension", 5, "pause").await;
+    assert_refused(
+        &other,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "idempotency_key_reused",
+    );
+    assert_eq!(standing(&attempt).await, (json!("suspended"), 3));
+}
+
+/// kernel/attempts#Suspension and resumption at once
+#[tokio::test]
+async fn of_a_suspension_and_a_resumption_at_once_the_later_decides() {
+    let attempt = CandidateAttempt::start().await;
+    for round in 0..10 {
+        let (first, second) = (2 * round + 1, 2 * round + 2);
+        let (earlier, later, stands) = if round % 4 < 2 {
+            ("resumption", "suspension", "suspended")
+        } else {
+            ("suspension", "resumption", "in_progress")
+        };
+        tokio::join!(
+            ordered(&attempt, later, second),
+            ordered(&attempt, earlier, first)
+        );
+        assert_eq!(standing(&attempt).await.0, stands, "round {round}");
     }
 }
 

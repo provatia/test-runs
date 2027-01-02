@@ -277,8 +277,10 @@ pub(crate) async fn ask(tenant: &Tenant, erasure: &Erasure) -> Result<(), Tenant
     description = "Deletes the candidate record with its name, reference, PNP document, photo, group memberships, \
                    entries, access codes, incidents, marks, and score reports, and erases every attempt of its \
                    candidate identifier in the kernel, with its result. None is retrievable once the request is \
-                   accepted. The erasure is complete when the kernel has removed the attempts' data, which the event \
-                   `candidate.erased` records.",
+                   accepted. The scores and ranks of everyone else stay as they are: a rank still counts an entry \
+                   that it ranked, by the scores alone that it compares, and returns none in its place. The erasure \
+                   is complete when the kernel has removed the attempts' data, which the event `candidate.erased` \
+                   records.",
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     responses(
         (status = 202, description = "The candidate record is deleted, and the kernel asked to erase its attempts"),
@@ -305,12 +307,14 @@ pub(crate) async fn erase(
             // the record alone would not keep.
             examinations::lock_each(transaction, &entered, &[]).await?;
             entries::lock_each(transaction, &ids).await?;
+            let ranked = ranks::load_erased(transaction, &ids).await?;
             let candidate = candidates::delete(transaction, record)
                 .await?
                 .ok_or_else(|| ApiError::not_found(format!("no candidate record is {record}")))?;
             let erasure = insert(transaction, organization, record, candidate).await?;
             cohort_scoring::make_awaited_due(transaction, &entered).await?;
             ranks::make_due(transaction, &entered).await?;
+            ranks::keep_erased(transaction, ranked).await?;
             rescoring_changes::delete_by_entry(transaction, &ids).await?;
             Ok(
                 Changed::recorded(erasure, AuditRecord::new("candidate.erase", &record))

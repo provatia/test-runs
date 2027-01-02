@@ -100,7 +100,7 @@ class ProvatiaInlineChoiceInteraction extends FieldInteraction {
     );
   }
 
-  protected override describedField(): Element | null {
+  protected override describedField(): HTMLElement | null {
     return this.renderRoot.querySelector("select");
   }
 

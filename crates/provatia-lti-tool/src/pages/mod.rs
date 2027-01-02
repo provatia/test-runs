@@ -24,6 +24,7 @@ use provatia_service::frame_scripts::{FrameScriptHashes, asset_route};
 use provatia_service::{is_database_unavailable, log};
 use reqwest::Url;
 use serde_json::json;
+use time::OffsetDateTime;
 
 use self::strings::{Locale, Text};
 use crate::configuration::PublicUrls;
@@ -381,12 +382,7 @@ impl<'a> Pages<'a> {
         for delivery in &picker.deliveries.data {
             let value = ("delivery", delivery.id.as_str());
             let description = self.description(delivery);
-            choice(
-                &mut body,
-                value,
-                &delivery.title,
-                (Some(&description), true),
-            );
+            choice(&mut body, value, &delivery.title, (&description, true));
         }
         // What a list without an entry says: that nothing has the title, or
         // that there is `nothing` to choose.
@@ -414,9 +410,14 @@ impl<'a> Pages<'a> {
         for test in &picker.tests.data {
             let mut scorers = test.external_scored.iter().flatten();
             let needs_marker = scorers.any(|scorer| *scorer == ExternalScored::Human);
-            let reason = needs_marker.then(|| self.text(Text::NeedsMarker));
+            let created = self.created(test.created_at);
+            let note = if needs_marker {
+                format!("{created} {}", self.text(Text::NeedsMarker))
+            } else {
+                created
+            };
             let value = ("test", test.id.as_str());
-            choice(&mut body, value, &test.title, (reason, !needs_marker));
+            choice(&mut body, value, &test.title, (&note, !needs_marker));
         }
         if picker.tests.data.is_empty() {
             self.paragraph(&mut body, empty(Text::NoTest));
@@ -573,11 +574,22 @@ impl<'a> Pages<'a> {
     /// have.
     fn description(self, delivery: &Delivery) -> String {
         format!(
-            "{}: {}. {}: {} UTC.",
+            "{}: {}. {}",
             self.text(Text::SeenAfterAttempt),
             self.review(delivery),
+            self.created(delivery.created_at)
+        )
+    }
+
+    /// When something was created, to the minute, since two of one title may
+    /// be of one day.
+    fn created(self, time: OffsetDateTime) -> String {
+        format!(
+            "{}: {} {:02}:{:02} UTC.",
             self.text(Text::Created),
-            delivery.created_at.date()
+            time.date(),
+            time.hour(),
+            time.minute()
         )
     }
 
@@ -689,12 +701,12 @@ fn served(page: String, policy: &str) -> Response {
 
 /// Appends to `body` a radio button named `name` choosing `value`, labelled
 /// with `title`, a delivery's or a test's, with the description that stands
-/// under it, if it has one, and whether it may be chosen.
+/// under it, and whether it may be chosen.
 fn choice(
     body: &mut String,
     (name, value): (&str, &str),
     title: &str,
-    (description, may_be_chosen): (Option<&str>, bool),
+    (description, may_be_chosen): (&str, bool),
 ) {
     let value = escape(value);
     let state = if may_be_chosen {
@@ -702,23 +714,14 @@ fn choice(
     } else {
         "disabled"
     };
-    let described = description.map_or_else(String::new, |_| {
-        format!(" aria-describedby=\"about-{value}\"")
-    });
     writeln!(
         body,
-        "<label class=\"choice\"><input class=\"provatia-check\" type=\"radio\" name=\"{name}\" value=\"{value}\" {state}{described}> \
-         <span lang=\"\">{}</span></label>",
+        "<label class=\"choice\"><input class=\"provatia-check\" type=\"radio\" name=\"{name}\" value=\"{value}\" {state} \
+         aria-describedby=\"about-{value}\"> <span lang=\"\">{}</span></label>\n\
+         <p class=\"provatia-field-description\" id=\"about-{value}\">{description}</p>",
         escape(title)
     )
     .expect("writing to a string succeeds");
-    if let Some(description) = description {
-        writeln!(
-            body,
-            "<p class=\"provatia-field-description\" id=\"about-{value}\">{description}</p>"
-        )
-        .expect("writing to a string succeeds");
-    }
 }
 
 /// `text` with the characters that end an attribute value or begin markup

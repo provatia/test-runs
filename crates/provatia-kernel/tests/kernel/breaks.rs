@@ -461,6 +461,49 @@ async fn a_client_gives_back_the_break_that_its_suspension_took_over() {
     );
 }
 
+/// kernel/breaks#Break taken over and given back out of order
+#[tokio::test]
+async fn a_break_is_taken_over_and_given_back_as_the_last_asked_for_says() {
+    let tenant = Tenant::with_clock_off(&EVERY_SCOPE, "0 s").await;
+    let client = &tenant.client;
+    let attempt = granted_by(client, &json!({ "break_seconds": 600 })).await;
+    attempt.view().await;
+    let ask = async |action: &str, order: i64| {
+        let path = format!("/v1/attempts/{}/{action}", attempt.id);
+        let mut body = json!({ "order": order });
+        if action == "resumption" {
+            body["keeps_break"] = json!(true);
+        }
+        client.post_json(&path, &body, None).await
+    };
+    let breaks = async || {
+        let read = client.get(&format!("/v1/attempts/{}", attempt.id)).await;
+        let read = accepted(&read);
+        (
+            read["suspension_reason"].clone(),
+            read["break_held"].clone(),
+        )
+    };
+    let (on_break, held) = ((json!("break"), json!(false)), (json!(null), json!(true)));
+    accepted(&attempt.take_break("break-1").await);
+
+    // A resumption that keeps the break, and the suspension before it.
+    let keeps = ask("resumption", 2).await;
+    assert_refused(&keeps, StatusCode::CONFLICT, "attempt_not_suspended");
+    let late = ask("suspension", 1).await;
+    assert_refused(&late, StatusCode::CONFLICT, "stale_order");
+    assert_eq!(breaks().await, on_break);
+
+    // A suspension that takes it over, and the resumption before it.
+    accepted(&ask("suspension", 4).await);
+    let late = ask("resumption", 3).await;
+    assert_refused(&late, StatusCode::CONFLICT, "stale_order");
+    assert_eq!(breaks().await, held);
+
+    accepted(&ask("resumption", 5).await);
+    assert_eq!(breaks().await, on_break);
+}
+
 /// kernel/breaks#Break given back that reaches its limit
 #[tokio::test]
 async fn a_break_given_back_ends_once_the_time_of_breaks_is_used_up() {

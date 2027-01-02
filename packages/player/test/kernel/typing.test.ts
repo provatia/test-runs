@@ -650,11 +650,13 @@ test("text that gives no answer is told as not saved, keeps the candidate at the
   field.focus();
   typeText(field, "1.500");
   await next();
-  await expect.poll(() => focusedElement()?.getAttribute("part")).toBe("item");
+  await expect.poll(focusedElement).toBe(field);
   expect(moves()).toEqual([]);
-  expect(textOf(player, '[slot="messages"]')).toBe(
-    ENGLISH.strings.answer.notWhole("1500"),
-  );
+  const why = ENGLISH.strings.answer.notWhole("1500");
+  expect(textOf(player, '[slot="messages"]')).toBe(why);
+  expect(
+    field.ariaDescribedByElements?.map(({ textContent }) => textContent.trim()),
+  ).toContain(why);
   expect(status()).toBe(ENGLISH.strings.save.unsaved);
   const leave = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(leave);

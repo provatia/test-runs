@@ -40,6 +40,7 @@ import { shownMoment } from "../../../time/shown.ts";
 import { LackingResult } from "../../lacking-result.tsx";
 import { storeCorrected } from "../next-version.ts";
 import { PASS } from "../outcomes.ts";
+import { rangeText } from "./marks.tsx";
 import { useCause } from "./rescoring-changes.tsx";
 import { useScoresAtWork, useWorkOnScores } from "./scores-at-work.tsx";
 
@@ -184,6 +185,34 @@ function lacksPassMark({
   return kind === "outcome_missing" && place === PASS;
 }
 
+/** That the answers that have `marks` would have to be marked again, and why. */
+function MarkedAgain({
+  marks: { item, outcome, responses, given, gives },
+  isOfTest,
+  isOneOfSeveral,
+}: {
+  readonly marks: NonNullable<
+    CorrectedContent["marks_in_other_ranges"]
+  >[number];
+  /** Whether what is corrected is the test, whose question is then named. */
+  readonly isOfTest: boolean;
+  /** Whether the question has other marks of which the same is said. */
+  readonly isOneOfSeveral: boolean;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().results;
+  const language = useLanguage();
+  const said = words.markedAgain(
+    responses,
+    rangeText(given, language, words),
+    rangeText(gives, language, words),
+  );
+  const of = [
+    ...(isOfTest ? [item] : []),
+    ...(isOneOfSeveral ? [outcome] : []),
+  ];
+  return <p>{[...of, said].join(": ")}</p>;
+}
+
 /**
  * What is corrected, when, and by whom, and, where a rescoring with it would
  * be refused, why.
@@ -200,7 +229,7 @@ function CorrectedNote({
   const language = useLanguage();
   const list = new Intl.ListFormat(language);
   const { scoring, differences, corrected_by: name } = content;
-  const { marks_out_of_range: marks = 0, annulled_in: annulled } = content;
+  const { marks_in_other_ranges: marked = [], annulled_in: annulled } = content;
   const reworded = (content.items ?? [])
     .filter(({ changes }) => changes?.includes("text") === true)
     .map(({ title }) => title);
@@ -236,7 +265,17 @@ function CorrectedNote({
       {reworded.length === 0 ? null : (
         <p>{words.answeredBeforeOf(quoted(reworded, language))}</p>
       )}
-      {marks === 0 ? null : <p>{words.marksOutOfRange(marks)}</p>}
+      {marked.map((marks) => (
+        <MarkedAgain
+          key={[marks.item, marks.outcome, marks.given.maximum].join(" ")}
+          marks={marks}
+          isOfTest={content.kind === "test"}
+          isOneOfSeveral={marked.some(
+            ({ item, outcome }) =>
+              item === marks.item && outcome !== marks.outcome,
+          )}
+        />
+      ))}
       {differences.length === 0 ? null : isWaitingPassage(content) ? (
         <p>{words.passageReaches}</p>
       ) : goesWithTest(content) ? (
@@ -270,7 +309,7 @@ function CorrectedNote({
 
 /** What the row of `content` says, but how many marks are given, which grows. */
 function saidOf(content: CorrectedContent): string {
-  return JSON.stringify({ ...content, marks_out_of_range: undefined });
+  return JSON.stringify({ ...content, marks_in_other_ranges: undefined });
 }
 
 /** What a button of the list was pressed for. */

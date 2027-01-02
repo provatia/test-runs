@@ -6,6 +6,9 @@ import type { LitElement, ReactiveController } from "lit";
  */
 const FOCUS_ROOM = 8;
 
+/** Where the styles of the player have both bars scroll. */
+const IS_LOW = "(height < 30rem)";
+
 /** What scrolls `element`: the nearest around it that does, or the page. */
 function scrollerOf(element: Element): HTMLElement {
   const page = document.documentElement;
@@ -46,15 +49,27 @@ function bringInSight(control: Element): void {
 }
 
 /**
+ * Scrolls to where `control`, a move of `bar`, stands once the question ends.
+ * The bar keeps its place past the edge until then, so that the browser scrolls
+ * by as much as the control is out of sight, and it still is.
+ */
+function bringEndInSight(bar: HTMLElement, control: Element): void {
+  bar.toggleAttribute("data-at-end", true);
+  bringInSight(control);
+  bar.toggleAttribute("data-at-end", false);
+}
+
+/**
  * Keeps the bars above and below the question of `player` from hiding it. A
  * bar stays in its place as the question scrolls only while it leaves the
- * question its room. What it covers is then stated as `scroll-padding` of what
- * scrolls the question, beside the host page's own, so that the browser takes
- * it for out of sight: it brings a control that takes the focus out from under
- * the bar (WCAG 2.2, success criterion 2.4.11), and goes on by Page Down no
- * further than the candidate has read. What stays in sight at the top of the
- * question itself, as the headings of a table do, is told the same by a design
- * token.
+ * question its room; of the lower one, whose moves then stand after the
+ * question, the notices stay in sight all the same. What is covered is stated
+ * as `scroll-padding` of what scrolls the question, beside the host page's
+ * own, so that the browser takes it for out of sight: it brings a control that
+ * takes the focus out from under the bar (WCAG 2.2, success criterion 2.4.11),
+ * and goes on by Page Down no further than the candidate has read. What stays
+ * in sight at the top of the question itself, as the headings of a table do,
+ * is told the same by a design token.
  */
 export class Bars implements ReactiveController {
   readonly #player: LitElement;
@@ -99,12 +114,26 @@ export class Bars implements ReactiveController {
         bringInSight(control);
       }
     });
-    // Chromium and WebKit scroll no more than the caret's line of a text box
-    // into sight as the focus comes to it. The page stays still under a click.
     player.addEventListener("keyup", (event) => {
-      const [control] = event.composedPath();
-      if (event.key === "Tab" && control instanceof HTMLTextAreaElement) {
+      if (event.key !== "Tab") {
+        return;
+      }
+      const around = event.composedPath();
+      const [control] = around;
+      const bar = player.renderRoot.querySelector<HTMLElement>(
+        ".bottom[data-scrolls]",
+      );
+      const isMove = around.some(
+        (part) =>
+          part instanceof Element && part.getAttribute("part") === "navigation",
+      );
+      if (control instanceof HTMLTextAreaElement) {
+        // Chromium and WebKit scroll no more than the caret's line of a text
+        // box into sight as the focus comes to it. The page stays still under
+        // a click.
         bringInSight(control);
+      } else if (bar !== null && isMove && control instanceof Element) {
+        bringEndInSight(bar, control);
       }
     });
   }
@@ -134,9 +163,9 @@ export class Bars implements ReactiveController {
   /**
    * Has a bar scroll with the question where it, and the one above, would
    * leave the question less than half of the height of what scrolls it, or a
-   * third during a pause, as they do on a phone with large text, and states
-   * what the others cover. How high a bar is does not depend on it, so that
-   * this never undoes itself.
+   * third during a pause, as they do on a phone with large text, and in a low
+   * window; and states what stays in sight. How high a bar is does not depend
+   * on it, so that this never undoes itself.
    */
   #leaveRoom(): void {
     this.#giveBack?.();
@@ -146,11 +175,12 @@ export class Bars implements ReactiveController {
     this.#giveBack = () => {
       Object.assign(style, { scrollPaddingTop, scrollPaddingBottom });
     };
-    const isPaused =
-      this.#player.renderRoot.querySelector("provatia-notices")?.snapshot
-        ?.state === "suspended";
+    const told = this.#player.renderRoot.querySelector("provatia-notices");
+    const isPaused = told?.snapshot?.state === "suspended";
     const most = scroller.clientHeight * (isPaused ? 2 / 3 : 1 / 2);
+    const isLow = matchMedia(IS_LOW).matches;
     let taken = 0;
+    let inSight = 0;
     for (const [place, side] of [
       [".top", "scrollPaddingTop"],
       [".bottom", "scrollPaddingBottom"],
@@ -159,12 +189,28 @@ export class Bars implements ReactiveController {
       if (bar === null) {
         continue;
       }
-      taken += bar.offsetHeight;
-      bar.toggleAttribute("data-scrolls", taken > most);
+      const { offsetHeight } = bar;
+      taken += offsetHeight;
+      const scrolls = isLow || taken > most;
+      bar.toggleAttribute("data-scrolls", scrolls);
+      told?.toggleAttribute("data-scrolls", scrolls);
+      const notices = bar.querySelector<HTMLElement>('[part="notices"]');
+      const height = scrolls
+        ? Math.min(notices?.offsetHeight ?? 0, most - inSight)
+        : offsetHeight;
+      if (notices !== null) {
+        const pastEdge = scrolls ? offsetHeight - height : 0;
+        const { style } = bar;
+        style.setProperty(
+          "--provatia-component-bar-past-edge",
+          `${pastEdge}px`,
+        );
+      }
       const stated = getComputedStyle(scroller)[side];
       let covered = stated === "auto" ? "0px" : stated;
-      if (getComputedStyle(bar).position === "sticky") {
-        covered = `calc(${covered} + ${bar.offsetHeight}px)`;
+      if (getComputedStyle(bar).position === "sticky" && height > 0) {
+        inSight += height;
+        covered = `calc(${covered} + ${height}px)`;
         style[side] = `calc(${covered} + ${FOCUS_ROOM}px)`;
       }
       if (side === "scrollPaddingTop") {

@@ -155,14 +155,16 @@ export type SavedResponses = Omit<
 /**
  * An upload of a file as the response to an upload or drawing interaction,
  * stating the revision of the item session it is based on and carrying a
- * save identifier, as a save does, and the file's name, as the candidate's
- * device gives it, from 1 to 255 characters.
+ * save identifier, as a save does, the file's name, as the candidate's device
+ * gives it, and the state that the recording interaction reports with its
+ * recording, each from 1 to 255 characters.
  */
 export interface UploadFile {
   readonly response: ResponseId;
   readonly save: SaveId;
   readonly revision: number;
   readonly name?: string;
+  readonly state?: string;
 }
 
 /**

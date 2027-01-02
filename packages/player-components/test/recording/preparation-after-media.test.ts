@@ -23,7 +23,7 @@ beforeAll(async () => {
   await commands.standIn();
 });
 
-const PREPARING = "Prepare your answer. Recording starts in 20 seconds.";
+const PREPARING = ENGLISH_RECORDING.preparing(20, 40);
 
 /**
  * A recording interaction after a media interaction with `attributes`,
@@ -97,13 +97,13 @@ test("without a preparation, the interaction says before the microphone and befo
   });
   const heard = await waitToSay(
     component,
-    ENGLISH_RECORDING.listeningUnprepared,
+    ENGLISH_RECORDING.listeningUnprepared(5),
   );
   await play(audio, 1);
   await waitToSay(component, ENGLISH_RECORDING.recording(5), heard);
   expect(heard).toEqual([
-    "Your answer is recorded with the microphone. There is no time to prepare: be ready to speak, then allow the microphone when the browser asks.",
-    "Listen first. There is no time to prepare: speak as soon as it has ended.",
+    "Your answer is recorded with the microphone. There is no time to prepare: be ready to speak after the short tone, for up to 5 seconds, then allow the microphone when the browser asks.",
+    "Listen first. There is no time to prepare: speak after the short tone at its end, for up to 5 seconds.",
     "Recording. Speak now, for up to 5 seconds.",
   ]);
   item.remove();
@@ -306,7 +306,11 @@ test("the preparation starts once media that does not load has stood still for 2
 /** player/rendering#Question that waits for a screen reader */
 test.for([
   [20, ENGLISH_RECORDING.playFirst, PREPARING],
-  [0, ENGLISH_RECORDING.playFirstUnprepared, ENGLISH_RECORDING.recording(40)],
+  [
+    0,
+    ENGLISH_RECORDING.playFirstUnprepared(40),
+    ENGLISH_RECORDING.recording(40),
+  ],
 ] as const)(
   "with a screen reader and %i seconds to prepare, nothing begins until the candidate has played the media, however long that takes",
   async ([preparation, words, next]) => {

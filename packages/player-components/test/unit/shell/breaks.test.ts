@@ -164,7 +164,7 @@ test("a break that ends a recording is taken once the candidate confirms it in a
   button(control).click();
   expect(dialog.open).toBe(true);
   expect(dialog.querySelector("p")?.textContent).toBe(
-    "A break ends your recording now. What you have said is kept as your answer.",
+    "A break ends your recording now. What was recorded for this question is kept as your answer.",
   );
   const keep = partOf(control, '[part="keep-recording"]', "way back");
   expect(control.shadowRoot?.activeElement).toBe(keep);

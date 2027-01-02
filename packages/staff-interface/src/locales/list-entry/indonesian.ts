@@ -38,7 +38,8 @@ export const INDONESIAN: typeof ENGLISH = {
     "Grup dalam satu baris, dengan ; di antara dua grup. Ganti baris atau tab di sel ini membuat batas grupnya tidak jelas",
   quote:
     'Teks yang berisi " disimpan di antara dua tanda itu, seperti di berkas Excel',
-  firstLines: "Beberapa baris pertama daftar",
+  firstLines: "Beberapa baris pertama daftar, dan yang terakhir",
+  between: (count) => `Dan ${shown(count)} lagi di antaranya.`,
   named: (name, heading) => `${name} (${heading})`,
   hidden: (count) =>
     `Termasuk ${shown(count)} baris yang disembunyikan di berkas.`,

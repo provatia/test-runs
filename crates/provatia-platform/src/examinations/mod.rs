@@ -62,9 +62,9 @@ pub(crate) use self::storage::{
     Delivered, ExaminationOrder, ExaminationQuery, held_back, is_intervened_since, list,
     list_awaiting_release, list_closing_by, list_published, list_published_deliveries,
     list_rescored_deliveries, load_any_awaiting_release, load_any_keeping_results,
-    load_any_past_admission, load_safe_exam_browser_configuration, lock, lock_by_delivery,
-    lock_each, lock_shared, update, update_downloaded_config_key, update_end_changes,
-    update_intervened, update_rescored,
+    load_any_past_admission, load_each, load_safe_exam_browser_configuration, lock,
+    lock_by_delivery, lock_each, lock_shared, update, update_downloaded_config_key,
+    update_end_changes, update_intervened, update_rescored,
 };
 pub(crate) use self::suspension::{resume, suspend};
 

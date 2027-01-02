@@ -71,6 +71,7 @@ function showAbsent({
   absent = ABSENT,
   refused = [],
   open = [PHYSICS, MAKE_UP],
+  already = [],
   rooms = [],
   makeUp = {},
   leftOut = [],
@@ -82,6 +83,8 @@ function showAbsent({
   readonly absent?: readonly object[];
   readonly refused?: readonly object[];
   readonly open?: readonly object[];
+  /** Who of the absent has an entry in the make-up examination. */
+  readonly already?: readonly object[];
   readonly rooms?: readonly string[];
   readonly makeUp?: Partial<ExaminationInFull>;
   /** What the test there does not take. */
@@ -107,6 +110,9 @@ function showAbsent({
       }
       asked.push({ path, body: sent, key: headers.get("idempotency-key") });
       return enter(asked.length);
+    }
+    if (path.includes("absent_from=")) {
+      return { data: path.includes(`/${MAKE_UP.id}/`) ? already : absent };
     }
     if (path.includes("/entries?")) {
       return { data: path.includes("refused") ? refused : absent };
@@ -235,6 +241,23 @@ test("the absent choose first among the examinations of the same test, each told
   expect(buttonOf(host, entering(3, MAKE_UP.title)).dataset["variant"]).toBe(
     "primary",
   );
+});
+
+/** platform/staff-interface/examinations#Two entered in a make-up examination before */
+test("who of the absent a colleague entered in a make-up examination is named beside it, and nobody beside an examination of another test", async () => {
+  const [dimas, ...others] = ABSENT;
+  const { host } = showAbsent({
+    already: [{ ...dimas, state: "withdrawn" }, ...others],
+  });
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.alreadyIn("Eka and Mega"));
+
+  const rows = [...host.querySelectorAll(".provatia-row-text")];
+  expect(rows.map((row) => row.querySelector("p")?.textContent)).toEqual([
+    WORDS.alreadyIn("Eka and Mega"),
+    undefined,
+  ]);
 });
 
 /** platform/staff-interface/examinations#What the other test does not take told first */
@@ -391,6 +414,28 @@ test("of several rooms only those that one is assigned to are offered, and whoev
     rooms: ["Lab 2", "Lab 3"],
     told: EXAMINATIONS.moves.toBeAssigned(MAKE_UP.title),
   });
+});
+
+/** platform/staff-interface/actions#Absent entered over a connection that ends */
+test("the absent of whom a part is entered as the connection ends are said to be, beside why", async () => {
+  const absent = Array.from({ length: 1_002 }, (_, place) =>
+    absentEntry(`Candidate ${String(place)}`),
+  );
+  const { host, asked } = showAbsent({
+    absent,
+    enter: (sent) =>
+      sent === 1
+        ? { added: absent.slice(0, 1_000) }
+        : Promise.reject(new TypeError("Failed to fetch")),
+  });
+
+  press(await shownButton(host, entering(1_002, MAKE_UP.title)));
+
+  await expect
+    .poll(() => host.querySelector(".staff-toast")?.textContent)
+    .toBe("1,000 candidates entered.");
+  expect(host.textContent).toContain(ENGLISH.unavailable);
+  expect(asked).toHaveLength(2);
 });
 
 /** platform/staff-interface/examinations#Answer lost on the way */

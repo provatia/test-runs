@@ -2005,6 +2005,18 @@ async fn mark_next(published: &Published, marker: &str, score: u32) {
     );
 }
 
+/// Marks the next essay of `published`, which `marker` marked out of more, with
+/// what they gave it before, and 4 at most.
+async fn mark_again(published: &Published, marker: &str) {
+    let taken: Value = published.take(marker).await.json();
+    let response = taken["id"].as_str().expect("an identifier");
+    let earlier = taken["earlier_mark"]["values"]["SCORE"].as_f64();
+    let score = earlier.expect("an earlier mark").min(4.0);
+    let values = json!({ "SCORE": score });
+    let recorded = published.mark(marker, response, &values).await;
+    assert_eq!(recorded.status(), StatusCode::CREATED);
+}
+
 /// The number of the results of `published` that `administrator` may release
 /// now, the number of those that are not final, and the ranks that its results
 /// list, least first.
@@ -2042,14 +2054,14 @@ async fn results_by_score(published: &Published, session: &str) -> Vec<(Value, V
     results
 }
 
-/// A rescoring lets the 5 of one of three essays go: what stands in the kernel
-/// for the other two was computed with it.
+/// A rescoring has three essays marked again, and two of them are: what stands
+/// in the kernel was computed with the marks of before.
 ///
 /// platform/cohort-scoring#Mark let go after the computation
 /// platform/rescoring#Cohort scores that await a mark
 /// platform/events#Mark let go by a rescoring
 #[tokio::test]
-async fn every_result_awaits_its_cohort_score_again_while_a_mark_it_counts_with_is_let_go() {
+async fn every_result_awaits_its_cohort_score_again_while_a_mark_it_counts_with_is_missing() {
     let stated = json!({ "rank": { "outcomes": ["SCORE"], "shown_to_candidates": false } });
     let published = essays_written(3, &stated).await;
     let marker = published
@@ -2069,6 +2081,9 @@ async fn every_result_awaits_its_cohort_score_again_while_a_mark_it_counts_with_
 
     let essays = with_cohort_score(&essay_worth(4));
     rescore_with(&published, &administrator, &essays, "examination-mars").await;
+    for _ in 0..2 {
+        mark_again(&published, &marker).await;
+    }
 
     work_done(&published.instance, "cohort_scores").await;
     let path = format!("/v1/examinations/{}", published.examination);
@@ -2103,7 +2118,7 @@ async fn every_result_awaits_its_cohort_score_again_while_a_mark_it_counts_with_
     let early: Value = published.release(&administrator, None).await.json();
     assert_eq!(early["released"], json!([]), "{early}");
 
-    mark_next(&published, &marker, 4).await;
+    mark_again(&published, &marker).await;
     computed(&published, &administrator).await;
     assert_eq!(
         results_by_score(&published, &administrator).await,
@@ -2136,16 +2151,11 @@ async fn every_result_awaits_its_cohort_score_again_while_a_mark_it_counts_with_
     .fetch_all(&published.instance.database.pool)
     .await
     .expect("the events");
-    // The mark is let go before or after the others are found to await it.
-    told[3..7].sort_unstable();
+    // In the order in which the rescoring reaches the results.
+    told[3..9].sort_unstable();
     let finals = ["result.finalized"; 3];
-    let let_go = [
-        "response.reopened",
-        "result.revised",
-        "result.revised",
-        "result.revised",
-    ];
-    assert_eq!(told, [&finals[..], &let_go, &finals].concat());
+    let (reopened, revised) = (["response.reopened"; 3], ["result.revised"; 3]);
+    assert_eq!(told, [finals, reopened, revised, finals].concat());
 }
 
 /// platform/events#Mark corrected where scores are standardised
@@ -2221,7 +2231,8 @@ async fn read_by_each(published: &Published, tokens: &[String]) -> Vec<Value> {
     read
 }
 
-/// The three results of the test above, released before the rescoring.
+/// The three results of the test above, released before the rescoring, which
+/// overtakes the computations that are due of each alone.
 ///
 /// platform/cohort-scoring#Released results that await a score again
 #[tokio::test]
@@ -2255,6 +2266,10 @@ async fn candidates_and_their_reports_show_no_cohort_score_until_it_counts_again
     );
 
     let essays = with_cohort_score(&essay_worth(4));
+    sqlx::query("UPDATE entries SET cohort_scores_due_at = now()")
+        .execute(&published.instance.database.pool)
+        .await
+        .expect("the entries");
     rescore_with(&published, &administrator, &essays, "examination-mars").await;
 
     for (entry, _) in &published.codes {
@@ -2264,6 +2279,9 @@ async fn candidates_and_their_reports_show_no_cohort_score_until_it_counts_again
         .await;
     }
     let to_come = json!([{ "identifier": "PU_STD", "label": "PU_STD", "maximum": 800.0 }]);
+    for _ in 0..2 {
+        mark_again(&published, &marker).await;
+    }
     let awaiting = [
         "awaiting_cohort_scores",
         "awaiting_cohort_scores",
@@ -2274,7 +2292,7 @@ async fn candidates_and_their_reports_show_no_cohort_score_until_it_counts_again
         awaiting.map(|status| json!([status, to_come, "pending"]))
     );
 
-    mark_next(&published, &marker, 4).await;
+    mark_again(&published, &marker).await;
     computed(&published, &administrator).await;
     for ((entry, _), withdrawn) in published.codes.iter().zip(&numbers) {
         assert_ne!(issued(&published, &administrator, *entry).await, *withdrawn);
@@ -3151,6 +3169,13 @@ async fn an_annulled_question_leaves_the_ability_of_everyone_given_it() {
     let mut items = content["data"].as_array().expect("the items").iter();
     let item = &items.find(third).expect("the item")["id"];
 
+    let path = format!(
+        "/v1/examinations/{}/annulments/{}",
+        published.examination,
+        item.as_str().expect("an identifier")
+    );
+    let told = published.instance.read(&path, &published.session).await;
+    assert_eq!(told["compares_candidates"], true, "{told}");
     let annulled = json!({ "item": item, "annulled": true, "reason": "Two are right" });
     rescore(&published, &published.session, &annulled).await;
 

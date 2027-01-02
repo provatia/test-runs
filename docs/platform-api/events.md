@@ -40,6 +40,8 @@ staff "$PROVATIA_PLATFORM_URL/v1/events?limit=2" | jq '.data'
 | `resource` | The identifier of the resource that changed |
 | `state` | Its state after the change, in identifiers and states alone: no name, reference, access code, token, or mark's value. That of content holds its `kind` and its `qti_identifier`, also in `content.deleted`, after which nothing else tells what it was called |
 
+After the `examination.deleted` of an examination, the log gains nothing more of it, nor of its entries, attempts, responses, results, and incidents.
+
 The answer holds a `position` beside `data`: that of the last event returned, or, of a page shorter than the limit, that of the log's last event. A client stores it, also when the page is empty, and reads after it as often as it needs to. Reading after one position returns the same events in the same order each time, followed by any recorded since:
 
 ```sh
@@ -61,7 +63,7 @@ Who keeps a copy of results reads one again, with `GET /v1/attempts/{attempt}/re
 | Event | The result |
 |---|---|
 | `result.finalized` | Is final, for the first time, or again after it awaited a score |
-| `result.revised` | Was final, and holds other outcomes or awaits a score again, whatever changed it, which its revisions say: a correction, a mark let go, a score from elsewhere, a rescoring, or its cohort scores computed again. The event names the `revision`, as `result.finalized` does |
+| `result.revised` | Was final, and holds other outcomes or awaits a score again, whatever changed it, which its revisions say: a correction, marks that count no more, a score from elsewhere, a rescoring, or its cohort scores computed again. The event names the `revision`, as `result.finalized` does |
 | `result.cancelled` | Is cancelled by its candidate, and has no further event unless they keep it after all: `result.finalized` then says so |
 
 While an examination is rescored, its cohort scores are computed, or a score is on its way to the kernel, its results read as awaiting that, and the log says nothing of it. Once they count again, each that came out otherwise has its event, and one that came out as it was has none. A client that finds a result not to be `final` therefore reads it again later.

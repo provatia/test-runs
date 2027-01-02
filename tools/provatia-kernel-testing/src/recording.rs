@@ -152,11 +152,13 @@ impl Held {
     /// go on.
     async fn refused(&self) -> Option<Refusal> {
         self.arrived.add_permits(1);
-        self.released
-            .acquire()
-            .await
-            .expect("the test lets the request go on")
-            .forget();
+        // The next of those held together goes on with this one.
+        drop(
+            self.released
+                .acquire()
+                .await
+                .expect("the test lets it go on"),
+        );
         self.refusal
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -226,27 +228,34 @@ impl RecordingProxy {
     /// Holds back the next request whose path ends in `path_end`.
     #[must_use]
     pub fn hold(&self, path_end: &str) -> Held {
-        self.hold_back(false, path_end, false)
+        self.hold_back((false, false), path_end, false)
     }
 
     /// Holds back the next change whose path ends in `path_end`.
     #[must_use]
     pub fn hold_change(&self, path_end: &str) -> Held {
-        self.hold_back(true, path_end, false)
+        self.hold_back((true, false), path_end, false)
+    }
+
+    /// Holds back every change from now on whose path ends in `path_end`, as
+    /// far as the client sends them at once, until the test lets all go on.
+    #[must_use]
+    pub fn hold_each_change(&self, path_end: &str) -> Held {
+        self.hold_back((true, true), path_end, false)
     }
 
     /// Holds back the kernel's answer to the next change whose path ends in
     /// `path_end`, as one that a later event of the kernel overtakes.
     #[must_use]
     pub fn hold_answer(&self, path_end: &str) -> Held {
-        self.hold_back(true, path_end, true)
+        self.hold_back((true, false), path_end, true)
     }
 
     /// Holds back the kernel's answer to the next read whose path ends in
     /// `path_end`, as one that a change overtakes.
     #[must_use]
     pub fn hold_read(&self, path_end: &str) -> Held {
-        self.hold_back(false, path_end, true)
+        self.hold_back((false, false), path_end, true)
     }
 
     /// The proxy's base URL, which the service under test takes for the
@@ -267,7 +276,7 @@ impl RecordingProxy {
 
     /// Holds back the next request, or only one that `changes` something,
     /// whose path ends in `path_end`, or, once it is `answered`, its answer.
-    fn hold_back(&self, changes: bool, path_end: &str, answered: bool) -> Held {
+    fn hold_back(&self, (changes, each): (bool, bool), path_end: &str, answered: bool) -> Held {
         let held = Held {
             arrived: Arc::new(Semaphore::new(0)),
             released: Arc::new(Semaphore::new(0)),
@@ -275,6 +284,7 @@ impl RecordingProxy {
         };
         *self.hold.lock().unwrap_or_else(PoisonError::into_inner) = Some(Hold {
             changes,
+            each,
             path_end: path_end.to_owned(),
             held: held.clone(),
             answered,
@@ -300,6 +310,8 @@ struct Proxy {
 struct Hold {
     /// Whether only a request that changes something is held, and no `GET`.
     changes: bool,
+    /// Whether each request is held, and not the next alone.
+    each: bool,
     path_end: String,
     held: Held,
     /// Whether the kernel answers it first, and its answer is held back.
@@ -367,15 +379,17 @@ impl Proxy {
     /// The hold of the request of `method` to `path`, if it is the one held
     /// back, before the kernel has it or once it is `answered`.
     fn held(&self, method: &Method, path: &str, answered: bool) -> Option<Held> {
-        self.hold
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take_if(|hold| {
-                hold.answered == answered
-                    && path.ends_with(&hold.path_end)
-                    && !(hold.changes && method == Method::GET)
-            })
-            .map(|hold| hold.held)
+        let mut current = self.hold.lock().unwrap_or_else(PoisonError::into_inner);
+        let of = current.as_ref().filter(|hold| {
+            hold.answered == answered
+                && path.ends_with(&hold.path_end)
+                && !(hold.changes && method == Method::GET)
+        })?;
+        let (held, each) = (of.held.clone(), of.each);
+        if !each {
+            *current = None;
+        }
+        Some(held)
     }
 }
 

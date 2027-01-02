@@ -129,6 +129,7 @@ A candidate erased at their institution's request stays identifiable from what t
 | The kernel keeps the candidate identifier, a digest of it, the PNP document, an idempotency key, or a file of an erased candidate | `specs/kernel/attempts` "Completion of an erasure" |
 | The LTI tool keeps an erased candidate's attempts with the learner's subject claim, and their scores and score timestamps, those of a delivery deleted before the erasure among them | `specs/lti/personal-data` "Attempts erased or deleted" |
 | The assessment platform keeps the name, the reference, the candidate identifier, or a mark's comment of an erased candidate | `specs/platform/candidates` "Completion of an erasure" |
+| The scores that a rank still counts of an erased candidate tell whose they are | `specs/platform/ranks` "Erased candidates in a rank" |
 | The assessment platform keeps what an incident tells of an erased candidate | `specs/platform/candidates` "Erasure of a candidate record" |
 | Staff write about one candidate in an incident of a room, which stays when that candidate is erased | `specs/platform/staff-interface/invigilation` "What happened to a room, written down once" |
 
@@ -241,6 +242,7 @@ Someone takes an attempt that is another candidate's, or one no invigilator admi
 |---|---|
 | An access code is guessed by entering many | `specs/platform/entries` "Access codes" |
 | A candidate's access code, seen by another person before the examination, is used by them | `specs/platform/entries` "Replacing an access code" |
+| Another person has started a candidate's attempt with their access code, and hands it in | `specs/platform/entries` "Somebody else who has started with the code" |
 | Another person enters a candidate's access code while the candidate takes the attempt, and interrupts it or reads it | `specs/platform/admission` "Readmission" |
 | Another person who entered a candidate's access code is given the attempt by an admission of the whole room | `specs/platform/admission` "Admitting every waiting entry" |
 | An attempt moved to a second browser goes on in the first as well, as with a helper outside the room | `specs/platform/admission` "Readmission" |

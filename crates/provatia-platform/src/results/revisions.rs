@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
-    AttemptId, AttemptResult, Client, ContentDescription, ItemInAnnulment, QtiIdentifier, QtiValue,
-    RequestError, RevisionChange, ScoredItem,
+    AttemptId, AttemptResult, Client, ContentDescription, ItemInAnnulment, OutcomeScore,
+    QtiIdentifier, QtiValue, RequestError, RevisionChange, ScoredItem,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -20,6 +20,7 @@ use super::candidate::{CandidateOutcome, outcomes_for_candidates};
 use super::rescored_versions::{AskedRescorings, RescoringOfResult};
 use crate::cohort_scoring;
 use crate::content::outcome_labels::label_of;
+use crate::id::ResponseToMarkId;
 use crate::kernel::REQUESTS_AT_ONCE;
 
 provatia_api::named_values! {
@@ -65,7 +66,12 @@ pub(crate) struct Revision {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     reason: Option<String>,
-    /// Each outcome of the test it was given from outside.
+    /// The response to mark whose score it replaced, of a `correction`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    response: Option<ResponseToMarkId>,
+    /// Each outcome it was given from outside: of the test, or of the question
+    /// of `response`, without a label.
     given: Vec<OutcomeChange>,
     /// Each other outcome candidates read whose value it changed; none of the
     /// first revision.
@@ -77,7 +83,8 @@ pub(crate) struct Revision {
     rescorings: Vec<RescoringOfResult>,
 }
 
-/// An outcome of the test before and after a change of a result.
+/// An outcome of the test, or of a question, before and after a change of a
+/// result.
 #[derive(Debug, PartialEq, Serialize, ToSchema)]
 pub(super) struct OutcomeChange {
     /// The outcome's identifier, such as `SCORE`.
@@ -178,21 +185,23 @@ pub(super) fn list<Items>(
     let read = outcomes_for_candidates(described);
     let mut before = Held::new();
     let mut annulled: &[ItemInAnnulment] = &[];
+    let mut items: &[ScoredItem] = &[];
     let mut revisions = Vec::with_capacity(earlier.len() + 1);
     for result in earlier {
         let after = held(result);
         revisions.push(Revision {
             annulled: annulments::first_held(asked, result, annulled),
             rescorings: taken_in(result.revision),
-            ..revision(result, (&before, &after), &read, described)
+            ..revision(result, (&before, &after), items, &read, described)
         });
         before = after;
         annulled = &result.annulled_items;
+        items = &result.items;
     }
     revisions.push(Revision {
         annulled: annulments::first_held(asked, current, annulled),
         rescorings: taken_in(current.revision),
-        ..revision(current, (&before, &held(current)), &read, described)
+        ..revision(current, (&before, &held(current)), items, &read, described)
     });
     revisions
 }
@@ -206,11 +215,20 @@ fn held<Items>(result: &AttemptResult<Items>) -> Held<'_> {
         .collect()
 }
 
-/// The revision `result` is as of, which made the values `after` of `before`,
-/// where candidates read the outcomes `read`.
+/// The value that `score` takes the place of in `items`, those of the revision
+/// before; `None` of one that was awaited.
+fn replaced(score: &OutcomeScore, items: &[ScoredItem]) -> Option<Value> {
+    let item = (items.iter()).find(|item| Some(&item.key) == score.key.as_ref())?;
+    let value = item.outcomes.get(&score.outcome)?;
+    (!item.awaiting_scores.contains(&score.outcome)).then(|| value.0.clone())
+}
+
+/// The revision `result` is as of, which made the values `after` of `before`
+/// and followed one of `items`, where candidates read the outcomes `read`.
 fn revision<Items>(
     result: &AttemptResult<Items>,
     (before, after): (&Held<'_>, &Held<'_>),
+    items: &[ScoredItem],
     read: &[(QtiIdentifier, Option<String>)],
     described: &ContentDescription,
 ) -> Revision {
@@ -226,6 +244,7 @@ fn revision<Items>(
         revised_at: result.revised_at,
         given_by: None,
         reason: None,
+        response: None,
         given: Vec::new(),
         changed: Vec::new(),
         annulled: Vec::new(),
@@ -254,15 +273,26 @@ fn revision<Items>(
                 revision.reason.clone_from(explanation);
                 RevisionKind::OutcomeGiven
             } else if explanation.is_some() {
+                revision.response = scorer.parse().ok();
+                revision.given = (scores.iter())
+                    .map(|score| OutcomeChange {
+                        identifier: score.outcome.as_str().to_owned(),
+                        label: None,
+                        before: replaced(score, items),
+                        after: Some(score.value.0.clone()),
+                    })
+                    .collect();
                 RevisionKind::Correction
             } else {
                 RevisionKind::Mark
             };
         }
     }
+    // A correction gives the outcomes of a question, which the test may name too.
+    let of_the_test = revision.kind != RevisionKind::Correction;
     let is_given = |outcome: &QtiIdentifier| {
         let mut given = revision.given.iter();
-        given.any(|given| given.identifier == outcome.as_str())
+        of_the_test && given.any(|given| given.identifier == outcome.as_str())
     };
     revision.changed = read
         .iter()

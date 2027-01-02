@@ -22,6 +22,7 @@ use time::OffsetDateTime;
 
 use super::authentication::Candidate;
 use super::changes::{Change, ItemPath, SavedResponses, applies, record};
+use super::responses::report_state;
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid};
 use crate::attempts::AttemptState;
 use crate::attempts::files::{self, NewFile};
@@ -73,6 +74,10 @@ pub(crate) struct UploadQuery {
     /// characters.
     #[param(value_type = Option<String>, nullable = false)]
     name: Option<String>,
+    /// The state that the recording interaction reports with its recording,
+    /// from 1 to 255 characters, kept as a save keeps one.
+    #[param(value_type = Option<String>, nullable = false)]
+    state: Option<String>,
 }
 
 impl UploadQuery {
@@ -92,17 +97,15 @@ impl UploadQuery {
             parameter::non_negative_integer("revision", &revision).map_err(Invalid::from)
         });
         let revision = kept(&mut errors, revision);
-        let name = self
-            .name
-            .map(|name| parameter::short_string("name", &name).map_err(Invalid::from))
-            .transpose();
-        let name = kept(&mut errors, name);
-        match (response, save, revision, name) {
-            (Some(response), Some(save), Some(revision), Some(name)) => Ok(Upload {
+        let name = kept(&mut errors, optional("name", self.name));
+        let state = kept(&mut errors, optional("state", self.state));
+        match (response, save, revision, name, state) {
+            (Some(response), Some(save), Some(revision), Some(name), Some(state)) => Ok(Upload {
                 response,
                 save,
                 revision,
                 name,
+                state,
             }),
             _ => Err(ApiError::invalid_request(errors)),
         }
@@ -115,6 +118,7 @@ struct Upload {
     save: String,
     revision: i32,
     name: Option<String>,
+    state: Option<String>,
 }
 
 #[utoipa::path(
@@ -224,6 +228,13 @@ fn required(name: &str, value: Option<String>) -> Result<String, Invalid> {
     value.ok_or_else(|| Invalid::field(name, "is required"))
 }
 
+/// The text that the query parameter `name` gives, where it is given.
+fn optional(name: &str, value: Option<String>) -> Result<Option<String>, Invalid> {
+    value
+        .map(|text| parameter::short_string(name, &text).map_err(Invalid::from))
+        .transpose()
+}
+
 /// The value `checked` holds, or `None` with its problem added to
 /// `errors`.
 fn kept<T>(errors: &mut Vec<Invalid>, checked: Result<T, Invalid>) -> Option<T> {
@@ -258,7 +269,11 @@ async fn receive(
         attempt.change_item(item, |session, content| {
             let response = BTreeMap::from([(upload.response.clone(), value.clone())]);
             session.respond(content, timestamp(at), item, response)
-        })
+        })?;
+        upload
+            .state
+            .iter()
+            .try_for_each(|state| report_state(attempt, item, &upload.response, state))
     };
     let mut change = Change {
         save: &upload.save,

@@ -153,9 +153,13 @@ async fn the_record_of_an_entry_names_nobody_for_what_another_client_of_the_kern
     let (_, attempt) = taken_attempt(&published, &entry_token).await;
     let attempt = AttemptId::from(attempt);
     let (kernel, instance) = (&published.kernel, &published.instance);
-    let suspended = kernel.suspend_attempt(&attempt, None, "elsewhere-1").await;
+    let suspended = kernel
+        .suspend_attempt(&attempt, None, None, "elsewhere-1")
+        .await;
     suspended.expect("another client suspends the attempt");
-    let resumed = kernel.resume_attempt(&attempt, false, "elsewhere-2").await;
+    let resumed = kernel
+        .resume_attempt(&attempt, false, None, "elsewhere-2")
+        .await;
     resumed.expect("another client resumes it");
     for act in ["suspension", "resumption"] {
         let done = published.act(&format!("entries/{entry}/{act}")).await;

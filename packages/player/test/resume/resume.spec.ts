@@ -123,7 +123,7 @@ test("text typed just before the page is reloaded is shown again", async ({
   page,
 }) => {
   page.on("dialog", (dialog) => void dialog.accept());
-  await openHostPage(page, await startEssay());
+  await openHostPage(page, (await startEssay()).candidateSessionToken);
   const field = page.locator("provatia-extended-text-interaction textarea");
   await field.pressSequentially("Its dust holds iron.");
   await page.reload();
@@ -135,7 +135,7 @@ test("text typed just before the page is left by Back is shown once it is opened
   page,
 }) => {
   page.on("dialog", (dialog) => void dialog.accept());
-  const candidateSessionToken = await startEssay();
+  const { candidateSessionToken } = await startEssay();
   await openHostPage(page, candidateSessionToken);
   const field = page.locator("provatia-extended-text-interaction textarea");
   await field.pressSequentially("Its dust holds iron.");
@@ -149,7 +149,7 @@ test("leaving the page while the candidate types asks the browser to confirm", a
   context,
 }) => {
   const page = await context.newPage();
-  await openHostPage(page, await startEssay());
+  await openHostPage(page, (await startEssay()).candidateSessionToken);
   await page
     .locator("provatia-extended-text-interaction textarea")
     .pressSequentially("Iron");

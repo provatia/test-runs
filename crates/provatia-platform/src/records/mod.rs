@@ -530,6 +530,31 @@ pub(crate) async fn list(
         .await
 }
 
+/// Of each of `resources`, content versions and roots, that the audit trail
+/// says was stored, the name of the staff member who stored it, if one did
+/// who is not removed.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(crate) async fn list_storers(
+    transaction: &mut PgConnection,
+    resources: &[String],
+) -> Result<HashMap<String, Option<String>>, sqlx::Error> {
+    let stored: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT record.resource, member.display_name FROM audit_records AS record
+         LEFT JOIN staff_members AS member
+           ON member.organization_id = record.organization_id
+          AND member.staff_member_id = record.actor_id AND record.actor = 'staff_member'
+         WHERE record.resource = ANY($1)
+           AND record.action IN ('content.write', 'content.assemble', 'content.import')",
+    )
+    .bind(resources)
+    .fetch_all(transaction)
+    .await?;
+    Ok(stored.into_iter().collect())
+}
+
 /// Whether the trail of the organisation `transaction` acts for holds a record
 /// like `record`, of `actor` and not older than [`STANDS_FOR`], which stands
 /// for it. Of two requests at the same moment neither sees the record of the

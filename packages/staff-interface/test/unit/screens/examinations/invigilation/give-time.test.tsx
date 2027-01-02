@@ -4,6 +4,7 @@ import type {
   ObservedEntry,
 } from "@provatia/platform-client";
 import { expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { InvigilatedEntry } from "../../../../../src/screens/examinations/invigilation/entry.tsx";
@@ -12,6 +13,7 @@ import { Toasts } from "../../../../../src/toast.tsx";
 import {
   answerRequests,
   press,
+  settle,
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
@@ -121,6 +123,37 @@ function answerFor(units: readonly string[]): (readonly [string, unknown])[] {
   return given;
 }
 
+/** platform/staff-interface/accessibility#Paused and resumed with the keyboard */
+test("the button that resumes a candidate has the focus once they are paused with the keyboard, and the one that pauses them after", async () => {
+  let entry = writing(["P1"]);
+  answerRequests((path, body) => {
+    if (body === undefined && path.endsWith("/entries/ent_Ani/observation")) {
+      return entry;
+    }
+    if (path.endsWith("/suspension") || path.endsWith("/resumption")) {
+      const state = path.endsWith("/suspension") ? "suspended" : "in_progress";
+      entry = {
+        ...entry,
+        attempt: { ...entry.attempt, state },
+      } as ObservedEntry;
+    }
+    return path === "/v1/examinations/exm_1"
+      ? { ...DRAFT, state: "published" }
+      : path.endsWith("/record")
+        ? { happenings: [] }
+        : { data: [] };
+  });
+  const { host } = showScreen(<Toasts>{SCREENS[0].screen}</Toasts>);
+  (await shownButton(host, WORDS.pause)).focus();
+  await userEvent.keyboard("{Enter}");
+  await shownButton(host, WORDS.resume);
+  expect(document.activeElement?.textContent).toBe(WORDS.resume);
+  settle();
+  await userEvent.keyboard("{Enter}");
+  await shownButton(host, WORDS.pause);
+  expect(document.activeElement?.textContent).toBe(WORDS.pause);
+});
+
 /** platform/staff-interface/invigilation#Test whose parts alone have a limit */
 test.for(SCREENS)(
   "time for $of goes to the part whose time runs, where the whole test has no limit",
@@ -170,6 +203,7 @@ test.for(SCREENS)(
 /**
  * platform/staff-interface/invigilation#More time while everyone is paused
  * platform/staff-interface/invigilation#More time before everyone has begun
+ * platform/staff-interface/accessibility#More time heard before it is given
  */
 test("time for everyone is offered while everyone is paused", async () => {
   const given: (readonly [string, unknown])[] = [];
@@ -188,7 +222,7 @@ test("time for everyone is offered while everyone is paused", async () => {
   press(await shownButton(host, WORDS.wholeRoom));
   const five = await shownButton(host, WORDS.giveMinutes("5 minutes"));
   expect(host.textContent).toContain(WORDS.timeReaches);
-  expect(host.textContent).toContain(WORDS.timeStays);
+  await expect.element(five).toHaveAccessibleDescription(WORDS.timeStays);
   press(five);
   await expect
     .poll(() => given)

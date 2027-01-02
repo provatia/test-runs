@@ -353,7 +353,7 @@ test("a spoken answer is asked for, begun early and heard by its candidate, and 
   await checkDevice(candidate);
   await startAttempt(candidate, gita.name);
   await press(candidate, "button", "Start recording now");
-  await expect(candidate.getByText("Your answer is recorded.")).toBeVisible();
+  await expect(candidate.getByText("The answer is recorded.")).toBeVisible();
   await expect(candidate.getByText("Saved", { exact: true })).toBeVisible();
   await press(candidate, "button", "Play your recording");
   for (const name of ["Stop playing", "Play your recording"]) {
@@ -518,7 +518,9 @@ test("an examination is held by its staff and taken by 3 candidates through both
     adjudicator.getByRole("group", { name: "Why is Mars red?" }),
   ).toHaveText(ESSAYS.citra.text);
   await expect(adjudicator.getByRole("definition")).toHaveText(
-    ESSAYS.citra.marks.map(String),
+    ESSAYS.citra.marks.map((mark) =>
+      EXAMINATIONS.results.scoreOf(String(mark), "5"),
+    ),
   );
   await adjudicator.keyboard.press("1");
   await adjudicator.keyboard.press("Enter");

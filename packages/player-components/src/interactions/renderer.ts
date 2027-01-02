@@ -168,10 +168,15 @@ export interface PortableCustomInteractionComponent extends InteractionComponent
    */
   secondsLeft?: () => number;
   /**
-   * Whether the interaction records the candidate now, which `complete` ends;
-   * one that records nothing has none.
+   * Whether the interaction records the candidate now, or is about to, as its
+   * tone sounds, which `complete` ends; one that records nothing has none.
    */
   readonly isRecording?: boolean;
+  /**
+   * Whether a screen reader that spoke now would speak into an answer of the
+   * candidate: the interaction records, or is about to.
+   */
+  readonly needsSilence?: boolean;
   /**
    * Resolves whether the interaction's response is valid, or cannot be
    * told invalid, and shows at the interaction the message of one that is

@@ -119,6 +119,16 @@ async fn an_administrator_reads_the_revisions_the_responses_the_file_and_the_com
         ]
     );
     assert_eq!(result["revisions"][0]["revised_at"], result["completed_at"]);
+    let corrected = &result["revisions"][3];
+    assert_eq!(corrected["response"], essay);
+    let became = |before: f64, after: f64| {
+        let [before, after] = [before, after].map(|value| json!({ "base": { "float": value } }));
+        json!([{ "identifier": "SCORE", "before": before, "after": after }])
+    };
+    assert_eq!(
+        (&corrected["given"], &corrected["changed"]),
+        (&became(4.0, 3.0), &became(9.0, 8.0))
+    );
     assert_eq!(result["candidate_outcomes"], result["outcomes"]);
     assert_eq!(
         (&result["test_title"], &result["test_version"]),

@@ -1477,7 +1477,9 @@ export class ProvatiaPlayer extends LitElement {
    * may take none once it has been left. Resolves to whether the candidate may
    * leave the item: one that shows an answer that is not saved keeps them the
    * first time they ask, since their very press may have brought the words that
-   * say so.
+   * say so. Its field takes the focus, with which a screen reader says them;
+   * the frame of a portable custom interaction does not, whose words are said
+   * as they come.
    */
   async #readAnswers(): Promise<boolean> {
     this.#commentField()?.save();
@@ -1487,6 +1489,7 @@ export class ProvatiaPlayer extends LitElement {
     }
     this.#keptAt = this.#shownItem;
     await this.#showItem();
+    this.#itemRenderer()?.focusUnsaved();
     return false;
   }
 

@@ -636,9 +636,9 @@ async fn refuse_unfit(
                    before a rescoring, since it replaces what somebody else asked for meanwhile. \
                    A version that gives 0 for any answer takes its points from everyone instead. \
                    Each result that other versions then score gains a revision, which names them, who asked for \
-                   them, and the `reason`, and a released one is read as changed. A mark stands, unless its score \
-                   lies outside the range that the version gives the outcome: the response then awaits a mark \
-                   again. An item that the version cannot score keeps its score, and the \
+                   them, and the `reason`, and a released one is read as changed. A mark counts while the \
+                   version gives its outcomes the ranges that it was given in, as a question does that stays worth as \
+                   many points; where it gives others, the response awaits a mark again. An item that the version cannot score keeps its score, and the \
                    result of the attempt says why with `not_rescored`. A score that a CAT engine computed stays too, \
                    and its `engine_outcomes` say that it is `outdated`. The examination reports the progress and what \
                    it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An \

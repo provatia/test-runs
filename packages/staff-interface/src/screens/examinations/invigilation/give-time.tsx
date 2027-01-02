@@ -37,6 +37,7 @@ export function TimeChoice({
   const words = examinationsStrings.useStrings().invigilation;
   const language = useLanguage();
   const id = useId();
+  const stays = useId();
   const [chosen, setChosen] = useState("");
   const unit = units.includes(chosen) ? chosen : (units[0] ?? "");
   const [other, setOther] = useState("");
@@ -53,11 +54,15 @@ export function TimeChoice({
   };
   return (
     <>
-      <p>{words.timeStays}</p>
+      <p id={stays}>{words.timeStays}</p>
       <ul className="staff-options" aria-label={label}>
         {MINUTES.map((minutes) => (
           <li key={minutes}>
-            <Button variant="text" onPress={() => give(minutes)}>
+            <Button
+              variant="text"
+              describedBy={stays}
+              onPress={() => give(minutes)}
+            >
               {words.giveMinutes(shownMinutes(minutes, language))}
             </Button>
           </li>
@@ -80,7 +85,9 @@ export function TimeChoice({
             value={other}
             onChange={(event) => setOther(event.target.value)}
           />
-          <Button type="submit">{words.give}</Button>
+          <Button type="submit" describedBy={stays}>
+            {words.give}
+          </Button>
         </span>
       </form>
       {units.length < 2 ? null : (

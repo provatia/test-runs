@@ -26,6 +26,7 @@ import {
 import { timeZoneName } from "@provatia/player-components/time-zone";
 import { useToast } from "../../toast.tsx";
 import { useSectionNames } from "./invigilation/units.ts";
+import { OutagesNotice } from "./outages.tsx";
 import { Happenings, kindOf } from "./report-happenings.tsx";
 import { hoursOf, reportOf } from "./rooms/rooms.ts";
 
@@ -123,10 +124,18 @@ export function ReportScreen({
     .flatMap(({ completed_at: end }) => (end === null ? [] : [end]))
     .toSorted()
     .toReversed();
+  const opened =
+    examination.value && hoursOf(examination.value, room ?? null).opens_at;
   // Where nobody finished, its day is that on which they could have begun.
-  const day =
-    last ??
-    (examination.value && hoursOf(examination.value, room ?? null).opens_at);
+  const day = last ?? opened;
+  /** Those of the hours of the room, or of the examination. */
+  const outages = (examination.value?.outages ?? []).filter(
+    ({ began_at: began, ended_at: ended }) =>
+      room === undefined ||
+      (opened !== undefined &&
+        Date.parse(ended) > Date.parse(opened) &&
+        (last === undefined || Date.parse(began) < Date.parse(last))),
+  );
   const names = new Map(
     attendance.map((attended) => [
       attended.entry,
@@ -252,6 +261,7 @@ export function ReportScreen({
       </section>
       <section className="staff-section">
         <h2>{words.happenings}</h2>
+        <OutagesNotice examination={{ outages }} />
         {[...cutShort].map(([section, those]) => (
           <p key={section}>
             {words.cutShort(
@@ -262,7 +272,8 @@ export function ReportScreen({
             )}
           </p>
         ))}
-        {happenings.length === 0 && cutShort.size > 0 ? null : (
+        {happenings.length === 0 &&
+        (cutShort.size > 0 || outages.length > 0) ? null : (
           <Happenings
             happenings={happenings}
             names={names}

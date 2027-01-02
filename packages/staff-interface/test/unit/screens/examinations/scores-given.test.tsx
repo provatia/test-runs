@@ -191,6 +191,12 @@ test.each([
         ...(identifier === "LANGUAGE" ? { label: "Language" } : {}),
       }),
     );
+    const ranges = Object.fromEntries(
+      Object.keys(given).map((outcome) => [
+        outcome,
+        { minimum: 0, maximum: 9 },
+      ]),
+    );
     answerRequests((path) =>
       path.endsWith("/marks")
         ? {
@@ -200,6 +206,7 @@ test.each([
                 id: "mrk_1",
                 marked_by: "stf_1",
                 values: given,
+                ranges,
                 marked_at: "2027-02-01T09:00:00Z",
               },
             ],
@@ -280,11 +287,13 @@ function submitOf(host: HTMLElement): HTMLElement {
 
 /** platform/staff-interface/results#Score corrected by two people */
 test("a correction made after a colleague's says who made theirs, to what, and why, and is made at the next press", async () => {
+  const ranges = { SCORE: { minimum: 0, maximum: 5 } };
   const corrections = [
     {
       id: "cor_1",
       outcome: "SCORE",
       value: 2,
+      ranges,
       reason: "Added up again",
       corrected_by: "stf_dewi",
       corrected_at: "2027-02-02T08:00:00Z",
@@ -294,7 +303,7 @@ test("a correction made after a colleague's says who made theirs, to what, and w
     const id = `cor_${String(corrections.length + 1)}`;
     const at = "2027-02-03T08:00:00Z";
     corrections.push({
-      ...{ id, outcome: "SCORE", value, reason },
+      ...{ id, outcome: "SCORE", value, ranges, reason },
       ...{ corrected_by: by, corrected_at: at },
     });
   };
@@ -320,6 +329,7 @@ test("a correction made after a colleague's says who made theirs, to what, and w
                 id: "mrk_1",
                 marked_by: "stf_budi",
                 values: { SCORE: 3 },
+                ranges,
                 marked_at: "2027-02-01T09:00:00Z",
               },
             ],

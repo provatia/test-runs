@@ -80,8 +80,16 @@ export function titledTest(
     device_check: "none",
     shows_solutions: false,
     draws_items: false,
+    created_at: "2027-01-02T07:05:00Z",
     ...of,
   };
+}
+
+/** What is answered at `path`: the test of a draft, or else a list of nothing. */
+export function testOrNothing(path: string): object {
+  return path.startsWith("/v1/tests/")
+    ? titledTest("tst_1", "Mars")
+    : { data: [] };
 }
 
 /** What a test reads that changes nothing of it. */

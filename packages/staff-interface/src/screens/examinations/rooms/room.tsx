@@ -154,10 +154,25 @@ function RoomForm({
       saving.refuse(...faults);
       return;
     }
-    // Assigned by the name it has, which they follow as it is given another.
-    for (const { id: member } of assignable.filter(
+    const toAssign = assignable.filter(
       (each) => isAssigned(each, id, room.name) !== staff[each.id],
-    )) {
+    );
+    if (toAssign.length > 0) {
+      // The platform assigns to a room that a colleague has renamed since too.
+      const now = await saving.send<ExaminationInFull>(
+        "GET",
+        `/v1/examinations/${id}`,
+      );
+      if (now === undefined) {
+        return;
+      }
+      if (now.value.rooms.every((each) => each.name !== room.name)) {
+        await read.renew();
+        return;
+      }
+    }
+    // Assigned by the name it has, which they follow as it is given another.
+    for (const { id: member } of toAssign) {
       const path = `/v1/staff-members/${member}`;
       const found = await saving.send<StaffMember>("GET", path);
       const isSaved =

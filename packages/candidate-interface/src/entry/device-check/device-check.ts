@@ -7,6 +7,7 @@
  * ("Recording of the device check").
  */
 import type { DeviceCheck } from "@provatia/platform-client";
+import { playTone } from "@provatia/player-components/tone";
 import "@provatia/player-components/volume-control";
 import { BUTTON } from "@provatia/tokens/parts/button";
 import { FOCUS } from "@provatia/tokens/parts/focus";
@@ -40,6 +41,13 @@ type Phase =
   /** The candidate goes on without the check. */
   | "skipped";
 
+/** In which a screen reader would speak over what is heard or recorded. */
+const SOUNDING: ReadonlySet<Phase> = new Set([
+  "soundPlaying",
+  "recording",
+  "playingBack",
+]);
+
 /** Why the check failed, as its words name it. */
 type Failure = "soundNotHeard" | "voiceNotHeard" | "refused" | "missing";
 
@@ -56,9 +64,10 @@ const LATE_MILLISECONDS = 1_000;
  * The check. It shows Start, the element's content, only once the candidate
  * has passed it or chosen to go on without it. Each step it reaches takes
  * the focus with its words, for a screen reader to read them; what happens
- * within a step, the sound's playing and ending and the recording's, is said
- * in a status. The seconds left of the recording stand in a timer, which a
- * screen reader does not say by itself: it would speak into the recording.
+ * within a step, such as that the sound or the recording has ended, is said in
+ * a status, but nothing while either sounds or is made: a screen reader would
+ * speak over it. A tone tells of the recording, and its seconds left stand in a
+ * timer, which is not said by itself.
  */
 class ProvatiaDeviceCheck extends LitElement {
   static override properties = {
@@ -160,7 +169,13 @@ class ProvatiaDeviceCheck extends LitElement {
         }
         <div class="actions">${this.#actions()}</div>
         ${this.#question()}
-        <p class="status" role="status">${this.#status()}</p>
+        <p
+          class="status"
+          role="status"
+          aria-live=${SOUNDING.has(phase) ? "off" : nothing}
+        >
+          ${this.#status()}
+        </p>
         ${
           phase === "recording"
             ? html`<p class="status" role="timer">
@@ -364,7 +379,7 @@ class ProvatiaDeviceCheck extends LitElement {
   }
 
   /**
-   * Asks the browser for the microphone, and records from it for
+   * Asks the browser for the microphone, and records from it after a tone, for
    * `RECORDING_SECONDS`, or until Stop, then plays the recording back.
    */
   async #record(): Promise<void> {
@@ -379,6 +394,7 @@ class ProvatiaDeviceCheck extends LitElement {
       );
       return;
     }
+    await playTone();
     if (!this.isConnected) {
       this.#drop();
       return;

@@ -89,12 +89,14 @@ pub(crate) const FILLED: &str = "
     INSERT INTO examination_markers (organization_id, examination_id, marker, marker_id)
         SELECT organization_id, examination_id, 'staff_member', staff_member_id FROM staff_assignments;
     INSERT INTO marks
-            (organization_id, mark_id, response_id, examination_id, marked_by, marked_by_id, outcome_values, marked_at)
-        SELECT organization_id, response_id, response_id, examination_id, 'staff_member', response_id, '{}', now()
+            (organization_id, mark_id, response_id, examination_id, marked_by, marked_by_id, outcome_values,
+             outcome_ranges, marked_at)
+        SELECT organization_id, response_id, response_id, examination_id, 'staff_member', response_id, '{}', '{}', now()
         FROM responses;
     INSERT INTO corrections
-            (organization_id, correction_id, response_id, corrected_by, corrected_by_id, outcome, value, reason, corrected_at)
-        SELECT organization_id, response_id, response_id, 'staff_member', response_id, 'SCORE', '{}', 'Misread', now()
+            (organization_id, correction_id, response_id, corrected_by, corrected_by_id, outcome, value,
+             outcome_ranges, reason, corrected_at)
+        SELECT organization_id, response_id, response_id, 'staff_member', response_id, 'SCORE', '{}', '{}', 'Misread', now()
         FROM responses;
     INSERT INTO interventions
             (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id, stated_reason, kernel_key, asked_at)

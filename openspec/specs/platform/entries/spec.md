@@ -130,6 +130,13 @@ The assessment platform SHALL issue a new access code to an entry of a published
 - **WHEN** another candidate enters the access code of an entry whose attempt is open, which admits them automatically or has them wait, and an invigilator replaces the code
 - **THEN** the entry token of the other candidate reads that it was replaced, and takes no attempt, and the entry is `admitted`
 
+### Requirement: Somebody else who has started with the code
+Where a request to replace an access code says that somebody else than its candidate writes with it, the assessment platform SHALL end the entry token of the browser that has the open attempt as well, and have the kernel refuse that browser. The attempt SHALL stay open with its answers and its time, and whoever enters with the new code SHALL go on in it. The list of an examination's access codes SHALL say of each whether an attempt is open.
+
+#### Scenario: Somebody else who writes with the code
+- **WHEN** another person has entered an access code and started the attempt, and an invigilator replaces the code and says so
+- **THEN** the other person reads and saves nothing more, and their entry token reads that it was replaced, and the candidate who enters the new code and is admitted goes on in the same attempt
+
 ### Requirement: Reading an entry
 A request with `examinations:read` SHALL read one entry of an examination as a list of its entries gives it (`specs/platform/examinations` "Listing examinations and entries"), within the assignments of `specs/platform/assignments` "Operations within the assignments", and SHALL be answered with 404 for an entry of another organisation, as for one that does not exist.
 
@@ -407,6 +414,13 @@ A list of an examination's entries SHALL hold, on request, only those that are n
 #### Scenario: Who still lacks the score of the earlier stage
 - **WHEN** staff list the entries of an examination that lack `SKD`, of which one holds 398, one goes without a score, one holds nothing, and one that holds nothing is withdrawn
 - **THEN** the list holds the third alone
+
+### Requirement: Entries of who did not take another examination
+A list of an examination's entries SHALL hold, on request, only those of candidates whose entry in a given other examination is `absent` or `refused` and covered by the reader's assignments (`specs/platform/assignments`), so that staff see who of the absent was entered in a make-up examination before.
+
+#### Scenario: Two of the absent in a make-up examination
+- **WHEN** a make-up examination has three entries, of a candidate who completed the first and of two who never came to it, one of them in its "Lab 2" and one in its "Lab 3", and an administrator lists those who were absent from the first, and then an invigilator assigned to "Lab 2" there
+- **THEN** the administrator is given the two, and the invigilator the one of "Lab 2"
 
 ### Requirement: Room of an entry
 An entry SHALL hold the room of 1 to 100 characters that a request with `entries:write` gives it until the close, or none, and the entry's slip (`specs/platform/staff-interface/examinations` "Access codes are handed out"), the invigilation screen, and the attendance list of `specs/platform/invigilation` "Attendance list" SHALL show it.

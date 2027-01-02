@@ -19,17 +19,27 @@ use crate::examinations::{self, CandidatesRead};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::breaks;
 use crate::kernel::{Tenant, TenantError};
-use crate::marking::{self, NewResponse};
+use crate::marking::{self, NewResponse, RescoredResponse};
 use crate::notifications::Subject;
 use crate::outages;
 use crate::records::event_type::EventType as RecordedType;
 use crate::records::{self, Actor, Event as Recorded};
 use crate::results::{self, rescoring_changes, rescorings, right_answers};
 
+/// The responses of which a rescoring has changed something, as `effects` say.
+fn rescored_of(effects: &[Effect]) -> Vec<&RescoredResponse> {
+    let of_each = effects.iter().filter_map(|effect| match effect {
+        Effect::Revision(revision) => Some(&revision.rescored),
+        _ => None,
+    });
+    of_each.flatten().collect()
+}
+
 /// Applies `effects`, those of the events after `from` up to `to` in the log of
 /// `tenant`, and whether it did: `false` when another instance has moved the
-/// position since, or when the candidates of an examination it would release
-/// the first result of read something else since.
+/// position since, when an examination of a result has been deleted since, or
+/// when the candidates of one it would release the first result of read
+/// something else since.
 pub(super) async fn apply(
     tenant: &Tenant,
     (from, to): (Option<&EventPosition>, &EventPosition),
@@ -56,14 +66,14 @@ pub(super) async fn apply(
         .iter()
         .filter_map(|effect| effect.result()?.1)
         .collect();
-    let revised = entries::update_outcomes(&mut transaction, &read).await?;
-    send_rescored(&mut transaction, effects).await?;
+    let mut revised = entries::update_outcomes(&mut transaction, &read).await?;
+    let marked = marking::update_rescored(&mut transaction, &rescored_of(effects)).await?;
     let mut changed = Vec::new();
     // The examinations a rescoring of which has ended.
     let mut rescored = BTreeSet::new();
     // In the order of the kernel's events. What the log says of the results
     // follows, since each rests on all that the events changed.
-    let mut recorded = Vec::new();
+    let mut recorded = marked.events;
     for effect in effects {
         match effect {
             Effect::Completion(completion) => {
@@ -125,6 +135,7 @@ pub(super) async fn apply(
     if !examined.is_empty() {
         closing::queue_after_completions(&mut transaction, &examined).await?;
     }
+    revised.extend(marked.entries);
     results::propagate(&mut transaction, &revised).await?;
     for examination in rescored {
         results::resume(&mut transaction, examination).await?;
@@ -137,8 +148,8 @@ pub(super) async fn apply(
 /// Locks, before anything `effects` change, the examinations of which they
 /// change a result, or which they close or rescore, and then the entries they
 /// name, as every change of an entry does (`docs/platform.md`, "Locks"), and
-/// returns whether the candidates of each examination they release a first
-/// result of still read what they did.
+/// returns whether each examination of a result still stands, and the candidates
+/// of each they release a first result of still read what they did.
 async fn lock(transaction: &mut PgConnection, effects: &[Effect]) -> Result<bool, sqlx::Error> {
     let opened = opened(effects);
     let (examinations, entries): (Vec<ExaminationId>, Vec<EntryId>) = effects
@@ -157,7 +168,9 @@ async fn lock(transaction: &mut PgConnection, effects: &[Effect]) -> Result<bool
         .collect();
     if !examinations.is_empty() || !deliveries.is_empty() {
         let locked = examinations::lock_each(transaction, &examinations, &deliveries).await?;
-        if (opened.iter()).any(|(examination, read)| locked.get(examination) != Some(read)) {
+        if (examinations.iter()).any(|examination| !locked.contains_key(examination))
+            || (opened.iter()).any(|(examination, read)| locked.get(examination) != Some(read))
+        {
             return Ok(false);
         }
     }
@@ -188,22 +201,6 @@ pub(super) fn opened(effects: &[Effect]) -> BTreeMap<ExaminationId, CandidatesRe
             _ => None,
         })
         .collect()
-}
-
-/// Has the kernel sent again what the responses were given whose items a
-/// rescoring has scored anew in the results among `effects`.
-async fn send_rescored(
-    transaction: &mut PgConnection,
-    effects: &[Effect],
-) -> Result<(), sqlx::Error> {
-    let mut rescored = Vec::new();
-    for effect in effects {
-        if let Effect::Revision(revision) = effect {
-            let keys = revision.rescored.iter();
-            rescored.extend(keys.map(|(key, let_go)| (&revision.attempt, key.as_str(), *let_go)));
-        }
-    }
-    marking::update_rescored(transaction, &rescored).await
 }
 
 /// The examination of the delivery that a rescoring of has ended, if it is

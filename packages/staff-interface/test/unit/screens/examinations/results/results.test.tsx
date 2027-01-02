@@ -17,6 +17,7 @@ import { LocaleContext } from "../../../../../src/locales/localization.tsx";
 import { AttemptResult } from "../../../../../src/screens/examinations/results/attempt-result.tsx";
 import { ExaminationResults } from "../../../../../src/screens/examinations/results/examination-results.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
+import { Toasts } from "../../../../../src/toast.tsx";
 import { NO_RESULT } from "../../../../release-counts.ts";
 import { localTimeZone } from "@provatia/player-components/time-zone";
 import {
@@ -83,6 +84,7 @@ const RESULT = {
   terminated: false,
   withdrawn: false,
   withdrawals: [],
+  terminations: [],
   cancellable: false,
   candidate_outcomes: [],
   engine_outcomes: [],
@@ -332,10 +334,10 @@ test("the results of an examination ask for one page and the counts, as many req
   ]);
 });
 
-test("a release of a result that is not final any more says that none was released", async () => {
+test("a release of a result that is not final any more says that none was released, and not which by its identifier", async () => {
   answerRequests((path, body) =>
     body !== undefined
-      ? refused(409, "result_not_final")
+      ? refused(409, "result_not_final", ["/entries/0"])
       : path.endsWith("/results")
         ? { data: [CORRECTED] }
         : path.endsWith("/release")
@@ -355,16 +357,156 @@ test("a release of a result that is not final any more says that none was releas
   await dialog.getByRole("button", { name: WORDS.release(1) }).click();
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
-    .toBe(WORDS.notFinal);
+    .toBe(WORDS.notFinal(false));
 });
 
-/** platform/staff-interface/results#Result held back as another releases it */
-test("a release of a result that a colleague has held back since releases none, says so, and then offers the others", async () => {
+/** The results of Ani to Dewi, as a list answers them. */
+const FOUR = ["Ani", "Budi", "Citra", "Dewi"].map((name) => ({
+  ...CORRECTED,
+  entry: `ent_${name}`,
+  name,
+  attempts: CORRECTED.attempts.map((attempt) => ({
+    ...attempt,
+    attempt: `att_${name}`,
+  })),
+}));
+
+/**
+ * Answers for the examination whose results `FOUR` are final, until `change`
+ * says what a colleague has done: whose are to release then, whose are held
+ * back, and what each other entry is. Returns what is sent.
+ */
+function answerForFour(): {
+  readonly sent: (readonly [string, unknown])[];
+  readonly change: (since: {
+    readonly releasable: readonly string[];
+    readonly held?: readonly string[];
+    readonly others: Readonly<Record<string, object>>;
+  }) => void;
+} {
+  const sent: (readonly [string, unknown])[] = [];
+  let releasable = FOUR.map(({ entry }) => entry);
+  let held: readonly string[] = [];
+  let others: Readonly<Record<string, object>> = {};
+  answerRequests((path, body) => {
+    const [, entry] = /\/entries\/(.+)$/u.exec(path) ?? [];
+    if (body !== undefined) {
+      const asked = JSON.parse(body) as { readonly entries: string[] };
+      sent.push([path.split("/").at(-1) ?? "", asked]);
+      return { released: asked.entries };
+    }
+    return entry !== undefined
+      ? { id: entry, name: entry.slice(4), ...others[entry] }
+      : path.endsWith("/results")
+        ? { data: FOUR }
+        : path.endsWith("/release")
+          ? {
+              ...NO_RESULT,
+              releasable: releasable.length,
+              releasable_entries: releasable,
+              held: held.length,
+              held_entries: held,
+              results: 4,
+            }
+          : CLOSED;
+  });
+  return {
+    sent,
+    change: (since) => {
+      releasable = [...since.releasable];
+      held = since.held ?? [];
+      ({ others } = since);
+    },
+  };
+}
+
+/**
+ * platform/staff-interface/actions#Two results fewer as the release is asked about
+ * platform/staff-interface/results#Result held back as another releases it
+ */
+test("a release counts anew once a colleague has withdrawn one and held back another, names both, and releases the rest", async () => {
+  const { sent, change } = answerForFour();
+  const { host } = showScreen(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release"]}
+    />,
+  );
+  press(await shownButton(host, WORDS.release(4)));
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  change({
+    releasable: ["ent_Ani", "ent_Dewi"],
+    held: ["ent_Citra"],
+    others: { ent_Budi: { state: "withdrawn" } },
+  });
+  settle();
+  await dialog.getByRole("button", { name: WORDS.release(4) }).click();
+
+  const anew = dialog.getByRole("button", { name: WORDS.release(2) });
+  await expect.element(anew).toBeVisible();
+  expect(sent).toEqual([]);
+  const asked = dialog.element().textContent;
+  expect(asked).toContain(ENGLISH.changedSince);
+  expect(asked).toContain(WORDS.releaseTitle(2, CLOSED.title));
+  expect(asked).toContain(
+    "2 of them are left out: Budi (withdrawn) and Citra (held back since).",
+  );
+  settle();
+  await anew.click();
+
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      ["release", { entries: ["ent_Ani", "ent_Dewi"], unless_held: true }],
+    ]);
+});
+
+test("a release of some holds back no result that a colleague has released since it was asked about, and names it", async () => {
+  const { sent, change } = answerForFour();
+  const { host } = showScreen(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release"]}
+    />,
+  );
+  press(await shownButton(host, ENGLISH.more));
+  await page.getByRole("button", { name: WORDS.releaseSome }).click();
+  for (const name of ["Budi", "Dewi"]) {
+    await page.getByRole("checkbox", { name: WORDS.choose(name) }).click();
+  }
+  press(await shownButton(host, WORDS.release(2)));
+  const dialog = page.getByRole("alertdialog");
+  const confirm = dialog.getByRole("button", { name: WORDS.release(2) });
+  await expect.element(confirm).toBeVisible();
+  change({
+    releasable: ["ent_Ani", "ent_Citra", "ent_Dewi"],
+    others: { ent_Budi: { released_at: "2027-02-03T08:00:00Z" } },
+  });
+  settle();
+  await confirm.click();
+
+  await expect
+    .poll(() => dialog.element().textContent)
+    .toContain("1 cannot be held back any more: Budi (released already).");
+  expect(sent).toEqual([]);
+  settle();
+  await confirm.click();
+
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      ["hold", { entries: ["ent_Dewi"] }],
+      ["release", { entries: ["ent_Ani", "ent_Citra"], unless_held: true }],
+    ]);
+});
+
+test("a release of a result that a colleague holds back as it is sent releases none, says so, and then offers the others", async () => {
   const sent: unknown[] = [];
   answerRequests((path, body) => {
     if (body !== undefined) {
       sent.push(JSON.parse(body));
-      return refused(409, "result_held");
+      return refused(409, "result_held", ["/entries/0"]);
     }
     const left = ["ent_1", "ent_2", "ent_3"].slice(sent.length);
     return path.endsWith("/results")
@@ -387,7 +529,7 @@ test("a release of a result that a colleague has held back since releases none, 
 
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
-    .toBe(WORDS.heldMeanwhile);
+    .toBe(WORDS.heldMeanwhile(false));
   expect(sent).toEqual([
     { entries: ["ent_1", "ent_2", "ent_3"], unless_held: true },
   ]);
@@ -850,7 +992,7 @@ test("a release of some releases none where whoever is unticked was released sin
 
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
-    .toBe(WORDS.heldMeanwhile);
+    .toBe(WORDS.heldMeanwhile(false));
   expect(sent).toEqual(["/v1/examinations/exm_1/hold"]);
 });
 
@@ -933,7 +1075,7 @@ test("a result held back says by whom and why, is not offered, and is released o
 });
 
 /** platform/staff-interface/results#Release cut off half-way */
-test("a release of some that is cut off half-way is repeated for the rest of them, and never for the one held back", async () => {
+test("a release of some that is cut off half-way says for how many it was done, and is repeated for the rest of them, and never for the one held back", async () => {
   const entries = Array.from({ length: 1_002 }, (_, at) => `ent_${String(at)}`);
   const [heldBack = "", ...others] = entries;
   let released: string[] = [];
@@ -971,10 +1113,12 @@ test("a release of some that is cut off half-way is repeated for the rest of the
         : CLOSED;
   });
   const { host } = showScreen(
-    <ExaminationResults
-      id="exm_1"
-      scopes={["results:read", "results:release"]}
-    />,
+    <Toasts>
+      <ExaminationResults
+        id="exm_1"
+        scopes={["results:read", "results:release"]}
+      />
+    </Toasts>,
   );
   const release = async (count: number) => {
     press(await shownButton(host, WORDS.release(count)));
@@ -989,6 +1133,9 @@ test("a release of some that is cut off half-way is repeated for the rest of the
   await choice.click();
   await release(others.length);
   await expect.poll(() => asked).toHaveLength(2);
+  await expect
+    .poll(() => host.querySelector(".staff-toast")?.textContent)
+    .toBe("1 result held back. 1,000 results released.");
 
   await release(1);
 
@@ -1003,6 +1150,46 @@ test("a release of some that is cut off half-way is repeated for the rest of the
   expect(held).toEqual([heldBack]);
   const offered = page.getByRole("button", { name: /^Release \d/u });
   await expect.element(offered).not.toBeInTheDocument();
+});
+
+test("a release refused after its first thousand says that not all are released, and how many are", async () => {
+  const entries = Array.from({ length: 1_001 }, (_, at) => `ent_${String(at)}`);
+  const second = Promise.withResolvers<Response>();
+  let asked = 0;
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      asked += 1;
+      return asked === 1
+        ? { released: entries.slice(0, 1_000) }
+        : second.promise;
+    }
+    return path.endsWith("/results")
+      ? { data: [CORRECTED] }
+      : path.endsWith("/release")
+        ? { ...NO_RESULT, releasable: 1_001, releasable_entries: entries }
+        : CLOSED;
+  });
+  const { host } = showScreen(
+    <Toasts>
+      <ExaminationResults
+        id="exm_1"
+        scopes={["results:read", "results:release"]}
+      />
+    </Toasts>,
+  );
+  press(await shownButton(host, WORDS.release(1_001)));
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  settle();
+  await dialog.getByRole("button", { name: WORDS.release(1_001) }).click();
+  const said = () => host.querySelector(".staff-toast")?.textContent;
+  await expect.poll(said).toBe(WORDS.releasedNow(1_000));
+  second.resolve(refused(409, "result_held", ["/entries/0"]));
+
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(WORDS.heldMeanwhile(true));
+  await expect.poll(said).toBe(WORDS.releasedNow(1_000));
 });
 
 /** platform/staff-interface/results#Section cut short */
@@ -1669,7 +1856,7 @@ test("a rank is the one so far until the last result is there, and one that chan
     rank: 2,
     final: true,
     to_rank: 0,
-    cut: { entries_within: 1, within: false },
+    cut: { entries_within: 1, within: false, eligible: false },
     changed_at: changed,
   };
   const at = shownMoment(changed, "en");
@@ -1701,7 +1888,7 @@ test("a rank is the one so far until the last result is there, and one that chan
     .poll(listed(moved))
     .toMatch(
       new RegExp(
-        `, rank 2 of 2, outside the cut, which holds 1 entry, place changed ${at}$`,
+        `, rank 2 of 2, outside the cut, which holds 1 entry, does not count for the cut, rank or cut changed ${at}$`,
       ),
     );
   await expect
@@ -1709,10 +1896,18 @@ test("a rank is the one so far until the last result is there, and one that chan
     .toContain("This is the rank so far: 1 result is still to be ranked.");
   await expect
     .poll(opened(moved))
+    .toContain(
+      `Their rank, or whether they are within the cut, changed ${at}.`,
+    );
+  await expect
+    .poll(opened({ ...moved, cut: undefined }))
     .toContain(`Their place among those ranked changed ${at}.`);
 });
 
-/** platform/staff-interface/results#Candidate who asks about the cut */
+/**
+ * platform/staff-interface/results#Candidate who asks about the cut
+ * platform/staff-interface/results#Candidate outside the cut at any rank
+ */
 test("the rank of a result stands with the rule of its cut, as its candidate reads it, once it is final", async () => {
   const opened = async (rank: object) => {
     const result = {
@@ -1726,7 +1921,12 @@ test("the rank of a result stands with the rule of its cut, as its candidate rea
       rank: {
         outcomes: ["SCORE"],
         shown_to_candidates: true,
-        cut: { places: 5, multiple: 2, label: "2 × 5 posts" },
+        cut: {
+          places: 5,
+          multiple: 2,
+          label: "2 × 5 posts",
+          eligible: "PASS",
+        },
       },
     });
     await expect.poll(() => host.textContent).toContain(WORDS.candidateReads);
@@ -1735,14 +1935,21 @@ test("the rank of a result stands with the rule of its cut, as its candidate rea
     );
   };
   const final = { final: true, to_rank: 0 };
-  const cut = (within: boolean) => ({ entries_within: 11, within });
+  const cut = (within: boolean, eligible = true) => ({
+    entries_within: 11,
+    within,
+    eligible,
+  });
 
   expect(await opened({ ...final, cut: cut(true) })).toContain(
     "Within the cut: 2 × 5 posts",
   );
-  expect(await opened({ ...final, cut: cut(false) })).toContain(
-    "Outside the cut: 2 × 5 posts",
-  );
+  const outside = await opened({ ...final, cut: cut(false) });
+  expect(outside).toContain("Outside the cut: 2 × 5 posts");
+  expect(outside.join()).not.toContain("It counts only");
+  expect(
+    (await opened({ ...final, cut: cut(false, false) })).join(" "),
+  ).toMatch(/It counts only results for which “.+” is true/);
   expect(await opened({ final: false, to_rank: 1 })).toContain(
     WORDS.rankAwaits(1),
   );

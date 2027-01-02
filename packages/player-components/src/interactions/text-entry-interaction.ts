@@ -124,7 +124,7 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
       : super.refusalOf(typed);
   }
 
-  protected override describedField(): Element | null {
+  protected override describedField(): HTMLElement | null {
     return this.renderRoot.querySelector("input");
   }
 

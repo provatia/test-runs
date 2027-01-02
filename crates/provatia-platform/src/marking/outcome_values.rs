@@ -1,6 +1,7 @@
 //! The values that a marker gives the outcomes of a response, or a correction
 //! one of them: single floats and integers, each within the range that the
-//! version of the item which scores the response declares.
+//! version of the item which scores the response declares, by which alone it
+//! means something: 5 of 10 is not 5 of 5.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -10,7 +11,9 @@ use provatia_kernel_client::{
     BaseType, Cardinality, Client, ContentDescription, ItemVersion, OutcomeDescription, QtiValue,
     ScoredItem,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use utoipa::ToSchema;
 
 use super::HeldResponse;
 use crate::api::kernel;
@@ -21,6 +24,42 @@ use crate::state::ApiState;
 /// A value for each outcome of a response, by its identifier, each in the
 /// JSON binding of QTI values.
 pub type OutcomeValues = BTreeMap<String, QtiValue>;
+
+/// What a version of an item lets an outcome be given.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, ToSchema)]
+pub struct ValueRange {
+    /// The least value: the one the version declares, or 0 where it declares a
+    /// greatest alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) minimum: Option<f64>,
+    /// The greatest value, when the version declares one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) maximum: Option<f64>,
+}
+
+impl From<&OutcomeDescription> for ValueRange {
+    fn from(outcome: &OutcomeDescription) -> Self {
+        Self {
+            minimum: least(outcome),
+            maximum: outcome.maximum,
+        }
+    }
+}
+
+/// The range of each outcome of a response, by its identifier, in one version
+/// of its item.
+pub type OutcomeRanges = BTreeMap<String, ValueRange>;
+
+/// The range that `described` gives each of `outcomes`, those of a response.
+pub(crate) fn ranges_of(described: &ContentDescription, outcomes: &[String]) -> OutcomeRanges {
+    let of_each = outcomes.iter().map(|identifier| {
+        let declared = described.outcome(identifier).map(ValueRange::from);
+        (identifier.clone(), declared.unwrap_or_default())
+    });
+    of_each.collect()
+}
 
 /// Whether a marker can give `outcome` a value: a single `float` or
 /// `integer`.
@@ -66,9 +105,9 @@ pub(crate) async fn described_item(
 
 /// The version of `item`, of a delivery whose rescorings put `replacements` in
 /// place, that scores of it keep to the range of: the replacement, whose
-/// rescoring lets go a score outside its range, or the version that scores the
+/// rescoring lets go a score given in another, or the version that scores the
 /// item, where there is none or it was left out.
-fn version_of_scores(item: &ScoredItem, replacements: &[ItemVersion]) -> u32 {
+pub(super) fn version_of_scores(item: &ScoredItem, replacements: &[ItemVersion]) -> u32 {
     replacements
         .iter()
         .find(|replacement| replacement.item == item.item)
@@ -83,10 +122,10 @@ fn version_of_scores(item: &ScoredItem, replacements: &[ItemVersion]) -> u32 {
 
 /// The value given for each outcome of `held`, as a QTI value of the type
 /// `described` declares, or each value that is missing, not of its
-/// outcome's type, outside its range, or of no outcome to mark.
+/// outcome's type, outside its range among `ranges`, or of no outcome to mark.
 pub(super) fn checked_values(
     held: &HeldResponse,
-    described: &ContentDescription,
+    (described, ranges): (&ContentDescription, &OutcomeRanges),
     values: &Map<String, Value>,
 ) -> Result<OutcomeValues, ApiError> {
     let mut checked = BTreeMap::new();
@@ -103,7 +142,8 @@ pub(super) fn checked_values(
             invalid.push(InvalidField::new(field(identifier), "is required"));
             continue;
         };
-        match outcome_value(outcome, least(outcome), given) {
+        let range = ranges.get(identifier).copied().unwrap_or_default();
+        match outcome_value(outcome, range, given) {
             Ok(value) => {
                 checked.insert(identifier.clone(), value);
             }
@@ -128,11 +168,10 @@ pub(crate) fn least(outcome: &OutcomeDescription) -> Option<f64> {
     outcome.minimum.or(outcome.maximum.map(|_| 0.0))
 }
 
-/// `given` as a value of `outcome`, a single float or integer, from `minimum`
-/// to its greatest, each where there is one.
+/// `given` as a value of `outcome`, a single float or integer, within `range`.
 pub(crate) fn outcome_value(
     outcome: &OutcomeDescription,
-    minimum: Option<f64>,
+    ValueRange { minimum, maximum }: ValueRange,
     given: &Value,
 ) -> Result<QtiValue, String> {
     let (value, number) = if outcome.base_type == Some(BaseType::Integer) {
@@ -147,29 +186,16 @@ pub(crate) fn outcome_value(
             .ok_or_else(|| "must be a number".to_owned())?;
         (json!({ "base": { "float": number } }), number)
     };
-    if is_within(number, minimum, outcome.maximum) {
+    let is_within = minimum.is_none_or(|minimum| number >= minimum)
+        && maximum.is_none_or(|maximum| number <= maximum);
+    if is_within {
         return Ok(QtiValue(value));
     }
-    Err(match (minimum, outcome.maximum) {
+    Err(match (minimum, maximum) {
         (Some(minimum), Some(maximum)) => format!("must be from {minimum} to {maximum}"),
         (Some(minimum), None) => format!("must be at least {minimum}"),
         (None, Some(maximum)) => format!("must be at most {maximum}"),
         (None, None) => unreachable!("a value with no bound is within its range"),
-    })
-}
-
-/// Whether `number` lies from `minimum` to `maximum`, each where there is one.
-fn is_within(number: f64, minimum: Option<f64>, maximum: Option<f64>) -> bool {
-    minimum.is_none_or(|minimum| number >= minimum)
-        && maximum.is_none_or(|maximum| number <= maximum)
-}
-
-/// Whether each of `scores` lies within the range that `described` declares of
-/// its outcome.
-pub(super) fn within_ranges(described: &ContentDescription, scores: &OutcomeValues) -> bool {
-    scores.iter().all(|(outcome, score)| {
-        let declared = markable(described, outcome).zip(score.number());
-        declared.is_some_and(|(outcome, number)| is_within(number, least(outcome), outcome.maximum))
     })
 }
 

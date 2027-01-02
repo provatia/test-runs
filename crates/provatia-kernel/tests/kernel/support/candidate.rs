@@ -390,6 +390,24 @@ impl<S: Clone + Deref<Target: Starter>> CandidateAttempt<S> {
         self.tenant.client().api.send(request).await
     }
 
+    /// Uploads `file`, a recording, as [`Self::upload`] does, with the `state`
+    /// that its interaction reports.
+    pub(crate) async fn upload_with_state(
+        &self,
+        item: &str,
+        (save, revision): (&str, i64),
+        state: &str,
+        file: impl Into<Body>,
+    ) -> Checked {
+        let request = self
+            .upload_request(item, (save, revision), "recording.webm")
+            .query(&[("state", state)])
+            .header("origin", ORIGIN)
+            .header("content-type", "audio/webm")
+            .body(file);
+        self.tenant.client().api.send(request).await
+    }
+
     /// Uploads `file` as [`Self::upload`] does, in chunks of 1 MiB with no
     /// declared length (RFC 9112, section 7.1), so that the kernel learns
     /// its length only as it reads it.

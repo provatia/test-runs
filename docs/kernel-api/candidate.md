@@ -206,7 +206,7 @@ refused 422 invalid_request "$PROVATIA_URL/v1/attempts/$attempt/items/I1/respons
 
 ## Uploading a file
 
-The response of an upload or drawing interaction, and the recording of the recording interaction `urn:provatia:interaction:recording`, of the type `audio`, is a file, which the body of an upload carries in the media type its `Content-Type` declares. The query names the response, and states the save identifier and the revision as a save's body does. The response of the planets test's item `I1` is a choice, so an upload to it is refused:
+The response of an upload or drawing interaction, and the recording of the recording interaction `urn:provatia:interaction:recording`, of the type `audio`, is a file, which the body of an upload carries in the media type its `Content-Type` declares. The query names the response, and states the save identifier and the revision as a save's body does; that of a recording may carry in `state`, of 1 to 255 characters, the state that its interaction reports, kept as one of a save is. The response of the planets test's item `I1` is a choice, so an upload to it is refused:
 
 ```sh
 refused 422 invalid_response \

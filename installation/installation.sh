@@ -19,6 +19,7 @@ installation/installation.sh <command>
   new-customer                               asks for an organisation, and creates it
   backup <directory>                         writes a backup into it
   restore <backup>                           installs with what a backup holds
+  start                                      starts what is away, and nothing else
   upgrade                                    goes on to the release of this checkout
   add-lti-tool                               adds the tool for learning platforms
   check                                      prints what is wrong now, and else nothing
@@ -117,10 +118,11 @@ has() {
 # backup of the night meets no upgrade. It holds the directory, since an
 # editor puts another file in the place of the settings. What a command
 # decides by is read after this, the settings too, since another may have
-# changed it until then.
+# changed it until then. With `--shared` it meets those alone that hold it
+# whole, as all do but what starts a service and a backup that has begun.
 lock() {
   exec 9<"$directory"
-  flock --nonblock 9 || refuse "Another command is at work on this installation. Nothing was changed."
+  flock --nonblock "${1:---exclusive}" 9 || refuse "Another command is at work on this installation. Nothing was changed."
   [ ! -r "$settings" ] || read_settings
 }
 
@@ -393,7 +395,8 @@ write_backup() {
     --checkpoint=fast --compress=gzip </dev/null >"$unfinished/databases.tar.gz" || return 1
   backup=$into/$(minute)
   installation cp kernel:/var/lib/provatia/. - </dev/null >"$unfinished/objects.tar" || return 1
-  sync "$unfinished/databases.tar.gz" "$unfinished/objects.tar" || return 1
+  installation cp kernel:/var/lib/provatia/installations - </dev/null >"$unfinished/installation.tar" || return 1
+  sync "$unfinished"/* || return 1
   mv "$unfinished" "$backup" || return 1
   undo=
   # Where an upgrade writes the next one. No link, by which a copy of the
@@ -406,6 +409,7 @@ back_up() {
   (($# == 1)) || usage
   into=$(cd "$1" 2>/dev/null && pwd) || refuse "There is no directory $1. Nothing was changed."
   lock
+  flock --shared 9
   write_backup "$into" || fail "No backup was written."
   echo "Written to $backup: the databases as they stood at ${backup: -4:2}:${backup: -2}, $(size "$backup/databases.tar.gz"), and the files, $(size "$backup/objects.tar")."
   echo "Copy it to another machine. The secrets are not in it."
@@ -443,7 +447,9 @@ SQL
 # Puts what a backup holds into volumes that are new. The positions of the
 # events and the versions of the attempts go on beyond those that clients and
 # pages may have read, and no closed examination and no photo is deleted within
-# 7 days.
+# 7 days. What names the installation comes last, once every file is on the
+# disk: the kernel does not start without it, so that nothing is served of a
+# restoration that was cut off.
 put_back() {
   run_image postgres tar --extract --gzip --directory=/var/lib/postgresql/data <"$1/databases.tar.gz" &&
     run_image postgres pg_verifybackup --quiet /var/lib/postgresql/data </dev/null &&
@@ -457,7 +463,11 @@ SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequen
 UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL;
 UPDATE candidate_photos SET due_at = greatest(due_at, now() + interval '7 days');
 SQL
-    installation create kernel && installation cp --archive - kernel:/var/lib/provatia <"$1/objects.tar"
+    installation create kernel &&
+    run_image postgres tar --delete --file=- ./installations <"$1/objects.tar" |
+    installation cp --archive - kernel:/var/lib/provatia &&
+    sync &&
+    installation cp --archive - kernel:/var/lib/provatia <"$1/installation.tar"
 }
 
 restore() {
@@ -469,6 +479,10 @@ restore() {
   year=${BASH_REMATCH[1]} day=$((10#${BASH_REMATCH[3]})) time=${BASH_REMATCH[4]}:${BASH_REMATCH[5]}
   month=$(cut -d ' ' -f "$((10#${BASH_REMATCH[2]}))" \
     <<<"January February March April May June July August September October November December")
+  for name in databases.tar.gz objects.tar installation.tar; do
+    [ -s "$from/$name" ] ||
+      refuse "$from is no whole backup: it lacks $name. Nothing was changed."
+  done
   check_tools
   lock
   ! has lti-tool || services+=(lti-tool) names+=(lti)
@@ -497,7 +511,7 @@ restore() {
   echo "The databases and the files are as they stood on $day $month $year at $time."
   echo "Whatever was ended since is back: examinations that were closed, attempts that were stopped, organisations, credentials, and sign-ins. Before you start the services, end again what you ended, and tell the administrators of each organisation what they end first: docs/operating.md#what-was-ended-since-a-backup."
   read -r -p "Press Enter to start the services: " ||
-    fail "The services are not started. This starts them: installation/installation.sh compose up --detach"
+    fail "The services are not started. This starts them: installation/installation.sh start"
   installation up --detach
   for name in "${names[@]}"; do
     answers_here "https://$name.$PROVATIA_DOMAIN" ||
@@ -517,12 +531,21 @@ other_images=
 # in which their new release is tried out.
 declare -A address=([platform]=platform:8082 [lti-tool]=lti-tool:8081)
 tried=${COMPOSE_PROJECT_NAME:-provatia-installation}-tried-
-# Prints both of the containers that `ps` lists with the arguments, of the one
-# made first: an upgrade that was cut off may have left the next beside it.
+# Prints the containers of a service that run, or with --all every one.
+# `compose ps` names those of `compose run` too, of which one that was cut off
+# may stand there for as long as nobody removes it.
+containers_of() {
+  docker ps --quiet --no-trunc "${@:1:$#-1}" --filter "label=com.docker.compose.service=${*: -1}" \
+    --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-provatia-installation}" \
+    --filter label=com.docker.compose.oneoff=False
+}
+# Prints both of the containers that `containers_of` lists with the arguments,
+# of the one made first: an upgrade that was cut off may have left the next
+# beside it.
 image_of() {
   local containers
-  containers=$(installation ps --quiet "$@")
-  [ -n "$containers" ] || refuse "The service ${*: -1} has no container. Nothing was changed."
+  containers=$(containers_of "$@")
+  [ -n "$containers" ] || refuse "The service ${*: -1} has no container. Nothing was changed. First: installation/installation.sh start"
   xargs docker inspect --format '{{.Created}} {{.Image}} {{.Config.Image}}' <<<"$containers" | sort |
     sed -n '1s/^[^ ]* //p'
 }
@@ -551,11 +574,13 @@ keep_images() {
     docker tag "$image" "$name:earlier" || return 1
   done <<<"$kernel_image"$'\n'"$other_images"
 }
-# Takes the second name from the images given as `image_of` prints them.
+# Takes the second name from the images given as `image_of` prints them. Docker
+# refuses it, in words that read as a fault, where the container still runs the
+# image, as one does whose image the upgrade did not change.
 forget_images() {
   local name
   while read -r _ name; do
-    docker image rm "$name:earlier" >/dev/null || true
+    docker image rm "$name:earlier" >/dev/null 2>&1 || true
   done <<<"$1"
 }
 
@@ -564,7 +589,7 @@ forget_images() {
 # off, which Compose would start again where a new one is due.
 remove_other_kernels() {
   local container
-  for container in $(installation ps --all --quiet kernel); do
+  for container in $(containers_of --all kernel); do
     grep --quiet "$container" <<<"$kernels" || docker rm --force "$container" >/dev/null || return 1
   done
 }
@@ -599,7 +624,7 @@ start_earlier() {
   fi
   forget_images "$kernel_image"$'\n'"$other_images"
   for service in "${gone[@]}"; do
-    becomes_ready_or_says "$service" "$(installation ps --all --quiet "$service")" || failing+=("$service")
+    becomes_ready_or_says "$service" "$(containers_of --all "$service")" || failing+=("$service")
   done
   if ((${#failing[@]} > 0)); then
     echo "The kernel is of the new release. Of the earlier one this does not become ready either, for the reason in its log above: $(printf '%s\n' "${failing[@]}" | listed). It was started with $settings and with installation/compose.yaml of this checkout: mend what the log names, and give the command again." >&2
@@ -610,7 +635,7 @@ start_earlier() {
 # Whether a service runs of the image that served last, and is ready.
 serves_still() {
   local container
-  container=$(installation ps --quiet "$1")
+  container=$(containers_of "$1")
   [ -n "$container" ] && is_ready "${address[$1]}" &&
     grep --quiet "^$(docker inspect --format '{{.Image}}' "$container") " <<<"$other_images"
 }
@@ -664,7 +689,7 @@ upgrade_kernel() {
   migrate kernel || fail "The kernel's database was not migrated."
   installation up --detach --no-deps --no-recreate --scale "kernel=$(($(wc -l <<<"$kernels") + 1))" kernel ||
     fail "The new kernel was not started."
-  new=$(installation ps --all --quiet kernel | grep --invert-match --fixed-strings "$kernels")
+  new=$(containers_of --all kernel | grep --invert-match --fixed-strings "$kernels")
   becomes_ready 30 "$new" "${new:0:12}:8080" || {
     docker logs --tail 20 "$new" >&2
     fail "The new kernel did not become ready, for the reason in its log above. It is removed."
@@ -693,7 +718,7 @@ upgrade_others() {
   installation up --detach --no-deps "${others[@]}"
   find_services || fail "The proxy does not run."
   for service in "${others[@]}"; do
-    becomes_ready_or_says "$service" "$(installation ps --all --quiet "$service")" ||
+    becomes_ready_or_says "$service" "$(containers_of --all "$service")" ||
       fail "The new $service did not become ready, for the reason in its log above."
   done
   undo=
@@ -713,7 +738,7 @@ upgrade() {
   lock
   into=$(cat "$directory/backups" 2>/dev/null) && [ -d "$into" ] ||
     refuse "An upgrade writes a backup beside the last one, and there is none. Nothing was changed. First: installation/installation.sh backup <directory>"
-  kernels=$(installation ps --quiet kernel)
+  kernels=$(containers_of kernel)
   [ -n "$kernels" ] || refuse "The kernel does not run. Nothing was changed."
   kernel_image=$(image_of kernel)
   other_images=$(image_at platform)
@@ -726,7 +751,7 @@ upgrade() {
   echo "Backup written to $backup."
   remove_tried
   keep_images ||
-    fail "Docker holds no image any more of what serves, to which a failed upgrade goes back. Nothing was changed. First, in the checkout of the release that serves: installation/installation.sh compose up --detach --build"
+    fail "Docker holds no image any more of what serves, to which a failed upgrade goes back. Nothing was changed. First, in the checkout of the release that serves, which starts every service anew and answers nothing meanwhile: installation/installation.sh compose up --detach --build --force-recreate"
   undo=keep_earlier
   build || fail "The new release was not built."
   upgrade_kernel
@@ -734,6 +759,27 @@ upgrade() {
   forget_images "$kernel_image"$'\n'"$other_images"
   answers_here "$url" || fail "The new release is started, but $url does not answer on this machine."
   echo "$url answers with the new release."
+}
+
+# Prints the containers that stand beside another of their service and do not
+# run: what an upgrade that was cut off had stopped, or made and not started.
+# Where none of a service runs, the one that served last is not among them.
+idle_containers() {
+  docker ps --all --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-provatia-installation}" \
+    --filter label=com.docker.compose.oneoff=False --format '{{.State}} {{.Label "com.docker.compose.service"}} {{.ID}}' |
+    awk '{ print ($1 == "created" ? 2 : $1 == "exited" ? 1 : 0), $2, $3 }' | sort | awk 'stands[$2]++ && $1 { print $3 }'
+}
+
+# Starts what is away with the release and the settings that it had. Of two
+# containers of a service Compose would keep the newer, and stop the one that
+# runs for it.
+start() {
+  local idle
+  lock --shared
+  remove_tried
+  idle=$(idle_containers)
+  [ -z "$idle" ] || xargs docker rm <<<"$idle" >/dev/null
+  installation up --detach --no-recreate || fail "Not every service started, for the reason above."
 }
 
 # Each step can be given again, so that a run which was cut off is made whole
@@ -819,7 +865,7 @@ command=$1
 shift
 case $command in
 install) install_provatia "$@" ;;
-new-customer | backup | restore | upgrade | add-lti-tool | check | compose)
+new-customer | backup | restore | start | upgrade | add-lti-tool | check | compose)
   [ -r "$settings" ] ||
     refuse "There is no installation to read in $settings. Nothing was changed. On a new machine, put the copy of its secrets there."
   read_settings
@@ -827,6 +873,7 @@ new-customer | backup | restore | upgrade | add-lti-tool | check | compose)
   new-customer) new_customer ;;
   backup) back_up "$@" ;;
   restore) restore "$@" ;;
+  start) start ;;
   upgrade) upgrade ;;
   add-lti-tool) add_lti_tool ;;
   check) check ;;

@@ -223,6 +223,8 @@ pub struct Intervention {
     pub(crate) stated_reason: Option<String>,
     /// The idempotency key of its requests to the kernel.
     kernel_key: String,
+    /// Its place among those in the attempt, in the order they were asked for.
+    sequence: i64,
     /// When it was last asked for.
     pub(crate) asked_at: OffsetDateTime,
     /// When it was recorded, once the kernel was known to have carried it
@@ -234,7 +236,7 @@ pub struct Intervention {
 macro_rules! columns {
     () => {
         "intervention_id, entry_id, attempt_id, kind, extent, unit, seconds, cause, actor,
-         actor_id, stated_reason, kernel_key, asked_at, recorded_at"
+         actor_id, stated_reason, kernel_key, sequence, asked_at, recorded_at"
     };
 }
 
@@ -384,50 +386,57 @@ pub(crate) async fn list_recorded(
 
 /// The suspension that each attempt of `entries`, of the organisation
 /// `transaction` acts for, stands still by where the kernel holds it
-/// suspended: the last one recorded, unless a resumption came after it, when
-/// another client of the kernel suspended it since.
+/// suspended, as [`list_standing`] says of those recorded; none where another
+/// client of the kernel suspended it.
 pub(crate) async fn list_suspending(
     transaction: &mut PgConnection,
     entries: &[EntryId],
 ) -> Result<HashMap<AttemptId, Intervention>, sqlx::Error> {
-    let suspending: Vec<Intervention> = sqlx::query_as(concat!(
-        "SELECT DISTINCT ON (attempt_id) ",
-        columns!(),
-        " FROM interventions
-         WHERE entry_id = ANY($1) AND recorded_at IS NOT NULL
-           AND kind IN ('suspension', 'resumption', 'resumption_keeping_break')
-         ORDER BY attempt_id, asked_at DESC"
-    ))
-    .bind(entries)
-    .fetch_all(transaction)
-    .await?;
-    Ok((suspending.into_iter())
-        .filter(|last| last.act.extent().is_some())
-        .map(|suspending| (suspending.attempt.clone(), suspending))
-        .collect())
+    let mut standing = list_standing(transaction, entries, (true, None)).await?;
+    standing.retain(|_, by| by.act.extent().is_some());
+    Ok(standing)
 }
 
-/// The suspension or the resumption of `attempt`, of `entry`, asked for last,
-/// recorded or not, but the one `besides`, of the organisation `transaction`
-/// acts for.
-pub(crate) async fn load_standing(
+/// What decides over each attempt of `entries`, of the organisation
+/// `transaction` acts for: of the suspensions asked for since its last
+/// resumption the one with the fewest, and of several with as many the last;
+/// without any, that resumption. Of these, each that is recorded counts, and
+/// any other but `besides` unless only `recorded` ones are asked for. One with
+/// a room gives way to any other once a resumption of the room has begun since.
+async fn list_standing(
     transaction: &mut PgConnection,
-    (entry, attempt): (EntryId, &AttemptId),
-    besides: Option<InterventionId>,
-) -> Result<Option<Intervention>, sqlx::Error> {
-    sqlx::query_as(concat!(
-        "SELECT ",
+    entries: &[EntryId],
+    (recorded, besides): (bool, Option<InterventionId>),
+) -> Result<HashMap<AttemptId, Intervention>, sqlx::Error> {
+    let (of_every, of_room) = endpoints::undoing(Some(Extent::Room));
+    let standing: Vec<Intervention> = sqlx::query_as(concat!(
+        "SELECT DISTINCT ON (attempt_id) ",
         columns!(),
-        " FROM interventions
-         WHERE entry_id = $1 AND attempt_id = $2 AND intervention_id IS DISTINCT FROM $3
-           AND kind IN ('suspension', 'resumption', 'resumption_keeping_break')
-         ORDER BY asked_at DESC LIMIT 1"
+        " FROM (SELECT *, max(sequence) FILTER (WHERE extent IS NULL)
+                              OVER (PARTITION BY attempt_id) AS resumed
+                FROM interventions
+                WHERE entry_id = ANY($1) AND (recorded_at IS NOT NULL OR NOT $2)
+                  AND intervention_id IS DISTINCT FROM $3
+                  AND kind IN ('suspension', 'resumption', 'resumption_keeping_break')) AS asked
+         WHERE resumed IS NULL OR sequence >= resumed
+         ORDER BY attempt_id,
+                  extent = 'room' AND asked_at < ANY (
+                      SELECT (intervened_at ->> key)::timestamptz
+                      FROM entries JOIN examinations USING (organization_id, examination_id),
+                           unnest(ARRAY[$4, $5 || ':' || room]) AS key
+                      WHERE entries.entry_id = asked.entry_id) IS TRUE,
+                  array_position(ARRAY['entry', 'room', 'examination'], extent), sequence DESC"
     ))
-    .bind(entry)
-    .bind(attempt.as_str())
+    .bind(entries)
+    .bind(recorded)
     .bind(besides)
-    .fetch_optional(transaction)
-    .await
+    .bind(of_every)
+    .bind(of_room)
+    .fetch_all(transaction)
+    .await?;
+    Ok((standing.into_iter())
+        .map(|by| (by.attempt.clone(), by))
+        .collect())
 }
 
 /// The interventions of the organisation `transaction` acts for that are
@@ -537,14 +546,15 @@ impl Intervention {
     /// carries out one request under its key, and answers each.
     pub(crate) async fn ask(&self, client: &Client) -> Result<Attempt, RequestError> {
         let (attempt, key) = (&self.attempt, self.kernel_key.as_str());
+        let order = Some(self.sequence.unsigned_abs());
         match &self.act {
             Act::Suspend(_) => {
                 let reason = (self.cause == Some(Cause::OutsideSafeExamBrowser))
                     .then_some(ClientSuspensionReason::SafeExamBrowserRequired);
-                client.suspend_attempt(attempt, reason, key).await
+                client.suspend_attempt(attempt, reason, order, key).await
             }
-            Act::Resume => client.resume_attempt(attempt, false, key).await,
-            Act::ResumeKeepingBreak => client.resume_attempt(attempt, true, key).await,
+            Act::Resume => client.resume_attempt(attempt, false, order, key).await,
+            Act::ResumeKeepingBreak => client.resume_attempt(attempt, true, order, key).await,
             Act::GrantTime { unit, seconds } => {
                 let unit = QtiIdentifier::from(unit.clone());
                 client
@@ -603,17 +613,24 @@ impl Intervention {
         };
         let mut resumption = None;
         let mut transaction = tenant.begin().await?;
-        if !made {
+        let held = lock_entry(&mut transaction, self.entry).await?;
+        if made {
+            record(&mut transaction, tenant.organization, self).await?;
+        } else {
             delete(&mut transaction, self).await?;
-        } else if let Some(examination) =
-            record(&mut transaction, tenant.organization, self).await?
-            && self.cause == Some(Cause::ExaminationSuspended)
+        }
+        if self.cause == Some(Cause::ExaminationSuspended)
+            && let Some((examination, entry)) = held
             && examinations::load(&mut transaction, examination)
                 .await?
                 .is_some_and(|examination| examination.suspended_at.is_none())
+            && list_standing(&mut transaction, &[entry], (false, None))
+                .await?
+                .get(&self.attempt)
+                .is_some_and(|by| by.id == self.id)
         {
-            // Resumed before the kernel made the suspension. A resumption
-            // recorded later finds the attempt suspended, and resumes it.
+            // Resumed before the kernel made the suspension, and nobody asked
+            // for anything since.
             let of = (self.entry, &self.attempt);
             let by = (Cause::ExaminationResumed, Actor::AssessmentPlatform);
             resumption =
@@ -628,13 +645,19 @@ impl Intervention {
 }
 
 /// Whether `error` says that an attempt is as an intervention would leave
-/// it, or is gone.
+/// it, or as a later one left it, or is gone.
 fn leaves_nothing_to_do(error: &RequestError) -> bool {
+    let gone = [ProblemCode::AttemptNotInProgress, ProblemCode::NotFound];
+    is_taken(error) || gone.iter().any(|code| error.is_refused_with(code))
+}
+
+/// Whether `error` says that the kernel took a suspension or a resumption which
+/// changed nothing: the attempt stood so already, or a later one came first.
+fn is_taken(error: &RequestError) -> bool {
     [
         ProblemCode::AttemptSuspended,
         ProblemCode::AttemptNotSuspended,
-        ProblemCode::AttemptNotInProgress,
-        ProblemCode::NotFound,
+        ProblemCode::StaleOrder,
     ]
     .iter()
     .any(|code| error.is_refused_with(code))

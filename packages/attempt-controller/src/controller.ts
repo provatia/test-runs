@@ -957,6 +957,7 @@ export class AttemptController {
                   save: id,
                   revision,
                   ...(file.name === undefined ? {} : { name: file.name }),
+                  ...(state === undefined ? {} : { state }),
                 },
                 file.file,
                 { signal },

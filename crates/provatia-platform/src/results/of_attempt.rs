@@ -45,8 +45,11 @@ use crate::examinations::{self, Examination, ExaminationState};
 use crate::id::{
     AttemptId, EntryId, ExaminationId, FileId, ItemId, OrganizationId, ResponseToMarkId,
 };
+use crate::invigilation::interventions::{self, Act, liftings};
 use crate::marking;
 use crate::marking::marks::endpoints::MarksOfResponse;
+use crate::records::Actor;
+use crate::records::event_type::EventType;
 use crate::score_reports;
 use crate::state::ApiState;
 
@@ -282,6 +285,9 @@ pub(crate) struct ResultOfOneAttempt {
     /// Each withdrawal and reinstatement of the entry that a request asked
     /// for, the earliest first.
     withdrawals: Vec<Withdrawal>,
+    /// Each termination of the attempt that a request asked for, and then the
+    /// lifting of it, if any.
+    terminations: Vec<RecordedTermination>,
     /// Where the result stands.
     status: Standing,
     /// Whether the candidate may still cancel it, until they keep it or the
@@ -316,6 +322,57 @@ pub(crate) struct ResultOfOneAttempt {
     /// Each item the attempt was given, opened or not, in the order of the
     /// numbers the candidate saw.
     items: Vec<ItemOfResult>,
+}
+
+/// A termination of an attempt, the measure for misconduct, or its lifting.
+#[derive(Debug, Serialize, ToSchema)]
+struct RecordedTermination {
+    /// Which of the two: `attempt.terminated` or
+    /// `attempt.termination_lifted`.
+    #[serde(rename = "type")]
+    #[schema(value_type = String)]
+    kind: EventType,
+    /// Who asked for it: the identifier of a staff member or of a platform
+    /// credential.
+    #[schema(value_type = String)]
+    actor: Actor,
+    /// When.
+    #[serde(with = "time::serde::rfc3339")]
+    occurred_at: OffsetDateTime,
+    /// Why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    reason: Option<String>,
+}
+
+impl RecordedTermination {
+    /// Those of `attempt`, of `entry`, of the organisation `transaction` acts
+    /// for.
+    async fn list(
+        transaction: &mut PgConnection,
+        entry: EntryId,
+        attempt: &provatia_kernel_client::AttemptId,
+    ) -> Result<Vec<Self>, sqlx::Error> {
+        let asked = interventions::list_recorded(transaction, &[entry]).await?;
+        let lifted = liftings::list(transaction, &[entry]).await?;
+        let terminated = (asked.into_iter())
+            .filter(|asked| asked.act == Act::Terminate && asked.attempt == *attempt)
+            .map(|asked| Self {
+                kind: EventType::AttemptTerminated,
+                actor: asked.actor,
+                occurred_at: asked.asked_at,
+                reason: asked.stated_reason,
+            });
+        let lifted = (lifted.into_iter())
+            .filter(|lifted| lifted.attempt == *attempt)
+            .map(|lifted| Self {
+                kind: EventType::AttemptTerminationLifted,
+                actor: lifted.actor,
+                occurred_at: lifted.lifted_at,
+                reason: Some(lifted.reason),
+            });
+        Ok(terminated.chain(lifted).collect())
+    }
 }
 
 /// A completed attempt among those of its entry.
@@ -389,13 +446,13 @@ impl ResultOfOneAttempt {
     summary = "Retrieve the result of an attempt",
     description = "The result of a completed attempt, as the kernel holds it now: its status, the outcomes its \
                    candidate reads, its rank, all the test's outcomes, when the entry's results were released and by \
-                   whom, whether the entry is withdrawn, with each withdrawal and reinstatement, its revisions, and \
-                   each item the attempt was given, with whether it was opened and answered right, its outcomes, its \
-                   greatest score, and the time spent on it. A request that also has `content:read` or, once the \
-                   examination is closed, `results:release` is given each item's title, the responses, the correct \
-                   ones, and the candidate's comment, and the audit trail holds that it read the test, as \
-                   `content.read`; one that also has `marks:read` is given what markers gave each response they \
-                   marked.",
+                   whom, whether the entry is withdrawn, with each withdrawal and reinstatement, whether the attempt \
+                   was terminated, with who did it or lifted it, when, and why, its revisions, and each item the \
+                   attempt was given, with whether it was opened and answered right, its outcomes, its greatest \
+                   score, and the time spent on it. A request that also has `content:read` or, once the examination \
+                   is closed, `results:release` is given each item's title, the responses, the correct ones, and the \
+                   candidate's comment, and the audit trail holds that it read the test, as `content.read`; one that \
+                   also has `marks:read` is given what markers gave each response they marked.",
     params(("attempt" = AttemptId, Path, description = "The attempt, completed")),
     responses(
         (status = 200, description = "The result", body = ResultOfOneAttempt, headers(
@@ -441,6 +498,7 @@ pub(crate) async fn get(
         BTreeMap::new()
     };
     let withdrawals = withdrawals::list(&mut transaction, &[entry.id]).await?;
+    let terminations = RecordedTermination::list(&mut transaction, entry.id, &attempt).await?;
     let asked = rescored_versions::list(&mut transaction, examination.id).await?;
     let compared = cohort_scoring::list_compared(&mut transaction, &examination).await?;
     let marked = marking::list_by_attempt(&mut transaction, &attempt).await?;
@@ -493,6 +551,7 @@ pub(crate) async fn get(
         terminated: held_attempt.terminated,
         withdrawn: entry.state == EntryState::Withdrawn,
         withdrawals,
+        terminations,
         status,
         cancellable,
         candidate_outcomes: outcomes_read(&description, &result.test_outcomes, awaited, &compared),

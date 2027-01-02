@@ -179,10 +179,10 @@ const ELEMENTS: [&str; 12] = [
          RETURNING organization_id, response_id, examination_id)
      INSERT INTO marks
          (organization_id, mark_id, response_id, examination_id, marked_by, marked_by_id,
-          outcome_values, marked_at)
+          outcome_values, outcome_ranges, marked_at)
      SELECT organization_id, gen_random_uuid(), response_id, examination_id, 'staff_member',
             staff_member_id,
-            '{"SCORE": {"base": {"float": 3}}}', now()
+            '{"SCORE": {"base": {"float": 3}}}', '{"SCORE": {"minimum": 0, "maximum": 5}}', now()
      FROM marked JOIN staff_members USING (organization_id)
      WHERE email_address = 'rina@example.org'"#,
     // In each other examination, one response, which is marked.
@@ -204,9 +204,10 @@ const ELEMENTS: [&str; 12] = [
          RETURNING organization_id, response_id, examination_id)
      INSERT INTO marks
          (organization_id, mark_id, response_id, examination_id, marked_by, marked_by_id,
-          outcome_values, marked_at)
+          outcome_values, outcome_ranges, marked_at)
      SELECT organization_id, gen_random_uuid(), response_id, examination_id, 'staff_member',
-            staff_member_id, '{"SCORE": {"base": {"float": 3}}}', now()
+            staff_member_id, '{"SCORE": {"base": {"float": 3}}}',
+            '{"SCORE": {"minimum": 0, "maximum": 5}}', now()
      FROM marked JOIN staff_members USING (organization_id)
      WHERE email_address = 'rina@example.org'"#,
     // The candidate of these entries has a time of their own in each, and the
@@ -606,7 +607,7 @@ async fn an_examination_is_renamed_with_so_many_statements_however_many_its_entr
         let (_, statements) = send(&instance, renaming, StatusCode::OK).await;
         sent.push(statements.len());
     }
-    assert_eq!(sent, [25; 2]);
+    assert_eq!(sent, [26; 2]);
 }
 
 /// Stores an examination closed now in every organisation of `pool`, and

@@ -120,6 +120,33 @@ test("the review shows an item read-only with the candidate's response and its i
   ).toBe("Score: 0 of 1");
 });
 
+/** player/rendering#Recordings in a review */
+test("the recordings of reviewed questions that started by themselves are silent, each with the browser's controls", async () => {
+  const markup = itemMarkup(
+    `<audio src="/orbit.wav" autoplay="true" loop="true"/>`,
+  );
+  const element = await placeReview(
+    reviewOf([
+      { ...reviewed("I1", 1), markup },
+      { ...reviewed("I2", 2), markup },
+    ]),
+  );
+  const recordings = itemsOf(element).map((item) =>
+    bodyRoot(item).querySelector("audio"),
+  );
+  expect(
+    recordings.map((audio) => [audio?.controls, audio?.autoplay, audio?.loop]),
+  ).toEqual([
+    [true, false, false],
+    [true, false, false],
+  ]);
+  expect(
+    itemsOf(element).map((item) =>
+      bodyRoot(item).querySelector("provatia-media-start"),
+    ),
+  ).toEqual([null, null]);
+});
+
 /** player/shell#Choice reviewed */
 /** player/shell#Several choices reviewed */
 test.for<{

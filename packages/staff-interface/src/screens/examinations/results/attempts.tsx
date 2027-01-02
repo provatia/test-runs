@@ -174,10 +174,18 @@ export function AttemptRow({
               ]),
           ...(rank?.cut === undefined
             ? []
-            : [words.cutOf(rank.cut.within, rank.cut.entries_within)]),
+            : [
+                words.cutOf(rank.cut.within, rank.cut.entries_within),
+                ...(rank.cut.eligible ? [] : [words.notForCut]),
+              ]),
           ...(rank?.changed_at === undefined
             ? []
-            : [words.rankChanged(shownMoment(rank.changed_at, language))]),
+            : [
+                words.rankChanged(
+                  shownMoment(rank.changed_at, language),
+                  rank.cut !== undefined,
+                ),
+              ]),
         ].join(", ")}
       </p>
       {/* Neither names an attempt: the entry's first row shows them. */}

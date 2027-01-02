@@ -52,11 +52,15 @@ The picker SHALL list the open deliveries and the tests, the newest of each firs
 - **THEN** the picker lists the next page of those that match, and links to no further page after the last
 
 ### Requirement: Open deliveries told apart
-The picker SHALL say under the title of each open delivery what a learner sees after an attempt, and the day it was created, since each delivery it creates has the title of its test.
+The picker SHALL say under the title of each open delivery what a learner sees after an attempt, and when it was created, since each delivery it creates has the title of its test. Of a test, which another author may have given the same title, it SHALL say when it was created.
 
 #### Scenario: Two open deliveries of one title
 - **WHEN** an instructor opens the picker of a tenant with two open deliveries titled `Placement`, whose review policies are `none` and `responses`
 - **THEN** the picker says that a learner sees nothing after an attempt of the first, and the questions and their responses after one of the second, and when each was created
+
+#### Scenario: Two tests of one title
+- **WHEN** an instructor opens the picker of a tenant in which two authors each created a test titled `Placement` on one day
+- **THEN** the picker says under each the day and the time at which it was created
 
 ### Requirement: Titles in no stated language
 The tool's pages SHALL stand the title of a delivery or a test, which its author wrote in a language nobody stated, in an element whose language is stated as unknown, by an empty `lang` attribute, so that no voice of the page's language reads it.

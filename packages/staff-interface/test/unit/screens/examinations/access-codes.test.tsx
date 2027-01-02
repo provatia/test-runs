@@ -7,7 +7,7 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { Button } from "../../../../src/components/index.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
@@ -46,18 +46,20 @@ const BUDI: DisclosedAccessCode = {
   reference: "2027-0042",
   access_code: "AAAABBBBCCCC",
   entry_url: LINK,
+  attempt_open: false,
 };
 
 /**
  * The screen of the codes of a published examination in `language`: that of
  * Budi alone, with what else `code` gives it, `settings` the examination, and
- * `reach` the invigilator who looks at it.
+ * `reach` the invigilator who looks at it. `answer` answers any other request.
  */
 function showCodes(
   code: Partial<DisclosedAccessCode> = {},
   settings: Partial<ExaminationInFull> = {},
   reach: Partial<Me> = {},
   language: "en" | "id" = "en",
+  answer: (path: string, body?: string) => unknown = () => undefined,
 ): HTMLElement {
   const examination: ExaminationInFull = {
     ...DRAFT,
@@ -65,10 +67,12 @@ function showCodes(
     entries: 1,
     ...settings,
   };
-  answerRequests((path) =>
-    path.includes("/access-codes")
-      ? { data: [{ ...BUDI, ...code }] }
-      : examination,
+  answerRequests(
+    (path, body) =>
+      answer(path, body) ??
+      (path.includes("/access-codes")
+        ? { data: [{ ...BUDI, ...code }] }
+        : examination),
   );
   const me: Pick<Me, "assignments" | "photos_held" | "roles" | "scopes"> = {
     assignments: [],
@@ -540,6 +544,52 @@ test("a slip is not drawn again as the photos of others come", async () => {
   await expect.poll(() => prints).toHaveLength(1);
   // As the photos are asked for, and once all have come.
   expect(drawing.calls.length - before).toBeLessThanOrEqual(2 * codes.length);
+});
+
+/** platform/staff-interface/examinations#Somebody else who has started */
+test("a code with which somebody writes is replaced as the invigilator says who it is", async () => {
+  let isWriting = false;
+  const sent: unknown[] = [];
+  showCodes({}, {}, {}, "en", (path, body) => {
+    if (path.endsWith("/access-code")) {
+      sent.push(JSON.parse(body ?? "null"));
+      return { entry: BUDI.entry };
+    }
+    return path.endsWith(`/entries/${BUDI.entry}`)
+      ? { attempt_open: isWriting }
+      : undefined;
+  });
+  const name = "Budi Santoso";
+  const dialog = page.getByRole("alertdialog");
+  const told = dialog.getByText(WORDS.codeInUse);
+  const open = async () => {
+    await page.getByRole("button", { name: WORDS.replaceCodeOf(name) }).click();
+    await expect.element(dialog).toBeVisible();
+    settle();
+  };
+  const confirm = async () => {
+    await dialog.getByRole("button", { name: WORDS.replaceCode }).click();
+  };
+
+  await open();
+  await expect.element(told).not.toBeInTheDocument();
+  isWriting = true;
+  await confirm();
+  await expect.element(told).toBeVisible();
+  expect(sent).toEqual([]);
+  settle();
+  await dialog.getByRole("checkbox", { name: WORDS.stopOther(name) }).click();
+  await confirm();
+  await expect.poll(() => sent).toEqual([{ include_open_attempt: true }]);
+
+  // Asked anew, it stops nobody unless that is ticked again.
+  await open();
+  await confirm();
+  await expect.element(told).toBeVisible();
+  settle();
+  await confirm();
+  await expect.poll(() => sent).toHaveLength(2);
+  expect(sent[1]).toBeNull();
 });
 
 /** platform/staff-interface/examinations#Slip of a room with hours of its own */

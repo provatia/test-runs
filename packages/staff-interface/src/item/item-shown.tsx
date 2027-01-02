@@ -173,9 +173,7 @@ export function ItemShown({
     item.stimuli = answered.stimuli;
     item.responses = answered.responses as typeof item.responses;
     item.readOnly = true;
-    if (isSolution) {
-      item.status = "solution";
-    }
+    item.status = isSolution ? "solution" : "review";
     host.current?.replaceChildren(item);
     return () => {
       item.remove();

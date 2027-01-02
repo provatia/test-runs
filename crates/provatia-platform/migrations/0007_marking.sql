@@ -9,8 +9,10 @@
 -- there. The version of the item whose declarations its scores follow is
 -- the kernel's to say, since a rescoring replaces it. One a marker has
 -- taken is reserved to them, by kind and identifier, for 30 minutes from
--- reserved_at, and comment_shown is what that marker is told: whether the
--- candidate may read their comment. Those in returned_by have returned it,
+-- reserved_at, comment_shown is what that marker is told: whether the
+-- candidate may read their comment, and shown_ranges the range of each
+-- outcome, by identifier, as they were shown the response last, in which they
+-- give their mark. Those in returned_by have returned it,
 -- by identifier, and are given it again only when no other response of the
 -- item awaits them. One that is settling has its scores, by its marks and
 -- corrections, and the kernel does not hold them yet: from scores_due_at
@@ -38,6 +40,7 @@ CREATE TABLE responses (
     reserved_by_id  uuid,
     reserved_at     timestamptz,
     comment_shown   boolean     NOT NULL DEFAULT false,
+    shown_ranges    jsonb,
     returned_by     uuid[]      NOT NULL DEFAULT '{}',
     scores_due_at   timestamptz,
     scored          boolean     NOT NULL DEFAULT false,
@@ -65,20 +68,21 @@ CREATE INDEX responses_scores_due ON responses (organization_id, scores_due_at)
 CALL provatia_isolate('responses');
 
 GRANT SELECT, INSERT,
-      UPDATE (state, reserved_by, reserved_by_id, reserved_at, comment_shown, returned_by,
-              scores_due_at, scored)
+      UPDATE (state, reserved_by, reserved_by_id, reserved_at, comment_shown, shown_ranges,
+              returned_by, scores_due_at, scored)
     ON responses TO provatia_platform_organization;
 
 -- A mark: a marker's value for each outcome of a response, by identifier,
--- each in the JSON binding of QTI values, with an optional comment, and in
--- comment_shown whether its marker was told that the candidate may read it. A
+-- each in the JSON binding of QTI values, with the range of each in
+-- outcome_ranges, as the version of the item had it that the mark was given
+-- in, with an optional comment, and in comment_shown whether its marker was
+-- told that the candidate may read it. A
 -- marker, a staff member or a platform credential, is named by its kind
 -- and its identifier, as an audit record names its actor, and has one mark
 -- of a response that counts. One that its marker changed stays, with the
--- time another took its place in replaced_at. One whose scores the kernel
--- refused holds why in refusal, and in refused_version the version of the
--- item whose range they lie outside, since another may allow them, until the
--- response is given another mark. Neither counts. One that a third marker was
+-- time another took its place in replaced_at. While the version that scores
+-- the response has other ranges, other_ranges holds them, and the mark waits
+-- for a version that has its own. Neither counts. One that a third marker was
 -- shown, to decide between it and another, is adjudicated, and is changed no
 -- more. The examination is that of the response, for the index.
 CREATE TABLE marks (
@@ -89,16 +93,15 @@ CREATE TABLE marks (
     marked_by       text        NOT NULL CHECK (marked_by IN ('staff_member', 'platform_credential')),
     marked_by_id    uuid        NOT NULL,
     outcome_values  jsonb       NOT NULL,
+    outcome_ranges  jsonb       NOT NULL,
     comment         text        CHECK (char_length(comment) BETWEEN 1 AND 2000),
     comment_shown   boolean     NOT NULL DEFAULT false,
     marked_at       timestamptz NOT NULL,
     replaced_at     timestamptz,
     adjudicated     boolean     NOT NULL DEFAULT false,
-    refusal         text,
-    refused_version integer     CHECK (refused_version > 0),
+    other_ranges    jsonb       CHECK (other_ranges <> outcome_ranges),
     counts          boolean     NOT NULL GENERATED ALWAYS AS
-                                    (replaced_at IS NULL AND refusal IS NULL) STORED,
-    CHECK (refusal IS NOT NULL OR refused_version IS NULL),
+                                    (replaced_at IS NULL AND other_ranges IS NULL) STORED,
     PRIMARY KEY (organization_id, mark_id),
     FOREIGN KEY (organization_id, response_id) REFERENCES responses ON DELETE CASCADE
 );
@@ -112,14 +115,14 @@ CREATE INDEX marks_last ON marks (organization_id, examination_id, marked_by, ma
 
 CALL provatia_isolate('marks');
 
-GRANT SELECT, INSERT, UPDATE (replaced_at, adjudicated, refusal, refused_version) ON marks
+GRANT SELECT, INSERT, UPDATE (replaced_at, adjudicated, other_ranges) ON marks
     TO provatia_platform_organization;
 
 -- A correction: a score that replaces the one that the marks of a settled
 -- response, or an earlier correction, gave an outcome, in the JSON binding of
--- QTI values, with who gave it, named as a marker is, and why. One whose
--- score the kernel refused says why in refusal, as a mark does, and holds a
--- refused_version where the marks were refused with it.
+-- QTI values, with who gave it, named as a marker is, and why. It holds the
+-- range of each outcome of the response in outcome_ranges and other_ranges, as
+-- a mark does, and counts with the marks that it corrects.
 CREATE TABLE corrections (
     organization_id uuid        NOT NULL,
     correction_id   uuid        NOT NULL,
@@ -128,11 +131,10 @@ CREATE TABLE corrections (
     corrected_by_id uuid        NOT NULL,
     outcome         text        NOT NULL,
     value           jsonb       NOT NULL,
+    outcome_ranges  jsonb       NOT NULL,
     reason          text        NOT NULL CHECK (char_length(reason) BETWEEN 1 AND 2000),
     corrected_at    timestamptz NOT NULL,
-    refusal         text,
-    refused_version integer     CHECK (refused_version > 0),
-    CHECK (refusal IS NOT NULL OR refused_version IS NULL),
+    other_ranges    jsonb       CHECK (other_ranges <> outcome_ranges),
     PRIMARY KEY (organization_id, correction_id),
     FOREIGN KEY (organization_id, response_id) REFERENCES responses ON DELETE CASCADE
 );
@@ -141,7 +143,7 @@ CREATE INDEX corrections_response ON corrections (organization_id, response_id);
 
 CALL provatia_isolate('corrections');
 
-GRANT SELECT, INSERT, UPDATE (refusal, refused_version) ON corrections
+GRANT SELECT, INSERT, UPDATE (other_ranges) ON corrections
     TO provatia_platform_organization;
 
 -- A marker whom an administrator chose for an examination, a staff member or

@@ -340,7 +340,7 @@ class ProvatiaSliderInteraction extends FieldInteraction {
     return getComputedStyle(this).direction === "rtl" ? "ltr" : "rtl";
   }
 
-  protected override describedField(): Element | null {
+  protected override describedField(): HTMLElement | null {
     return this.renderRoot.querySelector("input");
   }
 

@@ -111,7 +111,7 @@ A request with `invigilation:write` SHALL suspend every attempt in progress of a
 - **THEN** the 2 attempts of "Lab 2" are suspended and then in progress again, and the 2 of "Lab 3" stay in progress throughout
 
 ### Requirement: Suspension that a wider one took over
-An attempt that was suspended by itself or with its room SHALL stay so as the examination is resumed, and one suspended by itself also as its room is, whether that came before the wider suspension or during it. Where none was suspended so widely, each SHALL be resumed, unless the request asks that they stay. The answer SHALL say how many stay suspended, and the observation of an attempt who suspended it, when, and whether by itself, with its room, or with the examination.
+Of the suspensions of an attempt asked for since it was last resumed, the narrowest SHALL hold it, by itself, with its room, or with the examination, but for that of a room which was resumed since. It SHALL stay suspended as more are resumed. Where none was suspended so widely, each SHALL be resumed, unless the request asks that they stay. The answer SHALL say how many stay suspended, and the observation of an attempt who suspended it, when, and with whom.
 
 #### Scenario: Attempt suspended before the examination was
 - **WHEN** an invigilator suspends one attempt by itself, then the examination of 29, and resumes it, and resumes it once more
@@ -130,34 +130,46 @@ An attempt that was suspended by itself or with its room SHALL stay so as the ex
 - **THEN** the first resumes the other attempt, the second none, and both are told that 1 stays suspended
 
 ### Requirement: Suspension while others are resumed
-An attempt that a request suspends by itself while another request resumes more SHALL be suspended once both are answered. The resumption SHALL leave one that was suspended so before its turn, and count it among those that stay suspended. The suspension SHALL wait for a resumption of the attempt that is under way, for 5 seconds at most, and then be refused with 503 and `temporarily_unavailable`, for it to be asked for again.
+An attempt that a request suspends by itself while another request resumes more SHALL be suspended once both are answered. The resumption SHALL leave it, and count it among those that stay suspended.
 
 #### Scenario: Attempt suspended by itself as the examination is resumed
 - **WHEN** the kernel has yet to resume an attempt as an invigilator suspends it by itself
-- **THEN** it is resumed, and then suspended by itself, and the invigilator is answered once it is
-
-#### Scenario: Resumption that takes longer than a suspension waits
-- **WHEN** the kernel takes longer than 5 seconds to resume an attempt that an invigilator suspends by itself meanwhile
-- **THEN** the suspension is refused with 503 and `temporarily_unavailable`, and holds the attempt once it is asked for again after the resumption
+- **THEN** the invigilator is answered before the resumption is, which says that 1 stays suspended, and the attempt is suspended by itself
 
 #### Scenario: Attempt suspended by itself before its turn to be resumed
 - **WHEN** a resumption of an examination of 16 attempts waits for the kernel's answer on one of the first, and an invigilator suspends the last by itself
 - **THEN** 15 are resumed, and the answer says that 1 stays suspended
 
 ### Requirement: Two requests over many at once
-Of two requests that suspend or resume the attempts of an examination, or of a room, the one asked for later SHALL decide over each attempt that both reach, in whichever order. A resumption SHALL leave suspended, and count so, each that a later suspension holds, and a suspension SHALL leave each that a later resumption resumes. An attempt suspended again SHALL be named with whoever asked last. Neither request SHALL wait for the other but at an attempt that the kernel has yet to answer for.
+Of two requests that suspend or resume the attempts of an examination, or of a room, the later one SHALL decide over each attempt that both reach, whichever the kernel has first (`specs/kernel/attempts` "Order of suspensions and resumptions"). A resumption SHALL leave suspended, and count so, each that a later suspension holds, and a suspension SHALL leave each that a later resumption resumes. An attempt suspended again SHALL be named with whoever asked last. Neither SHALL wait for the other.
+
+#### Scenario: Suspensions and resumptions in every order of arrival
+- **WHEN** staff ask for two or three suspensions and resumptions of an attempt, each by itself, with its room, with the examination, or by its name, one after the other, and the kernel has them in any order
+- **THEN** the attempt stands as the last asked, but that one suspended by itself or with its room stays so through a wider suspension and its resumption
+
+#### Scenario: Attempt suspended by itself by a request that is lost
+- **WHEN** an attempt is suspended by itself and then with the examination, the request to the kernel for one of them is lost, or its answer, and everyone is resumed but whoever was suspended with fewer
+- **THEN** once the queue has settled the request, the attempt is suspended by itself, unless the kernel never had that suspension
 
 #### Scenario: Fire alarm while everyone is resumed
-- **WHEN** an examination of 3 attempts is suspended, the kernel has yet to resume one of them in a resumption of the examination, and another administrator suspends the examination
+- **WHEN** an examination of 3 attempts is suspended, a resumption of it has begun and has not reached an attempt, and another administrator suspends the examination
 - **THEN** all 3 are suspended once both are answered, each by the second administrator and with the examination, and the resumption says that 3 stay suspended
 
 #### Scenario: Everyone resumed while they are suspended
 - **WHEN** an examination of 12 attempts is suspended, and is resumed while the kernel has yet to suspend one of the first and nobody has asked for the last
 - **THEN** all 12 are in progress once both are answered, and neither answer names an attempt that could not be changed
 
+#### Scenario: Everyone resumed as their suspension begins
+- **WHEN** an attempt is suspended by itself, and the examination is suspended and resumed at once, the suspension beginning first
+- **THEN** the attempt stays suspended by itself, and the resumption says that 1 stays so
+
 #### Scenario: Everyone suspended once more, and then resumed
-- **WHEN** a suspended examination is suspended again, and is resumed while the kernel has yet to answer the second suspension of an attempt
-- **THEN** the kernel is asked to resume the attempt once it has answered, and the attempt is in progress
+- **WHEN** a suspended examination is suspended again, and is resumed while the kernel has yet to have the second suspension of an attempt
+- **THEN** the attempt is in progress, also once the kernel has it, and neither answer names an attempt that could not be changed
+
+#### Scenario: Everyone resumed twice, and then suspended
+- **WHEN** a suspended examination of 12 attempts is resumed twice and then suspended, while the kernel has yet to have the first resumption of one of them
+- **THEN** all 12 are suspended, also once the kernel has it
 
 #### Scenario: Room suspended while it is resumed
 - **WHEN** the kernel has yet to resume one of 3 attempts in a resumption of the room "Lab 2", and the room is suspended
@@ -170,6 +182,21 @@ Of two requests that suspend or resume the attempts of an examination, or of a r
 #### Scenario: Everyone suspended while a room is resumed
 - **WHEN** the kernel has yet to resume one of 3 attempts in a resumption of the room "Lab 2", and the examination is suspended, and resumed once both are answered
 - **THEN** all 3 are suspended with the examination, and then in progress
+
+### Requirement: Resumption of those named
+A resumption of an examination MAY name up to 1,000 of its entries. It SHALL then resume the attempt of each, whoever it was suspended with, and no other, and leave the examination suspended where it was so as a whole. A suspension asked for after it SHALL hold each attempt of an entry that it names, also one that it has yet to reach, and one asked for before it SHALL hold none of them again.
+
+#### Scenario: Resumption of those named
+- **WHEN** one of four attempts is suspended by itself, and then the examination, and an administrator resumes that one and another by their names
+- **THEN** these two are in progress, the other two stay suspended, and nobody starts until the examination is resumed
+
+#### Scenario: Everyone suspended while those named are resumed
+- **WHEN** 9 attempts are each suspended by itself, a resumption names them, and the examination is suspended while the kernel has yet to resume the first 8 and nobody has asked for the last
+- **THEN** all 9 are suspended, and the resumption says that 9 stay so
+
+#### Scenario: Those named resumed while everyone is suspended
+- **WHEN** an examination of 9 attempts is suspended, and a resumption names the first and the last while the kernel has yet to suspend the first 8 and nobody has asked for the last
+- **THEN** these two are in progress, and the other 7 suspended
 
 ### Requirement: Examination suspended until it is resumed
 An examination whose every attempt a request suspended, bound to no room, SHALL stay suspended until one resumes every attempt, also once each was resumed by itself or with its room, and SHALL start no attempt until then (`specs/platform/admission` "Start refused"). The counts of its observation SHALL say so, and the audit trail SHALL hold who suspended and who resumed it, also while nobody writes.
@@ -210,7 +237,7 @@ While an examination is suspended as a whole, its admission, and that of each of
 - **THEN** it is `published` at 11:00 on the next day, and `closed` by 12:02
 
 ### Requirement: Attempt started in a suspension
-An attempt whose start the kernel makes while every attempt of its examination is suspended SHALL be suspended with them, and its candidate SHALL receive no candidate session token until the kernel has suspended it. Where the kernel cannot be reached, the assessment platform SHALL ask for the suspension again, as background work and at the candidate's next request, until the examination is resumed.
+An attempt whose start the kernel makes while every attempt of its examination is suspended SHALL be suspended with them, and its candidate SHALL receive no candidate session token until the kernel has suspended it. Where the kernel cannot be reached, the assessment platform SHALL ask for the suspension again, as background work and at the candidate's next request, until the examination is resumed. What staff ask for since SHALL hold over it.
 
 #### Scenario: Kernel lost after a start in a suspension
 - **WHEN** an invigilator suspends an examination while the kernel starts a candidate's attempt, the kernel accepts no connection when it is asked to suspend that attempt, and the candidate presses Start again once it does
@@ -219,6 +246,10 @@ An attempt whose start the kernel makes while every attempt of its examination i
 #### Scenario: Resumed before the suspension reached the kernel
 - **WHEN** the examination is resumed before the kernel is reachable again, and the candidate presses Start again
 - **THEN** the attempt is in progress
+
+#### Scenario: Attempt suspended by staff after the suspension it started in
+- **WHEN** the examination is resumed, and the attempt then suspended by itself, with its room, or with the examination, before the suspension that its start brought is answered
+- **THEN** it stays suspended so, also once that is answered
 
 ### Requirement: Examination resumed beside a break
 A resumption of an examination, or of a room, SHALL leave an attempt that is on its candidate's break as it is, and SHALL give back a break that a suspension took over, whether of the examination, a room, or the entry, as `specs/kernel/breaks` "Break given back after a suspension" states. Its answer SHALL count these attempts among those changed, and say how many they are.
@@ -230,6 +261,10 @@ A resumption of an examination, or of a room, SHALL leave an attempt that is on 
 #### Scenario: Fire alarm during a break
 - **WHEN** an invigilator suspends an examination while one candidate is on a break, and resumes it 15 minutes later
 - **THEN** that candidate could not return in between, and is on their break again as the others go on, with the time of breaks they had left as the alarm came, and with all the time of the test they had when the break started
+
+#### Scenario: Break of one of those named
+- **WHEN** an invigilator suspends two attempts, each by itself, one of them on its candidate's break, and resumes both by one request that names them
+- **THEN** that candidate is on the break again, the other attempt is in progress, and the answer says that 2 were changed and that 1 of them is on a break
 
 ### Requirement: Break ended or held by an invigilator
 A request with `invigilation:write` SHALL end the break of one entry by resuming its attempt, or hold the candidate by suspending it, until an invigilator resumes it. The resumption of one entry SHALL end a break that a suspension took over, and the observation of the entry SHALL say before that there is one.
@@ -280,7 +315,7 @@ A request with `invigilation:write` SHALL terminate the open attempt of an entry
 - **THEN** the attempt is completed, its result holds the 12 responses, and the entry is `completed`
 
 ### Requirement: Reason of a termination
-A termination SHALL state a reason of 1 to 500 characters, which may have several lines, and one without it SHALL be refused with 422. The report of the examination and the record of the entry SHALL give the reason, without the line breaks at its ends.
+A termination SHALL state a reason of 1 to 500 characters, which may have several lines, and one without it SHALL be refused with 422. The report of the examination, the record of the entry, and the result of the attempt SHALL give the reason, without the line breaks at its ends.
 
 #### Scenario: Candidate asks why their attempt was ended
 - **WHEN** an invigilator terminates an attempt with the reason "A second telephone on the desk" and a line break behind it, and the candidate later asks why
@@ -318,7 +353,7 @@ The assessment platform SHALL lift the termination of an entry's attempt at a re
 - **THEN** the second attempt is returned as terminated and the first is not, and the access code is refused with `attempt_terminated`
 
 ### Requirement: Record of a lifting
-The record of the entry and the report of the examination SHALL give the lifting of a termination, with its reason, its time, and who lifted it, and SHALL still give the termination with its own. No event and no audit record SHALL hold the reason.
+The record of the entry, the report of the examination, and the result of the attempt SHALL give the lifting of a termination, with its reason, its time, and who lifted it, and SHALL still give the termination with its own. No event and no audit record SHALL hold the reason.
 
 #### Scenario: Who lifted a termination, and why
 - **WHEN** an administrator lifts a termination, and later reads the report of the examination, the record of the entry, and the copy of what is held about the candidate

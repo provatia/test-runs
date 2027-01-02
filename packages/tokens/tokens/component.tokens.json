@@ -41,6 +41,16 @@
         }
       }
     },
+    "bar": {
+      "$type": "dimension",
+      "past-edge": {
+        "$description": "How much of the bar below the question lies past the edge of what scrolls it: nothing, which the player replaces, where the bar would leave the question too little room, with the height of the moves under its notices.",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
     "highlight": {
       "$type": "dimension",
       "inset": {
@@ -72,6 +82,23 @@
         "$description": "Its magnification: 1, which the item renderer replaces with the zoom amount the candidate's PNP document gives non-text content while magnification is on.",
         "$type": "number",
         "$value": 1
+      }
+    },
+    "picture": {
+      "$type": "dimension",
+      "min-inline-size": {
+        "$description": "The least width of a picture in a cell of a table, or in a choice to put in order. Two such cells have room beside each other on a phone.",
+        "$value": {
+          "value": 140,
+          "unit": "px"
+        }
+      },
+      "room": {
+        "$description": "The width that a choice to put in order needs for its picture to be read: none, which the order interaction replaces where the choice has one.",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
       }
     },
     "portrait": {

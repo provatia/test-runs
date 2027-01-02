@@ -128,7 +128,7 @@ test("a candidate of TOEFL iBT checks their microphone, takes Reading and Listen
   // recording is saved.
   // platform/candidate-interface#Recording interaction
   await runs.run("spoken answer recorded", async () => {
-    await expect(ani.getByText("Your answer is recorded.")).toBeVisible({
+    await expect(ani.getByText("The answer is recorded.")).toBeVisible({
       timeout: 30_000,
     });
     await expectSaved(ani);

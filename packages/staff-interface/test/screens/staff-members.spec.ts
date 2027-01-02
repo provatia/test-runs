@@ -197,7 +197,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await enter(
         listEntry.enter,
         ...rows,
-        `${uniqueName()},${uniqueEmailAddress()},invigilator,,Lab 9`,
+        `${uniqueName()},${uniqueEmailAddress()},${strings.roleNames.invigilator},,Lab 9`,
       );
       await expect(heading).toHaveText(listEntry.toCorrect(1));
       await expect(

@@ -17,7 +17,8 @@ import { changedAt } from "../../api/refusal.tsx";
 import { Button, Popover } from "../../components/index.ts";
 import { needRules } from "../../forms/access-needs/needs.ts";
 import { Restorable, useSentDraft } from "../../forms/drafts.tsx";
-import { useStrings } from "../../locales/localization.tsx";
+import { sentenceCase } from "../../language/sentence-case.ts";
+import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   accessNeedsStrings,
   examinationsStrings,
@@ -26,7 +27,7 @@ import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { Link, useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
 import { EarlierEnd } from "./closing.tsx";
-import { type Offered, useOffered } from "./offered.ts";
+import { madeOf, type Offered, useOffered } from "./offered.ts";
 import { printedQuery } from "./rooms/printed-before.tsx";
 import { SavedForm } from "./saved-form.tsx";
 import { TestChoice } from "./sentence.tsx";
@@ -59,6 +60,7 @@ function DraftOffer({
   readonly onChoose: (test: Test) => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
+  const language = useLanguage();
   const { test_title: title = "" } = examination;
   const { settings } = fields;
   return (
@@ -69,6 +71,11 @@ function DraftOffer({
           <Popover label={offered.test?.title ?? title}>
             <TestChoice onChoose={onChoose} />
           </Popover>
+          {offered.test === undefined ? null : (
+            <p className="provatia-field-description">
+              {sentenceCase(madeOf(offered.test, words, language), language)}
+            </p>
+          )}
         </div>
       </div>
       <LostWithTest before={settingsOf(examination)} test={settings.test} />

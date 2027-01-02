@@ -841,6 +841,7 @@ async fn ranked_with_cut() -> Published {
 /// platform/ranks#Cut read by staff
 /// platform/results#Export with a cut
 /// platform/ranks#Entry below a threshold
+/// platform/ranks#Cut read below a threshold
 #[tokio::test]
 async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_rank() {
     let published = ranked_with_cut().await;
@@ -868,6 +869,9 @@ async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_r
         reading["cut_label"],
         cut_rank(2.0, "LULUS_PG")["cut"]["label"]
     );
+    let (_, token) = published.entered(published.codes[1].0).await;
+    let outside = read_results(&published, &token).await;
+    assert_eq!(outside["rank"]["cut"]["eligible"], false, "{outside}");
 
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
@@ -884,7 +888,9 @@ async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_r
     };
     assert_eq!(
         [cut_of(0), cut_of(1), cut_of(2)],
-        [true, false, true].map(|within| Some(json!({ "within": within, "entries_within": 2 })))
+        [true, false, true].map(|within| Some(
+            json!({ "within": within, "entries_within": 2, "eligible": within })
+        ))
     );
 
     let exported = published
@@ -945,7 +951,7 @@ async fn a_withdrawn_entry_is_left_out_of_the_rank_and_the_cut_until_it_is_reins
     let mut ranks = exported.columns(["rank", "within_cut"]);
     ranks.sort_unstable();
     assert_eq!(ranks, [["", ""], ["1", "true"], ["2", "false"]]);
-    let cut = |within: bool, entries_within: u32| json!({ "within": within, "entries_within": entries_within });
+    let cut = |within: bool, entries_within: u32| json!({ "within": within, "entries_within": entries_within, "eligible": within });
     assert_eq!(
         standing().await,
         [

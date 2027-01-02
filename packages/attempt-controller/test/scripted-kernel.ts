@@ -188,6 +188,7 @@ interface ReceivedSave extends ReceivedChange {
 interface ReceivedUpload extends ReceivedChange {
   readonly response: ResponseId;
   readonly name: string | null;
+  readonly state: string | null;
   /** The media type the request declares. */
   readonly type: string | null;
   readonly file: Blob;
@@ -1241,6 +1242,7 @@ export class ScriptedKernel {
       revision: Number(query.get("revision")),
       response: query.get("response") as ResponseId,
       name: query.get("name"),
+      state: query.get("state"),
       type: new Headers(init.headers).get("Content-Type"),
       file: init.body,
     };

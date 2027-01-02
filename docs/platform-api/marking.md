@@ -91,7 +91,7 @@ cmp /tmp/provatia-spoken.wav $spoken_package/media/recording-14.wav
 { "identifier": "ORAL_FLUENCY", "minimum": 0.0, "maximum": 5.0 }
 ```
 
-One mark holds a value for each outcome. The item's rubric for scorers says what else a mark must keep to, and whether an outcome of 0 leaves the others uncounted, as `CONTENT` does here: the test holds that rule itself, and the mark keeps every value:
+One mark holds a value for each outcome. The item's rubric for scorers says what else a mark must keep to, and whether an outcome of 0 leaves the others uncounted, as `CONTENT` does here: the test holds that rule itself, and the mark keeps every value. It counts while the outcomes have the ranges that the response was shown with. Where a rescoring gives one of them another, such as 0 to 10, the event `response.reopened` says that the response awaits a mark again, and its marker, who takes it as any other, is shown the `earlier_mark`:
 
 ```sh
 program "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \

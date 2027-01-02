@@ -398,16 +398,16 @@ async fn a_candidates_requests_send_as_many_statements_for_a_hundred_entries_as_
     assert_eq!(
         counts,
         [
-            ("first access code", 19, 2),
-            ("access code", 18, 0),
+            ("first access code", 20, 2),
+            ("access code", 19, 0),
             ("entry", 7, 0),
             ("entry after a wait", 15, 0),
-            ("start", 23, 1),
+            ("start", 24, 1),
             ("entry with its attempt", 7, 0),
             ("session token", 10, 2),
             ("end page", 8, 0),
             ("result to choose", 8, 1),
-            ("choice", 27, 3),
+            ("choice", 28, 3),
             ("results", 9, 1),
             ("review", 8, 1),
             ("report's document", 5, 0),
@@ -1680,8 +1680,8 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
     assert_eq!(
         counts,
         [
-            ("tests", 14, 2),
-            ("test", 11, 1),
+            ("tests", 15, 2),
+            ("test", 12, 1),
             ("content", 7, 1),
             ("content object", 7, 1),
             ("version", 7, 1),
@@ -1694,7 +1694,7 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("examination", 20, 0),
             ("entry record", 21, 1),
             ("annulment", 8, 1),
-            ("close", 37, 4),
+            ("close", 38, 4),
         ],
         "{sent:#?}"
     );
@@ -1704,8 +1704,9 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
 /// then changes their mark, and an administrator who corrects its score. Each
 /// request asks the kernel for the result and the delivery, since a rescoring
 /// may have changed the range of the score, and one that gives the score for the
-/// result again. The follower of the kernel's events, which reads the result too,
-/// is held back.
+/// result again. A marker who takes the response is noted the range that they
+/// are shown, and a mark has the others count by the range in place. The
+/// follower of the kernel's events, which reads the result too, is held back.
 #[tokio::test]
 async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     let mut members = open_window();
@@ -1763,12 +1764,12 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     assert_eq!(
         counts,
         [
-            ("take", 24, 3),
-            ("first mark", 25, 2),
-            ("take by the second", 24, 3),
-            ("second mark", 43, 4),
-            ("change of a mark", 51, 4),
-            ("correction", 46, 4),
+            ("take", 27, 3),
+            ("first mark", 29, 2),
+            ("take by the second", 27, 3),
+            ("second mark", 48, 4),
+            ("change of a mark", 53, 4),
+            ("correction", 47, 4),
         ],
         "{sent:#?}"
     );

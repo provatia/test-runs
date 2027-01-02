@@ -58,24 +58,35 @@ export function keepPlace(media: HTMLMediaElement): () => void {
 }
 
 /**
- * Settles once the browser has answered for the microphone of each recording
- * interaction of the question that `element`, media of its content or of its
- * stimulus, stands at; `undefined` where it has none. A phone lays its own
- * question over the page, and a recording that is heard once would play under
- * it.
+ * The recording interactions of the question that `element`, media of its
+ * content or of its stimulus, stands at, which record once it has been heard.
+ */
+export function recordingsAfter(
+  element: Element,
+): readonly HTMLElementTagNameMap["provatia-recording-interaction"][] {
+  const root = element.getRootNode() as Document | ShadowRoot;
+  const item = root instanceof ShadowRoot ? root.host.getRootNode() : root;
+  return [
+    ...((item as ParentNode)
+      .querySelector('[part="body"]')
+      ?.shadowRoot?.querySelectorAll("provatia-recording-interaction") ?? []),
+  ];
+}
+
+/**
+ * Settles once the browser has answered for the microphone of each of
+ * {@link recordingsAfter} `element`; `undefined` where there is none. A phone
+ * lays its own question over the page, and a recording that is heard once would
+ * play under it.
  */
 export function microphoneAnswered(
   element: Element,
 ): Promise<unknown> | undefined {
-  const root = element.getRootNode() as Document | ShadowRoot;
-  const item = root instanceof ShadowRoot ? root.host.getRootNode() : root;
-  const recordings = (item as ParentNode)
-    .querySelector('[part="body"]')
-    ?.shadowRoot?.querySelectorAll("provatia-recording-interaction");
-  return recordings === undefined || recordings.length === 0
+  const recordings = recordingsAfter(element);
+  return recordings.length === 0
     ? undefined
     : Promise.all(
-        Array.from(recordings, async (recording) => {
+        recordings.map(async (recording) => {
           await customElements.whenDefined(recording.localName);
           await recording.answered;
         }),

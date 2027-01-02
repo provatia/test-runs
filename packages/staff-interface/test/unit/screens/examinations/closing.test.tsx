@@ -23,6 +23,7 @@ import {
   EMPTY_ROOM,
   pausedSince,
   roomWith,
+  testOrNothing,
 } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
@@ -133,7 +134,7 @@ test("a draft that a colleague publishes and closes while its deletion is asked 
   let state: ExaminationInFull["state"] = "draft";
   answerRequests((path, _, headers) => {
     if (path !== "/v1/examinations/exm_1") {
-      return { data: [] };
+      return testOrNothing(path);
     }
     const tag = JSON.stringify(state);
     const read = headers.get("if-match") ?? tag;
@@ -176,7 +177,7 @@ test("a draft in which candidates are entered while its deletion is asked about 
     }
     return path === "/v1/examinations/exm_1"
       ? Response.json({ ...DRAFT, entries }, { headers: { ETag: '"1"' } })
-      : { data: [] };
+      : testOrNothing(path);
   });
   const { host } = showScreen(
     <ExaminationScreen

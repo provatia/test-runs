@@ -10,8 +10,7 @@ use std::collections::BTreeMap;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
     AttemptId, AttemptState, DeliveryId, DeliveryState, Event, EventActor, EventPosition,
-    EventResource, EventState, EventType, RequestError, ResultQuery, ResultStatus, Silence,
-    TrailEntry,
+    EventResource, EventState, EventType, RequestError, ResultQuery, Silence, TrailEntry,
 };
 use provatia_service::log;
 use serde_json::json;
@@ -93,9 +92,9 @@ pub(super) async fn read_again(
                     state.clone(),
                 )
             });
-            let finalization = (result.status == ResultStatus::Final)
-                .then(|| event(&EventType::ResultFinalized, attempt.as_str(), state));
-            Ok(completion.into_iter().chain(finalization).collect())
+            // Also of one that is not final, which a rescoring may have revised.
+            let revision = event(&EventType::ResultRevised, attempt.as_str(), state);
+            Ok(completion.into_iter().chain([revision]).collect())
         })
         .buffered(REQUESTS_AT_ONCE)
         .try_collect()

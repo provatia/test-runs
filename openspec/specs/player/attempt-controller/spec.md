@@ -226,6 +226,10 @@ The attempt controller SHALL take the state of a portable custom interaction wit
 - **WHEN** a host gives a portable custom interaction's state without a response, while the response given before it is not yet acknowledged
 - **THEN** the kernel receives the state with that response; without one before it, it receives the state alone
 
+#### Scenario: State with a file
+- **WHEN** a host gives a file as a response, with the state of its interaction
+- **THEN** the kernel receives both in one request
+
 #### Scenario: State without a response is no response held
 - **WHEN** a host gives a portable custom interaction's state without a response, and none was given before it
 - **THEN** the attempt controller exposes no response as held or saved, before the kernel has acknowledged the state and after

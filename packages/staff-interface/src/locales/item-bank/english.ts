@@ -94,6 +94,8 @@ export const ENGLISH = {
       stillWriting: (count: number) =>
         `${count === 1 ? "1 is" : `${shown(count)} are`} still writing, and will have them once done.`,
       keepsQuestion: "Nothing of the question changes, only its points.",
+      comparesCandidates:
+        "What compares candidates with one another, such as a rank or a standardised score, is computed again: whoever had this question right can fall, and whoever had it wrong can rise.",
       leavesEngineScore:
         "A score that a CAT engine computed, such as an ability, stays as it was. The results then show whose, and what to do.",
       reason: "Reason",

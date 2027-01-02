@@ -17,7 +17,7 @@ use axum::extract::{Path, State};
 use provatia_api::{fingerprint, member};
 use provatia_qti::Identifier;
 use provatia_qti_runtime::TestInputError;
-use serde_json::json;
+use serde_json::{Value, json};
 use utoipa::ToSchema;
 
 use super::observation::{self, Attempt};
@@ -30,6 +30,7 @@ use crate::attempts::status::PositionChange;
 use crate::attempts::trail::SuspensionReason;
 use crate::attempts::{AttemptState, not_found};
 use crate::content::cache::ContentCache;
+use crate::database::Transaction;
 use crate::id::AttemptId;
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -38,6 +39,10 @@ use crate::timestamps::timestamp;
 /// The limit on the seconds one request grants a timed unit: a day, a
 /// chosen value; a longer extension takes several grants, which add up.
 const MAX_GRANT_SECONDS: i32 = 86_400;
+
+/// The highest `order` of a request: the greatest integer that every reader
+/// of JSON keeps exactly (RFC 8259, section 6, "Numbers").
+const MAX_ORDER: i64 = (1 << 53) - 1;
 
 /// A request to suspend an attempt; a request without a body gives no
 /// reason.
@@ -49,6 +54,19 @@ struct SuspendAttempt {
     /// candidate the client refused as from outside Safe Exam Browser.
     #[schema(required = false, nullable = false)]
     reason: Option<ClientSuspensionReason>,
+    /// The place of the request among the suspensions and the resumptions of
+    /// the attempt that the client asks for, so that the last one asked for
+    /// decides, whichever arrives last: once one with a higher `order` was
+    /// taken, this one acts on nothing and is refused with `stale_order`. One
+    /// that is refused since the attempt stands so already counts as taken.
+    /// Requests without it are carried out as they arrive.
+    #[schema(
+        required = false,
+        nullable = false,
+        minimum = 1,
+        maximum = 9_007_199_254_740_991_i64
+    )]
+    order: Option<i64>,
 }
 
 provatia_api::named_values! {
@@ -75,10 +93,14 @@ impl From<ClientSuspensionReason> for SuspensionReason {
 impl SuspendAttempt {
     fn read(body: Result<Option<Members>, ApiError>) -> Result<Self, ApiError> {
         let Some(mut members) = body? else {
-            return Ok(Self { reason: None });
+            return Ok(Self {
+                reason: None,
+                order: None,
+            });
         };
         let reason = members.optional("reason", member::enumerated::<ClientSuspensionReason>);
-        members.finish(Some(Self { reason }))
+        let order = members.optional("order", order);
+        members.finish(Some(Self { reason, order }))
     }
 }
 
@@ -91,18 +113,41 @@ struct ResumeAttempt {
     /// refused. `false` when omitted.
     #[schema(value_type = bool, required = false)]
     keeps_break: bool,
+    /// The place of the request among the suspensions and the resumptions of
+    /// the attempt that the client asks for, so that the last one asked for
+    /// decides, whichever arrives last: once one with a higher `order` was
+    /// taken, this one acts on nothing and is refused with `stale_order`. One
+    /// that is refused since the attempt stands so already counts as taken.
+    /// Requests without it are carried out as they arrive.
+    #[schema(
+        required = false,
+        nullable = false,
+        minimum = 1,
+        maximum = 9_007_199_254_740_991_i64
+    )]
+    order: Option<i64>,
 }
 
 impl ResumeAttempt {
     fn read(body: Result<Option<Members>, ApiError>) -> Result<Self, ApiError> {
         let Some(mut members) = body? else {
-            return Ok(Self { keeps_break: false });
+            return Ok(Self {
+                keeps_break: false,
+                order: None,
+            });
         };
         let keeps_break = members.optional("keeps_break", member::boolean);
+        let order = members.optional("order", order);
         members.finish(Some(Self {
             keeps_break: keeps_break.unwrap_or_default(),
+            order,
         }))
     }
+}
+
+/// The `order` of a request that `value` holds.
+fn order(value: &Value) -> Result<i64, String> {
+    member::integer_within(value, 1..=MAX_ORDER)
 }
 
 #[utoipa::path(
@@ -123,7 +168,7 @@ impl ResumeAttempt {
     request_body(content = Option<SuspendAttempt>, content_type = "application/json"),
     responses(
         (status = 200, description = "The attempt, suspended, or as it stands for a repeated request", body = Attempt),
-        (status = 409, description = "The attempt is suspended already, but for a break of its candidate, or completed: `attempt_suspended`, `attempt_not_in_progress`"),
+        (status = 409, description = "The attempt is suspended already, but for a break of its candidate, or completed, or a request with a higher `order` was taken before: `attempt_suspended`, `attempt_not_in_progress`, `stale_order`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),
@@ -137,7 +182,7 @@ pub(crate) async fn suspend(
 ) -> Result<Json<Attempt>, ApiError> {
     credential.require(Scope::AttemptsWrite)?;
     let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
-    let SuspendAttempt { reason } = SuspendAttempt::read(body)?;
+    let SuspendAttempt { reason, order } = SuspendAttempt::read(body)?;
     let intervention = Intervention {
         operation: "suspend attempt",
         request: reason
@@ -145,6 +190,7 @@ pub(crate) async fn suspend(
             .into_iter()
             .collect(),
         restore: Restore::Current,
+        order,
     };
     intervention
         .apply((&credential, &cache), idempotency_key, id, |attempt| {
@@ -175,7 +221,7 @@ pub(crate) async fn suspend(
     request_body(content = Option<ResumeAttempt>, content_type = "application/json"),
     responses(
         (status = 200, description = "The attempt, in progress, on the break it keeps, or as it stands for a repeated request", body = Attempt),
-        (status = 409, description = "The attempt is in progress, or on a break that the request keeps, or completed: `attempt_not_suspended`, `attempt_not_in_progress`"),
+        (status = 409, description = "The attempt is in progress, or on a break that the request keeps, or completed, or a request with a higher `order` was taken before: `attempt_not_suspended`, `attempt_not_in_progress`, `stale_order`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),
@@ -189,7 +235,7 @@ pub(crate) async fn resume(
 ) -> Result<Json<Attempt>, ApiError> {
     credential.require(Scope::AttemptsWrite)?;
     let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
-    let ResumeAttempt { keeps_break } = ResumeAttempt::read(body)?;
+    let ResumeAttempt { keeps_break, order } = ResumeAttempt::read(body)?;
     let intervention = Intervention {
         operation: "resume attempt",
         request: keeps_break
@@ -197,6 +243,7 @@ pub(crate) async fn resume(
             .into_iter()
             .collect(),
         restore: Restore::Resumed,
+        order,
     };
     intervention
         .apply((&credential, &cache), idempotency_key, id, |attempt| {
@@ -295,6 +342,7 @@ pub(crate) async fn grant_time(
             request.seconds.to_be_bytes().to_vec(),
         ],
         restore: Restore::Granted(&request.unit),
+        order: None,
     };
     intervention
         .apply((&credential, &cache), idempotency_key, id, |attempt| {
@@ -383,6 +431,7 @@ pub(crate) async fn terminate(
         operation: "terminate attempt",
         request: Vec::new(),
         restore: Restore::Ending,
+        order: None,
     };
     intervention
         .apply((&credential, &cache), idempotency_key, id, |attempt| {
@@ -402,13 +451,17 @@ struct Intervention<'a> {
     request: Vec<Vec<u8>>,
     /// The items the intervention restores.
     restore: Restore<'a>,
+    /// Its place among those its client asks for, if stated.
+    order: Option<i64>,
 }
 
 impl Intervention<'_> {
     /// Applies `change`, by `credential`, whose scope the handler checked,
     /// to the attempt `id`, restored as of the kernel's time, unless the
     /// idempotency key repeats the request; writes its effect; and returns
-    /// the attempt as it then stands.
+    /// the attempt as it then stands. A `change` refused counts as taken all
+    /// the same, where the request states its order: one asked for before it
+    /// would otherwise undo what the attempt is.
     async fn apply<'r>(
         self,
         (credential, cache): (&Credential, &Arc<ContentCache>),
@@ -420,8 +473,10 @@ impl Intervention<'_> {
         let (mut transaction, mut attempt) =
             AttemptSession::begin(&credential.database, cache, (tenant, id), self.restore).await?;
         let written = id.to_string();
+        let order = self.order.map(i64::to_be_bytes);
         let parts: Vec<&[u8]> = std::iter::once(written.as_bytes())
             .chain(self.request.iter().map(Vec::as_slice))
+            .chain(order.iter().map(<[u8; 8]>::as_slice))
             .collect();
         let claim = idempotency_key
             .claim(
@@ -432,8 +487,26 @@ impl Intervention<'_> {
             )
             .await?;
         if let Claim::New = claim {
+            let order = self.order.unwrap_or(attempt.record.order_taken);
+            if order < attempt.record.order_taken {
+                return Err(ApiError::new(
+                    Code::StaleOrder,
+                    "a suspension or a resumption with a higher order was taken before",
+                ));
+            }
+            attempt.record.order_taken = order;
             let before = attempt.before_change();
-            let effect = change(&mut attempt)?;
+            let effect = match change(&mut attempt) {
+                Ok(effect) => effect,
+                Err(refusal) => {
+                    if self.order.is_some() {
+                        idempotency_key.release(&mut transaction).await?;
+                        update_order_taken(&mut transaction, id, order).await?;
+                        transaction.commit().await?;
+                    }
+                    return Err(refusal);
+                }
+            };
             effects::write(
                 &mut transaction,
                 (credential.actor(), idempotency_key.as_str()),
@@ -449,4 +522,19 @@ impl Intervention<'_> {
         transaction.commit().await?;
         Ok(Json(attempt))
     }
+}
+
+/// Counts a request with the order `order`, which changes nothing in the
+/// attempt `id`, as taken.
+async fn update_order_taken(
+    transaction: &mut Transaction,
+    id: AttemptId,
+    order: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE attempts SET order_taken = $2 WHERE attempt_id = $1")
+        .bind(id)
+        .bind(order)
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
 }

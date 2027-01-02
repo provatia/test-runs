@@ -135,7 +135,7 @@ test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the fi
       budi.locator('provatia-recording-interaction [role="timer"]'),
     ).toContainText("2:58");
     await budi.getByRole("button", { name: "Stop recording" }).click();
-    await expect(budi.getByText("Your answer is recorded.")).toBeVisible();
+    await expect(budi.getByText("The answer is recorded.")).toBeVisible();
     await budi.getByRole("button", { name: "Play your recording" }).click();
     await expect(
       budi.getByRole("button", { name: "Stop playing" }),

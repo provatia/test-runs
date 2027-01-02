@@ -91,6 +91,10 @@ A client's resumption MAY say that the break goes on. It SHALL then give back a 
 - **WHEN** the candidate does not return from a break given back with 480 seconds left
 - **THEN** the attempt is in progress 480 seconds later, and its time runs from then on
 
+#### Scenario: Break taken over and given back out of order
+- **WHEN** a client asks for a suspension of an attempt on a break with the order 1, for a resumption that keeps the break with 2, and for a suspension with 4, and the kernel has the resumption before the first suspension, and the last before a resumption with the order 3
+- **THEN** the first suspension and the last resumption are refused with `stale_order`, and the candidate is on the break, and then suspended by the client
+
 #### Scenario: End of the delivery while a client holds a break
 - **WHEN** a client suspends an attempt on a break, and the delivery ends before it resumes the attempt
 - **THEN** the attempt is completed at that end

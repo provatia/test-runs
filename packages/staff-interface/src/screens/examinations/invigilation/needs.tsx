@@ -13,6 +13,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -210,6 +211,9 @@ const Need = memo(function Need({
   );
 });
 
+/** How long what is said of the list stays to be read: it is soon untrue. */
+const SAID_MILLISECONDS = 10_000;
+
 /**
  * What a screen reader says of the list as it comes, `children`, and says
  * again where the same comes again, as another `number`.
@@ -221,9 +225,14 @@ function Announced({
   readonly number: number;
   readonly children: string;
 }): ReactNode {
+  const [past, setPast] = useState<number>();
+  useEffect(() => {
+    const timer = setTimeout(() => setPast(number), SAID_MILLISECONDS);
+    return () => clearTimeout(timer);
+  }, [number]);
   return (
     <p role="status" className="provatia-visually-hidden">
-      <span key={number}>{children}</span>
+      <span key={number}>{past === number ? null : children}</span>
     </p>
   );
 }

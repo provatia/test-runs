@@ -4,7 +4,13 @@ import { css, html, nothing, type PropertyValues } from "lit";
 
 import { LocalizedElement } from "../localized-element.js";
 import { ItemMedia } from "./item-media.js";
-import { hasFailed, isRefusal, keepPlace, playMedia } from "./play-media.js";
+import {
+  hasFailed,
+  isRefusal,
+  keepPlace,
+  playMedia,
+  recordingsAfter,
+} from "./play-media.js";
 
 /**
  * The control that starts `media`, an audio or a video of content with
@@ -82,9 +88,13 @@ class ProvatiaMediaStart extends LocalizedElement {
       media.addEventListener(stop, () => {
         if (media.ended && this.shadowRoot?.activeElement) {
           // The control leaves, and its focus would be lost with it. Where the
-          // volume has no control, as on an iPhone, the focus keeps its place.
+          // volume has no control, as on an iPhone, the focus keeps its place;
+          // so it does before an answer, into which a screen reader would name
+          // the control.
           this.shadowRoot.querySelector("span")?.focus();
-          (this.previousElementSibling as HTMLElement | null)?.focus();
+          if (recordingsAfter(media).length === 0) {
+            (this.previousElementSibling as HTMLElement | null)?.focus();
+          }
         }
         this.requestUpdate();
       });

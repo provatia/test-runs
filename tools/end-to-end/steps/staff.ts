@@ -381,8 +381,10 @@ export async function createExamination(
     "aria-busy",
     "false",
   );
+  // Under its title, an option says who made the test, and when.
   await invigilator
-    .getByRole("button", { name: test, exact: true })
+    .getByRole("button")
+    .filter({ has: invigilator.getByText(test, { exact: true }) })
     .press("Enter");
   await blankOf(invigilator, "takers").click();
   await check(invigilator, "checkbox", group);

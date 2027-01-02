@@ -445,8 +445,11 @@ test("a recording that the end of the attempt ends before it holds anything is n
   expect((await completed).allSaved).toBe(true);
 });
 
-/** player/rendering#Page closed after a suspension ended the recording */
-test("a recording that a suspension ends is given, and no other begun, where the page is closed before the attempt resumes", async () => {
+/**
+ * player/rendering#Page closed after a suspension ended the recording
+ * player/rendering#Answer again after a pause
+ */
+test("a recording that a suspension ends is given, where the page is closed before the attempt resumes too, after which the candidate may answer again in its place", async () => {
   const { attempt, candidateSessionToken, client, element } =
     await placeRecording();
   const recorded = nextEvent<ResponseChangedEvent>(
@@ -454,11 +457,35 @@ test("a recording that a suspension ends is given, and no other begun, where the
     ResponseChangedEvent.type,
   );
   await suspendAttempt(attempt);
-  expect((await recorded).state).toBe("recorded");
+  const { state } = await recorded;
+  expect(state).toMatch(/^cut \d/);
   element.remove();
   const again = placePlayer(candidateSessionToken);
   await resumeAttempt(attempt);
   await expectRecorded(client, again);
+  // By which another page, or another device, lets them answer again too.
+  expect((await client.item()).portable_custom_interactions[0]?.state).toMatch(
+    /^cut \d/,
+  );
+  const first = (await client.item()).responses["RESPONSE" as ResponseId];
+  (await whenShown(again, '[part="recording"] button')).click();
+  await recordASecond(again);
+  // One that the candidate leaves counts where it is the longer.
+  const [, seconds] = /^cut ([\d.]+)/.exec(state ?? "") ?? [];
+  await new Promise((resolve) => {
+    setTimeout(resolve, 1000 * Number(seconds));
+  });
+  await endTest(again);
+  const spoken = async () => {
+    const { items } = (await attemptResult(attempt)) as {
+      items: { key: string; responses: { RESPONSE?: unknown } }[];
+    };
+    return items.find(({ key }) => key === "SPOKEN")?.responses.RESPONSE;
+  };
+  await expect
+    .poll(spoken)
+    .toEqual({ base: { file: expect.anything() as unknown } });
+  expect(await spoken()).not.toEqual(first);
 });
 
 /** player/rendering#Attempt suspended as a break ends the recording */

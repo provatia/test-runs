@@ -4,9 +4,11 @@
  */
 import type { ItemKey, QtiValue } from "@provatia/kernel-client";
 import { expect } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../samples/items.ts";
 import { type ProvatiaItem, ResponseChangedEvent } from "../../src/index.ts";
+import { accessibleNodes } from "../accessibility-tree.ts";
 import { bodyRoot, placeItem } from "../placed-item.ts";
 import { stimulusMarkup } from "../placed-recorded.ts";
 import { portableInteraction } from "../portable-custom/placed-interaction.ts";
@@ -110,7 +112,23 @@ export async function placeRecording({
   return { item, component, reported };
 }
 
-/** What the status of `component` says, which a screen reader announces. */
+/** An answer of `seconds` seconds that a pause has cut short. */
+export function cutAfter(
+  seconds: number,
+): Required<Pick<Recording, "responses" | "states">> {
+  return {
+    responses: {
+      RESPONSE: {
+        base: {
+          file: { name: "answer.webm", mime: "audio/webm", data: "AAAA" },
+        },
+      },
+    },
+    states: { RESPONSE: `cut ${String(seconds)}` },
+  };
+}
+
+/** What `component` says that it does. */
 export function said(component: Element): string {
   return (
     component.shadowRoot
@@ -118,6 +136,15 @@ export function said(component: Element): string {
       ?.textContent.trim()
       .replaceAll(/\s+/g, " ") ?? ""
   );
+}
+
+/** What of `element` assistive technology is given. */
+export function told(element: Element | null | undefined): string {
+  const given = element?.cloneNode(true) as Element | undefined;
+  for (const hidden of given?.querySelectorAll('[aria-hidden="true"]') ?? []) {
+    hidden.remove();
+  }
+  return given?.textContent.trim().replaceAll(/\s+/g, " ") ?? "";
 }
 
 /** What the timer of `component` shows, if it shows one. */
@@ -177,4 +204,26 @@ export async function waitToSay(
     observer.disconnect();
   }
   return heard;
+}
+
+/** The names of the buttons that assistive technology is offered. */
+export async function buttons(): Promise<string[]> {
+  return (await accessibleNodes())
+    .filter(({ role }) => role === "button")
+    .map(({ name }) => name);
+}
+
+/** What has the focus within `component`. */
+export function focused(component: Element): string | undefined {
+  return component.shadowRoot?.activeElement?.textContent.trim();
+}
+
+/** Presses, by the keyboard alone, the button `name` of `component`. */
+export async function press(component: Element, name: string): Promise<void> {
+  await expect.poll(buttons).toContain(name);
+  for (let tabs = 0; tabs < 5 && focused(component) !== name; tabs += 1) {
+    await userEvent.tab();
+  }
+  expect(focused(component)).toBe(name);
+  await userEvent.keyboard("{Enter}");
 }

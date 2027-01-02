@@ -549,7 +549,7 @@ test("a break during a recording is confirmed first, the recording going on mean
   ]);
 
   (await whenShown(element, '[part="return"]')).click();
-  await expect.poll(said).toBe("Your answer is recorded.");
+  await expect.poll(said).toBe("The answer is recorded.");
   const { responses } = await (
     await candidateClient(candidateSessionToken)
   ).item();
@@ -572,7 +572,7 @@ test("a recording under way as another page starts the break is kept, and is the
   await client.takeBreak({ save: crypto.randomUUID() as SaveId });
   await expect.poll(() => headingOf(element)).toBe(ON_BREAK);
   (await whenShown(element, '[part="return"]')).click();
-  await expect.poll(said).toBe("Your answer is recorded.");
+  await expect.poll(said).toBe("The answer is recorded.");
   await expect
     .poll(async () => (await client.item()).responses["RESPONSE" as ResponseId])
     .toMatchObject({

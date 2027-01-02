@@ -321,7 +321,8 @@ export function rankOf(
   }
   const number = new Intl.NumberFormat(language);
   const words = rank.final ? strings.rank : strings.rankSoFar;
-  const { changed_at: changedAt, to_rank: awaited } = rank;
+  const { changed_at: changedAt, cut, to_rank: awaited } = rank;
+  const changed = cut === undefined ? "rankChanged" : "standingChanged";
   const beside = [
     ...(by === undefined ? [] : [strings.rankedBy[by]]),
     ...(closesAt !== undefined
@@ -335,7 +336,7 @@ export function rankOf(
         : [strings.rankAwaits(awaited, number.format(awaited))]),
     ...(changedAt === undefined
       ? []
-      : [strings.rankChanged(shownTime(changedAt, language))]),
+      : [strings[changed](shownTime(changedAt, language))]),
   ];
   return html`<div class="standing">
     <p class="rank">
@@ -347,16 +348,21 @@ export function rankOf(
         : html`<p class="beside">${beside.join(" ")}</p>`
     }
     ${
-      rank.cut === undefined || cutLabel === undefined
+      cut === undefined || cutLabel === undefined
         ? nothing
         : html`<p>
-              ${rank.cut.within ? strings.withinCut : strings.outsideCut}:
+              ${cut.within ? strings.withinCut : strings.outsideCut}:
               <span lang="">${cutLabel}</span>
             </p>
             ${
               organization === undefined
                 ? nothing
                 : html`<p class="beside">${strings.cutRule(organization)}</p>`
+            }
+            ${
+              cut.eligible
+                ? nothing
+                : html`<p class="beside">${strings.cutUnmet}</p>`
             }`
     }
   </div>`;
@@ -469,6 +475,12 @@ export function resultsOf(
         isAlone
           ? nothing
           : html`<h2 id="result-${attempt}">${words.heading(completed)}</h2>`
+      }
+      ${
+        // Before the scores, which nobody is to read without it.
+        result.terminated
+          ? html`<p class="provatia-notice">${strings.end.terminated}</p>`
+          : nothing
       }
       ${resultOf(result, language, words)}
       ${attempt === ranked ? rankOf(read, organization, locale) : nothing}

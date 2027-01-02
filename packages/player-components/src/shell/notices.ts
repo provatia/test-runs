@@ -100,7 +100,7 @@ function minutesToClose(seconds: number): number {
 const ROUNDED_MINUTES = 10;
 
 /** A time left that is told, and by how much it had changed, if it had. */
-interface ToldLimit extends Limit {
+export interface ToldLimit extends Limit {
   readonly change?: number;
 }
 
@@ -202,7 +202,8 @@ export interface LostComment {
  * The screen of a break says that the attempt stands still for it, and whether
  * the connection is gone meanwhile.
  *
- * Assistive technology announces each as it appears, and no other with it.
+ * Assistive technology announces each as it appears, and no other with it; one
+ * that appears while a recording plays or is made, once that is over.
  *
  * @example
  * ```ts
@@ -245,6 +246,12 @@ export class ProvatiaNotices extends LocalizedElement {
       [part="notices"]:has(p) {
         padding-block-end: var(--provatia-semantic-space-gap-small);
       }
+      /* Where the room for them ends above the moves, the one that matters
+         most is the last to be cut. */
+      :host([data-scrolls]) [part="notices"] {
+        display: flex;
+        flex-direction: column-reverse;
+      }
     `,
   ];
 
@@ -285,10 +292,13 @@ export class ProvatiaNotices extends LocalizedElement {
   declare comments: "saving" | "unsaved" | undefined;
 
   /**
-   * Has the notices heard where their status does not reach, once the code has
-   * loaded that does so.
+   * Has the notices heard where their status does not reach, and not over a
+   * recording, once the code has loaded that does so.
    */
   declare makeHeard: (() => void) | undefined;
+
+  /** The times left that are told, as they were when they were first told. */
+  timesLeft: readonly ToldLimit[] = [];
 
   /** The number or the title of each item the candidate could open, by its key. */
   readonly #places = new Map<ItemKey, Place>();
@@ -296,8 +306,6 @@ export class ProvatiaNotices extends LocalizedElement {
   #refusals: readonly Refusal[] = [];
   /** The parts whose time was up at the last move, or closed the question. */
   #elapsed: readonly UnitPlace[] = [];
-  /** The times left that are told, as they were when they were first told. */
-  #timesLeft: readonly ToldLimit[] = [];
   /** When the times left were last seen, by each of the {@link clocks}. */
   #seenAt = clocks();
   /**
@@ -348,6 +356,27 @@ export class ProvatiaNotices extends LocalizedElement {
     return this.#places.get(item);
   }
 
+  /** What a notice says of a time left. */
+  textOf({ place, seconds, change }: ToldLimit): string {
+    const { language, strings } = this.locale;
+    const { notices } = strings;
+    const whole = Math.ceil(seconds);
+    const minutes = Math.floor(whole / MINUTE_SECONDS);
+    const isRounded = change !== undefined && minutes >= ROUNDED_MINUTES;
+    const time = duration(
+      language,
+      minutes,
+      isRounded ? 0 : whole % MINUTE_SECONDS,
+    );
+    const text =
+      place === undefined
+        ? notices.timeLeft(time)
+        : notices.timeLeftFor(time, this.#named(place));
+    return change === undefined
+      ? text
+      : `${change > 0 ? notices.moreTime : notices.lessTime} ${text}`;
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("asked")) {
       clearTimeout(this.#slowTimer);
@@ -378,7 +407,7 @@ export class ProvatiaNotices extends LocalizedElement {
       this.#places.clear();
       this.#refusals = [];
       this.#elapsed = [];
-      this.#timesLeft = [];
+      this.timesLeft = [];
       this.#connection = undefined;
       clearTimeout(this.#connectionTimer);
     }
@@ -484,7 +513,7 @@ export class ProvatiaNotices extends LocalizedElement {
     this.#seenAt = now;
     const warned = (seconds: number) =>
       isWithinWarning(seconds, snapshot.timeWarningMinutes);
-    this.#timesLeft = limits
+    this.timesLeft = limits
       .filter(({ seconds }) => seconds > 0)
       .flatMap((limit): readonly ToldLimit[] => {
         const { identifier, seconds } = limit;
@@ -517,7 +546,7 @@ export class ProvatiaNotices extends LocalizedElement {
         ) {
           return [limit];
         }
-        const told = this.#timesLeft.find(isOfPart);
+        const told = this.timesLeft.find(isOfPart);
         return told !== undefined &&
           told.seconds - seconds < Math.min(MINUTE_SECONDS, told.seconds / 2)
           ? [told]
@@ -735,27 +764,10 @@ export class ProvatiaNotices extends LocalizedElement {
               ),
             },
           ]),
-      ...this.#timesLeft.map(({ identifier, place, seconds, change }) => {
-        const whole = Math.ceil(seconds);
-        const minutes = Math.floor(whole / MINUTE_SECONDS);
-        const isRounded = change !== undefined && minutes >= ROUNDED_MINUTES;
-        const time = duration(
-          language,
-          minutes,
-          isRounded ? 0 : whole % MINUTE_SECONDS,
-        );
-        const text =
-          place === undefined
-            ? notices.timeLeft(time)
-            : notices.timeLeftFor(time, this.#named(place));
-        return {
-          key: `time ${identifier ?? ""}`,
-          text:
-            change === undefined
-              ? text
-              : `${change > 0 ? notices.moreTime : notices.lessTime} ${text}`,
-        };
-      }),
+      ...this.timesLeft.map((told) => ({
+        key: `time ${told.identifier ?? ""}`,
+        text: this.textOf(told),
+      })),
       // One for each question, however often its answers were refused.
       ...new Map(
         this.#refusals

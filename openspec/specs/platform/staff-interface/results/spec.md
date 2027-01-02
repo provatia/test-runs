@@ -165,7 +165,7 @@ While results are to release, the staff interface SHALL say beside each whether 
 
 #### Scenario: Release cut off half-way
 - **WHEN** an administrator unticks one of 1,002 results, and the request that releases the last of the others is refused after 1,000 are released
-- **THEN** the button releases 1 result, that last one, and the result held back is still unticked
+- **THEN** the page says that 1 result is held back and 1,000 are released, the button releases 1 result, that last one, and the result held back is still unticked
 
 ### Requirement: Results held back are said
 The staff interface SHALL say how many results are held back, beside each since when, by whom, and why, and count none of them among those to release. The choice of some SHALL offer them unticked, release those ticked, and hold back the others. The result of an attempt that is not released SHALL say the same, and SHALL let a staff member with `results:release` hold it back, before the close too, with a reason. It SHALL release none that a colleague has held back since they read the results.
@@ -180,7 +180,7 @@ The staff interface SHALL say how many results are held back, beside each since 
 
 #### Scenario: Result held back as another releases it
 - **WHEN** an administrator has the results of three candidates open, a colleague holds back one, and the administrator releases all three
-- **THEN** none is released, the page says that somebody has held back or released one since, and the button then releases 2
+- **THEN** none is released, the dialog names the one held back since and asks whether to release 2, and releases these once confirmed again; where the colleague holds it back only as the release is sent, the page says that nothing is released, and why
 
 #### Scenario: Result held back before its mark
 - **WHEN** an administrator opens the result of an attempt whose essay awaits a mark, and holds it back with a reason
@@ -280,11 +280,15 @@ The result of an attempt SHALL first show what its candidate reads of it: each s
 - **THEN** the report is saved as `7K3M9QX2T4HW8RNC.pdf`, printed in Indonesian and in the time zone of the browser
 
 ### Requirement: Cut and withdrawal as the candidate reads them
-Beside a final rank, the result of an attempt SHALL give the rule of the examination's cut, and whether the entry is within it. Of a withdrawn candidate it SHALL say that they read that they are no longer registered, or that they were moved to another examination, and SHALL NOT say of any score that they read it.
+Beside a final rank, the result of an attempt SHALL give the rule of the examination's cut, whether the entry is within it, and, of one whose result the cut leaves out at any rank, the score that it asks for. Of a withdrawn candidate it SHALL say that they read that they are no longer registered, or that they were moved to another examination, and SHALL NOT say of any score that they read it.
 
 #### Scenario: Candidate who asks about the cut
 - **WHEN** an administrator opens the released result of a candidate with the rank 8 of 39, whose code says "You are within the cut: 2 × 5 posts"
 - **THEN** "Within the cut: 2 × 5 posts" stands beside the rank
+
+#### Scenario: Candidate outside the cut at any rank
+- **WHEN** an administrator opens the result of a candidate with the rank 3 of 44, outside a cut that holds 15, and for which only results count whose score "Passed" is true
+- **THEN** beside the rank stands that the cut counts only these, and that this one is not among them, and the list of results says that it does not count for the cut
 
 #### Scenario: Scores of a withdrawn candidate
 - **WHEN** an administrator opens the result of a candidate withdrawn after its release, who had 13 of 13
@@ -355,11 +359,15 @@ A result, and how it came about, SHALL call the score of a whole test "Total" an
 - **THEN** the scores are "Total", 74, and "Passed", Yes
 
 ### Requirement: How a result came about
-The result of an attempt SHALL say how it came about, the latest first: when it was completed, with which version of a test, who gave each mark, who corrected one, annulled a question, had the examination rescored, or gave a score from outside the test, each with the reason, and who released it; and SHALL lead who has `invigilation:read` to what happened while the candidate wrote. A change of a score SHALL name the value before and after, and those of the scores candidates read that it changed.
+The result of an attempt SHALL say how it came about, the latest first: when it was completed, by which version of a test, who gave or corrected each mark, annulled a question, had it rescored, gave a score from outside, ended the attempt for misconduct or cleared the candidate, each with the reason, and who released it; and SHALL lead whoever may invigilate to what happened meanwhile. A change of a score SHALL name its value before and after, and of each that candidates read that it changed.
 
 #### Scenario: Parent who asks who decided
 - **WHEN** an administrator opens how a result came about, whose essay a marker marked 4 and a colleague corrected to 5, and which is released
-- **THEN** who released it stands first, then the colleague with the score 5 and the reason, then the marker with the mark 4, and last the end of the attempt with "Biology XII, version 4", each with the time
+- **THEN** who released it stands first, then the colleague with the score from 4 to 5, the reason, and the total before and after, then the marker with the mark 4, and last the end of the attempt with "Biology XII, version 4", each with the time
+
+#### Scenario: Attempt ended for misconduct and cleared
+- **WHEN** an administrator opens how a result came about, whose attempt an invigilator ended for the reason "A second telephone on the desk", and whose candidate a colleague cleared after the release
+- **THEN** "Cleared of misconduct" stands above the release, with the colleague and the reason, and "Ended for misconduct" below it, with the invigilator and theirs
 
 #### Scenario: Score entered before the attempt
 - **WHEN** an administrator opens how a result came about, whose score "SKD" a colleague entered as 350 five days before the candidate finished
@@ -408,11 +416,15 @@ Where one revision of a result took in several rescorings or annulments, as thos
 - **THEN** both stand under one entry, and the total from 4 to 3 stands under neither, but below them as what they changed together
 
 ### Requirement: Marks that count no more
-Where staff read the marks of a response, beside its score and in how the result came about, the screen SHALL say of a mark that its marker changed, and of one that a rescoring has put outside the range, that it does not count and why.
+Where staff read the marks of a response, beside its score and in how the result came about, the screen SHALL say out of how many points each was given, and of a mark that its marker changed, and of one given in another range than the question has, that it does not count and why.
 
 #### Scenario: Mark its marker changed
 - **WHEN** an administrator opens the result of an attempt whose essay a marker gave 3 and two minutes later 4
 - **THEN** both marks stand with their times, the 3 as one that its marker changed, and nothing of the kind stands beside the 4
+
+#### Scenario: Mark given out of other points
+- **WHEN** an administrator opens the result of an attempt whose essay was marked 5 when it was worth 10 points, and which is worth 5 since a rescoring
+- **THEN** the mark stands as 5 of 10, as one that does not count, since it was given out of 10 points and the question gives 5
 
 ### Requirement: Ranks that are not final
 The list of results, the result of an attempt, and the workbook of the results SHALL call a rank that is not final (`specs/platform/ranks` "Final rank") the one so far, and the result SHALL say how many are still to be ranked. The list and the result SHALL say when a final one changed.

@@ -2,7 +2,7 @@ import { pressEnterAt } from "@provatia/browser-testing/keys";
 import type { ObservedEntry } from "@provatia/platform-client";
 import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
 import type { ReactNode } from "react";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { Needs } from "../../../../../src/screens/examinations/invigilation/needs.tsx";
@@ -77,6 +77,26 @@ test("one who was refused and enters the code again is announced again, though t
   expect(said()?.textContent).toBe(first?.textContent);
   expect(said()).not.toBe(first);
   expect(admitOf(host, "Ani").isConnected).toBe(true);
+});
+
+/** platform/staff-interface/accessibility#Status read after it was said */
+test("what was said of somebody who came is gone from the status 10 seconds later", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { host, show } = showScreen(<List entries={[]} />);
+  show(<List entries={[waits("Ani", 1)]} />);
+  const said = () => host.querySelector("[role=status]")?.textContent;
+  await expect.poll(said).toBe(EXAMINATIONS.invigilation.came("Ani", "Ani"));
+  await expect
+    .poll(() => {
+      vi.advanceTimersByTime(1000);
+      return said();
+    })
+    .toBe("");
+  show(<List entries={[waits("Ani", 1), waits("Budi", 2)]} />);
+  expect(said()).toBe(EXAMINATIONS.invigilation.came("Budi", "Budi"));
 });
 
 /** platform/staff-interface/actions#Notice that moves the rows */

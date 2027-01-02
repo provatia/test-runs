@@ -14,7 +14,7 @@ use super::entries::GivenScores;
 use super::{Examination, entries};
 use crate::content::outcome_labels::label_of;
 use crate::content::outlines::title_of;
-use crate::marking::outcome_values::{least, number, outcome_value};
+use crate::marking::outcome_values::{ValueRange, least, number, outcome_value};
 use crate::results::is_target;
 use crate::results::outcomes::NumberType;
 
@@ -230,7 +230,8 @@ pub(crate) fn value_of(
     if given.is_null() {
         Ok(QtiValue(serde_json::json!({ "base": null })))
     } else {
-        outcome_value(outcome, minimum, given)
+        let maximum = outcome.maximum;
+        outcome_value(outcome, ValueRange { minimum, maximum }, given)
     }
 }
 

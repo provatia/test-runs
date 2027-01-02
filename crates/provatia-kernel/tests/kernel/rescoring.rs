@@ -1144,9 +1144,9 @@ pub(crate) fn essay_worth(maximum: &str) -> String {
     )
 }
 
-/// kernel/results#Replacement with a lower maximum
+/// kernel/results#Replacement with another maximum
 #[tokio::test]
-async fn an_external_score_the_replacement_does_not_allow_awaits_another_and_the_rest_stays() {
+async fn an_external_score_given_in_another_range_awaits_another_and_the_rest_stays() {
     let members = item_ref("I1", "items/essay.xml") + &item_ref("I2", "items/plain.xml");
     let high = CandidateAttempt::start_of_package(&package(&[
         (TEST_TYPE, "test.xml".to_owned(), test("planets", &members)),
@@ -1196,16 +1196,16 @@ async fn an_external_score_the_replacement_does_not_allow_awaits_another_and_the
         json!({ "attempts_skipped": 0, "skipped": [] })
     );
     let awaits = json!(["pending_external_scoring", version, 0.0, ["SCORE"], 1.0]);
-    assert_eq!(read(&high).await, awaits);
-    assert_eq!(read(&awaiting).await, awaits);
-    assert_eq!(read(&low).await, json!(["final", version, 4.0, [], 1.0]));
+    for attempt in [&high, &low, &awaiting] {
+        assert_eq!(read(attempt).await, awaits);
+    }
     let before = reader
         .get(&format!("/v1/attempts/{}/result/revisions/2", high.id))
         .await
         .json();
     assert_eq!(before["items"][0]["outcomes"]["SCORE"], float(8.0));
 
-    for attempt in [&high, &awaiting] {
+    for attempt in [&high, &low, &awaiting] {
         for (score, status) in [
             (8.0, StatusCode::UNPROCESSABLE_ENTITY),
             (5.0, StatusCode::OK),
@@ -1218,10 +1218,10 @@ async fn an_external_score_the_replacement_does_not_allow_awaits_another_and_the
 }
 
 /// The second version leaves every outcome as the first did, so that it alone
-/// is what changed: a client that holds a score which the first refused learns
+/// is what changed: a client that holds the score which the first let go learns
 /// from the event that another may take it.
 ///
-/// kernel/results#Two versions that do not allow a score
+/// kernel/results#Maximum put back
 #[tokio::test]
 async fn a_result_that_awaits_a_score_is_revised_by_a_version_that_leaves_its_outcomes() {
     let members = item_ref("I1", "items/essay.xml");
@@ -1242,7 +1242,7 @@ async fn a_result_that_awaits_a_score_is_revised_by_a_version_that_leaves_its_ou
     assert_eq!(supplied.status, StatusCode::OK, "{}", supplied.text());
 
     let mut last = 0;
-    for (count, maximum) in [(1, "5"), (2, "4")] {
+    for (count, maximum) in [(1, "5"), (2, "10")] {
         let document = essay_worth(maximum);
         let (item, version) =
             revise_item_of("I1", &attempt, &reader, "items/essay.xml", &document).await;

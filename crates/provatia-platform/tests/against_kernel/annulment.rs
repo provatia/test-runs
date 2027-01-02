@@ -249,7 +249,7 @@ async fn a_question_says_whom_annulling_it_reaches_and_is_annulled_once_with_a_r
     let item = item_of(&rescored, "faulty").await;
     assert_eq!(
         reach(&rescored, &item).await,
-        json!({ "candidates": 3, "still_writing": 1, "maximum": 5.0, "leaves_engine_score": false })
+        json!({ "candidates": 3, "still_writing": 1, "maximum": 5.0, "leaves_engine_score": false, "compares_candidates": true })
     );
 
     for (place, without) in [
@@ -390,7 +390,7 @@ async fn a_question_that_a_person_marks_is_not_annulled() {
     let essay = item_of(&rescored, "examination-essay").await;
     assert_eq!(
         reach(&rescored, &essay).await,
-        json!({ "candidates": 0, "still_writing": 0, "refusal": "marked", "leaves_engine_score": false })
+        json!({ "candidates": 0, "still_writing": 0, "refusal": "marked", "leaves_engine_score": false, "compares_candidates": false })
     );
     let refused = rescored.rescore_by(&annulment(&essay), "essay").await;
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);

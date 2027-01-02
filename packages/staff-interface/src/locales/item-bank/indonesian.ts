@@ -87,6 +87,8 @@ export const INDONESIAN: typeof ENGLISH = {
       stillWriting: (count) =>
         `${shown(count)} orang masih mengerjakan, dan mendapatnya setelah selesai.`,
       keepsQuestion: "Soalnya tidak berubah, hanya poinnya.",
+      comparesCandidates:
+        "Yang membandingkan peserta satu sama lain, misalnya peringkat atau skor baku, dihitung ulang: yang menjawab soal ini dengan benar bisa turun, dan yang salah bisa naik.",
       leavesEngineScore:
         "Skor yang dihitung mesin CAT, misalnya kemampuan, tidak ikut berubah. Hasil ujian lalu menampilkan skor siapa saja itu, dan apa yang perlu dilakukan.",
       reason: "Alasan",

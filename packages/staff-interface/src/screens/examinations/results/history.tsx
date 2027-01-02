@@ -3,8 +3,9 @@
  * who gave each mark and who corrected it, who gave or changed a score from
  * outside the test, who annulled a question, who had it scored by another
  * version of a question or of the test, what computed scores again, and who
- * asked for a new scale of the cohort scores, who released the result, and who
- * withdrew the candidate or reinstated them, the latest first.
+ * asked for a new scale of the cohort scores, who released the result, who ended
+ * the attempt for misconduct or cleared the candidate of it, and who withdrew
+ * them or reinstated them, the latest first.
  */
 import type {
   ExaminationInFull,
@@ -27,8 +28,14 @@ import { shownMoment } from "../../../time/shown.ts";
 import { ofWholeTest } from "../outcomes.ts";
 import { questionName } from "../question.ts";
 import { shownSpread } from "../standardised.ts";
-import { markedOutcomes, markText, whyUncounted } from "./marks.tsx";
-import { shownValue } from "./values.tsx";
+import {
+  type MarkedLabels,
+  markedOutcomes,
+  markText,
+  pointsOf,
+  whyUncounted,
+} from "./marks.tsx";
+import { numberIn, shownValue } from "./values.tsx";
 
 /** Something that made the result what it is. */
 interface Step {
@@ -49,6 +56,15 @@ interface Step {
   readonly together?: readonly Step[];
 }
 
+/** What each measure on the candidate is called by, but a reinstatement. */
+const MEASURES: Readonly<
+  Record<string, keyof ExaminationsStrings["incidents"]["types"]>
+> = {
+  "attempt.terminated": "terminated",
+  "attempt.termination_lifted": "attempt.termination_lifted",
+  "entry.withdrawn": "entry.withdrawn",
+};
+
 /** Puts the later of two steps first. */
 function byTime(one: Step, other: Step): number {
   return Date.parse(other.at) - Date.parse(one.at);
@@ -66,6 +82,20 @@ function nameOf(
   scores: Strings["scores"],
 ): string {
   return label ?? ofWholeTest(identifier, scores) ?? identifier;
+}
+
+/** What `say` says of a score of the test that changed. */
+function saidOf(
+  { identifier, label, before, after }: Revision["changed"][number],
+  say: HistoryStrings["results"]["scoreGiven"],
+  { results: words, scores }: HistoryStrings,
+  language: Language,
+): string {
+  return say(
+    nameOf(identifier, label, scores),
+    shownValue(before, language, words),
+    shownValue(after, language, words),
+  );
 }
 
 /**
@@ -116,7 +146,7 @@ function stepsOfRescorings(
 
 /**
  * What `revision` was, none for one that a mark or a correction made, which
- * stands in the history itself and says more.
+ * stands in the history itself and says who.
  */
 function stepsOfRevision(
   revision: Revision,
@@ -129,19 +159,10 @@ function stepsOfRevision(
   if (kind === "mark" || kind === "correction") {
     return [];
   }
-  const said = (
-    { identifier, label, before, after }: Revision["changed"][number],
-    say: typeof words.scoreGiven,
-  ) =>
-    say(
-      nameOf(identifier, label, strings.scores),
-      shownValue(before, language, words),
-      shownValue(after, language, words),
-    );
-  const given = revision.given.map((change) => said(change, words.scoreGiven));
-  const changed = revision.changed.map((change) =>
-    said(change, words.scoreBecame),
-  );
+  const said = (changes: Revision["changed"], say: typeof words.scoreGiven) =>
+    changes.map((change) => saidOf(change, say, strings, language));
+  const given = said(revision.given, words.scoreGiven);
+  const changed = said(revision.changed, words.scoreBecame);
   const annulled = revision.annulled.map((annulment): Step => {
     const question = result.items.find(({ item }) => item === annulment.item);
     return {
@@ -235,6 +256,34 @@ function stepsOfScales(
   }));
 }
 
+/**
+ * The revision that each correction of `marks` made, by the identifier of the
+ * correction: none of one that the result never took.
+ */
+function revisionsBy(
+  marks: ResultOfOneAttempt["items"][number]["marks"],
+  revisions: readonly Revision[],
+): ReadonlyMap<string, Revision> {
+  const made = new Map<string, Revision>();
+  let left = revisions.filter(
+    ({ kind, response }) =>
+      kind === "correction" && response === marks?.response,
+  );
+  for (const { id, outcome, value } of marks?.corrections ?? []) {
+    const revision = left.find(({ given }) =>
+      given.some(
+        ({ identifier, after }) =>
+          identifier === outcome && numberIn(after) === value,
+      ),
+    );
+    if (revision !== undefined) {
+      made.set(id, revision);
+      left = left.slice(left.indexOf(revision) + 1);
+    }
+  }
+  return made;
+}
+
 /** The steps of `result`, of `examination`, the last one first. */
 function stepsOf(
   result: ResultOfOneAttempt,
@@ -243,8 +292,11 @@ function stepsOf(
   language: Language,
 ): readonly Step[] {
   const words = strings.results;
-  const uncounted = (given: Parameters<typeof whyUncounted>[0]) => {
-    const why = whyUncounted(given, words);
+  const uncounted = (
+    given: Parameters<typeof whyUncounted>[0],
+    labels: MarkedLabels,
+  ) => {
+    const why = whyUncounted(given, labels, language, words);
     return why === undefined ? [] : [words.doesNotCount, why];
   };
   return [
@@ -255,6 +307,7 @@ function stepsOf(
     ...result.items.flatMap((item) => {
       const question = questionName(item, strings);
       const { marks, marked_labels: labels = {} } = item;
+      const made = revisionsBy(marks, result.revisions);
       const isOneOfSeveral =
         marks !== undefined && markedOutcomes(marks).length > 1;
       return [
@@ -262,25 +315,45 @@ function stepsOf(
           id: mark.id,
           at: mark.marked_at,
           title: words.markedAs(
-            markText(mark.values, labels, language),
+            markText(mark, labels, language, words),
             question,
           ),
           actor: mark.marked_by,
-          changes: uncounted(mark),
+          changes: uncounted(mark, labels),
         })),
-        ...(marks?.corrections ?? []).map(({ outcome, ...correction }) => ({
-          id: correction.id,
-          at: correction.corrected_at,
-          title: words.correctedTo(
-            new Intl.NumberFormat(language).format(correction.value),
-            [question, ...(isOneOfSeveral ? [labels[outcome] ?? outcome] : [])]
-              .filter((name) => name !== "")
-              .join(": "),
-          ),
-          actor: correction.corrected_by,
-          reason: correction.reason,
-          changes: uncounted(correction),
-        })),
+        ...(marks?.corrections ?? []).map(({ outcome, ...correction }) => {
+          const revision = made.get(correction.id);
+          const replaced = revision?.given.find(
+            ({ identifier }) => identifier === outcome,
+          );
+          return {
+            id: correction.id,
+            at: correction.corrected_at,
+            title: words.correctedTo(
+              pointsOf(
+                correction.value,
+                correction.ranges[outcome],
+                language,
+                words,
+              ),
+              [
+                question,
+                ...(isOneOfSeveral ? [labels[outcome] ?? outcome] : []),
+              ]
+                .filter((name) => name !== "")
+                .join(": "),
+              shownValue(replaced?.before, language, words),
+            ),
+            actor: correction.corrected_by,
+            reason: correction.reason,
+            changes: [
+              ...(revision?.changed ?? []).map((change) =>
+                saidOf(change, words.scoreBecame, strings, language),
+              ),
+              ...uncounted(correction, labels),
+            ],
+          };
+        }),
       ];
     }),
     ...(result.released_at === undefined
@@ -293,16 +366,15 @@ function stepsOf(
             actor: result.released_by,
           },
         ]),
-    ...result.withdrawals.map(({ type, occurred_at: at, actor, reason }) => ({
-      id: `${type} ${at}`,
-      at,
-      title:
-        strings.incidents.types[
-          type === "entry.withdrawn" ? type : "entry.reinstated"
-        ],
-      actor,
-      ...(reason === undefined ? {} : { reason }),
-    })),
+    ...[...result.withdrawals, ...result.terminations].map(
+      ({ type, occurred_at: at, actor, reason }) => ({
+        id: `${type} ${at}`,
+        at,
+        title: strings.incidents.types[MEASURES[type] ?? "entry.reinstated"],
+        actor,
+        ...(reason === undefined ? {} : { reason }),
+      }),
+    ),
   ].toSorted(byTime);
 }
 

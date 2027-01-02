@@ -21,9 +21,9 @@ impl ItemSession {
     /// the `duration` and the random numbers of the last attempt. An
     /// externally scored outcome keeps the value supplied for it when
     /// `version` declares it externally scored alike, which the rules then
-    /// read as [`ItemSession::score_externally`] says, unless the value lies
-    /// outside the range `version` declares
-    /// ([`provatia_qti::OutcomeDeclaration::out_of_range`]), when the outcome
+    /// read as [`ItemSession::score_externally`] says, unless `version` gives
+    /// it another range than `content`
+    /// ([`provatia_qti::OutcomeDeclaration::score_range`]), when the outcome
     /// awaits another. An outcome a CAT engine set keeps its value when
     /// `version` lets an engine set it alike, and awaits a score where that
     /// value lies outside the range.
@@ -63,10 +63,11 @@ impl ItemSession {
         session.process_again(version);
         let scores = self.externally_scored.iter().filter_map(|scored| {
             let value = self.outcomes.get(scored)?;
+            let range = content.outcome_declaration(scored)?.score_range();
             let declared = version
                 .outcome_declaration(scored)
                 .filter(|declaration| declaration.external_scored.is_some())
-                .filter(|declaration| declaration.out_of_range(value).is_none())
+                .filter(|declaration| declaration.score_range() == range)
                 .map(|declaration| (declaration.cardinality, declaration.base_type));
             alike(scored, value, declared)
         });

@@ -44,7 +44,11 @@ export abstract class FieldInteraction extends InteractionElement {
    * The field, once rendered; none where the component shows a group of
    * several, which the host then stands for.
    */
-  protected abstract describedField(): Element | null;
+  protected abstract describedField(): HTMLElement | null;
+
+  override focus(options?: FocusOptions): void {
+    this.describedField()?.focus(options);
+  }
 
   /**
    * What the component itself has describe the field, between the descriptions

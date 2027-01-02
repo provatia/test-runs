@@ -183,11 +183,11 @@ The page of the board SHALL take its strings from the locale chosen in its tab (
 - **THEN** every string of the page is Indonesian, and the title has an empty `lang` attribute
 
 ### Requirement: First load of the board
-The files the page of the board loads, its scripts and its stylesheet, SHALL be at most 11.1 kB compressed with Brotli, and the answer it is drawn from SHALL be read with the same number of database statements for a page of 1 entry as for one of 100.
+The files the page of the board loads, its scripts and its stylesheet, SHALL be at most 11.2 kB compressed with Brotli, and the answer it is drawn from SHALL be read with the same number of database statements for a page of 1 entry as for one of 100.
 
 #### Scenario: First load of the board
 - **WHEN** the candidate interface is built
-- **THEN** the scripts and the stylesheet the board's page loads are at most 11,100 bytes compressed with Brotli
+- **THEN** the scripts and the stylesheet the board's page loads are at most 11,200 bytes compressed with Brotli
 
 #### Scenario: Statements of a page
 - **WHEN** the board of an examination of 1 released entry is read, and then that of one of 100

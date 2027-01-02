@@ -64,6 +64,7 @@ mod marking_races;
 mod moves;
 mod observation;
 mod organizations;
+mod overlapping_suspensions;
 mod pass_marks;
 mod passages;
 mod practice_examinations;

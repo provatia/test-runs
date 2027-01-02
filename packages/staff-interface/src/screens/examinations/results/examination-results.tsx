@@ -186,6 +186,8 @@ export function ExaminationResults({
   );
   const pages = useAttempts(results);
   const releasing = useOperation();
+  /** Whether the last press released any, though not all. */
+  const [isAnyReleased, setIsAnyReleased] = useState(false);
   const [isChoosing, setIsChoosing] = useState(false);
   const [lacksAnswers, setLacksAnswers] = useState(false);
   const choices = useChoices<string>();
@@ -376,7 +378,8 @@ export function ExaminationResults({
               }
               rescores={rescores}
               releasing={releasing}
-              onAnswered={(isWhole) => {
+              onAnswered={(isWhole, count) => {
+                setIsAnyReleased(count > 0);
                 // Without the choice, the next press would release those held
                 // back too.
                 if (isWhole) {
@@ -392,9 +395,11 @@ export function ExaminationResults({
       <RefusalNotice
         refusal={releasing.refusal}
         rules={{
-          result_not_final: words.notFinal,
-          result_held: words.heldMeanwhile,
-          results_released: words.heldMeanwhile,
+          result_not_final: words.notFinal(isAnyReleased),
+          result_held: words.heldMeanwhile(isAnyReleased),
+          results_released: words.heldMeanwhile(isAnyReleased),
+          // The API's details name an entry by its identifier alone.
+          "/entries/*": words.heldMeanwhile(isAnyReleased),
           "/reason": areaStrings.withdrawals.rules["/reason"],
         }}
       />

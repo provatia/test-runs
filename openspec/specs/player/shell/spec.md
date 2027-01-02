@@ -174,6 +174,33 @@ Since an open modal dialog takes the rest of the page from assistive technology,
 - **WHEN** an invigilator pauses the test while a candidate with a screen reader has the display settings or a feedback open
 - **THEN** a screen reader says once that the test is paused while the dialog is open, and says nothing of it as the candidate closes the dialog
 
+### Requirement: Nothing said over a recording
+While media of the question plays or an answer is recorded, and for the 15 seconds before one is, the player SHALL show its notices and the save state as they come, and SHALL NOT have assistive technology say them. Once neither has gone on for half a second, what the notices then show and was not said SHALL be said once, and of a time warned of whose notice has gone, what is left by then. Media that stands still, as without a connection, or repeats itself without end holds nothing back.
+
+#### Scenario: Time warning over a recording that plays once
+- **WHEN** the kernel gives 3 warning minutes, and 3 minutes come to remain 2 seconds into the 6 seconds of a recording with a `max-plays` of 1
+- **THEN** the player shows the notice at once, and a screen reader says it once the recording is over
+
+#### Scenario: More time during a spoken answer
+- **WHEN** staff grant a candidate time while they record a spoken answer
+- **THEN** the player shows at once that they have more time, and a screen reader says it once the answer is recorded
+
+#### Scenario: More time before a spoken answer
+- **WHEN** staff grant a candidate time 5 seconds into the preparation of 20 seconds of a spoken answer, and another 10 seconds into it
+- **THEN** a screen reader says the first at once, and the second once the answer is recorded
+
+#### Scenario: Warning that has gone by the end of a recording
+- **WHEN** the kernel gives 5 warning minutes, and 5 minutes come to remain 2 minutes before the end of a recording
+- **THEN** a screen reader says once it is over that 3 minutes are left
+
+#### Scenario: Answer saved while a recording plays
+- **WHEN** a candidate answers while the recording of the question plays
+- **THEN** the player shows that the answer is saved, and a screen reader does not say it
+
+#### Scenario: Recording that stands still without a connection
+- **WHEN** the connection is lost while a recording plays, which then waits for its next part
+- **THEN** a screen reader says that the connection is lost
+
 ### Requirement: End of a pause
 Once the attempt is no longer suspended, the player SHALL say for 6 seconds, visibly and to assistive technology, that the pause is over and that the candidate can go on, but after a break, whose end it tells in the place of its screen, also where the pause ended the break or came after its limit.
 
@@ -283,7 +310,7 @@ The player SHALL show an answer as not saved when the kernel or an intermediary 
 
 #### Scenario: Text that gives no answer
 - **WHEN** a candidate types "1.500" where a whole number is asked for, presses Next at once, and presses it again
-- **THEN** the player shows the answer as not saved, stays at the question the first time, so that the candidate reads why, and goes on the second
+- **THEN** the player shows the answer as not saved, stays at the question the first time, with the focus in the field, which a screen reader says with why, and goes on the second
 
 #### Scenario: Refused answer that is still to be given
 - **WHEN** the kernel refuses an answer to question 1 as too long, and the candidate goes on to questions 2 and 3 of a test part navigated in nonlinear mode
@@ -1124,11 +1151,11 @@ The player SHALL show the tools, the save state, and the times in one bar over t
 - **THEN** the tools pass under the save state and the times, and cover neither
 
 ### Requirement: Room of the question
-The save state and the times above the question, and the notices and the moves below it, SHALL stay in place while the question scrolls, as long as together they leave it at least half of the height of what scrolls it, or a third during a pause. Where they leave it less, the notices and the moves SHALL stand after the question, and where the upper bar alone leaves it less, that bar SHALL stand before it. On a screen less than 30 rem high both SHALL scroll with the question.
+The save state and the times above the question, and the notices and the moves below it, SHALL stay in place while the question scrolls, as long as they leave it half of the height of what scrolls it, or a third during a pause. Else the moves SHALL stand after the question, and the notices alone stay in place, in the room that is left; an upper bar that alone leaves less SHALL stand before the question. On a screen less than 30 rem high the upper bar and the moves SHALL always scroll with it.
 
 #### Scenario: Large text on a phone
 - **WHEN** a candidate whose browser shows text at 200% reads a question on a screen 320 pixels wide and 640 high, and the connection is lost and comes back
-- **THEN** the save state stays in place, the question has at least 320 pixels, the notices stand after it above the moves, and what the candidate reads does not move
+- **THEN** the save state and the notices stay in place, the question has at least 320 pixels, the moves stand after it, and what the candidate reads does not move
 
 #### Scenario: Pause on a small phone
 - **WHEN** an invigilator pauses a candidate on a screen 375 pixels wide and 553 high, in a test that closes for everyone
@@ -1136,7 +1163,15 @@ The save state and the times above the question, and the notices and the moves b
 
 #### Scenario: Room at its limit
 - **WHEN** the two bars are 400 pixels high together on a screen 800 pixels high, and then 799
-- **THEN** on the first both stay in place, and on the second the notices and the moves stand after the question
+- **THEN** on the first both stay in place, and on the second the moves stand after the question
+
+#### Scenario: Low window in the middle of a question
+- **WHEN** a candidate writes in the middle of a question on a screen 683 pixels wide and 330 high, as a laptop enlarged to 200% has, or 320 wide and 256 high, and comes to the delivery's warning minute, loses the connection, or is paused
+- **THEN** the notice is in sight where they write, covers neither the field nor more than half of the screen, or two thirds during the pause, and the moves stand after the question
+
+#### Scenario: Moves reached with Tab in a low window
+- **WHEN** a candidate whose browser shows text at 200% goes with Tab from the question to "Next" and back on a screen 320 pixels wide and 256 high
+- **THEN** each control that takes the focus is in sight
 
 ### Requirement: Question read by pages
 What the bars in place cover SHALL count as out of sight to the browser (`scroll-padding`, CSS Scroll Snap 1), beside what the host page states for itself, for as long as the player is shown, so that Page Down and Page Up pass no line unread, and a control that takes the focus by a key is seen whole where it fits.

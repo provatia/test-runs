@@ -85,6 +85,20 @@ impl IdempotencyKey {
         repeated(&request_hash, fingerprint, resource).map(Claim::Repeat)
     }
 
+    /// Forgets the key, claimed in `transaction` for a request that is refused
+    /// though the transaction commits.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the database does.
+    pub(crate) async fn release(&self, transaction: &mut Transaction) -> Result<(), sqlx::Error> {
+        sqlx::query("DELETE FROM idempotency_keys WHERE key = $1")
+            .bind(&self.0)
+            .execute(&mut **transaction)
+            .await?;
+        Ok(())
+    }
+
     /// The resource an earlier request with the key and `fingerprint`
     /// created or acted on, read without claiming the key, so that a
     /// request can be refused before it does work outside the database;

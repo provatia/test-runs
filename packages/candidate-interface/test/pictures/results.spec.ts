@@ -18,6 +18,7 @@ import {
   COMPLETED,
   CUT_LABEL,
   endedBy,
+  entered,
   OFFERED,
   PRACTISED,
   rankOf,
@@ -384,6 +385,71 @@ test("a final rank that a correction of another's mark changed says when", async
   await expect(
     page.getByText(/^Your place among those ranked changed on .*Jan.* 5/),
   ).toBeVisible();
+});
+
+/** platform/candidate-interface#Cancelled result whose score a rescoring corrected */
+test("a cancelled result offered again says until when it may be kept", async ({
+  page,
+}) => {
+  await answerWith(page, {
+    ...OFFERED,
+    "POST /v1/entry": entered({ ...COMPLETED, result_choice: "reopened" }),
+  });
+  await page.goto(WITH_CODE);
+  await expect(
+    page.getByText(/until your score changes again\.$/),
+  ).toBeVisible();
+});
+
+/** platform/candidate-interface#Cut that a correction moved */
+test("where there is a cut, what changed is the rank or whether the cut takes it", async ({
+  page,
+}) => {
+  await answerWith(
+    page,
+    released([RESULT], {
+      cut_label: CUT_LABEL,
+      rank: rankOf({
+        cut: { entries_within: 1, within: false, eligible: true },
+        changed_at: "2027-01-05T03:00:00Z",
+      }),
+    }),
+  );
+  await page.goto(WITH_CODE);
+  await expect(
+    page.getByText(
+      /^Your rank, or whether you are within the cut, changed on .*Jan.* 5/,
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(ENGLISH.result.cutUnmet)).toHaveCount(0);
+});
+
+/** platform/candidate-interface#First who did not pass */
+test("whoever is outside the cut at any rank reads why", async ({ page }) => {
+  await answerWith(
+    page,
+    released([RESULT], {
+      cut_label: CUT_LABEL,
+      rank: rankOf({
+        rank: 1,
+        cut: { entries_within: 15, within: false, eligible: false },
+      }),
+    }),
+  );
+  await page.goto(WITH_CODE);
+  await expect(page.getByText(ENGLISH.result.outsideCut)).toBeVisible();
+  await expect(page.getByText(ENGLISH.result.cutUnmet)).toBeVisible();
+});
+
+/** platform/candidate-interface#Passed in an examination ended for misconduct */
+test("that the examination was ended stands before its scores", async ({
+  page,
+}) => {
+  await answerWith(page, released([{ ...RESULT, terminated: true }]));
+  await page.goto(WITH_CODE);
+  await expect(page.locator(".score")).toBeVisible();
+  const told = (await page.locator("#result").innerText()).trim();
+  expect(told.startsWith(ENGLISH.end.terminated)).toBe(true);
 });
 
 /** platform/score-reports#Report not downloaded */

@@ -229,7 +229,12 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await take("ESSAY", "adjudication");
       await expect(page.getByText(words.marks)).toBeVisible();
       const marks = main.getByRole("definition");
-      await expect(marks).toHaveText(["2", FIRST_COMMENT, "5"]);
+      const { scoreOf } = strings.results;
+      await expect(marks).toHaveText([
+        scoreOf("2", "5"),
+        FIRST_COMMENT,
+        scoreOf("5", "5"),
+      ]);
       await check();
       const adjudicated = shownResponse(page);
       await press("3", main);

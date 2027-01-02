@@ -9,11 +9,23 @@ import { withParameter } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useRead } from "../../api/reads.tsx";
 import type { Refusal } from "../../api/refusal.tsx";
+import type { Language } from "../../locales/locale.ts";
+import type { ExaminationsStrings } from "../../locales/part-strings.ts";
+import { shownTime } from "../../time/shown.ts";
 import type { Settings } from "./settings/settings.ts";
 
 /** The path of `test` with the outline of its version `version`. */
 export function offeredPath(test: string, version: number): string {
   return withParameter(`/v1/tests/${test}`, "version", String(version));
+}
+
+/** Who made `test`, and when, which tells it from another of its title. */
+export function madeOf(
+  { created_by: name, created_at: time }: Test,
+  words: ExaminationsStrings["examinations"],
+  language: Language,
+): string {
+  return words.testMade(name, shownTime(time, language));
 }
 
 /** Whether `scopes` let a staff member read the test of an examination. */

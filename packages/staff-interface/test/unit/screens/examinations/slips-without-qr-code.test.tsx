@@ -46,6 +46,7 @@ const CODES: readonly DisclosedAccessCode[] = ["ent_1", "ent_2", "ent_3"].map(
     reference: "2027-0042",
     access_code: "AAAABBBBCCCC",
     entry_url: "https://platform.example/candidate/#AAAABBBBCCCC",
+    attempt_open: false,
   }),
 );
 

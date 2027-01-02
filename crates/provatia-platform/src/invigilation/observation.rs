@@ -178,7 +178,8 @@ fn is_cut_short(limit: Option<f64>, until_end: Option<f64>) -> bool {
 
 impl ObservedAttempt {
     /// `attempt`, of an examination that ends in `until_end` seconds, if it
-    /// states an end, and the last of whose suspensions is among `suspending`.
+    /// states an end, and the suspension of which that holds it is among
+    /// `suspending`.
     fn new(
         attempt: Attempt,
         until_end: Option<f64>,

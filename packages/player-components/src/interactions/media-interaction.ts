@@ -9,6 +9,7 @@ import {
   keepPlace,
   onUnloaded,
   playMedia,
+  recordingsAfter,
 } from "../content/play-media.js";
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { MediaPlayedEvent } from "../events.js";
@@ -67,7 +68,9 @@ function isLanguageTag(text: string): boolean {
  * refuses to start it, the control that plays it does, and the candidate is
  * told so. It plays again on its own after each play where `loop` is true,
  * while plays remain. The `autoplay` and `loop` of the media element itself are
- * not followed. The plays counted are shown beside the controls.
+ * not followed. The plays counted are shown beside the controls. Where the item
+ * is looked back on, the media has the browser's controls instead, which play it
+ * as often as anybody likes, and no play counts.
  *
  * The controls are those `data-qti-media-player-controls` of the QTI 3 shared
  * vocabulary names, as {@link mediaPlayerVocabulary} reads them: a control that
@@ -158,7 +161,9 @@ class ProvatiaMediaInteraction extends InteractionElement {
         document.createDocumentFragment(),
     );
     this.#media = media.querySelector("audio, video") ?? undefined;
-    this.#prepare(this.#media);
+    if (!this.context.isReviewed) {
+      this.#prepare(this.#media);
+    }
     // The control of the interaction starts it.
     media.querySelector("provatia-media-start")?.remove();
     const volume = media.querySelector("provatia-volume-control");
@@ -173,7 +178,7 @@ class ProvatiaMediaInteraction extends InteractionElement {
 
   /** Tells the question that the media is in the page, and how it plays. */
   #follow(): void {
-    if (this.#media === undefined) {
+    if (this.#media === undefined || this.context.isReviewed) {
       return;
     }
     this.#around?.follow(this.#media, {
@@ -527,12 +532,17 @@ class ProvatiaMediaInteraction extends InteractionElement {
         (pauses
           ? this.#mayResume
           : this.#mayResume && (this.#isPlayStarted || this.#plays === 0));
-    // A screen reader says over the media that the control under the focus has
-    // become unavailable.
-    const isToldLater =
-      !pauses &&
-      (isPlaying || this.#isDelaying) &&
+    // A screen reader says over the media, or into the answer recorded after
+    // it, what has become of the control under the focus.
+    const isFocused =
       this.renderRoot.querySelector("[data-play]:focus") !== null;
+    const isBeforeAnswer =
+      isFocused &&
+      this.#media?.ended === true &&
+      recordingsAfter(this.#media).length > 0;
+    const isToldLater =
+      isBeforeAnswer ||
+      (isFocused && !pauses && (isPlaying || this.#isDelaying));
     const captions = controls.has("captions")
       ? this.#tracksOf(CAPTION_KINDS)
       : [];
@@ -541,6 +551,16 @@ class ProvatiaMediaInteraction extends InteractionElement {
       : [];
     const shown = captions.findIndex((track) => track.mode === "showing");
     const captionNames = this.#captionNames(captions);
+    const counted = html`<slot name="volume"></slot>
+      <span>
+        ${strings.plays}
+        ${this.#plays}${maxPlays === 0 ? nothing : ` / ${String(maxPlays)}`}
+      </span>`;
+    if (this.context.isReviewed) {
+      return html`${this.promptTemplate()}
+        <slot name="media"></slot>
+        <div class="controls" lang=${this.locale.language}>${counted}</div>`;
+    }
     return html` ${this.promptTemplate()}
       <slot name="media"></slot>
       <div class="controls" lang=${this.locale.language}>
@@ -567,7 +587,7 @@ class ProvatiaMediaInteraction extends InteractionElement {
                   ignoreSecondPress();
                 }}
               >
-                ${pauses && isPlaying ? strings.pause : strings.play}
+                ${pauses && (isPlaying || isBeforeAnswer) ? strings.pause : strings.play}
               </button>`
             : nothing
         }
@@ -583,11 +603,7 @@ class ProvatiaMediaInteraction extends InteractionElement {
               </button>`
             : nothing
         }
-        <slot name="volume"></slot>
-        <span>
-          ${strings.plays}
-          ${this.#plays}${maxPlays === 0 ? nothing : ` / ${String(maxPlays)}`}
-        </span>
+        ${counted}
         ${
           captions.length === 0
             ? nothing

@@ -115,15 +115,8 @@ export function Publication({
         : words.browserExamKeysOutdated,
   };
   const { errorMessage: keysRefused } = errorAt(refusal, rules, KEYS);
-  // The test says whether candidates see the solutions they are to see, and
-  // whether a time ends it for whoever leaves a question open.
-  const isTestRead =
-    examination.candidates_read === "score_responses_and_solutions" ||
-    examination.end_waits_for_answers;
   const { value: test, refusal: unread } = useLoaded<Test>(
-    isTestRead
-      ? offeredPath(examination.test, examination.test_version)
-      : undefined,
+    offeredPath(examination.test, examination.test_version),
   );
 
   const publish = async (changes: Read) => {
@@ -140,7 +133,7 @@ export function Publication({
     }
   };
 
-  if (isTestRead && test === undefined && unread === undefined) {
+  if (test === undefined && unread === undefined) {
     // What it says moves the button that a pointer is about to press.
     return null;
   }

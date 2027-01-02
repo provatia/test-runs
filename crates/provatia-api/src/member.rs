@@ -162,10 +162,13 @@ pub fn non_negative_integer(value: &Value) -> Result<i32, String> {
 /// # Errors
 ///
 /// Says why the value is not such a number, naming the range.
-pub fn integer_within(value: &Value, range: RangeInclusive<i32>) -> Result<i32, String> {
+pub fn integer_within<T>(value: &Value, range: RangeInclusive<T>) -> Result<T, String>
+where
+    T: TryFrom<i64> + PartialOrd + fmt::Display,
+{
     value
         .as_i64()
-        .and_then(|number| i32::try_from(number).ok())
+        .and_then(|number| T::try_from(number).ok())
         .filter(|number| range.contains(number))
         .ok_or_else(|| {
             let (least, most) = range.into_inner();
