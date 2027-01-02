@@ -36,7 +36,7 @@ use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
 use crate::score_reports;
 use crate::staff::assignments;
-use crate::text::deserialize_composed;
+use crate::text::{deserialize_name, deserialize_plain};
 use provatia_api::{EntityTag, IfMatch, Tagged};
 
 /// A candidate record, as the API writes it.
@@ -304,12 +304,12 @@ pub(crate) struct CandidateFilter {
     #[param(value_type = Option<GroupId>, nullable = false)]
     group: Option<String>,
     /// Only the candidate record with this reference, whose case counts.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_plain")]
     #[param(nullable = false)]
     reference: Option<String>,
     /// Only the candidate records whose name or reference starts with this
     /// text, compared without regard to case.
-    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[serde(default, deserialize_with = "deserialize_name")]
     #[param(nullable = false)]
     starts_with: Option<String>,
     /// With `true`, only the candidate records without a photo that have an
