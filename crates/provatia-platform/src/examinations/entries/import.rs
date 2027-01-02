@@ -7,9 +7,10 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
-use axum::Json;
 use axum::extract::State;
-use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
+use provatia_api::{
+    EntityTag, IfMatch, InvalidField, Members, RequestError, Tagged, json_pointer, member,
+};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::ContentDescription;
 use serde::Serialize;
@@ -19,7 +20,7 @@ use utoipa::ToSchema;
 
 use super::endpoints::MAX_RECORDS_ENTERED;
 use super::given_scores::{self, GivenScore, GivenScores};
-use super::{Entry, EntryQuery, EntryState};
+use super::{Entry, EntryQuery, EntryState, SET_ROOM};
 use crate::access::Scope;
 use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
@@ -169,6 +170,18 @@ impl ReplacedEntry {
     }
 }
 
+/// The tag of what `entered` found of each candidate of `list`: nothing of one
+/// whom the list entered.
+fn entity_tag(list: &CandidateList, entered: &Entered) -> EntityTag {
+    let found: Vec<Option<ReplacedEntry>> = (list.candidates.iter().zip(&entered.entries))
+        .map(|(listed, entry)| {
+            let is_added = entered.added.contains(&entry.id);
+            (!is_added).then(|| ReplacedEntry::of(&listed.reference, entry))
+        })
+        .collect();
+    EntityTag::of_value(&found)
+}
+
 /// `field`, at fault in the candidate at `place` of the list.
 fn within(place: usize, field: &InvalidField) -> InvalidField {
     let candidate = json_pointer(&["candidates", &place.to_string()]);
@@ -200,14 +213,21 @@ fn refuse(faults: Vec<InvalidField>) -> Result<(), ApiError> {
                    elsewhere that the list states for it, as a change of that entry does. What the list leaves out \
                    stays as it is. A list with a fault is refused whole. The access codes of those it enters are read \
                    as those of the others are. The results of completed attempts are computed again within a minute, \
-                   or as soon as the kernel answers. The same list again changes nothing.",
-    params(("examination" = ExaminationId, Path, description = "The examination")),
+                   or as soon as the kernel answers. The same list again changes nothing. A list that was looked at \
+                   with `preview` is taken as it was looked at with the `ETag` of that answer as `If-Match`: it is \
+                   refused whole where a candidate was entered since, or their room, values, or scores changed.",
+    params(
+        ("examination" = ExaminationId, Path, description = "The examination"),
+        ("If-Match" = Option<String>, Header, nullable = false, description = "The `ETag` of the answer to the list with `preview`; without it, the list is taken whatever changed since"),
+    ),
     request_body(content = CandidateList, content_type = "application/json"),
     responses(
-        (status = 200, description = "What the list did, or would do", body = TakenList),
+        (status = 200, description = "What the list did, or would do", body = TakenList, headers(
+            ("ETag" = String, description = "The entity tag of what the list found of its candidates, on which it is taken"),
+        )),
         (status = 403, description = "the staff session or the platform credential lacks `candidates:write` or `entries:write`, or, to give a score, `results:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`"),
-        (status = 409, description = "The examination is closed, and the list enters a candidate or changes a room or a value of a context variable: `examination_closed`; or the test or the cohort scores that the list was checked against were changed meanwhile: `examination_changed`"),
-        (status = 422, description = "The list names a reference twice, a candidate by another name than their candidate record holds, or one without a candidate record by none, or gives a value that a change of the entry is refused for, one of a context variable once an attempt of the entry has started included, each named by its place, such as `/candidates/2/outcomes/SKD`; or it replaces a score of an entry whose results are released, and states no reason: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
+        (status = 409, description = "The examination is closed or being closed, and the list enters a candidate or changes a room or a value of a context variable: `examination_closed`; or the test or the cohort scores that the list was checked against were changed meanwhile: `examination_changed`"),
+        (status = 422, description = "The list names a reference twice, a candidate by another name than their candidate record holds, or one without a candidate record by none, or gives a value that a change of the entry is refused for, one of a context variable once an attempt of the entry has started included, each named by its place, such as `/candidates/2/outcomes/SKD`; or it replaces a score of an entry whose results are released, and states no reason; or the item bank lacks the version of the examination's test, named as `/test_version`: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
         KernelProblems,
     ),
     security(
@@ -219,9 +239,11 @@ pub(crate) async fn import(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     named: Result<PathId<ExaminationId>, ApiError>,
+    if_match: IfMatch,
     members: Members<ApiError>,
-) -> Result<Json<TakenList>, ApiError> {
+) -> Result<Tagged<TakenList>, ApiError> {
     let PathId(examination) = named?;
+    let if_match = if_match.given();
     let list = CandidateList::read(members)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
@@ -265,6 +287,7 @@ pub(crate) async fn import(
             &state,
             (organization, actor),
             (examination, is_checked.then_some(&read.settings)),
+            if_match.as_ref(),
             &list,
             &scores,
         )
@@ -433,7 +456,7 @@ async fn enter(
         .filter(|record| !entered.contains(record))
         .collect();
     if !missing.is_empty() {
-        refuse_closed(examination)?;
+        refuse_closed(transaction, examination).await?;
     }
     let added = super::insert(transaction, organization, examination.id, &missing, None).await?;
     let added: Vec<EntryId> = added.iter().map(|entry| entry.id).collect();
@@ -470,29 +493,25 @@ fn entries_of(examination: ExaminationId, records: &[CandidateRecordId]) -> Entr
 /// Gives `examination`, of the organisation `organization`, which
 /// `transaction` acts for, the candidates of `list`, each with the scores at
 /// their place of `scores`. Where the list was checked against a test, the
-/// settings that named it stand beside the examination.
+/// settings that named it stand beside the examination. A list that would
+/// change something is taken on what `if_match` names, if it is given.
 async fn take(
     transaction: &mut PgConnection,
     state: &ApiState,
     (organization, actor): (OrganizationId, Actor),
     (examination, checked): (ExaminationId, Option<&ExaminationSettings>),
+    if_match: Option<&IfMatch>,
     list: &CandidateList,
     scores: &[GivenScores],
-) -> Result<Changed<Json<TakenList>>, ApiError> {
+) -> Result<Changed<Tagged<TakenList>>, ApiError> {
     let examination = examinations::lock(transaction, examination)
         .await?
         .ok_or_else(|| unknown(examination))?;
     if let Some(checked) = checked {
         refuse_changed(&examination, checked)?;
     }
-    let entered = enter(
-        transaction,
-        state,
-        (organization, actor),
-        &examination,
-        list,
-    )
-    .await?;
+    let of = (organization, actor);
+    let entered = enter(transaction, state, of, &examination, list).await?;
     let Entered {
         entries,
         added,
@@ -502,6 +521,7 @@ async fn take(
     let starting = super::list_starting(transaction, &ids).await?;
     let mut faults = Vec::new();
     let mut settings = Vec::new();
+    let mut changed = Vec::new();
     let mut given = Vec::new();
     let mut taken = TakenList {
         entered: added.len(),
@@ -533,9 +553,12 @@ async fn take(
             let detail = "changes only until an attempt of the entry starts";
             faults.push(fault(place, "context_values", detail));
         }
-        let is_set = is_chosen_anew || room != entry.room.as_deref();
+        let is_moved = room != entry.room.as_deref();
+        let is_set = is_chosen_anew || is_moved;
         let scores = given_scores::changed(&entry.outcomes, scores);
         if !added.contains(&entry.id) {
+            changed.extend(is_chosen_anew.then(|| super::context_set(entry, &values)));
+            changed.extend(is_moved.then(|| AuditRecord::new(SET_ROOM, &entry.id)));
             if is_set || !scores.is_empty() {
                 taken
                     .changes
@@ -553,8 +576,11 @@ async fn take(
         }
     }
     refuse(faults)?;
+    let tag = entity_tag(list, &entered);
+    let is_held = added.is_empty() && settings.is_empty() && given.is_empty();
+    if_match.map_or(Ok(()), |if_match| if_match.check_put(&tag, is_held))?;
     if !settings.is_empty() {
-        refuse_closed(&examination)?;
+        refuse_closed(transaction, &examination).await?;
     }
     if taken.released > 0 && list.reason.is_none() && list.preview != Some(true) {
         refuse(vec![given_scores::no_reason()])?;
@@ -567,15 +593,11 @@ async fn take(
         .then(|| AuditRecord::new("entry.add", &examination.id))
         .into_iter()
         .chain((created.iter()).map(|record| AuditRecord::new("candidate.create", record)))
-        .chain(
-            (settings.iter().map(|(entry, ..)| entry))
-                .filter(|entry| !added.contains(entry))
-                .map(|entry| AuditRecord::new("entry.update", entry)),
-        )
-        .chain((given.iter()).map(|(entry, _)| AuditRecord::new("outcome.supply", entry)))
+        .chain(changed)
+        .chain((given.iter()).map(|(entry, scores)| given_scores::supplied(entry, scores)))
         .collect();
     let events = events_of(examination.id, &entered);
-    Ok(Changed::of_each(Json(taken), trail, events))
+    Ok(Changed::of_each(Tagged::new(tag, taken), trail, events))
 }
 
 /// The events of the candidate records created, and of the entries added to
