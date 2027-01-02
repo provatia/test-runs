@@ -146,7 +146,7 @@ export function usePagedRows<Value>(
 export function usePages<Value>(
   path: string | undefined,
   need: Need = {},
-): Pages<Value> & Pick<Loaded<Value>, "retry"> {
+): Pages<Value> & Pick<Loaded<Value>, "renew" | "retry"> {
   // The cursor of each page after the first, up to the one shown.
   const [cursors, turn] = useKept<readonly string[]>(
     `cursors of ${path ?? "no list"}`,
@@ -178,6 +178,7 @@ export function usePages<Value>(
     isOfEarlierList,
     refusal: page.refusal,
     reload: page.reload,
+    renew: page.renew,
     retry: page.retry,
     number: page.isEarlier ? read.number : number,
     hasOthers: cursors.length > 0 || next !== undefined,

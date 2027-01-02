@@ -64,7 +64,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Whether sending a request again may give what `refusal` refused. */
-function mayPass(refusal: Refusal): boolean {
+export function mayPass(refusal: Refusal): boolean {
   return refusal.problem === undefined || refusal.status >= 500;
 }
 

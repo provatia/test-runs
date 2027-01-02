@@ -21,6 +21,7 @@ export const FIRST_SUPPORTS: readonly Need[] = [
   "text-appearance",
   "high-contrast",
   "spoken",
+  "screen-reader",
 ];
 
 export const MORE_SUPPORTS: readonly Need[] = [
@@ -37,6 +38,12 @@ export const MORE_SUPPORTS: readonly Need[] = [
   "transcript",
   "sign-language",
 ];
+
+/** The supports of which a PNP document states one, by the other of the two. */
+export const INSTEAD: Readonly<Partial<Record<Need, Need>>> = {
+  spoken: "screen-reader",
+  "screen-reader": "spoken",
+};
 
 export interface EnteredSupport {
   readonly isActive: boolean;
@@ -255,6 +262,28 @@ export function saidSupports(
   return needs.map((need) => phraseOf(need, words, shown)).join(", ");
 }
 
+/** The time that `needs` give, or `undefined` where they give none. */
+export function saidTime(
+  { more_time: time }: AccessNeeds,
+  { phrases }: AccessNeedsStrings,
+  shown: Language,
+): string | undefined {
+  switch (time?.kind) {
+    case undefined:
+      return undefined;
+    case "unlimited":
+      return phrases.unlimited;
+    case "minutes":
+      return phrases.minutes(time.minutes);
+    case "multiplier": {
+      const share = shareOf(time.multiplier);
+      return share === undefined
+        ? phrases.share(percentOf(time.multiplier).toLocaleString(shown))
+        : phrases[share];
+    }
+  }
+}
+
 /** The needs `needs` in one line, or `undefined` where none is stated. */
 export function saidNeeds(
   needs: AccessNeeds,
@@ -262,19 +291,8 @@ export function saidNeeds(
   shown: Language,
 ): string | undefined {
   const { phrases } = words;
-  const { more_time: time } = needs;
-  const share =
-    time?.kind === "multiplier" ? shareOf(time.multiplier) : undefined;
   const said = [
-    time === undefined
-      ? undefined
-      : time.kind === "unlimited"
-        ? phrases.unlimited
-        : time.kind === "minutes"
-          ? phrases.minutes(time.minutes)
-          : share === undefined
-            ? phrases.share(percentOf(time.multiplier).toLocaleString(shown))
-            : phrases[share],
+    saidTime(needs, words, shown),
     needs.breaks ? phrases.breaks : undefined,
     needs.active.length === 0
       ? undefined

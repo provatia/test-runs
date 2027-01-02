@@ -17,6 +17,8 @@ interface ButtonProps {
   readonly label?: string;
   /** The identifier by which an address leads to it. */
   readonly id?: string;
+  /** The identifier of a text beside it that says what pressing it brings. */
+  readonly describedBy?: string | undefined;
   /**
    * `primary` for the operation the screen is for, `text` for what is seldom
    * used, and `secondary` otherwise.
@@ -51,6 +53,7 @@ export function Button({
   children,
   label,
   id,
+  describedBy,
   variant = "secondary",
   type = "button",
   isDisabled = false,
@@ -66,6 +69,7 @@ export function Button({
       type={type}
       disabled={isDisabled}
       aria-label={label}
+      aria-describedby={describedBy}
       aria-pressed={isPressed}
       aria-keyshortcuts={shortcut}
       onKeyDown={pressedOnce}
