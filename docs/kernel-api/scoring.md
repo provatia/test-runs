@@ -67,7 +67,7 @@ api --request POST "$PROVATIA_URL/v1/attempts/$essay_attempt/end" \
 
 ## The score
 
-The tool lists the delivery's results that await a score, reads each item that awaits one in the `scorer` view, and supplies the score its scorer, `rater-12`, gives:
+The `scorer` view holds an item as the candidate was given it, with the rubric of the version that scores it, which after a rescoring may be another. The tool lists the delivery's results that await a score, reads each item that awaits one in the `scorer` view, and supplies the score its scorer, `rater-12`, gives:
 
 ```sh
 pending=$(api "$PROVATIA_URL/v1/deliveries/$essay_delivery/results?status=pending_external_scoring" \

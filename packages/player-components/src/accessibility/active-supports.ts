@@ -108,3 +108,14 @@ export function readAloudElement({
 }: ActiveSupports): Element | undefined {
   return names.has("spoken") ? computerRead(document) : undefined;
 }
+
+/**
+ * Whether a recording that would start by itself waits for the candidate to
+ * play it while `supports` are on: where `spoken` is, and their own screen
+ * reader speaks, which says where they are as a question is shown.
+ */
+export function holdsRecordings(supports: ActiveSupports): boolean {
+  return (
+    supports.names.has("spoken") && readAloudElement(supports) === undefined
+  );
+}

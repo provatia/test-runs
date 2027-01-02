@@ -2,10 +2,14 @@
 //! the numbers of its questions, and the version of it that scores the
 //! examination.
 
+use std::collections::{HashMap, HashSet};
+use std::future;
 use std::sync::Arc;
 use std::time::Duration;
 
-use provatia_kernel_client::{Client, ContentDescription, RequestError};
+use futures_util::{StreamExt, stream};
+use provatia_api::InvalidField;
+use provatia_kernel_client::{Client, ContentDescription, ProblemCode, RequestError, TestId};
 use provatia_service::transactions::uninterrupted;
 use tokio::time::timeout;
 
@@ -13,6 +17,7 @@ use super::{Examination, ExaminationSettings};
 use crate::api::kernel;
 use crate::api::problem::{ApiError, Code};
 use crate::id::OrganizationId;
+use crate::kernel::REQUESTS_AT_ONCE;
 use crate::kernel::numbering::Numbering;
 use crate::state::ApiState;
 
@@ -91,13 +96,26 @@ pub(crate) async fn numbering_of(
         .map_err(|error| kernel::failure(&error))
 }
 
+/// The answer to a request for whose examination the kernel did not serve the
+/// version `version` of `test`: `invalid_request` in the words in which the
+/// kernel refuses a delivery and a rescoring, where it holds no such version,
+/// and otherwise as [`kernel::failure`] answers.
+pub(crate) fn unread_version((test, version): (&TestId, u32), error: &RequestError) -> ApiError {
+    if error.is_refused_with(&ProblemCode::NotFound) {
+        let detail = format!("the test {test} has no version {version}");
+        let fault = InvalidField::new("/test_version", detail);
+        return provatia_api::RequestError::Invalid(vec![fault]).into();
+    }
+    kernel::failure(error)
+}
+
 /// The description of the test version `settings`, of an examination of
 /// `organization`, offers, which the instance asks of the kernel once and
 /// keeps; one kept is read without the credential.
 ///
 /// # Errors
 ///
-/// Answers as [`kernel::failure`] when the kernel does not describe it.
+/// Answers as [`unread_version`] when the kernel does not describe it.
 pub(crate) async fn read_description(
     state: &ApiState,
     organization: OrganizationId,
@@ -115,7 +133,54 @@ pub(crate) async fn read_description(
         .descriptions
         .of_test(&client, organization, (&test, version))
         .await
-        .map_err(|error| kernel::failure(&error))
+        .map_err(|error| unread_version((&test, version), &error))
+}
+
+/// The descriptions of the test versions that `examinations`, of
+/// `organization`, offer, each asked for once: those the instance keeps, and
+/// those that the kernel gives [`soon`].
+pub(crate) async fn descriptions_of(
+    state: &ApiState,
+    organization: OrganizationId,
+    examinations: &[Examination],
+) -> HashMap<(TestId, u32), Arc<ContentDescription>> {
+    let offered: HashSet<(TestId, u32)> = (examinations.iter())
+        .map(|examination| examination.settings.tested())
+        .collect();
+    let kept = |(test, version): &(TestId, u32)| {
+        (state.descriptions).kept_of_test(organization, (test, *version))
+    };
+    let unread: Vec<_> = (offered.iter())
+        .filter(|offered| kept(offered).is_none())
+        .cloned()
+        .collect();
+    let mut described = HashMap::new();
+    if !unread.is_empty() {
+        let reading = state.clone();
+        let read = async move {
+            let client = kernel::client(&reading, organization).await?;
+            let (client, descriptions) = (&client, &reading.descriptions);
+            let read = stream::iter(unread)
+                .map(|(test, version)| async move {
+                    let read = descriptions.of_test(client, organization, (&test, version));
+                    let described = read.await.ok()?;
+                    Some(((test, version), described))
+                })
+                .buffer_unordered(REQUESTS_AT_ONCE)
+                .filter_map(future::ready)
+                .collect::<HashMap<_, _>>()
+                .await;
+            Ok::<_, ApiError>(read)
+        };
+        described = soon(state, read).await.unwrap_or_default();
+    }
+    // One that took too long leaves those read before it kept.
+    for offered in offered {
+        if let Some(kept) = kept(&offered) {
+            described.insert(offered, kept);
+        }
+    }
+    described
 }
 
 /// Refuses with `examination_changed` where `examination`, now locked, offers
@@ -143,7 +208,7 @@ pub(crate) fn refuse_changed(
 /// The test `examination` offers, and the number of the version whose scoring
 /// gives its results: the version it offers, or the one a rescoring that has
 /// ended put in its place.
-pub(crate) fn scored_by(examination: &Examination) -> (provatia_kernel_client::TestId, u32) {
+pub(crate) fn scored_by(examination: &Examination) -> (TestId, u32) {
     let (test, offered) = examination.settings.tested();
     let version = examination.scored_test_version.map_or(offered, |version| {
         u32::try_from(version).expect("a test version is positive")

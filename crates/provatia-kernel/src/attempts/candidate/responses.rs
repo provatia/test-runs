@@ -23,7 +23,6 @@ use super::changes::{
 use crate::api::body::{self, Members};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid};
 use crate::attempts::interaction_states::{self, MAX_STATE_BYTES};
-use crate::attempts::rejections::{Input, input_rejected};
 use crate::attempts::session::AttemptSession;
 use crate::content::cache::ContentCache;
 use crate::id::AttemptId;
@@ -96,7 +95,7 @@ impl SaveResponses {
     responses(
         (status = 200, description = "The save is recorded, or was recorded before", body = SavedResponses),
         (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
-        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is completed, or suspended but not by a client without a reason within the last 90 seconds, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
         (status = 422, description = "The body is invalid, or a response is one the item cannot accept: `invalid_request`, `invalid_response`"),
         CandidateSessionTokenProblems,
     ),
@@ -179,7 +178,7 @@ impl PlayMedia {
     responses(
         (status = 200, description = "The play is counted, or was counted before", body = SavedResponses),
         (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
-        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is completed, or suspended but not by a client without a reason within the last 90 seconds, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
         (status = 422, description = "The body is invalid, the response is bound to no media interaction, or its plays are exhausted: `invalid_request`, `invalid_response`"),
         CandidateSessionTokenProblems,
     ),
@@ -205,15 +204,9 @@ pub(crate) async fn play(
         item,
         change,
         |attempt, item, at| {
-            attempt
-                .session
-                .play(
-                    &attempt.record.content,
-                    timestamp(at),
-                    item,
-                    &request.response,
-                )
-                .map_err(|rejection| input_rejected(Input::Save(item), &rejection))
+            attempt.change_item(item, |session, content| {
+                session.play(content, timestamp(at), item, &request.response)
+            })
         },
     )
     .await?;
@@ -237,10 +230,9 @@ fn apply_save(
         Some(states) => decode_states(content.item(), states)?,
         None => BTreeMap::new(),
     };
-    attempt
-        .session
-        .respond(&attempt.record.content, timestamp(at), item, responses)
-        .map_err(|rejection| input_rejected(Input::Save(item), &rejection))?;
+    attempt.change_item(item, |session, content| {
+        session.respond(content, timestamp(at), item, responses)
+    })?;
     attempt.report_states(item_index(attempt, item)?, states)
 }
 

@@ -184,21 +184,29 @@ export function NotRun({
   );
 }
 
-/** What the tables of `outcomes` hold that no score reaches, if anything. */
+/**
+ * What the tables of the outcomes hold that no score reaches, and the mappings
+ * of the responses that no answer does, if anything.
+ */
 export function UnreachedEntries({
-  outcomes,
-}: Pick<ContentDescription, "outcomes">): ReactNode {
+  description: { outcomes, hidden_entries: hidden = [] },
+}: {
+  readonly description: Pick<ContentDescription, "outcomes" | "hidden_entries">;
+}): ReactNode {
   const { itemBank: words } = itemBankStrings.useStrings();
   const tables = outcomes.flatMap(
     ({ identifier, unreached_entries: entries = [] }) =>
       entries.length === 0 ? [] : [{ identifier, entries }],
   );
-  return tables.length === 0 ? null : (
+  return tables.length + hidden.length === 0 ? null : (
     <Notice>
       {tables.map(({ identifier, entries }) => (
         <p key={identifier}>
           {words.unreachedEntries(identifier, entries.join(", "))}
         </p>
+      ))}
+      {hidden.map(({ variable, keys }) => (
+        <p key={variable}>{words.hiddenEntries(variable, keys.join(", "))}</p>
       ))}
     </Notice>
   );

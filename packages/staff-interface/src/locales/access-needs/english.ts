@@ -7,14 +7,21 @@ const IN_QUESTIONS = "Shows only where a question holds it.";
 export const ENGLISH = {
   heading: "Access needs",
   none: "None is stated, such as more time or larger text.",
-  purpose: "Every examination they start from now on follows this.",
+  purpose:
+    "Every examination they start from now on follows this. Where one gives them a time of their own for a time limit, that counts in place of more time from here.",
+  ownTimes:
+    "These give them a time of their own, which counts in place of more time from here:",
+  earlyEnds:
+    "In these, everyone may have to stop before the time or breaks of this candidate are over. Whoever may change the settings of the examination can let everyone stop later:",
+  everyoneStops: (end: string) => `Everyone stops ${end}`,
   change: "Change the access needs",
   save: "Save the access needs",
   saved: "Their access needs are saved.",
   remove: "Remove the access needs",
   removed: "Their access needs are removed.",
   time: "More time",
-  timeDescription: "For every time limit of an examination.",
+  timeDescription:
+    "For every time limit of an examination, unless they have a time of their own for it.",
   times: {
     none: "None",
     quarter: "A quarter as much again",
@@ -48,6 +55,11 @@ export const ENGLISH = {
     spoken: {
       label: "Reading aloud",
       description: "A voice of their browser reads the question.",
+    },
+    "screen-reader": {
+      label: "Uses a screen reader",
+      description:
+        "Recordings wait until they press Play, so that they do not start while the screen reader speaks.",
     },
     magnification: {
       label: "Everything larger",
@@ -83,6 +95,8 @@ export const ENGLISH = {
     },
     "sign-language": { label: "Sign language", description: IN_QUESTIONS },
   },
+  oneOfTwo: (other: string) =>
+    `Only one of the two can be chosen. Clear “${other}” first.`,
   fontSize: "Size of the text, in points",
   fontSizeDescription: "12 is the size without this support.",
   zoom: "How many times as large",

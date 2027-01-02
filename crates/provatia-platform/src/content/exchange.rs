@@ -1,8 +1,8 @@
 //! Exchanging the questions of a test that is held as a document, one that was
 //! imported or made from a template: which can be exchanged, and the next
 //! version of the test, whose document is that of the version before but for
-//! the items its places name (`specs/platform/item-bank` "Exchanged
-//! questions").
+//! the items its places name and the question sets named (`specs/platform/item-bank`
+//! "Exchanged questions").
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -23,13 +23,16 @@ use utoipa::ToSchema;
 
 use super::endpoints::{missing, read_failure, version};
 use super::outlines::title_of;
-use super::placing::{GivenPoints, MAX_ITEMS, ToPlace, answer_points, in_words, item_points};
+use super::placing::{
+    GivenPoints, MAX_ITEMS, MAX_SECTIONS, ToPlace, answer_points, in_words, item_points,
+};
 use super::questions::places::Place;
 use super::questions::storing::{self, Target, Written};
 use super::storing::earlier;
+use super::superseded::{self, SupersededContent};
 use super::test_assembly::endpoints::{Test, created_version};
 use super::test_assembly::qti_document::SCORE;
-use super::{question_sets, test_assembly};
+use super::{ContentKind, question_sets, test_assembly};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::{IdempotencyKey, Once};
@@ -37,7 +40,7 @@ use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::database::organization_transaction;
-use crate::id::{ItemId, OrganizationId, TestId};
+use crate::id::{ItemId, OrganizationId, SectionId, TestId};
 use crate::kernel::descriptions::ItemVersion;
 use crate::state::ApiState;
 
@@ -50,6 +53,10 @@ pub(crate) struct QuestionsOfTest {
     version: u32,
     /// Its test parts, in order.
     parts: Vec<QuestionsOfPart>,
+    /// The questions, passages, and question sets that it holds in an earlier
+    /// version than the item bank has. The next version holds each passage of
+    /// them in its latest, whatever is exchanged.
+    superseded_content: Vec<SupersededContent>,
 }
 
 /// The questions of a test part.
@@ -110,9 +117,14 @@ struct QuestionExchange {
     /// The version of the test in which they are exchanged, its latest.
     #[schema(minimum = 1)]
     version: u32,
-    /// The questions, each with the place it takes, at most 1,000.
-    #[schema(min_items = 1, max_items = 1000)]
+    /// The questions, each with the place it takes, at most 1,000; none only
+    /// where it takes a question set in another version, or a passage of it has
+    /// a later one.
+    #[schema(max_items = 1000)]
     questions: Vec<ExchangedQuestion>,
+    /// The question sets that it takes in another version, at most 100.
+    #[schema(required = false, max_items = 100)]
+    question_sets: Vec<ExchangedSet>,
 }
 
 /// A question that takes the place of another.
@@ -126,6 +138,16 @@ struct ExchangedQuestion {
     /// The version of the item; its latest at that moment unless given.
     #[schema(minimum = 1, nullable = false)]
     version: Option<u32>,
+}
+
+/// A question set of the test in another version.
+#[derive(Debug, ToSchema)]
+struct ExchangedSet {
+    /// The question set's identifier in the kernel, that of a section.
+    question_set: SectionId,
+    /// The number of the version that the test then holds.
+    #[schema(minimum = 1)]
+    version: u32,
 }
 
 /// A test whose questions were exchanged.
@@ -148,7 +170,8 @@ pub(crate) struct ExchangedTest {
     summary = "List the questions of a test that can be exchanged",
     description = "The questions that the latest version of an imported test, or of one made from a template, holds in \
                    each of its places, by test part and section, with their points, in the version the test holds: \
-                   what an exchange of questions names. A page of instructions is no question, and is left out.",
+                   what an exchange of questions names; and what of the test has a later version. A page of \
+                   instructions is no question, and is left out.",
     params(("test" = TestId, Path, description = "The test's identifier in the kernel")),
     responses(
         (status = 200, description = "The questions", body = QuestionsOfTest),
@@ -167,6 +190,7 @@ pub(crate) async fn list(
     let client = kernel::authorized(&state, organization, actor, Scope::ContentRead).await?;
     let held = exchangeable((&state, &client), organization, test, None).await?;
     let failed = |error| kernel::failure(&error);
+    let superseded_content = superseded::list(&client, &held.test, held.version).await?;
     let items = held.own.values().chain(held.of_sets.values()).cloned();
     let of_items = state.descriptions.of_items(&client, organization, items);
     let of_items = of_items.await.map_err(failed)?;
@@ -208,6 +232,7 @@ pub(crate) async fn list(
     Ok(Json(QuestionsOfTest {
         version: held.version,
         parts: parts.collect(),
+        superseded_content,
     }))
 }
 
@@ -218,8 +243,10 @@ pub(crate) async fn list(
     tag = "content",
     summary = "Exchange questions of a test",
     description = "Creates the next version of an imported test, or of one made from a template, in which the items \
-                   named stand in the places named. Everything else is as in the version before, the weight and the \
-                   time of each place included. A question gives the points of the one whose place it takes; where \
+                   named stand in the places named, and which holds the question sets named in their versions and \
+                   each passage in the latest that the questions about it find. Everything else is as in the version \
+                   before, the weight and the time of each place included. A question gives the points of the one \
+                   whose place it takes, and a question set those of its version before; where \
                    that one declares no maximum, or one of the two does not show what one answer gives, the \
                    answer names the place in `unchecked_places`.",
     params(
@@ -249,11 +276,12 @@ pub(crate) async fn exchange(
     let client = kernel::authorized(&state, organization, actor, Scope::ContentWrite).await?;
     let once = key.of(members.fingerprint("exchange questions", &[test.uuid().as_bytes()]));
     let stated = stated(&mut members);
-    let QuestionExchange { version, questions } = members.finish(stated)?;
+    let exchange = members.finish(stated)?;
+    let questions = &exchange.questions;
     let repeated = earlier(&state, organization, &once).await?;
     let asked = (&state, &client);
-    let held = exchangeable(asked, organization, test, Some(version)).await?;
-    let before = held.in_places(&questions)?;
+    let held = exchangeable(asked, organization, test, Some(exchange.version)).await?;
+    let before = held.in_places(&exchange)?;
     let before = item_points(&state, &client, organization, &before).await?;
     let stored = match repeated {
         Some(stored) => stored,
@@ -263,7 +291,7 @@ pub(crate) async fn exchange(
                 &authenticated,
                 &once,
                 (test, &held),
-                (&questions, &before),
+                (&exchange, &before),
             )
             .await?
         }
@@ -302,7 +330,7 @@ pub(crate) async fn exchange(
 /// The exchange that `members` hold.
 fn stated(members: &mut Members<ApiError>) -> Option<QuestionExchange> {
     let of_test = members.required("version", version);
-    let questions = members.required_each("questions", 1..=MAX_ITEMS, |entry| {
+    let questions = members.required_each("questions", 0..=MAX_ITEMS, |entry| {
         let place = entry.required("place", member::parsed);
         let item = entry.required("item", member::identifier);
         let version = entry.optional("version", version);
@@ -312,9 +340,18 @@ fn stated(members: &mut Members<ApiError>) -> Option<QuestionExchange> {
             version,
         })
     });
+    let question_sets = members.optional_each("question_sets", 0..=MAX_SECTIONS, |entry| {
+        let question_set = entry.required("question_set", member::identifier);
+        let version = entry.required("version", version);
+        Some(ExchangedSet {
+            question_set: question_set?,
+            version: version?,
+        })
+    });
     Some(QuestionExchange {
         version: of_test?,
         questions: questions?,
+        question_sets: question_sets.unwrap_or_default(),
     })
 }
 
@@ -361,16 +398,22 @@ impl Exchangeable {
         held.filter(|_| questions.and_then(|questions| questions.get(place)) != Some(&0))
     }
 
-    /// The item version in the place of each of `questions`.
+    /// The version of the question set `exchanged` that it holds.
+    fn set(&self, exchanged: &ExchangedSet) -> Option<&PinnedSection> {
+        let section = exchanged.question_set.to_string();
+        (self.sets.iter()).find(|set| set.section.as_str() == section)
+    }
+
+    /// The item version in the place of each question of `exchange`.
     ///
     /// # Errors
     ///
     /// Refuses a place named twice, one of a question set, and one the test
-    /// does not have.
-    fn in_places(&self, questions: &[ExchangedQuestion]) -> Result<Vec<ItemVersion>, ApiError> {
+    /// does not have, and a question set that it does not hold.
+    fn in_places(&self, exchange: &QuestionExchange) -> Result<Vec<ItemVersion>, ApiError> {
         let mut named = HashSet::new();
         let (mut held, mut refused) = (Vec::new(), Vec::new());
-        for (index, question) in questions.iter().enumerate() {
+        for (index, question) in exchange.questions.iter().enumerate() {
             let place = question.place.as_str();
             let detail = if !named.insert(place) {
                 "is a place named before".to_owned()
@@ -389,6 +432,21 @@ impl Exchangeable {
                 format!("/questions/{index}/place"),
                 detail,
             ));
+        }
+        for (index, set) in exchange.question_sets.iter().enumerate() {
+            let before = &exchange.question_sets[..index];
+            let detail = if self.set(set).is_none() {
+                format!("is no question set of version {} of the test", self.version)
+            } else if before
+                .iter()
+                .any(|one| one.question_set == set.question_set)
+            {
+                "is a question set named before".to_owned()
+            } else {
+                continue;
+            };
+            let pointer = format!("/question_sets/{index}/question_set");
+            refused.push(InvalidField::new(pointer, detail));
         }
         if refused.is_empty() {
             Ok(held)
@@ -442,10 +500,7 @@ async fn exchangeable(
         return Err(refused("it refers to a section of its package"));
     }
     let document = client.read_content_version(&id, held.version).await;
-    let document = document
-        .map_err(|error| read_failure(&error, &content, held.version))?
-        .and_then(|document| String::from_utf8(document).ok())
-        .ok_or_else(|| refused("its document is longer than 2 MiB"))?;
+    let document = document.map_err(|error| read_failure(&error, &content, held.version))?;
     let described = state
         .descriptions
         .of_test(client, organization, (&id, held.version));
@@ -486,13 +541,15 @@ async fn exchangeable(
     Ok(held)
 }
 
-/// Stores the version after `held` of `test`, in which `questions` stand in
-/// their places, whose questions give what `before` says, once for the
-/// request `once` of `authenticated`, asking the kernel with `client`.
+/// Stores the version after `held` of `test`, in which the questions of
+/// `exchange` stand in their places, whose questions give what `before` says,
+/// and its question sets in their versions, once for the request `once` of
+/// `authenticated`, asking the kernel with `client`.
 ///
 /// # Errors
 ///
-/// Refuses a question the item bank lacks, one that gives other points, for the
+/// Refuses an exchange that changes nothing, a question or a version of a
+/// question set that the item bank lacks, one that gives other points, for the
 /// whole or for one answer, and what the kernel refuses; and answers 409 when
 /// the test has a later version.
 async fn store(
@@ -500,9 +557,23 @@ async fn store(
     authenticated: &Authenticated,
     once: &Once,
     (test, held): (TestId, &Exchangeable),
-    (questions, before): (&[ExchangedQuestion], &[GivenPoints]),
+    (exchange, before): (&QuestionExchange, &[GivenPoints]),
 ) -> Result<(TestId, u32), ApiError> {
     let organization = authenticated.organization();
+    let QuestionExchange {
+        questions,
+        question_sets: sets,
+        ..
+    } = exchange;
+    if questions.is_empty() && sets.is_empty() {
+        let superseded = superseded::list(asked.1, &held.test, held.version).await?;
+        if !(superseded.iter()).any(|content| content.kind == ContentKind::Stimulus) {
+            let detail = "must hold an entry, since no passage of the test has a later version";
+            return Err(
+                RequestError::Invalid(vec![InvalidField::new("/questions", detail)]).into(),
+            );
+        }
+    }
     let key = once.kernel_key(organization, "exchange root");
     let mut to_place = ToPlace::default();
     let mut places = Vec::with_capacity(held.own.len());
@@ -521,40 +592,30 @@ async fn store(
         }
     }
     for set in &held.sets {
-        to_place.question_set(stays(), &set.section, Some(set.version));
+        let mut stated = sets.iter().zip(0..);
+        let stated = stated.find(|(one, _)| one.question_set.to_string() == set.section.as_str());
+        let (pointer, version) = stated.map_or_else(
+            || (stays(), set.version),
+            |(one, index)| (format!("/question_sets/{index}/version"), one.version),
+        );
+        to_place.question_set(pointer, &set.section, Some(version));
     }
     let root = to_place.place(asked.1, &key).await?;
     let given = root.items.iter().take(questions.len());
     let given = given.map(|placed| (placed.item.clone(), placed.version));
     let given: Vec<ItemVersion> = given.collect();
     let given = item_points(asked.0, asked.1, organization, &given).await?;
-    let mut refused = Vec::new();
-    for (index, (given, before)) in given.iter().zip(before).enumerate() {
-        let (answers, answers_before) = (&given.answer_points, &before.answer_points);
-        let (detail, before) = match (given.most, before.most) {
-            (None, Some(before)) => (
-                "declares no maximum for its score".to_owned(),
-                before.to_string(),
-            ),
-            (Some(given), Some(before)) if given.total_cmp(&before).is_ne() => {
-                (format!("gives {given} points"), before.to_string())
-            }
-            _ if answers.is_empty()
-                || answers_before.is_empty()
-                || AnswerPoints::are_alike(answers, answers_before) =>
-            {
-                continue;
-            }
-            _ => (
-                format!("gives {} for one answer", in_words(answers)),
-                in_words(answers_before),
-            ),
-        };
-        refused.push(InvalidField::new(
-            format!("/questions/{index}/item"),
-            format!("{detail}, and the question in its place gives {before}"),
-        ));
-    }
+    let mut refused: Vec<InvalidField> = (given.iter().zip(before).enumerate())
+        .filter_map(|(index, (given, before))| {
+            let (detail, before) = other_points(given, before)?;
+            let detail = format!("{detail}, and the question in its place gives {before}");
+            Some(InvalidField::new(
+                format!("/questions/{index}/item"),
+                detail,
+            ))
+        })
+        .collect();
+    refused.extend(other_sets(asked.0, organization, held, sets).await?);
     if !refused.is_empty() {
         return Err(RequestError::Invalid(refused).into());
     }
@@ -576,4 +637,62 @@ async fn store(
     let written = Written::ExchangedTest(&document, held.version);
     let (stored, _) = storing::store(asked, authenticated, once, (written, target)).await?;
     Ok(stored)
+}
+
+/// In words, what `given` gives, and what `before` does, where the one cannot
+/// take the place of the other for that.
+fn other_points(given: &GivenPoints, before: &GivenPoints) -> Option<(String, String)> {
+    let (answers, answers_before) = (&given.answer_points, &before.answer_points);
+    match (given.most, before.most) {
+        (None, Some(before)) => Some((
+            "declares no maximum for its score".to_owned(),
+            before.to_string(),
+        )),
+        (Some(given), Some(before)) if given.total_cmp(&before).is_ne() => {
+            Some((format!("gives {given} points"), before.to_string()))
+        }
+        _ if answers.is_empty()
+            || answers_before.is_empty()
+            || AnswerPoints::are_alike(answers, answers_before) =>
+        {
+            None
+        }
+        _ => Some((
+            format!("gives {} for one answer", in_words(answers)),
+            in_words(answers_before),
+        )),
+    }
+}
+
+/// What refuses `sets`, question sets that `held`, of `organization`, is to
+/// hold in the versions they name: each that is no question set there, and
+/// each that gives other points than in the version it holds.
+async fn other_sets(
+    state: &ApiState,
+    organization: OrganizationId,
+    held: &Exchangeable,
+    sets: &[ExchangedSet],
+) -> Result<Vec<InvalidField>, ApiError> {
+    let stated = sets.iter();
+    let stated = stated.map(|set| (set.question_set.to_string(), set.version));
+    let stated: Vec<(String, u32)> = stated.collect();
+    let before = sets.iter().filter_map(|set| held.set(set));
+    let before = before.map(|set| (set.section.to_string(), set.version));
+    let before: Vec<(String, u32)> = before.collect();
+    let mut transaction = organization_transaction(state.pool(), organization).await?;
+    let given = question_sets::points_of(&mut transaction, &stated).await?;
+    let before = question_sets::points_of(&mut transaction, &before).await?;
+    transaction.commit().await?;
+    let refused = stated.iter().enumerate().filter_map(|(index, (set, _))| {
+        let detail = match given.get(set) {
+            None => "is no version of a question set that a test can hold".to_owned(),
+            Some(given) => {
+                let (detail, before) = other_points(given, &before[set])?;
+                format!("{detail}, and the version that the test holds gives {before}")
+            }
+        };
+        let pointer = format!("/question_sets/{index}/version");
+        Some(InvalidField::new(pointer, detail))
+    });
+    Ok(refused.collect())
 }

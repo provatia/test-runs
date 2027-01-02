@@ -25,6 +25,7 @@ import {
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { Link, useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
+import { EarlierEnd } from "./closing.tsx";
 import { type Offered, useOffered } from "./offered.ts";
 import { printedQuery } from "./rooms/printed-before.tsx";
 import { SavedForm } from "./saved-form.tsx";
@@ -227,6 +228,13 @@ function ChangeForm({
         onSubmit={() => save(send)}
       >
         <TitleField {...fields} />
+        <p role="status">
+          {"title" in body &&
+          held.score_reports &&
+          held.first_released_at !== undefined
+            ? areaStrings.examinations.reportsRetitled(settings.scoreReports)
+            : null}
+        </p>
         {state === "draft" ? (
           <DraftOffer
             {...fields}
@@ -242,7 +250,13 @@ function ChangeForm({
           />
         ) : null}
         {state === "closed" ? null : (
-          <WindowFields {...fields} test={offered.test} />
+          <>
+            <WindowFields {...fields} test={offered.test} />
+            <EarlierEnd
+              examination={examination}
+              closesAt={settings.closesAt}
+            />
+          </>
         )}
         <SettingsFields
           {...fields}
@@ -301,7 +315,9 @@ export function ChangeExamination({
               offered
             )}
           </p>
-          {state === "closed" ? <p>{words.changePurpose}</p> : null}
+          {state === "closed" && value.first_released_at === undefined ? (
+            <p>{words.changePurpose}</p>
+          ) : null}
         </>
       }
     >

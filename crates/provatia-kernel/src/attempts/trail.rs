@@ -27,8 +27,10 @@ provatia_api::named_values! {
         /// A client suspended the attempt, the kernel did for a request from
         /// outside Safe Exam Browser, or the candidate did, for a break at
         /// `item`. Where a client suspends an attempt on a break, this one
-        /// entry ends the break too. With the `reason` `outage`, the time of
-        /// the attempt, which stayed in progress, stood still from here on.
+        /// entry ends the break too, and one with the `reason` `break` by a
+        /// client says that its resumption gave the break back. With the
+        /// `reason` `outage`, the time of the attempt, which stayed in
+        /// progress, stood still from here on.
         Suspended = "suspended",
         /// A client resumed the attempt. With the `reason` `break`, a break
         /// ended: the candidate returned from it, a client resumed the attempt,
@@ -245,4 +247,24 @@ pub(super) async fn holds(
     .bind(item.map(ItemKey::to_string))
     .fetch_one(&mut **transaction)
     .await
+}
+
+/// When a client suspended `attempt`, which is suspended, where one did
+/// without a reason: a break and a request from outside Safe Exam Browser have
+/// one, whoever suspends for them. It reads the trail back to that entry, after
+/// which a suspended attempt has few.
+pub(super) async fn suspended_by_client(
+    transaction: &mut Transaction,
+    attempt: AttemptId,
+) -> Result<Option<OffsetDateTime>, sqlx::Error> {
+    let suspended: Option<Option<OffsetDateTime>> = sqlx::query_scalar(
+        "SELECT CASE WHEN actor = 'credential' AND reason IS NULL THEN occurred_at END
+         FROM attempt_trail
+         WHERE attempt_id = $1 AND kind = 'suspended'
+         ORDER BY sequence DESC LIMIT 1",
+    )
+    .bind(attempt)
+    .fetch_optional(&mut **transaction)
+    .await?;
+    Ok(suspended.flatten())
 }

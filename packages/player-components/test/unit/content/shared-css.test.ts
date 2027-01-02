@@ -349,3 +349,59 @@ test("the shared CSS presents a stimulus, a rubric block, and the content of an 
     "underline",
   );
 });
+
+/**
+ * Whether `element` of `host` is seen with a line beneath it: whether the
+ * lowest row of pixels with any ink is dark from one side to the other.
+ */
+async function hasLineBeneath(host: HTMLElement, element: HTMLElement) {
+  const picture = new Image();
+  picture.src = `data:image/png;base64,${await page.screenshot({
+    element: host,
+    base64: true,
+    save: false,
+  })}`;
+  await picture.decode();
+  const canvas = new OffscreenCanvas(picture.width, picture.height);
+  const context = canvas.getContext("2d");
+  context?.drawImage(picture, 0, 0);
+  const whole = host.getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  const scale = picture.width / whole.width;
+  // The pixels at both sides are of the characters beside it too.
+  const left = Math.ceil((box.left - whole.left) * scale) + 1;
+  const width = Math.floor((box.right - whole.left) * scale) - 1 - left;
+  const top = Math.round((box.top + box.height / 2 - whole.top) * scale);
+  const height = Math.round(box.height * 0.75 * scale);
+  const { data = [] } = context?.getImageData(left, top, width, height) ?? {};
+  const lowest = Array.from({ length: height }, (_, row) =>
+    Array.from(
+      { length: width },
+      (_, column) => (data[(row * width + column) * 4] ?? 255) < 128,
+    ),
+  ).findLast((row) => row.includes(true));
+  return lowest?.every(Boolean) ?? false;
+}
+
+// player/rendering#Underlined comma
+test("the underline of a bold comma and semicolon is seen from one side to the other", async () => {
+  const underlined = [",", ";"].map(
+    (text, at) => `<span id="U${at}" class="qti-underline">${text}</span>`,
+  );
+  const root = await render(
+    `<p id="line">apel${underlined.join(" jeruk")} apel<span id="plain">,</span></p>`,
+  );
+  const { style } = byId(root, "line");
+  style.fontWeight = "700";
+  // In a small text the foot of a plain comma is as wide as the comma.
+  style.fontSize = "48px";
+  const { host } = root;
+  if (!(host instanceof HTMLElement)) {
+    throw new Error("the content stands in no element");
+  }
+  const seen = [];
+  for (const id of ["U0", "U1", "plain"]) {
+    seen.push(await hasLineBeneath(host, byId(root, id)));
+  }
+  expect(seen).toEqual([true, true, false]);
+});

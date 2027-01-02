@@ -6,6 +6,7 @@ import { page, userEvent } from "vitest/browser";
 import type { DeviceCheck, Test } from "@provatia/platform-client";
 
 import "../../../../src/components/components.css";
+import { MeContext } from "../../../../src/api/staff-session.ts";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import "../../../../src/screens/examinations/examinations.css";
@@ -22,7 +23,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, titledTest } from "./support.ts";
+import { COORDINATOR, DRAFT, titledTest } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -286,6 +287,62 @@ test("the creation says that the test chosen shows no solutions, once candidates
     .poll(() => host.textContent)
     .toContain(`${WORDS.noSolutions} ${WORDS.toShowSolutions}`);
 });
+
+/** platform/staff-interface/examinations#Test changed since the examination */
+test.for([
+  ["like", 2],
+  ["absent", 2],
+  ["like", 1],
+] as const)(
+  "an examination made by ?%s= of one whose test was changed since is created with version %i",
+  async ([way, version]) => {
+    const sent: unknown[] = [];
+    answerRequests((path, body) => {
+      if (body !== undefined) {
+        sent.push(JSON.parse(body));
+      }
+      return path.startsWith("/v1/tests/")
+        ? titledTest(DRAFT.test, "Mars", {
+            version: path.endsWith("?version=1") ? 1 : 2,
+          })
+        : path.startsWith("/v1/examinations")
+          ? { ...DRAFT, test_version: 1 }
+          : { data: [] };
+    });
+    const before = window.location.href;
+    onTestFinished(() => {
+      history.replaceState(null, "", before);
+    });
+    history.replaceState(null, "", `/examinations/new?${way}=${DRAFT.id}`);
+    const { host } = showScreen(
+      <NewExamination
+        onMeChanged={() => undefined}
+        scopes={["examinations:read", "examinations:write"]}
+      />,
+    );
+    const former = await shownButton(host, WORDS.useTestVersion(1));
+    expect(host.textContent).toContain(WORDS.likeLatest(2));
+    if (version === 1) {
+      press(former);
+      await shownButton(host, WORDS.useTestVersion(2));
+      expect(host.textContent).toContain(WORDS.earlierVersion(1, 2));
+    }
+    if (way === "like") {
+      press(blankOf(host, 1));
+      press(await shownButton(host, WORDS.later));
+      await drawn();
+    }
+
+    press(await shownButton(host, WORDS.submitCreate));
+
+    await expect
+      .poll(() => window.location.pathname)
+      .toBe(`/examinations/${DRAFT.id}${way === "absent" ? "/absent" : ""}`);
+    expect(sent).toEqual([
+      expect.objectContaining({ test: DRAFT.test, test_version: version }),
+    ]);
+  },
+);
 
 /** platform/staff-interface/examinations#Make-up examination created for the absent */
 test("an examination created for the absent of another leads back to them", async () => {
@@ -617,6 +674,26 @@ test("the choice of whom, opened for the first time, gives the focus to the firs
   await expect
     .poll(() => (document.activeElement as HTMLInputElement).value)
     .toBe("grp_1");
+});
+
+/** platform/staff-interface/examinations#Examination before any group */
+test("the choice of whom says that a file makes groups, with the way there for whoever may enter one", async () => {
+  answerRequests(() => ({ data: [] }));
+  for (const scopes of [["candidates:write"], []] as const) {
+    const { host } = showScreen(
+      <MeContext value={{ ...COORDINATOR, scopes }}>
+        <NewExamination
+          onMeChanged={() => undefined}
+          scopes={["examinations:write"]}
+        />
+      </MeContext>,
+    );
+    press(await shownButton(host, WORDS.whom));
+    await expect.poll(() => host.textContent).toContain(WORDS.noGroup);
+    expect(
+      host.querySelector("a[href='/candidates/import']")?.textContent,
+    ).toBe(scopes.length === 0 ? undefined : WORDS.enterGroups);
+  }
 });
 
 /** platform/staff-interface/accessibility#Tests beyond the foot of a list */

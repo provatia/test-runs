@@ -17,7 +17,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::marks::endpoints::MarkView;
-use super::marks::own::{self, LastMarkView};
+use super::marks::own::{self, GivenMarkView};
 use super::marks::{self, Mark};
 use super::outcome_values::{described_item, least, markable, numbers};
 use super::{HeldResponse, RESERVATION, ResponseState, TakenFor, markers};
@@ -78,7 +78,8 @@ pub(crate) struct TakenResponse {
     /// The kernel's base URL, against which the item's asset URLs, such as
     /// `/v1/assets/<grant>/…`, resolve.
     kernel_url: String,
-    /// The item, as QTI XML in the `scorer` view, with its scoring rubric.
+    /// The item, as QTI XML in the `scorer` view, as the candidate saw it, with
+    /// the scoring rubric of the version that scores it.
     markup: String,
     /// The shared stimuli the item presents.
     stimuli: Vec<ShownStimulus>,
@@ -111,14 +112,14 @@ pub(crate) struct TakenResponse {
     /// change, of those before their mark of this response, if there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    last_mark: Option<LastMarkView>,
+    last_mark: Option<GivenMarkView>,
     /// Whether a mark of the response stands as it is recorded, so that its
     /// marker cannot change it, as in an examination that releases its results
     /// at completion or lets its candidates cancel theirs.
     stands_at_once: bool,
     /// Whether the candidate may read the comment of the marker's mark with
-    /// their result, as the examination's `marker_comments_shown` stated when
-    /// the marker took the response.
+    /// their result, where a score rests on the mark, as the examination's
+    /// `marker_comments_shown` stated when the marker took the response.
     comment_shown: bool,
     /// When the reservation of the response to the marker ends, or `null`
     /// once it has ended, as a repeat of the take and a marker who marked it
@@ -242,8 +243,9 @@ async fn shown(
         .await?
         .ok_or_else(|| not_reserved(held.id))?;
     let (marks, refused_mark) = shown_marks(&mut transaction, held, marker).await?;
-    let before = own.as_ref().map(|own| own.id);
-    let last = marks::load_last(&mut transaction, marker, held.examination, before).await?;
+    let before = own.as_ref().map(|own| own.id.uuid());
+    let last =
+        marks::list_changeable(&mut transaction, marker, held.examination, before, 1).await?;
     let stands_at_once = marks::load_stands_at_once(&mut transaction, held.id)
         .await?
         .ok_or_else(|| not_reserved(held.id))?;
@@ -254,8 +256,7 @@ async fn shown(
         .await
         .map_err(|error| kernel::failure(&error))?;
     let (scored, described) = described_item(state, &client, organization, held).await?;
-    let version = (&scored.item, scored.delivered_version);
-    readings::record(state, authenticated, Scope::MarksWrite, version).await?;
+    readings::record_with_guide(state, authenticated, Scope::MarksWrite, &scored).await?;
     Ok(TakenResponse {
         id: held.id,
         examination_title: examination.settings.title.into(),
@@ -279,7 +280,7 @@ async fn shown(
             .as_ref()
             .map_or(held.comment_shown, |own| own.comment_shown),
         own_mark: own.map(MarkView::from),
-        last_mark: last.map(LastMarkView::from),
+        last_mark: last.into_iter().next().map(GivenMarkView::from),
         stands_at_once,
         reservation_ends_at: held
             .reservation

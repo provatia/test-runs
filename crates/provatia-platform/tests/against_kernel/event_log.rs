@@ -294,6 +294,9 @@ impl Organization {
             .await;
         assert_eq!(cancelled.status(), StatusCode::OK, "{}", cancelled.text());
         self.logged(EventType::ResultCancelled).await;
+        let lifting = format!("{path}/entries/{terminated}/termination-lifting");
+        let reason = json!({ "reason": REASON });
+        self.act(Method::POST, &lifting, Some(reason)).await;
     }
 
     /// Closes the examination, releases its results, rescores it with the essay

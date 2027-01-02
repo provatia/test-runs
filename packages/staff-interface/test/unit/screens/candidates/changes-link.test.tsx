@@ -11,23 +11,28 @@ import {
   showScreen,
 } from "../../../support.tsx";
 
+/** A candidate without access needs. */
+const RECORD = {
+  id: "cnd_01m92pkxq2ebc9va3d6mefk9v4",
+  name: "Budi Santoso",
+  reference: "S-001",
+  candidate: "cand_1",
+  created_at: "2027-01-11T08:00:00Z",
+  pnp_document: null,
+  access_needs: {
+    breaks: false,
+    interface_languages: [],
+    active: [],
+    offered: [],
+  },
+  other_needs: { stated: [], prohibited: [] },
+};
+
 /** The screen of a candidate with `scopes`, whose head stands open. */
 async function openHead(scopes: readonly Scope[]) {
-  const asked = answerRequests(() => ({
-    id: "cnd_01m92pkxq2ebc9va3d6mefk9v4",
-    name: "Budi Santoso",
-    reference: "S-001",
-    candidate: "cand_1",
-    created_at: "2027-01-11T08:00:00Z",
-    pnp_document: null,
-    access_needs: {
-      breaks: false,
-      interface_languages: [],
-      active: [],
-      offered: [],
-    },
-    other_needs: { stated: [], prohibited: [] },
-  }));
+  const asked = answerRequests((path) =>
+    path.endsWith("/additional-times") ? { data: [] } : RECORD,
+  );
   const { host } = showScreen(
     <CandidateRecordScreen
       id="cnd_01m92pkxq2ebc9va3d6mefk9v4"

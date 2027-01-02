@@ -43,6 +43,17 @@ When the kernel refuses a package, the assessment platform SHALL import nothing 
 - **WHEN** an author imports a package whose three items each set `SCORE`, a single float, to a single integer
 - **THEN** the assessment platform refuses with 422, names each of the three rules with its file, line, and column, says that `qti-integer-to-float` makes a float of the integer, and the item bank is unchanged
 
+### Requirement: Packages of the same identifiers
+An import SHALL say whether the documents whose QTI identifiers are in use here are new versions of that content, and MAY give a prefix that keeps them apart from it, both as the kernel takes them. Without the first, the assessment platform SHALL refuse a package with a document that differs from that content with 409 and the code `qti_identifier_in_use`, import nothing, and return what the kernel names: each document with its title, and the content here with its title and version.
+
+#### Scenario: Questions of two sellers
+- **WHEN** an author imports a package whose question `q1` is another than the `q1` here, without a word of how they are related, and then with the prefix `kings-`
+- **THEN** the first is refused, naming both questions by their titles, and the item bank is unchanged, and the second stores `kings-q1` beside `q1`, each at version 1
+
+#### Scenario: Prefix that no identifier begins with
+- **WHEN** an author imports a package with the prefix `2nd-`
+- **THEN** the assessment platform refuses with 422 and names `identifier_prefix`
+
 ### Requirement: Listing content
 The assessment platform SHALL list to a request with `content:read` the content objects of the item bank with their kind, QTI identifier, title, and versions, filterable by kind, by title, and by up to 100 identifiers, and SHALL return one of them by its identifier.
 
@@ -121,6 +132,13 @@ The description of a content version SHALL give, with each outcome that is looke
 - **WHEN** an author imports a question whose table gives `GRADE` the value `C` from 0 and `A` from 50, in this order
 - **THEN** its description gives 50 for `GRADE`
 
+### Requirement: Entries of a mapping that no answer reaches
+The description of an item version SHALL give, for each response variable, the keys of the entries of its mapping that no answer reaches (`specs/qti/content-inspection` "Entries of a mapping that no answer reaches").
+
+#### Scenario: Imported question with an exact spelling after any
+- **WHEN** an author imports a question whose mapping gives 0.5 for `York` in any case, and after it 1 for `York` in its exact case
+- **THEN** its description gives `York` for its response variable
+
 ### Requirement: What will not work in an item
 The answer of an import and the description of an item version SHALL say whether nobody can score on it, or else its key holds an answer that no candidate can give, and which kinds of companion material it declares, which Provatia does not show to candidates. The description SHALL also give each such answer, the number allowed where the key holds more, the options, the line and column of the key, and what the author calls each material. The import SHALL store such an item as any other.
 
@@ -150,6 +168,13 @@ Each test that the answer of "Where content is used" names SHALL name each quest
 - **WHEN** an author reads where a question is used that the set "Ratios" holds at version 1, through which the test "Planets" holds it
 - **THEN** the answer names "Ratios", and "Planets" through "Ratios" with version 1
 
+### Requirement: Examinations that offer a test
+The assessment platform SHALL return to a request with `content:read` each published and each closed examination that offers a test, in any version, in pages and the latest created first, with what "Examinations that hold a question" states of each. The version of each SHALL be the one it was published with, or that of its last rescoring with the test (`specs/platform/rescoring`).
+
+#### Scenario: Test changed after a publication
+- **WHEN** an examination offers version 1 of a test and is closed, version 2 is stored, a second examination is published with it, and an author reads which examinations offer the test
+- **THEN** the answer names the second with version 2, then the first with version 1, and once the first is rescored with version 2 of the test, both with version 2
+
 ### Requirement: Examinations that hold a question
 The assessment platform SHALL return to a request with `content:read` each published and each closed examination whose test holds an item, whatever version of the test it offers, in pages and the latest published first: its title, its state, when it opens, the versions of the item that score it, and how many of its entries have started an attempt and have a released result.
 
@@ -160,6 +185,13 @@ The assessment platform SHALL return to a request with `content:read` each publi
 #### Scenario: Question exchanged for another
 - **WHEN** a question of the test of a closed examination is exchanged for another, and an author reads which examinations hold each
 - **THEN** the examination is named for the first question, and for the second none is
+
+### Requirement: Examinations that present a passage
+The assessment platform SHALL return the examinations whose test holds a passage as it does those of a question, each with the versions of the passage that whoever starts next is presented (`specs/kernel/content-repository` "Deliveries of a stimulus").
+
+#### Scenario: Passage of an open examination
+- **WHEN** an author corrects the passage of a published examination as version 2, stores the next version of its test, and reads which examinations hold the passage, before and after an administrator rescores the examination with that version of the test
+- **THEN** the examination is named with version 1 before, and with version 2 after
 
 ### Requirement: Preview
 The assessment platform SHALL let a request with `content:read` take a test version, or an item version presented in a test of that one item, as a candidate would, in a preview attempt of the kernel that belongs to no examination, started with any environment identifier and context variable values the request states, and, for a test with adaptive sections, with the CAT engine credentials the request carries as a publication carries them.
@@ -242,6 +274,13 @@ The assessment platform SHALL delete a content object with all its versions at a
 - **WHEN** an invigilator gives a draft the test "Planets" while an author deletes that test
 - **THEN** either the deletion is refused with 409, stating one examination, or the change is refused with 422, naming `/test`, and no examination offers a test the item bank no longer holds
 
+### Requirement: Deletion of what was read
+A deletion that names as `If-Match` the `ETag` of the content object as its client read it SHALL be refused once the object has another version or topic.
+
+#### Scenario: Version stored since the content was read
+- **WHEN** an author reads a question, a colleague stores another version of it, and the author deletes it with the `If-Match` of the `ETag` read
+- **THEN** the assessment platform refuses with 412 and `precondition_failed`, and both versions are kept
+
 ### Requirement: What keeps content from being deleted
 A refused deletion SHALL state, of a test, how many examinations offer it, or else the deliveries that another client of the tenant created of it, and of other content the test versions that reference it, each with the title of its test, and the questions and question sets whose latest version refers to it, each with its title.
 
@@ -309,6 +348,21 @@ A request with `content:write` SHALL create, from a version of a test that was i
 - **WHEN** two authors read version 1, and one exchanges a question and then the other another
 - **THEN** the second request is refused with 409 and the code `test_changed`, and version 2 holds the first exchange alone
 
+### Requirement: Later passages and question sets in an exchange
+The version that an exchange creates SHALL also hold each passage of the test in the latest version that the questions about it find (`specs/kernel/content-repository` "Content paths"), and each question set that the request names in the version it names, whose points are compared as "Points of an exchanged question" says. An exchange that names neither a question nor a question set SHALL be refused with 422, naming `/questions`, unless a passage of the test has a later version.
+
+#### Scenario: Passage of an imported test corrected
+- **WHEN** an author corrects the passage of an imported test, sends an exchange that names no question, and sends another in the version it created
+- **THEN** that version presents the corrected passage and every question as before, and the second exchange is refused
+
+#### Scenario: Question set of a test made from a template
+- **WHEN** an author corrects a question of a question set that a test made from a template holds, changes the set to hold the correction, and sends an exchange that names the set in its new version
+- **THEN** the next version of the test presents the corrected question
+
+#### Scenario: Question set that gives other points
+- **WHEN** an author takes a question out of a question set that a test made from a template holds, and sends an exchange that names the set in its new version
+- **THEN** the assessment platform refuses with 422, naming the version of the set, and the test has no new version
+
 ### Requirement: Answer to a version of a test
 The answer to a request that creates a test or a version of one, by an assembly, a revision (`specs/platform/test-assembly`), a template (`specs/platform/test-templates`), or an exchange ("Exchanged questions"), SHALL give the test as of the version the request created, with its number, whatever versions the test was given since.
 
@@ -350,7 +404,7 @@ Where the question in the place declares no maximum, or the document of either q
 - **THEN** the test gains a version, and the answer names that place as not checked
 
 ### Requirement: Tests whose questions cannot be exchanged
-An exchange, and a read of "Questions of a test", SHALL be refused with 409 and `questions_not_exchangeable` for a test whose own document names a file beside it, such as the settings of a CAT engine, a picture, or a section that its package brought, and for one that names more than 1,000 questions itself or whose document is longer than 2 MiB. Both SHALL be refused with 409 and `test_assembled` for a test the assessment platform assembled, whose assembly is revised instead.
+An exchange, and a read of "Questions of a test", SHALL be refused with 409 and `questions_not_exchangeable` for a test whose own document names a file beside it, such as the settings of a CAT engine, a picture, or a section that its package brought, and for one that names more than 1,000 questions itself. Both SHALL be refused with 409 and `test_assembled` for a test the assessment platform assembled, whose assembly is revised instead.
 
 #### Scenario: Adaptive test
 - **WHEN** an author exchanges a question of an imported test with an adaptive section whose settings are a file of the package

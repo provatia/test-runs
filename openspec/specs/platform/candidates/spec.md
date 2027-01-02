@@ -76,6 +76,17 @@ The assessment platform SHALL return, to those who may read a candidate record's
 - **WHEN** a candidate record holds a PNP document that activates `braille`, prohibits `captions`, and names medical equipment
 - **THEN** it is returned without access needs, and with the three named, the equipment without its description
 
+### Requirement: Reading aloud or a screen reader
+Reading aloud, `spoken`, and a candidate's own screen reader, `screen-reader`, for which recordings wait as `specs/player/rendering` states, SHALL be two access needs, of which a PNP document states one, by the `reading-type` of its element `spoken`. A change that states both SHALL be refused with 422, naming the second. The one SHALL take the place of the other.
+
+#### Scenario: Screen reader in the place of reading aloud
+- **WHEN** a candidate record's PNP document activates `spoken` with the `reading-type` `computer-read-aloud`, and an invigilator states `screen-reader` in the place of `spoken`
+- **THEN** the document holds one `spoken`, still active from the start, with the `reading-type` `screen-reader`
+
+#### Scenario: Screen reader beside reading aloud
+- **WHEN** a change states `spoken` as active and `screen-reader` as offered
+- **THEN** the assessment platform refuses with 422, naming `/access_needs/offered/0/support`, and changes nothing
+
 ### Requirement: Change of access needs
 A change of the access needs ("Changes by merge patch" of `specs/services/api-conventions`) SHALL be written into the candidate record's PNP document, or a new one. A testing time of another `kind` SHALL replace the one held. The settings of a support no longer needed SHALL go with it, but for the look of text besides its size, and all else the document states SHALL stay. A document that would state nothing SHALL be removed. A change that states a PNP document too SHALL be refused with 422.
 
@@ -191,6 +202,17 @@ The assessment platform SHALL answer a request for the preview of an import as i
 - **WHEN** an invigilator asks for the preview of a file that creates one candidate record and renames another
 - **THEN** the answer is that of the import sent after it, and until then no candidate record, group, score report, or audit record differs
 
+### Requirement: File taken as it was looked at
+The answer to a preview SHALL carry the entity tag of what the file found of the candidate record of each row: that there was none, or its name and, where the file has the column `groups`, its groups. The file sent with that tag as `If-Match` SHALL be refused whole, with 412 and `precondition_failed`, where it finds otherwise, unless it changes nothing. A file without `If-Match` is taken on what is there.
+
+#### Scenario: Candidate corrected while a file is looked at
+- **WHEN** an administrator asks for the preview of a file that gives `2027-0041` the name and the groups it has, a colleague then corrects its name, or puts it in the group "Resit", and the administrator imports the file with the `If-Match` of the answer
+- **THEN** the assessment platform refuses with 412 and `precondition_failed`, and `2027-0041` has what the colleague gave it
+
+#### Scenario: File sent again after a lost answer
+- **WHEN** a file that was looked at is taken, and is sent again with the same `If-Match`
+- **THEN** the second answer counts every row as unchanged
+
 ### Requirement: Import is atomic and bounded
 An import SHALL change nothing when any row is invalid, naming each invalid row by its number, one that gives the reference of an earlier row included, as references are held, without the spaces around them. The assessment platform SHALL refuse a file of more than 10,000 rows or 2 MiB. A row against the syntax of comma-separated values, such as one with an opening double quote and no closing one, SHALL be the last one named, since where the next row starts is unknown.
 
@@ -244,7 +266,7 @@ The assessment platform SHALL erase a candidate record at a request with `record
 - **THEN** the photo is no longer returned, also to an invigilator of that examination
 
 ### Requirement: Copy of what is held about a candidate
-At a request with the scopes that read each part of it, the assessment platform SHALL return, as one file, what the organisation holds about a candidate: the candidate record with its photo, its groups, and its audit records; each entry, with what happened to it, its rank and the one before the last rescoring, its score reports, and the result of each completed attempt with its responses, comments, scores, and marks; and each file the candidate uploaded.
+At a request with the scopes that read each part of it, the assessment platform SHALL return, as one file, what the organisation holds about a candidate: the candidate record with its photo, its groups, and its audit records; each entry, with what happened to it, its rank and the one before the last rescoring, the scales of its cohort scores, its score reports, and the result of each completed attempt with its responses, comments, scores, and marks; and each file the candidate uploaded.
 
 #### Scenario: Candidate who asks for their data
 - **WHEN** an administrator exports a candidate record of the group "Year 12" that holds a photo, and has an attempt with an essay and the drawing `orbits.png` in a closed examination, and an entry in a draft
@@ -253,6 +275,10 @@ At a request with the scopes that read each part of it, the assessment platform 
 #### Scenario: Candidate whose rank a rescoring changed
 - **WHEN** a rescoring took a candidate from rank 1 to rank 2, and an administrator exports their candidate record once the results are released
 - **THEN** the document holds the rank 2, and 1 as the rank before the rescoring
+
+#### Scenario: Candidate whose score a new scale changed
+- **WHEN** an administrator has the cohort scores of an examination computed again on a new scale after the release, with a reason, and exports the candidate record of one of its candidates
+- **THEN** the document holds the scale of the release and the new one, with the administrator and the reason
 
 #### Scenario: Scope for a part alone
 - **WHEN** a platform credential with every scope but `marks:read` exports a candidate record

@@ -18,26 +18,44 @@ import { Link } from "../../../navigation/routing.tsx";
 const PROGRESS_INTERVAL_MILLISECONDS = 2000;
 
 /**
- * Reads `examination` again while the page is shown and `work` goes on, and
- * calls `onEnded` once it has ended or another has taken its place.
+ * How long scores that stand are shown before the examination is read again,
+ * which says whether a colleague has had them scored anew.
  */
-export function useUntilEnded(
+const STANDING_INTERVAL_MILLISECONDS = 15_000;
+
+/**
+ * Reads `examination` again while the page is shown, more often while `work`
+ * goes on, and calls `onChanged` once that has begun, has ended, or has begun
+ * and ended between two readings.
+ */
+export function useWorkOnScores(
   work: string | undefined,
   examination: Loaded<ExaminationInFull>,
-  onEnded: () => void,
+  onChanged: () => void,
 ): void {
   const { value, refusal, reload } = examination;
-  const wasAtWork = useRef(work);
-  useEffect(() => {
-    if (wasAtWork.current !== undefined && wasAtWork.current !== work) {
-      onEnded();
-    }
-    wasAtWork.current = work;
-    return work === undefined
+  const standing =
+    value === undefined
       ? undefined
-      : whenShownAfter(PROGRESS_INTERVAL_MILLISECONDS, reload);
+      : JSON.stringify([
+          work,
+          value.last_rescoring,
+          value.cohort_scoring?.last_computation?.ended_at,
+        ]);
+  const stood = useRef(standing);
+  useEffect(() => {
+    if (stood.current !== undefined && stood.current !== standing) {
+      onChanged();
+    }
+    stood.current = standing;
+    return whenShownAfter(
+      work === undefined
+        ? STANDING_INTERVAL_MILLISECONDS
+        : PROGRESS_INTERVAL_MILLISECONDS,
+      reload,
+    );
     // Each reading is followed by another, a refused one too.
-  }, [value, work, refusal, reload, onEnded]);
+  }, [value, work, standing, refusal, reload, onChanged]);
 }
 
 /** What is said of what is at work on the scores of `examination`, if anything. */
@@ -112,14 +130,14 @@ export function CohortScoresAwaited({
 /** What is at work on the scores of `examination`, nothing where they stand. */
 export function ScoresAtWork({
   examination,
-  onEnded,
+  onChanged,
 }: {
   readonly examination: Loaded<ExaminationInFull>;
-  /** Is called once what was shown has ended. */
-  readonly onEnded: () => void;
+  /** Is called once work on the scores has begun or ended. */
+  readonly onChanged: () => void;
 }): ReactNode {
   const said = useScoresAtWork(examination.value);
-  useUntilEnded(said && "scores", examination, onEnded);
+  useWorkOnScores(said && "scores", examination, onChanged);
   return (
     <>
       <p role="status">{said}</p>

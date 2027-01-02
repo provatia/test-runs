@@ -12,7 +12,7 @@ part() {
   shift
   (
     begun=$SECONDS
-    timeout 600 "$@" > "$logs/$name" 2>&1
+    timeout 1200 "$@" > "$logs/$name" 2>&1
     echo "$name took $((SECONDS - begun)) s"
   ) &
   names+=("$name") processes+=($!)

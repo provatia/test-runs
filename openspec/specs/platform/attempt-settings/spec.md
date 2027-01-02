@@ -50,6 +50,10 @@ An examination MAY state as `offered_supports` a PNP document of at most 8,192 b
 - **WHEN** the same examination is taken by a candidate whose PNP document activates `text-appearance` with a `font-size` of 24 and prohibits `high-contrast`
 - **THEN** the candidate's text is shown at 24 points when the attempt loads, and the player offers no high contrast
 
+#### Scenario: Screen reader of a candidate offered reading aloud
+- **WHEN** an examination offers `spoken` with the `reading-type` `computer-read-aloud`, and a candidate whose PNP document activates it with `screen-reader` starts an attempt, or the other way round
+- **THEN** the attempt starts with the candidate's own document alone, whose `reading-type` holds
+
 #### Scenario: Candidate's document of the greatest length
 - **WHEN** the same examination is taken by a candidate whose PNP document has 65,536 bytes and names neither support
 - **THEN** the attempt starts with the candidate's document alone
@@ -67,7 +71,7 @@ An examination MAY state as `offered_supports` a PNP document of at most 8,192 b
 - **THEN** that attempt offers no high contrast, and an attempt started at 10:05 offers it
 
 ### Requirement: Supports offered as access needs
-An examination SHALL return the access needs its `offered_supports` offer, and SHALL take a change of them, as `specs/platform/candidates` "Access needs of a candidate record" and "Change of access needs" say of a candidate record. Stated with `offered_supports`, they SHALL be written into those.
+An examination SHALL return the access needs its `offered_supports` offer, and SHALL take a change of them, as `specs/platform/candidates` "Access needs of a candidate record", "Reading aloud or a screen reader", and "Change of access needs" say of a candidate record. Stated with `offered_supports`, they SHALL be written into those.
 
 #### Scenario: Supports offered without a document
 - **WHEN** an administrator states high contrast and text at 24 points as the supports an examination offers, whose `offered_supports` also offer `braille`
@@ -92,7 +96,23 @@ An examination MAY state `break_minutes`, from 0 to 1,440, which SHALL be the `b
 - **THEN** the assessment platform refuses with 409, and the limit stays
 
 ### Requirement: Time that does not fit before the end
-Where an examination states an `ends_at`, the assessment platform SHALL tell staff before a publication how many entries may lose additional time or breaks at it, and when the last of them would finish. An attempt SHALL count from the `closes_at` of its room, for the maximum time of the test or of the parts it takes (`specs/platform/admission` "Test parts that a candidate takes"), or, in a `part_schedule`, until the last of these closes for it, with its additional time and its `break_minutes`.
+Where an examination states an `ends_at`, staff SHALL be told, until its close, how many entries may lose additional time or breaks at it, and when the last would finish. An attempt SHALL count from its start or else the `closes_at` of its room, later by a suspension, for the maximum time of the test or the limited parts it takes (`specs/platform/admission` "Test parts that a candidate takes"), or, in a `part_schedule`, until the last closes for it, with its additional time and `break_minutes`.
+
+#### Scenario: More time given after the publication
+- **WHEN** a published examination closes admission at 09:00, ends at 11:00, and holds a test of 120 minutes, and a candidate who has not started is given half as much time again
+- **THEN** staff are told that 1 entry may not finish before 11:00, and that it would by 12:00
+
+#### Scenario: End set before a candidate with more time finishes
+- **WHEN** a candidate with half as much time again started an attempt at that test at 08:20, and the end is moved to 11:00
+- **THEN** staff are told that 1 entry would finish by 11:20, and nothing of it once the attempt is over
+
+#### Scenario: Additional time in a suspension
+- **WHEN** an examination that closes admission at 09:00, ends at 11:00, and holds a test of 120 minutes is suspended at 08:50, and a candidate with half as much time again has not started
+- **THEN** staff are told at 09:10 that 1 entry may not finish before 11:00, and that it would by 12:20
+
+#### Scenario: Further attempt of a candidate with more time
+- **WHEN** a candidate with half as much time again has completed one attempt of the 2 that an examination allows, and its end leaves 120 minutes for a test of 120
+- **THEN** staff are told that 1 entry may not finish before it, and nothing once the second is over, or where the first was terminated
 
 #### Scenario: End too early for additional time
 - **WHEN** an examination closes admission at 09:00, ends at 11:00, and holds a test of 120 minutes, and one of its 30 candidates is given twice the time
@@ -119,10 +139,18 @@ Where an examination states an `ends_at`, the assessment platform SHALL tell sta
 - **THEN** staff are told that 1 entry would finish by 12:00
 
 ### Requirement: Time that nothing limits before the end
-An entry whose breaks no `break_minutes` limits, or whose additional time is unlimited, SHALL count among those that may not finish before `ends_at`, and staff SHALL then be told no time by which all of them would. They SHALL be told neither candidate nor need, and the examination SHALL be published all the same once they confirm.
+An entry whose breaks no `break_minutes` limits, or whose additional time is unlimited, SHALL count among those that may not finish before `ends_at`. Staff SHALL be told no time by which all of them would where one is such an entry, or takes a test part without a maximum time. They SHALL be told neither candidate nor need, and the examination SHALL be published all the same once they confirm.
 
 #### Scenario: Breaks without a limit
 - **WHEN** an examination that states an `ends_at` and no `break_minutes` has one candidate who is granted breaks
+- **THEN** staff are told that 1 entry may not finish before the end, and no time by which it would
+
+#### Scenario: Additional time beside a part without a limit
+- **WHEN** an examination closes admission at 09:00 and holds a test of instructions without a time limit and a part of 80 minutes, a candidate is given half as much time again, and the examination ends at 10:55, and then at 11:00
+- **THEN** staff are told that 1 entry may not finish before 10:55, and no time by which it would, and nothing of 11:00
+
+#### Scenario: Unlimited time beside a part without a limit
+- **WHEN** the same examination ends at 17:00, and the candidate's additional time is unlimited
 - **THEN** staff are told that 1 entry may not finish before the end, and no time by which it would
 
 ### Requirement: Longer time in a room
@@ -135,6 +163,10 @@ To a request with `candidates:read`, an examination SHALL be answered with each 
 #### Scenario: Breaks in another
 - **WHEN** a candidate in "Lab 1" is granted breaks, and the examination states `break_minutes` 15, and then none
 - **THEN** it is answered with 4,500 seconds for "Lab 1", and then with "Lab 1" without a time
+
+#### Scenario: More time in a room beside a part without a limit
+- **WHEN** a test has instructions without a time limit and a part of 60 minutes, and an entry in "Lab 1" has 30 minutes more for that part
+- **THEN** the examination is answered with "Lab 1" without a time
 
 #### Scenario: Longer times read by the staff of one room
 - **WHEN** an invigilator assigned to "Lab 1" alone reads that examination

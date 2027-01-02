@@ -66,8 +66,9 @@ pub(super) struct Referenced {
 /// # Errors
 ///
 /// Refuses a test with a reference that resolves to nothing, listing each
-/// such reference by the document that holds it, that is invalid read with
-/// its section documents and items, or that [`refuse_large`] or
+/// such reference by the document that holds it, one with a path that leads to
+/// two versions, listing each such path, and one that is invalid read with its
+/// section documents and items, or that [`refuse_large`] or
 /// [`pins::refuse_many`] refuses.
 pub(super) async fn resolve(
     transaction: &mut Transaction,
@@ -91,11 +92,14 @@ pub(super) async fn resolve(
         (variables, item.stimulus_refs)
     };
     let read_items = read(transaction, items.values(), keep).await?;
-    let held_items: Vec<(String, &StoredVersion)> =
-        held(item_refs.iter().map(|(_, reference)| reference))
-            .into_iter()
-            .filter_map(|(path, named)| Some((path, items.get(&named)?)))
-            .collect();
+    let mut held_items: BTreeMap<String, &StoredVersion> = BTreeMap::new();
+    for (path, named) in held(item_refs.iter().map(|(_, reference)| reference)) {
+        if let Some(stored) = items.get(&named) {
+            let other = held_items.insert(path.clone(), stored);
+            resolution.require_same(&path, other.map(StoredVersion::key), stored.key());
+        }
+    }
+    let held_items: Vec<(String, &StoredVersion)> = held_items.into_iter().collect();
     let mut variables = BTreeMap::new();
     let mut stimulus_refs = BTreeMap::new();
     for (path, stored) in &held_items {
@@ -341,11 +345,11 @@ impl Reference {
     }
 }
 
-/// Each path that `references` give what they name, with the root and the
-/// path it was stored at.
+/// Each path that `references` give what they name, with each root and path
+/// that they name there: several where documents of two roots refer to it.
 fn held<'r>(
     references: impl IntoIterator<Item = &'r Reference>,
-) -> BTreeMap<String, (RootId, String)> {
+) -> BTreeSet<(String, (RootId, String))> {
     references.into_iter().filter_map(Reference::held).collect()
 }
 
@@ -527,6 +531,8 @@ struct Resolution<'d> {
     /// Where the document is.
     location: &'d Location,
     unresolved: Vec<Invalid>,
+    /// The paths that lead to two versions.
+    divided: BTreeSet<String>,
     /// The versions that references lead to, each counted once.
     counted: BTreeSet<(Uuid, i32)>,
     /// The memory that the document takes with them once read, in bytes.
@@ -540,6 +546,7 @@ impl<'d> Resolution<'d> {
         Self {
             location,
             unresolved: Vec::new(),
+            divided: BTreeSet::new(),
             counted: BTreeSet::new(),
             memory,
         }
@@ -602,7 +609,8 @@ impl<'d> Resolution<'d> {
                     met.insert(stored.key(), Arc::new(held));
                 }
                 if let Some(section) = met.get(&stored.key()) {
-                    section_versions.insert(path.clone(), stored.key());
+                    let other = section_versions.insert(path.clone(), stored.key());
+                    self.require_same(&path, other, stored.key());
                     sections.insert(path, Arc::clone(section));
                 }
             }
@@ -683,7 +691,9 @@ impl<'d> Resolution<'d> {
                 continue;
             };
             for (named, stimulus) in named.get(&item.key()).into_iter().flatten() {
-                stimuli.insert(format!("{directory}{named}"), *stimulus);
+                let path = format!("{directory}{named}");
+                let other = stimuli.insert(path.clone(), *stimulus);
+                self.require_same(&path, other, *stimulus);
             }
         }
         Ok(stimuli)
@@ -712,16 +722,34 @@ impl<'d> Resolution<'d> {
         Ok(stored)
     }
 
-    /// Refuses the document when a reference resolved to nothing.
+    /// Records that `path`, which leads to `version`, led another reference to
+    /// `other`, where that is another one: a test holds one at a path.
+    fn require_same(&mut self, path: &str, other: Option<(Uuid, i32)>, version: (Uuid, i32)) {
+        if other.is_some_and(|other| other != version) {
+            self.divided.insert(path.to_owned());
+        }
+    }
+
+    /// Refuses the document when a reference resolved to nothing, or a path to
+    /// two versions.
     fn finish(self) -> Result<(), ApiError> {
-        if self.unresolved.is_empty() {
+        if self.unresolved.is_empty() && self.divided.is_empty() {
             return Ok(());
         }
+        let divided = self.divided.iter().map(|path| {
+            Invalid::file(
+                path,
+                None,
+                "leads to two versions, since what refers to it was stored in two roots: store \
+                 each document that refers to it at its path in this root first",
+            )
+        });
         Err(ApiError::new(
             Code::InvalidContent,
-            "the document has references that resolve to nothing in its root; errors lists each",
+            "the document has references that resolve to nothing in its root, or to two versions \
+             at one path; errors lists each",
         )
-        .with_errors(self.unresolved))
+        .with_errors(self.unresolved.into_iter().chain(divided)))
     }
 }
 

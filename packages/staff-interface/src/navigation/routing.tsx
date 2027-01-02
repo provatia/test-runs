@@ -193,12 +193,15 @@ export function Link({
   to,
   isBack = false,
   isCurrent = false,
+  isBeside = false,
   onFollow,
   children,
 }: {
   readonly to: string;
   /** Whether the link is to the screen above the one shown. */
   readonly isBack?: boolean;
+  /** Whether the screen opens in a new tab, and this one stays as it is. */
+  readonly isBeside?: boolean;
   /** What is done before the link shows the screen in place of this one. */
   readonly onFollow?: (() => void) | undefined;
   /** Whether the link is to the screen shown, which it then announces. */
@@ -212,7 +215,9 @@ export function Link({
       className="staff-link"
       href={to}
       aria-current={isCurrent ? "page" : undefined}
-      onClick={follow(to, isBack, onFollow)}
+      {...(isBeside
+        ? { target: "_blank" }
+        : { onClick: follow(to, isBack, onFollow) })}
       onPointerEnter={() => nearing(to)}
       onFocus={() => nearing(to)}
     >

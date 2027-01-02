@@ -3,17 +3,23 @@
  * action does and to what, and the action is carried out only on the second,
  * explicit choice (`specs/platform/staff-interface/actions` "Actions that
  * cannot be undone are confirmed"). What is asked stays as it was asked, and is
- * what is done, though the screen behind it is read again meanwhile.
+ * what is done, though the screen behind it is read again meanwhile. Where it
+ * tells what somebody else may change, that is read once more as it is
+ * confirmed ("What a confirmation told still holds").
  */
-import { type ReactNode, useState } from "react";
+import { ignoreSecondPress } from "@provatia/tokens/presses";
+import { type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { Fetching } from "../api/reads.tsx";
+import { type Refusal, RefusalNotice } from "../api/refusal.tsx";
 import {
   type Act,
   Button,
   type ButtonVariant,
   Dialog,
   type DialogProps,
+  Notice,
 } from "../components/index.ts";
 import { useStrings } from "../locales/localization.tsx";
 
@@ -23,6 +29,12 @@ export interface Confirmation {
   readonly title: string;
   /** What the action does. */
   readonly consequences: ReactNode;
+  /**
+   * Reads once more what it tells, and resolves with what is to be asked
+   * instead where that has changed, with `true` where it has not, and with
+   * the refusal where it could not be read, which the dialog then says.
+   */
+  readonly readAgain?: () => Promise<Confirmation | Refusal | true>;
 }
 
 /**
@@ -50,8 +62,20 @@ export function ConfirmedButton({
 }): ReactNode {
   const strings = useStrings();
   const [asked, setAsked] = useState<
-    Confirmation & Pick<DialogProps, "confirmLabel" | "onConfirm">
+    Confirmation &
+      Pick<DialogProps, "confirmLabel" | "onConfirm"> & {
+        readonly hasChanged?: boolean;
+      }
   >();
+  /** The reading that the dialog awaits, which its closing gives up. */
+  const reading = useRef<Promise<unknown>>(undefined);
+  /** Whether that is awaited, or why it could not be read. */
+  const [read, setRead] = useState<"awaited" | Refusal>();
+  const close = () => {
+    reading.current = undefined;
+    setRead(undefined);
+    setAsked(undefined);
+  };
   return (
     <>
       <Button
@@ -74,15 +98,44 @@ export function ConfirmedButton({
         <Dialog
           title={asked.title}
           confirmLabel={asked.confirmLabel}
-          onConfirm={() => {
+          onConfirm={async () => {
+            if (reading.current !== undefined) {
+              return;
+            }
+            if (asked.readAgain !== undefined) {
+              const begun = asked.readAgain();
+              reading.current = begun;
+              setRead("awaited");
+              const now = await begun;
+              if (reading.current !== begun) {
+                return;
+              }
+              reading.current = undefined;
+              if (now !== true && "ok" in now) {
+                setRead(now);
+                return;
+              }
+              setRead(undefined);
+              if (now !== true) {
+                // The second of two presses would confirm what is not read.
+                ignoreSecondPress();
+                setAsked({ ...asked, ...now, hasChanged: true });
+                return;
+              }
+            }
             // The focus is back where it was before the action starts.
-            flushSync(() => setAsked(undefined));
+            flushSync(close);
             asked.onConfirm();
           }}
           cancelLabel={strings.cancel}
-          onCancel={() => setAsked(undefined)}
+          onCancel={close}
         >
+          {asked.hasChanged === true ? (
+            <Notice tone="error">{strings.changedSince}</Notice>
+          ) : null}
           {asked.consequences}
+          <Fetching isAwaited={read === "awaited"} text={strings.fetching} />
+          <RefusalNotice refusal={read === "awaited" ? undefined : read} />
         </Dialog>
       )}
     </>

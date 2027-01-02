@@ -19,7 +19,7 @@ use provatia_platform::examinations::{closing, entries, publication};
 use provatia_platform::id::{
     CandidateRecordId, EntryId, ExaminationId, ItemId, OrganizationId, TestId,
 };
-use provatia_platform::invigilation::interventions::{self, Act};
+use provatia_platform::invigilation::interventions::{self, Act, Extent};
 use provatia_platform::marking::{self, NewResponse, ResponseState};
 use provatia_platform::queue::{self, Claim, Kind};
 use provatia_platform::records::{Actor, AuditRecord, StaffActor, unconfirmed};
@@ -123,7 +123,10 @@ async fn ask_the_kernel(
     content::deletion::insert_deletion(
         transaction,
         organization,
-        &ContentId::from("itm_01m92px12tetsrnqd61a3davm3".to_owned()),
+        (
+            &ContentId::from("itm_01m92px12tetsrnqd61a3davm3".to_owned()),
+            "mars",
+        ),
         asker,
     )
     .await
@@ -146,7 +149,7 @@ async fn ask_the_kernel(
         transaction,
         organization,
         (entry, &attempt),
-        (&Act::Suspend, None),
+        (&Act::Suspend(Extent::Entry), None),
         actor,
         "suspension",
     )
@@ -161,7 +164,7 @@ async fn ask_the_kernel(
                 item: ItemId::from(Uuid::from_u128(3)),
                 version: 2,
             },
-            None,
+            "Wrong key",
         ),
         actor,
         "rescoring",
@@ -169,9 +172,17 @@ async fn ask_the_kernel(
     .await
     .expect("a rescoring");
     let import = AuditRecord::new("content.import_unconfirmed", &organization);
-    unconfirmed::insert(transaction, organization, asker, "import", &import)
-        .await
-        .expect("a record of an import");
+    let settling = time::Duration::minutes(12);
+    unconfirmed::insert(
+        transaction,
+        organization,
+        asker,
+        "import",
+        &import,
+        settling,
+    )
+    .await
+    .expect("a record of an import");
 }
 
 /// Stores a response of `entry` to mark, whose scores wait for the kernel.
@@ -358,7 +369,7 @@ async fn work_is_queued_by_the_transaction_that_creates_it() {
         ("reports", 0.0),
         ("rescorings", 2.0 * MINUTE),
         ("right_answers", 0.0),
-        ("unconfirmed_records", 2.0 * MINUTE),
+        ("unconfirmed_records", 12.0 * MINUTE),
     ];
     assert_eq!(due.len(), Kind::ALL.len(), "{due:?}");
     for ((kind, seconds), (named, after)) in due.iter().zip(expected) {
@@ -901,7 +912,7 @@ async fn a_claim_is_renewed_after_a_renewal_whose_answer_was_lost() {
     let organization = database.store_organization("Northfield").await;
     queue_now(&database.pool, organization, Kind::CohortScores).await;
     let mut claim = claimed(&database.pool).await;
-    let (proxy, through) = CuttingProxy::before(database.url(), "BEGIN").await;
+    let (proxy, through) = CuttingProxy::before(database.url(), "BEGIN", None).await;
     let pool = PgPool::connect(&through).await.expect("the pool opens");
 
     for _ in 0..2 {

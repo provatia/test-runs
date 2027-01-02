@@ -140,7 +140,7 @@ fn attempt_open(entry: EntryId) -> ApiError {
 /// Why `entry`, which waits in `examination`, is not admitted: after the end
 /// of admission, or once a close is asked for, only to its open attempt.
 fn refusal((examination, closing): (&Examination, bool), entry: &Entry) -> Option<ApiError> {
-    let window = examination.settings.window_in(entry.room.as_deref());
+    let window = examination.window_in(entry.room.as_deref());
     (!entry.open_attempt && (closing || window.closes_at() <= examination.read_at))
         .then(|| admission_closed(entry.id))
 }

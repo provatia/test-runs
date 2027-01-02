@@ -32,7 +32,7 @@ use serde::de::DeserializeOwned;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 
 pub use self::attempts::{AttemptQuery, EarlierTokens};
-pub use self::content::{ContentQuery, TestQuery};
+pub use self::content::{ContentQuery, ImportQuery, TestQuery};
 pub use self::deliveries::DeliveryQuery;
 pub use self::events::{
     AttemptEnd, Event, EventPage, EventQuery, EventResource, EventState, EventWait, Silence,
@@ -110,6 +110,14 @@ impl HttpClient {
     /// A [`Download`] has it for its head, and again for each part of its
     /// body, since whoever receives it sets how long the whole takes.
     pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
+    /// The timeout of a request that carries a package or a file,
+    /// [`Client::import_package`] and [`Client::create_asset`]: the 10 minutes
+    /// that the kernel gives either to arrive (`docs/kernel.md`, "Limits").
+    /// 100 MB take 80 seconds of a line of 10 Mbit/s, and the kernel answers
+    /// once its object store holds them. That no kernel is there is known
+    /// within the time to connect.
+    pub const UPLOAD_TIMEOUT: Duration = Duration::from_mins(10);
 
     /// An HTTP client with [`HttpClient::REQUEST_TIMEOUT`], of which a
     /// request takes 10 seconds at most to connect.

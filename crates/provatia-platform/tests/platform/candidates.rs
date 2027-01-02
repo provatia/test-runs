@@ -555,6 +555,7 @@ async fn a_time_takes_the_member_of_its_kind_alone_and_another_kind_takes_its_pl
 }
 
 /// platform/candidates#Needs and a document in one change
+/// platform/candidates#Screen reader beside reading aloud
 #[tokio::test]
 async fn access_needs_at_fault_are_refused_at_their_place_and_change_nothing() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
@@ -578,6 +579,10 @@ async fn access_needs_at_fault_are_refused_at_their_place_and_change_nothing() {
         ),
         (
             json!({ "access_needs": needs(json!({ "active": [{ "support": "captions" }], "offered": [{ "support": "captions" }] })) }),
+            "/access_needs/offered/0/support",
+        ),
+        (
+            json!({ "access_needs": needs(json!({ "active": [{ "support": "spoken" }], "offered": [{ "support": "screen-reader" }] })) }),
             "/access_needs/offered/0/support",
         ),
         (

@@ -42,12 +42,8 @@
   content: "";
 }
 
-[aria-disabled="true"] > .provatia-mark {
+[data-refused] > .provatia-mark {
   border-color: var(--provatia-semantic-color-text-disabled);
-}
-
-[role="checkbox"][aria-checked="true"][aria-disabled="true"] > .provatia-mark {
-  background: var(--provatia-semantic-color-text-disabled);
 }
 
 @media (forced-colors: active) {
@@ -55,7 +51,7 @@
     border-width: var(--provatia-component-check-dot-border-width);
   }
 
-  [aria-disabled="true"] > .provatia-mark {
+  [data-refused] > .provatia-mark {
     border-color: GrayText;
   }
 }

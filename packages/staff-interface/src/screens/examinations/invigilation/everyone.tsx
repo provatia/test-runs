@@ -34,6 +34,7 @@ import {
   referenceOf,
   standingName,
 } from "./observation.ts";
+import { usePausedWords } from "./paused.ts";
 
 /** Where those stand whom a filter shows, as the strings name it. */
 type Standing =
@@ -90,6 +91,7 @@ export function Everyone({
   const areaStrings = examinationsStrings.useStrings();
   const words = areaStrings.invigilation;
   const language = useLanguage();
+  const paused = usePausedWords();
   const [shown, setShown] = useKept<EntryStanding | undefined>(
     "standing",
     undefined,
@@ -123,7 +125,7 @@ export function Everyone({
               : isOnBreak(entry)
                 ? words.onBreak
                 : attempt.state === "suspended"
-                  ? sentenceCase(words.isPaused, language)
+                  ? sentenceCase(paused(entry), language)
                   : unheardSince !== undefined
                     ? sentenceCase(
                         words.isCutOff(shownClock(unheardSince, language)),
@@ -149,7 +151,7 @@ export function Everyone({
         </Row>
       );
     },
-    [id, words, areaStrings, language],
+    [id, words, paused, areaStrings, language],
   );
   return (
     <section className="staff-section">

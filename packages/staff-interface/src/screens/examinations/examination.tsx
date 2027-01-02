@@ -6,12 +6,16 @@
 import type { Entry, ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
+import { request } from "../../api/api.ts";
 import type { ListPage } from "../../api/lists.ts";
 import { useLoaded } from "../../api/loading.ts";
-import { useOperation } from "../../api/operation.ts";
+import { type Read, useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
 import { Highlight, Popover, Row, Rows } from "../../components/index.ts";
-import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
+import {
+  type Confirmation,
+  ConfirmedButton,
+} from "../../forms/confirmed-button.tsx";
 import { focusHeading } from "../../heading.ts";
 import { byName } from "../../language/by-name.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
@@ -28,9 +32,10 @@ import { OutagesNotice } from "./outages.tsx";
 import { Publication } from "./publication.tsx";
 import { changesWhole, isUnassigned, type Reach } from "./reach.ts";
 import { PrintedBefore } from "./rooms/printed-before.tsx";
+import { CorrectedSince } from "./results/not-taken-over.tsx";
 import { filled, hoursOf, isDivisible, reportOf } from "./rooms/rooms.ts";
 import { WithoutRoom } from "./rooms/without-room.tsx";
-import { SharedNotice } from "./shared-items.tsx";
+import { TestNotice } from "./shared-items.tsx";
 import {
   FOLLOWED_AFTER_MILLISECONDS,
   needsKeysChecked,
@@ -53,11 +58,14 @@ function endsExamination(examination: ExaminationInFull, me: Reach): boolean {
 /** What the examination needs next, in words, and the way to do it. */
 function NextStep({
   examination,
+  read,
   me,
   onPublished,
   ...closing
 }: Closing & {
   readonly examination: ExaminationInFull;
+  /** What its publication is of. */
+  readonly read: Read;
   readonly me: Reach;
   readonly onPublished: () => void;
 }): ReactNode {
@@ -112,7 +120,11 @@ function NextStep({
         <>
           {adding}
           {changesWhole(me, examination) ? (
-            <Publication examination={examination} onPublished={onPublished} />
+            <Publication
+              examination={examination}
+              read={read}
+              onPublished={onPublished}
+            />
           ) : null}
         </>
       );
@@ -245,10 +257,12 @@ interface Place {
  */
 function More({
   examination,
+  read,
   me,
   onClosed,
 }: {
   readonly examination: ExaminationInFull;
+  readonly read: Read;
   readonly me: Reach;
   readonly onClosed: () => void;
 }): ReactNode {
@@ -259,26 +273,42 @@ function More({
   const say = useToast();
   const { id, state, title, score_reports_issued: reports = 0 } = examination;
   const { scopes } = me;
+  const path = `/v1/examinations/${id}`;
   const remove = async () => {
-    const removed = await ending.send("DELETE", `/v1/examinations/${id}`);
+    const removed = await ending.send("DELETE", path, { changes: read });
     if (removed !== undefined) {
       say(words.isDeleted(title));
       navigate("/examinations");
     }
   };
   const close = useClose(examination, { closing: ending, onClosed });
+  /** What is asked of a draft with `entries` candidates. */
+  const askingOfDraft = (entries: number): Confirmation => ({
+    title: words.deleteTitle(title),
+    consequences: words.deleteDraftConsequences(entries),
+    readAgain: async () => {
+      const now = await request<ExaminationInFull>("GET", path);
+      if (!now.ok) {
+        return now;
+      }
+      // The platform refuses the deletion of one published since.
+      return now.value.state !== "draft" || now.value.entries === entries
+        ? true
+        : askingOfDraft(now.value.entries);
+    },
+  });
   const deletion = {
     label: words.delete,
-    confirmation: {
-      title: words.deleteTitle(title),
-      consequences:
-        state === "closed"
-          ? [
+    confirmation:
+      state === "closed"
+        ? {
+            title: words.deleteTitle(title),
+            consequences: [
               words.deleteClosedConsequences,
               ...(reports === 0 ? [] : [words.deleteReports(reports)]),
-            ].join(" ")
-          : words.deleteDraftConsequences,
-    },
+            ].join(" "),
+          }
+        : askingOfDraft(examination.entries),
     onConfirm: remove,
   };
   return (
@@ -299,7 +329,10 @@ function More({
         ) : null}
         {seesChanges(scopes) ? <ChangesLink of={id} /> : null}
       </Popover>
-      <RefusalNotice refusal={ending.refusal} />
+      <RefusalNotice
+        refusal={ending.refusal}
+        rules={{ precondition_failed: strings.problems.examination_changed }}
+      />
     </>
   );
 }
@@ -338,14 +371,19 @@ export function ExaminationScreen({
     entries,
     entries_not_taken: absent,
     responses_to_mark: toMark = 0,
+    marked: isMarked = false,
     cohort_scores: scores = [],
   } = value;
   const stage = stageOf(value);
   const rooms = value.rooms.length;
   const path = `/examinations/${id}`;
-  const { scopes } = me;
+  const { roles, scopes } = me;
   const changes = changesWhole(me, value);
   const isHeld = state !== "draft";
+  // Of a release that staff have still to make, its dialog says it.
+  const isReleased =
+    value.results_released === "at_completion" ||
+    value.first_released_at !== undefined;
   const places: readonly Place[] = [
     ...(scopes.includes("candidates:read")
       ? [
@@ -387,9 +425,12 @@ export function ExaminationScreen({
         : state === "closed"
           ? [{ to: reportOf(), title: areaStrings.report.title }]
           : []),
-    ...(toMark === 0
-      ? []
-      : [{ to: "/marking", title: areaStrings.marking.title, value: toMark }]),
+    ...(toMark > 0
+      ? [{ to: "/marking", title: areaStrings.marking.title, value: toMark }]
+      : // An administrator sees the markers beside each other there.
+        isMarked && roles.includes("administrator")
+        ? [{ to: "/marking", title: areaStrings.marking.title }]
+        : []),
     ...(scopes.includes("results:read") && isHeld
       ? [{ to: "/results", title: areaStrings.results.title }]
       : []),
@@ -433,7 +474,12 @@ export function ExaminationScreen({
         scopes.includes("examinations:write") ||
         endsExamination(value, me) ||
         seesChanges(scopes) ? (
-          <More examination={value} me={me} onClosed={onClosed} />
+          <More
+            examination={value}
+            read={{ tag, renew }}
+            me={me}
+            onClosed={onClosed}
+          />
         ) : undefined
       }
     >
@@ -443,26 +489,40 @@ export function ExaminationScreen({
       <PrintedBefore to={`${path}/access-codes`} count={entries} />
       {state === "draft" ? (
         <>
-          <SharedNotice examination={value} />
-          <CutShortNotice
+          <TestNotice
             examination={value}
             read={{ value, tag, renew }}
-            moving={changing}
+            giving={changing}
             changes={changes}
-            onLater={(later) => finish(words.everyoneStops(later))}
+            corrects={scopes.includes("content:write")}
+            onGiven={finish}
           />
           <UnequalPapersNotice
             examination={value}
             read={{ value, tag, renew }}
             evening={changing}
+            changes={changes}
             evens={changes && scopes.includes("content:write")}
             onEvened={() => finish(words.isScoredOutOf100)}
           />
         </>
+      ) : scopes.includes("results:write") &&
+        (state === "published" || isReleased) ? (
+        <CorrectedSince id={id} scopes={scopes} />
       ) : null}
+      {state === "closed" ? null : (
+        <CutShortNotice
+          examination={value}
+          read={{ value, tag, renew }}
+          moving={changing}
+          changes={changes}
+          onLater={(later) => finish(words.everyoneStops(later))}
+        />
+      )}
       <div className="staff-step">
         <NextStep
           examination={value}
+          read={{ value, tag, renew }}
           me={me}
           closing={changing}
           onClosed={onClosed}

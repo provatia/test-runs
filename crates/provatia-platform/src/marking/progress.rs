@@ -1,7 +1,9 @@
 //! What there is to mark for the marker who asks: the examinations that have
-//! responses they can mark, and, for one of them, each item's responses, each
-//! counted by where it stands for them (`specs/platform/marking`
-//! "Examinations to mark" and "Marking progress"). A marker reads neither an
+//! responses they can mark, those that have none left for them and marks of
+//! theirs that they may still change, and, for one of them, each item's
+//! responses, each counted by where it stands for them
+//! (`specs/platform/marking` "Examinations to mark", "Examinations that a
+//! marker has marked", and "Marking progress"). A marker reads neither an
 //! examination's entries nor its window.
 
 use std::collections::BTreeMap;
@@ -11,9 +13,9 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{Page, PageQuery};
 use serde::Serialize;
+use sqlx::PgConnection;
 use utoipa::ToSchema;
 
-use super::marks::{self, own::LastMarkView};
 use super::{CountedResponses, ResponseState, markers};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -76,6 +78,16 @@ pub(crate) struct ExaminationToMark {
     responses: ResponseCounts,
 }
 
+/// An examination that has no response left for the one who asks, and a mark of
+/// theirs that they may still change.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ExaminationMarked {
+    /// Its identifier.
+    id: ExaminationId,
+    /// Its title.
+    title: String,
+}
+
 /// An item of an examination that has responses to mark.
 #[derive(Debug, Serialize, ToSchema)]
 struct ItemToMark {
@@ -102,11 +114,6 @@ pub(crate) struct MarkingProgress {
     title: String,
     /// Each item that has responses to mark, in order of number, or of key.
     items: Vec<ItemToMark>,
-    /// The last mark that the one who asks gave in the examination and may
-    /// still change, if there is one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    last_mark: Option<LastMarkView>,
 }
 
 /// The responses `counted` counts, by the `key` of each, in its order.
@@ -119,6 +126,23 @@ fn grouped<K: Ord>(
         groups.entry(key(counted)).or_default().add(counted);
     }
     groups
+}
+
+/// The title of each of `examinations`, of the organisation `transaction` acts
+/// for.
+async fn titles_of(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+) -> Result<BTreeMap<ExaminationId, String>, sqlx::Error> {
+    let query = ExaminationQuery {
+        examinations: Some(examinations),
+        ..ExaminationQuery::default()
+    };
+    let found = examinations::list(transaction, &query).await?;
+    Ok(found
+        .into_iter()
+        .map(|examination| (examination.id, examination.settings.title.into()))
+        .collect())
 }
 
 #[utoipa::path(
@@ -154,20 +178,9 @@ pub(crate) async fn examinations_to_mark(
     let to_mark = super::list_examinations_to_mark(&mut transaction, marker, page).await?;
     let to_mark = page.page(to_mark, |examination| examination.uuid().as_u128());
     let counted = super::list_counts(&mut transaction, marker, &to_mark.data).await?;
-    let examinations = examinations::list(
-        &mut transaction,
-        &ExaminationQuery {
-            examinations: Some(&to_mark.data),
-            ..ExaminationQuery::default()
-        },
-    )
-    .await?;
+    let mut titles = titles_of(&mut transaction, &to_mark.data).await?;
     transaction.commit().await?;
     let mut responses = grouped(&counted, |counted| counted.examination.uuid());
-    let mut titles: BTreeMap<_, _> = examinations
-        .into_iter()
-        .map(|examination| (examination.id, examination.settings.title))
-        .collect();
     Ok(Json(Page {
         data: to_mark
             .data
@@ -175,12 +188,53 @@ pub(crate) async fn examinations_to_mark(
             .filter_map(|id| {
                 Some(ExaminationToMark {
                     responses: responses.remove(&id.uuid())?,
-                    title: titles.remove(&id)?.into(),
+                    title: titles.remove(&id)?,
                     id,
                 })
             })
             .collect(),
         next_cursor: to_mark.next_cursor,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/examinations-marked",
+    operation_id = "list_examinations_marked",
+    tag = "marking",
+    summary = "List the examinations the marker has marked",
+    description = "Each examination that has no response left for the marker who asks, and a mark of theirs that \
+                   they may still change, newest first, a page at a time, with its title.",
+    params(PageQuery),
+    responses(
+        (status = 200, description = "A page of the examinations marked", body = Page<ExaminationMarked>),
+    ),
+    security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
+)]
+pub(crate) async fn examinations_marked(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    page: Result<Query<PageQuery>, QueryRejection>,
+) -> Result<Json<Page<ExaminationMarked>>, ApiError> {
+    let page = page?.0.validate()?;
+    let (mut transaction, _) = authorized(
+        state.pool(),
+        authenticated.organization(),
+        authenticated.actor(),
+        Scope::MarksWrite,
+    )
+    .await?;
+    let marker = authenticated.staff_actor();
+    let found = super::list_examinations_marked(&mut transaction, marker, page).await?;
+    let found = page.page(found, |examination| examination.uuid().as_u128());
+    let mut titles = titles_of(&mut transaction, &found.data).await?;
+    transaction.commit().await?;
+    Ok(Json(Page {
+        data: (found.data.into_iter())
+            .filter_map(|id| Some((id, titles.remove(&id)?)))
+            .map(|(id, title)| ExaminationMarked { id, title })
+            .collect(),
+        next_cursor: found.next_cursor,
     }))
 }
 
@@ -192,8 +246,7 @@ pub(crate) async fn examinations_to_mark(
     summary = "Read the progress of an examination's marking",
     description = "Each item of the examination that has responses to mark, by its key in the test, with its \
                    number there, when the order of the test is the same for everyone, its title, and its \
-                   responses counted by where they stand for the marker who asks, and the last mark that they \
-                   gave and may still change.",
+                   responses counted by where they stand for the marker who asks.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The progress of the examination's marking", body = MarkingProgress),
@@ -218,10 +271,8 @@ pub(crate) async fn marking_progress(
     let marker = authenticated.staff_actor();
     markers::refuse_unchosen(&mut transaction, examination.id, marker).await?;
     let counted = super::list_counts(&mut transaction, marker, &[examination.id]).await?;
-    let last = marks::load_last(&mut transaction, marker, examination.id, None).await?;
     transaction.commit().await?;
     Ok(Json(MarkingProgress {
-        last_mark: last.map(LastMarkView::from),
         title: examination.settings.title.into(),
         items: grouped(&counted, |counted| {
             (counted.number, counted.key.clone(), counted.title.clone())

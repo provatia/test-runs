@@ -4,7 +4,7 @@ How a client reads the audit trail, which `specs/platform/audit` requires: a rec
 
 ## Reading the trail
 
-`GET /v1/audit-records`, with `audit:read`, lists the records in the order they were recorded, a page at a time. Each has its `id`, `recorded_at`, `actor`, the identifier of a staff member or of a platform credential, or `operator`, the `action`, such as `entry.admit`, and the identifier of the `resource` it concerned:
+`GET /v1/audit-records`, with `audit:read`, lists the records in the order of their times, a page at a time. Each has its `id`, `recorded_at`, `actor`, the identifier of a staff member or of a platform credential, or `operator`, the `action`, such as `entry.admit`, and the identifier of the `resource` it concerned:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/audit-records?action=examination.publish" | jq '.data[] | {action, resource}'
@@ -14,7 +14,9 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?action=examination.publish" | jq 
 { "action": "examination.publish", "resource": "exm_01mabnsjkre4ws4yawmnfhkjm9" }
 ```
 
-A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for an outcome a CAT engine left out, and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, so a client that follows the trail reads those minutes again.
+A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for an outcome a CAT engine left out, and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, and that of an import 12 to 13. So does, after 2 to 3 minutes or once the kernel answers again, the record of an intervention, a close, a new end, a rescoring, or a deletion that the kernel carried out and whose answer was lost: it holds when that was asked for, and a rescoring's always when it was first asked for, as the results it changed do. A client that follows the trail, or writes that of a closed examination to a file, reads those minutes again.
+
+The records `examination.update`, `entry.set_additional_time`, `entry.set_context`, `staff.update`, `organization.set_photo_retention`, and `organization.set_examination_retention` have `changes` too: each field changed, as a JSON Pointer, and of a time, a number, or a choice its value `before` and `after`, either left out where there was none. An end moved by half an hour is `{"field": "/ends_at", "before": "2027-01-11T03:00:00Z", "after": "2027-01-11T03:30:00Z"}`, and twice the time of an hour for one candidate `{"field": "/additional_seconds/P1", "after": 3600}`. A title, the name of a room, a context variable, and any other text are named alone, since a person may be named in them, and so is any list but the rooms and the scheduled test parts. Of these, one that is gone stands at its place before the change, `{"field": "/rooms/0", "before": {"opens_at": …, "closes_at": …}}`, one that is new at its place after it, with `after`, either without times where it has none of its own, and what changed of one that stayed at its place after, `{"field": "/rooms/1/closes_at", …}`, whatever its place was. A room renamed stayed, and `{"field": "/rooms"}` alone says that only their order changed. A score from elsewhere that an entry is given is named by its outcome alone, as `{"field": "/outcomes/SKD"}`: the [record of the entry](events.md) holds what it was, and goes with the entry. Of a staff member the roles alone are told, `{"field": "/roles", "before": ["invigilator"], "after": ["administrator", "invigilator"]}`, and not the display name, nor what they are assigned to. The record `content.delete` has the QTI identifier of what is gone, as `{"field": "/qti_identifier", "before": "mars"}`.
 
 `actor`, `action`, and `resource` limit the list to the records with that value, and `from` and `to`, each an RFC 3339 time, to those recorded at `from` or later and before `to`. Rina's records of the last hour:
 
@@ -24,7 +26,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?actor=$rina&from=$(at -3600)" \
   | jq --exit-status --arg rina "$rina" '(.data | length) > 0 and all(.data[]; .actor == $rina)' >/dev/null
 ```
 
-A record of the action `content.read` says that its actor was answered with a version of a question, its right answer with it, or of a passage: read as a question or as a document, in the result of an attempt, as a response to mark, or in the preview of a version; or with the answers of a result, or the right options of the questions whose keys are to be checked, whose record names the version of the test they are the key of. It stands for each answer with that version to that actor within the hour after it, though two at the same moment may each leave one, so the trail tells who had seen a question by a given time, and does not count how often. A list, a title, and a description leave none. Rina reads an item, and a record of its version names Rina:
+A record of the action `content.read` says that its actor was answered with a version of a question, its right answer with it, or of a passage: read as a question or as a document, in the result of an attempt, as a response to mark, or in the preview of a version; or with the answers of a result, or the right options of the questions whose keys are to be checked, whose record names the version of the test they are the key of. An essay whose guide for markers is of another version than its candidate was given leaves a record of both. It stands for each answer with that version to that actor within the hour after it, though two at the same moment may each leave one, so the trail tells who had seen a question by a given time, and does not count how often. A list, a title, and a description leave none. Rina reads an item, and a record of its version names Rina:
 
 ```sh
 item=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=item" | jq --raw-output '.data[0] | "\(.id)/versions/\(.version)"')
@@ -75,7 +77,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Examination closed | `examination.close`, when a request asked for it | `examination.closed`, and `entry.refused` or `entry.completed` for each entry that waits, or is admitted with no open attempt |
 | End of admission | | `entry.refused` for each entry that waits, or is admitted, with no open attempt |
 | Examination rescored | `examination.rescore`, when the kernel accepts it; `examination.annul_item`, of the examination and of the question, for one annulled | `examination.rescored`, when it has ended, with each rescoring so far |
-| Key in doubt said to be right | `examination.confirm_key`, of the examination and of the question | |
+| Key in doubt said to be right | `examination.confirm_key`, of the examination and of the version of the question | |
 | Cohort scores computed again on request | `examination.compute_cohort_scores` | |
 | Access codes disclosed, or one replaced | `examination.disclose_access_codes`, `entry.replace_access_code` | `entry.refused` when the replacement changed the entry's state |
 | Start code released, the first time or after the loss of the key | `examination.release_start_code` | |
@@ -89,10 +91,11 @@ Every change to an organisation's data writes its audit record and its events in
 | Entry withdrawn, reinstated | `entry.withdraw`, `entry.reinstate` | `entry.withdrawn`, `entry.reinstated` |
 | Entry moved to another examination | `entry.move` | `entry.withdrawn`, and `entry.added` for the entry added |
 | Report of an examination signed | `examination.sign_report` | |
-| Context values, additional seconds, or room of an entry changed | `entry.update` | |
-| Examination suspended until it is resumed, and resumed, whether anybody writes or not | `examination.suspend`, `examination.resume` | |
+| Context values, additional seconds, or room of an entry changed | `entry.set_context`, `entry.set_additional_time`, `entry.set_room`, one for each of them that changed | |
+| Examination suspended until it is resumed, and resumed, whether anybody writes or not | `examination.suspend`, `examination.resume`, with `examination.update` where that moves a `closes_at` | `examination.changed` where that does |
 | Attempt | `attempt.suspend`, `attempt.resume`, `attempt.grant_time` | `attempt.suspended`, `attempt.resumed`, `attempt.time_granted` |
 | Attempt terminated | `attempt.terminate` | `attempt.terminated`, and `entry.completed`, as for any attempt completed |
+| Termination lifted | `attempt.lift_termination` | `attempt.termination_lifted` |
 | Attempt completed | | `entry.completed`, and `response.created` for each response to mark |
 | Incident | `incident.record` | `incident.recorded` |
 | Response | `response.take`, `response.return` | |
@@ -105,6 +108,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Final result changed, or awaiting a score again, [whatever changed it](events.md#following-results) | | `result.revised` |
 | Results | `results.release`, `examination.export_results` | `results.released`, with the entries |
 | Result released at completion | | `results.released`, with the entry |
+| Results held back | `results.hold` | |
 | Result cancelled by its candidate | | `result.cancelled`, with the entry and the attempt |
 
 The actor is the staff member or the platform credential of the request, `operator` for a command, the administrator who last set the retention for what it deletes, `assessment_platform` for what else no request asked for, and `candidate` for an access code, a start, and a choice of a result. Nothing changes a record or an event. A record goes with its organisation, and an event after [90 days](events.md#how-long-events-are-kept). An event's position is encrypted under the organisation's `event_key`, so that it shows nothing of how many events others record.

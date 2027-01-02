@@ -542,10 +542,26 @@ impl TenantClient {
         }
     }
 
-    /// Imports a content package of `files`.
+    /// Imports a content package of `files`, whose documents are new versions
+    /// of the content that has their QTI identifiers.
     pub(crate) async fn import(&self, files: &[(String, Vec<u8>)]) -> Checked {
         self.import_archive(provatia_service_testing::content::archive(files))
             .await
+    }
+
+    /// Imports a content package of `files`, which the query `relation` says
+    /// what it is to the content that has its QTI identifiers.
+    pub(crate) async fn import_as(
+        &self,
+        relation: &[(&str, &str)],
+        files: &[(String, Vec<u8>)],
+    ) -> Checked {
+        let request = self
+            .request(Method::POST, "/v1/packages")
+            .query(relation)
+            .header("content-type", "application/zip")
+            .body(provatia_service_testing::content::archive(files));
+        self.send(request).await
     }
 
     /// Imports the content package whose ZIP archive is `archive`. One near
@@ -553,7 +569,7 @@ impl TenantClient {
     /// the timeout of the other requests, and passed it beside other tests.
     pub(crate) async fn import_archive(&self, archive: Vec<u8>) -> Checked {
         let request = self
-            .request(Method::POST, "/v1/packages")
+            .request(Method::POST, "/v1/packages?new_versions=true")
             .header("content-type", "application/zip")
             .timeout(Duration::from_mins(5))
             .body(archive);

@@ -5,6 +5,7 @@ use reqwest::StatusCode;
 use reqwest::header::CONTENT_TYPE;
 use serde_json::{Value, json};
 
+use crate::rescoring::rescore_with;
 use crate::support::{Published, end, open_window, package_of, respond, taken_attempt};
 
 /// An item `identifier` whose response of `cardinality` and `base_type` is
@@ -129,6 +130,41 @@ async fn an_option_is_named_by_its_label_whatever_it_holds() {
     let exported = published.instance.get(&path, &published.session).await;
 
     assert_eq!(exported.columns(["answer", "right_answer"]), [["A", "B"]]);
+}
+
+/// platform/results#Correction of a question that shuffled its options
+#[tokio::test]
+async fn options_that_were_shuffled_keep_their_words_once_a_correction_orders_them() {
+    let files = |attributes: &str, venus: &str| {
+        let options = planets(&format!(
+            r#"class="qti-labels-upper-alpha" max-choices="1" {attributes}"#
+        ));
+        let options = options.replace("Venus", venus);
+        let right = "<qti-value>X2</qti-value>";
+        package_of(
+            "planets",
+            &[item("second", ("single", "identifier", right), &options)],
+        )
+    };
+    let shuffled = files(r#"shuffle="true""#, "Venus");
+    let published = Published::by_administrator((&shuffled, 1), &open_window()).await;
+    let entry_token = published.started(published.codes[0].0).await;
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    provatia_kernel_testing::move_to_item(&token, &attempt, "I1").await;
+    let response = json!({ "base": { "identifier": "X2" } });
+    respond(&token, &attempt, "I1", &response).await;
+    end(&token, &attempt).await;
+    published.final_results(1).await;
+    let ordered = files("", "Venus, the second planet");
+    rescore_with(&published, &published.session, &ordered, "second").await;
+
+    let path = format!("/v1/examinations/{}/results/answers", published.examination);
+    let exported = published.instance.get(&path, &published.session).await;
+
+    assert_eq!(
+        exported.columns(["answer", "right_answer"]),
+        [["Venus", "Venus, the second planet"]]
+    );
 }
 
 /// platform/results#Answers of a candidate

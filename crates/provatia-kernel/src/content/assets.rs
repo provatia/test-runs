@@ -26,6 +26,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::creation::DocumentTurns;
+use super::presented::NamedFile;
 use super::roots::{self, PathHolder};
 use super::versions::joined;
 use super::{Location, LocationQuery, documents, packages};
@@ -850,40 +851,56 @@ pub(super) async fn list_by_roots(
     .await
 }
 
-/// The number of each of `named` whose file is another one than the version
-/// that it is compared with has: the number, a path of `root`, and the root
-/// and the path at which that version has its own. A file that neither has is
-/// none.
-pub(super) async fn list_differing(
+/// A file that a root holds, as far as what a document presents is told by it.
+#[derive(Debug, sqlx::FromRow)]
+pub(super) struct ReachedFile {
+    path: String,
+    digest: Vec<u8>,
+    media_type: String,
+    loads: Option<Vec<String>>,
+}
+
+impl ReachedFile {
+    /// The file as a document names it.
+    pub(super) fn named(&self) -> NamedFile<'_> {
+        NamedFile {
+            digest: &self.digest,
+            media_type: &self.media_type,
+            loads: self
+                .loads
+                .as_ref()
+                .map(|loads| loads.iter().map(String::as_str).collect()),
+        }
+    }
+}
+
+/// The files that `root` holds at `paths`, and those that the stylesheets among
+/// them load, at any depth, by path.
+pub(super) async fn list_reached(
     transaction: &mut Transaction,
     root: RootId,
-    named: &[(i32, &str, (RootId, String))],
-) -> Result<Vec<i32>, sqlx::Error> {
-    let mut numbers = Vec::with_capacity(named.len());
-    let mut paths = Vec::with_capacity(named.len());
-    let mut held_roots = Vec::with_capacity(named.len());
-    let mut held_paths = Vec::with_capacity(named.len());
-    for (number, path, (held_root, held_path)) in named {
-        numbers.push(*number);
-        paths.push(*path);
-        held_roots.push(held_root.uuid());
-        held_paths.push(held_path.as_str());
+    paths: &[&str],
+) -> Result<BTreeMap<String, ReachedFile>, sqlx::Error> {
+    if paths.is_empty() {
+        return Ok(BTreeMap::new());
     }
-    sqlx::query_scalar(
-        "SELECT DISTINCT named.number
-         FROM unnest($2::integer[], $3::text[], $4::uuid[], $5::text[])
-              AS named (number, path, held_root, held_path)
-         LEFT JOIN assets now ON now.root_id = $1 AND now.path = named.path
-         LEFT JOIN assets held ON held.root_id = named.held_root AND held.path = named.held_path
-         WHERE (now.digest, now.media_type) IS DISTINCT FROM (held.digest, held.media_type)",
+    let reached: Vec<ReachedFile> = sqlx::query_as(
+        "WITH RECURSIVE reached (path) AS (
+             SELECT unnest($2::text[])
+             UNION
+             SELECT unnest(file.loads) FROM reached JOIN assets file ON (file.root_id, file.path) = ($1, reached.path)
+         )
+         SELECT file.path, file.digest, file.media_type, file.loads
+         FROM reached JOIN assets file ON (file.root_id, file.path) = ($1, reached.path)",
     )
     .bind(root.uuid())
-    .bind(&numbers)
-    .bind(&paths)
-    .bind(&held_roots)
-    .bind(&held_paths)
+    .bind(paths)
     .fetch_all(&mut **transaction)
-    .await
+    .await?;
+    Ok(reached
+        .into_iter()
+        .map(|file| (file.path.clone(), file))
+        .collect())
 }
 
 /// Those of `roots` that hold the assets that `root` holds, and no other, a

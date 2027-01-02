@@ -62,15 +62,26 @@ export abstract class TextInteraction extends FieldInteraction {
   protected override get hint(): Words | undefined {
     const { interaction, context } = this;
     const isDecimal = (text: Element) =>
-      context.declarations.get(
-        text.getAttribute("response-identifier") as ResponseId,
-      )?.baseType === "float";
+      this.takesDecimal(
+        text,
+        context.declarations.get(
+          text.getAttribute("response-identifier") as ResponseId,
+        )?.baseType,
+      );
     const [first] = [
       ...interaction.ownerDocument.querySelectorAll(TEXT_INTERACTIONS),
     ].filter(isDecimal);
     return this.wasOpen && first === interaction
       ? ({ strings }) => strings.answer.number
       : undefined;
+  }
+
+  /**
+   * Whether the text interaction `_text`, whose response has the base type
+   * `baseType`, takes a decimal.
+   */
+  protected takesDecimal(_text: Element, baseType?: string): boolean {
+    return baseType === "float";
   }
 
   /**
@@ -175,22 +186,31 @@ export abstract class TextInteraction extends FieldInteraction {
   }
 
   /**
-   * Reports the strings as typed for the response `string-identifier`
-   * names, then the response the strings give: a number the interaction
-   * is bound to is the one its strings read as, so a recipient that checks
-   * it against them, as the kernel does, holds them first. Text that is no
-   * such number gives no response, and none gives either where one of them may
-   * be two numbers, in the language of the content or of the interface, which
-   * the candidate is told.
+   * Why no string of `typed` is read, in words for the candidate: one may be
+   * two numbers, in the language of the content or of the interface.
+   * `undefined` where each is read.
    */
-  #report(): void {
-    const typed = this.texts.map((text) => this.recordedText(text));
+  protected refusalOf(typed: readonly string[]): Words | undefined {
     const languages = [languageOf(this) ?? "", this.locale.language];
     const two =
       this.declaration?.baseType === "float"
         ? typed.map((text) => twoNumbers(text, languages)).find(Boolean)
         : undefined;
-    const recorded = two === undefined ? typed : [];
+    return two && (({ strings }) => strings.answer.twoNumbers(...two));
+  }
+
+  /**
+   * Reports the strings as typed for the response `string-identifier`
+   * names, then the response the strings give: a number the interaction
+   * is bound to is the one its strings read as, so a recipient that checks
+   * it against them, as the kernel does, holds them first. Text that is no
+   * such number gives no response, and none gives either where one of them is
+   * refused, which the candidate is told.
+   */
+  #report(): void {
+    const typed = this.texts.map((text) => this.recordedText(text));
+    const refusal = this.refusalOf(typed);
+    const recorded = refusal === undefined ? typed : [];
     const stringIdentifier = this.interaction.getAttribute(
       "string-identifier",
     ) as ResponseId | null;
@@ -213,12 +233,11 @@ export abstract class TextInteraction extends FieldInteraction {
       if (isNull(response) && typed.some((text) => text !== "")) {
         const isWhole = this.declaration.baseType === "integer";
         this.refuse(
-          ({ strings: { answer } }) =>
-            two !== undefined
-              ? answer.twoNumbers(...two)
-              : isWhole
+          refusal ??
+            (({ strings: { answer } }) =>
+              isWhole
                 ? answer.notWhole(EXAMPLE.toString(this.#radix))
-                : answer.notNumber,
+                : answer.notNumber),
           true,
         );
       }

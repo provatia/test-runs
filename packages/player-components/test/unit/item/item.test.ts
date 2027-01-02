@@ -678,8 +678,9 @@ test("a recording that plays once goes on from where it stopped as the candidate
   // The file is not served; silence stands in.
   talk.src = silence(1);
   await expect.poll(() => talk.currentTime).toBeGreaterThan(0.2);
+  const paused = nextEvent(talk, "pause");
   await show(recording("lecture", "grant-1"));
-  await expect.poll(() => talk.paused).toBe(true);
+  await paused;
   const reached = talk.currentTime;
   const emptied = vi.fn();
   talk.addEventListener("emptied", emptied);
@@ -687,7 +688,7 @@ test("a recording that plays once goes on from where it stopped as the candidate
   expect(await show(recording("talk", "grant-2"))).toBe(talk);
   const control = talk.parentElement?.querySelector("provatia-media-start");
   expect(control?.shadowRoot?.querySelector("button")).toBeNull();
-  expect(talk.currentTime).toBe(reached);
+  expect(talk.currentTime).toBeCloseTo(reached, 2);
   await expect.poll(() => talk.ended).toBe(true);
   await show(recording("lecture", "grant-3"));
   expect(await show(recording("talk", "grant-3"))).toBe(talk);

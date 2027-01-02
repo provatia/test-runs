@@ -298,10 +298,6 @@ export class ProvatiaDisplay extends WordedElement<"display"> {
         class="provatia-floating"
         lang=${locale.language}
         aria-labelledby="name"
-        @keydown=${(event: KeyboardEvent) => {
-          // The keys of the dialog are not those of a toolbar around it.
-          event.stopPropagation();
-        }}
         @click=${(event: MouseEvent) => {
           if (isBeside(event)) {
             this.#close();

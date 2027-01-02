@@ -116,8 +116,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
     /**
      * platform/staff-interface/results#Parent who asks about a score
      * platform/staff-interface/results#Result without a file
+     * platform/staff-interface/results#Held back result released
      */
-    test("results are read, released for one candidate and then for the others, exported, and followed to an attempt with the keyboard alone, each screen passing the screen check", async ({
+    test("results are read, released for one candidate and then for one held back, exported, and followed to an attempt with the keyboard alone, each screen passing the screen check", async ({
       page,
       baseURL,
     }) => {
@@ -128,8 +129,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
         { isAwaiting: true, issuesReports: true },
       );
       const [first, second, third] = candidates;
-      const hands = handsOn(page, strings, shown);
-      const { heading, main, press, follow, confirm, check, expectSaid } =
+      const reason = "Someone else may have sat for them.";
+      const hands = handsOn(page, strings, [...shown, reason]);
+      const { heading, main, press, follow, type, confirm, check, expectSaid } =
         hands;
       const rowOf = (candidate: typeof first) =>
         hands.row(candidate?.reference ?? "");
@@ -146,7 +148,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(rowOf(third)).toContainText(words.statuses.awaiting_marking);
       await check();
 
-      // The second is released alone.
+      // The second is released alone, which holds the first back.
       await press(strings.more);
       await press(words.releaseSome);
       await reach(
@@ -155,16 +157,26 @@ for (const { browserLocale, strings } of LANGUAGES) {
       );
       await page.keyboard.press("Space");
       await press(words.release(1));
+      await type(strings.withdrawals.reason, reason);
       await confirm(words.release(1));
       await expectSaid(words.releasedNow(1));
       await expect(rowOf(second)).toContainText(words.isReleased);
       await expect(rowOf(first)).not.toContainText(words.isReleased);
+      await expect(rowOf(first)).toContainText(`${DISPLAY_NAME}${reason}`);
+      await expect(main).toContainText(words.heldCount(1));
+      await expect(
+        main.getByRole("button", { name: words.release(1) }),
+      ).toHaveCount(0);
+      await check();
 
-      // Then every final one, which leaves the third out.
+      // Then that one, which leaves the third out.
+      await press(strings.more);
+      await press(words.releaseSome);
+      await press(words.chooseEveryone);
       await press(words.release(1));
-      await expect(page.getByRole("alertdialog")).toContainText(
-        words.releaseConsequences(1, 0),
-      );
+      const asked = page.getByRole("alertdialog");
+      await expect(asked).toContainText(words.releaseConsequences(1, 0));
+      await expect(asked).toContainText(words.releasesHeld(1));
       await expect(toastOf(page)).toBeEmpty();
       await confirm(words.release(1));
       // The one released before is not counted again.
@@ -179,8 +191,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const downloaded = page.waitForEvent("download");
       await press(strings.more);
       await press(words.export);
-      expect((await downloaded).suggestedFilename()).toBe(
-        `${words.exportFile} ${title}.xlsx`,
+      // Behind the title stands when they were asked for.
+      expect((await downloaded).suggestedFilename()).toContain(
+        `${words.exportFile} ${title} 20`,
       );
       const printed = page.waitForEvent("download");
       await press(strings.more);
@@ -407,7 +420,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
       ]);
       await importPackage(new Uint8Array(corrected.buffer));
       const reason = "Two moons have names, and one has none.";
-      const hands = handsOn(page, strings, [...shown, reason]);
+      const why = "Mars has two moons, and not one.";
+      const hands = handsOn(page, strings, [...shown, reason, why]);
       const { heading, main, press, follow, type, confirm, check, expectSaid } =
         hands;
       const history = main.getByRole("list", { name: words.history });
@@ -422,6 +436,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
       );
       await check();
       await press(words.rescoreWith(moons));
+      await type(words.reason, why);
+      await check();
+      await press(words.rescore);
 
       // The examination names the version, and the score follows.
       await expect(heading).toHaveText(words.title);
@@ -433,7 +450,13 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(row).toContainText(words.scoreOf("5", "12"));
       await check();
       await follow(first?.name ?? "");
-      await expect(history).toContainText(words.revisions.rescored);
+      await expect(history).toContainText(
+        `${words.revisions.rescored}${DISPLAY_NAME}${why}${words.versionInPlace(
+          words.questionTitled(strings.marking.question(1), moons),
+          2,
+          1,
+        )}`,
+      );
 
       // What the results are scored with is offered no more.
       await page.goto(`/examinations/${id}/results/rescoring`);
@@ -561,11 +584,49 @@ test("a key that the answers put in doubt is said to be right beside the results
   await expect(question).toBeVisible({ timeout: 30_000 });
 
   await question.press("Enter");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: words.isRight })
+    .press("Enter");
 
   await expect(toastOf(page)).toContainText(
     words.confirmed(`${mark} Moons of Mars`),
   );
   await expect(question).toHaveCount(0);
+});
+
+/** platform/staff-interface/results#Candidate cleared of misconduct */
+test("a candidate whose attempt was ended for misconduct is cleared on their result", async ({
+  page,
+  baseURL,
+}) => {
+  const words = EXAMINATIONS.withdrawals["termination-lifting"];
+  const { id, codes } = await publishedExamination(
+    await importMarkedPackage(),
+    1,
+  );
+  const [code] = codes;
+  const entry = `/v1/examinations/${id}/entries/${code?.entry ?? ""}`;
+  const token = await enter(baseURL ?? "", code?.access_code ?? "");
+  await asStaff("POST", `${entry}/admission`);
+  await start(baseURL ?? "", token);
+  await asStaff("POST", `${entry}/termination`, { reason: "Telephone found" });
+  await untilCompleted(id, 1);
+  await asStaff("POST", `/v1/examinations/${id}/close`);
+  const name = code?.name ?? "";
+  const clear = words.heading(name);
+  await page.goto(`/examinations/${id}/results`);
+  await page.getByRole("link", { name }).press("Enter");
+  await page.getByRole("link", { name: clear }).press("Enter");
+
+  await page
+    .getByRole("textbox", { name: EXAMINATIONS.withdrawals.reason })
+    .fill("The telephone was the invigilator's own");
+  await page.getByRole("button", { name: clear }).press("Enter");
+
+  await expect(toastOf(page)).toContainText(words.done(name));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  await expect(page.getByRole("link", { name: clear })).toHaveCount(0);
 });
 
 /** platform/staff-interface/results#Ability the CAT engine left out */

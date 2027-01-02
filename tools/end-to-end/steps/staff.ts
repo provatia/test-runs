@@ -162,7 +162,7 @@ export async function importPackage(
   // The screen says that a large package takes some minutes, and the
   // reference simulations import side by side.
   await expect(
-    author.getByRole("listitem").filter({ hasText: title }),
+    author.getByRole("link", { name: title, exact: true }),
   ).toBeVisible({ timeout: 180_000 });
 }
 
@@ -588,10 +588,10 @@ export async function publish(
   await expect(rows).toHaveCount(count);
   const codes = new Map<string, string>();
   for (const row of await rows.all()) {
-    codes.set(
-      (await row.locator(".provatia-row-note").textContent()) ?? "",
-      (await row.locator("code").textContent()) ?? "",
-    );
+    const note = await row.locator(".provatia-row-note").textContent();
+    // The groups of the candidate stand behind the reference.
+    const [reference = ""] = note?.split(", ") ?? [];
+    codes.set(reference, (await row.locator("code").textContent()) ?? "");
   }
   return codes;
 }
@@ -851,7 +851,8 @@ export async function closeExamination(
       administrator.getByRole("link", {
         name: EXAMINATIONS.examinations.lookAndRelease,
       }),
-    ).toBeVisible();
+      // Cohort scores may take 60 seconds, and the page looks every 10.
+    ).toBeVisible({ timeout: 70_000 });
   }
 }
 
@@ -914,6 +915,22 @@ export async function releaseOnceScored(
       }),
     ).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 60_000 });
+  await release(administrator, count);
+}
+
+/**
+ * The administrator releases the `count` results that a release of others held
+ * back, where none but these is left.
+ */
+export async function releaseHeld(
+  administrator: Page,
+  id: string,
+  count: number,
+): Promise<void> {
+  await administrator.goto(`/examinations/${id}/results`);
+  await press(administrator, WORDS.more);
+  await press(administrator, EXAMINATIONS.results.releaseSome);
+  await press(administrator, EXAMINATIONS.results.chooseEveryone);
   await release(administrator, count);
 }
 

@@ -4,7 +4,6 @@
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use super::SCHEMA;
 use super::cohort_scores::{DIFFICULTY, DISCRIMINATION, difficulty};
 use super::directions::in_both_languages;
 use super::element::{Element, document, element, empty, line};
@@ -17,6 +16,7 @@ use super::question::{
 };
 use super::right_parts::{dictation, drop_downs, order, typed_words, word_bank, wrong_words};
 use super::scoring_rules::match_correct;
+use super::{SCHEMA, declared};
 use crate::Result;
 use crate::format_sheet::{
     Interaction, Positive, QuestionKind, Recording, Scoring, Section, Starter, Trait,
@@ -27,8 +27,9 @@ use crate::layout::Item;
 /// its response processing sets whatever the response.
 pub(super) const FEEDBACK: &str = "FEEDBACK";
 
-/// The item `placed` of `section`, whose first question is the `number`-th
-/// of the test, and which refers to `stimuli`.
+/// The item `placed` of `section`, `identifier` in the package `package`,
+/// whose first question is the `number`-th of the test, and which refers to
+/// `stimuli`.
 /// Its correct answer, or its best option, moves along the options from one
 /// item to the next; an item of a section that counts for nothing has none.
 /// Its response processing scores it, unless a marker does or it counts for
@@ -36,7 +37,7 @@ pub(super) const FEEDBACK: &str = "FEEDBACK";
 /// Where `estimated`, an ability is estimated from its items, each of which
 /// declares its parameters.
 pub(super) fn item(
-    identifier: &str,
+    (package, identifier): (&str, &str),
     number: usize,
     placed: &Item<'_>,
     section: &Section,
@@ -55,9 +56,9 @@ pub(super) fn item(
         0
     };
     let Some(question) = question(identifier, number, placed, section)? else {
-        return Ok(instructions(identifier));
+        return Ok(instructions(&declared(package, identifier)));
     };
-    let mut held = declarations(&question, section, kind);
+    let mut held = declarations(&question, section, kind, estimated);
     if estimated {
         held.extend(item_parameters(index));
     }
@@ -96,7 +97,8 @@ pub(super) fn item(
         _ => format!(r#" data-questions="{questions}""#),
     };
     let title = titled(number, questions);
-    Ok(assessment_item(identifier, &title, &stated, held))
+    let identifier = declared(package, identifier);
+    Ok(assessment_item(&identifier, &title, &stated, held))
 }
 
 /// What its kind gives the item `placed` of `section`, whose first question
@@ -297,7 +299,10 @@ fn refusal(placed: &Item<'_>, section: &Section, estimated: bool) -> Option<&'st
             "several questions of an item each give points for a correct answer alone",
         ),
         (
-            estimated && (several_answers || several_questions),
+            estimated
+                && (several_answers
+                    || several_questions
+                    || matches!(**scoring, Scoring::Weights { .. })),
             "an ability is estimated from items of one question with one right answer",
         ),
     ];
@@ -307,8 +312,14 @@ fn refusal(placed: &Item<'_>, section: &Section, estimated: bool) -> Option<&'st
 
 /// The declarations of the responses of `question`, of `kind`, with the plays
 /// of its recording, which the media interaction counts, and of the scores
-/// that `section` gives it, where it counts.
-fn declarations(question: &Question, section: &Section, kind: &QuestionKind) -> Vec<Element> {
+/// that `section` gives it, where it counts: with the greatest where an ability
+/// is `estimated` from it, which that makes a right answer.
+fn declarations(
+    question: &Question,
+    section: &Section,
+    kind: &QuestionKind,
+    estimated: bool,
+) -> Vec<Element> {
     let scoring = &section.scoring;
     let is_scored = section.counted() && !scoring.is_marked();
     let responses = question.responses.iter();
@@ -327,7 +338,9 @@ fn declarations(question: &Question, section: &Section, kind: &QuestionKind) -> 
         outcome(identifier, "float", &attributes)
     };
     if is_scored {
-        declared.push(outcome("SCORE", "float", ""));
+        let greatest = estimated.then(|| scoring.of_answers().0);
+        let greatest = greatest.map(|points| format!(r#" normal-maximum="{points}""#));
+        declared.push(outcome("SCORE", "float", &greatest.unwrap_or_default()));
     } else if let Scoring::Marked { marked_out_of } = **scoring {
         declared.push(marked("SCORE", "human", marked_out_of));
     }
@@ -471,7 +484,7 @@ mod tests {
         assert_eq!(test.matches(shows).count(), 2, "{test}");
         let item = written_file(&format, "items/reading1-01.xml");
         for held in [
-            r#"identifier="reading1-01" title="Soal nomor 51" "#,
+            r#"identifier="toefl-itp-reading1-01" title="Soal nomor 51" "#,
             r#"<qti-feedback-block outcome-identifier="FEEDBACK" identifier="EXPLANATION" show-hide="show">"#,
             "<p>Pembahasan soal ini.</p>",
             r#"    <qti-set-outcome-value identifier="FEEDBACK">
@@ -498,8 +511,9 @@ mod tests {
             let format = format(&kind, &json!({ "counted": false }));
             let item = written_file(&format, "items/listening1-01.xml");
             assert!(
-                item.contains(&format!(r#"identifier="listening1-01" title="{title}" "#))
-                    && item.contains(r#" data-questions="0">"#)
+                item.contains(&format!(
+                    r#"identifier="toefl-itp-listening1-01" title="{title}" "#
+                )) && item.contains(r#" data-questions="0">"#)
                     && item.matches("<qti-response-declaration ").count() == answers,
                 "{item}"
             );

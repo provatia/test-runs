@@ -294,8 +294,9 @@ async function suspendBeforeRecorderStops(
       };
     });
   onTestFinished(() => stopping.mockRestore());
+  // A break takes the question out of the page, and what it reports with it.
   const recorded = nextEvent<ResponseChangedEvent>(
-    element,
+    await whenShown(element, "provatia-item"),
     ResponseChangedEvent.type,
   );
   await end();
@@ -303,7 +304,7 @@ async function suspendBeforeRecorderStops(
   await suspendAttempt(attempt);
   await expect
     .poll(() => noticesOf(element))
-    .toContain(ENGLISH.strings.notices.suspended);
+    .toContain(ENGLISH.strings.notices.suspendedUnsent);
   stop?.();
   expect((await recorded).state).toBe("recorded");
 }
@@ -467,12 +468,46 @@ test("a recording that a break ends is given, and no other begun, where a client
     client.takeBreak({ save: crypto.randomUUID() as SaveId }),
   );
   await resumeAttempt(attempt);
+  (await whenShown(element, '[part="return"]')).click();
   await expectRecorded(client, element);
   expect(begun()).toBe(1);
 });
 
+/**
+ * player/rendering#Attempt suspended while recording
+ * player/shell#Attempt ended a moment after a pause
+ */
+test("a recording that a suspension ends is in the kernel before the player says that the answers are kept, and counts where the attempt ends before it resumes", async () => {
+  const { attempt, element } = await placeRecording();
+  await suspendAttempt(attempt);
+  await expect
+    .poll(() => noticesOf(element))
+    .toEqual([ENGLISH.strings.notices.suspended]);
+  const completed = nextEvent<AttemptCompletedEvent>(
+    element,
+    AttemptCompletedEvent.type,
+  );
+  await terminateAttempt(attempt);
+  expect((await completed).allSaved).toBe(true);
+  expect(noticesOf(element)).toEqual([]);
+  const { items } = (await attemptResult(attempt)) as {
+    items: { key: string; responses: { RESPONSE?: unknown } }[];
+  };
+  expect(items.find(({ key }) => key === "SPOKEN")?.responses.RESPONSE).toEqual(
+    { base: { file: expect.anything() as unknown } },
+  );
+});
+
 /** player/shell#Attempt ended while it is suspended */
-test("a recording that a break ends is told as not saved where the attempt ends while a client has it suspended", async () => {
+test("a recording that a break ends is told as not saved where it has not reached the kernel as the attempt ends while a client has it suspended", async () => {
+  const uploading = Promise.withResolvers<undefined>();
+  interceptRequests(
+    ({ url }) => url.includes("/files?"),
+    async (send) => {
+      await uploading.promise;
+      return send();
+    },
+  );
   const { attempt, client, element } = await placeRecording();
   await suspendBeforeRecorderStops(attempt, element, () =>
     client.takeBreak({ save: crypto.randomUUID() as SaveId }),
@@ -482,6 +517,7 @@ test("a recording that a break ends is told as not saved where the attempt ends 
     AttemptCompletedEvent.type,
   );
   await terminateAttempt(attempt);
+  uploading.resolve(undefined);
   expect((await completed).allSaved).toBe(false);
   await expect
     .poll(() => noticesOf(element))
@@ -514,7 +550,7 @@ test("a player that opens another attempt while a suspension holds back the end 
   await suspendAttempt(attempt);
   await expect
     .poll(() => noticesOf(element))
-    .toContain(ENGLISH.strings.notices.suspended);
+    .toContain(ENGLISH.strings.notices.suspendedUnsent);
   const opened = new Promise((resolve) => {
     element.addEventListener(AttemptLoadedEvent.type, resolve);
   });

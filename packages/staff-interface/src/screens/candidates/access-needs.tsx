@@ -2,9 +2,13 @@
  * The access needs of a candidate record: said in one line, stated in a
  * form, and taken as a PNP document from another system.
  */
-import type { CandidateRecord } from "@provatia/platform-client";
+import type {
+  AdditionalTimeOfEntry,
+  CandidateRecord,
+} from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
+import { useEvery } from "../../api/lists.ts";
 import { mergePatch } from "../../api/merge-patch.ts";
 import {
   type Operation,
@@ -12,7 +16,7 @@ import {
   useOperation,
 } from "../../api/operation.ts";
 import { errorAt, RefusalNotice, RefusedGroup } from "../../api/refusal.tsx";
-import { Button, FileField } from "../../components/index.ts";
+import { Button, FileField, Row, Rows } from "../../components/index.ts";
 import {
   NeedFields,
   OtherNeedsNote,
@@ -28,6 +32,9 @@ import { onceSent } from "../../forms/once-sent.ts";
 import { headingAfter } from "../../heading.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { accessNeedsStrings } from "../../locales/part-strings.ts";
+import { Link } from "../../navigation/routing.tsx";
+import { shownAt, shownMinutes } from "../../time/shown.ts";
+import { MINUTE_SECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
 
 /** The pointer of the needs in the request that changes them. */
@@ -169,6 +176,78 @@ function DocumentForm({
   );
 }
 
+/**
+ * The examinations not started, of `times`, that give the candidate a time of
+ * their own, which counts there in place of what the needs add, and those
+ * whose end may cut the needs short.
+ */
+function InExaminations({
+  times,
+}: {
+  readonly times: readonly AdditionalTimeOfEntry[];
+}): ReactNode {
+  const words = accessNeedsStrings.useStrings();
+  const language = useLanguage();
+  const list = new Intl.ListFormat(language);
+  const own = times.filter(
+    ({ additional_seconds }) => Object.keys(additional_seconds).length > 0,
+  );
+  const ends = times.filter(({ cut_short_at }) => cut_short_at !== undefined);
+  return (
+    <>
+      {own.length === 0 ? null : (
+        <>
+          <p>{words.ownTimes}</p>
+          <Rows label={words.ownTimes} rows={own} rowKey={({ entry }) => entry}>
+            {({
+              examination,
+              examination_title,
+              entry,
+              additional_seconds,
+            }) => (
+              <Row
+                title={
+                  <Link to={`/examinations/${examination}/candidates/${entry}`}>
+                    {examination_title}
+                  </Link>
+                }
+              >
+                {list.format(
+                  Object.values(additional_seconds).map((seconds) =>
+                    shownMinutes(seconds / MINUTE_SECONDS, language),
+                  ),
+                )}
+              </Row>
+            )}
+          </Rows>
+        </>
+      )}
+      {ends.length === 0 ? null : (
+        <>
+          <p>{words.earlyEnds}</p>
+          <Rows
+            label={words.earlyEnds}
+            rows={ends}
+            rowKey={({ entry }) => entry}
+          >
+            {({ examination, examination_title, cut_short_at: end = "" }) => (
+              <Row
+                title={
+                  <Link to={`/examinations/${examination}`}>
+                    {examination_title}
+                  </Link>
+                }
+              >
+                {words.everyoneStops(shownAt(end, language))}
+              </Row>
+            )}
+          </Rows>
+        </>
+      )}
+    </>
+  );
+}
+
 /** The access needs of `record`, which a staff member who may changes. */
 export function AccessNeedsSection({
   record,
@@ -186,6 +265,9 @@ export function AccessNeedsSection({
   const language = useLanguage();
   const say = useToast();
   const removing = useOperation();
+  const times = useEvery<AdditionalTimeOfEntry>(
+    `/v1/candidate-records/${record.id}/additional-times`,
+  );
   const held = record.pnp_document;
   const said = saidNeeds(record.access_needs, words, language);
 
@@ -212,6 +294,7 @@ export function AccessNeedsSection({
         : () => change(removing, { pnp_document: held }, { ...on, tag }, true),
     );
     onChanged(value, tag);
+    times.reload();
     if (by === removing && value.pnp_document === null) {
       // The button that removed them goes with them.
       focusAfter({ preventScroll: true });
@@ -231,6 +314,8 @@ export function AccessNeedsSection({
         </>
       )}
       <OtherNeedsNote {...record.other_needs} />
+      <RefusalNotice refusal={times.refusal} />
+      <InExaminations times={times.entries} />
       {isWriter ? (
         <>
           {held === null ? (

@@ -410,7 +410,7 @@ test.describe("a colleague acts meanwhile", () => {
   });
 
   /** platform/staff-interface/actions#One suspended before everyone */
-  test("a pause of the whole room is not taken back for one who was paused before it", async ({
+  test("a pause of the whole room is taken back for each but one who was paused before it", async ({
     page,
     baseURL,
   }) => {
@@ -436,10 +436,10 @@ test.describe("a colleague acts meanwhile", () => {
     await page.getByRole("button", { name: words.wholeRoom }).click();
     await page.getByRole("button", { name: words.pauseEveryone(2) }).click();
     await expect(toastOf(page)).toContainText(words.pausedCount(2));
-    // No operation of the API resumes these two and not the third.
-    await expect(
-      toastOf(page).getByRole("button", { name: ENGLISH.undo }),
-    ).toHaveCount(0);
+    await toastOf(page).getByRole("button", { name: ENGLISH.undo }).click();
+    await expect(toastOf(page)).toContainText(
+      `${words.resumedCount(2, 0)} ${words.stillPaused(1)}`,
+    );
   });
 });
 

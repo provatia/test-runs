@@ -16,9 +16,11 @@ import {
   CHOICE,
   COMMENTED,
   COMPLETED,
+  CUT_LABEL,
   endedBy,
   OFFERED,
   PRACTISED,
+  rankOf,
   released,
   REPORT,
   REPORT_DOCUMENT,
@@ -34,20 +36,25 @@ const buttonOf = (page: Page, name: string) =>
 /**
  * platform/candidate-interface#Comment that holds markup
  * platform/candidate-interface#Comment before a correction
+ * platform/candidate-interface#Comments of two markers on one question
  */
-test("a marker's comment stands as it was typed under its question, and says when the score was corrected after it", async ({
+test("the comments of markers stand as they were typed under their question, and say when the score was corrected after them", async ({
   page,
 }) => {
   await answerWith(page, released([COMMENTED]));
   await page.goto(WITH_CODE);
-  const { commentOn: labelOf, correctedSince } = COMMENT_STRINGS.en;
-  const commentOn = (question: string) =>
-    page.locator(".comment").filter({ hasText: labelOf(question) });
-  const written = commentOn("3").locator("[lang]");
+  const { commentsOn, correctedSince } = COMMENT_STRINGS.en;
+  const of = (count: number, question: string) =>
+    page.locator(".comments").filter({ hasText: commentsOn(count, question) });
+  const [one, two] = [of(1, "3"), of(2, "4")];
+  const written = one.locator("[lang]");
   await expect(written).toBeVisible();
   expect(await written.innerText()).toBe("Use <b>more</b> detail\nSee line 2.");
-  await expect(commentOn("3")).not.toContainText(correctedSince);
-  await expect(commentOn("4")).toContainText(correctedSince);
+  await expect(one).not.toContainText("corrected");
+  await expect(two.locator("[lang]")).toHaveText(
+    COMMENTED.marker_comments?.[1]?.comments ?? [],
+  );
+  await expect(two).toContainText(correctedSince(2));
 });
 
 /** platform/candidate-interface#Engine that failed during a section */
@@ -58,6 +65,19 @@ test("beside the score of an examination that a failure cut short stands that it
   await page.goto(WITH_CODE);
   await expect(page.locator(".score")).toContainText("412");
   await expect(page.getByText(ENGLISH.result.cutShort)).toBeVisible();
+});
+
+test("a screen reader hears the score and its maximum apart as the page with the result opens", async ({
+  page,
+}) => {
+  await answerWith(page, released([RESULT]));
+  await page.goto(WITH_CODE);
+  await expect(page.locator(".score")).toBeVisible();
+  // What Chromium gives of it: Playwright works out a description by itself.
+  const session = await page.context().newCDPSession(page);
+  const { nodes } = await session.send("Accessibility.getFullAXTree");
+  const heading = nodes.find(({ role }) => role?.value === "heading");
+  expect(heading?.description?.value).toContain("412 of 550");
 });
 
 /** platform/candidate-interface#CAT engine that failed to the end */
@@ -81,7 +101,7 @@ test("each of several results is headed by its time, and beside it stand the ran
     attempt,
     completed_at: `2027-01-1${String(index + 1)}T02:41:07Z`,
   }));
-  const rank = { rank: 2, ranked: 119, attempt: RESULT.attempt };
+  const rank = rankOf();
   await answerWith(page, {
     ...released(results, { rank, reviewable: true }),
     ...REVIEWED,
@@ -133,6 +153,31 @@ test("a candidate who may cancel a result reads until when they can choose, and 
       ENGLISH.choice.until("Monday, January 11, 2027 at 17:00 WIB"),
     ),
   ).toBeVisible();
+});
+
+/** platform/candidate-interface#Hour that passes on an open page */
+test("the hour until which a candidate can choose, or a rank may change, leaves the open page as it passes, and the sentence stays", async ({
+  page,
+}) => {
+  await page.clock.install({ time: "2027-01-11T09:59:00Z" });
+  await answerWith(page, OFFERED);
+  await page.goto(WITH_CODE);
+  const closes = "Monday, January 11, 2027 at 17:00 WIB";
+  await expect(page.getByText(ENGLISH.choice.until(closes))).toBeVisible();
+  await page.clock.runFor(61_000);
+  await expect(page.getByText(ENGLISH.choice.until())).toBeVisible();
+
+  await page.evaluate(() => sessionStorage.clear());
+  await page.clock.setSystemTime("2027-03-31T16:58:00Z");
+  await answerWith(page, {
+    ...released([RESULT]),
+    "GET /v1/entry/results": PRACTISED,
+  });
+  await page.goto(WITH_CODE);
+  const rank = page.locator(".standing");
+  await expect(rank).toContainText(/until the examination closes, .+ WIB\./);
+  await page.clock.runFor(61_000);
+  await expect(rank).toContainText(ENGLISH.result.rankOpenUntil());
 });
 
 /** platform/candidate-interface#Confirmation opened by a key pressed twice */
@@ -295,6 +340,50 @@ test("the end of a practice test shows the rank once it is computed, without a p
     page.getByText(opening((day) => attemptsLeft(2, day))).first(),
   ).toBeVisible();
   await expect(buttonOf(page, words.reviewWithSolutions)).toBeVisible();
+});
+
+/** platform/candidate-interface#Rank read before the last mark */
+test("after the close a rank is the one so far until every result is there, and says for how many it waits and nothing of a cut", async ({
+  page,
+}) => {
+  const words = ENGLISH.result;
+  await answerWith(
+    page,
+    released([RESULT], {
+      cut_label: CUT_LABEL,
+      rank: rankOf({ rank: 1, ranked: 28, final: false, to_rank: 1 }),
+    }),
+  );
+  await page.goto(WITH_CODE);
+  await expect(page.locator(".rank")).toHaveText(words.rankSoFar("1", "28"));
+  await expect(
+    page.getByText(
+      "1 result is still to come, so it may change. The same code shows the final rank later.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(CUT_LABEL)).toHaveCount(0);
+});
+
+/** platform/candidate-interface#Place changed by the mark of another */
+test("a final rank that a correction of another's mark changed says when", async ({
+  page,
+}) => {
+  const words = ENGLISH.result;
+  await answerWith(
+    page,
+    released([RESULT], {
+      rank: rankOf({
+        rank: 3,
+        ranked: 29,
+        changed_at: "2027-01-05T03:00:00Z",
+      }),
+    }),
+  );
+  await page.goto(WITH_CODE);
+  await expect(page.locator(".rank")).toHaveText(words.rank("3", "29"));
+  await expect(
+    page.getByText(/^Your place among those ranked changed on .*Jan.* 5/),
+  ).toBeVisible();
 });
 
 /** platform/score-reports#Report not downloaded */

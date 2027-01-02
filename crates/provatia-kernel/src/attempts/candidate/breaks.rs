@@ -166,9 +166,9 @@ pub(crate) async fn end(
         Restore::Resumed,
     )
     .await?;
-    match &attempt.record.breaks.current {
+    match attempt.record.breaks.current() {
         // A late copy of a return from an earlier break ends no later one.
-        Some(running) if *running == ended => {
+        Some(running) if running == ended => {
             let before = attempt.before_change();
             attempt.resume()?;
             effects::write(

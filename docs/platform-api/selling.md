@@ -37,6 +37,29 @@ shop() {
 }
 ```
 
+### The same test again
+
+An examination keeps the version of the test it was published with. A question whose key was corrected since is in a later one, once the test was changed, so another tryout of the test begins with the latest:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/tests/$sold_test" | jq '{version}'
+```
+
+```json
+{ "version": 1 }
+```
+
+The platform says what the program did not take over, and refuses nothing for it:
+
+| Read | Names |
+|---|---|
+| `latest_test_version` of the draft | The latest version of its test, greater than its `test_version` where the test was changed since |
+| `superseded_content` of the draft | The questions, passages, and question sets that its test holds in an earlier version than the item bank has, each with both versions, and with `restored_version` where the latest is an earlier one again, as after an older package was imported: that is no correction |
+| `annulled` in `shared_items` of the draft | How many of its questions were annulled in another examination |
+| `corrected_content` in the answer to the publication | What was corrected, or annulled elsewhere, and is not in force in the examination published |
+
+A buyer of an examination that `corrected_content` names something for can read a wrong key as the right answer, or a passage as it was before its correction. [Rescore it](../staff-guide.md#rescore) before the first sale, or publish another with the later version. What is corrected during the sale, `GET /v1/examinations/{examination}/corrected-content` lists.
+
 ## A sale
 
 Once the buyer has paid, the shop enters them as a list of one, by the number it knows them by, and asks for the access code of that number:
@@ -61,7 +84,7 @@ The buyer follows `entry_url`, on any device, and is in. Whoever else has it ent
 |---|---|---|
 | `entered` 0 and `withdrawn` 0 | It was sent before, or the customer has this tryout already and gets no further attempt by buying it again | Shows them the link |
 | `withdrawn` 1, and no access code is returned | The customer's money was returned before | [Reinstates](#a-refund) the entry |
-| 409 and `examination_closed` | The examination is closed | Sells it no more |
+| 409 and `examination_closed` | The examination is closed or being closed | Sells it no more |
 | 422 and `invalid_request`, naming `/candidates/0/name` | The customer bought before under another name, unless the name is outside its bounds | Leaves out the `name`, which keeps the one before, or changes it, with `PATCH /v1/candidate-records/{record}` |
 
 The number is one of the customer rather than of the order, so that staff read every result of one customer together, with `GET /v1/candidate-records/{record}/results`. Its case counts: `aB3` and `AB3` are two customers. An email address would stand in every list and on every slip, and a telephone number is [refused](conventions.md#representation) with its `+`.

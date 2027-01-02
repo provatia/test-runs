@@ -11,15 +11,16 @@ export type Answer<Value> =
       readonly value: Value;
       /**
        * The entity tag of what a change of the resource changes, which a
-       * `GET` and a `PATCH` of one answer with: the `ifMatch` of its next
-       * change.
+       * `GET` and a `PATCH` of one answer with, and a list that is looked at:
+       * the `ifMatch` of its next change.
        */
       readonly tag?: string;
     }
   | {
       readonly ok: false;
       /**
-       * The status of the refusal, or 0 when no answer came in time, the
+       * The status of the refusal; that of the success, such as 200, when
+       * its file did not arrive whole; or 0 when no answer came in time, the
        * request was aborted, or the answer's body is not the JSON it
        * declares.
        */
@@ -235,12 +236,23 @@ export function request<Value>(
  * console.log(answer.ok ? answer.value.size : answer.status);
  * ```
  */
-export function requestFile(
+export async function requestFile(
   method: "GET" | "POST",
   path: string,
   options: RequestOptions = {},
 ): Promise<Answer<Blob>> {
-  return send(method, path, options, FILE_TIMEOUT_MILLISECONDS, (response) =>
-    response.blob(),
+  let begun = 0;
+  const answer = await send(
+    method,
+    path,
+    options,
+    FILE_TIMEOUT_MILLISECONDS,
+    (response) => {
+      begun = response.status;
+      return response.blob();
+    },
   );
+  return !answer.ok && answer.status === 0
+    ? { ...answer, status: begun }
+    : answer;
 }

@@ -9,7 +9,7 @@ import type {
 import { timeZoneName } from "@provatia/player-components/time-zone";
 
 import { ATTEMPT_STRINGS } from "../../locales/attempt.ts";
-import type { Language } from "../../locales/locale.ts";
+import type { Language, Locale, Strings } from "../../locales/locale.ts";
 import { SCORE_STRINGS } from "../../locales/score.ts";
 import { rangeOf } from "../../page/outcome-value.ts";
 import { platformNow } from "../platform-clock.ts";
@@ -44,7 +44,7 @@ export function shownTime(
 }
 
 /** Whether `instant` lies ahead, by the clock of the assessment platform. */
-function isAhead(instant: string): boolean {
+export function isAhead(instant: string): boolean {
   return Date.parse(instant) > platformNow();
 }
 
@@ -67,16 +67,51 @@ function shownToPass(
   return new Intl.ListFormat(language).format(each);
 }
 
-/** What a wrong answer costs, by the `penalty` of an entry. */
+/**
+ * What a wrong answer costs, and a question left unanswered, by the `penalty`
+ * of an entry: a label and its value, or none where neither takes points.
+ */
 function shownPenalty(
-  { sections, spares_blanks: sparesBlanks }: CandidatePenalty,
+  {
+    wrong_answer: wrongAnswer,
+    sections,
+    no_answer: noAnswer,
+  }: CandidatePenalty,
   language: Language,
-): string {
+): readonly (readonly [string, string])[] {
+  const words = ATTEMPT_STRINGS[language];
+  if (wrongAnswer === "nothing") {
+    return noAnswer === "nothing"
+      ? []
+      : [[words.unanswered, words.takePoints()]];
+  }
   const where =
     sections.length === 0
       ? undefined
       : new Intl.ListFormat(language).format(sections);
-  return ATTEMPT_STRINGS[language].takePoints(where, sparesBlanks);
+  const said = [words.takePoints(where)];
+  if (noAnswer !== "not_shown") {
+    said.push(words.unansweredToo[noAnswer]);
+  }
+  return [[words.wrongAnswers, said.join(" ")]];
+}
+
+/**
+ * How long an attempt of `entry` may take, a label and its value: of a test
+ * that some parts leave without a limit, how long the others may; none where
+ * nothing is limited.
+ */
+function shownTimeOf(
+  { maximum_seconds: whole, limited_parts_seconds: some }: CandidateEntry,
+  language: Language,
+): readonly (readonly [string, string])[] {
+  const words = ATTEMPT_STRINGS[language];
+  if (whole !== undefined) {
+    return [[words.time, shownMinutes(whole, language)]];
+  }
+  return some === undefined
+    ? []
+    : [[words.time, words.besideUnlimited(shownMinutes(some, language))]];
 }
 
 /** What the next attempt of `entry` allows, each a label and its value. */
@@ -87,9 +122,7 @@ export function allowed(
   const words = ATTEMPT_STRINGS[language];
   const number = new Intl.NumberFormat(language);
   return [
-    ...(entry.maximum_seconds === undefined
-      ? []
-      : [[words.time, shownMinutes(entry.maximum_seconds, language)] as const]),
+    ...shownTimeOf(entry, language),
     ...(entry.questions === undefined
       ? []
       : [[words.questions, number.format(entry.questions)] as const]),
@@ -98,7 +131,7 @@ export function allowed(
       : [[words.toPass, shownToPass(entry.to_pass, language)] as const]),
     ...(entry.penalty === undefined
       ? []
-      : [[words.wrongAnswers, shownPenalty(entry.penalty, language)] as const]),
+      : shownPenalty(entry.penalty, language)),
     ...entry.part_schedule.map(
       ({ title, opens_at: from, closes_at: to }, index) =>
         [
@@ -106,7 +139,10 @@ export function allowed(
           `${shownHour(from, language)} – ${shownSoon(to, language)}`,
         ] as const,
     ),
-    [words.startBy, shownSoon(entry.closes_at, language)],
+    // A pause moves the hour, which is told anew once it is over.
+    ...(entry.examination_suspended
+      ? []
+      : [[words.startBy, shownSoon(entry.closes_at, language)] as const]),
     ...(entry.attempt_limit === 1
       ? []
       : [
@@ -118,7 +154,10 @@ export function allowed(
   ];
 }
 
-/** When the time of the next attempt of `entry` runs, and what it counts for. */
+/**
+ * When the time of the next attempt of `entry` runs, what it counts for, and
+ * whether how it is marked is not known yet.
+ */
 export function aboutTime(
   entry: CandidateEntry,
   language: Language,
@@ -137,7 +176,34 @@ export function aboutTime(
     ...(ranked === undefined || entry.attempt_limit === 1
       ? []
       : [words.ranked[ranked]]),
+    ...(entry.test_described ? [] : [words.markingAwaited]),
   ];
+}
+
+/** What whoever waits to be let in with `entry` waits for. */
+export function awaitedBy(entry: CandidateEntry, { waiting }: Strings): string {
+  const isLimited =
+    entry.maximum_seconds !== undefined ||
+    entry.limited_parts_seconds !== undefined ||
+    entry.ends_at !== undefined ||
+    entry.part_schedule.length > 0;
+  return !entry.attempt_open
+    ? waiting.explanation
+    : isLimited && !entry.examination_suspended
+      ? `${waiting.timeGoesOn} ${waiting.resumes}`
+      : waiting.resumes;
+}
+
+/** What holds for whoever waits with `entry` on a page that gets no answer. */
+export function toldOffline(
+  entry: CandidateEntry,
+  { language, strings: { waiting } }: Locale,
+): string {
+  return entry.attempt_open
+    ? waiting.offline()
+    : isAhead(entry.closes_at)
+      ? waiting.offline(shownSoon(entry.closes_at, language))
+      : waiting.offlineLate;
 }
 
 /**

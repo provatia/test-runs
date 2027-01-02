@@ -54,8 +54,12 @@ export type EntryRefusal =
         /** The examination lists no key of this version of the browser. */
         | "otherVersion";
     }
-  /** The entry token, not a code: 12 hours have passed since its issue. */
-  | { readonly reason: "expired" }
+  /**
+   * The entry token, not a code, is not known any more: 12 hours have passed
+   * since its issue, or its candidate or the examination was deleted. The
+   * platform does not say which.
+   */
+  | { readonly reason: "unknownToken" }
   | {
       readonly reason: "incomplete";
       /** How many of the code's symbols are missing. */
@@ -177,8 +181,8 @@ export type View =
   | {
       readonly page: "entry";
       readonly refusal: EntryRefusal | undefined;
-      /** Whether an access code is being checked. */
-      readonly isEntering: boolean;
+      /** The access code that is being checked, if one is. */
+      readonly entering?: string;
     }
   | {
       readonly page: "waiting";

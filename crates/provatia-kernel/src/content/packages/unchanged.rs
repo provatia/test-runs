@@ -10,17 +10,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use provatia_qti_package::{AssetReference, PackagePath};
+use provatia_qti_package::PackagePath;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::reading::{PackagedDocument, ReadPackage, StoredText};
+use super::reading::{ReadPackage, StoredText};
 use super::storing::{Storing, references, statements, test_pins};
 use crate::api::blocking;
 use crate::api::problem::ApiError;
+use crate::content::presented::Presented;
 use crate::content::{Location, assets, pins, versions};
 use crate::database::Transaction;
-use crate::id::{ContentKind, RootId, TestId};
+use crate::id::{RootId, TestId};
 
 /// The latest version of a content object, of the text of a document of the
 /// package.
@@ -51,16 +52,21 @@ impl Latest {
 impl Storing {
     /// The number of the version that each document of the package `read` is
     /// already, by its place among them, given in `next` the content object of
-    /// each and the number of its next version. The transaction holds the
-    /// objects, and the root holds the assets of the package.
+    /// each and the number of its next version, and in `presented` what each
+    /// presents. The transaction holds the objects, and the root holds the
+    /// assets of the package.
     pub(super) async fn unchanged(
         &self,
         transaction: &mut Transaction,
         read: &ReadPackage,
         next: &[(Uuid, i32)],
+        presented: &[Presented],
     ) -> Result<BTreeMap<usize, i32>, ApiError> {
-        let mut latest = list_of_same_text(transaction, read, next).await?;
-        for place in self.with_other_files(transaction, read, &latest).await? {
+        let mut latest = list_of_same(transaction, read, next, presented).await?;
+        for place in self
+            .beside_other_files(transaction, presented, &latest)
+            .await?
+        {
             latest.remove(&place);
         }
         without_other_references(transaction, read, next, &mut latest).await?;
@@ -71,44 +77,27 @@ impl Storing {
             .collect())
     }
 
-    /// The places of the documents of `latest` that name a file, or whose
-    /// stylesheets or modules may load one, of other bytes or of another media
-    /// type than their latest version does.
-    async fn with_other_files(
+    /// The places of the documents of `latest`, by what each presents
+    /// (`presented`), that may load any file of their root, where the root of
+    /// their latest version holds others than the package does.
+    async fn beside_other_files(
         &self,
         transaction: &mut Transaction,
-        read: &ReadPackage,
+        presented: &[Presented],
         latest: &BTreeMap<usize, Latest>,
     ) -> Result<BTreeSet<usize>, ApiError> {
         let mut other = BTreeSet::new();
-        let mut named: Vec<(i32, &str, (RootId, String))> = Vec::new();
-        // The documents that may load any file of their root, by the root of
-        // their latest version.
         let mut loading: BTreeMap<RootId, Vec<usize>> = BTreeMap::new();
         for (place, latest) in latest {
-            let Some(document) = read.documents.get(*place) else {
+            if (presented.get(*place)).is_none_or(|it| it.others.is_none()) {
                 continue;
-            };
-            let Some(files) = Files::of(read, document) else {
-                if latest.directory.is_empty() {
-                    let of_root = loading.entry(latest.location.root).or_default();
-                    of_root.push(*place);
-                } else {
-                    other.insert(*place);
-                }
-                continue;
-            };
-            for path in files.0 {
-                match (i32::try_from(*place), latest.finds(path)) {
-                    (Ok(number), Some(found)) => named.push((number, path.as_str(), found)),
-                    _ => drop(other.insert(*place)),
-                }
             }
-        }
-        let text = |(_, path, (_, found)): &(i32, &str, (RootId, String))| path.len() + found.len();
-        for batch in statements(&named, text) {
-            let places = assets::list_differing(transaction, self.root, batch).await?;
-            other.extend(places.into_iter().filter_map(|it| usize::try_from(it).ok()));
+            if latest.directory.is_empty() {
+                let of_root = loading.entry(latest.location.root).or_default();
+                of_root.push(*place);
+            } else {
+                other.insert(*place);
+            }
         }
         let roots: Vec<RootId> = loading.keys().copied().collect();
         let same = assets::list_roots_of_same(transaction, self.root, &roots).await?;
@@ -121,54 +110,14 @@ impl Storing {
     }
 }
 
-/// The files of the package that a document names, and those that the
-/// stylesheets among them load.
-struct Files<'p>(BTreeSet<&'p PackagePath>);
-
-impl<'p> Files<'p> {
-    /// Those of `document` of the package `read`, or `None` for one that names
-    /// a module or a web page, which may load any file of the package.
-    fn of(read: &'p ReadPackage, document: &PackagedDocument) -> Option<Self> {
-        let package = &read.package;
-        let path = &document.path;
-        let named: &[AssetReference] = match document.kind {
-            ContentKind::Item => {
-                let item = package.items().get(path)?;
-                if !item.modules.is_empty() {
-                    return None;
-                }
-                &item.assets
-            }
-            ContentKind::Section => &package.sections().get(path)?.assets,
-            ContentKind::Stimulus => &package.stimuli().get(path)?.assets,
-            ContentKind::Test => {
-                let mut tests = package.tests().iter();
-                &tests.find(|test| test.source.path == *path)?.assets
-            }
-        };
-        let mut files = BTreeSet::new();
-        let mut pending: Vec<&PackagePath> = named.iter().map(|asset| &asset.path).collect();
-        while let Some(file) = pending.pop() {
-            if !files.insert(file) {
-                continue;
-            }
-            match package.stylesheets().get(file) {
-                Some(loaded) => pending.extend(loaded),
-                None if assets::loads_others(file.as_str()) => return None,
-                None => {}
-            }
-        }
-        Some(Self(files))
-    }
-}
-
 /// The latest version of the content object of each document of the package
-/// `read`, by its place among them, where it has the document's text and was
-/// stored at the end of its path.
-async fn list_of_same_text(
+/// `read`, by its place among them, where it has the document's text, presents
+/// the same (`presented`), and was stored at the end of its path.
+async fn list_of_same(
     transaction: &mut Transaction,
     read: &ReadPackage,
     next: &[(Uuid, i32)],
+    presented: &[Presented],
 ) -> Result<BTreeMap<usize, Latest>, ApiError> {
     let known: Vec<(usize, StoredText, (Uuid, i32))> = read
         .documents
@@ -191,7 +140,9 @@ async fn list_of_same_text(
     let mut latest = BTreeMap::new();
     let (places, versions): (Vec<usize>, Vec<_>) = digests
         .into_iter()
-        .map(|(place, version, digest)| (place, (version, digest)))
+        .filter_map(|(place, version, digest)| {
+            Some((place, (version, digest, presented.get(place)?)))
+        })
         .unzip();
     let located = versions::list_of_text(transaction, &versions).await?;
     for (place, location) in places.into_iter().zip(located) {

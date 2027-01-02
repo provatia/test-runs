@@ -1,7 +1,7 @@
 /**
  * The questions of an examination that a person marks, each with how many
  * responses are left to the marker, how many await another, and the button
- * that takes the next, below the mark they gave last.
+ * that takes the next. The marks they gave stand last, as they may be many.
  */
 import type { ItemToMark, MarkingProgress } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -14,8 +14,8 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { questionName } from "../question.ts";
 import { FOLLOWED_AFTER_MILLISECONDS } from "../stage.ts";
 import { ComparedMarkers } from "./compared-markers.tsx";
-import { LastMark } from "./last-mark.tsx";
 import { WhoMarks } from "./markers.tsx";
+import { OwnMarks } from "./own-marks.tsx";
 import { awaitingOf, type Purpose, useTaking } from "./taking.ts";
 
 export function Progress({
@@ -64,20 +64,12 @@ export function Progress({
       {words.takes[purpose]}
     </Button>
   );
-  const { items, last_mark: last, title } = value;
+  const { items, title } = value;
   return (
     <Page
       title={readsExaminations ? words.title : title}
       parent={parent}
-      lead={
-        items.length === 0 ? (
-          <p>{words.noItems}</p>
-        ) : last === undefined ? undefined : (
-          <p>
-            <LastMark examination={id} last={last} says={words.lastMark} />
-          </p>
-        )
-      }
+      lead={items.length === 0 ? <p>{words.noItems}</p> : undefined}
     >
       <RefusalNotice refusal={taking.refusal ?? refusal} isOfRows />
       {items.length === 0 ? null : (
@@ -122,6 +114,7 @@ export function Progress({
           <WhoMarks id={id} />
         </>
       ) : null}
+      <OwnMarks examination={id} />
     </Page>
   );
 }

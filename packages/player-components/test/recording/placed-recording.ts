@@ -2,12 +2,13 @@
  * An item renderer placed in the page showing a recording interaction, and
  * what the interaction shows and says.
  */
-import type { QtiValue } from "@provatia/kernel-client";
+import type { ItemKey, QtiValue } from "@provatia/kernel-client";
 import { expect } from "vitest";
 
 import { itemMarkup } from "../../samples/items.ts";
 import { type ProvatiaItem, ResponseChangedEvent } from "../../src/index.ts";
 import { bodyRoot, placeItem } from "../placed-item.ts";
+import { stimulusMarkup } from "../placed-recorded.ts";
 import { portableInteraction } from "../portable-custom/placed-interaction.ts";
 import { turnedOn } from "../supports.ts";
 
@@ -36,8 +37,12 @@ export interface Recording {
   readonly preparation?: number;
   readonly response?: number;
   readonly pnp?: string;
+  /** The supports turned on, by their names. */
+  readonly names?: readonly string[];
   /** The content before the interaction, as a media interaction. */
   readonly heard?: string;
+  /** The content of a passage that the test shows beside the item. */
+  readonly stimulus?: string;
   /** The further attributes of the interaction, as ` data-playback="true"`. */
   readonly attributes?: string;
   readonly responses?: Readonly<Record<string, QtiValue>>;
@@ -46,6 +51,8 @@ export interface Recording {
   readonly secondsLeft?: () => number;
   /** Whether the item view names a module of the content for it. */
   readonly isModuleNamed?: boolean;
+  /** The key of the question, which one drawn anew keeps. */
+  readonly itemKey?: ItemKey;
 }
 
 /**
@@ -56,12 +63,15 @@ export async function placeRecording({
   preparation = 1,
   response = 2,
   pnp,
+  names = [],
   heard,
+  stimulus,
   attributes,
   responses = {},
   states = {},
   secondsLeft = () => Infinity,
   isModuleNamed = false,
+  itemKey,
 }: Recording = {}): Promise<{
   item: ProvatiaItem;
   component: HTMLElementTagNameMap["provatia-recording-interaction"];
@@ -70,6 +80,10 @@ export async function placeRecording({
   const item = placeItem(
     recordingItem(preparation, response, heard, attributes),
   );
+  item.stimuli =
+    stimulus === undefined
+      ? []
+      : [{ identifier: "talk", markup: stimulusMarkup(stimulus) }];
   item.portableCustomInteractions = isModuleNamed
     ? [
         portableInteraction("forbidden", {
@@ -77,10 +91,11 @@ export async function placeRecording({
         }),
       ]
     : [];
+  item.itemKey = itemKey;
   item.responses = responses;
   item.states = states;
   item.secondsLeft = secondsLeft;
-  item.supports = turnedOn([], pnp);
+  item.supports = turnedOn(names, pnp);
   const reported: ResponseChangedEvent[] = [];
   item.addEventListener(ResponseChangedEvent.type, (event) => {
     reported.push(event);
@@ -99,7 +114,7 @@ export async function placeRecording({
 export function said(component: Element): string {
   return (
     component.shadowRoot
-      ?.querySelector('[role="status"]')
+      ?.querySelector(".phase")
       ?.textContent.trim()
       .replaceAll(/\s+/g, " ") ?? ""
   );

@@ -399,6 +399,7 @@ test("a score that a colleague gave first keeps its form, which says what theirs
       given: [{ identifier: "SCORE", after: { base: { float } } }],
       changed: [],
       annulled: [],
+      rescorings: [],
       given_by: "stf_citra",
     }));
     return (

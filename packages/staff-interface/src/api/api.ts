@@ -118,6 +118,14 @@ export function isUnconfirmed(answer: Answer<unknown>): boolean {
   return isRefusedAs(answer, "confirmation_required");
 }
 
+/**
+ * Whether `answer` leaves open that its request was carried out: none came, or
+ * that of a failure, which a proxy gives where it loses the platform's.
+ */
+export function isAnswerLost(answer: Answer<unknown>): boolean {
+  return !answer.ok && (answer.status === 0 || answer.status >= 500);
+}
+
 /** Tells the interface that the staff session has ended. */
 export function endSession(): void {
   window.dispatchEvent(new Event(SESSION_ENDED));

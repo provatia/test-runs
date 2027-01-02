@@ -1,7 +1,7 @@
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { eventWithinWait } from "@provatia/kernel-testing/waits";
 import { activate, MODALITIES } from "@provatia/player-testing/modalities";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
@@ -19,7 +19,8 @@ import { silence } from "../../silence.ts";
 /** How a media interaction of a test is declared and shown. */
 interface MediaPlacement {
   readonly seconds?: number;
-  /** The interaction's attributes besides its response and its plays. */
+  readonly autostart?: boolean;
+  /** The interaction's attributes besides these and its response. */
   readonly attributes?: string;
   /** The audio element's attributes besides its file. */
   readonly audio?: string;
@@ -32,11 +33,17 @@ interface MediaPlacement {
  */
 async function placeMedia(
   maxPlays: number,
-  { seconds = 0.1, attributes = "", audio = "", shown }: MediaPlacement = {},
+  {
+    seconds = 0.1,
+    autostart = false,
+    attributes = "",
+    audio = "",
+    shown,
+  }: MediaPlacement = {},
 ) {
   const placed = await placeInteraction(
     itemMarkup(
-      `<qti-media-interaction response-identifier="RESPONSE" autostart="false" max-plays="${String(maxPlays)}" ${attributes}><qti-prompt>Listen.</qti-prompt><audio src="/tone.wav" ${audio}/></qti-media-interaction>`,
+      `<qti-media-interaction response-identifier="RESPONSE" autostart="${String(autostart)}" max-plays="${String(maxPlays)}" ${attributes}><qti-prompt>Listen.</qti-prompt><audio src="/tone.wav" ${audio}/></qti-media-interaction>`,
       '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>',
     ),
     "provatia-media-interaction",
@@ -520,12 +527,76 @@ async function placeUnpausable() {
   return { item, component, media, start };
 }
 
+/** The names and states that `control` has in turn from now on. */
+function changesOf(control: HTMLElement, media: HTMLMediaElement) {
+  const changes: string[] = [];
+  const observer = new MutationObserver(() => {
+    const name = control.textContent.trim();
+    const state = control.hasAttribute("aria-disabled") ? "unavailable" : "";
+    changes.push([name, state, media.ended ? "at the end" : ""].join(" "));
+  });
+  observer.observe(control, {
+    attributeFilter: ["aria-disabled"],
+    characterData: true,
+    childList: true,
+    subtree: true,
+  });
+  onTestFinished(() => observer.disconnect());
+  return changes;
+}
+
+/** player/rendering#Focus on the control of media without a pause */
+test("the control of media that offers no pause becomes unavailable under the focus only as the last play of a loop ends, and a press meanwhile does nothing", async () => {
+  const { media, control, played } = await placeMedia(2, {
+    seconds: 1,
+    autostart: true,
+    attributes:
+      'loop="true" data-qti-media-player-controls="none" data-qti-media-player-pause-delay="0.2"',
+  });
+  const changes = changesOf(control, media);
+  const paused = vi.spyOn(media, "pause");
+  // Without the focus, as Safari on a Mac and assistive technology press it.
+  control.click();
+  await expect.poll(() => played).toEqual([1]);
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => played).toEqual([1, 2]);
+  await expect.poll(() => changes).toEqual(["Play unavailable at the end"]);
+  expect(paused).not.toHaveBeenCalled();
+});
+
+/** player/rendering#Focus on the control of media without a pause */
+test("the control of media that offers no pause becomes unavailable as the focus leaves it", async () => {
+  const { media, control } = await placeMedia(1, {
+    seconds: 5,
+    autostart: true,
+    attributes: 'data-qti-media-player-controls="none"',
+  });
+  await userEvent.click(control);
+  await playOn(media);
+  expect(control.hasAttribute("aria-disabled")).toBe(false);
+  await userEvent.keyboard("{Tab}");
+  await expect.poll(() => control.getAttribute("aria-disabled")).toBe("true");
+  expect(media.paused).toBe(false);
+});
+
+/** player/rendering#Loop of media that may be paused */
+test("the control that pauses the media keeps its name between two plays of a loop", async () => {
+  const { media, control, played } = await placeMedia(2, {
+    attributes: 'loop="true"',
+  });
+  const changes = changesOf(control, media);
+  await userEvent.click(control);
+  await expect
+    .poll(() => changes)
+    .toEqual(["Pause  ", "Play unavailable at the end"]);
+  expect(played).toEqual([1, 2]);
+});
+
 /** player/rendering#Play that the device pauses */
 test("media that the device pauses, where no control does, goes on by the control that started it, without counting again", async () => {
   const { component, media, start } = await placeUnpausable();
   await userEvent.click(start);
   await expect.poll(() => media.currentTime).toBeGreaterThan(0.2);
-  expect(start.getAttribute("aria-disabled")).toBe("true");
   const paused = mediaEvent(media, "pause");
   media.pause();
   await paused;
