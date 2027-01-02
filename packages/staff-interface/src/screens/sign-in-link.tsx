@@ -17,6 +17,7 @@ import {
   useState,
 } from "react";
 
+import { isAnswerLost } from "../api/api.ts";
 import { type Refusal, RefusalNotice } from "../api/refusal.tsx";
 import { copyText } from "../clipboard.ts";
 import { Button, ButtonLink, Notice, TextField } from "../components/index.ts";
@@ -127,7 +128,7 @@ export function SignInLink(): ReactNode {
   const [fieldError, setFieldError] = useState<{ readonly text: string }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const pending = useRef(false);
-  /** Whether a code was sent and no answer came. */
+  /** Whether a code was sent and its answer was lost. */
   const unanswered = useRef(false);
   /** Whether a code was refused, which empties the field. */
   const refused = useRef(false);
@@ -217,7 +218,7 @@ export function SignInLink(): ReactNode {
       setCode(onceSent(entered, ""));
       setFieldError({ text: words.codeNotAccepted });
     } else {
-      unanswered.current ||= confirmed.status === 0;
+      unanswered.current ||= isAnswerLost(confirmed);
       setRefusal(confirmed);
     }
   };
