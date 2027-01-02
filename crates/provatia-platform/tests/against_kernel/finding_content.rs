@@ -15,8 +15,8 @@ use crate::questions::{create, created};
 use crate::rescoring::{Rescored, rescore};
 use crate::support::questions_of_each_kind::question;
 use crate::support::{
-    PreviewAttempt, Unserved, examination_of, import_package, numbered_package, open_window,
-    package_of, publish, signed_in, signed_in_to, within, work_due,
+    PreviewAttempt, Unserved, asked_earlier, examination_of, import_package, numbered_package,
+    open_window, package_of, publish, signed_in, signed_in_to, within,
 };
 
 /// The entries of a page that the assessment platform lists at `path`.
@@ -102,6 +102,7 @@ async fn a_question_names_the_tests_that_hold_it_and_how_many_examinations_offer
 /// A draft of the test is not among them, nor a preview of the question.
 ///
 /// platform/item-bank#Test given the corrected question after an examination
+/// platform/item-bank#Test changed after a publication
 #[tokio::test]
 async fn a_question_names_each_examination_that_holds_it_with_the_version_that_scores_it() {
     let rescored = Rescored::new().await;
@@ -147,7 +148,7 @@ async fn a_question_names_each_examination_that_holds_it_with_the_version_that_s
         "read one a page"
     );
 
-    let corrected = json!({ "item": question, "version": version });
+    let corrected = json!({ "item": question, "version": version, "reason": "Wrong key" });
     rescore(&rescored.published, administrator, &corrected).await;
     let releasing = format!(
         "/v1/examinations/{}/release",
@@ -157,16 +158,27 @@ async fn a_question_names_each_examination_that_holds_it_with_the_version_that_s
     assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
     assert_eq!(listed(instance, &author, &path).await, expected(version, 2));
 
-    let of_test = format!(
-        "/v1/content/{}/examinations",
-        examination["test"].as_str().expect("an identifier")
-    );
-    let refused = instance.get(&of_test, &author).await;
+    let test = examination["test"].as_str().expect("an identifier");
+    let of_test = format!("/v1/content/{test}/examinations");
+    let mut offering = expected(1, 2);
     assert_eq!(
-        refused.status(),
+        listed(instance, &author, &of_test).await,
+        offering,
+        "the question of the first alone was corrected"
+    );
+    assert_eq!(page_by_page(instance, &author, &of_test).await, offering);
+    let corrected = json!({ "test_version": 2, "reason": "Wrong key" });
+    rescore(&rescored.published, administrator, &corrected).await;
+    offering[1]["versions"] = json!([2]);
+    assert_eq!(listed(instance, &author, &of_test).await, offering);
+
+    let none = "/v1/content/tst_01m92px12yf8qvgv88322cfnjs/examinations";
+    let missing = instance.get(none, &author).await;
+    assert_eq!(
+        missing.status(),
         StatusCode::NOT_FOUND,
         "{}",
-        refused.text()
+        missing.text()
     );
 }
 
@@ -433,7 +445,7 @@ async fn items_are_found_by_their_topic_and_kind_and_the_topics_in_use_are_liste
 
     for (item, topic) in [
         (&items[0], "Ratios"),
-        (&items[1], " ratios "),
+        (&items[1], " rat\u{200B}ios "),
         (&items[2], "RATIOS"),
         (&items[3], "Percentages"),
         (&essay, "Ratios"),
@@ -451,7 +463,8 @@ async fn items_are_found_by_their_topic_and_kind_and_the_topics_in_use_are_liste
         assert_eq!(changed["version"], 1, "a topic makes no version");
     }
 
-    let found = "/v1/content?question_kind=choice&topic=ratios&title=";
+    // With a soft hyphen in it, as a page that it was copied from has it.
+    let found = "/v1/content?question_kind=choice&topic=ra%C2%ADtios&title=";
     assert_eq!(listed(&instance, &session, found).await.len(), 3);
     let title = titles(&instance, &session, "/v1/content?topic=Percentages").await;
     assert_eq!(title.len(), 1);
@@ -543,11 +556,7 @@ async fn a_change_of_a_topic_whose_outcome_was_lost_is_recorded_as_asked() {
         .database
         .allow_commits_writing("audit_records")
         .await;
-    sqlx::query("UPDATE unconfirmed_records SET recorded_at = recorded_at - interval '2 minutes'")
-        .execute(&instance.database.pool)
-        .await
-        .expect("the record of 2 minutes ago");
-    work_due(&instance, "unconfirmed_records").await;
+    asked_earlier(&instance, 2).await;
     within(Duration::from_secs(60), || async {
         classified(&instance, &items[0]).await == ["content.classify_unconfirmed"]
     })

@@ -3,12 +3,15 @@
 //! its audit records, and settled by the queue when its answer was lost.
 
 use provatia_kernel_client::{AttemptId, AttemptState, ProblemCode, RequestError};
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::examinations::deletion;
-use reqwest::StatusCode;
-use serde_json::Value;
+use reqwest::header::IF_MATCH;
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
 
-use crate::instance::Answer;
+use crate::instance::{Answer, SendChecked, wait_for_locks};
+use crate::rescoring::Rescored;
 use crate::support::Published;
 
 /// An administrator's staff session in the organisation of `published`.
@@ -193,6 +196,109 @@ async fn an_administrator_deletes_a_closed_examination_and_its_results_and_the_t
         delete(&published, &administrator).await.status(),
         StatusCode::NOT_FOUND
     );
+}
+
+/// platform/examinations#Closed examination changed as it is deleted
+#[tokio::test]
+async fn a_closed_examination_changed_once_its_results_are_deleted_is_deleted_with_them() {
+    let proxy = RecordingProxy::start().await;
+    let files = provatia_service_testing::content::files();
+    let published = Published::through(proxy.url().as_str(), &files, 1).await;
+    admitted_and_closed(&published).await;
+    let administrator = administrator(&published).await;
+    let instance = &published.instance;
+    let path = format!("/v1/examinations/{}", published.examination);
+    let read = instance.tag_of(&path, &administrator).await.expect("a tag");
+    let answered = proxy.hold_answer(published.delivery.as_str());
+    let deletion = instance
+        .with_session(Method::DELETE, &path, &administrator)
+        .header(IF_MATCH, read);
+    let (deleted, ()) = tokio::join!(deletion.send_checked(), async {
+        answered.arrived().await;
+        let change = json!({ "title": "Planets 2" });
+        let changed = published.change(&change).await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+        answered.release();
+    });
+
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    assert_eq!(rows(&published).await, 0);
+    assert_eq!(
+        recorded(&published).await,
+        (vec!["staff_member".to_owned()], 1)
+    );
+}
+
+/// platform/examinations#Release overtaken by a deletion
+#[tokio::test]
+async fn a_release_that_a_deletion_overtakes_is_told_that_the_examination_is_gone() {
+    let proxy = RecordingProxy::start().await;
+    let files = provatia_service_testing::content::files();
+    let published = Published::through(proxy.url().as_str(), &files, 1).await;
+    admitted_and_closed(&published).await;
+    let administrator = administrator(&published).await;
+    let asked = proxy.hold_change(published.delivery.as_str());
+
+    let (released, deleted) = tokio::join!(published.release(&administrator, None), async {
+        asked.arrived().await;
+        let deleted = delete(&published, &administrator).await;
+        asked.release();
+        deleted
+    });
+
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        released.json_with(StatusCode::NOT_FOUND)["code"],
+        "not_found"
+    );
+}
+
+/// One asked for before its examination is gone, and one that waits until it
+/// is. What was rescored before is read meanwhile.
+///
+/// platform/examinations#Rescoring overtaken by a deletion
+#[tokio::test]
+async fn a_rescoring_that_a_deletion_overtakes_is_told_that_the_examination_is_gone() {
+    let proxy = RecordingProxy::start().await;
+    let files = provatia_service_testing::content::files();
+    let published = Published::through(proxy.url().as_str(), &files, 2).await;
+    let rescored = Rescored::of(published).await;
+    rescored.correct_in_the_kernel().await;
+    let corrected = rescored
+        .version_with("ChoiceB</qti-value>", "ChoiceC</qti-value>")
+        .await;
+    let Rescored {
+        published,
+        administrator,
+    } = &rescored;
+    let answered = proxy.hold_answer(published.delivery.as_str());
+    let pool = &published.instance.database.pool;
+
+    let (deleted, ()) = tokio::join!(delete(published, administrator), async {
+        answered.arrived().await;
+        let refused = rescored.rescore(&corrected, "in-the-middle").await;
+        assert_eq!(
+            refused.json_with(StatusCode::NOT_FOUND)["code"],
+            "not_found"
+        );
+        assert_eq!(rescored.examination().await["state"], "closed");
+        let mut gone = pool.begin().await.expect("a transaction");
+        sqlx::query("DELETE FROM examinations")
+            .execute(&mut *gone)
+            .await
+            .expect("the examination deleted");
+        let (refused, ()) = tokio::join!(rescored.rescore(&corrected, "at-the-end"), async {
+            wait_for_locks(pool, 1).await;
+            gone.commit().await.expect("the deletion commits");
+        });
+        assert_eq!(
+            refused.json_with(StatusCode::NOT_FOUND)["code"],
+            "not_found"
+        );
+        answered.release();
+    });
+
+    assert_eq!(deleted.status(), StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
